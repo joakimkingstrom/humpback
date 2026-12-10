@@ -58,6 +58,7 @@ h1 { font: 400 30px/1.1 var(--display); margin: 0; text-wrap: balance; }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .btn.primary { background: var(--water); border-color: var(--water); color: var(--bg); }
 .btn.danger { color: var(--accent); }
+.btn[aria-pressed="true"] { background: var(--water-soft); border-color: var(--water); color: var(--water); }
 .btn.small { padding: 3px 9px; font-size: 13px; }
 .status { font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
 .status i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
@@ -114,6 +115,9 @@ h1 { font: 400 30px/1.1 var(--display); margin: 0; text-wrap: balance; }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; min-height: 80px; border-radius: 12px; padding: 2px; }
 @media (max-width: 560px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 .card { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 10px 10px 10px 6px; box-shadow: var(--shadow); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 6px; align-items: start; min-width: 0; }
+/* Packed: each card is as tall as what's in it, and the next one goes under the shorter column. */
+.grid.packed { grid-auto-rows: 2px; gap: 0 12px; }
+.grid.packed .card { margin-bottom: 12px; }
 .card.full { grid-column: 1 / -1; }
 .card h3 { font: 600 15px/1.3 var(--body); margin: 2px 0 0; overflow-wrap: anywhere; }
 .card .was { grid-column: 2 / -1; font-size: 12px; color: var(--accent); margin: 0; overflow-wrap: anywhere; }
@@ -126,6 +130,69 @@ h1 { font: 400 30px/1.1 var(--display); margin: 0; text-wrap: balance; }
 .skeleton i { display: block; height: 6px; border-radius: 3px; background: var(--surface-2); }
 .skeleton i:nth-child(2) { width: 72%; }
 .empty { grid-column: 1 / -1; border: 1px dashed var(--line); border-radius: 12px; padding: 22px; text-align: center; color: var(--muted); }
+
+.sketch { grid-column: 1 / -1; display: grid; gap: 8px; margin: 6px 0 2px; padding: 10px 4px 2px 8px; border-top: 1px dashed var(--line); font-size: 12px; line-height: 1.4; color: var(--muted); pointer-events: none; user-select: none; min-width: 0; }
+.sketch > * { min-width: 0; }
+.k-p { margin: 0; }
+.k-l { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+.k-note { margin: 0; background: var(--water-soft); color: var(--water); border-radius: 6px; padding: 3px 8px; font-weight: 600; justify-self: start; }
+.k-f { display: grid; gap: 3px; justify-items: start; }
+.k-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.k-box { display: flex; justify-content: space-between; gap: 10px; width: 100%; max-width: 320px; border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 3px 8px; color: var(--text); }
+.k-box.k-hint { color: var(--muted); }
+.k-box.k-num { width: auto; flex: none; gap: 8px; color: var(--muted); }
+.k-box.k-num b { color: var(--text); font-weight: 600; white-space: nowrap; }
+.k-seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.k-seg span { padding: 2px 8px; }
+.k-seg span.on { background: var(--water); color: var(--bg); font-weight: 600; }
+.k-sw { flex: none; width: 26px; height: 14px; border-radius: 999px; background: var(--line); position: relative; }
+.k-sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--surface); }
+.k-sw.on { background: var(--water); }
+.k-sw.on::after { left: 14px; }
+.k-line { display: flex; align-items: center; gap: 7px; }
+.k-stack { display: grid; gap: 4px; }
+.k-chk, .k-rad { flex: none; width: 12px; height: 12px; border: 1px solid var(--muted); border-radius: 3px; background: var(--surface); }
+.k-rad { border-radius: 50%; }
+.k-chk.on { background: var(--water); border-color: var(--water); }
+.k-rad.on { border: 4px solid var(--water); }
+.k-sl, .k-bar { display: block; width: 100%; max-width: 320px; height: 6px; border-radius: 3px; background: var(--surface-2); position: relative; }
+.k-sl i, .k-bar i { display: block; height: 100%; border-radius: 3px; background: var(--water); }
+.k-sl i::after { content: ''; position: absolute; top: -3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--surface); border: 2px solid var(--water); left: inherit; }
+.k-sl i { position: relative; }
+.k-sl i::after { left: 100%; }
+.k-btns { display: flex; flex-wrap: wrap; gap: 5px; }
+.k-btn { border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 6px; padding: 2px 9px; font-weight: 600; }
+.k-btn.primary { background: var(--water); border-color: var(--water); color: var(--bg); }
+.k-btn.danger { color: var(--accent); }
+.k-list { display: grid; }
+.k-item { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.k-item:last-child { border-bottom: 0; }
+.k-item .k-l { font-weight: 500; }
+.k-act { flex: none; color: var(--water); font-weight: 600; text-align: right; }
+.k-tbl { width: 100%; border-collapse: collapse; }
+.k-tbl th { text-align: left; font-weight: 400; padding: 2px 8px 3px 0; border-bottom: 1px solid var(--line); }
+.k-tbl td { padding: 4px 8px 4px 0; border-bottom: 1px solid var(--line); color: var(--text); overflow-wrap: anywhere; vertical-align: top; }
+.k-tbl tr:last-child td { border-bottom: 0; }
+.k-tbl td:last-child:not(:first-child) { color: var(--water); font-weight: 600; }
+.k-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; max-width: 420px; }
+.k-tiles span { display: grid; gap: 3px; text-align: center; overflow-wrap: anywhere; }
+.k-tiles i { display: block; aspect-ratio: 1; border-radius: 8px; background: linear-gradient(135deg, var(--water-soft), var(--surface-2)); border: 1px solid var(--line); }
+.k-chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.k-chip { background: var(--surface-2); color: var(--text); border-radius: 999px; padding: 1px 9px; }
+.k-dots { display: flex; flex-wrap: wrap; gap: 6px; }
+.k-dots i { width: 18px; height: 18px; border-radius: 50%; background: var(--water); }
+.k-dots .d0 { background: var(--accent); box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--accent); }
+.k-dots .d2 { background: #c98a1b; } .k-dots .d3 { background: #7a5cc9; } .k-dots .d4 { background: #2f7fd1; }
+.k-dots .d5 { background: #3c9a52; } .k-dots .d6 { background: #c9488f; } .k-dots .d7 { background: var(--muted); }
+.k-eq { display: flex; align-items: flex-end; gap: 5px; height: 44px; max-width: 220px; }
+.k-eq i { flex: 1; background: var(--water); border-radius: 2px 2px 0 0; opacity: .8; }
+
+.grouphead { display: flex; align-items: center; gap: 4px; margin-top: 10px; border-radius: 8px; border: 1px solid transparent; min-width: 0; }
+.pages > li:first-child > .grouphead { margin-top: 0; }
+.grouphead > .name { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 4px 8px; font: 700 11px/1.2 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); overflow-wrap: anywhere; }
+.grouphead:hover .grip { color: var(--muted); }
+.grouphead .n { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; padding-right: 2px; }
+.groupempty { margin: 0 0 0 22px; padding: 3px 8px; font-size: 13px; color: var(--muted); }
 
 .tray { margin-top: 22px; border: 1px solid var(--warn); background: var(--warn-soft); border-radius: 12px; padding: 12px; }
 .tray h2 { color: var(--warn); }
@@ -154,10 +221,11 @@ textarea.copy { width: 100%; height: 220px; margin-top: 12px; border: 1px solid 
   <header class="top">
     <div>
       <h1>Settings layout</h1>
-      <p class="lede">Humpback's settings as they are today. Drag tabs, pages, subpages and sections to where they should go, or use each one's ⋯ menu. Nothing here changes the app.</p>
+      <p class="lede">Humpback's settings as they are today. Drag tabs, groups, pages, subpages and sections to where they should go, or use each one's ⋯ menu. Each section is drawn with roughly what's in it. Nothing here changes the app.</p>
     </div>
     <div class="actions">
       <span class="status" id="status"><i></i><span>Opening…</span></span>
+      <button class="btn" id="peek" type="button" aria-pressed="true">Contents</button>
       <button class="btn" id="undo" type="button" disabled>Undo</button>
       <button class="btn" id="copy" type="button">Copy as text</button>
       <button class="btn danger" id="reset" type="button">Start again</button>
@@ -243,6 +311,177 @@ const TODAY = [
   ]],
 ]
 
+/* ---------- what's in each of today's sections ---------- */
+// A simplified drawing of each section as it is in the app, by the section's original name.
+// One line a part: kind|label|value. Lists and buttons split on ";", options on ",", table cells on "~".
+const KEYCARD = (what, field = 'API key', hint = '') => [`p|${what}`, `in|${field}|${hint}`, 'btn|*Check and save;Remove']
+const CONTENT = {
+  'ListenBrainz': ['p|Send what you play to ListenBrainz as you listen.', 'in|User token|From your ListenBrainz settings', 'btn|*Connect', 'p|Once connected: “Send my whole history”, and Disconnect.'],
+  'Other scrobble services': ['p|Last.fm, Libre.fm, Maloja and others that take scrobbles.', 'list|Last.fm · anna>New token;Libre.fm · anna>Sign in again', 'sel|Add a scrobble service|Choose one…'],
+  'Last.fm API key': KEYCARD('Needed for Last.fm scrobbling and imports, for everyone here.'),
+  'Plays from Plex': ['p|Humpback reads your servers’ play history every 5 minutes, including plays from before you connected.', 'list|Home server · read 3 minutes ago>48,210 plays;Anna’s server · read 3 minutes ago>1,932 plays'],
+  'Import from Last.fm': ['p|Bring your scrobbles in. A play that’s already here counts only once.', 'in|Last.fm username|', 'btn|*Import', 'bar|12,400 of 58,000 scrobbles|21'],
+  'Import from ListenBrainz': ['p|Bring your listens in from ListenBrainz.', 'in|ListenBrainz username|', 'btn|*Import', 'p|Last import: 9,311 listens, 3 days ago.'],
+  'Your history': ['p|Remove listens for good.', 'btn|!Delete imported Last.fm listens;!Delete imported ListenBrainz listens;!Delete all listening history'],
+  'Skips': ['p|A track you leave before this much of it has played counts as a skip.', 'num|Skip threshold|50 %', 'btn|*Save'],
+  'Rounds': ['seg|Round length|10 s,*20 s,30 s', 'sel|Guesses per round|3', 'seg|Right artist?|*Say so,Keep quiet', 'seg|Tracks|*Popular,Any,Deep cuts'],
+  'Playlist': ['p|The tracks you didn’t get can be kept in a playlist.', 'in|Playlist|Guess the intro', 'chips|Your playlists: Road trip,Sunday,Loud', 'btn|*Save;Defaults'],
+  'Import from Last.fm (history)': ['p|The same card as on Listening history.', 'in|Last.fm username|', 'btn|*Import'],
+  'Import from ListenBrainz (history)': ['p|The same card as on Listening history.', 'in|ListenBrainz username|', 'btn|*Import'],
+  'Export listening history': ['p|Every play with its date and time, as a file.', 'btn|*Download CSV;Download JSON'],
+  'Library, with your ratings and plays': ['p|Artists, albums and tracks with your ratings and play counts, as a file to keep or take elsewhere.', 'seg|What|*Tracks,Albums,Artists', 'btn|*Download CSV;Download JSON'],
+  'Import gigs': ['p|Bring in gigs you’ve been to, from a file or from setlist.fm.', 'in|setlist.fm username|', 'btn|*Import;Choose a file'],
+  'Export gigs': ['p|Your gigs as a file.', 'btn|*Download'],
+  'Logo packs': ['p|Artist logos as a pack, to share with another Humpback or bring in from one.', 'list|Home pack · 1,204 logos>Download;Anna’s pack · 310 logos>Remove', 'btn|*Make a pack;Add a pack'],
+  'Running and waiting': ['bar|Reading the music folder · 4,120 of 101,134 files|4', 'list|Fetching lyrics · waiting>Stop;Sonic results · waiting>Stop'],
+  'Finished': ['tbl|Job~Finished~Took|Library sync~5 minutes ago~12 s;Pictures from Plex~1 hour ago~4 min;Folder read~yesterday~38 min'],
+  'Music folder': ['p|Where the music files are, as Humpback sees them.', 'in|Folder|/music', 'btn|*Check and save'],
+  "Plex's metadata into the files": ['p|Write what Plex knows (ratings, moods, genres) into the files’ own tags.', 'chk|Ratings', 'chk|Genres and moods', 'btn|*Write now'],
+  'Covers into the files': ['p|Put each album’s chosen cover into its files.', 'sw|Write covers into the files', 'btn|Write them now'],
+  'Artwork in the files': ['p|What the files carry already.', 'list|With a cover>96,402;Without>4,732', 'btn|Fill the gaps'],
+  'Folder scan': ['bar|Scanning · 61,000 of 101,134 files|60', 'tbl|Folder~Files~Matched|/music/A~8,120~8,102;/music/B~7,455~7,455;/music/C~6,980~6,731', 'btn|*Scan again'],
+  'Unknown files': ['p|Files the scan couldn’t match to anything in the library.', 'tbl|File~Closest match~|01 Intro.flac~Paramore · Pool~Identify;track07.mp3~None~Identify', 'btn|Identify them all'],
+  'Tag history': ['tbl|When~Album~Change~|Today 14:02~Paramore · After Laughter~Genre: Pop → Pop rock~Undo;Yesterday~Low · Double Negative~Year: 2019 → 2018~Undo'],
+  'New music': ['p|What happens on its own when new albums arrive.', 'chk|Logos for new artists', 'chk|Best covers for new albums', 'chk|Lyrics for new albums', 'p|Since last week: 14 albums, 9 covers, 3 logos.'],
+  'Presets': ['tiles|Daily mix,Bold,Photo,Plain', 'btn|New preset'],
+  'Preset editor': ['in|Name|Bold', 'sel|Background|A photo', 'sel|Font|Faculty Glyphic', 'sl|Text size|60', 'btn|*Save;Undo changes;Make the default;!Delete'],
+  'Preview': ['in|Sample title|Daily mix', 'tiles|Large,Medium,Small', 'btn|↻ New background'],
+  'Who can sign in with Plex': ['rad|Anyone who shares a connected server;Only the people listed;Nobody new', 'btn|*Save'],
+  'Servers': ['list|Home server · Plex · owner>Remove;Music folder · Humpback’s own>Remove', 'in|Rename|Home server'],
+  'Users': ['tbl|Name~Last seen~Role~|joakim~now~Admin~Reset password;anna~2 days ago~User~Make admin · Remove;erik~3 weeks ago~User~Password link · Remove'],
+  'Achievements': ['sw|Achievements, for everyone here', 'p|People can still turn their own off.'],
+  'Music requests': ['sw|Let people ask for music', 'sel|Requests go to|Lidarr'],
+  'Popularity': ['num|Album popularity: an artist’s top|5 albums', 'num|Artist popularity: the top|100 artists'],
+  'Sync schedule': ['num|Check for changes every|15 minutes', 'num|Full sync every|7 days', 'btn|*Save;Defaults'],
+  'Top artists preview': ['p|Who makes the top with these numbers.', 'list|1. Paramore>9,120 plays;2. Low>7,004 plays;3. Robyn>6,871 plays'],
+  'Tailscale': ['note|Connected', 'list|Name>humpback.tail1234.ts.net;Address>100.101.102.103', 'btn|Disconnect;!Remove from your tailnet'],
+  'Serve and Funnel': ['sw|Serve: HTTPS inside your tailnet', 'sw|Funnel: reachable from the internet|off', 'p|https://humpback.tail1234.ts.net'],
+  'This server': ['in|Name|Home', 'in|Address others reach it at|https://music.example', 'p|Key: 4f2a 91c0 …', 'btn|*Save;New key'],
+  'Pair with a server': ['in|A link for someone: a note|Anna’s server', 'btn|*Make a link', 'in|A link you were given|https://…/pair/…', 'btn|Pair'],
+  'Paired servers': ['list|Anna’s server · reachable>Say hello · Unpair', 'in|Share with someone there|anna', 'num|Megabytes a day for each person|500', 'num|Requests an hour|600', 'btn|*Save'],
+  "What's taken in": ['sel|Start from|Cautious', 'tbl|Field~This server’s lookups~Paired servers~Taken in|Genres~Fill gaps ▾~Suggest ▾~1,204;Moods~Fill gaps ▾~Never ▾~310;Years~Suggest ▾~Suggest ▾~12;Lyrics~Always ▾~Fill gaps ▾~8,440'],
+  'Suggestions to review': ['list|Low · Double Negative · year 2019 → 2018>Take · Leave;Robyn · Honey · genre Pop → Dance-pop>Take · Leave', 'btn|Take them all'],
+  'Paired servers (metadata)': ['tbl|Server~Gives to you~Takes from you|Anna’s server~On~On;Erik’s server~On~Off'],
+  'The analyser': ['seg|How much of each track the analyser hears|Quick,*Thorough', 'sel|Tracks at once|5', 'bar|101,134 of 101,134 tracks|100'],
+  'The analysis': ['list|Tracks analysed>101,134;Couldn’t be read>25', 'seg|Compare by|*Sound,Mood,Both'],
+  'How much they agree': ['p|How often the analysis agrees with what you’ve answered.', 'btn|*Work it out'],
+  'Which sounds more like it?': ['p|One track, then two others: say which of the two sounds more like it.', 'tiles|▶ The track,▶ First,▶ Second', 'btn|The first;The second;Equally good;Neither'],
+  'Dials of your own': ['in|One end|e.g. sparse', 'in|The other end|e.g. dense', 'chips|Artists that sound like each end: Low,Robyn', 'btn|*Make the dial'],
+  'Which instruments does it hear?': ['sel|Instrument|Saxophone', 'list|Low · Hey What · Days Like These>▶;Robyn · Honey · Missing U>▶'],
+  'Is it there?': ['sel|Instrument to listen for|Saxophone', 'p|Ten seconds of a track play.', 'btn|Yes;No;Can’t tell'],
+  'Offered fonts': ['in|Preview with|Each font’s name (or type an artist)', 'list|Bricolage Grotesque>✕;Faculty Glyphic>✕;Figtree>✕', 'btn|Back to the standard set'],
+  'Add fonts': ['in|Search Google Fonts|e.g. roboto', 'chips|Sans,Serif,Display,Handwriting,Mono', 'list|Roboto>Add;Roboto Slab>Add;Roboto Mono>Add', 'btn|Show more'],
+  'JamBase API key': KEYCARD('For finding gigs near you.'),
+  'Ticketmaster API key': KEYCARD('For gigs and ticket links.'),
+  'Data Thistle': KEYCARD('Gigs in the UK.', 'Token', 'eyJ…'),
+  'setlist.fm API key': KEYCARD('For setlists and gigs you’ve been to.'),
+  'Spotify app': ['p|For bringing playlists in from Spotify.', 'in|Client ID|', 'in|Client secret|', 'btn|*Check and save;Remove'],
+  'Tidal (playlists)': ['p|For playlists and artwork from Tidal. The same card as under Artwork.', 'in|Client ID|', 'in|Client secret|', 'btn|*Check and save'],
+  'Unsplash': KEYCARD('Photos for playlist images.', 'Access key'),
+  'Cover sources': ['p|Where album covers are looked for, in this order.', 'sw|Cover Art Archive', 'sw|fanart.tv', 'sw|Tidal|off', 'sw|Deezer'],
+  'fanart.tv API key': KEYCARD('Artist logos, backdrops and covers.', 'API key', '32 characters'),
+  'Tidal (artwork)': ['p|The same card as under Playlists.', 'in|Client ID|', 'in|Client secret|', 'btn|*Check and save'],
+  'Lidarr': ['in|Address|http://lidarr:8686', 'in|API key|', 'btn|*Check and save', 'sel|Root folder|/music', 'sel|Quality profile|Lossless', 'sel|Metadata profile|Standard'],
+  'Music news': ['sw|Music news, for everyone here', 'list|Pitchfork>✕;The Quietus>✕', 'in|Add a feed|https://…/feed'],
+  'Cover tracks (SecondHandSongs)': ['sw|Look up who covered what', 'in|API key|', 'btn|*Check and save'],
+  'AcoustID application key': KEYCARD('For recognising files by how they sound.', 'Application key'),
+  'MusicBrainz contact': ['p|MusicBrainz asks who’s calling. Lookups wait until this is filled in.', 'in|Contact|An email address or a web address', 'btn|*Save'],
+  'Tapping a cover': ['rad|Plays it;Opens it;Asks which'],
+  'Click and hold': ['sel|Click and hold|Opens the menu', 'sel|After|Half a second'],
+  'Autoplay': ['sw|Keep playing when the queue ends', 'seg|After an album|*Stop,Similar tracks,The next album'],
+  'Listening history (recording)': ['sw|Record what I play here', 'p|What you play counts towards your history and is scrobbled.'],
+  'Quality': ['sel|Quality|As the file is', 'p|Lower it to save data away from home.'],
+  'Loudness levelling': ['sw|Level the loudness', 'sel|Go by|The album', 'sel|Target|−14 LUFS', 'sel|When a track has no measure|Leave it'],
+  'Equaliser': ['sw|Equaliser', 'eq', 'sel|Preset|Flat', 'btn|Reset'],
+  'Between tracks': ['seg|Between tracks|Gapless,*Crossfade,Smart', 'sl|The longest a fade is|40'],
+  'When you skip': ['seg|Skipping forwards|*Fade,Cut', 'seg|Skipping back|Fade,*Cut', 'sl|How long a fade when you skip takes|25'],
+  'Radios': ['seg|How far Plex’s radios roam|Near,*Middle,Far', 'sw|Go by Humpback’s own analysis (beta)|off'],
+  'The bridge DJ': ['p|How many tracks it may put between two of yours.', 'num|The fewest tracks|2', 'num|The most tracks|6'],
+  'MOAR!': ['seg|What MOAR! adds|*More like this,More by the artist,A surprise'],
+  'Play mode': ['sw|Open Play when you start something', 'seg|Artist pictures|*Round,Square'],
+  'Now playing': ['seg|The cover in now playing|Small,*Large,Filling', 'seg|The track list|Beside,*Below', 'sw|Sound curve (beta)|off'],
+  'The mini player': ['seg|The mini player’s size|Small,*Medium,Large', 'chk|Show the queue button'],
+  'Casting': ['p|Play on a TV or a speaker.', 'list|Living room TV · Chromecast>Cast;Kitchen · speaker>Cast', 'sw|Show the cast button'],
+  'Public links': ['sw|Let people here make public links', 'num|A link lasts|7 days'],
+  'Your public links': ['list|Mix for Anna · 3 days left>Copy · Take back;Road trip · 6 days left>Copy · Take back'],
+  'Keyboard shortcuts': ['tbl|Key~What it does|Space~Play or pause;→~Next track;←~Previous track;L~Love the track;/~Search;?~Show this list'],
+  'Theme': ['tiles|Humpback,Abyss,Foam,Plate', 'seg|Style|*As the device,Light,Dark', 'chk|Use this theme and style on all your devices'],
+  'Accent colour': ['dots|8', 'in|Custom accent colour|#c9482b', 'btn|*Example button'],
+  'On your phone': ['seg|Open on|*Explore,Play'],
+  'Music folder’s library (covers, artists’ pictures, bring over from Plex)': ['list|Tracks>101,134;Read>2 hours ago', 'sel|Cover size|Large', 'sel|Artists’ pictures|The folder’s first', 'btn|*Read the folder now', 'p|Bring over from Plex: ratings, play counts, playlists, stations and artists’ pictures. (Becoming a wizard.)', 'btn|Bring over from Plex'],
+  'Connected Plex servers': ['list|Home server · owner · synced 5 minutes ago>Sync now · Disconnect', 'chips|Libraries: Music,Audiobooks'],
+  'Your Plex servers': ['list|Summer house · owner>Connect;Erik’s server>Connect'],
+  'Your news feeds': ['in|Add a feed|https://…/feed', 'list|Pitchfork>✕;The Quietus>✕;Bandcamp Daily>✕'],
+  'Version': ['list|Humpback>0.9.0;Checked>today 09:12', 'btn|Check for a newer version', 'p|What’s new, and the licence.'],
+  'Servers (yours)': ['list|Home server · Plex;Music folder · Humpback’s own', 'btn|Manage'],
+  'Theme and appearance (a link to Common)': ['p|Theme, style and accent colour live in Settings.', 'btn|Open theme and appearance'],
+  'Notifications': ['sw|Notifications on this device', 'sw|This Humpback’s services too|off'],
+  'Lyrics icons': ['sw|Show which tracks have lyrics'],
+  'Track previews': ['sw|A preview button on every track|off'],
+  'Achievements (yours)': ['sw|Achievements'],
+}
+function wide(node, pct) { node.style.width = `${Math.max(0, Math.min(100, Number(pct) || 0))}%`; return node }
+function piece(line) {
+  const [kind, a = '', b = ''] = line.split('|')
+  const label = () => (a ? el('span', { class: 'k-l', text: a }) : null)
+  const field = (control) => el('div', { class: 'k-f' }, label(), control)
+  const row = (control) => el('div', { class: 'k-row' }, label(), control)
+  const btn = (o, small) => el('span', { class: `k-btn${small ? ' small' : ''}${o[0] === '*' ? ' primary' : o[0] === '!' ? ' danger' : ''}`, text: o.replace(/^[*!]/, '') })
+  switch (kind) {
+    case 'p': return el('p', { class: 'k-p', text: a })
+    case 'note': return el('p', { class: 'k-note', text: a })
+    case 'in': return field(el('span', { class: 'k-box k-hint', text: b || ' ' }))
+    case 'sel': return field(el('span', { class: 'k-box' }, el('span', { text: b }), el('span', { text: '▾' })))
+    case 'num': return row(el('span', { class: 'k-box k-num' }, el('span', { text: '−' }), el('b', { text: b }), el('span', { text: '+' })))
+    case 'seg': return field(el('span', { class: 'k-seg' }, b.split(',').map((o) => el('span', { class: o[0] === '*' ? 'on' : '', text: o.replace(/^\*/, '') }))))
+    case 'sw': return row(el('i', { class: `k-sw${b === 'off' ? '' : ' on'}` }))
+    case 'chk': return el('div', { class: 'k-line' }, el('i', { class: `k-chk${b === 'off' ? '' : ' on'}` }), label())
+    case 'rad': return el('div', { class: 'k-stack' }, a.split(';').map((o, i) => el('div', { class: 'k-line' }, el('i', { class: `k-rad${i === 0 ? ' on' : ''}` }), el('span', { class: 'k-l', text: o }))))
+    case 'sl': return field(el('span', { class: 'k-sl' }, wide(el('i'), b || 50)))
+    case 'bar': return field(el('span', { class: 'k-bar' }, wide(el('i'), b)))
+    case 'btn': return el('div', { class: 'k-btns' }, a.split(';').map((o) => btn(o)))
+    case 'list': return el('div', { class: 'k-list' }, a.split(';').map((r) => { const [text, act] = r.split('>'); return el('div', { class: 'k-item' }, el('span', { class: 'k-l', text }), act ? el('span', { class: 'k-act', text: act }) : null) }))
+    case 'tbl': return el('table', { class: 'k-tbl' }, el('thead', null, el('tr', null, a.split('~').map((h) => el('th', { text: h })))), el('tbody', null, b.split(';').map((r) => el('tr', null, r.split('~').map((c) => el('td', { text: c }))))))
+    case 'tiles': return el('div', { class: 'k-tiles' }, a.split(',').map((t) => el('span', null, el('i'), t)))
+    case 'chips': { const [lead, rest] = a.includes(': ') ? a.split(': ') : ['', a]; return el('div', { class: 'k-chips' }, lead ? el('span', { class: 'k-l', text: lead }) : null, rest.split(',').map((c) => el('span', { class: 'k-chip', text: c }))) }
+    case 'dots': return el('div', { class: 'k-dots' }, Array.from({ length: Number(a) || 6 }, (_, i) => el('i', { class: `d${i}` })))
+    case 'eq': return el('div', { class: 'k-eq' }, [45, 60, 70, 55, 50, 40, 52, 66, 58, 44].map((h) => { const bar = el('i'); bar.style.height = `${h}%`; return bar }))
+    default: return null
+  }
+}
+/** A section's contents, drawn: nothing in it can be pressed. */
+function sketch(s) {
+  const lines = s.was ? CONTENT[s.was.name] : null
+  return el('div', { class: 'sketch', 'aria-hidden': 'true' }, lines ? lines.map(piece) : el('p', { class: 'k-p', text: s.was ? 'No drawing for this one.' : 'A new section: say in its name what should go in it.' }))
+}
+
+/* ---------- the groups pages are sorted into ---------- */
+const GROUPS = {
+  explore: [
+    ['g-you', 'You', ['scrobbling', 'listening', 'game', 'export', 'jobs']],
+    ['g-library', 'Library', ['files', 'new-music', 'playlist-images']],
+    ['g-admin', 'Admin', ['users', 'library', 'tailscale', 'other-servers', 'metadata', 'sonic', 'fonts', 'services']],
+  ],
+}
+/** Gives every tab its groups: today's, for a layout kept before there were any. */
+function regroup(st) {
+  for (const t of st.tabs) {
+    if (!Array.isArray(t.groups)) {
+      const today = GROUPS[t.id] || []
+      t.groups = today.map(([id, name]) => ({ id, name }))
+      for (const [id, , pages] of today) for (const pg of t.pages) if (pages.includes(pg.id)) pg.group = id
+    }
+    for (const pg of t.pages) if (pg.group && !t.groups.some((g) => g.id === pg.group)) delete pg.group
+  }
+  st.v = 2
+  return st
+}
+/** A tab's pages as they're listed: those in no group first, then each group's. */
+function buckets(tab) {
+  return [{ group: null, pages: tab.pages.filter((pg) => !pg.group) }, ...tab.groups.map((g) => ({ group: g, pages: tab.pages.filter((pg) => pg.group === g.id) }))]
+}
+const shown = (tab) => buckets(tab).flatMap((b) => b.pages)
+
 const slug = (text) => text.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)
 function build() {
   const section = (text, where, who, at) => {
@@ -250,8 +489,8 @@ function build() {
     const w = width === 'full' ? 'full' : 'half'
     return { id: `s-${where}-${slug(name)}`, name, width: w, was: { at, name, width: w }, who: own || (width === 'owner' || width === 'admin' ? width : '') || who || '' }
   }
-  return {
-    v: 1,
+  return regroup({
+    v: 2,
     unplaced: [],
     tabs: TODAY.map(([tid, tname, pages]) => ({
       id: tid, name: tname,
@@ -264,7 +503,7 @@ function build() {
         }
       }),
     })),
-  }
+  })
 }
 const START = JSON.stringify(build())
 const NAMES = (() => { // what each original place was called, for "was in …"
@@ -283,6 +522,7 @@ let history = []
 let editing = null // id of the thing being renamed
 let drag = null
 let seq = Date.now() % 100000
+let peek = (() => { try { return localStorage.getItem('humpback-settings-layout-peek') !== 'off' } catch (e) { return true } })()
 
 const $ = (id) => document.getElementById(id)
 function el(tag, props, ...kids) {
@@ -301,6 +541,7 @@ const tabOf = (id) => state.tabs.find((t) => t.id === id)
 function find(id) { // any tab, page, subpage or section, with where it sits
   for (const t of state.tabs) {
     if (t.id === id) return { kind: 'tab', item: t, list: state.tabs }
+    for (const g of t.groups) if (g.id === id) return { kind: 'group', item: g, list: t.groups, tab: t }
     for (const p of t.pages) {
       if (p.id === id) return { kind: 'page', item: p, list: t.pages, tab: t }
       for (const s of p.sections) if (s.id === id) return { kind: 'section', item: s, list: p.sections, tab: t, page: p }
@@ -323,7 +564,7 @@ function moved(s, tab, page, sub) {
 function current() { // the tab, page and subpage on show, mended if they've gone
   let tab = tabOf(sel.tab) || state.tabs[0]
   if (!tab) return {}
-  let page = tab.pages.find((p) => p.id === sel.page) || tab.pages[0] || null
+  let page = tab.pages.find((p) => p.id === sel.page) || shown(tab)[0] || null
   let sub = null
   if (page && page.subs.length) sub = page.subs.find((u) => u.id === sel.sub) || page.subs[0]
   sel = { tab: tab.id, page: page ? page.id : null, sub: sub ? sub.id : null }
@@ -361,12 +602,26 @@ function moveSection(id, toId, beforeId) {
   if (before === f.item) return
   change(() => { take(f); place(target.sections, f.item, before) })
 }
-function movePage(id, tabId, beforeId) {
+function movePage(id, tabId, beforeId, groupId) { // before a page (into its group), into a group, or into no group
   const f = find(id); const tab = tabOf(tabId)
   if (!f || !tab) return
   const before = beforeId ? tab.pages.find((p) => p.id === beforeId) : null
   if (before === f.item) return
-  change(() => { take(f); place(tab.pages, f.item, before); if (sel.page === id) sel.tab = tab.id })
+  const group = before ? before.group : groupId
+  change(() => {
+    take(f); place(tab.pages, f.item, before)
+    if (group) f.item.group = group; else delete f.item.group
+    if (sel.page === id) sel.tab = tab.id
+  })
+}
+function pageNudge(p, t, by) { // up or down among the pages of its own group
+  const sibs = buckets(t).find((b) => b.pages.includes(p)).pages
+  const other = sibs[sibs.indexOf(p) + by]
+  if (!other) return
+  change(() => { t.pages.splice(t.pages.indexOf(p), 1); t.pages.splice(t.pages.indexOf(other) + (by > 0 ? 1 : 0), 0, p) })
+}
+function addGroup(tab, page) {
+  change(() => { const g = { id: fresh('g'), name: 'New group' }; tab.groups.push(g); if (page) page.group = g.id; editing = g.id })
 }
 /** A page that gets its first subpage keeps its own sections in one called General. */
 function makeRoom(page) {
@@ -401,12 +656,14 @@ function subToPage(id) {
   change(() => {
     take(f)
     const page = { id: f.item.id, name: f.item.name, who: f.page.who, sections: f.item.sections, subs: [] }
+    if (f.page.group) page.group = f.page.group
     f.tab.pages.splice(f.tab.pages.indexOf(f.page) + 1, 0, page)
     sel = { tab: f.tab.id, page: page.id, sub: null }
   })
 }
 function remove(id) {
   const f = find(id)
+  if (f.kind === 'group') return change(() => { take(f); for (const p of f.tab.pages) if (p.group === f.item.id) delete p.group }) // its pages stay
   change(() => {
     const lost = f.kind === 'tab' ? f.item.pages.flatMap(sectionsOf) : f.kind === 'page' ? sectionsOf(f.item) : f.kind === 'sub' ? f.item.sections : []
     take(f)
@@ -421,10 +678,10 @@ function rename(id, name) {
   change(() => { f.item.name = to })
 }
 function addTab() {
-  change(() => { const t = { id: fresh('t'), name: 'New tab', pages: [] }; state.tabs.push(t); sel = { tab: t.id, page: null, sub: null }; editing = t.id })
+  change(() => { const t = { id: fresh('t'), name: 'New tab', groups: [], pages: [] }; state.tabs.push(t); sel = { tab: t.id, page: null, sub: null }; editing = t.id })
 }
-function addPage(tab) {
-  change(() => { const p = { id: fresh('p'), name: 'New page', who: '', sections: [], subs: [] }; tab.pages.push(p); sel = { tab: tab.id, page: p.id, sub: null }; editing = p.id })
+function addPage(tab, group) {
+  change(() => { const p = { id: fresh('p'), name: 'New page', who: '', sections: [], subs: [] }; if (group) p.group = group.id; tab.pages.push(p); sel = { tab: tab.id, page: p.id, sub: null }; editing = p.id })
 }
 function addSub(page) {
   change(() => { makeRoom(page); const u = { id: fresh('u'), name: 'New subpage', sections: [] }; page.subs.push(u); sel.page = page.id; sel.sub = u.id; editing = u.id })
@@ -446,7 +703,7 @@ function status(kind, text) { const s = $('status'); s.className = `status ${kin
 function load(json) {
   try {
     const got = typeof json === 'string' ? JSON.parse(json) : json
-    if (got && Array.isArray(got.tabs)) { state = got; state.unplaced = state.unplaced || []; history = []; lastSaved = JSON.stringify(state); render(); return true }
+    if (got && Array.isArray(got.tabs)) { state = regroup(got); state.unplaced = state.unplaced || []; history = []; lastSaved = JSON.stringify(state); render(); return true }
   } catch (e) { /* not ours */ }
   return false
 }
@@ -524,13 +781,31 @@ function tabMenu(t) {
     { label: 'Delete the tab', danger: true, more: () => sure(`Its ${t.pages.length} ${t.pages.length === 1 ? 'page goes' : 'pages go'}${n ? `, and ${n} ${n === 1 ? 'section is' : 'sections are'} put aside under “Not placed yet”` : ''}.`, () => remove(t.id)) },
   ]
 }
+function groupMenu(g, t) {
+  const i = t.groups.indexOf(g); const n = t.pages.filter((p) => p.group === g.id).length
+  return [
+    { label: 'Rename', run: () => { editing = g.id; render() } },
+    { label: 'Add a page here', run: () => addPage(t, g) },
+    { label: 'Move up', off: i === 0, run: () => nudge(g.id, -1) },
+    { label: 'Move down', off: i === t.groups.length - 1, run: () => nudge(g.id, 1) },
+    '-',
+    { label: 'Delete the group', danger: true, more: () => sure(n ? `Its ${n} ${n === 1 ? 'page stays' : 'pages stay'}, in no group.` : 'It has no pages.', () => remove(g.id)) },
+  ]
+}
 function pageMenu(p, t) {
-  const i = t.pages.indexOf(p); const n = sectionsOf(p).length
+  const sibs = buckets(t).find((b) => b.pages.includes(p)).pages
+  const i = sibs.indexOf(p); const n = sectionsOf(p).length
   return [
     { label: 'Rename', run: () => { editing = p.id; render() } },
     { label: 'Add a subpage', run: () => addSub(p) },
-    { label: 'Move up', off: i === 0, run: () => nudge(p.id, -1) },
-    { label: 'Move down', off: i === t.pages.length - 1, run: () => nudge(p.id, 1) },
+    { label: 'Move up', off: i === 0, run: () => pageNudge(p, t, -1) },
+    { label: 'Move down', off: i === sibs.length - 1, run: () => pageNudge(p, t, 1) },
+    { label: 'Put in a group', more: () => [
+      { label: (p.group ? '' : '✓ ') + 'No group', run: () => movePage(p.id, t.id) },
+      ...t.groups.map((g) => ({ label: (p.group === g.id ? '✓ ' : '') + g.name, run: () => movePage(p.id, t.id, null, g.id) })),
+      '-',
+      { label: 'A new group', run: () => addGroup(t, p) },
+    ] },
     { label: 'Move to another tab', off: state.tabs.length < 2, more: () => state.tabs.filter((x) => x !== t).map((x) => ({ label: x.name, run: () => movePage(p.id, x.id) })) },
     { label: 'Make it a subpage of', off: p.subs.length > 0, more: () => state.tabs.flatMap((x) => x.pages.filter((y) => y !== p).map((y) => ({ label: `${x.name} → ${y.name}`, run: () => pageUnder(p.id, y.id) }))) },
     { label: 'Who sees it', more: () => WHO.map(([v, label]) => ({ label: (p.who === v ? '✓ ' : '') + label, run: () => change(() => { p.who = v }) })) },
@@ -597,6 +872,7 @@ function render() {
   const stat = (n, label, cls) => el('li', { class: cls || '' }, el('b', { text: String(n) }), ` ${label}`)
   $('counts').replaceChildren(...[
     stat(state.tabs.length, state.tabs.length === 1 ? 'tab' : 'tabs'),
+    stat(state.tabs.reduce((n, t) => n + t.groups.length, 0), 'groups'),
     stat(state.tabs.reduce((n, t) => n + t.pages.length, 0), 'pages'),
     stat(nSubs, 'subpages'),
     stat(sections.length, 'sections'),
@@ -606,6 +882,7 @@ function render() {
     state.unplaced.length ? stat(state.unplaced.length, 'not placed yet', 'attn') : null,
   ].filter(Boolean))
   $('undo').disabled = !history.length
+  $('peek').setAttribute('aria-pressed', String(peek))
 
   // Tabs
   $('tabs').replaceChildren(
@@ -630,7 +907,7 @@ function render() {
   // Pages
   const side = $('side'), main = $('main')
   if (!tab) { side.replaceChildren(); main.replaceChildren(el('p', { class: 'empty', text: 'No tabs. Add one to begin.' })); return tray() }
-  const rows = tab.pages.map((p) => {
+  const pageRow = (p) => {
     const row = el('div', { class: `row${p === page && !p.subs.length ? ' on' : ''}`, 'data-id': p.id },
       grip(),
       editing === p.id ? nameOrEdit(p, 'span') : el('button', { type: 'button', class: 'name', text: p.name, 'aria-current': p === page ? 'page' : null, onclick: () => { sel = { tab: tab.id, page: p.id, sub: null }; render() }, ondblclick: () => { editing = p.id; render() } }),
@@ -656,12 +933,34 @@ function render() {
       return el('li', null, line)
     })) : null
     return el('li', null, row, subs)
+  }
+  const rows = buckets(tab).flatMap(({ group: g, pages }) => {
+    if (!g) { // the pages in no group, named so only when there are groups to tell them from
+      if (!tab.groups.length || !pages.length) return pages.map(pageRow)
+      const head = el('div', { class: 'grouphead' }, el('span', { class: 'name', text: 'No group' }), el('span', { class: 'n', text: String(pages.length) }))
+      droppable(head, ['page'], (d) => movePage(d.id, tab.id))
+      return [el('li', null, head), ...pages.map(pageRow)]
+    }
+    const head = el('div', { class: 'grouphead', 'data-id': g.id },
+      grip(),
+      editing === g.id ? nameOrEdit(g, 'span') : el('button', { type: 'button', class: 'name', text: g.name, title: 'Double-click to rename', ondblclick: () => { editing = g.id; render() } }),
+      el('span', { class: 'n', text: String(pages.length) }),
+      kebab(`${g.name}: more`, () => groupMenu(g, tab)),
+    )
+    draggable(head, 'group', g.id)
+    droppable(head, ['group', 'page'], (d) => {
+      if (d.kind === 'page') return movePage(d.id, tab.id, null, g.id)
+      const f = find(d.id); if (!f || f.item === g || f.tab !== tab) return
+      change(() => { take(f); place(tab.groups, f.item, g) })
+    })
+    return [el('li', null, head), ...(pages.length ? pages.map(pageRow) : [el('li', { class: 'groupempty', text: 'No pages. Drag one onto the group’s name.' })])]
   })
   side.replaceChildren(
     el('h2', { text: `Pages in ${tab.name}` }),
     el('ul', { class: 'pages' }, rows),
     el('div', { class: 'addline' },
       el('button', { type: 'button', class: 'ghost', text: '+ Page', onclick: () => addPage(tab) }),
+      el('button', { type: 'button', class: 'ghost', text: '+ Group', onclick: () => addGroup(tab) }),
       page ? el('button', { type: 'button', class: 'ghost', text: `+ Subpage of ${page.name}`, onclick: () => addSub(page) }) : null,
     ),
   )
@@ -677,7 +976,7 @@ function render() {
       kebab(`${s.name}: more`, () => sectionMenu(s, node)),
       was ? el('p', { class: 'was', text: `Was in ${NAMES[`${s.was.at[0]}/${s.was.at[1]}/${s.was.at[2] || ''}`] || 'another place'}` }) : null,
       !s.was ? el('p', { class: 'new', text: 'New: not in the app today' }) : null,
-      el('div', { class: 'skeleton', 'aria-hidden': 'true' }, el('i'), el('i')),
+      peek ? sketch(s) : el('div', { class: 'skeleton', 'aria-hidden': 'true' }, el('i'), el('i')),
       el('div', { class: 'foot' },
         el('div', { class: 'seg', role: 'group', 'aria-label': `Width of ${s.name}` },
           ...['half', 'full'].map((w) => el('button', { type: 'button', 'aria-pressed': String(s.width === w), text: w === 'half' ? 'Half' : 'Full', onclick: () => { if (s.width !== w) change(() => { s.width = w }) } })),
@@ -689,7 +988,7 @@ function render() {
     droppable(card, ['section'], (d) => moveSection(d.id, node.id, s.id))
     return card
   })
-  const grid = el('div', { class: 'grid' }, cards.length ? cards : el('p', { class: 'empty', text: 'Nothing here yet. Drag a section in, or use a section’s ⋯ menu and “Move to”.' }))
+  const grid = el('div', { class: `grid${cards.length ? ' packed' : ''}`, id: 'grid' }, cards.length ? cards : el('p', { class: 'empty', text: 'Nothing here yet. Drag a section in, or use a section’s ⋯ menu and “Move to”.' }))
   droppable(grid, ['section'], (d) => moveSection(d.id, node.id))
   main.replaceChildren(
     el('div', { class: 'crumb' },
@@ -697,12 +996,24 @@ function render() {
       el('span', { class: 'path', text: sub ? `${tab.name} → ${page.name}` : tab.name }),
       whoBadge(page.who),
     ),
-    el('p', { class: 'hint', text: 'Drag a section by its handle onto another section, or onto a page or subpage on the left. Double-click a name to change it.' }),
+    el('p', { class: 'hint', text: 'Drag a section by its handle onto another section, or onto a page or subpage on the left. Double-click a name to change it. Every section is as tall as what’s in it.' }),
     grid,
     el('div', { class: 'addline' }, el('button', { type: 'button', class: 'ghost', text: '+ Section', onclick: () => addSection(node) })),
   )
+  pack()
   tray()
 }
+/** Each card takes the rows its own height needs, so a short one never stretches to its neighbour's. */
+function pack() {
+  const grid = $('grid')
+  if (!grid || !grid.classList.contains('packed')) return
+  for (const card of grid.children) card.style.gridRowEnd = 'auto'
+  const heights = Array.from(grid.children, (card) => card.offsetHeight)
+  Array.from(grid.children).forEach((card, i) => { card.style.gridRowEnd = `span ${Math.ceil((heights[i] + 12) / 2)}` })
+}
+let packing = 0
+window.addEventListener('resize', () => { cancelAnimationFrame(packing); packing = requestAnimationFrame(pack) })
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(pack)
 function tray() {
   const after = $('after')
   const keep = after.querySelector('textarea.copy')
@@ -737,7 +1048,8 @@ function outline() {
   }
   for (const t of state.tabs) {
     lines.push(`# ${t.name}`)
-    for (const p of t.pages) {
+    for (const { group, pages } of buckets(t)) for (const p of pages) {
+      if (p === pages[0] && (group || t.groups.length)) lines.push(`  [${group ? group.name : 'No group'}]`)
       lines.push(`  ${p.name}${p.who ? ` (${p.who === 'admin' ? 'admins' : 'owner'})` : ''}`)
       if (p.subs.length) for (const u of p.subs) { lines.push(`    ${u.name}`); u.sections.forEach((s) => sec(s, t, p, u, '      ')) }
       else p.sections.forEach((s) => sec(s, t, p, null, '    '))
@@ -749,6 +1061,7 @@ function outline() {
 }
 
 $('undo').addEventListener('click', undo)
+$('peek').addEventListener('click', () => { peek = !peek; try { localStorage.setItem('humpback-settings-layout-peek', peek ? 'on' : 'off') } catch (e) { /* fine */ } render() })
 $('copy').addEventListener('click', async () => {
   const text = outline()
   try { await navigator.clipboard.writeText(text); const b = $('copy'); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy as text' }, 1600) }
