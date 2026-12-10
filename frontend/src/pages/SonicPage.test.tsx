@@ -2,7 +2,19 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { playClip } from '../audio'
-import { SonicPage } from './SonicPage'
+import { SonicPart } from './SonicPage'
+
+/** Every part of Sonic analysis at once (each is a page of its own in Settings). */
+function SonicPage() {
+  return (
+    <>
+      <SonicPart part="general" />
+      <SonicPart part="training" />
+      <SonicPart part="dials" />
+      <SonicPart part="instruments" />
+    </>
+  )
+}
 
 vi.mock('../audio', () => ({
   playClip: vi.fn(async () => undefined),
@@ -35,6 +47,9 @@ let analyser: Record<string, unknown>
 let put: unknown[]
 
 beforeEach(() => {
+  // (The cards that start closed, open.)
+  localStorage.setItem('card-open:sonic-own-dials', '1')
+  localStorage.setItem('card-open:sonic-agree', '1')
   owner = true
   posted = []
   hearAnswers = 0
@@ -203,20 +218,20 @@ function show() {
 it('is for the owner', async () => {
   owner = false
   show()
-  expect(await screen.findByText('This is for the server’s owner.')).toBeInTheDocument()
+  expect((await screen.findAllByText('This is for the server’s owner.'))[0]).toBeInTheDocument()
 })
 
 it('says how to start the analyser when there are no results', async () => {
   status = { available: false, tracks: 0, matched: 0, in_file: 0, unreadable: 0, problem: null }
   show()
   expect(await screen.findByText('docker compose --profile sonic up -d')).toBeInTheDocument()
-  expect(screen.queryByText('2. Which sounds more like it?')).not.toBeInTheDocument()
+  expect(screen.queryByText('Which sounds more like it?')).not.toBeInTheDocument()
 })
 
 it('lets an admin choose what the analyser does, and says how many tracks are at each level', async () => {
   admin = true
   show()
-  const card = (await screen.findByText('The analyser')).closest('section, div')!.parentElement!
+  const card = (await screen.findByText('Analyser')).closest('section, div')!.parentElement!
   expect(await screen.findByText(/Analysed so far: 1,200 quick · 250 thorough\./)).toBeInTheDocument()
   expect(screen.getByText(/900 tracks are on its list/)).toBeInTheDocument()
   // Real times, from the analyser's own timing of a few tracks: 90,000 tracks, 5 at once.
@@ -232,8 +247,8 @@ it('lets an admin choose what the analyser does, and says how many tracks are at
 
 it('keeps the analyser’s choices to admins, and says when they can’t reach it', async () => {
   show()
-  expect(await screen.findByText('The analysis')).toBeInTheDocument()
-  expect(screen.queryByText('The analyser')).not.toBeInTheDocument()
+  expect(await screen.findByText('Analysis')).toBeInTheDocument()
+  expect(screen.queryByText('Analyser')).not.toBeInTheDocument()
   cleanup()
   admin = true
   analyser = { ...analyser, problem: 'read-only' }
@@ -260,7 +275,7 @@ it('shows how much is analysed, and the overlap when asked', async () => {
 
 it('keeps the two picks nameless until the round is answered', async () => {
   show()
-  const card = (await screen.findByText('2. Which sounds more like it?')).closest('section')!
+  const card = (await screen.findByText('Which sounds more like it?')).closest('section')!
   // The answers so far.
   expect(await within(card).findByText('Ours 6')).toBeInTheDocument()
   expect(within(card).getByText(/ours as good or better in 80%, leaving out neither/)).toBeInTheDocument()
@@ -295,7 +310,7 @@ it('keeps the two picks nameless until the round is answered', async () => {
 
 it('starts a listening test over, once sure', async () => {
   show()
-  const card = (await screen.findByText('2. Which sounds more like it?')).closest('section')!
+  const card = (await screen.findByText('Which sounds more like it?')).closest('section')!
   fireEvent.click(await within(card).findByRole('button', { name: 'Start over' }))
   expect(deleted).toEqual([])
   fireEvent.click(await screen.findByRole('button', { name: 'Throw them away' }))
@@ -304,7 +319,7 @@ it('starts a listening test over, once sure', async () => {
 
 it('asks which is heavier, one pair after another', async () => {
   show()
-  const card = (await screen.findByText('3. Which is heavier?')).closest('section')!
+  const card = (await screen.findByText('Which is heavier?')).closest('section')!
   fireEvent.click(within(card).getByRole('button', { name: 'Start' }))
   expect(await within(card).findByText('Portishead · Glory Box')).toBeInTheDocument()
   fireEvent.click(within(card).getAllByRole('button', { name: 'Heavier' })[1])
@@ -320,7 +335,7 @@ it('asks which is heavier, one pair after another', async () => {
 
 it('asks which is more energetic, for the other dial', async () => {
   show()
-  const card = (await screen.findByText('4. Which is more energetic?')).closest('section')!
+  const card = (await screen.findByText('Which is more energetic?')).closest('section')!
   fireEvent.click(within(card).getByRole('button', { name: 'Start' }))
   expect(await within(card).findByText('Portishead · Glory Box')).toBeInTheDocument()
   fireEvent.click(within(card).getAllByRole('button', { name: 'More energetic' })[0])
@@ -332,7 +347,7 @@ it('asks which is more energetic, for the other dial', async () => {
 it('says when a dial is a first guess from the words at its ends', async () => {
   dial = { ...dial, guess: true, guess_from: 'words', placed: 1000, answers: 0, decided: 0, heaviest: [track(300, 'Radiohead', 'Lucky')] }
   show()
-  const card = (await screen.findByText('3. Which is heavier?')).closest('section')!
+  const card = (await screen.findByText('Which is heavier?')).closest('section')!
   fireEvent.click(within(card).getByRole('button', { name: 'Show the dial so far' }))
   expect(
     await within(card).findByText(/A first guess, from the words at its two ends: 1,000 tracks have their place on it\./),
@@ -341,7 +356,7 @@ it('says when a dial is a first guess from the words at its ends', async () => {
 
 it('shows the dial once it has enough answers', async () => {
   show()
-  const card = (await screen.findByText('3. Which is heavier?')).closest('section')!
+  const card = (await screen.findByText('Which is heavier?')).closest('section')!
   fireEvent.click(within(card).getByRole('button', { name: 'Show the dial so far' }))
   expect(await within(card).findByText(/2 of the 20 answers/)).toBeInTheDocument()
   cleanup()
@@ -360,7 +375,7 @@ it('shows the dial once it has enough answers', async () => {
     softest: [track(2, 'Enya', 'Watermark')],
   }
   show()
-  const again = (await screen.findByText('3. Which is heavier?')).closest('section')!
+  const again = (await screen.findByText('Which is heavier?')).closest('section')!
   fireEvent.click(within(again).getByRole('button', { name: 'Show the dial so far' }))
   expect(await within(again).findByText('Good enough')).toBeInTheDocument()
   expect(within(again).getAllByText('84%')).toHaveLength(2)
@@ -371,7 +386,7 @@ it('shows the dial once it has enough answers', async () => {
 
 it('lists the tracks it hears an instrument in, each playing from where it’s clearest', async () => {
   show()
-  const card = (await screen.findByText('5. Which instruments does it hear?')).closest('section')!
+  const card = (await screen.findByText('Instruments list')).closest('section')!
   // The Hammond first: the one this is for.
   expect(await within(card).findByText('Deep Purple · Lazy')).toBeInTheDocument()
   expect(within(card).getByText('60%')).toBeInTheDocument()
@@ -382,7 +397,7 @@ it('lists the tracks it hears an instrument in, each playing from where it’s c
 
 it('asks whether an instrument is there, ten seconds at a time, and says how often the analysis was right', async () => {
   show()
-  const card = (await screen.findByText('6. Is it there?')).closest('section')!
+  const card = (await screen.findByText('Instruments tuning')).closest('section')!
   fireEvent.click(await within(card).findByRole('button', { name: 'Start' }))
   // It plays the stretch at once, and again when asked.
   expect(await within(card).findByText('Uriah Heep · Gypsy')).toBeInTheDocument()

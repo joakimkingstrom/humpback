@@ -66,7 +66,7 @@ export function StatusCard() {
               (admin ? (
                 <>
                   More services can be set up in{' '}
-                  <Link to="/settings/services" className="text-accent hover:underline">
+                  <Link to="/settings/common/services" className="text-accent hover:underline">
                     Settings
                   </Link>
                   .

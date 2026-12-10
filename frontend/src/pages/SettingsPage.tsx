@@ -2,133 +2,21 @@ import { useDeferredValue, useState } from 'react'
 import { ColorPicker, Stepper } from '../components/controls'
 import { BRAND, PRESETS } from '../accent'
 import { Tooltip } from '../components/Tooltip'
-import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router'
+import { NavLink } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
 import { useLibrarySettings, useMe, usePopularityPreview, useSetPreferences, useUpdateLibrarySettings } from '../api/hooks'
 import { useActiveServer } from '../api/library'
 import { fontPreviewUrl, useEditFonts, useFanartKey, useFontCatalogue, useFonts, useSetFanartKey, type FontGroupName } from '../api/artwork'
 import { Segmented } from '../components/Segmented'
-import { Select } from '../components/Select'
-import { ELSEWHERE, FILES_PARTS, searchGroups, settingsGroups, type Section } from '../settingsSearch'
-import { SettingsNavGroups, SettingsSearch, SettingsSide } from '../components/SettingsNav'
-import { FolderSettings } from '../components/FolderSettings'
-import { ScanCard } from '../components/MusicFiles'
 import { ArtworkSummaryCard } from '../components/FileArtwork'
 import { PlexSync } from '../components/PlexSync'
 import { CoverTags } from '../components/CoverTags'
-import { TagHistory } from '../components/TagEditor'
 import { UnknownFiles } from '../components/UnknownFiles'
 import { useFilesSummary } from '../api/files'
-import { Button, Card, Chip, Notice, PageTitle, Spinner } from '../components/ui'
-import { fieldClass, cardGrid } from '../components/looks'
+import { Button, Card, Chip, Columns, Notice, Spinner } from '../components/ui'
+import { fieldClass } from '../components/looks'
 import { formatCompact } from '../format'
 import { useConfirm } from '../components/Confirm'
-
-/** Settings shell: the tabs, and for Explore's a grouped sidebar (a section picker on phones)
- * beside the section. (Player and Common have sidebars of their own.) */
-export function SettingsLayout() {
-  const { data: me } = useMe()
-  const { active } = useActiveServer()
-  const { pathname } = useLocation()
-  const navigate = useNavigate()
-  const groups = settingsGroups(Boolean(active?.is_owner), Boolean(me?.is_admin))
-  const sections = groups.flatMap((g) => g.sections.flatMap((s) => [s, ...(s.children ?? [])]))
-  const [query, setQuery] = useState('')
-  const searching = query.trim() !== ''
-  const found = searching ? searchGroups([...groups, ELSEWHERE], query) : groups
-  // The pages the search leaves, in order: Enter opens the first.
-  const foundPages = found.flatMap((g) => g.sections.flatMap((s) => s.children ?? [s]))
-  const matches = (s: Section) => (s.end ? pathname === s.to || pathname === `${s.to}/` : pathname.startsWith(s.to))
-  // The most specific section the address is in (Services → Gigs rather than Services).
-  const current = sections.filter(matches).sort((a, b) => b.to.length - a.to.length)[0] ?? sections[0]
-  const parent = sections.find((s) => s.children?.includes(current))
-  const tab =
-    pathname === '/settings' || pathname === '/settings/' || pathname.startsWith('/settings/common')
-      ? 'common'
-      : pathname.startsWith('/settings/player')
-        ? 'player'
-        : pathname.startsWith('/settings/about')
-          ? 'about'
-          : 'explore'
-  const tabs = <SettingsTabsNav tab={tab} />
-  if (tab !== 'explore') {
-    return (
-      <>
-        <PageTitle>Settings</PageTitle>
-        {tabs}
-        <Outlet />
-      </>
-    )
-  }
-  return (
-    <>
-      <PageTitle>Settings</PageTitle>
-      {tabs}
-      <SettingsSide
-        label="Settings"
-        nav={
-          <>
-            <SettingsSearch query={query} onChange={setQuery} onOpen={() => foundPages[0] && navigate(foundPages[0].to)} className="mb-4" />
-            {searching && found.length === 0 && <p className="px-3 text-sm text-muted">No settings match.</p>}
-            <SettingsNavGroups groups={found} open={(s) => matches(s) || searching} />
-          </>
-        }
-        picker={
-          <>
-            <SettingsSearch query={query} onChange={setQuery} onOpen={() => foundPages[0] && navigate(foundPages[0].to)} />
-            {searching && found.length === 0 && <p className="text-sm text-muted">No settings match.</p>}
-            <Select
-              label="Settings section"
-              value={current.to}
-              options={(searching && found.length ? found : groups).flatMap((g) =>
-                g.sections.flatMap((s) =>
-                  s.children
-                    ? s.children.map((c) => ({ value: c.to, label: `${s.label}: ${c.label}`, group: g.name }))
-                    : [{ value: s.to, label: s.label, group: g.name }],
-                ),
-              )}
-              onChange={(to) => navigate(to)}
-            />
-          </>
-        }
-        heading={
-          <>
-            {parent && <span className="font-normal text-muted">{parent.label} · </span>}
-            {current.label}
-          </>
-        }
-      >
-        <Outlet />
-      </SettingsSide>
-    </>
-  )
-}
-
-type Tab = 'explore' | 'player' | 'common' | 'about'
-
-/** Explore (the settings of everything but Play), Player, Common (what both use), and About. */
-function SettingsTabsNav({ tab }: { tab: Tab }) {
-  const tabs: [Tab, string, string][] = [
-    ['explore', 'Explore', '/settings/scrobbling'],
-    ['player', 'Player', '/settings/player'],
-    ['common', 'Common', '/settings'],
-    ['about', 'About', '/settings/about'],
-  ]
-  return (
-    <nav aria-label="Settings tabs" className="pop-tabs mb-6 flex gap-6 border-b border-border">
-      {tabs.map(([id, label, to]) => (
-        <Link
-          key={id}
-          to={to}
-          aria-current={tab === id ? 'page' : undefined}
-          className={`-mb-px border-b-2 px-1 pb-2 text-[15px] font-semibold ${tab === id ? 'border-accent text-text' : 'border-transparent text-muted hover:text-text'}`}
-        >
-          {label}
-        </Link>
-      ))}
-    </nav>
-  )
-}
 
 type Settings = Schemas['LibrarySettings']
 
@@ -172,18 +60,13 @@ function NumberField({
   )
 }
 
-export function LibrarySettingsPage() {
-  const me = useMe()
+/** The library's settings everyone here shares (admins): `part` is the page it's shown on:
+ * the popularity counts beside their preview, or the sync schedule's card. */
+export function LibrarySettings({ part }: { part: 'popularity' | 'schedule' }) {
   const settings = useLibrarySettings()
-  if (me.isPending) return <Spinner />
-  if (!me.data?.is_admin) return <Navigate to="/settings" replace />
   if (settings.isPending) return <Spinner />
   if (settings.isError) return <Notice tone="error">{errorMessage(settings.error)}</Notice>
-  return (
-    <div className="space-y-4">
-      <LibrarySettingsForm initial={settings.data} />
-    </div>
-  )
+  return <LibrarySettingsForm initial={settings.data} part={part} />
 }
 
 const FONT_GROUPS: FontGroupName[] = ['Sans serif', 'Serif', 'Display', 'Handwriting', 'Monospace']
@@ -237,7 +120,7 @@ export function OfferedFonts() {
   const total = (fonts.data ?? []).reduce((n, g) => n + g.fonts.length, 0)
   return (
     <Card
-      title={`Offered (${total})`}
+      title={`Offered fonts (${total})`}
       action={
         <>
           {asking}
@@ -261,7 +144,7 @@ export function OfferedFonts() {
       <div className="space-y-5 text-sm">
         <p className="text-muted">
           The fonts the Artwork tab offers for text logos. More can be added from{' '}
-          <NavLink to="/settings/fonts/add" className="text-accent underline">
+          <NavLink to="/settings/explore/fonts/google" className="text-accent underline">
             Google Fonts
           </NavLink>
           ; each is downloaded the first time someone uses it.
@@ -305,7 +188,7 @@ export function OfferedFonts() {
         )}
         <p className="text-muted">
           Saving artist images into artist folders (artist.jpg) is under{' '}
-          <NavLink to="/settings/files" className="text-accent underline">
+          <NavLink to="/settings/common/library/folders" className="text-accent underline">
             Music files
           </NavLink>
           .
@@ -328,11 +211,11 @@ export function AddFonts() {
       },
     })
   return (
-    <Card>
+    <Card title="Add fonts">
       <div className="space-y-5 text-sm">
         <p className="text-muted">
           Google Fonts, most used first. Added fonts join their group in the{' '}
-          <NavLink to="/settings/fonts/offered" className="text-accent underline">
+          <NavLink to="/settings/explore/fonts/installed" className="text-accent underline">
             offered list
           </NavLink>
           .
@@ -456,7 +339,7 @@ export function FanartKeyCard() {
   const [saved, setSaved] = useState(false)
   const valid = /^[0-9A-Fa-f]{32}$/.test(value.trim())
   return (
-    <Card title="fanart.tv API key">
+    <Card title="fanart.tv">
       <div className="space-y-3">
         <p className="text-sm text-muted">
           Used by the Artwork page to find artist logos. Get a free key at{' '}
@@ -522,7 +405,7 @@ export function FanartKeyCard() {
   )
 }
 
-function LibrarySettingsForm({ initial }: { initial: Settings }) {
+function LibrarySettingsForm({ initial, part }: { initial: Settings; part: 'popularity' | 'schedule' }) {
   const [form, setForm] = useState<Settings>(initial)
   const [saved, setSaved] = useState<Settings>(initial)
   const [notice, setNotice] = useState<string | null>(null)
@@ -550,36 +433,32 @@ function LibrarySettingsForm({ initial }: { initial: Settings }) {
     })
   }
 
-  return (
-    <div className={cardGrid}>
-      <div className="space-y-4">
-        <Card title="Popularity">
-          <p className="mb-4 text-sm text-muted">
-            Only <em>tracks</em> have a popularity of their own (their Last.fm listener counts). Albums and artists are scored by adding up
-            their most popular tracks. Counting only the top few stops artists with huge discographies or lots of compilations from
-            outranking artists with a handful of big hits.
-          </p>
-          <div className="space-y-5">
-            <NumberField
-              label="Album popularity"
-              help="Sum of the album's most popular tracks."
-              suffix="top tracks"
-              value={form.album_top_n}
-              limits={LIMITS.album_top_n}
-              onChange={set('album_top_n')}
-            />
-            <NumberField
-              label="Artist popularity"
-              help="Sum of the artist's most popular tracks. Remasters and other releases of the same track count once."
-              suffix="top tracks"
-              value={form.artist_top_n}
-              limits={LIMITS.artist_top_n}
-              onChange={set('artist_top_n')}
-            />
-          </div>
-        </Card>
-
-        <Card title="Sync schedule">
+  const footer = (
+    <>
+      <p className="text-xs text-muted">These settings apply to everyone using this instance.</p>
+      {update.isError && <Notice tone="error">{errorMessage(update.error)}</Notice>}
+      {notice && <Notice>{notice}</Notice>}
+      <div className="flex gap-2">
+        <Button variant="primary" disabled={!valid || !dirty} busy={update.isPending} onClick={save}>
+          Save
+        </Button>
+        <Button
+          variant="ghost"
+          disabled={!dirty}
+          onClick={() => {
+            setNotice(null)
+            setForm(saved)
+          }}
+        >
+          Reset
+        </Button>
+      </div>
+    </>
+  )
+  if (part === 'schedule')
+    return (
+      <Card title="Default sync schedule">
+        <div className="space-y-4">
           <div className="space-y-5">
             <NumberField
               label="Check for changes every"
@@ -598,30 +477,48 @@ function LibrarySettingsForm({ initial }: { initial: Settings }) {
               onChange={set('full_days')}
             />
           </div>
-        </Card>
-
-        <p className="text-xs text-muted">These settings apply to everyone using this instance.</p>
-        {update.isError && <Notice tone="error">{errorMessage(update.error)}</Notice>}
-        {notice && <Notice>{notice}</Notice>}
-        <div className="flex gap-2">
-          <Button variant="primary" disabled={!valid || !dirty} busy={update.isPending} onClick={save}>
-            Save
-          </Button>
-          <Button
-            variant="ghost"
-            disabled={!dirty}
-            onClick={() => {
-              setNotice(null)
-              setForm(saved)
-            }}
-          >
-            Reset
-          </Button>
+          {footer}
         </div>
-      </div>
-
-      <RankingPreview artistTopN={form.artist_top_n} changed={popularityChanged} />
-    </div>
+      </Card>
+    )
+  return (
+    <Columns
+      left={
+        <>
+          <Card title="Popularity">
+            <p className="mb-4 text-sm text-muted">
+              Only <em>tracks</em> have a popularity of their own (their Last.fm listener counts). Albums and artists are scored by adding
+              up their most popular tracks. Counting only the top few stops artists with huge discographies or lots of compilations from
+              outranking artists with a handful of big hits.
+            </p>
+            <p className="mb-4 text-sm text-muted">
+              It’s used wherever things are put in order of popularity: sorting the library, an artist’s top tracks, what Rate offers first,
+              playlists made by rules, MOAR!’s favourites and deep cuts, and Guess the intro.
+            </p>
+            <div className="space-y-5">
+              <NumberField
+                label="Album popularity"
+                help="Sum of the album's most popular tracks."
+                suffix="top tracks"
+                value={form.album_top_n}
+                limits={LIMITS.album_top_n}
+                onChange={set('album_top_n')}
+              />
+              <NumberField
+                label="Artist popularity"
+                help="Sum of the artist's most popular tracks. Remasters and other releases of the same track count once."
+                suffix="top tracks"
+                value={form.artist_top_n}
+                limits={LIMITS.artist_top_n}
+                onChange={set('artist_top_n')}
+              />
+            </div>
+          </Card>
+          {footer}
+        </>
+      }
+      right={<RankingPreview artistTopN={form.artist_top_n} changed={popularityChanged} />}
+    />
   )
 }
 
@@ -667,7 +564,8 @@ function RankingPreview({ artistTopN, changed }: { artistTopN: number; changed: 
   )
 }
 
-export function AppearancePage() {
+/** You → Appearance: the accent colour. */
+export function AccentCard() {
   const me = useMe()
   const save = useSetPreferences()
   if (me.isPending) return <Spinner />
@@ -675,103 +573,97 @@ export function AppearancePage() {
   const set = (hex: string) => save.mutate({ accent: hex === BRAND ? null : hex })
   const isPreset = PRESETS.some(([, hex]) => hex === current)
   return (
-    <div className={cardGrid}>
-      <Card title="Accent colour">
-        <p className="mb-4 text-sm text-muted">
-          Used for buttons, links, stars and charts. It's saved to your account, so it follows you to other devices. Very light or dark
-          colours are adjusted a little so they stay readable in both themes.
-        </p>
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Accent colour">
-          {PRESETS.map(([name, hex]) => (
-            <button
-              key={hex}
-              type="button"
-              role="radio"
-              aria-checked={hex === current}
-              aria-label={name}
-              onClick={() => set(hex)}
-              className={`flex flex-col items-center gap-1 rounded-lg p-1.5 text-xs ${hex === current ? 'bg-surface-2' : 'hover:bg-surface-2'}`}
-            >
-              <span
-                className={`size-8 rounded-full ${hex === current ? 'ring-2 ring-text ring-offset-2 ring-offset-surface' : ''}`}
-                style={{ background: hex }}
-              />
-              {name}
-            </button>
-          ))}
-        </div>
-        <div className="mt-4 flex items-center gap-3 text-sm">
-          <span>{isPreset ? 'Or pick your own' : 'Your colour'}</span>
-          <ColorPicker label="Custom accent colour" value={current} onChange={set} />
-        </div>
-        {save.isError && (
-          <div className="mt-3">
-            <Notice tone="error">{errorMessage(save.error)}</Notice>
-          </div>
-        )}
-        <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-border pt-4">
-          <Button variant="primary">Example button</Button>
-          <span className="text-sm text-accent underline">A link</span>
-          <span className="text-accent" aria-hidden>
-            ★★★★☆
-          </span>
-        </div>
-      </Card>
-      <Card title="On your phone">
-        <div className="space-y-3 text-sm">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="font-medium">Open on</span>
-            <Segmented
-              label="Open on"
-              value={me.data?.preferences?.phone_start ?? 'rate'}
-              options={[
-                ['rate', 'Rate'],
-                ['home', 'Home'],
-              ]}
-              onChange={(phone_start) => save.mutate({ phone_start })}
+    <Card title="Accent colour">
+      <p className="mb-4 text-sm text-muted">
+        Used for buttons, links, stars and charts. It's saved to your account, so it follows you to other devices. Very light or dark
+        colours are adjusted a little so they stay readable in both themes.
+      </p>
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Accent colour">
+        {PRESETS.map(([name, hex]) => (
+          <button
+            key={hex}
+            type="button"
+            role="radio"
+            aria-checked={hex === current}
+            aria-label={name}
+            onClick={() => set(hex)}
+            className={`flex flex-col items-center gap-1 rounded-lg p-1.5 text-xs ${hex === current ? 'bg-surface-2' : 'hover:bg-surface-2'}`}
+          >
+            <span
+              className={`size-8 rounded-full ${hex === current ? 'ring-2 ring-text ring-offset-2 ring-offset-surface' : ''}`}
+              style={{ background: hex }}
             />
-          </div>
-          <p className="text-muted">
-            For the full-screen app: in Safari, tap Share → Add to Home Screen (Chrome: ⋮ → Add to Home screen), then open Humpback from its
-            icon.
-          </p>
+            {name}
+          </button>
+        ))}
+      </div>
+      <div className="mt-4 flex items-center gap-3 text-sm">
+        <span>{isPreset ? 'Or pick your own' : 'Your colour'}</span>
+        <ColorPicker label="Custom accent colour" value={current} onChange={set} />
+      </div>
+      {save.isError && (
+        <div className="mt-3">
+          <Notice tone="error">{errorMessage(save.error)}</Notice>
         </div>
-      </Card>
-    </div>
+      )}
+      <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-border pt-4">
+        <Button variant="primary">Example button</Button>
+        <span className="text-sm text-accent underline">A link</span>
+        <span className="text-accent" aria-hidden>
+          ★★★★☆
+        </span>
+      </div>
+    </Card>
   )
 }
 
-/** Artwork settings (admins): the text logo fonts. */
-/** Settings → Text logo fonts (admins): the offered fonts, or adding some. */
-export function FontsSettingsPage() {
+/** You → Profile: where Humpback opens on a phone, and how to put it on the home screen. */
+export function PhoneCard() {
   const me = useMe()
-  const { part } = useParams()
-  if (me.isPending) return <Spinner />
-  if (!me.data?.is_admin) return <Navigate to="/settings" replace />
-  if (part === 'add') return <AddFonts />
-  if (part === 'offered') return <OfferedFonts />
-  return <Navigate to="/settings/fonts/offered" replace />
+  const save = useSetPreferences()
+  return (
+    <Card title="Phone defaults">
+      <div className="space-y-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="font-medium">Open on</span>
+          <Segmented
+            label="Open on"
+            value={me.data?.preferences?.phone_start ?? 'rate'}
+            options={[
+              ['rate', 'Rate'],
+              ['home', 'Explore'],
+            ]}
+            onChange={(phone_start) => save.mutate({ phone_start })}
+          />
+        </div>
+        <p className="text-muted">
+          For the full-screen app: in Safari, tap Share → Add to Home Screen (Chrome: ⋮ → Add to Home screen), then open Humpback from its
+          icon.
+        </p>
+      </div>
+    </Card>
+  )
 }
 
-function CoverTagsCard({ serverId }: { serverId: number }) {
+export function CoverTagsCard({ serverId }: { serverId: number }) {
   const summary = useFilesSummary(serverId)
   if (!summary.data?.mapped || !summary.data.files) return null
   return (
-    <Card title="Covers into the files">
+    <Card title="Covers">
       <p className="mb-3 text-sm text-muted">
-        For songs found to be covers (Settings → Services → Cover songs), write whose song it is into the files: the “Original artist” tag,
-        which Picard and many players show. Only files that say something else are changed, and the whole run can be undone.
+        For tracks found to be covers of someone else’s (Settings → Services → Music), write whose track it is into the files: the “Original
+        artist” tag, which Picard and many players show. Only files that say something else are changed, and the whole run can be undone.
       </p>
       <CoverTags serverId={serverId} canWrite={summary.data.tag_editing} />
     </Card>
   )
 }
 
-function PlexSyncCard({ serverId }: { serverId: number }) {
+export function PlexSyncCard({ serverId }: { serverId: number }) {
   const summary = useFilesSummary(serverId)
   if (!summary.data?.mapped || !summary.data.files) return null
   return (
-    <Card title="Plex's metadata into the files">
+    <Card title="Plex's metadata">
       <p className="mb-3 text-sm text-muted">
         Make your files' tags match Plex across the whole library (for one artist: on their page). Only tags that differ are changed, and
         the whole run can be undone.
@@ -781,48 +673,15 @@ function PlexSyncCard({ serverId }: { serverId: number }) {
   )
 }
 
-function ArtworkCard({ serverId }: { serverId: number }) {
+export function ArtworkCard({ serverId }: { serverId: number }) {
   const summary = useFilesSummary(serverId)
   if (!summary.data?.mapped || !summary.data.files) return null
   return <ArtworkSummaryCard serverId={serverId} canWrite={summary.data.tag_editing} />
 }
 
-function UnknownFilesCard({ serverId }: { serverId: number }) {
+export function UnknownFilesCard({ serverId }: { serverId: number }) {
   const summary = useFilesSummary(serverId)
   const me = useMe()
   if (!summary.data?.mapped || !summary.data.files) return null
   return <UnknownFiles serverId={serverId} canWrite={summary.data.tag_editing} isAdmin={Boolean(me.data?.is_admin)} />
-}
-
-/** Settings → Music files (server owners): the folder and the tools that write to it, then
- * a page each for reading the files' tags, identifying unknown files, and the edits made. */
-export function FilesSettingsPage() {
-  const { active, servers } = useActiveServer()
-  const { part } = useParams()
-  if (servers.isPending) return <Spinner />
-  if (!active?.is_owner) return <Navigate to="/settings" replace />
-  if (part !== undefined && !FILES_PARTS.some((p) => p.slug === part)) return <Navigate to="/settings/files" replace />
-  if (part === 'scan')
-    return (
-      <div className="max-w-2xl">
-        <ScanCard serverId={active.id} />
-      </div>
-    )
-  if (part === 'unknown')
-    return (
-      <div className="max-w-3xl">
-        <UnknownFilesCard serverId={active.id} />
-      </div>
-    )
-  if (part === 'history') return <TagHistory serverId={active.id} />
-  return (
-    <div className={cardGrid}>
-      <FolderSettings serverId={active.id} own={active.kind === 'own'} />
-      <div className="space-y-4">
-        {active.kind !== 'own' && <PlexSyncCard serverId={active.id} />}
-        <CoverTagsCard serverId={active.id} />
-        <ArtworkCard serverId={active.id} />
-      </div>
-    </div>
-  )
 }

@@ -165,8 +165,8 @@ export function StatsPage() {
         <p className="text-sm text-muted">
           No listens yet. What you play is added as it plays (from a Plex server, every few minutes), and you can import your Last.fm or
           ListenBrainz history on{' '}
-          <Link to="/settings/export/history" className="text-accent underline">
-            Settings → Export &amp; import → History
+          <Link to="/settings/you/data/scrobbles" className="text-accent underline">
+            Settings → Import &amp; Export → History
           </Link>
           .
         </p>
@@ -387,7 +387,7 @@ function MostSkipped({ serverId, range }: { serverId: number; range: string }) {
       {data && (
         <p className="mt-3 text-xs text-muted">
           A play counts as skipped when less than {data.threshold}% of the track was heard and another track started straight after.{' '}
-          <Link to="/settings/listening" className="underline">
+          <Link to="/settings/you/data/scrobbles" className="underline">
             Change
           </Link>
         </p>

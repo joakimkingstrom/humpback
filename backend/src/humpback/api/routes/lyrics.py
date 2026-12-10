@@ -66,7 +66,7 @@ async def look_up_lyrics(
     server = await db.get(PlexServer, us.server_id)
     if server is None or not server.local_path_prefix:
         raise HTTPException(
-            status.HTTP_409_CONFLICT, "Set up the music folder first (Settings → Music files)."
+            status.HTTP_409_CONFLICT, "Set up the music folder first (Settings → Library)."
         )
     mode = body.mode or ("all" if body.again else "new")
     params: dict[str, object] = {"albums": sorted(set(body.albums)), "mode": mode}

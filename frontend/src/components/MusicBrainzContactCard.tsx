@@ -21,7 +21,7 @@ export function MusicBrainzContactCard() {
   const trimmed = value.trim()
   const valid = trimmed.length <= 200 && VALID.test(trimmed)
   return (
-    <Card title="Contact for MusicBrainz">
+    <Card title="MusicBrainz contact">
       <div className="space-y-3">
         <p className="text-sm text-muted">
           Required. MusicBrainz asks every app for a way to reach whoever runs it, so Humpback asks it nothing until there's one: covers,

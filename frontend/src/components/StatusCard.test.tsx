@@ -45,7 +45,7 @@ afterEach(() => {
 it('says more services can be set up, instead of naming each one', async () => {
   renderCard({ admin: true, connections: [service('JamBase', 'ok'), service('Tailscale', 'off'), service('Tidal', 'off')] })
   expect(await screen.findByText('JamBase')).toBeInTheDocument()
-  expect(await screen.findByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings/services')
+  expect(await screen.findByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings/common/services')
   expect(screen.queryByText('Tailscale')).not.toBeInTheDocument()
   expect(screen.queryByText(/Not set up/)).not.toBeInTheDocument()
 })

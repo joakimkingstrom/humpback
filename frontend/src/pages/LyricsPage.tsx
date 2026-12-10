@@ -28,8 +28,8 @@ function Lyrics({ serverId }: { serverId: number }) {
     return (
       <Notice>
         Humpback needs to read the music files first: map the music folder and scan it on{' '}
-        <Link to="/settings/files" className="text-accent hover:underline">
-          Settings → Music files
+        <Link to="/settings/common/library/folders" className="text-accent hover:underline">
+          Settings → Library
         </Link>
         .
       </Notice>

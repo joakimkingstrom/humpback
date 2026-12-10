@@ -1,6 +1,5 @@
-import { Link, Navigate } from 'react-router'
+import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
-import { useActiveServer } from '../api/library'
 import { useNewMusic, useSetNewMusic, type NewMusic, type NewMusicChoice } from '../api/newMusic'
 import { Card, Notice, Spinner } from '../components/ui'
 import { formatRelative } from '../format'
@@ -14,20 +13,9 @@ const WRITES: [keyof Write, string][] = [
   ['overwrite', 'Replace lyrics the files already have'],
 ]
 
-/** Settings → New music (server owners): what's done when new artists and albums arrive in
- * the library, after each library sync. */
-export function NewMusicSettingsPage() {
-  const { active, servers } = useActiveServer()
-  if (servers.isPending) return <Spinner />
-  if (!active?.is_owner) return <Navigate to="/settings" replace />
-  return (
-    <div className="max-w-2xl">
-      <NewMusicCard serverId={active.id} />
-    </div>
-  )
-}
-
-function NewMusicCard({ serverId }: { serverId: number }) {
+/** Common → Library → Scans (server owners): what's done when new artists and albums arrive
+ * in the library, after each library sync. */
+export function NewMusicCard({ serverId }: { serverId: number }) {
   const found = useNewMusic(serverId)
   const save = useSetNewMusic(serverId)
   if (found.isPending) return <Spinner />
@@ -37,12 +25,12 @@ function NewMusicCard({ serverId }: { serverId: number }) {
   const set = (change: Partial<NewMusicChoice>) => save.mutate({ ...choice, ...change })
   const write = choice.lyrics_write ?? NO_WRITE
   return (
-    <Card title="New music">
+    <Card title="Actions">
       <div className="space-y-4 text-sm">
         <p className="text-muted">
           After each library sync, Humpback can do these for artists and albums new in your library. Only what’s added from the moment you
           turn one on counts as new; you’re told what was done, and the jobs show on{' '}
-          <Link to="/settings/jobs" className="underline hover:text-text">
+          <Link to="/settings/about/jobs" className="underline hover:text-text">
             Jobs
           </Link>
           .
@@ -54,7 +42,7 @@ function NewMusicCard({ serverId }: { serverId: number }) {
             hint="fanart.tv’s most liked logo, as the artist’s image."
             checked={choice.logos}
             onChange={(logos) => set({ logos })}
-            problem={!now.fanart_ready ? 'Needs fanart.tv: an admin can add its key on Settings → Library tuning.' : null}
+            problem={!now.fanart_ready ? 'Needs fanart.tv: an admin can add its key on Settings → Library → Tuning.' : null}
           />
           <Choice
             label="Best covers for new albums"
@@ -69,7 +57,7 @@ function NewMusicCard({ serverId }: { serverId: number }) {
             onChange={(lyrics) =>
               set({ lyrics, lyrics_write: lyrics && !choice.lyrics_write ? { ...NO_WRITE, sidecar: true } : choice.lyrics_write })
             }
-            problem={!now.folder_ready ? 'Needs the music folder: set it up on Settings → Music files.' : null}
+            problem={!now.folder_ready ? 'Needs the music folder: set it up on Settings → Library.' : null}
           />
           {choice.lyrics && (
             <fieldset className="ml-6 space-y-1.5">

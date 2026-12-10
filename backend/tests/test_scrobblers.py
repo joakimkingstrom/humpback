@@ -319,7 +319,7 @@ async def test_lastfm_scrobbling(app: FastAPI, plex: FakePlex, lastfm: FakeLastF
     back = await owner.get(
         "/api/scrobblers/lastfm/callback", params={"state": state, "token": "approved"}
     )
-    assert _location(back) == "/settings/scrobbling?lastfm=connected"
+    assert _location(back) == "/settings/you/account/scrobbling?lastfm=connected"
     listed = (await owner.get("/api/scrobblers")).json()
     assert [(t["service"], t["label"], t["username"]) for t in listed] == [
         ("lastfm", "Last.fm", "Joakim")

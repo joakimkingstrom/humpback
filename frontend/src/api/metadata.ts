@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { api, unwrap, type Schemas } from './client'
 
 /** What this server does with metadata it looks up or is given by paired servers
- * (Settings → Metadata, admins). */
+ * (Settings → humpback.network → Metadata, admins). */
 
 const key = ['metadata'] as const
 

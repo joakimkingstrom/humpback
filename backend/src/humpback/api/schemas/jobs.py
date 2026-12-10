@@ -1,4 +1,4 @@
-"""Jobs (Settings → Jobs), and stopping one."""
+"""Jobs (Settings → About → Jobs), and stopping one."""
 
 from __future__ import annotations
 

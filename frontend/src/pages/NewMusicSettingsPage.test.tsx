@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
-import { NewMusicSettingsPage } from './NewMusicSettingsPage'
+import { NewMusicCard } from './NewMusicSettingsPage'
 
 afterEach(() => {
   cleanup()
@@ -51,7 +51,7 @@ it('turns on what happens to new music, and says what it needs', async () => {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <NewMusicSettingsPage />
+        <NewMusicCard serverId={1} />
       </MemoryRouter>
     </QueryClientProvider>,
   )

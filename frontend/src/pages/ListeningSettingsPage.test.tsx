@@ -3,9 +3,46 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
-import { ScrobblingPage } from './ConnectionsPage'
-import { ExportPage } from './ExportPage'
-import { ListeningSettingsPage } from './ListeningSettingsPage'
+import { Route, Routes } from 'react-router'
+import { LastFmKeyCard } from '../components/LastFmKeyCard'
+import { HistoryExportCard } from './ExportPage'
+import {
+  DeleteHistoryCard,
+  LastFmImportCard,
+  ListenBrainzCard,
+  ListenBrainzImportCard,
+  PlexPlaysCard,
+  SkipsCard,
+} from './ListeningSettingsPage'
+import { SettingsLayout } from './SettingsLayout'
+
+/** The listening history's cards, as You → Import & Export → Scrobbles and You → Account →
+ * Scrobbling have them between them. */
+function ListeningSettingsPage() {
+  return (
+    <>
+      <PlexPlaysCard />
+      <SkipsCard />
+      <ListenBrainzCard />
+      <DeleteHistoryCard />
+    </>
+  )
+}
+function HistoryPart() {
+  return (
+    <>
+      <LastFmImportCard isAdmin={false} />
+      <ListenBrainzImportCard />
+      <HistoryExportCard />
+    </>
+  )
+}
+/** Settings itself, at the address the router is given. */
+const settings = (
+  <Routes>
+    <Route path="/settings/*" element={<SettingsLayout />} />
+  </Routes>
+)
 
 afterEach(() => {
   cleanup()
@@ -70,10 +107,10 @@ describe('ListeningSettingsPage', () => {
         'GET /api/auth/me': user,
         'GET /api/listens/lastfm': { available: false, username: null, active: null, last: null },
       },
-      <ExportPage part="history" />,
+      <HistoryPart />,
     )
     expect(await screen.findByText(/Ask an admin to add a Last.fm API key/)).toBeInTheDocument()
-    expect(screen.queryByText('Last.fm API key')).not.toBeInTheDocument() // admin-only card
+    expect(screen.queryByText('Last.fm API')).not.toBeInTheDocument() // admin-only card
   })
 
   it('shows the last import and offers to fetch new scrobbles', async () => {
@@ -83,7 +120,7 @@ describe('ListeningSettingsPage', () => {
         'GET /api/listens/lastfm': { available: true, username: 'Joakim', active: null, last: finished },
         'POST /api/listens/lastfm': { ...finished, id: 8, status: 'queued' },
       },
-      <ExportPage part="history" />,
+      <HistoryPart />,
     )
     expect(await screen.findByText(/118 new listens/)).toBeInTheDocument()
     expect(screen.getByText(/2 were already here/)).toBeInTheDocument()
@@ -109,7 +146,7 @@ describe('ListeningSettingsPage', () => {
           last: null,
         },
       },
-      <ExportPage part="history" />,
+      <HistoryPart />,
     )
     expect(await screen.findByText("Importing Joakim's scrobbles…")).toBeInTheDocument()
     expect(screen.getByText('400 / 1,000')).toBeInTheDocument()
@@ -167,7 +204,7 @@ describe('Scrobble to ListenBrainz', () => {
         'GET /api/listens/lastfm': { available: false, username: null, active: null, last: null },
         'PUT /api/listens/listenbrainz': connected,
       },
-      <ScrobblingPage />,
+      <ListenBrainzCard />,
     )
     const input = await screen.findByLabelText('User token')
     fireEvent.change(input, { target: { value: 'abcd-1234-efgh' } })
@@ -195,7 +232,7 @@ describe('Scrobble to ListenBrainz', () => {
           error: 'ListenBrainz rejected the token, so scrobbling is paused. Paste a new token to resume.',
         },
       },
-      <ScrobblingPage />,
+      <ListenBrainzCard />,
     )
     expect(await screen.findByText(/scrobbling is paused/)).toBeInTheDocument()
     expect(screen.getByLabelText('New user token')).toBeInTheDocument()
@@ -229,7 +266,7 @@ describe('Send history to ListenBrainz', () => {
         'GET /api/listens/listenbrainz/send': { available: true, username: 'joakim_lb', active: null, last: sendJob },
         'POST /api/listens/listenbrainz/send': { ...sendJob, id: 12, status: 'queued', stats: {} },
       },
-      <ScrobblingPage />,
+      <ListenBrainzCard />,
     )
     expect(await screen.findByText(/850 sent, 50 already there/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Send again' }))
@@ -247,7 +284,7 @@ describe('Import from ListenBrainz', () => {
         'GET /api/listens/lastfm': { available: false, username: null, active: null, last: null },
         'POST /api/listens/imports/listenbrainz': { ...finished, id: 9, source: 'listenbrainz', status: 'queued' },
       },
-      <ExportPage part="history" />,
+      <HistoryPart />,
     )
     const input = await screen.findByLabelText('ListenBrainz username')
     fireEvent.change(input, { target: { value: 'joakim_lb' } })
@@ -259,7 +296,7 @@ describe('Import from ListenBrainz', () => {
   })
 })
 
-describe('Last.fm on Settings → Scrobbling', () => {
+describe('Last.fm on Settings → Account → Scrobbling', () => {
   const admin = { ...user, id: 1, username: 'owner', is_admin: true }
   const base = {
     'GET /api/listens/lastfm': { available: true, username: null, active: null, last: null },
@@ -275,7 +312,7 @@ describe('Last.fm on Settings → Scrobbling', () => {
         'GET /api/admin/lastfm': { configured: true, source: 'settings', scrobbling: false },
         'PUT /api/admin/lastfm': { configured: true, source: 'settings', scrobbling: true },
       },
-      <ScrobblingPage />,
+      <LastFmKeyCard />,
     )
     expect(await screen.findByText('Add the shared secret to let people scrobble to Last.fm.')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Shared secret'), { target: { value: 'f'.repeat(32) } })
@@ -287,9 +324,9 @@ describe('Last.fm on Settings → Scrobbling', () => {
   })
 
   it('shows how connecting went, and no key card to non-admins', async () => {
-    renderPage({ ...base, 'GET /api/auth/me': user }, <ScrobblingPage />, '/settings/scrobbling?lastfm=connected')
+    renderPage({ ...base, 'GET /api/auth/me': user }, settings, '/settings/scrobbling?lastfm=connected')
     expect(await screen.findByText(/Last.fm is connected/)).toBeInTheDocument()
     await new Promise((r) => setTimeout(r, 20))
-    expect(screen.queryByText('Last.fm API key')).not.toBeInTheDocument()
+    expect(screen.queryByText('Last.fm API')).not.toBeInTheDocument()
   })
 })

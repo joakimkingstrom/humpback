@@ -224,11 +224,11 @@ function ArtworkEditor({ serverId, isAdmin }: { serverId: number; isAdmin: boole
         )}
         <p className="px-1 text-xs text-muted">
           Saving to artist folders, logo packs, and the text logo fonts are in{' '}
-          <Link to="/settings/artwork" className="underline hover:text-text">
-            Settings → Artwork
+          <Link to="/settings/explore/fonts/installed" className="underline hover:text-text">
+            Settings → Text logo fonts
           </Link>{' '}
           and{' '}
-          <Link to="/settings/export/logos" className="underline hover:text-text">
+          <Link to="/settings/common/library/tools" className="underline hover:text-text">
             Export &amp; import
           </Link>
           .
@@ -507,8 +507,8 @@ function CandidateGrid({
         <Notice>
           {note}{' '}
           {isAdmin && source === 'fanart' && note.includes('API key') && (
-            <Link to="/settings/library" className="underline">
-              Add it on Settings → Library.
+            <Link to="/settings/common/services/artwork" className="underline">
+              Add it on Settings → Services → Artwork.
             </Link>
           )}
         </Notice>

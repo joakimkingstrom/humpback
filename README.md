@@ -103,7 +103,7 @@ Back up regularly, and before every update:
   docker run --rm -v humpback_data:/data:ro -v "$PWD":/backup alpine tar czf /backup/humpback-data.tgz -C /data .
   ```
 
-- **Your music files**, if you've allowed Humpback to change them (Settings → Music files → Folder scan). Every change can be undone from Tag history, but that isn't a backup.
+- **Your music files**, if you've allowed Humpback to change them (Settings → Library → Scans). Every change can be undone from Tag history, but that isn't a backup.
 
 ### Who can sign in
 

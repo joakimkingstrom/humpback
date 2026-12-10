@@ -161,8 +161,8 @@ function Results({
       <Notice>
         Moving {formatCount(moved)} {moved === 1 ? 'file' : 'files'} into .humpback-duplicates. Delete that folder when you're sure, or undo
         from the edit history on{' '}
-        <Link to="/settings/files/history" className="underline">
-          Settings → Music files → Tag history
+        <Link to="/settings/common/library/history" className="underline">
+          Settings → Library → Tag history
         </Link>
         .
       </Notice>
@@ -258,8 +258,8 @@ function Results({
           {!canWrite && (
             <Notice tone="warn">
               Moving files is off. Turn on tag editing on{' '}
-              <Link to="/settings/files/scan" className="underline">
-                Settings → Music files → Folder scan
+              <Link to="/settings/common/library/scans" className="underline">
+                Settings → Library → Scans
               </Link>
               .
             </Notice>

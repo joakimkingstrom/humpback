@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import type { ReactNode } from 'react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ProfilePage } from './ProfilePage'
-import { CommonSettingsPage, PlayerSettingsPage } from './SettingsTabs'
+import { Appearance, Fades, Playing, PlayLayout } from './SettingsTabs'
 
 let saved: unknown = null
 
@@ -79,19 +80,18 @@ describe('Profile', () => {
     expect(await screen.findByRole('heading', { name: 'joakim' })).toBeInTheDocument()
     expect(screen.getByText('123,456')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Gigs been to/ })).toHaveAttribute('href', '/gigs/been-to')
-    expect(screen.getByText('Yours')).toBeInTheDocument()
-    // The theme and the look are in Settings → Common now (what Play and Explore both use).
+    // The theme and the look are on You → Appearance; how it opens on a phone is here.
     expect(screen.queryByText('Accent colour')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Settings → Common' })).toHaveAttribute('href', '/settings')
+    expect(within(screen.getByRole('group', { name: 'Open on' })).getByRole('button', { name: 'Explore' })).toBeInTheDocument()
     fireEvent.click(screen.getByLabelText(/^Achievements/))
     await vi.waitFor(() => expect(saved).toMatchObject({ achievements: false }))
   })
 
-  it('has the theme and the look in Settings → Common, saved to the account when asked', async () => {
+  it('has the theme and the look in You → Appearance, saved to the account when asked', async () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter>
-          <CommonSettingsPage />
+          <Appearance />
         </MemoryRouter>
       </QueryClientProvider>,
     )
@@ -105,88 +105,34 @@ describe('Profile', () => {
     await vi.waitFor(() => expect(saved).toMatchObject({ theme: 'light', style: 'soft' }))
   })
 
-  it('has Common’s pages in a sidebar: the look, where the music is, and the news feeds while news is on', async () => {
-    const at = (path: string) =>
+  it('has the player’s settings in Settings → Play, saved to the account', async () => {
+    const show = (page: ReactNode) =>
       render(
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-          <MemoryRouter initialEntries={[path]}>
-            <Routes>
-              <Route path="/settings" element={<CommonSettingsPage />} />
-              <Route path="/settings/common/:part" element={<CommonSettingsPage />} />
-            </Routes>
-          </MemoryRouter>
+          <MemoryRouter>{page}</MemoryRouter>
         </QueryClientProvider>,
       )
-    at('/settings')
-    const nav = screen.getByRole('navigation', { name: 'Common settings' })
-    expect(await screen.findByText('Accent colour')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Theme and appearance' })).toBeInTheDocument()
-    expect(within(nav).getByRole('link', { name: 'Theme and appearance' })).toHaveAttribute('aria-current', 'page')
-    expect(within(nav).getByRole('link', { name: 'Your music' })).toHaveAttribute('href', '/settings/common/music')
-    // (News is off here: no page for one's feeds.)
-    expect(within(nav).queryByRole('link', { name: 'Your news feeds' })).not.toBeInTheDocument()
-    // The search finds the other tabs' pages too.
-    fireEvent.change(within(nav).getByRole('searchbox', { name: 'Search settings' }), { target: { value: 'equaliser' } })
-    expect(within(nav).getByRole('link', { name: 'Player: sound' })).toHaveAttribute('href', '/settings/player/playing/sound')
-    cleanup()
-    at('/settings/common/music')
-    expect(screen.getByRole('heading', { name: 'Your music' })).toBeInTheDocument()
-    expect(screen.queryByText('Accent colour')).not.toBeInTheDocument()
-    expect(within(screen.getByRole('navigation', { name: 'Common settings' })).getByRole('link', { name: 'Your music' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
-  })
-
-  it('has the player’s settings in Settings → Player, saved to the account', async () => {
-    render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <MemoryRouter>
-          <PlayerSettingsPage />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
+    show(<Playing part="taps" />)
     expect(await screen.findByRole('radio', { name: /^1-tap/ })).toBeChecked()
     fireEvent.click(screen.getByRole('radio', { name: /^2-tap/ }))
     await vi.waitFor(() => expect(saved).toMatchObject({ player: { tap: 'two', mini_size: 'm' } }))
-    // Its pages, in a sidebar (Playing's parts under it): the mini player's size is under Layout.
-    const nav = screen.getByRole('navigation', { name: 'Player settings' })
-    expect([...nav.querySelectorAll('a')].map((a) => a.textContent)).toEqual([
-      'Playing',
-      'Tapping and holding',
-      'Autoplay and history',
-      'Sound',
-      'Fades and skipping',
-      'Radios and MOAR!',
-      'Layout',
-      'Casting',
-      'Public links',
-      'Keyboard shortcuts',
-    ])
     cleanup()
-    render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <MemoryRouter initialEntries={['/settings/player/layout']}>
-          <Routes>
-            <Route path="/settings/player/:part" element={<PlayerSettingsPage />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
+    // The mini player's size is under Layout, with the lyrics icons and the track previews.
+    show(<PlayLayout />)
     fireEvent.click(within(await screen.findByRole('group', { name: "The mini player's size" })).getByRole('button', { name: 'Large' }))
     await vi.waitFor(() => expect(saved).toMatchObject({ player: { mini_size: 'l' } }))
     // And where artist pictures start.
     fireEvent.click(within(screen.getByRole('group', { name: 'Artist pictures' })).getByRole('button', { name: 'Whole' }))
     await vi.waitFor(() => expect(saved).toMatchObject({ player: { artist_hero: 'whole' } }))
+    fireEvent.click(screen.getByLabelText(/A preview button on every track/))
+    await vi.waitFor(() => expect(saved).toMatchObject({ track_previews: true }))
   })
 
   it('fades when Next is held down, and skips at once on a click, unless told otherwise', async () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <MemoryRouter initialEntries={['/settings/player/fades']}>
-          <Routes>
-            <Route path="/settings/player/:part" element={<PlayerSettingsPage />} />
-          </Routes>
+        <MemoryRouter>
+          <Fades />
         </MemoryRouter>
       </QueryClientProvider>,
     )

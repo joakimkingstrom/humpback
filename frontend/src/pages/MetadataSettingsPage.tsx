@@ -43,7 +43,7 @@ function Rules({ now }: { now: Metadata }) {
     />
   )
   return (
-    <Card title="What’s taken in">
+    <Card title="Ingest">
       <div className="space-y-4 text-sm">
         <div className="flex flex-wrap items-center gap-2">
           <span id={startLabel} className="font-medium">
@@ -106,7 +106,7 @@ function Rules({ now }: { now: Metadata }) {
 }
 
 /**
- * Settings → Metadata (admins): what this server does with what it looks up on MusicBrainz
+ * Settings → humpback.network → Metadata (admins): what this server does with what it looks up on MusicBrainz
  * and what paired servers pass on, field by field; which paired servers' metadata it takes;
  * and the suggestions to accept or refuse.
  */
@@ -121,13 +121,12 @@ export function MetadataSettingsPage() {
         Humpback asks MusicBrainz about the releases and artists in your library, and can ask the servers you’re paired with first, so each
         thing is looked up once between you. You choose what that may change, field by field.
       </p>
-      {!now.has_library && <Notice>This is for a library of your own files: set up a music folder first (Settings → Music files).</Notice>}
-      <Rules now={now} />
-      <Card title="Paired servers">
+      {!now.has_library && <Notice>This is for a library of your own files: set up a music folder first (Settings → Library).</Notice>}
+      <Card title="Sharing">
         {now.servers.length === 0 ? (
           <p className="text-sm text-muted">
             None yet. Pair with a friend’s server on{' '}
-            <Link to="/settings/other-servers" className="underline">
+            <Link to="/settings/common/network/general" className="underline">
               Other servers
             </Link>
             .
@@ -147,6 +146,7 @@ export function MetadataSettingsPage() {
           </div>
         )}
       </Card>
+      <Rules now={now} />
       <MetadataReview />
     </div>
   )

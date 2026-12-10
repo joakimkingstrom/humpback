@@ -1,7 +1,7 @@
 """Lidarr (https://lidarr.audio): adding albums and artists to someone's Lidarr, from Library →
 Releases and Discover.
 
-An admin connects it (Settings → Services → Lidarr): its address and API key (kept
+An admin connects it (Settings → Services → Other): its address and API key (kept
 encrypted), the root folder, quality and metadata profiles new artists get, and who may use
 it: admins only, or everyone. Lidarr is usually on the same network as Humpback, so its
 address isn't held to the outbound fetcher's rules (it's an admin's choice, like Plex's).
@@ -268,7 +268,7 @@ def _new_artist(value: LidarrSettings) -> dict[str, Any]:
     if not (value.root_folder and value.quality_profile_id and value.metadata_profile_id):
         raise LidarrError(
             "Lidarr isn't fully set up: an admin needs to choose the root folder and profiles "
-            "(Settings → Services → Lidarr)."
+            "(Settings → Services → Other)."
         )
     return {
         "rootFolderPath": value.root_folder,

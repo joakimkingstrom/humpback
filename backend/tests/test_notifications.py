@@ -49,7 +49,7 @@ async def test_notifications(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
     koito = by_title["Koito needs a look"]
     assert (koito["detail"], koito["link"], koito["instance"]) == (
         "Koito answered 502.",
-        "/settings/scrobbling",
+        "/settings/you/account/scrobbling",
         False,
     )
     assert by_title["SearXNG (image search) isn't working"]["instance"] is True

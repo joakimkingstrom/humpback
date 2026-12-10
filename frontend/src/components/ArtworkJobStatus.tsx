@@ -10,8 +10,8 @@ const KINDS: Record<Kind, { running: string; done: string; page: string }> = {
   covers: { running: 'Applying best album covers', done: 'Best album covers applied', page: '/library/edit/album-covers' },
   fanart: { running: 'Applying fanart.tv logos', done: 'fanart.tv logos applied', page: '/library/edit/artist-pics' },
   text: { running: 'Making text logos', done: 'Text logos applied', page: '/library/edit/artist-pics' },
-  export: { running: 'Exporting artist logos', done: 'Artist logos exported', page: '/settings/export/logos' },
-  import: { running: 'Importing artist logos', done: 'Artist logos imported', page: '/settings/export/logos' },
+  export: { running: 'Exporting artist logos', done: 'Artist logos exported', page: '/settings/common/library/tools' },
+  import: { running: 'Importing artist logos', done: 'Artist logos imported', page: '/settings/common/library/tools' },
 }
 
 const PUT_BACK = "Each artist gets the picture it had before again. An artist.jpg already saved in an artist's folder stays."

@@ -201,7 +201,7 @@ function PlanView({ plan, canWrite, busy, onApply }: { plan: RenamePlan; canWrit
             </div>
           </div>
         ) : (
-          <Notice>Turn on "Allow changing files" (Settings → Music files → Folder scan) to move files.</Notice>
+          <Notice>Turn on "Allow changing files" (Settings → Library → Scans) to move files.</Notice>
         ))}
     </div>
   )

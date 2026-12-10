@@ -45,8 +45,8 @@ export function YourListening({ serverId }: { serverId: number | null }) {
       <Card title="Your listening">
         <p className="text-sm text-muted">
           No listens yet. What you play shows up here, and you can import your Last.fm or ListenBrainz history on{' '}
-          <Link to="/settings/export/history" className="text-accent hover:underline">
-            Settings → Export &amp; import → History
+          <Link to="/settings/you/data/scrobbles" className="text-accent hover:underline">
+            Settings → Import &amp; Export → History
           </Link>
           .
         </p>

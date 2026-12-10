@@ -68,11 +68,11 @@ export function closeQuickMenu() {
   set(null)
 }
 
-/** How long a press is held, unless Settings → Player says otherwise (as long presses
+/** How long a press is held, unless Settings → Play says otherwise (as long presses
  * elsewhere). */
 const HOLD_MS = 450
 
-/** What holding something in Play does (Settings → Player). */
+/** What holding something in Play does (Settings → Play). */
 export type HoldAction = 'next' | 'queue' | 'menu' | 'artist' | 'album'
 type Holding = { action: HoldAction; swap: boolean; ms: number; go: (to: string) => void }
 let holding: Holding | null = null
@@ -82,7 +82,7 @@ export function setHolding(next: Holding | null) {
   holding = next
 }
 
-/** How long a hold is (ms): Settings → Player's, in Play. */
+/** How long a hold is (ms): Settings → Play's, in Play. */
 const holdMs = () => holding?.ms ?? HOLD_MS
 
 const playingOn = (serverId: number) => {
@@ -191,7 +191,7 @@ const playerIn = (el: Element, at: EventTarget | null) => {
 
 /**
  * Props for anything in Play that's an artist, an album or a track (a cover, a row, a name):
- * a right click opens its menu, and holding it does what Settings → Player says (in Play;
+ * a right click opens its menu, and holding it does what Settings → Play says (in Play;
  * elsewhere a touch hold opens the menu). The click that ends a hold doesn't also open or
  * play it. With click and hold swapped, a click on what plays does the hold's action and a
  * hold plays it. Spread them on the element (they don't touch its own click). `menuOnly`:

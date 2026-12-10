@@ -21,7 +21,7 @@ export function useLibraryServer() {
             ? `Pick a music library on ${active.name}: everything here works from it.`
             : 'Point Humpback at your music folder, or connect a Plex server and pick its music library: everything here works from it.'}{' '}
           (Or in{' '}
-          <Link to="/settings/common/music" className="underline">
+          <Link to="/settings/common/library/folders" className="underline">
             Settings
           </Link>
           .)
@@ -36,7 +36,7 @@ export function useLibraryServer() {
       <Card title="Setting up your library">
         <p className="text-sm text-muted">
           The music folder is being read: the library shows up here once that&rsquo;s done. (An admin can see how it&rsquo;s going in{' '}
-          <Link to="/settings/common/music" className="underline">
+          <Link to="/settings/common/library/folders" className="underline">
             Settings
           </Link>
           .)

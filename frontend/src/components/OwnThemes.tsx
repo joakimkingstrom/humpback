@@ -41,7 +41,7 @@ function download(theme: object, name: string) {
 }
 
 /**
- * The person's own themes (Settings → Common → Theme and appearance): upload one, see it on the page, keep it
+ * The person's own themes (Settings → You → Appearance): upload one, see it on the page, keep it
  * or not. A file is checked before anything is shown (readTheme: its size, that it's JSON, every
  * field), and the server checks it again before it keeps it. A theme is only ever settings: the
  * app writes the CSS from them (themes/compile.ts), so nothing in a file can run.

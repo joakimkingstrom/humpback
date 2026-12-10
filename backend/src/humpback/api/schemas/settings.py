@@ -131,7 +131,7 @@ class BackgroundCover(BaseModel):
 
 
 class PlayerSettings(BaseModel):
-    """The player's settings (Settings → Player), per account."""
+    """The player's settings (Settings → Play), per account."""
 
     tap: Literal["one", "two"] = Field(
         default="one",

@@ -270,7 +270,7 @@ async def _editable(db: DbDep, user: User, server_id: int) -> tuple[UserServer, 
     if not server.tag_editing:
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,
-            'Turn on "Allow changing files" first (Settings → Music files).',
+            'Turn on "Allow changing files" first (Settings → Library).',
         )
     return us, server
 
@@ -526,7 +526,7 @@ async def tag_history(
     ] = False,
 ) -> list[TagChangeSetOut]:
     """Edits (newest first) that changed an album's or an artist's files, or any: only
-    those that wrote something, unless `everything` (the others are on Settings → Jobs)."""
+    those that wrote something, unless `everything` (the others are on Settings → About → Jobs)."""
     us = await owner_server(db, user, server_id)
     touched = select(TagChange.change_set_id)
     if not everything:

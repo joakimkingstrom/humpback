@@ -31,7 +31,7 @@ export function NewsList({ serverId, artists = false }: { serverId: number; arti
   if (found.isPending) return <Spinner small />
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
   if (!found.data.enabled)
-    return <p className="text-sm text-muted">Music news is off on this server: an admin switches it on in Settings → Services → News.</p>
+    return <p className="text-sm text-muted">Music news is off on this server: an admin switches it on in Settings → Services → Other.</p>
   const stories = found.data.stories
   if (!stories.length)
     return (
@@ -112,7 +112,7 @@ export function NewsSources() {
     <div>
       <p className="mb-2 text-sm font-semibold">News from</p>
       {sources.length === 0 ? (
-        <p className="text-sm text-muted">No sources yet: an admin picks them in Settings → Services → News.</p>
+        <p className="text-sm text-muted">No sources yet: an admin picks them in Settings → Services → Other.</p>
       ) : (
         <ul className="max-h-72 space-y-2 overflow-y-auto" aria-label="News sources">
           {sources.map((f) => (
@@ -128,7 +128,7 @@ export function NewsSources() {
       )}
       <p className="mt-3 text-xs text-muted">
         For both news widgets. Feeds of your own:{' '}
-        <Link to="/settings/common/news" className="underline">
+        <Link to="/settings/you/account/news" className="underline">
           Settings
         </Link>
         .
@@ -182,7 +182,7 @@ function AddFeed({ everyone = false }: { everyone?: boolean }) {
   )
 }
 
-/** Settings → Services → News (admins): news on or off, and everyone's feeds. */
+/** Settings → Services → Other (admins): news on or off, and everyone's feeds. */
 export function NewsAdminCard() {
   const found = useNewsAdmin()
   const turn = useSwitchNews()
@@ -268,14 +268,14 @@ export function YourNewsFeedsCard() {
   if (!found.data?.enabled) return null
   const feeds = found.data.feeds
   return (
-    <Card title="Your news feeds">
+    <Card title="Personal news feeds">
       <div className="space-y-3 text-sm">
         <p className="text-muted">
           Feeds of your own for Play&rsquo;s news widgets, beside the server&rsquo;s (
           <Link to="/play" className="underline">
             Play
           </Link>
-          ): only you see them.
+          ). They’re yours alone: nobody else here sees them or what they bring.
         </p>
         {feeds.length > 0 && (
           <ul className="divide-y divide-border" aria-label="Your news feeds">

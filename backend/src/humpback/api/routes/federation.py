@@ -1,5 +1,5 @@
 """Servers working together (humpback.federation): what this server says of itself, what
-paired servers may ask of it, and the admin's side (Settings → Other servers).
+paired servers may ask of it, and the admin's side (Settings → humpback.network).
 
 Three routers. `well_known` is for anyone: the server's name and public key. `peers` is at
 /federation, outside /api: no cookies, no CSRF header, every request signed by a paired

@@ -64,7 +64,7 @@ async def run_identify(
     try:
         server = await db.get(PlexServer, job.server_id)
         if server is None or not server.local_path_prefix:
-            raise IdentifyError("Set up the music folder first (Settings → Music files).")
+            raise IdentifyError("Set up the music folder first (Settings → Library).")
         key, _ = await get_acoustid_api_key(db, settings)
         if not key:
             raise IdentifyError("Add an AcoustID application key first (Settings → Services).")

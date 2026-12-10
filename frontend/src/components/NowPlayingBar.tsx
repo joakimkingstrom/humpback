@@ -615,7 +615,7 @@ function IconButton({
 
 /** Whether what plays here goes into Plex's history (and so Humpback's, and scrobbles): on
  * a staging build always there, to try things without them counting; elsewhere only while it's
- * off, so that's never forgotten (it's set in Settings → Player → Playing). */
+ * off, so that's never forgotten (it's set in Settings → Play → Player). */
 function HistoryButton() {
   const settings = usePlayerSettings()
   const save = useSetPreferences()

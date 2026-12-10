@@ -219,14 +219,12 @@ async def run_lookup(
     try:
         server = await db.get(PlexServer, job.server_id)
         if server is None or not server.local_path_prefix:
-            raise LookupStopped("Set up the music folder first (Settings → Music files).")
+            raise LookupStopped("Set up the music folder first (Settings → Library).")
         root = await asyncio.to_thread(Path(server.local_path_prefix).resolve)
         write = job.params.get("write")
         if write:
             if not server.tag_editing:
-                raise LookupStopped(
-                    'Turn on "Allow changing files" first (Settings → Music files).'
-                )
+                raise LookupStopped('Turn on "Allow changing files" first (Settings → Library).')
             change_set = TagChangeSet(
                 server_id=server.id,
                 user_id=job.params.get("user_id"),

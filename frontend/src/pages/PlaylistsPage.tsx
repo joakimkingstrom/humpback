@@ -1204,7 +1204,7 @@ const FOUND: Record<Found, { name: string; about: string }> = {
   covers: {
     name: 'Every cover',
     about:
-      "Every track in the library that's a cover of someone else's (Settings → Services → Covers finds them), newly found covers coming in.",
+      "Every track in the library that's a cover of someone else's (Settings → Services → Music finds them), newly found covers coming in.",
   },
   library: {
     name: 'Your whole library',
@@ -1677,9 +1677,7 @@ function Rules({ draft, set, serverId }: { draft: Draft; set: (patch: Partial<Dr
       </RuleRow>
       <RuleRow label="Covers">
         <Select label="Covers" value={draft.covers} onChange={(covers) => set({ covers })} options={COVERS} />
-        {draft.covers !== 'any' && (
-          <span className="text-xs text-muted">Tracks found to be covers (Settings → Services → Cover tracks).</span>
-        )}
+        {draft.covers !== 'any' && <span className="text-xs text-muted">Tracks found to be covers (Settings → Services → Music).</span>}
       </RuleRow>
       <RuleRow label="Lyrics">
         <Select label="Lyrics" value={draft.lyrics} onChange={(lyrics) => set({ lyrics })} options={LYRICS} />

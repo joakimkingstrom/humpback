@@ -26,9 +26,6 @@ import { loadTheRest, pages } from './lazyPages'
 // (lazyPages). In the first download: the frame, signing in, and the pages people land on
 // (home, Play's home, and Rate, the installed app's start page).
 const { ArtworkPage } = pages(() => import('./pages/ArtworkPage'), 'ArtworkPage')
-const { ScrobblingPage, ServicesPage } = pages(() => import('./pages/ConnectionsPage'), 'ScrobblingPage', 'ServicesPage')
-const { UsersPage } = pages(() => import('./pages/AdminPage'), 'UsersPage')
-const { ExportPage } = pages(() => import('./pages/ExportPage'), 'ExportPage')
 const { HistoryLayout, ListensPage } = pages(() => import('./pages/HistoryPage'), 'HistoryLayout', 'ListensPage')
 const { TracksPage } = pages(() => import('./pages/TracksPage'), 'TracksPage')
 const { ShareMixesPage } = pages(() => import('./pages/ShareMixesPage'), 'ShareMixesPage')
@@ -48,14 +45,8 @@ const { AlbumPage, ArtistPage, LibraryAlbumsPage, LibraryArtistsPage, LibraryPag
 )
 const { LibraryStatsPage } = pages(() => import('./pages/LibraryStatsPage'), 'LibraryStatsPage')
 const { RequestsPage } = pages(() => import('./pages/RequestsPage'), 'RequestsPage')
-const { TailscalePage } = pages(() => import('./pages/TailscalePage'), 'TailscalePage')
-const { OtherServersPage } = pages(() => import('./pages/OtherServersPage'), 'OtherServersPage')
-const { MetadataSettingsPage } = pages(() => import('./pages/MetadataSettingsPage'), 'MetadataSettingsPage')
-const { SonicPage } = pages(() => import('./pages/SonicPage'), 'SonicPage')
 const { LyricsPage } = pages(() => import('./pages/LyricsPage'), 'LyricsPage')
-const { ListeningSettingsPage } = pages(() => import('./pages/ListeningSettingsPage'), 'ListeningSettingsPage')
 const { LivePage } = pages(() => import('./pages/LivePage'), 'LivePage')
-const { GameSettingsPage } = pages(() => import('./pages/GameSettingsPage'), 'GameSettingsPage')
 const { GigsPage } = pages(() => import('./pages/GigsPage'), 'GigsPage')
 const { MapPage } = pages(() => import('./pages/MapPage'), 'MapPage')
 const { PlaylistEditorPage, PlaylistSongsPage, PlaylistsPage } = pages(
@@ -64,8 +55,6 @@ const { PlaylistEditorPage, PlaylistSongsPage, PlaylistsPage } = pages(
   'PlaylistSongsPage',
   'PlaylistsPage',
 )
-const { PlaylistImagesPage } = pages(() => import('./pages/PlaylistImagesPage'), 'PlaylistImagesPage')
-const { ProfilePage } = pages(() => import('./pages/ProfilePage'), 'ProfilePage')
 const { RatingsPage } = pages(() => import('./pages/RatingsPage'), 'RatingsPage')
 const { RediscoverPage } = pages(() => import('./pages/RediscoverPage'), 'RediscoverPage')
 const { PlayRediscoverPage } = pages(() => import('./pages/PlayRediscover'), 'PlayRediscoverPage')
@@ -73,20 +62,10 @@ const { ReleasesPage } = pages(() => import('./pages/ReleasesPage'), 'ReleasesPa
 const { RewindPage } = pages(() => import('./pages/RewindPage'), 'RewindPage')
 const { ScoresPage } = pages(() => import('./pages/ScoresPage'), 'ScoresPage')
 const { TastePage } = pages(() => import('./pages/TastePage'), 'TastePage')
-const { CommonSettingsPage, PlayerSettingsPage } = pages(() => import('./pages/SettingsTabs'), 'CommonSettingsPage', 'PlayerSettingsPage')
-const { AboutPage } = pages(() => import('./pages/AboutPage'), 'AboutPage')
 const { SharePage } = pages(() => import('./pages/SharePage'), 'SharePage')
 const { MixTapeMakerPage } = pages(() => import('./pages/MixTapeMaker'), 'MixTapeMakerPage')
 const { StationEditorPage } = pages(() => import('./pages/StationEditor'), 'StationEditorPage')
-const { JobsPage } = pages(() => import('./pages/JobsPage'), 'JobsPage')
-const { NewMusicSettingsPage } = pages(() => import('./pages/NewMusicSettingsPage'), 'NewMusicSettingsPage')
-const { FilesSettingsPage, FontsSettingsPage, LibrarySettingsPage, SettingsLayout } = pages(
-  () => import('./pages/SettingsPage'),
-  'FilesSettingsPage',
-  'FontsSettingsPage',
-  'LibrarySettingsPage',
-  'SettingsLayout',
-)
+const { SettingsLayout } = pages(() => import('./pages/SettingsLayout'), 'SettingsLayout')
 const { StatsPage } = pages(() => import('./pages/StatsPage'), 'StatsPage')
 const { DiscoverPage } = pages(() => import('./pages/DiscoverPage'), 'DiscoverPage')
 const { TagEditingPage } = pages(() => import('./pages/TagEditingPage'), 'TagEditingPage')
@@ -192,45 +171,10 @@ const router = createBrowserRouter([
       { path: 'playlists/new', element: <Navigate to="/library/playlists/new" replace /> },
       { path: 'playlists/:id', element: <PlaylistRedirect /> },
       { path: 'live', element: <Navigate to="/gigs" replace /> },
-      {
-        path: 'settings',
-        element: <SettingsLayout />,
-        children: [
-          { index: true, element: <CommonSettingsPage /> },
-          { path: 'common', element: <Navigate to="/settings" replace /> },
-          { path: 'common/:part', element: <CommonSettingsPage /> },
-          { path: 'player', element: <PlayerSettingsPage /> },
-          { path: 'player/:part', element: <PlayerSettingsPage /> },
-          { path: 'player/:part/:sub', element: <PlayerSettingsPage /> },
-          { path: 'about', element: <AboutPage /> },
-          { path: 'listening', element: <ListeningSettingsPage /> },
-          { path: 'scrobbling', element: <ScrobblingPage /> },
-          { path: 'services', element: <ServicesPage /> },
-          { path: 'services/:kind', element: <ServicesPage /> },
-          { path: 'users', element: <UsersPage /> },
-          { path: 'connections', element: <Navigate to="/settings/scrobbling" replace /> },
-          { path: 'export', element: <ExportPage /> },
-          { path: 'export/:part', element: <ExportPage /> },
-          { path: 'appearance', element: <Navigate to="/profile" replace /> },
-          { path: 'artwork', element: <Navigate to="/settings/fonts/offered" replace /> },
-          { path: 'fonts', element: <FontsSettingsPage /> },
-          { path: 'fonts/:part', element: <FontsSettingsPage /> },
-          { path: 'files', element: <FilesSettingsPage /> },
-          { path: 'files/:part', element: <FilesSettingsPage /> },
-          { path: 'new-music', element: <NewMusicSettingsPage /> },
-          { path: 'playlist-images', element: <PlaylistImagesPage /> },
-          { path: 'game', element: <GameSettingsPage /> },
-          { path: 'jobs', element: <JobsPage /> },
-          { path: 'library', element: <LibrarySettingsPage /> },
-          { path: 'tailscale', element: <TailscalePage /> },
-          { path: 'other-servers', element: <OtherServersPage /> },
-          { path: 'metadata', element: <MetadataSettingsPage /> },
-          { path: 'sonic', element: <SonicPage /> },
-          { path: 'admin', element: <Navigate to="/settings" replace /> },
-        ],
-      },
+      // (Every settings page, and the addresses they had before: pages/SettingsLayout.)
+      { path: 'settings/*', element: <SettingsLayout /> },
       { path: 'admin', element: <Navigate to="/settings" replace /> },
-      { path: 'profile', element: <ProfilePage /> },
+      { path: 'profile', element: <Navigate to="/settings/you/profile" replace /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

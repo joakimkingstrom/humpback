@@ -1,4 +1,3 @@
-import { usePlexConnected } from '../api/library'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
@@ -21,7 +20,7 @@ import {
 import { Stepper } from '../components/controls'
 import { JobStop } from '../components/JobStop'
 import { Button, Card, Notice, Spinner } from '../components/ui'
-import { fieldClass, cardGrid } from '../components/looks'
+import { fieldClass } from '../components/looks'
 import { formatCount, formatRelative } from '../format'
 
 /** From 1 Dec 2026 Last.fm only lets Last.fm Pro subscribers' keys read scrobbles (imports);
@@ -30,23 +29,10 @@ const BEFORE_LASTFM_PRO = Date.now() < Date.UTC(2026, 11, 1)
 
 const inputClass = `w-full ${fieldClass}`
 
-export function ListeningSettingsPage() {
-  // Reading Plex's history, and telling its skips from its plays, are only for a Plex server:
-  // what plays from a music folder is recorded as it plays.
-  const plex = usePlexConnected()
-  return (
-    <div className={cardGrid}>
-      {plex && <PlexPlaysCard />}
-      {plex && <SkipsCard />}
-      <DeleteHistoryCard />
-    </div>
-  )
-}
-
-function PlexPlaysCard() {
+export function PlexPlaysCard() {
   const capture = usePlexCapture()
   return (
-    <Card title="Plays from Plex">
+    <Card title="Import from Plex">
       <p className="mb-4 text-sm text-muted">
         Humpback reads your servers' play history every 5 minutes, including plays from before you connected. A Last.fm scrobble of the same
         play counts only once.
@@ -57,7 +43,7 @@ function PlexPlaysCard() {
         <Notice tone="error">{errorMessage(capture.error)}</Notice>
       ) : capture.data.length === 0 ? (
         <p className="text-sm text-muted">
-          <Link to="/settings/common/music" className="text-accent underline">
+          <Link to="/settings/common/library/folders" className="text-accent underline">
             Connect a server
           </Link>{' '}
           to start.
@@ -207,8 +193,8 @@ export function LastFmImportCard({ isAdmin }: { isAdmin: boolean }) {
             {isAdmin ? (
               <>
                 Add a Last.fm API key in{' '}
-                <Link to="/settings/scrobbling" className="underline">
-                  Settings → Scrobbling
+                <Link to="/settings/you/account/scrobbling" className="underline">
+                  Settings → Account → Scrobbling
                 </Link>
                 .
               </>
@@ -344,7 +330,7 @@ export function ListenBrainzCard() {
   )
 
   return (
-    <Card title="Scrobble to ListenBrainz">
+    <Card title="ListenBrainz">
       <div className="space-y-4">
         <p className="text-sm text-muted">
           Sends your new plays to{' '}
@@ -514,9 +500,9 @@ function ConfirmDelete({ label, source }: { label: string; source: ListenSource 
   )
 }
 
-function DeleteHistoryCard() {
+export function DeleteHistoryCard() {
   return (
-    <Card title="Your history">
+    <Card title="Delete">
       <div className="space-y-4">
         <p className="text-sm text-muted">
           Deleting removes listens from Humpback only. Last.fm, ListenBrainz and Plex keep their own copies.
@@ -531,7 +517,7 @@ function DeleteHistoryCard() {
   )
 }
 
-function SkipsCard() {
+export function SkipsCard() {
   const me = useMe()
   const save = useSetPreferences()
   const [value, setValue] = useState<number | null>(null)

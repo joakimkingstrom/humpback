@@ -178,7 +178,7 @@ function ArtworkBody({ serverId, albumKey, art, canWrite }: { serverId: number; 
           {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
         </div>
       ) : (
-        <p className="text-xs text-muted">Turn on "Allow changing files" (Settings → Music files → Folder scan) to embed or save covers.</p>
+        <p className="text-xs text-muted">Turn on "Allow changing files" (Settings → Library → Scans) to embed or save covers.</p>
       )}
     </div>
   )
@@ -192,7 +192,7 @@ export function ArtworkSummaryCard({ serverId, canWrite }: { serverId: number; c
   const s = summary.data
   if (!s || s.songs === 0) return null
   return (
-    <Card title="Artwork in the files">
+    <Card title="Album artwork">
       <div className="space-y-3 text-sm">
         <ul className="space-y-1">
           <li>

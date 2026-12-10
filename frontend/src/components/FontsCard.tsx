@@ -8,7 +8,7 @@ import { pillClass } from './looks'
 import { Segmented } from './Segmented'
 import { Card, Notice } from './ui'
 
-/** Settings → Common → Theme and appearance: fonts of your own for the app's headings, its
+/** Settings → You → Appearance: fonts of your own for the app's headings, its
  * names and numbers, and its text, from the fonts offered here. Kept on the account. */
 export function FontsCard() {
   const me = useMe()
@@ -48,7 +48,7 @@ export function FontsCard() {
         {me.data?.is_admin && (
           <p className="text-xs text-muted">
             Which fonts are offered is an admin&rsquo;s choice:{' '}
-            <Link to="/settings/fonts/offered" className="text-accent underline">
+            <Link to="/settings/explore/fonts/installed" className="text-accent underline">
               Text logo fonts
             </Link>
             .

@@ -50,46 +50,47 @@ const SERVICES: { value: ScrobbleService; label: string; group: string; url?: st
 ]
 const field = `w-full ${fieldClass}`
 
-/** Other places your new plays are scrobbled to: listed compactly, added from a list. */
-export function ScrobbleServicesCard() {
+/** What the two scrobble cards share: the service being set up again from its row. */
+export type ScrobbleAgain = { again: ScrobbleTarget | null; setAgain: (target: ScrobbleTarget | null) => void }
+
+/** The other places your new plays are scrobbled to, listed compactly. Nothing until
+ * there's one. */
+export function ScrobbleTargetsCard({ setAgain }: ScrobbleAgain) {
   const targets = useScrobblers()
-  const [choice, setChoice] = useState<Choice>('')
-  const [again, setAgain] = useState<ScrobbleTarget | null>(null)
-  const adding = (again?.service ?? choice) as Choice
+  if (targets.isError)
+    return (
+      <Card title="Other scrobble services">
+        <Notice tone="error">{errorMessage(targets.error)}</Notice>
+      </Card>
+    )
+  if (!targets.data?.length) return null
   return (
-    <Card title="More scrobble services">
+    <Card title="Other scrobble services">
+      <ul className="divide-y divide-border rounded-lg border border-border text-sm" aria-label="Scrobble services">
+        {targets.data.map((t) => (
+          <TargetRow key={t.id} target={t} onAgain={() => setAgain(t)} />
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
+/** Adding another place to scrobble to, from a list. */
+export function AddScrobbleServiceCard({ again, setAgain }: ScrobbleAgain) {
+  const [choice, setChoice] = useState<Choice>('')
+  const adding = (again?.service ?? choice) as Choice
+  const done = () => {
+    setChoice('')
+    setAgain(null)
+  }
+  return (
+    <Card title="Add scrobble service">
       <div className="space-y-3 text-sm">
         <p className="text-muted">Send your new plays to other services too, like Last.fm, Maloja, Koito, Multi-Scrobbler or Libre.fm.</p>
-        {targets.isPending ? (
-          <Spinner small />
-        ) : targets.isError ? (
-          <Notice tone="error">{errorMessage(targets.error)}</Notice>
-        ) : (
-          targets.data.length > 0 && (
-            <ul className="divide-y divide-border rounded-lg border border-border" aria-label="Scrobble services">
-              {targets.data.map((t) => (
-                <TargetRow key={t.id} target={t} onAgain={() => setAgain(t)} />
-              ))}
-            </ul>
-          )
-        )}
         {adding === 'lastfm' ? (
-          <LastFmConnect
-            onDone={() => {
-              setChoice('')
-              setAgain(null)
-            }}
-          />
+          <LastFmConnect onDone={done} />
         ) : adding ? (
-          <AddForm
-            key={`${adding}-${again?.id ?? ''}`}
-            service={adding}
-            url={again?.url}
-            onDone={() => {
-              setChoice('')
-              setAgain(null)
-            }}
-          />
+          <AddForm key={`${adding}-${again?.id ?? ''}`} service={adding} url={again?.url} onDone={done} />
         ) : (
           <Select<Choice>
             label="Add a scrobble service"
@@ -149,7 +150,7 @@ function TargetRow({ target, onAgain }: { target: ScrobbleTarget; onAgain: () =>
 
 /**
  * Last.fm: approved on last.fm itself (Humpback never sees the password), which sends
- * the person back to Settings → Scrobbling.
+ * the person back to Settings → Account → Scrobbling.
  */
 function LastFmConnect({ onDone }: { onDone: () => void }) {
   const lastfm = useLastFmScrobbling()
@@ -165,7 +166,7 @@ function LastFmConnect({ onDone }: { onDone: () => void }) {
         </p>
       ) : (
         <p className="text-muted">
-          Not set up on this server yet: an admin needs to add a Last.fm API key and its shared secret (Settings → Scrobbling).
+          Not set up on this server yet: an admin needs to add a Last.fm API key and its shared secret (Settings → Account → Scrobbling).
         </p>
       )}
       <div className="flex gap-2">

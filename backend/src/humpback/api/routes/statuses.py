@@ -45,7 +45,7 @@ router = APIRouter(prefix="/api/status", tags=["health"])
 State = Literal["ok", "warning", "error", "off"]
 NEAR_LIMIT = 0.8
 SEARXNG_TTL = 60.0
-SERVICES = "/settings/services"
+SERVICES = "/settings/common/services"
 _searxng: tuple[str, float, bool] | None = None  # (url, checked at, healthy)
 
 
@@ -152,9 +152,7 @@ async def instance_connections(
         usage = await get_datathistle_usage(db)
         out.append(data_thistle(tokens, usage, admin, dt.datetime.now(dt.UTC)))
     simple("setlist.fm", (await get_setlistfm_api_key(db, settings))[0] is not None, gigs)
-    simple(
-        "Last.fm", (await get_lastfm_api_key(db, settings))[0] is not None, "/settings/scrobbling"
-    )
+    simple("Last.fm", (await get_lastfm_api_key(db, settings))[0] is not None, f"{SERVICES}/other")
     simple("Spotify", await get_spotify_app(db, settings) is not None, f"{SERVICES}/playlists")
     simple(
         "fanart.tv", (await get_fanart_api_key(db, settings))[0] is not None, f"{SERVICES}/artwork"
@@ -165,19 +163,19 @@ async def instance_connections(
         f"{SERVICES}/playlists",
     )
     simple(
-        "AcoustID", (await get_acoustid_api_key(db, settings))[0] is not None, f"{SERVICES}/files"
+        "AcoustID", (await get_acoustid_api_key(db, settings))[0] is not None, f"{SERVICES}/music"
     )
     # (Nothing is sent to MusicBrainz without a contact: covers, releases and band members
     # wait for it, so admins are told.)
     if (await get_musicbrainz_contact(db, settings))[0]:
-        out.append(instance("MusicBrainz", "ok", None, f"{SERVICES}/musicbrainz"))
+        out.append(instance("MusicBrainz", "ok", None, f"{SERVICES}/music"))
     else:
         out.append(
             instance(
                 "MusicBrainz",
                 "warning",
                 "Needs a contact: nothing is asked of it until one is set",
-                f"{SERVICES}/musicbrainz",
+                f"{SERVICES}/music",
             )
         )
     if tailscale.available(settings):  # only with its container (the compose profile)
@@ -185,10 +183,12 @@ async def instance_connections(
         try:
             found = await tailscale.keep_down(settings, await tailscale.status(settings))
         except tailscale.TailscaleError:
-            out.append(instance("Tailscale", "error", "Not answering", "/settings/tailscale"))
+            out.append(
+                instance("Tailscale", "error", "Not answering", "/settings/common/tailscale")
+            )
         else:
             state, detail = tailscale.health(found, serve=serve, funnel=funnel)
-            out.append(instance("Tailscale", state, detail, "/settings/tailscale"))  # type: ignore[arg-type]
+            out.append(instance("Tailscale", state, detail, "/settings/common/tailscale"))  # type: ignore[arg-type]
     searxng = "SearXNG (image search)"
     if not settings.searxng_url:
         out.append(instance(searxng, "off", "Not set up"))
@@ -234,15 +234,21 @@ async def your_connections(db: DbDep, user_id: int) -> list[ConnectionStatus]:
                 "Plex",
                 "error",
                 last.error or "The last sync failed",
-                "/settings/common/music",
+                "/settings/common/plex",
                 us.server.name,
             )
         else:
-            add("Plex", "ok", None, "/settings/common/music", us.server.name)
+            add("Plex", "ok", None, "/settings/common/plex", us.server.name)
     link = await db.get(ListenBrainzLink, user_id)
     if link is not None:
         state: State = "error" if link.paused else "warning" if link.last_error else "ok"
-        add("ListenBrainz", state, link.last_error, "/settings/scrobbling", link.username)
+        add(
+            "ListenBrainz",
+            state,
+            link.last_error,
+            "/settings/you/account/scrobbling",
+            link.username,
+        )
     targets = await db.scalars(
         select(ScrobbleTarget).where(ScrobbleTarget.user_id == user_id).order_by(ScrobbleTarget.id)
     )
@@ -252,7 +258,7 @@ async def your_connections(db: DbDep, user_id: int) -> list[ConnectionStatus]:
             service_label(target.service),
             state,
             target.last_error,
-            "/settings/scrobbling",
+            "/settings/you/account/scrobbling",
             target.username,
         )
     for feed in await db.scalars(select(LiveFeed).where(LiveFeed.user_id == user_id)):

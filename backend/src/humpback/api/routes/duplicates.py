@@ -39,7 +39,7 @@ async def find_duplicates(server_id: int, db: DbDep, user: UserDep) -> FileScanO
     server = await db.get(PlexServer, us.server_id)
     if server is None or not server.local_path_prefix:
         raise HTTPException(
-            status.HTTP_409_CONFLICT, "Set up the music folder first (Settings → Music files)."
+            status.HTTP_409_CONFLICT, "Set up the music folder first (Settings → Library)."
         )
     job = FileScan(server_id=us.server_id, kind="dupes", params={}, status="queued")
     db.add(job)

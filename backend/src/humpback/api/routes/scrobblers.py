@@ -32,7 +32,7 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/scrobblers", tags=["listens"])
 MAX_TARGETS = 10
 # Where the Last.fm sign-in comes back to (with ?lastfm=connected, or a reason it didn't).
-BACK = "/settings/scrobbling"
+BACK = "/settings/you/account/scrobbling"
 
 
 async def _out(db: DbDep, target: ScrobbleTarget) -> ScrobbleTargetOut:

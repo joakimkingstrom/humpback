@@ -387,12 +387,12 @@ describe('GigsPage', () => {
 
   it('points to Settings for importing and exporting', async () => {
     renderPage()
-    expect(await screen.findByRole('link', { name: 'Settings → Export & import' })).toHaveAttribute('href', '/settings/export/gigs')
+    expect(await screen.findByRole('link', { name: 'Settings → Import & Export' })).toHaveAttribute('href', '/settings/you/data/gigs')
     expect(screen.queryByLabelText('setlist.fm username')).not.toBeInTheDocument()
   })
 })
 
-describe('Gig import and export (Settings → Export & import → Gigs)', () => {
+describe('Gig import and export (Settings → Import & Export → Gigs)', () => {
   it('imports from setlist.fm and offers exports', async () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

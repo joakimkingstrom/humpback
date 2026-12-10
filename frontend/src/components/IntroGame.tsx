@@ -70,8 +70,8 @@ export function GameIntro({
       </div>
       <p className="text-xs text-muted">
         Round length, guesses, and more:{' '}
-        <Link to="/settings/game" className="underline hover:text-text">
-          Settings → Guess the intro
+        <Link to="/settings/explore/games/intro" className="underline hover:text-text">
+          Settings → Games
         </Link>
         .
       </p>

@@ -25,13 +25,13 @@ function duration(from: string | null | undefined, to: string | null | undefined
 
 /** Where to see more of a job (its own page). */
 function more(job: Job): { to: string; label: string } | null {
-  if (job.kind === 'edits') return { to: '/settings/files/history', label: 'Tag history' }
+  if (job.kind === 'edits') return { to: '/settings/common/library/history', label: 'Tag history' }
   if (job.kind === 'files' && job.subkind === 'lyrics') return { to: '/library/edit/lyrics', label: 'Lyrics' }
-  if (job.kind === 'files' && job.subkind === 'identify') return { to: '/settings/files/unknown', label: 'Unknown files' }
-  if (job.kind === 'files' && job.subkind === 'scan') return { to: '/settings/files/scan', label: 'Folder scan' }
+  if (job.kind === 'files' && job.subkind === 'identify') return { to: '/settings/common/library/scans', label: 'Unknown files' }
+  if (job.kind === 'files' && job.subkind === 'scan') return { to: '/settings/common/library/scans', label: 'Folder scan' }
   if (job.kind === 'artwork') return { to: '/library/edit/artist-pics', label: 'Artwork' }
-  if (job.kind === 'sync') return { to: '/settings/common/music', label: 'Servers' }
-  if (job.kind === 'imports') return { to: '/settings/listening', label: 'Listening history' }
+  if (job.kind === 'sync') return { to: '/settings/common/library/folders', label: 'Servers' }
+  if (job.kind === 'imports') return { to: '/settings/you/data/scrobbles', label: 'Listening history' }
   return null
 }
 
@@ -109,7 +109,7 @@ function FinishedJob({ job }: { job: Job }) {
   )
 }
 
-/** Settings → Jobs: what the worker is doing and has done, for you and the servers you own. */
+/** Settings → About → Jobs: what the worker is doing and has done, for you and the servers you own. */
 export function JobsPage() {
   const jobs = useJobs()
   if (jobs.isPending) return <Spinner />
@@ -117,7 +117,7 @@ export function JobsPage() {
   const { active, finished } = jobs.data
   return (
     <div className="space-y-4">
-      <Card title="Running and waiting" action={active.length > 0 ? <Badge>{formatCount(active.length)}</Badge> : undefined}>
+      <Card title="Active and queued" action={active.length > 0 ? <Badge>{formatCount(active.length)}</Badge> : undefined}>
         {active.length === 0 ? (
           <p className="text-sm text-muted">Nothing's running or waiting.</p>
         ) : (

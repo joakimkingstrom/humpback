@@ -3,7 +3,7 @@ import { comboOf, showKeys, SHORTCUTS, TAKEN, useShortcuts, type ShortcutId } fr
 import { Card } from './ui'
 import { Tooltip } from './Tooltip'
 
-/** Settings → Player → Keyboard shortcuts: every shortcut the site has, and changing them (the
+/** Settings → Play → Keyboard shortcuts: every shortcut the site has, and changing them (the
  * next keys pressed; two in a row make a pair). Keys another one had are swapped with it. */
 export function ShortcutSettings() {
   const { keys, changed, set, reset } = useShortcuts()

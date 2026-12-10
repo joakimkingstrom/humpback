@@ -340,7 +340,7 @@ const DEFAULT_PLAYER: PlayerSettings = {
   skip_fade_seconds: 3,
 }
 
-/** The player's settings (Settings → Player), with their defaults. */
+/** The player's settings (Settings → Play), with their defaults. */
 export function usePlayerSettings(): PlayerSettings {
   return { ...DEFAULT_PLAYER, ...useMe().data?.preferences?.player }
 }

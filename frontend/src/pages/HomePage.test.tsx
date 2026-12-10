@@ -227,7 +227,7 @@ it('lists every connection on the Status card', async () => {
   expect(screen.getByText('SearXNG (image search)')).toBeTruthy()
   // Services not set up aren't named: one line says there are more, linking admins to them.
   expect(screen.queryByText('Ticketmaster')).toBeNull()
-  expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/settings/services')
+  expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/settings/common/services')
   // The version, and the commit it was built from (linked).
   expect(screen.getByRole('link', { name: 'abcdef1' }).getAttribute('href')).toMatch(/\/commit\/abcdef1234567$/)
   // A summary up top; tiles grouped: Humpback itself, yours, the services here.

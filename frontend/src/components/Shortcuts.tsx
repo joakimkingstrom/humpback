@@ -26,7 +26,7 @@ function otherDialog(): boolean {
   )
 }
 
-/** The site's keyboard shortcuts (Settings → Player → Keyboard shortcuts), listened for on
+/** The site's keyboard shortcuts (Settings → Play → Keyboard shortcuts), listened for on
  * every page. Nothing to draw. */
 export function Shortcuts() {
   const { keys } = useShortcuts()
@@ -88,7 +88,7 @@ export function Shortcuts() {
         case 'radios':
           return go('/play/radios')
         case 'settings':
-          return go(inPlay ? '/settings/player' : '/settings')
+          return go(inPlay ? '/settings/play' : '/settings')
       }
     }
     const onKey = (e: KeyboardEvent) => {

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, unwrap, type Schemas } from './client'
 
-/** Other Humpback servers this one is paired with (Settings → Other servers, admins). */
+/** Other Humpback servers this one is paired with (Settings → humpback.network, admins). */
 
 const key = ['federation'] as const
 

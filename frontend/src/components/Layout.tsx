@@ -71,7 +71,7 @@ const PLAY_NAV: (NavItem | NavGroup)[] = [
       { to: '/play/share', label: 'Share' },
     ],
   },
-  { to: '/settings/player', label: 'Settings', match: '/settings' },
+  { to: '/settings/play', label: 'Settings', match: '/settings' },
 ]
 
 const NAV: NavItem[] = [
@@ -229,7 +229,7 @@ export function Layout() {
   const online = useOnline()
   const location = useLocation()
   const navigate = useNavigate()
-  // Play's click and hold (Settings → Player). Swapping needs 1-tap (in 2-tap a click opens
+  // Play's click and hold (Settings → Play). Swapping needs 1-tap (in 2-tap a click opens
   // the menu).
   const { hold, hold_ms: ms, hold_swap: swap, tap } = playerSettings
   useEffect(() => {
@@ -266,7 +266,7 @@ export function Layout() {
     // (Play's pointers are drawn in them.)
     applyPointers()
   }, [accent, cover, theme])
-  // Fonts of their own choosing (Settings → Common → Theme and appearance).
+  // Fonts of their own choosing (Settings → You → Appearance).
   const fonts = me?.preferences?.fonts
   useEffect(() => applyFonts(fonts), [fonts])
   useAppTime(Boolean(me))
@@ -373,7 +373,7 @@ export function Layout() {
             {/* (The demo has no one to be, nor to sign out.) */}
             {import.meta.env.MODE !== 'demo' && (
               <>
-                <NavLink to="/profile" aria-label="Your profile" className="rounded-full focus-visible:outline-2">
+                <NavLink to="/settings/you/profile" aria-label="Your profile" className="rounded-full focus-visible:outline-2">
                   <Avatar url={me.thumb_url} name={me.username} />
                 </NavLink>
                 <button

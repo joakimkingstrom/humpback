@@ -8,7 +8,7 @@ albums arrive in Plex (Settings → New music), done after each library sync.
 
 "New" is added to Plex after the last check: each run moves that mark on, and turning the
 first action on sets it to then, so the library already there isn't worked through. One
-notification says what was found and what's being done (the jobs show on Settings → Jobs).
+notification says what was found and what's being done (the jobs show on Settings → About → Jobs).
 """
 
 from __future__ import annotations
@@ -155,7 +155,7 @@ async def act(
     lookup: FileScan | None = None
     if choices.lyrics and albums:
         if not server.local_path_prefix:
-            notes.append("No lyrics: the music folder isn't set up (Settings → Music files).")
+            notes.append("No lyrics: the music folder isn't set up (Settings → Library).")
         else:
             lyrics: dict[str, Any] = {"albums": sorted(a.rating_key for a in albums), "mode": "new"}
             write = choices.lyrics_write
@@ -212,7 +212,7 @@ async def act(
             level="info",
             title=f"New in Plex: {what}",
             detail=" ".join([f"{detail}. {action}.", *notes]),
-            link="/settings/jobs",
+            link="/settings/about/jobs",
         ),
         now,
     )

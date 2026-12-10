@@ -297,7 +297,7 @@ async def run_rename_plan(db: AsyncSession, job_id: int) -> None:
     try:
         server = await db.get(PlexServer, job.server_id)
         if server is None or not server.local_path_prefix:
-            raise TemplateError("Set up the music folder first (Settings → Music files).")
+            raise TemplateError("Set up the music folder first (Settings → Library).")
         root = await asyncio.to_thread(Path(server.local_path_prefix).resolve)
         template = check_template(job.params["template"])
         files = await _files(db, job.server_id, job.params["scope"], int(job.params["key"]))

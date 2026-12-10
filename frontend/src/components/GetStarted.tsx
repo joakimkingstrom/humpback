@@ -94,10 +94,10 @@ function steps(admin: boolean, ready: boolean, own: boolean): Step[] {
         <div className={cardGrid}>
           <Card title="Where things are">
             <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
-              <li>Your music and Plex servers: Settings → Servers.</li>
-              <li>Your history, in and out: Settings → Export &amp; import.</li>
+              <li>Your music folder: Settings → Library → Folders.</li>
+              <li>Your history, in and out: Settings → Import &amp; Export.</li>
               {admin && <li>The analysis, and teaching the dials your ear: Settings → Sonic analysis.</li>}
-              <li>Other apps (Symfonium, Feishin and the like), and passkeys: your profile.</li>
+              <li>Other apps (Symfonium, Feishin and the like), and passkeys: Settings → Account.</li>
             </ul>
           </Card>
           <TourButtons />
@@ -118,11 +118,11 @@ export function GetStarted() {
   const own = Boolean(servers.data?.some((s) => s.kind === 'own'))
   const [later, setLater] = useState(() => Boolean(sessionStorage.getItem(LATER)))
   // Open by itself once the servers are known and none has a library (unless put off this
-  // visit; not on Settings → Common → Your music, where the same choices are), or when asked; then it stays open,
+  // visit; not on Settings → Library → Folders, where the same choices are), or when asked; then it stays open,
   // through its steps, till it's closed.
   const [open, setOpen] = useState(false)
   const [at, setAt] = useState(0)
-  const wanted = asked || (servers.isSuccess && !ready && pathname !== '/settings/common/music' && !later)
+  const wanted = asked || (servers.isSuccess && !ready && pathname !== '/settings/common/library/folders' && !later)
   if (wanted && !open) setOpen(true)
   // (The import's window, opened from a step here, takes its place while it's up.)
   if (!open || (importing.open && !importing.minimised)) return null

@@ -1,6 +1,6 @@
 import { useState, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react'
 import { Loader } from './Mark'
-import { buttonClass, type ButtonSize, type Variant } from './looks'
+import { buttonClass, cardGrid, type ButtonSize, type Variant } from './looks'
 
 /** A pill that's on or off: one of a row of filters or periods. */
 export function Chip({
@@ -256,6 +256,18 @@ export function ProgressBar({ label, done, total }: { label: string; done: numbe
       aria-valuenow={total ? done : undefined}
     >
       <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${total ? (done / total) * 100 : 5}%` }} />
+    </div>
+  )
+}
+
+/** Two columns of cards side by side, each as tall as its own cards (so a short card never
+ * stretches to match its neighbour). On a narrow screen they're one column: the left's cards,
+ * then the right's. */
+export function Columns({ left, right }: { left: ReactNode; right: ReactNode }) {
+  return (
+    <div className={cardGrid}>
+      <div className="min-w-0 space-y-4 empty:hidden">{left}</div>
+      <div className="min-w-0 space-y-4 empty:hidden">{right}</div>
     </div>
   )
 }

@@ -63,7 +63,7 @@ async def test_new_music_gets_logos_covers_and_lyrics(app: FastAPI, plex: FakePl
         assert note is not None
         assert note.title == "New in Plex: 1 album and 1 new artist"
         assert note.detail == "Radiohead · OK Computer. Getting logos, best covers and lyrics."
-        assert note.link == "/settings/jobs"
+        assert note.link == "/settings/about/jobs"
         # Done once: the next sync finds nothing new.
         assert await new_music.act(db, get_settings(), server_id) == {}
 

@@ -30,7 +30,7 @@ export function CoverSourcesCard() {
   })
   const shown = save.isPending ? save.variables : current.data
   return (
-    <Card title="Album cover sources">
+    <Card title="Default sources">
       <div className="space-y-3">
         <p className="text-sm text-muted">
           These need no key, so they're on unless turned off here. A source that's off isn't offered on Library → Edit → Album covers, and

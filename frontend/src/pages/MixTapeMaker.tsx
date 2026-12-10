@@ -736,7 +736,7 @@ function Maker({
           )}
           {!sharing.data?.enabled && (
             <Notice tone="info">
-              Public links are off, so you can try it but not give it: an admin can turn them on (Settings → Player → Public links).
+              Public links are off, so you can try it but not give it: an admin can turn them on (Settings → Play → Public links).
             </Notice>
           )}
           {/* (Narrow windows: no preview beside it, so the buttons are here.) */}

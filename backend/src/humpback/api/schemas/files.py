@@ -23,7 +23,7 @@ class FileScanOut(BaseModel):
 
 
 class FilesSummaryOut(BaseModel):
-    mapped: bool = Field(description="The music folder is mapped (Settings → Music files).")
+    mapped: bool = Field(description="The music folder is mapped (Settings → Library).")
     tag_editing: bool = Field(default=False, description="Tags may be edited (owner's choice).")
     files: int
     matched: int = Field(description="Files that are a Plex track.")

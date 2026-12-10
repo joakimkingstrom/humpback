@@ -32,7 +32,7 @@ function ThisServer({ name, address, keyId, reachable }: { name: string; address
   const [typed, setTyped] = useState<string | null>(null)
   const shown = typed ?? name
   return (
-    <Card title="This server">
+    <Card title="This humpback">
       <div className="space-y-3 text-sm">
         <form
           className="flex flex-wrap items-end gap-2"
@@ -101,7 +101,7 @@ function Pair({ invites }: { invites: { id: number; note?: string | null; expire
   const [note, setNote] = useState('')
   const [link, setLink] = useState('')
   return (
-    <Card title="Pair with a server">
+    <Card title="Pair with another humpback">
       <div className="space-y-4 text-sm">
         <p className="text-muted">
           Two Humpback servers know each other once their admins have paired them: one makes a link, the other uses it. A link works once,
@@ -363,7 +363,7 @@ function Paired({ peer, canShare, full }: { peer: Peer; canShare: boolean; full:
 }
 
 /**
- * Settings → Other servers (admins): the Humpback servers this one is paired with, and
+ * Settings → humpback.network (admins): the Humpback servers this one is paired with, and
  * which of their people this server's library is shared with. Pairing is also the
  * foundation for what servers do together later (passing metadata on).
  */
@@ -388,7 +388,7 @@ export function OtherServersPage() {
       <div className={cardGrid}>
         <ThisServer name={now.name} address={now.address} keyId={now.key_id} reachable={now.reachable} />
         <Pair invites={now.invites} />
-        <Card title="Paired servers" className="lg:col-span-2">
+        <Card title="Paired humpbacks" className="lg:col-span-2">
           {now.peers.length === 0 ? (
             <p className="text-sm text-muted">None yet.</p>
           ) : (

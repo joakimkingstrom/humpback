@@ -85,7 +85,7 @@ function SourceMissing() {
       {me.data?.is_admin ? (
         <>
           Add one in{' '}
-          <Link to="/settings/services" className="underline">
+          <Link to="/settings/common/services" className="underline">
             Settings → Services
           </Link>
           .

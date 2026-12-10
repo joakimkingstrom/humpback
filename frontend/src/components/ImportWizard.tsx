@@ -108,8 +108,8 @@ function Wizard({ minimised }: { minimised: boolean }) {
         ) : !own?.folder ? (
           <Notice tone="warn">
             There&rsquo;s no music folder&rsquo;s library to bring things to yet. Set it up in{' '}
-            <Link to="/settings/common/music" onClick={minimiseImportWizard} className="text-accent underline">
-              Settings → Common → Your music
+            <Link to="/settings/common/library/folders" onClick={minimiseImportWizard} className="text-accent underline">
+              Settings → Library → Folders
             </Link>
             , and come back here.
           </Notice>
@@ -165,7 +165,7 @@ function Wizard({ minimised }: { minimised: boolean }) {
         )}
         <p className="text-muted">
           That&rsquo;s all of it. It can be done again whenever there&rsquo;s more in Plex to bring, from the music folder&rsquo;s card in
-          Settings → Common → Your music.
+          Settings → Library → Folders.
         </p>
       </div>
     ) : null,

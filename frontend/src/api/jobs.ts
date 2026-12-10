@@ -24,7 +24,7 @@ export function useStopJob(kind: StoppableJob, jobId: number) {
 
 export type Job = Schemas['JobOut']
 
-/** Settings → Jobs: running and waiting jobs, then the latest finished. Looked at every few
+/** Settings → About → Jobs: running and waiting jobs, then the latest finished. Looked at every few
  * seconds while something's running or waiting. */
 export function useJobs() {
   return useQuery({

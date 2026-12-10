@@ -335,12 +335,12 @@ async def dj_songs(
 
 
 def _bridge(user: User) -> tuple[int, int]:
-    """The fewest and most tracks the person has the bridge put in (Settings → Player)."""
+    """The fewest and most tracks the person has the bridge put in (Settings → Play)."""
     prefs = PlayerSettings.model_validate((user.preferences or {}).get("player") or {})
     return prefs.bridge_min, prefs.bridge_max
 
 
 def _own(user: User, db: AsyncSession, data_dir: Path, server_id: int) -> OwnEars | None:
-    """Our own analysis for the DJs, when the person has chosen it (Settings → Player)."""
+    """Our own analysis for the DJs, when the person has chosen it (Settings → Play)."""
     prefs = PlayerSettings.model_validate((user.preferences or {}).get("player") or {})
     return OwnEars(db, data_dir, server_id, user.id) if prefs.own_ears else None

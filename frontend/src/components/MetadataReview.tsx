@@ -219,7 +219,7 @@ function Group({ group }: { group: SuggestionGroup }) {
 }
 
 /**
- * The suggestions waiting (Settings → Metadata), made to be gone through quickly: counted
+ * The suggestions waiting (Settings → humpback.network → Metadata), made to be gone through quickly: counted
  * first, and in groups that can be decided as one, by how much they ask. What only fills in
  * a blank comes first and can all be accepted at once; what would change something of yours
  * comes last, with what's there beside what's offered.

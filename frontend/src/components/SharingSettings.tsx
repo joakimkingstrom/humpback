@@ -30,7 +30,7 @@ const BANDWIDTH: { value: number; label: string }[] = [
   })),
 ]
 
-/** Settings → Player → Public links: public links (an admin turns them on; everyone sees and can
+/** Settings → Play → Public links: public links (an admin turns them on; everyone sees and can
  * revoke their own). */
 export function SharingSettings() {
   const me = useMe().data

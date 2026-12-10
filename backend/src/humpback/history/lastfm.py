@@ -24,7 +24,7 @@ KEY_REJECTED = (
 )
 # Scrobbling: Pro doesn't come into it, so the key itself is wrong (or suspended).
 SCROBBLE_KEY_REJECTED = (
-    "Last.fm rejected the API key: an admin can check it on Settings → Scrobbling."
+    "Last.fm rejected the API key: an admin can check it on Settings → Account → Scrobbling."
 )
 
 

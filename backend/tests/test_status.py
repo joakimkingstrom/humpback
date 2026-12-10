@@ -54,7 +54,7 @@ async def test_connections_status(
         "subtitle": "Home",
         "detail": None,
         "usage": None,
-        "link": "/settings/common/music",
+        "link": "/settings/common/plex",
     }
     assert (found["Koito"]["state"], found["Koito"]["group"]) == ("error", "yours")
     assert (
@@ -67,10 +67,10 @@ async def test_connections_status(
         "Not set up",
     )
     assert found["SearXNG (image search)"]["state"] == "ok"
-    assert found["AcoustID"]["link"] == "/settings/services/files"
+    assert found["AcoustID"]["link"] == "/settings/common/services/music"
     assert (found["MusicBrainz"]["state"], found["MusicBrainz"]["link"]) == (
         "ok",
-        "/settings/services/musicbrainz",
+        "/settings/common/services/music",
     )
     names = list(found)
     assert names.index("Koito") < names.index("JamBase")  # the user's own first

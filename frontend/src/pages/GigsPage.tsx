@@ -94,8 +94,8 @@ export function GigsPage() {
       )}
       <p className="text-xs text-muted">
         Bring gigs in from setlist.fm, a CSV, or a calendar file, or take them with you, in{' '}
-        <Link to="/settings/export/gigs" className="underline hover:text-text">
-          Settings → Export &amp; import
+        <Link to="/settings/you/data/gigs" className="underline hover:text-text">
+          Settings → Import &amp; Export
         </Link>
         .
       </p>

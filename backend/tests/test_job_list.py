@@ -1,4 +1,4 @@
-"""Settings → Jobs: every kind of job in one list, and what a waiting one waits for."""
+"""Settings → About → Jobs: every kind of job in one list, and what a waiting one waits for."""
 
 from __future__ import annotations
 

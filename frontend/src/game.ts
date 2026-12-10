@@ -13,7 +13,7 @@ export const DEFAULT_GAME: GameSettings = {
   popularity: 'popular',
 }
 
-/** The account's game settings (Settings → Guess the intro), with the defaults filled in. */
+/** The account's game settings (Settings → Games), with the defaults filled in. */
 export function useGameSettings(): GameSettings {
   const me = useMe()
   return { ...DEFAULT_GAME, ...me.data?.preferences?.game }

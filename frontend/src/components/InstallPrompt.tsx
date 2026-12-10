@@ -81,7 +81,7 @@ export function InstallPrompt() {
             In your browser's menu, look for <strong>Add to Home Screen</strong> or <strong>Install app</strong>.
           </p>
         )}
-        <p className="text-xs text-muted">The steps are also in Settings → Common.</p>
+        <p className="text-xs text-muted">The steps are also in Settings → You → Profile.</p>
         <Button variant="secondary" className="w-full" onClick={close}>
           {os === 'other' ? 'OK' : 'Got it'}
         </Button>

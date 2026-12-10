@@ -1,4 +1,3 @@
-import { Navigate } from 'react-router'
 import { useState } from 'react'
 import { errorMessage, type Schemas } from '../api/client'
 import {
@@ -6,17 +5,15 @@ import {
   useAdminServers,
   useAdminUsers,
   useApproveServer,
-  useMe,
   useRemoveUser,
   useUpdateAdminAccess,
   useUpdateUser,
 } from '../api/hooks'
 import { Avatar, Badge, Button, Card, Notice, Spinner } from '../components/ui'
-import { fieldFrame, cardGrid } from '../components/looks'
+import { fieldFrame } from '../components/looks'
 import { useAchievementSettings, useSetAchievementSettings } from '../api/achievements'
-import { MusicPermissionsCard } from '../components/MusicPermissionsCard'
 import { useConfirm } from '../components/Confirm'
-import { InvitesCard, LinkToCopy } from '../components/InvitesCard'
+import { LinkToCopy } from '../components/InvitesCard'
 import { useResetLink } from '../api/accounts'
 
 type Mode = Schemas['AccessMode']
@@ -31,7 +28,7 @@ const MODES: { value: Mode; label: string; text: string }[] = [
   { value: 'open', label: 'Open', text: 'Any Plex account. Only use this if you know who can reach this site.' },
 ]
 
-function AccessCard() {
+export function AccessCard() {
   const access = useAdminAccess()
   if (access.isPending)
     return (
@@ -98,7 +95,7 @@ function AccessForm({ initial }: { initial: Schemas['AccessSettingsOut'] }) {
   )
 }
 
-function ServersCard() {
+export function ServersCard() {
   const servers = useAdminServers()
   const approve = useApproveServer()
   return (
@@ -132,7 +129,7 @@ function ServersCard() {
   )
 }
 
-function UsersCard({ selfId }: { selfId: number }) {
+export function UsersCard({ selfId }: { selfId: number }) {
   const users = useAdminUsers()
   const update = useUpdateUser()
   const remove = useRemoveUser()
@@ -196,37 +193,8 @@ function UsersCard({ selfId }: { selfId: number }) {
   )
 }
 
-/** Admin settings for this Humpback (shown under Settings → Servers, for admins). */
-function AdminSettings() {
-  const { data: me, isPending } = useMe()
-  if (isPending || !me?.is_admin) return null
-  return (
-    <section className="space-y-4" aria-labelledby="admin-heading">
-      <p id="admin-heading" className="text-sm text-muted">
-        Who can sign in, which servers they can use, and users. For admins only.
-      </p>
-      <div className={cardGrid}>
-        <AccessCard />
-        <ServersCard />
-        <UsersCard selfId={me.id} />
-        <InvitesCard />
-        <MusicPermissionsCard />
-        <AchievementsCard />
-      </div>
-    </section>
-  )
-}
-
-/** Settings → Users & access (admins). */
-export function UsersPage() {
-  const { data: me, isPending } = useMe()
-  if (isPending) return null
-  if (!me?.is_admin) return <Navigate to="/settings" replace />
-  return <AdminSettings />
-}
-
 /** Achievements on or off for everyone (each person can also turn them off on their profile). */
-function AchievementsCard() {
+export function AchievementsCard() {
   const settings = useAchievementSettings(true)
   const set = useSetAchievementSettings()
   const on = set.isPending ? set.variables : (settings.data?.enabled ?? true)

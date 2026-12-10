@@ -55,7 +55,7 @@ describe('Text logo fonts', () => {
     // The preview text applies to every font.
     fireEvent.change(screen.getByPlaceholderText(/Each font's name/), { target: { value: 'Radiohead' } })
     expect(await screen.findByAltText('Radiohead in Monoton')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Google Fonts' })).toHaveAttribute('href', '/settings/fonts/add')
+    expect(screen.getByRole('link', { name: 'Google Fonts' })).toHaveAttribute('href', '/settings/explore/fonts/google')
 
     // The other page: adding from Google Fonts.
     cleanup()

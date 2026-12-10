@@ -1,62 +1,10 @@
-import type { ReactNode } from 'react'
-import { Navigate, useParams } from 'react-router'
-import { useMe, useServers } from '../api/hooks'
-import { useActiveServer } from '../api/library'
-import { GigExportCard, GigImportCard } from '../components/GigTransfer'
-import { LogoPackExport, LogoPackImport } from '../components/LogoPacks'
+import { useServers } from '../api/hooks'
 import { Card, Spinner } from '../components/ui'
 import { buttonClass } from '../components/looks'
-import { EXPORT_PARTS, type ExportPart } from '../settingsSections'
-import { LastFmImportCard, ListenBrainzImportCard } from './ListeningSettingsPage'
 
 const linkButton = buttonClass()
 
-/**
- * Settings → Export & import → one part (listening history, library, gigs, artist logos):
- * what you can bring in, then what you can take out. `part` is for tests; the page
- * otherwise reads it from the address.
- */
-export function ExportPage({ part: given }: { part?: ExportPart } = {}) {
-  const params = useParams()
-  const me = useMe()
-  const { active, servers } = useActiveServer()
-  const owner = active?.is_owner ? active : null
-  const parts = EXPORT_PARTS.filter((p) => !p.owners || owner)
-  const found = parts.find((p) => p.slug === (given ?? params.part))
-  if (me.isPending || servers.isPending) return <Spinner />
-  if (!found) return <Navigate to={`/settings/export/${parts[0].slug}`} replace />
-  const cards: Record<ExportPart, () => ReactNode> = {
-    history: () => (
-      <>
-        <LastFmImportCard isAdmin={Boolean(me.data?.is_admin)} />
-        <ListenBrainzImportCard />
-        <HistoryExportCard />
-      </>
-    ),
-    library: () => <LibraryExportCard />,
-    gigs: () => (
-      <>
-        <GigImportCard />
-        <GigExportCard />
-      </>
-    ),
-    logos: () =>
-      owner && (
-        <>
-          <LogoPackImport serverId={owner.id} />
-          <LogoPackExport serverId={owner.id} />
-        </>
-      ),
-  }
-  return (
-    <div className="space-y-4">
-      <p className="text-sm text-muted">{found.about}</p>
-      <div className="grid items-start gap-4 xl:grid-cols-2">{cards[found.slug]()}</div>
-    </div>
-  )
-}
-
-function LibraryExportCard() {
+export function LibraryExportCard() {
   const servers = useServers()
   if (servers.isPending) return <Spinner />
   const withLibrary = (servers.data ?? []).filter((s) => s.music_section_keys.length > 0)
@@ -91,9 +39,9 @@ function LibraryExportCard() {
   )
 }
 
-function HistoryExportCard() {
+export function HistoryExportCard() {
   return (
-    <Card title="Export listening history">
+    <Card title="Export">
       <div className="space-y-3 text-sm">
         <a className={linkButton} href="/api/listens/export.jsonl" download>
           Download all listens

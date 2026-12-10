@@ -88,13 +88,13 @@ it('lists running and waiting jobs (and what a waiting one waits for), then fini
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  const active = (await screen.findByRole('heading', { name: 'Running and waiting' })).closest('section')!
+  const active = (await screen.findByRole('heading', { name: 'Active and queued' })).closest('section')!
   expect(within(active).getByText('1,200 / 99,000')).toBeInTheDocument()
   // A job with steps (a scan, after the tags) says which it's on.
   expect(within(active).getByText('Folder pictures · 200 / 15,000')).toBeInTheDocument()
   expect(within(active).getByRole('button', { name: 'Stop finding duplicate files' })).toBeInTheDocument()
   expect(within(active).getByText(/Waiting for:/).textContent).toMatch(/Finding duplicate files \(started 2 hours ago\)/)
-  expect(within(active).getAllByRole('link', { name: 'Folder scan →' })[0]).toHaveAttribute('href', '/settings/files/scan')
+  expect(within(active).getAllByRole('link', { name: 'Folder scan →' })[0]).toHaveAttribute('href', '/settings/common/library/scans')
   const finished = screen.getByRole('heading', { name: 'Finished' }).closest('section')!
   expect(within(finished).getByText('Written')).toBeInTheDocument()
   expect(within(finished).getByText('Failed')).toBeInTheDocument()

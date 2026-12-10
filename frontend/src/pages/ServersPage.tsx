@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useState } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Tooltip } from '../components/Tooltip'
 import { errorMessage, type Schemas } from '../api/client'
@@ -68,7 +68,7 @@ export function SectionPicker({ server }: { server: Schemas['ServerOut'] }) {
   )
 }
 
-function ConnectedServer({ server }: { server: Schemas['ServerOut'] }) {
+export function ConnectedServer({ server }: { server: Schemas['ServerOut'] }) {
   const connect = useConnectServer()
   const disconnect = useDisconnectServer()
   const [ask, asking] = useConfirm()
@@ -118,7 +118,7 @@ function ConnectedServer({ server }: { server: Schemas['ServerOut'] }) {
           <SyncPanel serverId={server.id} />
           <p className="text-sm text-muted">
             Export this library with your ratings and plays from{' '}
-            <Link to="/settings/export/library" className="text-accent underline">
+            <Link to="/settings/you/data/library" className="text-accent underline">
               Export &amp; import
             </Link>
             .
@@ -150,8 +150,9 @@ export const ARTIST_PICTURES: { value: NonNullable<Schemas['OwnLibraryIn']['arti
 ]
 
 /** Humpback's own library: the music folder's files, by their tags, with no Plex in
- * between. An admin points it at the folder and has it read; everyone here sees it. */
-function OwnLibrary({ server }: { server?: Schemas['ServerOut'] }) {
+ * between. An admin points it at the folder and has it read; everyone here sees it.
+ * (Its covers and artists' pictures are `OwnLibraryCard`'s.) */
+export function OwnFolderCard({ server, title }: { server?: Schemas['ServerOut']; title?: string }) {
   const admin = Boolean(useMe().data?.is_admin)
   const library = useOwnLibrary(admin)
   const read = useReadOwnLibrary()
@@ -169,7 +170,7 @@ function OwnLibrary({ server }: { server?: Schemas['ServerOut'] }) {
     <Card
       title={
         <span className="flex flex-wrap items-center gap-2">
-          {now?.name ?? 'Your music'}
+          {title ?? now?.name ?? 'Your music'}
           <Badge>Humpback&rsquo;s own</Badge>
         </span>
       }
@@ -223,43 +224,7 @@ function OwnLibrary({ server }: { server?: Schemas['ServerOut'] }) {
                 ]}
               />
             )}
-            {now?.folder && (
-              <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-                <span id="own-cover-size">
-                  <span className="block font-medium">Covers kept at</span>
-                  <span className="block text-muted">For where a cover is shown large. Another size makes them all again.</span>
-                </span>
-                {/* (Changed once the folder's been read: the scan under way makes them.) */}
-                <Select
-                  value={(now.cover_px ?? 1000) as CoverPx}
-                  options={COVER_SIZES}
-                  onChange={(cover_px) => read.mutate({ folder: now.folder!, cover_px })}
-                  labelledBy="own-cover-size"
-                  size="sm"
-                  disabled={busy}
-                />
-              </div>
-            )}
-            {now?.folder && (
-              <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-                <span id="own-artist-pictures">
-                  <span className="block font-medium">Artists&rsquo; pictures</span>
-                  <span className="block text-muted">
-                    Which comes first when an artist has both an artist.jpg in the folder and a picture brought over from Plex.
-                  </span>
-                </span>
-                <Select
-                  value={now.artist_pictures ?? 'folder'}
-                  options={ARTIST_PICTURES}
-                  onChange={(artist_pictures) => read.mutate({ folder: now.folder!, artist_pictures })}
-                  labelledBy="own-artist-pictures"
-                  size="sm"
-                  disabled={busy}
-                />
-              </div>
-            )}
             {read.isError && <Notice tone="error">{errorMessage(read.error)}</Notice>}
-            {now?.folder && <ImportEntry />}
           </>
         )}
       </div>
@@ -267,9 +232,64 @@ function OwnLibrary({ server }: { server?: Schemas['ServerOut'] }) {
   )
 }
 
+/** The music folder's library (admins): how large its covers are kept, and which of an
+ * artist's pictures comes first. Nothing until the folder's been chosen. */
+export function OwnLibraryCard({ children }: { children?: ReactNode }) {
+  const admin = Boolean(useMe().data?.is_admin)
+  const library = useOwnLibrary(admin)
+  const read = useReadOwnLibrary()
+  const now = library.data
+  const folder = now?.folder
+  if (!admin || !folder) return null
+  const busy = now?.scan_status === 'queued' || now?.scan_status === 'running'
+  return (
+    <Card title="Music folder’s library">
+      <div className="space-y-4">
+        {
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <span id="own-cover-size">
+              <span className="block font-medium">Covers kept at</span>
+              <span className="block text-muted">For where a cover is shown large. Another size makes them all again.</span>
+            </span>
+            {/* (Changed once the folder's been read: the scan under way makes them.) */}
+            <Select
+              value={(now?.cover_px ?? 1000) as CoverPx}
+              options={COVER_SIZES}
+              onChange={(cover_px) => read.mutate({ folder: folder, cover_px })}
+              labelledBy="own-cover-size"
+              size="sm"
+              disabled={busy}
+            />
+          </div>
+        }
+        {
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <span id="own-artist-pictures">
+              <span className="block font-medium">Artists&rsquo; pictures</span>
+              <span className="block text-muted">
+                Which comes first when an artist has both an artist.jpg in the folder and a picture brought over from Plex.
+              </span>
+            </span>
+            <Select
+              value={now?.artist_pictures ?? 'folder'}
+              options={ARTIST_PICTURES}
+              onChange={(artist_pictures) => read.mutate({ folder: folder, artist_pictures })}
+              labelledBy="own-artist-pictures"
+              size="sm"
+              disabled={busy}
+            />
+          </div>
+        }
+        {read.isError && <Notice tone="error">{errorMessage(read.error)}</Notice>}
+        {children}
+      </div>
+    </Card>
+  )
+}
+
 /** The way in to bringing things over from Plex (components/ImportWizard): a line under the
  * music folder's own choices, which says when it was last done. */
-function ImportEntry() {
+export function ImportEntry() {
   const last = useLastImport().data
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-sm">
@@ -398,7 +418,10 @@ export function ServersPage({ firstRun = false, bare = false }: { firstRun?: boo
             .map((server) => (
               <ConnectedServer key={server.id} server={server} />
             ))}
-          {servers.data && <OwnLibrary server={servers.data.find((server) => server.kind === 'own')} />}
+          {servers.data && <OwnFolderCard server={servers.data.find((server) => server.kind === 'own')} />}
+          <OwnLibraryCard>
+            <ImportEntry />
+          </OwnLibraryCard>
         </div>
         <Card title="Your Plex servers">
           <AvailableServers />

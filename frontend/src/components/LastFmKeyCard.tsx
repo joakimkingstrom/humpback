@@ -27,7 +27,7 @@ export function LastFmKeyCard() {
   const clearing = save.isPending && save.variables?.api_key == null && save.variables?.shared_secret == null
 
   return (
-    <Card title="Last.fm API key">
+    <Card title="Last.fm API">
       <div className="space-y-4">
         <p className="text-sm text-muted">
           For everyone’s Last.fm imports and scrobbling to Last.fm on this server. Create an API account at{' '}

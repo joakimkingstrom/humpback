@@ -10,7 +10,7 @@ import { fieldFrame } from './looks'
  * files, so the worker checks the mapping. For a library of Humpback's own (`own`) there's
  * nothing to map: only the artist images' setting.
  */
-export function FolderSettings({ serverId, own = false }: { serverId: number; own?: boolean }) {
+export function FolderSettings({ serverId, own = false, title = 'Music folder' }: { serverId: number; own?: boolean; title?: string }) {
   const current = useFolderSettings(serverId)
   const save = useSetFolderSettings(serverId)
   const [form, setForm] = useState<{ plex: string; local: string; artistJpg: boolean } | null>(null)
@@ -25,13 +25,12 @@ export function FolderSettings({ serverId, own = false }: { serverId: number; ow
   const set = (patch: Partial<{ plex: string; local: string; artistJpg: boolean }>) => setForm({ plex, local, artistJpg, ...patch })
 
   return (
-    <Card title="Music folder">
+    <Card title={title}>
       <div className="space-y-3 text-sm">
         {own ? (
           <p className="text-muted">
             This library is read from the music folder itself (<code>MUSIC_MOUNT</code> in <code>.env</code>, at <code>/music</code> in the{' '}
-            <strong>worker</strong> container: only the worker touches music files). Which folder, and reading it again, are in Settings →
-            Common, under Your music.
+            <strong>worker</strong> container: only the worker touches music files).
           </p>
         ) : (
           <>
@@ -51,7 +50,9 @@ export function FolderSettings({ serverId, own = false }: { serverId: number; ow
         )}
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={artistJpg} onChange={(e) => set({ artistJpg: e.target.checked })} />
-          Also save artist images as <code>artist.jpg</code> in each artist's folder
+          <span>
+            Also save artist images as <code>artist.jpg</code> in each artist's folder
+          </span>
         </label>
         <div className="flex flex-wrap gap-2">
           <Button

@@ -1,4 +1,4 @@
-"""Every kind of long job, in one list (Settings → Jobs): library syncs, artwork jobs, music
+"""Every kind of long job, in one list (Settings → About → Jobs): library syncs, artwork jobs, music
 folder jobs (scans, identifying, renames, lyrics, duplicates), edits being written, and
 history imports and sends. Each says what it is, how far it got, and, when it's waiting,
 what for: the job queue (procrastinate) runs one job at a time per lock (one music folder

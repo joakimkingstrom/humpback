@@ -56,11 +56,11 @@ export function CoverSongsCard() {
   }
   const left = c.enabled && c.secondhandsongs ? timeLeft(c) : null
   return (
-    <Card title="Covers">
+    <Card title="Cover tracks (SecondHandSongs)">
       <div className="space-y-3 text-sm">
         <p className="text-muted">
           Finds out which tracks in the libraries are covers, and whose track they are. Track rows then say “Cover of …”, and server owners
-          can write it into the files (Settings → Music files). The worker looks tracks up a few at a time: the tracks people play and rate
+          can write it into the files (Settings → Library). The worker looks tracks up a few at a time: the tracks people play and rate
           first.
         </p>
         <label className="flex items-start gap-2">

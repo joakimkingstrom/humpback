@@ -144,7 +144,7 @@ function Mismatches({ server, total }: { server: Server; total: number }) {
 }
 
 /**
- * One paired server on Settings → Metadata: whether its metadata is taken, how its answers
+ * One paired server on Settings → humpback.network → Metadata: whether its metadata is taken, how its answers
  * have checked out against MusicBrainz, and, when it was stopped, what to do with what it
  * gave. Nobody should have to read through thousands of answers: the rest can be checked
  * in the background, and only what differs is shown.

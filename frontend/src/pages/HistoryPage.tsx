@@ -66,8 +66,8 @@ export function ListensPage() {
           <p className="text-sm text-muted">
             No listens yet. What you play is added as it plays (from a Plex server, every few minutes), and you can import your Last.fm or
             ListenBrainz history on{' '}
-            <Link to="/settings/export/history" className="text-accent underline">
-              Settings → Export &amp; import → History
+            <Link to="/settings/you/data/scrobbles" className="text-accent underline">
+              Settings → Import &amp; Export → History
             </Link>
             .
           </p>

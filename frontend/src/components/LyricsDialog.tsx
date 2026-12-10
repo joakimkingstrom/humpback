@@ -29,8 +29,8 @@ function songs(n: number) {
 }
 
 const history = (
-  <Link to="/settings/files/history" className="underline">
-    Settings → Music files → Tag history
+  <Link to="/settings/common/library/history" className="underline">
+    Settings → Library → Tag history
   </Link>
 )
 
@@ -179,8 +179,8 @@ export function LyricsPanel({
   const writeOff = !canWrite && (
     <Notice tone="warn">
       Writing to the files is off. Turn on tag editing on{' '}
-      <Link to="/settings/files/scan" className="underline">
-        Settings → Music files → Folder scan
+      <Link to="/settings/common/library/scans" className="underline">
+        Settings → Library → Scans
       </Link>
       .
     </Notice>

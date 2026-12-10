@@ -409,8 +409,8 @@ export function TagHistory({
         <p className="text-xs text-muted">
           Edits that wrote something, kept for 90 days: until then they can be undone. Ones still waiting or being written, and ones that
           wrote nothing, are on{' '}
-          <Link to="/settings/jobs" className="underline hover:text-text">
-            Settings → Jobs
+          <Link to="/settings/about/jobs" className="underline hover:text-text">
+            Settings → About → Jobs
           </Link>
           .
         </p>

@@ -66,7 +66,7 @@ function source(name: string): string {
   return name === 'plex' ? 'Plex' : (KINDS.find(([kind]) => kind === name)?.[1] ?? name)
 }
 const PROBLEMS: Record<string, string> = {
-  'no-folder': 'The music folder isn’t set up (Settings → Music files), so analysed files can’t be matched to the library’s tracks.',
+  'no-folder': 'The music folder isn’t set up (Settings → Library), so analysed files can’t be matched to the library’s tracks.',
   unreadable: 'The analyser’s results file couldn’t be read.',
   'newer-format': 'The analyser’s results file is from a newer humpback-sonic than this Humpback can read.',
 }
@@ -107,7 +107,7 @@ export function Analyser() {
   const at = Math.max(1, now.jobs ?? timed?.jobs ?? 1)
   const counted = LEVELS.filter(([level]) => levels[level])
   return (
-    <Card title="The analyser">
+    <Card title="Analyser">
       <div className="space-y-4 text-sm">
         {now.problem === 'read-only' && (
           <Notice tone="warn">
@@ -184,9 +184,8 @@ const SETS: Record<string, string> = {
 }
 /** The dials taught by rounds, in words. */
 type DialWords = { question: string; about: string; name: string; more: string; top: string; bottom: string }
-const DIALS: Record<'heavy' | 'energy', DialWords & { number: number }> = {
+const DIALS: Record<'heavy' | 'energy', DialWords> = {
   heavy: {
-    number: 3,
     question: 'Which is heavier?',
     about: 'Two tracks, both rock of some kind; say which is heavier.',
     name: 'soft-to-heavy',
@@ -195,7 +194,6 @@ const DIALS: Record<'heavy' | 'energy', DialWords & { number: number }> = {
     bottom: '…and the softest',
   },
   energy: {
-    number: 4,
     question: 'Which is more energetic?',
     about:
       'Two tracks of any kind; say which has more energy: faster, busier, more driven. A slow track can be heavy without being energetic.',
@@ -334,9 +332,12 @@ function percent(share: number): string {
   return `${Math.round(share * 100)}%`
 }
 
-/** Settings → Sonic analysis: how far our own analysis has got, and the three measurements
- * that decide whether it's good enough to build on, for the server's owner. */
-export function SonicPage() {
+export type SonicPartName = 'general' | 'training' | 'dials' | 'instruments'
+
+/** Settings → Common → Sonic analysis, a page for each part: how far our own analysis has got
+ * and what the analyser is asked to do; the rounds that teach it; the dials made up here;
+ * and the instruments it hears. For the server's owner. */
+export function SonicPart({ part }: { part: SonicPartName }) {
   const { active } = useActiveServer()
   const status = useSonicStatus(active?.id)
   const me = useMe()
@@ -348,63 +349,76 @@ export function SonicPage() {
   const found = status.data
   // A music folder has no Plex analysis to measure against: only the tests of its own.
   const own = active.kind === 'own'
-  return (
-    <div className="space-y-4">
-      <p className="text-sm text-muted">
-        {own ? (
-          <>
-            Humpback’s own sonic analysis (the <code>sonic</code> service): how much of the library it has listened to, what it’s asked to
-            do, and the dials and instruments it learns from your answers.
-          </>
-        ) : (
-          <>
-            Humpback’s own sonic analysis (the <code>sonic</code> service), measured against Plex’s. Three things decide whether it’s good
-            enough to build on: how much the two agree, which one you prefer when you can’t tell them apart, and whether a soft-to-heavy
-            dial can learn your ear.
-          </>
-        )}
-      </p>
-      <Card title="The analysis">
-        {found.problem ? (
-          <Notice tone="warn">{PROBLEMS[found.problem] ?? found.problem}</Notice>
-        ) : !found.available ? (
-          <p className="text-sm text-muted">
-            No results yet. Start the analyser (<code>docker compose --profile sonic up -d</code>); the worker reads what it has found every
-            hour.
-          </p>
-        ) : (
-          <p className="text-sm">
-            <span className="font-semibold tabular-nums">
-              {formatCount(found.matched)} of {formatCount(found.tracks)}
-            </span>{' '}
-            tracks analysed ({formatShare(found.matched, found.tracks)})
-            <span className="text-muted">
-              {found.imported_at && ` · read ${formatRelative(found.imported_at)}`}
-              {found.unreadable > 0 && ` · ${formatCount(found.unreadable)} files couldn’t be read`}
-            </span>
-          </p>
-        )}
-      </Card>
-      {me.data?.is_admin && <Analyser />}
-      {found.available && (
-        <>
-          {!own && (
+  const compare = !own && (
+    <div className="flex flex-wrap items-center gap-3">
+      <Segmented value={by} options={KINDS} tips={KIND_TIPS} onChange={setBy} label="Compare tracks by" prefix="Compare by" />
+    </div>
+  )
+  if (part === 'general')
+    return (
+      <div className="space-y-4">
+        <p className="text-sm text-muted">
+          {own ? (
             <>
-              <div className="flex flex-wrap items-center gap-3">
-                <Segmented value={by} options={KINDS} tips={KIND_TIPS} onChange={setBy} label="Compare tracks by" prefix="Compare by" />
-              </div>
-              <Overlap serverId={active.id} by={by} />
-              <Follow key={`follow-${by}`} serverId={active.id} by={by} />
+              Humpback’s own sonic analysis (the <code>sonic</code> service): how much of the library it has listened to and what it’s asked
+              to do. The dials and instruments it learns from your answers are on the pages beside this one.
+            </>
+          ) : (
+            <>
+              Humpback’s own sonic analysis (the <code>sonic</code> service), measured against Plex’s. Three things decide whether it’s good
+              enough to build on: how much the two agree, which one you prefer when you can’t tell them apart, and whether a soft-to-heavy
+              dial can learn your ear.
             </>
           )}
-          {(['heavy', 'energy'] as const).map((d) => (
-            <Heavier key={d} serverId={active.id} dial={d} words={DIALS[d]} title={`${DIALS[d].number}. ${DIALS[d].question}`} />
-          ))}
-          <OwnDials serverId={active.id} />
-          <Instruments serverId={active.id} />
-          <IsItThere serverId={active.id} />
-        </>
-      )}
+        </p>
+        {me.data?.is_admin && <Analyser />}
+        <Card title="Analysis">
+          {found.problem ? (
+            <Notice tone="warn">{PROBLEMS[found.problem] ?? found.problem}</Notice>
+          ) : !found.available ? (
+            <p className="text-sm text-muted">
+              No results yet. Start the analyser (<code>docker compose --profile sonic up -d</code>); the worker reads what it has found
+              every hour.
+            </p>
+          ) : (
+            <p className="text-sm">
+              <span className="font-semibold tabular-nums">
+                {formatCount(found.matched)} of {formatCount(found.tracks)}
+              </span>{' '}
+              tracks analysed ({formatShare(found.matched, found.tracks)})
+              <span className="text-muted">
+                {found.imported_at && ` · read ${formatRelative(found.imported_at)}`}
+                {found.unreadable > 0 && ` · ${formatCount(found.unreadable)} files couldn’t be read`}
+              </span>
+            </p>
+          )}
+        </Card>
+      </div>
+    )
+  if (!found.available)
+    return <Notice>Nothing to go by yet: this fills in once the analyser has results (Sonic analysis → General).</Notice>
+  if (part === 'training')
+    return (
+      <div className="space-y-4">
+        {compare}
+        {!own && <Follow key={`follow-${by}`} serverId={active.id} by={by} />}
+        {(['heavy', 'energy'] as const).map((d) => (
+          <Heavier key={d} serverId={active.id} dial={d} words={DIALS[d]} title={DIALS[d].question} />
+        ))}
+      </div>
+    )
+  if (part === 'dials')
+    return (
+      <div className="space-y-4">
+        <OwnDials serverId={active.id} />
+        {compare}
+        {!own && <Overlap serverId={active.id} by={by} />}
+      </div>
+    )
+  return (
+    <div className="space-y-4">
+      <IsItThere serverId={active.id} />
+      <Instruments serverId={active.id} />
     </div>
   )
 }
@@ -414,7 +428,7 @@ function Overlap({ serverId, by }: { serverId: number; by: SonicKind }) {
   const compare = useSonicCompare(serverId, by, asked)
   const found = compare.data
   return (
-    <Card title="1. How much they agree">
+    <Card title="How much they agree" collapsible="sonic-agree">
       <p className="mb-3 text-sm text-muted">
         For tracks whose nearest tracks were taken from Plex: of Plex’s 5 nearest, the share that’s among our 5 nearest too, and the same
         between every two of them. Only analysed tracks count, and a track of which Plex knows fewer than 5 is left out. A low number means
@@ -514,7 +528,7 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
   const decided = mine ? mine.ours + mine.plex + mine.both : 0
   const who = (which: 'first' | 'second') => (ours === null ? null : ours === which ? 'Ours' : 'Plex’s')
   return (
-    <Card title="2. Which sounds more like it?" action={mine ? <Badge>{formatCount(decided + mine.neither)} answered</Badge> : undefined}>
+    <Card title="Which sounds more like it?" action={mine ? <Badge>{formatCount(decided + mine.neither)} answered</Badge> : undefined}>
       <p className="mb-3 text-sm text-muted">
         A track, then two that should sound like it: one picked by Plex, one by ours. Judge the likeness, not which track you like more. You
         aren’t told which is which, or what they are, until you’ve answered. Never by the first track’s own artist. Tracks you’ve played and
@@ -935,11 +949,11 @@ function OwnDials({ serverId }: { serverId: number }) {
   ]
   return (
     <>
-      <Card title="Dials of your own">
+      <Card title="Dials of your own" collapsible="sonic-own-dials">
         <p className="mb-3 text-sm text-muted">
           Make up a dial: name its two ends, and give each a few artists that sound like it if you like. With artists at both ends it has a
           first guess straight away; without, it gets one from the two names within a couple of hours. Your answers then teach it properly,
-          as with the two above.
+          as with the two on Model training.
         </p>
         {dials.isError && <Notice tone="error">{errorMessage(dials.error)}</Notice>}
         {made.length >= MOST_DIALS ? (
@@ -1056,7 +1070,7 @@ function Instruments({ serverId }: { serverId: number }) {
   const chosen = picked ?? instruments.find((i) => i.name === 'Hammond organ')?.name ?? instruments[0]?.name ?? null
   const tracks = useInstrumentTracks(serverId, chosen)
   return (
-    <Card title="5. Which instruments does it hear?">
+    <Card title="Instruments list">
       <p className="mb-3 text-sm text-muted">
         The analysis’s own guess at where each instrument plays, from words alone (nobody has told it what’s right yet). Listen to what it
         finds: each track plays from where it hears the instrument most clearly. It’s worked out every hour, once the analyser has fetched
@@ -1116,7 +1130,7 @@ function IsItThere({ serverId }: { serverId: number }) {
   const chosen = picked ?? instruments.find((i) => i.name === 'Hammond organ')?.name ?? instruments[0]?.name ?? null
   if (chosen === null) return null
   return (
-    <Card title="6. Is it there?">
+    <Card title="Instruments tuning">
       <p className="mb-3 text-sm text-muted">
         Ten seconds of a track: do you hear the instrument in them? It asks about stretches it’s sure of, stretches it’s in two minds about,
         stretches where it hears another instrument, and stretches from anywhere, one from a track. Your answers say how often it’s right,

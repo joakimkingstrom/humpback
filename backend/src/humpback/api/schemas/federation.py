@@ -1,4 +1,4 @@
-"""Other servers this one is paired with (Settings → Other servers, admins)."""
+"""Other servers this one is paired with (Settings → humpback.network, admins)."""
 
 from __future__ import annotations
 

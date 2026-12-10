@@ -11,7 +11,7 @@ const field = `w-full ${fieldFrame} px-3 py-2 font-mono text-sm`
 type Access = 'admins' | 'everyone'
 
 /**
- * Settings → Services → Lidarr (admins): its address and API key, checked with Lidarr, then
+ * Settings → Services → Other (admins): its address and API key, checked with Lidarr, then
  * where new artists go (root folder, quality and metadata profiles) and who may add to it.
  */
 export function LidarrCard() {

@@ -25,7 +25,7 @@ export function ScanCard({ serverId }: { serverId: number }) {
   const active = s.active
   const { done = 0, total = 0, step } = (active?.progress ?? {}) as { done?: number; total?: number; step?: string }
   return (
-    <Card title="Folder scan">
+    <Card title="Folder scans">
       <div className="space-y-3 text-sm">
         <p className="text-muted">
           The worker reads the music folder: every music file's tags (so album pages can show them), and the lyrics, .nfo files, cover and
@@ -204,8 +204,8 @@ export function AlbumFiles({ serverId, albumKey }: { serverId: number; albumKey:
         ) : !scanned ? (
           <p className="text-sm text-muted">
             Scan your music folder (
-            <Link to="/settings/files/scan" className="text-accent underline">
-              Settings → Music files → Folder scan
+            <Link to="/settings/common/library/scans" className="text-accent underline">
+              Settings → Library → Scans
             </Link>
             ) to see the tags in these tracks' files.
           </p>
@@ -271,8 +271,8 @@ export function AlbumFiles({ serverId, albumKey }: { serverId: number; albumKey:
                 <>
                   {' '}
                   To edit tags, allow it in{' '}
-                  <Link to="/settings/files/scan" className="underline">
-                    Settings → Music files → Folder scan
+                  <Link to="/settings/common/library/scans" className="underline">
+                    Settings → Library → Scans
                   </Link>
                   .
                 </>

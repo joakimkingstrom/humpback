@@ -28,7 +28,7 @@ export function HomePage() {
         <div className="mb-4">
           <Notice tone="warn">
             Pick a music library for each server in{' '}
-            <Link className="underline" to="/settings/common/music">
+            <Link className="underline" to="/settings/common/library/folders">
               Settings
             </Link>
             .

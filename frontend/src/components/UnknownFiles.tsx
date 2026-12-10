@@ -97,7 +97,7 @@ export function UnknownFiles({ serverId, canWrite, isAdmin }: { serverId: number
                   <>
                     {' '}
                     (
-                    <Link to="/settings/services" className="text-accent underline">
+                    <Link to="/settings/common/services" className="text-accent underline">
                       Settings → Services
                     </Link>
                     )
@@ -238,8 +238,8 @@ function FolderFiles({ serverId, kind, folder, canWrite }: { serverId: number; k
         ) : (
           <Notice>
             Allow changing files (
-            <Link to="/settings/files/scan" className="underline">
-              Settings → Music files → Folder scan
+            <Link to="/settings/common/library/scans" className="underline">
+              Settings → Library → Scans
             </Link>
             ) to write the matches into the files.
           </Notice>

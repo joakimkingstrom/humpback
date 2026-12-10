@@ -1,7 +1,19 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ScrobbleServicesCard } from './ScrobbleServicesCard'
+import { useState } from 'react'
+import { AddScrobbleServiceCard, ScrobbleTargetsCard, type ScrobbleAgain } from './ScrobbleServicesCard'
+
+/** The two cards as Settings → You → Account → Scrobbling has them. */
+function ScrobbleServicesCard() {
+  const [again, setAgain] = useState<ScrobbleAgain['again']>(null)
+  return (
+    <>
+      <ScrobbleTargetsCard again={again} setAgain={setAgain} />
+      <AddScrobbleServiceCard again={again} setAgain={setAgain} />
+    </>
+  )
+}
 
 const targets = [
   {

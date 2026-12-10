@@ -549,7 +549,7 @@ function applyVolume() {
 
 let fades: FadeOptions = { on: true, seconds: 15, onSkip: true }
 
-/** The fade settings the engine follows (Settings → Player; kept up to date by the app). */
+/** The fade settings the engine follows (Settings → Play; kept up to date by the app). */
 export function setFades(next: FadeOptions) {
   fades = next
   // (Fades are smoothest drawn by Web Audio: the chain, where it's fine to have one.)
@@ -941,7 +941,7 @@ function take(q: Queue, itemId: number | null) {
 
 // --- what the app calls -------------------------------------------------------------------
 
-// The player's settings the engine follows (Settings → Player; kept up to date by the app).
+// The player's settings the engine follows (Settings → Play; kept up to date by the app).
 const options: PlayerOptions = { autoplay: true, albums: 'next', degrees: 2 }
 type PlayerOptions = { autoplay: boolean; albums: 'next' | 'previous' | 'radio'; degrees: number }
 

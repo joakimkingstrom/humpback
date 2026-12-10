@@ -447,7 +447,7 @@ async def run_scan(db: AsyncSession, scan_id: int) -> None:
     await db.commit()
     try:
         if server is None or not (server.plex_path_prefix and server.local_path_prefix):
-            raise ScanError("Set up the music folder first (Settings → Music files).")
+            raise ScanError("Set up the music folder first (Settings → Library).")
         root = Path(server.local_path_prefix)
         if not await asyncio.to_thread(root.is_dir):
             raise ScanError(f"{root} doesn't exist in the worker container. {MOUNT_HINT}")

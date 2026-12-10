@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { describeSchedule } from '../format'
-import { AppearancePage, LibrarySettingsPage } from './SettingsPage'
+import { AccentCard, LibrarySettings } from './SettingsPage'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -28,13 +28,13 @@ function renderPage() {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <LibrarySettingsPage />
+        <LibrarySettings part="popularity" />
       </MemoryRouter>
     </QueryClientProvider>,
   )
 }
 
-describe('LibrarySettingsPage', () => {
+describe('LibrarySettings', () => {
   it('shows the current values and only allows saving valid changes', async () => {
     renderPage()
     const artist = await screen.findByRole('spinbutton', { name: 'Artist popularity' })
@@ -62,7 +62,7 @@ describe('describeSchedule', () => {
   })
 })
 
-describe('AppearancePage', () => {
+describe('AccentCard', () => {
   it('saves the chosen accent colour to the account and applies it', async () => {
     const fetchMock = vi.fn(async (input: Request) => {
       const path = new URL(input.url).pathname
@@ -80,7 +80,7 @@ describe('AppearancePage', () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter>
-          <AppearancePage />
+          <AccentCard />
         </MemoryRouter>
       </QueryClientProvider>,
     )

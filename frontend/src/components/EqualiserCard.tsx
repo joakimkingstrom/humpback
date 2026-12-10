@@ -55,7 +55,7 @@ function Band({
   )
 }
 
-/** The equaliser (Settings → Player): the output's, where its name is known, otherwise this
+/** The equaliser (Settings → Play): the output's, where its name is known, otherwise this
  * browser's; see player/equaliser. */
 export function EqualiserCard() {
   const eq = useEqualiser()

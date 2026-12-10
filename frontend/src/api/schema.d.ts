@@ -3593,7 +3593,7 @@ export interface paths {
         /**
          * Tag History
          * @description Edits (newest first) that changed an album's or an artist's files, or any: only
-         *     those that wrote something, unless `everything` (the others are on Settings → Jobs).
+         *     those that wrote something, unless `everything` (the others are on Settings → About → Jobs).
          */
         get: operations["tag_history_api_servers__server_id__files_changes_get"];
         put?: never;
@@ -11071,7 +11071,7 @@ export interface components {
         FilesSummaryOut: {
             /**
              * Mapped
-             * @description The music folder is mapped (Settings → Music files).
+             * @description The music folder is mapped (Settings → Library).
              */
             mapped: boolean;
             /**
@@ -15057,7 +15057,7 @@ export interface components {
         };
         /**
          * PlayerSettings
-         * @description The player's settings (Settings → Player), per account.
+         * @description The player's settings (Settings → Play), per account.
          */
         PlayerSettings: {
             /**

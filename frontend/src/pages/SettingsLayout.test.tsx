@@ -1,32 +1,40 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SettingsLayout } from './SettingsPage'
+import { findSettings, settingsTabs, TABS } from '../settingsSearch'
+import { SettingsLayout } from './SettingsLayout'
 
 let admin = true
 let owner = true
+let kind = 'own'
 
 beforeEach(() => {
   admin = true
   owner = true
+  kind = 'own'
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request | string) => {
       const url = new URL(typeof input === 'string' ? input : input.url, 'http://localhost')
       const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
-      if (url.pathname === '/api/auth/me') return json({ id: 1, username: 'me', email: null, thumb_url: null, is_admin: admin })
-      return json([
-        {
-          id: 1,
-          machine_identifier: 'm',
-          name: 'Home',
-          is_owner: owner,
-          approved: true,
-          connection_kind: 'local',
-          music_section_keys: ['3'],
-        },
-      ])
+      if (url.pathname === '/api/auth/me')
+        return json({ id: 1, username: 'me', email: null, thumb_url: null, is_admin: admin, preferences: {} })
+      if (url.pathname === '/api/servers')
+        return json([
+          {
+            id: 1,
+            machine_identifier: 'm',
+            name: 'Home',
+            kind,
+            is_owner: owner,
+            approved: true,
+            connection_kind: 'local',
+            music_section_keys: ['3'],
+          },
+        ])
+      if (url.pathname === '/api/news/mine') return json({ enabled: false, feeds: [] })
+      return json({})
     }),
   )
 })
@@ -36,125 +44,141 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+function Where() {
+  return <p data-testid="where">{useLocation().pathname}</p>
+}
+
 function renderAt(path: string) {
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="/settings" element={<SettingsLayout />}>
-            <Route index element={<p>servers</p>} />
-            <Route path="*" element={<p>a section</p>} />
-          </Route>
+          <Route
+            path="/settings/*"
+            element={
+              <>
+                <SettingsLayout />
+                <Where />
+              </>
+            }
+          />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   )
 }
 
+const all = { owner: true, admin: true, plex: true, news: true }
+
 describe('Settings', () => {
-  it('narrows the list to the pages that match a search, like the macOS settings', async () => {
-    renderAt('/settings/scrobbling')
-    const nav = screen.getByRole('navigation', { name: 'Settings' })
-    const search = within(nav).getByRole('searchbox', { name: 'Search settings' })
-    await within(nav).findByRole('link', { name: 'Services' })
-    // By what's on a page: Ticketmaster's key is on Services → Gigs.
-    fireEvent.change(search, { target: { value: 'ticketm' } })
-    expect([...nav.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Services', 'Gigs'])
-    expect([...nav.querySelectorAll('p')].map((p) => p.textContent)).toEqual(['Admin'])
-    // Enter opens the first page left.
-    fireEvent.keyDown(search, { key: 'Enter' })
-    expect(await screen.findByRole('heading', { name: /^Services\s*·\s*Gigs$/ })).toBeInTheDocument()
-    // Every word has to match, accents or not; the page's own name keeps all its parts.
-    fireEvent.change(search, { target: { value: 'músic   FILES' } })
-    expect(within(nav).getByRole('link', { name: 'Folder scan' })).toBeInTheDocument()
-    expect(within(nav).getByRole('link', { name: 'Tag history' })).toBeInTheDocument()
-    // What's on the other tabs and the profile is found from here too.
-    fireEvent.change(search, { target: { value: 'theme' } })
-    expect(within(nav).getByRole('link', { name: /^Common/ })).toHaveAttribute('href', '/settings')
-    fireEvent.change(search, { target: { value: '2-tap' } })
-    expect(within(nav).getByRole('link', { name: 'Player: tapping and holding' })).toHaveAttribute('href', '/settings/player/playing/taps')
-    fireEvent.change(search, { target: { value: 'equaliser' } })
-    expect(within(nav).getByRole('link', { name: 'Player: sound' })).toHaveAttribute('href', '/settings/player/playing/sound')
-    fireEvent.change(search, { target: { value: 'long press' } })
-    expect(within(nav).getByRole('link', { name: 'Player: fades and skipping' })).toHaveAttribute('href', '/settings/player/fades')
-    fireEvent.change(search, { target: { value: 'achievements' } })
-    expect(within(nav).getByRole('link', { name: 'Your profile' })).toHaveAttribute('href', '/profile')
-    fireEvent.change(search, { target: { value: 'nothing like this' } })
-    expect(within(nav).getByText('No settings match.')).toBeInTheDocument()
-    // Esc clears it: the whole list again.
-    fireEvent.keyDown(search, { key: 'Escape' })
-    expect([...nav.querySelectorAll('p')].map((p) => p.textContent)).toEqual(['You', 'Library', 'Admin'])
+  it('has five tabs, each opening on its first page', async () => {
+    renderAt('/settings/play/layout')
+    const tabs = await screen.findByRole('navigation', { name: 'Settings tabs' })
+    expect(
+      within(tabs)
+        .getAllByRole('link')
+        .map((a) => a.textContent),
+    ).toEqual(['Common', 'Explore', 'Play', 'About', 'You'])
+    expect(within(tabs).getByRole('link', { name: 'Play' })).toHaveAttribute('aria-current', 'page')
+    expect(within(tabs).getByRole('link', { name: 'You' })).toHaveAttribute('href', '/settings/you')
+    expect(findSettings(settingsTabs(all), 'you')).toEqual({ to: '/settings/you/profile' })
+    expect(findSettings(settingsTabs(all), '')).toEqual({ to: '/settings/common/library/folders' })
   })
 
-  it('groups the sections: yours, the library’s (owners) and the admin’s', async () => {
-    renderAt('/settings/services/gigs')
-    const nav = screen.getByRole('navigation', { name: 'Settings' })
-    expect(await within(nav).findByRole('link', { name: 'Services' })).toHaveAttribute('aria-current', 'page')
-    // Services opens its kinds underneath; the one shown is marked.
-    expect(within(nav).getByRole('link', { name: 'Gigs' })).toHaveAttribute('aria-current', 'page')
-    expect(within(nav).getByRole('link', { name: 'Identifying files' })).toHaveAttribute('href', '/settings/services/files')
-    expect(within(nav).getByRole('link', { name: 'MusicBrainz' })).toHaveAttribute('href', '/settings/services/musicbrainz')
-    // Text logo fonts' parts only open when it's the section shown.
-    expect(within(nav).queryByRole('link', { name: 'Add from Google Fonts' })).not.toBeInTheDocument()
-    expect([...nav.querySelectorAll('p')].map((p) => p.textContent)).toEqual(['You', 'Library', 'Admin'])
-    expect(within(nav).getByRole('link', { name: 'Scrobbling' })).toHaveAttribute('href', '/settings/scrobbling')
-    expect(screen.getByRole('heading', { name: /^Services\s*·\s*Gigs$/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Settings section/ })).toBeInTheDocument() // the phone's picker
+  it('lists a tab’s pages in groups, with the open page’s parts under it', async () => {
+    renderAt('/settings/common/services/gigs')
+    const nav = await screen.findByRole('navigation', { name: 'Common settings' })
+    expect(within(nav).getByText('Your music')).toBeInTheDocument()
+    expect(within(nav).getByText('Admin')).toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: 'Library' })).toHaveAttribute('href', '/settings/common/library/folders')
+    expect(within(nav).getByRole('link', { name: 'humpback.network' })).toHaveAttribute('href', '/settings/common/network/general')
+    // Services is open: its parts are listed; Library's aren't.
+    expect(within(nav).getByRole('link', { name: 'Artwork' })).toHaveAttribute('href', '/settings/common/services/artwork')
+    expect(within(nav).queryByRole('link', { name: 'Tag history' })).toBeNull()
+    expect(screen.getByRole('heading', { level: 2, name: /^Services · ?Gigs$/ })).toBeInTheDocument()
   })
 
-  it('splits Export & import into parts, with artist logos for owners only', async () => {
-    renderAt('/settings/export/gigs')
-    const nav = screen.getByRole('navigation', { name: 'Settings' })
-    expect(await within(nav).findByRole('link', { name: 'Export & import' })).toHaveAttribute('href', '/settings/export/history')
-    expect(within(nav).getByRole('link', { name: 'Gigs' })).toHaveAttribute('aria-current', 'page')
-    expect(within(nav).getByRole('link', { name: 'Library' })).toHaveAttribute('href', '/settings/export/library')
-    expect(await within(nav).findByRole('link', { name: 'Artist logos' })).toHaveAttribute('href', '/settings/export/logos')
-    expect(screen.getByRole('heading', { name: /^Export & import\s*·\s*Gigs$/ })).toBeInTheDocument()
-    cleanup()
-    owner = false
-    renderAt('/settings/export/history')
-    const again = screen.getByRole('navigation', { name: 'Settings' })
-    expect(await within(again).findByRole('link', { name: 'History' })).toHaveAttribute('aria-current', 'page')
-    await new Promise((r) => setTimeout(r, 20))
-    expect(within(again).queryByRole('link', { name: 'Artist logos' })).not.toBeInTheDocument()
-  })
-
-  it('splits Music files into its folder and tools, the tags in the files, unknown files and tag history', async () => {
-    renderAt('/settings/files/unknown')
-    const nav = screen.getByRole('navigation', { name: 'Settings' })
-    expect(await within(nav).findByRole('link', { name: 'Music files' })).toHaveAttribute('href', '/settings/files')
-    expect(within(nav).getByRole('link', { name: 'Unknown files' })).toHaveAttribute('aria-current', 'page')
-    // The main page is only marked when it's the one shown (not for every page under it).
-    expect(within(nav).getByRole('link', { name: 'Folder and tools' })).not.toHaveAttribute('aria-current')
-    expect(within(nav).getByRole('link', { name: 'Folder scan' })).toHaveAttribute('href', '/settings/files/scan')
-    expect(within(nav).getByRole('link', { name: 'Tag history' })).toHaveAttribute('href', '/settings/files/history')
-    expect(screen.getByRole('heading', { name: /^Music files\s*·\s*Unknown files$/ })).toBeInTheDocument()
-  })
-
-  it('shows only your own sections to someone who isn’t an admin or owner', async () => {
+  it('keeps the owner’s and the admins’ pages to them', async () => {
     admin = false
     owner = false
-    renderAt('/settings/scrobbling')
-    const nav = screen.getByRole('navigation', { name: 'Settings' })
-    expect(await within(nav).findByRole('link', { name: 'Scrobbling' })).toHaveAttribute('aria-current', 'page')
-    await new Promise((r) => setTimeout(r, 20))
-    expect([...nav.querySelectorAll('p')].map((p) => p.textContent)).toEqual(['You'])
-    expect(within(nav).queryByRole('link', { name: 'Services' })).not.toBeInTheDocument()
+    // Nothing in Common is theirs: its tab is gone, and its address leads to their first page.
+    renderAt('/settings/common/users')
+    const tabs = await screen.findByRole('navigation', { name: 'Settings tabs' })
+    expect(
+      within(tabs)
+        .getAllByRole('link')
+        .map((a) => a.textContent),
+    ).toEqual(['Explore', 'Play', 'About', 'You'])
+    expect(screen.getByTestId('where')).toHaveTextContent('/settings/explore/games/intro')
+    const nav = screen.getByRole('navigation', { name: 'Explore settings' })
+    expect(within(nav).queryByRole('link', { name: 'Playlist images' })).toBeNull()
+    expect(within(nav).queryByRole('link', { name: 'Text logo fonts' })).toBeNull()
+    // (An owner who isn't an admin has the library, without its tuning; Plex only with a Plex server.)
+    const mine = settingsTabs({ owner: true, admin: false, plex: false, news: false })
+    const common = mine[0].groups.flatMap((g) => g.pages)
+    expect(common.map((p) => p.slug)).toEqual(['library'])
+    expect(common[0].parts!.map((p) => p.slug)).toEqual(['folders', 'scans', 'tools', 'history'])
+    expect(settingsTabs({ owner: false, admin: false, plex: true, news: false })[0].groups[0].pages.map((p) => p.slug)).toEqual(['plex'])
   })
 
-  it('has four tabs: Explore (with its list), Player (with its own), Common and About', async () => {
-    renderAt('/settings/player')
-    const tabs = screen.getByRole('navigation', { name: 'Settings tabs' })
-    expect(within(tabs).getByRole('link', { name: 'About' })).toHaveAttribute('href', '/settings/about')
-    expect(within(tabs).getByRole('link', { name: 'Player' })).toHaveAttribute('aria-current', 'page')
-    expect(within(tabs).getByRole('link', { name: 'Explore' })).toHaveAttribute('href', '/settings/scrobbling')
-    expect(within(tabs).getByRole('link', { name: 'Common' })).toHaveAttribute('href', '/settings')
-    expect(screen.queryByRole('navigation', { name: 'Settings' })).not.toBeInTheDocument() // (Explore's list)
-    cleanup()
+  it('narrows the list to the pages that match a search, in every tab', async () => {
+    renderAt('/settings/play/casting')
+    const nav = await screen.findByRole('navigation', { name: 'Play settings' })
+    const search = within(nav).getByRole('searchbox', { name: 'Search settings' })
+    // By what's on a page: Ticketmaster's key is on Common → Services → Gigs.
+    fireEvent.change(search, { target: { value: 'ticketmaster' } })
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((a) => a.textContent),
+    ).toEqual(['Services', 'Gigs'])
+    expect(within(nav).getByRole('link', { name: 'Gigs' })).toHaveAttribute('href', '/settings/common/services/gigs')
+    // This tab's own pages come first.
+    fireEvent.change(search, { target: { value: 'tap' } })
+    expect(within(nav).getAllByRole('link')[0]).toHaveTextContent('Player')
+    fireEvent.change(search, { target: { value: 'no such thing' } })
+    expect(within(nav).getByText('No settings match.')).toBeInTheDocument()
+    // Enter opens the first page found; Esc clears the search.
+    fireEvent.change(search, { target: { value: 'equaliser' } })
+    fireEvent.keyDown(search, { key: 'Enter' })
+    expect(screen.getByTestId('where')).toHaveTextContent('/settings/play/player/audio')
+    fireEvent.keyDown(search, { key: 'Escape' })
+    expect(search).toHaveValue('')
+  })
+
+  it('sends the addresses from before to where their pages are now', async () => {
     renderAt('/settings/scrobbling')
-    expect(within(screen.getByRole('navigation', { name: 'Settings tabs' })).getByRole('link', { name: 'Explore' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
+    await screen.findByRole('navigation', { name: 'You settings' })
+    expect(screen.getByTestId('where')).toHaveTextContent('/settings/you/account/scrobbling')
+    const tabs = settingsTabs(all)
+    const moved: [string, string][] = [
+      ['common/music', 'common/library/folders'],
+      ['player/playing/sound', 'play/player/audio'],
+      ['services/musicbrainz', 'common/services/music'],
+      ['export/logos', 'common/library/tools'],
+      ['files/unknown', 'common/library/scans'],
+      ['other-servers', 'common/network/general'],
+      ['about', 'about/about'],
+      ['jobs', 'about/jobs'],
+    ]
+    for (const [old, now] of moved) {
+      const first = findSettings(tabs, old)
+      expect(first).toEqual({ to: `/settings/${now}` })
+      // …and where it leads is a page that's there.
+      const then = findSettings(tabs, now)
+      expect('to' in then ? findSettings(tabs, then.to.slice('/settings/'.length)) : then).toHaveProperty('page')
+    }
+  })
+
+  it('has every page’s name once within its tab, and an address of its own', () => {
+    const seen = new Set<string>()
+    for (const tab of TABS)
+      for (const page of tab.groups.flatMap((g) => g.pages))
+        for (const part of page.parts ?? [undefined]) {
+          const at = [tab.slug, page.slug, part?.slug].filter(Boolean).join('/')
+          expect(seen.has(at)).toBe(false)
+          seen.add(at)
+          expect(findSettings(settingsTabs(all), at)).toHaveProperty('page.slug', page.slug)
+        }
   })
 })

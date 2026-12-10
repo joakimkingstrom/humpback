@@ -1,260 +1,469 @@
-/** Settings' pages, as the search looks through them, and the sidebars' links to them. */
-import { EXPORT_PARTS, SERVICE_KINDS } from './settingsSections'
+/** Settings' tabs, pages and parts: what the sidebars list, what the search looks through,
+ * and where the addresses from before they were sorted this way lead now. */
 
+/** Who a page is for: everyone; the admins; the owner of the library in use; an admin who
+ * owns it; or whoever has a Plex server connected (and the admins). */
+export type Who = 'admin' | 'owner' | 'owner-admin' | 'plex' | 'news'
+/** What decides which pages someone has. */
+export type Seen = { owner: boolean; admin: boolean; plex: boolean; news: boolean }
+
+/** A page's part: a page of its own under it. `about`: a line under its heading. */
+export type Part = { slug: string; label: string; keywords?: string; about?: string; who?: Who }
 /** A settings page. `keywords`: what's on it, for the search (the titles of its cards, and
  * the words people would look for). */
-export type Section = { to: string; label: string; end?: boolean; keywords?: string; children?: Section[] }
+export type Page = { slug: string; label: string; keywords?: string; about?: string; who?: Who; parts?: Part[] }
+export type TabSlug = 'common' | 'explore' | 'play' | 'about' | 'you'
+export type Tab = { slug: TabSlug; label: string; groups: { name: string; pages: Page[] }[] }
 
-/** Settings → Music files, a page each ('' is the main one). */
-export const FILES_PARTS = [
+export const TABS: Tab[] = [
   {
-    slug: '',
-    title: 'Folder and tools',
-    keywords:
-      "song songs track tracks music folder path mount artist.jpg Plex's metadata into the files cover tracks into the files artwork in the files embed covers shrink",
-  },
-  { slug: 'scan', title: 'Folder scan', keywords: 'scan tags lyrics nfo video covers allow changing files tag editing rename' },
-  { slug: 'unknown', title: 'Unknown files', keywords: 'identify AcoustID fingerprint folders untagged' },
-  { slug: 'history', title: 'Tag history', keywords: 'undo edits changes written' },
-] as const
-
-/** Search words for Settings → Services, page by page. */
-const SERVICE_KEYWORDS: Record<string, string> = {
-  gigs: 'JamBase Ticketmaster Data Thistle setlist.fm concerts events tickets API key',
-  playlists: 'Spotify Tidal import app client Unsplash photos',
-  artwork: 'fanart.tv logos album cover sources Deezer iTunes Cover Art Archive Tidal image search SearXNG',
-  lidarr: 'Lidarr download monitor',
-  covers: 'SecondHandSongs originals versions requests',
-  files: 'AcoustID fingerprint Chromaprint fpcalc identify',
-  musicbrainz: 'contact email User-Agent',
-}
-
-/** Search words for Settings → Export & import, page by page. */
-const EXPORT_KEYWORDS: Record<string, string> = {
-  history: 'Last.fm ListenBrainz plays scrobbles JSONL download',
-  library: 'ratings plays CSV JSON download',
-  gigs: 'setlist.fm spreadsheet CSV calendar ICS',
-  logos: 'logo packs share',
-}
-export type Group = { name: string; sections: Section[] }
-
-/** The Settings sections, in groups: yours, your server's library (owners), and the admin's. */
-export function settingsGroups(owner: boolean, admin: boolean): Group[] {
-  const groups: Group[] = [
-    {
-      name: 'You',
-      sections: [
-        {
-          to: '/settings/scrobbling',
-          label: 'Scrobbling',
-          keywords: 'Last.fm ListenBrainz Maloja Koito Multi-Scrobbler Libre.fm scrobble send plays',
-        },
-        {
-          to: '/settings/listening',
-          label: 'Listening history',
-          keywords: 'plays from Plex skips history delete',
-        },
-        { to: '/settings/game', label: 'Guess the intro', keywords: 'game rounds guesses seconds playlist popularity' },
-        {
-          to: '/settings/export',
-          label: 'Export & import',
-          keywords: 'download backup',
-          children: EXPORT_PARTS.filter((p) => !p.owners || owner).map((p) => ({
-            to: `/settings/export/${p.slug}`,
-            label: p.title,
-            keywords: `${p.about} ${EXPORT_KEYWORDS[p.slug] ?? ''}`,
-          })),
-        },
-        { to: '/settings/jobs', label: 'Jobs', keywords: 'running waiting finished queue stop worker' },
-      ],
-    },
-  ]
-  if (owner)
-    groups.push({
-      name: 'Library',
-      sections: [
-        {
-          to: '/settings/files',
-          label: 'Music files',
-          children: FILES_PARTS.map((p) => ({
-            to: p.slug ? `/settings/files/${p.slug}` : '/settings/files',
-            label: p.title,
-            end: !p.slug,
-            keywords: p.keywords,
-          })),
-        },
-        { to: '/settings/new-music', label: 'New music', keywords: 'new releases albums added automatic actions playlist' },
-        {
-          to: '/settings/playlist-images',
-          label: 'Playlist images',
-          keywords: 'playlist cover image artwork preset font colours gradient pattern artist photo fanart.tv gigs',
-        },
-      ],
-    })
-  if (admin)
-    groups.push({
-      name: 'Admin',
-      sections: [
-        {
-          to: '/settings/users',
-          label: 'Users & access',
-          keywords: 'who can sign in allowlist approved servers open admins users achievements music requests add limits quota Lidarr',
-        },
-        {
-          to: '/settings/library',
-          label: 'Library tuning',
-          keywords: 'song songs track tracks popularity Last.fm listeners top tracks sync schedule',
-        },
-        { to: '/settings/tailscale', label: 'Tailscale', keywords: 'tailnet remote access HTTPS certificate Serve Funnel internet ts.net' },
-        {
-          to: '/settings/other-servers',
-          label: 'Other servers',
-          keywords:
-            'pair pairing invite link federation friends another Humpback server key revoke signed requests limit share library shared sharing',
-        },
-        {
-          to: '/settings/metadata',
-          label: 'Metadata',
-          keywords:
-            'MusicBrainz genres release dates labels release types countries band members titles tags fill blanks suggest replace never review suggestions paired servers friends take metadata spot checks',
-        },
-        ...(owner
-          ? [
+    slug: 'common',
+    label: 'Common',
+    groups: [
+      {
+        name: 'Your music',
+        pages: [
+          {
+            slug: 'library',
+            label: 'Library',
+            who: 'owner',
+            parts: [
               {
-                to: '/settings/sonic',
-                label: 'Sonic analysis',
+                slug: 'folders',
+                label: 'Folders',
                 keywords:
-                  'humpback-sonic analyser level jobs sounds like Plex compare which sounds more like it follows better heavier dial instruments test',
+                  'music folder path mount read again artist.jpg covers kept at artists pictures sync schedule music library tracks albums',
               },
-            ]
-          : []),
-        {
-          to: '/settings/fonts',
-          label: 'Text logo fonts',
-          keywords: 'fonts artist logos',
-          children: [
-            { to: '/settings/fonts/offered', label: 'Offered', keywords: 'fonts list remove' },
-            { to: '/settings/fonts/add', label: 'Add from Google Fonts', keywords: 'fonts Google' },
-          ],
-        },
-        {
-          to: '/settings/services',
-          label: 'Services',
-          keywords: 'API keys status',
-          children: SERVICE_KINDS.map((k) => ({
-            to: `/settings/services/${k.slug}`,
-            label: k.title,
-            keywords: `${k.about} ${SERVICE_KEYWORDS[k.slug] ?? ''}`,
-          })),
-        },
-      ],
-    })
-  return groups
-}
-
-/** Settings → Player's pages, for the search. */
-export const PLAYER_SEARCH: Section[] = [
-  {
-    to: '/settings/player/playing/taps',
-    label: 'Tapping and holding',
-    keywords: 'play 1-tap 2-tap tap quick menu click hold long press swap',
+              {
+                slug: 'scans',
+                label: 'Scans',
+                keywords:
+                  'folder scan tags lyrics nfo video covers allow changing files tag editing rename new music albums added automatic actions playlist unknown files identify AcoustID fingerprint untagged',
+              },
+              {
+                slug: 'tuning',
+                label: 'Tuning',
+                who: 'admin',
+                keywords: 'popularity Last.fm listeners top tracks top artists preview ranking',
+              },
+              {
+                slug: 'tools',
+                label: 'Tools',
+                keywords:
+                  'album artwork in the files embed covers shrink cover tracks original artist into the files logo packs artist logos share',
+              },
+              { slug: 'history', label: 'Tag history', keywords: 'undo edits changes written' },
+            ],
+          },
+          {
+            slug: 'sonic',
+            label: 'Sonic analysis',
+            who: 'owner-admin',
+            parts: [
+              { slug: 'general', label: 'General', keywords: 'humpback-sonic analyser level jobs analysis analysed tracks' },
+              {
+                slug: 'training',
+                label: 'Model training',
+                keywords: 'which sounds more like it follows better which is heavier more energetic dial survey',
+              },
+              { slug: 'dials', label: 'Custom dials', keywords: 'dials of your own how much they agree Plex compare' },
+              { slug: 'instruments', label: 'Instruments', keywords: 'instruments is it there which instruments does it hear test' },
+            ],
+          },
+        ],
+      },
+      {
+        name: 'Admin',
+        pages: [
+          {
+            slug: 'users',
+            label: 'Users & access',
+            who: 'admin',
+            keywords: 'admins users invites invite link achievements music requests add limits quota Lidarr',
+          },
+          {
+            slug: 'network',
+            label: 'humpback.network',
+            who: 'admin',
+            parts: [
+              {
+                slug: 'general',
+                label: 'General',
+                keywords:
+                  'other servers pair pairing invite link federation friends another Humpback server key revoke signed requests limit share library shared sharing',
+              },
+              {
+                slug: 'metadata',
+                label: 'Metadata',
+                keywords:
+                  'MusicBrainz genres release dates labels release types countries band members titles tags fill blanks suggest replace never review suggestions paired servers friends take metadata spot checks ingest sharing',
+              },
+            ],
+          },
+          {
+            slug: 'services',
+            label: 'Services',
+            who: 'admin',
+            keywords: 'API keys status',
+            parts: [
+              {
+                slug: 'music',
+                label: 'Music',
+                about:
+                  'What the library is looked up with: releases and artists, recognising files by their sound, and which tracks are covers.',
+                keywords:
+                  'MusicBrainz contact email User-Agent AcoustID fingerprint Chromaprint fpcalc identify SecondHandSongs cover tracks originals',
+              },
+              {
+                slug: 'artwork',
+                label: 'Artwork',
+                about: 'Artist logos and album covers for Library → Edit (Artist pics and Album covers).',
+                keywords: 'fanart.tv logos album cover sources Deezer iTunes Cover Art Archive Tidal image search SearXNG upload',
+              },
+              {
+                slug: 'playlists',
+                label: 'Playlists',
+                about: 'Importing playlists from Spotify and Tidal links.',
+                keywords: 'Spotify Tidal import app client',
+              },
+              {
+                slug: 'gigs',
+                label: 'Gigs',
+                about: 'Upcoming gigs near people (Gigs → Upcoming), and importing the ones they went to.',
+                keywords: 'JamBase Ticketmaster Data Thistle setlist.fm concerts events tickets API key',
+              },
+              {
+                slug: 'other',
+                label: 'Other',
+                about: 'Music news for Play’s news widgets, Last.fm for scrobbling and popularity, and Lidarr for adding music.',
+                keywords: 'music news feeds RSS Last.fm API key shared secret Lidarr download monitor',
+              },
+            ],
+          },
+          {
+            slug: 'tailscale',
+            label: 'Tailscale',
+            who: 'admin',
+            keywords: 'tailnet remote access HTTPS certificate Serve Funnel internet ts.net',
+          },
+          {
+            slug: 'plex',
+            label: 'Plex',
+            who: 'plex',
+            keywords:
+              "Plex server connect reconnect disconnect music library sync who can sign in allowlist servers Plex's metadata into the files import bring over",
+          },
+        ],
+      },
+    ],
   },
   {
-    to: '/settings/player/playing/autoplay',
-    label: 'Autoplay and history',
-    keywords: 'autoplay next album recently played history scrobble private record staging',
+    slug: 'explore',
+    label: 'Explore',
+    groups: [
+      {
+        name: '',
+        pages: [
+          {
+            slug: 'playlist-images',
+            label: 'Playlist images',
+            who: 'owner',
+            parts: [
+              {
+                slug: 'general',
+                label: 'General',
+                keywords: 'playlist cover image artwork preset editor preview font colours gradient pattern artist photo fanart.tv gigs',
+              },
+              { slug: 'services', label: 'Services', keywords: 'Unsplash photos API key' },
+            ],
+          },
+          {
+            slug: 'fonts',
+            label: 'Text logo fonts',
+            who: 'admin',
+            keywords: 'fonts artist logos',
+            parts: [
+              { slug: 'installed', label: 'Installed', keywords: 'offered fonts list remove' },
+              { slug: 'google', label: 'Google Fonts', keywords: 'add fonts Google' },
+            ],
+          },
+          {
+            slug: 'games',
+            label: 'Games',
+            parts: [{ slug: 'intro', label: 'Guess the intro', keywords: 'game rounds guesses seconds playlist popularity' }],
+          },
+        ],
+      },
+    ],
   },
   {
-    to: '/settings/player/playing/sound',
-    label: 'Sound',
-    keywords: 'quality mobile data AAC hi-res FLAC loudness levelling ReplayGain preamp limiter headroom DSD downmix stereo equaliser EQ',
+    slug: 'play',
+    label: 'Play',
+    groups: [
+      {
+        name: '',
+        pages: [
+          {
+            slug: 'player',
+            label: 'Player',
+            parts: [
+              {
+                slug: 'taps',
+                label: 'Tapping and holding',
+                about: 'What a click, a tap or a hold on a cover or a track does in Play.',
+                keywords: 'play 1-tap 2-tap tap quick menu click hold long press swap',
+              },
+              {
+                slug: 'audio',
+                label: 'Audio',
+                about: 'How tracks reach you and how they sound: the quality, the equaliser and the loudness.',
+                keywords:
+                  'sound quality mobile data AAC hi-res FLAC loudness levelling ReplayGain preamp limiter headroom DSD downmix stereo equaliser EQ',
+              },
+              {
+                slug: 'radios',
+                label: 'Radios and MOAR!',
+                keywords: 'radio degrees roam bridge dj stretch tracks between close enough moar deep cuts favourites',
+              },
+              {
+                slug: 'fades',
+                label: 'Fades and skipping',
+                keywords: 'sweet fades crossfade fade length skip next long press hold',
+              },
+              {
+                slug: 'autoplay',
+                label: 'Autoplay and history',
+                about: 'What carries on when your music ends, and whether what plays is recorded.',
+                keywords: 'autoplay next album recently played history scrobble private record staging',
+              },
+            ],
+          },
+          {
+            slug: 'layout',
+            label: 'Layout',
+            keywords: 'sidebar mini player size cover side track list flip play mode now playing lyrics icons track previews play button',
+          },
+          { slug: 'casting', label: 'Casting', keywords: 'cast chromecast airplay tv receiver' },
+          { slug: 'links', label: 'Public links', keywords: 'share sharing public links bandwidth expiry mix tape cd' },
+          { slug: 'shortcuts', label: 'Keyboard shortcuts', keywords: 'keyboard keys shortcuts hotkeys space' },
+        ],
+      },
+    ],
   },
   {
-    to: '/settings/player/fades',
-    label: 'Fades and skipping',
-    keywords: 'sweet fades crossfade fade length skip next long press hold',
+    slug: 'about',
+    label: 'About',
+    groups: [
+      {
+        name: '',
+        pages: [
+          { slug: 'about', label: 'About', keywords: 'version release notes update check newer show me around tour' },
+          { slug: 'jobs', label: 'Jobs', keywords: 'active queued running waiting finished queue stop worker' },
+        ],
+      },
+    ],
   },
   {
-    to: '/settings/player/radios',
-    label: 'Radios and MOAR!',
-    keywords: 'radio degrees roam bridge dj stretch tracks between close enough moar deep cuts favourites',
+    slug: 'you',
+    label: 'You',
+    groups: [
+      {
+        name: '',
+        pages: [
+          {
+            slug: 'profile',
+            label: 'Profile',
+            keywords: 'your profile scrobbles ratings gigs been to notifications achievements phone start page open on home screen install',
+          },
+          {
+            slug: 'appearance',
+            label: 'Appearance',
+            keywords:
+              "theme light dark system style soft pop your own colours from what's playing background album covers blur accent colour fonts typeface headings text",
+          },
+          {
+            slug: 'account',
+            label: 'Account',
+            parts: [
+              { slug: 'general', label: 'General', keywords: 'password passkey passkeys sign in' },
+              {
+                slug: 'scrobbling',
+                label: 'Scrobbling',
+                keywords: 'Last.fm ListenBrainz Maloja Koito Multi-Scrobbler Libre.fm scrobble send plays skips',
+              },
+              { slug: 'tokens', label: 'Tokens', keywords: 'app passwords API tokens Subsonic clients' },
+              { slug: 'news', label: 'News feeds', who: 'news', keywords: 'personal news feeds RSS widgets' },
+            ],
+          },
+          {
+            slug: 'data',
+            label: 'Import & Export',
+            keywords: 'download backup',
+            parts: [
+              {
+                slug: 'scrobbles',
+                label: 'Scrobbles',
+                about: 'Your listening history: bring your plays in, take them all out in one file, or delete them.',
+                keywords: 'listening history plays from Plex Last.fm ListenBrainz import export JSONL download delete',
+              },
+              {
+                slug: 'gigs',
+                label: 'Gigs',
+                about: 'The gigs you’ve been to: in from setlist.fm, a spreadsheet, or a calendar, and out again.',
+                keywords: 'setlist.fm spreadsheet CSV calendar ICS',
+              },
+              {
+                slug: 'library',
+                label: 'Library',
+                about: 'Your library with your ratings and play counts, to keep or to use elsewhere.',
+                keywords: 'ratings plays CSV JSON download',
+              },
+            ],
+          },
+        ],
+      },
+    ],
   },
-  {
-    to: '/settings/player/layout',
-    label: 'Layout',
-    keywords: 'song songs track tracks sidebar mini player size cover side track list flip',
-  },
-  { to: '/settings/player/casting', label: 'Casting', keywords: 'cast chromecast airplay tv receiver' },
-  { to: '/settings/player/links', label: 'Public links', keywords: 'share sharing public links bandwidth expiry mix tape cd' },
-  { to: '/settings/player/shortcuts', label: 'Keyboard shortcuts', keywords: 'keyboard keys shortcuts hotkeys space' },
 ]
 
-/** Settings → Common's pages (the first is at /settings itself). */
-export const COMMON_PAGES = [
-  {
-    slug: 'look',
-    label: 'Theme and appearance',
-    keywords:
-      "theme light dark system style soft pop your own colours from what's playing background album covers blur accent colour fonts typeface headings text phone open on rate home screen install",
-  },
-  {
-    slug: 'music',
-    label: 'Your music',
-    keywords: 'music folder read again covers kept at Plex server connect reconnect disconnect bring over import music library sync',
-  },
-  { slug: 'news', label: 'Your news feeds', keywords: 'news feeds RSS widgets' },
-] as const
-export type CommonPage = (typeof COMMON_PAGES)[number]['slug']
-export const commonTo = (slug: CommonPage) => (slug === 'look' ? '/settings' : `/settings/common/${slug}`)
+const allowed = (who: Who | undefined, seen: Seen) =>
+  !who ||
+  (who === 'admin' && seen.admin) ||
+  (who === 'owner' && seen.owner) ||
+  (who === 'owner-admin' && seen.owner && seen.admin) ||
+  (who === 'plex' && (seen.plex || seen.admin)) ||
+  (who === 'news' && seen.news)
 
-/** Common's pages as the sidebar and the search have them. `news`: whether news is on (its
- * page is only there then). */
-export function commonSections(news: boolean): Section[] {
-  return COMMON_PAGES.filter((p) => p.slug !== 'news' || news).map((p) => ({
-    to: commonTo(p.slug),
-    label: p.label,
-    end: true,
-    keywords: p.keywords,
+/** The tabs as this person has them: without the pages and parts that aren't for them, and
+ * without a tab that's left empty. */
+export function settingsTabs(seen: Seen): Tab[] {
+  return TABS.map((tab) => ({
+    ...tab,
+    groups: tab.groups
+      .map((g) => ({
+        ...g,
+        pages: g.pages
+          .filter((p) => allowed(p.who, seen))
+          .map((p) => (p.parts ? { ...p, parts: p.parts.filter((c) => allowed(c.who, seen)) } : p))
+          .filter((p) => !p.parts || p.parts.length > 0),
+      }))
+      .filter((g) => g.pages.length > 0),
+  })).filter((tab) => tab.groups.length > 0)
+}
+
+/** A page's address (a page with parts opens on its first). */
+export const settingsTo = (tab: TabSlug, page: string, part?: string) => `/settings/${tab}/${page}${part ? `/${part}` : ''}`
+
+/** A page as the sidebars and the search have it. */
+export type Section = { to: string; label: string; end?: boolean; keywords?: string; about?: string; children?: Section[] }
+export type Group = { name: string; sections: Section[] }
+
+/** A tab's groups of pages, for its sidebar. */
+export function tabGroups(tab: Tab): Group[] {
+  return tab.groups.map((g) => ({
+    name: g.name,
+    sections: g.pages.map((p) => ({
+      to: settingsTo(tab.slug, p.slug),
+      label: p.label,
+      keywords: p.keywords,
+      about: p.about,
+      children: p.parts?.map((c) => ({
+        to: settingsTo(tab.slug, p.slug, c.slug),
+        label: c.label,
+        keywords: c.keywords,
+        about: c.about,
+      })),
+    })),
   }))
 }
 
-/** Neither Explore's, Player's nor Common's: About and the profile page. */
-const OTHERS: Section[] = [
-  { to: '/settings/about', label: 'About', keywords: 'version release notes update check newer' },
-  {
-    to: '/profile',
-    label: 'Your profile',
-    keywords: 'song songs track tracks notifications lyrics icons track previews play button achievements phone start page',
-  },
-]
-
-/** Another tab's pages, named with it ("Player: sound"). */
-const of = (tab: string, sections: Section[]): Section[] =>
-  sections.map((s) => ({ ...s, label: `${tab}: ${s.label[0].toLowerCase()}${s.label.slice(1)}` }))
-
-/** Only in Explore's search results: Common's and Player's pages and the rest, so "theme" finds
- * it from there. */
-export const ELSEWHERE: Group = {
-  name: 'Elsewhere',
-  sections: [...of('Common', commonSections(false)), ...of('Player', PLAYER_SEARCH), ...OTHERS],
-}
-
-/** What Player's search looks through: its own pages first, then Explore's and the rest. */
-export function playerSearchGroups(owner: boolean, admin: boolean): Group[] {
+/** What the search looks through from a tab: its own pages first, then each other tab's
+ * under the tab's name. */
+export function searchable(tabs: Tab[], current: TabSlug): Group[] {
+  const own = tabs.find((t) => t.slug === current)
   return [
-    { name: 'Player', sections: PLAYER_SEARCH },
-    ...settingsGroups(owner, admin),
-    { name: 'Elsewhere', sections: [...of('Common', commonSections(false)), ...OTHERS] },
+    ...(own ? tabGroups(own).map((g) => ({ ...g, name: g.name || own.label })) : []),
+    ...tabs.filter((t) => t.slug !== current).map((t) => ({ name: t.label, sections: tabGroups(t).flatMap((g) => g.sections) })),
   ]
 }
 
-/** What Common's search looks through: its own pages first, then Explore's and the rest. */
-export function commonSearchGroups(owner: boolean, admin: boolean, news: boolean): Group[] {
-  return [
-    { name: 'Common', sections: commonSections(news) },
-    ...settingsGroups(owner, admin),
-    { name: 'Elsewhere', sections: [...of('Player', PLAYER_SEARCH), ...OTHERS] },
-  ]
+/** Where the addresses from before the settings were sorted into these tabs lead now
+ * (bookmarks, links in old notifications, an installed app's start page). */
+const MOVED: Record<string, string> = {
+  common: 'you/appearance',
+  'common/look': 'you/appearance',
+  'common/music': 'common/library/folders',
+  'common/news': 'you/account/news',
+  appearance: 'you/appearance',
+  player: 'play/player/taps',
+  'player/playing': 'play/player/taps',
+  'player/playing/taps': 'play/player/taps',
+  'player/playing/autoplay': 'play/player/autoplay',
+  'player/playing/sound': 'play/player/audio',
+  'player/fades': 'play/player/fades',
+  'player/radios': 'play/player/radios',
+  'player/layout': 'play/layout',
+  'player/casting': 'play/casting',
+  'player/links': 'play/links',
+  'player/shortcuts': 'play/shortcuts',
+  listening: 'you/data/scrobbles',
+  scrobbling: 'you/account/scrobbling',
+  connections: 'you/account/scrobbling',
+  services: 'common/services/music',
+  'services/history': 'common/services/other',
+  'services/gigs': 'common/services/gigs',
+  'services/playlists': 'common/services/playlists',
+  'services/artwork': 'common/services/artwork',
+  'services/lidarr': 'common/services/other',
+  'services/news': 'common/services/other',
+  'services/covers': 'common/services/music',
+  'services/files': 'common/services/music',
+  'services/musicbrainz': 'common/services/music',
+  users: 'common/users',
+  export: 'you/data/scrobbles',
+  'export/history': 'you/data/scrobbles',
+  'export/library': 'you/data/library',
+  'export/gigs': 'you/data/gigs',
+  'export/logos': 'common/library/tools',
+  artwork: 'explore/fonts/installed',
+  fonts: 'explore/fonts/installed',
+  'fonts/offered': 'explore/fonts/installed',
+  'fonts/add': 'explore/fonts/google',
+  files: 'common/library/folders',
+  'files/scan': 'common/library/scans',
+  'files/unknown': 'common/library/scans',
+  'files/history': 'common/library/history',
+  'new-music': 'common/library/scans',
+  'playlist-images': 'explore/playlist-images/general',
+  game: 'explore/games/intro',
+  jobs: 'about/jobs',
+  library: 'common/library/tuning',
+  tailscale: 'common/tailscale',
+  'other-servers': 'common/network/general',
+  metadata: 'common/network/metadata',
+  sonic: 'common/sonic/general',
+}
+
+/** The page an address under /settings shows (`rest`: what follows "/settings/"): the tab,
+ * the page and its part, or where to go instead (an old address, a page that isn't this
+ * person's, a page with parts and none named). */
+export function findSettings(tabs: Tab[], rest: string): { tab: Tab; page: Page; part?: Part } | { to: string } {
+  const path = rest.replace(/^\/+|\/+$/g, '')
+  const first = () => {
+    const tab = tabs[0]
+    const page = tab.groups[0].pages[0]
+    return { to: settingsTo(tab.slug, page.slug, page.parts?.[0].slug) }
+  }
+  if (path in MOVED) return { to: `/settings/${MOVED[path]}` }
+  const [tabSlug, pageSlug, partSlug] = path.split('/')
+  const tab = tabs.find((t) => t.slug === tabSlug)
+  if (!tab) return first()
+  const pages = tab.groups.flatMap((g) => g.pages)
+  const page = pages.find((p) => p.slug === pageSlug)
+  if (!page) return { to: settingsTo(tab.slug, pages[0].slug, pages[0].parts?.[0].slug) }
+  if (!page.parts) return partSlug ? { to: settingsTo(tab.slug, page.slug) } : { tab, page }
+  const part = page.parts.find((c) => c.slug === partSlug)
+  return part ? { tab, page, part } : { to: settingsTo(tab.slug, page.slug, page.parts[0].slug) }
 }
 
 /** Lower case, without accents ("Sigur Rós" finds "ros"). */
