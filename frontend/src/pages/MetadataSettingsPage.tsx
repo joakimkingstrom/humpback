@@ -1,25 +1,12 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId } from 'react'
 import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
-import {
-  SUGGESTIONS_PAGE,
-  useDecideSuggestions,
-  useMetadata,
-  useMetadataSuggestions,
-  useSetMetadataRules,
-  type Metadata,
-  type MetadataSuggestion,
-  type Rule,
-  type Start,
-} from '../api/metadata'
-import { useConfirm } from '../components/Confirm'
+import { useMetadata, useSetMetadataRules, type Metadata, type Rule, type Start } from '../api/metadata'
+import { MetadataReview } from '../components/MetadataReview'
 import { MetadataServer } from '../components/MetadataServer'
-import { iconButton } from '../components/looks'
 import { Select } from '../components/Select'
-import { Tooltip } from '../components/Tooltip'
-import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
+import { Card, Notice, Spinner } from '../components/ui'
 import { formatCount, formatRelative } from '../format'
-import { countryName } from '../places'
 
 const FIELDS: { id: string; label: string; about: string }[] = [
   { id: 'genres', label: 'Genres', about: 'An album’s genres' },
@@ -30,7 +17,6 @@ const FIELDS: { id: string; label: string; about: string }[] = [
   { id: 'band_members', label: 'Band members', about: 'Who’s in a band, and when' },
   { id: 'identity', label: 'Titles', about: 'An album’s title and its tracks’ titles' },
 ]
-const FIELD_LABEL = Object.fromEntries(FIELDS.map((f) => [f.id, f.label]))
 
 const RULES: Record<Rule, string> = { never: 'Never', fill: 'Fill blanks', suggest: 'Suggest', replace: 'Replace' }
 
@@ -40,31 +26,6 @@ const STARTS: { value: Start | 'custom'; label: string }[] = [
   { value: 'keep', label: 'Keep everything up to date' },
   { value: 'custom', label: 'My own choices' },
 ]
-
-function TickIcon() {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-      className="size-4"
-    >
-      <path d="m3 8.5 3.5 3.5L13 4.5" />
-    </svg>
-  )
-}
-
-function CrossIcon() {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden className="size-4">
-      <path d="m4 4 8 8M12 4l-8 8" />
-    </svg>
-  )
-}
 
 /** The rules, field by field: what this server's own lookups and paired servers may do. */
 function Rules({ now }: { now: Metadata }) {
@@ -144,165 +105,6 @@ function Rules({ now }: { now: Metadata }) {
   )
 }
 
-type Titles = { title?: string | null; tracks?: [number, number, string][] }
-
-/** A suggestion's value in words: what it is now, or what's offered. */
-function shown(field: string, value: Record<string, unknown>): ReactNode {
-  if (field === 'genres') return ((value.genres as string[] | undefined) ?? []).join(', ') || 'None'
-  if (field === 'dates') return (value.date as string | null) ?? 'None'
-  if (field === 'labels') return (value.label as string | null) ?? 'None'
-  if (field === 'release_types') return (value.type as string | null) ?? 'None'
-  if (field === 'countries') return value.code ? countryName(String(value.code)) : 'Not known'
-  if (field === 'band_members') {
-    const members = (value.members as { name: string }[] | undefined) ?? []
-    return members.length ? members.map((m) => m.name).join(', ') : 'Not known'
-  }
-  const titles = value as Titles
-  return (
-    <span className="block space-y-0.5">
-      {titles.title && <span className="block">{titles.title}</span>}
-      {(titles.tracks ?? []).map(([disc, number, title]) => (
-        <span key={`${disc}-${number}`} className="block">
-          {disc}.{number} {title}
-        </span>
-      ))}
-    </span>
-  )
-}
-
-function Suggestion({ item }: { item: MetadataSuggestion }) {
-  const decide = useDecideSuggestions()
-  const name = item.artist ? `${item.artist} · ${item.title}` : item.title
-  return (
-    <li className="flex flex-wrap items-start gap-3 py-3 text-sm">
-      <span className="min-w-0 flex-1 space-y-1">
-        <span className="flex flex-wrap items-center gap-2 font-medium">
-          {name}
-          <Badge>{FIELD_LABEL[item.field] ?? item.field}</Badge>
-        </span>
-        <span className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
-          <span className="min-w-0">
-            <span className="block text-xs text-muted">Now</span>
-            <span className="block break-words text-muted">{shown(item.field, item.was)}</span>
-          </span>
-          <span className="min-w-0">
-            <span className="block text-xs text-muted">Suggested by {item.by ?? 'MusicBrainz'}</span>
-            <span className="block break-words">{shown(item.field, item.value)}</span>
-          </span>
-        </span>
-      </span>
-      <span className="flex shrink-0 gap-1">
-        <Tooltip content="Accept">
-          <button
-            type="button"
-            aria-label={`Accept: ${name}, ${FIELD_LABEL[item.field] ?? item.field}`}
-            disabled={decide.isPending}
-            onClick={() => decide.mutate({ accept: true, ids: [item.id] })}
-            className={iconButton}
-          >
-            <TickIcon />
-          </button>
-        </Tooltip>
-        <Tooltip content="Refuse">
-          <button
-            type="button"
-            aria-label={`Refuse: ${name}, ${FIELD_LABEL[item.field] ?? item.field}`}
-            disabled={decide.isPending}
-            onClick={() => decide.mutate({ accept: false, ids: [item.id] })}
-            className={iconButton}
-          >
-            <CrossIcon />
-          </button>
-        </Tooltip>
-      </span>
-      {decide.isError && <Notice tone="error">{errorMessage(decide.error)}</Notice>}
-    </li>
-  )
-}
-
-/** The suggestions waiting: one field at a time, each accepted or refused, or all at once. */
-function Review({ open }: { open: Record<string, number> }) {
-  const waiting = FIELDS.filter((f) => open[f.id])
-  const [picked, setPicked] = useState<string | null>(null)
-  const [page, setPage] = useState(0)
-  const field = waiting.some((f) => f.id === picked) ? picked : (waiting[0]?.id ?? null)
-  const found = useMetadataSuggestions(field, page, field !== null)
-  const decide = useDecideSuggestions()
-  const [ask, asking] = useConfirm()
-  const fieldLabel = useId()
-  if (field === null)
-    return (
-      <Card title="To review">
-        <p className="text-sm text-muted">Nothing is waiting. Changes to fields set to “Suggest” are offered here.</p>
-      </Card>
-    )
-  const count = open[field] ?? 0
-  const pages = Math.ceil((found.data?.total ?? 0) / SUGGESTIONS_PAGE)
-  const all = (accept: boolean) =>
-    ask({
-      title: `${accept ? 'Accept' : 'Refuse'} all ${formatCount(count)} suggestions for ${FIELD_LABEL[field].toLowerCase()}?`,
-      body: accept
-        ? 'They’re applied now, and after every scan from then on.'
-        : 'They aren’t offered again, unless what’s suggested changes.',
-      yes: accept ? 'Accept all' : 'Refuse all',
-      then: () => decide.mutate({ accept, field }, { onSuccess: () => setPage(0) }),
-    })
-  return (
-    <Card title="To review">
-      <div className="space-y-3 text-sm">
-        <div className="flex flex-wrap items-center gap-2">
-          <span id={fieldLabel} className="sr-only">
-            Field
-          </span>
-          <Select<string>
-            labelledBy={fieldLabel}
-            className="w-64 max-w-full"
-            value={field}
-            options={waiting.map((f) => ({ value: f.id, label: `${f.label} (${formatCount(open[f.id])})` }))}
-            onChange={(id) => {
-              setPicked(id)
-              setPage(0)
-            }}
-          />
-          <span className="flex-1" />
-          <Button size="sm" busy={decide.isPending} onClick={() => all(true)}>
-            Accept all
-          </Button>
-          <Button size="sm" variant="ghost" disabled={decide.isPending} onClick={() => all(false)}>
-            Refuse all
-          </Button>
-        </div>
-        {found.isPending ? (
-          <Spinner />
-        ) : found.isError ? (
-          <Notice tone="error">{errorMessage(found.error)}</Notice>
-        ) : (
-          <ul className="divide-y divide-border">
-            {found.data.items.map((item) => (
-              <Suggestion key={item.id} item={item} />
-            ))}
-          </ul>
-        )}
-        {pages > 1 && (
-          <div className="flex items-center justify-center gap-3 text-muted">
-            <Button size="sm" variant="ghost" disabled={page === 0} onClick={() => setPage(page - 1)}>
-              Earlier
-            </Button>
-            <span>
-              {page + 1} of {pages}
-            </span>
-            <Button size="sm" variant="ghost" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>
-              Later
-            </Button>
-          </div>
-        )}
-        {decide.isError && <Notice tone="error">{errorMessage(decide.error)}</Notice>}
-        {asking}
-      </div>
-    </Card>
-  )
-}
-
 /**
  * Settings → Metadata (admins): what this server does with what it looks up on MusicBrainz
  * and what paired servers pass on, field by field; which paired servers' metadata it takes;
@@ -345,7 +147,7 @@ export function MetadataSettingsPage() {
           </div>
         )}
       </Card>
-      <Review open={now.open} />
+      <MetadataReview />
     </div>
   )
 }

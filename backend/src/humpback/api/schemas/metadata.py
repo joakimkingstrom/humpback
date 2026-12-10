@@ -14,11 +14,13 @@ __all__ = [
     "MetadataServerDecideIn",
     "MetadataServerIn",
     "MetadataServerOut",
+    "MetadataSuggestionGroupOut",
     "MetadataSuggestionOut",
     "MetadataSuggestionsOut",
 ]
 
 Rule = Literal["never", "fill", "suggest", "replace"]
+Change = Literal["adds", "more", "changes"]
 
 
 class MetadataServerOut(BaseModel):
@@ -102,6 +104,10 @@ class MetadataSuggestionOut(BaseModel):
     id: int
     kind: Literal["album", "artist"]
     field: str
+    change: Change = Field(
+        description="adds (there's nothing there), more (detail beside what's there) or "
+        "changes (what's there)."
+    )
     server_id: int
     rating_key: int
     title: str
@@ -112,14 +118,30 @@ class MetadataSuggestionOut(BaseModel):
     by: str | None = Field(description="The paired server it came from (None: MusicBrainz).")
 
 
+class MetadataSuggestionGroupOut(BaseModel):
+    """Suggestions that can be decided as one: a field, a kind of change, a source."""
+
+    field: str
+    change: Change
+    peer: int = Field(description="The paired server they come from (0: this server's lookups).")
+    by: str | None = Field(description="That server's name (None: MusicBrainz).")
+    count: int
+    examples: list[MetadataSuggestionOut] = Field(description="The first few of them.")
+
+
 class MetadataSuggestionsOut(BaseModel):
     total: int
     items: list[MetadataSuggestionOut]
 
 
 class MetadataDecideIn(BaseModel):
-    """Accept or refuse suggestions: the ones named, or every open one of a field."""
+    """Accept or refuse suggestions: the ones named, or every open one of a group (a field,
+    a kind of change, a source, or any of them together)."""
 
     accept: bool
     ids: list[int] | None = Field(default=None, max_length=500)
     field: str | None = Field(default=None, max_length=20)
+    change: Change | None = None
+    peer: int | None = Field(
+        default=None, ge=0, description="A paired server's (0: this server's own lookups)."
+    )

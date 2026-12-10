@@ -184,6 +184,22 @@ def test_the_starting_points() -> None:
     assert claims.Rules().start == "add"
 
 
+def test_what_kind_of_change_a_suggestion_is() -> None:
+    kind = take_in.kind_of_change
+    assert kind("genres", {"genres": []}, {"genres": ["Rock"]}) == "adds"
+    assert kind("genres", {"genres": ["rock"]}, {"genres": ["Art Rock", "Rock"]}) == "more"
+    assert kind("genres", {"genres": ["Rock", "Pop"]}, {"genres": ["Rock"]}) == "changes"
+    assert kind("dates", {"date": None}, {"date": "1997"}) == "adds"
+    assert kind("dates", {"date": "1997"}, {"date": "1997-05-21"}) == "more"
+    assert kind("dates", {"date": "1998"}, {"date": "1997-05-21"}) == "changes"
+    assert kind("dates", {"date": "1997-06-01"}, {"date": "1997-05-21"}) == "changes"
+    assert kind("labels", {"label": None}, {"label": "Parlophone"}) == "adds"
+    assert kind("labels", {"label": "EMI"}, {"label": "Parlophone"}) == "changes"
+    assert kind("release_types", {"type": "Album"}, {"type": "Live"}) == "adds"
+    assert kind("countries", {"code": None}, {"code": "GB"}) == "adds"
+    assert kind("identity", {"title": "A"}, {"title": "B"}) == "changes"
+
+
 def test_a_summary_never_says_no_to_what_it_holds() -> None:
     keys = [f"release/{i:08d}-0000-4000-8000-000000000000" for i in range(2000)]
     summary = metadata.summarise(keys)
@@ -287,6 +303,22 @@ async def test_suggestions_are_offered_and_an_accepted_one_stays(
         "tracks": [[1, 2, "Paranoid Android"]],
     }
 
+    # They come in groups that can be decided as one: what only adds first.
+    assert {f: by_field[f]["change"] for f in by_field} == {
+        "labels": "adds", "release_types": "adds", "genres": "changes", "identity": "changes",
+    }  # fmt: skip
+    groups = (await owner.get(f"{API}/suggestions/groups")).json()
+    assert [(g["field"], g["change"], g["peer"], g["by"], g["count"]) for g in groups] == [
+        ("labels", "adds", 0, None, 1),
+        ("release_types", "adds", 0, None, 1),
+        ("genres", "changes", 0, None, 1),
+        ("identity", "changes", 0, None, 1),
+    ]
+    assert groups[0]["examples"][0]["title"] == "OK Computer"
+    only = await owner.get(f"{API}/suggestions", params={"change": "adds", "peer": 0})
+    assert sorted(i["field"] for i in only.json()["items"]) == ["labels", "release_types"]
+    assert (await owner.get(f"{API}/suggestions", params={"peer": 99})).json()["total"] == 0
+
     accept = {"ids": [by_field["labels"]["id"], by_field["identity"]["id"]], "accept": True}
     done = await owner.post(f"{API}/suggestions/decide", json=accept, headers=CSRF)
     assert done.status_code == 200, done.text
@@ -319,6 +351,14 @@ async def test_suggestions_are_offered_and_an_accepted_one_stays(
     async with get_sessionmaker()() as db:
         tags = list(await db.scalars(select(MediaFile.tags).where(MediaFile.server_id == sid)))
         assert "OK Computer OKNOTOK" not in json.dumps(tags)
+
+    # A whole group is accepted as one: everything that only adds.
+    adds = {"change": "adds", "accept": True}
+    done = await owner.post(f"{API}/suggestions/decide", json=adds, headers=CSRF)
+    assert done.status_code == 200 and done.json()["open"] == {}
+    assert (await _album(sid, "OK Computer OKNOTOK"))["kind"] == "Live"
+    nothing = await owner.post(f"{API}/suggestions/decide", json={"accept": True}, headers=CSRF)
+    assert nothing.status_code == 422
 
     # With the default rules, identity isn't even suggested.
     await _rules(owner, start="add")

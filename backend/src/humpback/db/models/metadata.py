@@ -106,6 +106,7 @@ class MetadataSuggestion(Base):
     __table_args__ = (
         Index("uq_metadata_suggestions", "server_id", "rating_key", "field", unique=True),
         Index("ix_metadata_suggestions_state", "state", "field"),
+        Index("ix_metadata_suggestions_group", "state", "field", "change", "peer_id"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -115,6 +116,9 @@ class MetadataSuggestion(Base):
     field: Mapped[str] = mapped_column(String(20))
     value: Mapped[dict[str, Any]] = mapped_column(JSONB)  # what's offered
     was: Mapped[dict[str, Any]] = mapped_column(JSONB)  # what it is now
+    # How much it asks: adds (there's nothing there), more (detail beside what's there) or
+    # changes (humpback.take_in.kind_of_change).
+    change: Mapped[str] = mapped_column(String(10), default="changes", server_default="changes")
     peer_id: Mapped[int | None] = mapped_column(ForeignKey("peers.id", ondelete="CASCADE"))
     state: Mapped[str] = mapped_column(String(10), default="open")  # open | accepted | refused
     created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())

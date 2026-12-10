@@ -39,26 +39,29 @@ export const useTakeMetadataFrom = () =>
     unwrap(api.PUT('/api/metadata/servers/{peer_id}', { params: { path: { peer_id: peerId } }, body: { take } })),
   )
 
-export const SUGGESTIONS_PAGE = 50
+export type SuggestionGroup = Schemas['MetadataSuggestionGroupOut']
 
-/** The suggestions waiting (of one field, or all), a page at a time. */
-export function useMetadataSuggestions(field: string | null, page: number, enabled = true) {
+/** The suggestions waiting, in groups that can be decided as one: a field, a kind of change
+ * (adds, more, changes) and a source, with how many and a few of them. */
+export function useSuggestionGroups() {
+  return useQuery({ queryKey: [...key, 'groups'], queryFn: () => unwrap(api.GET('/api/metadata/suggestions/groups')) })
+}
+
+/** A group's suggestions: the first `shown` of them. */
+export function useMetadataSuggestions(group: { field: string; change: SuggestionGroup['change']; peer: number }, shown: number) {
   return useQuery({
-    queryKey: [...key, 'suggestions', field, page],
-    queryFn: () =>
-      unwrap(
-        api.GET('/api/metadata/suggestions', {
-          params: { query: { field: field ?? undefined, offset: page * SUGGESTIONS_PAGE, limit: SUGGESTIONS_PAGE } },
-        }),
-      ),
-    enabled,
+    queryKey: [...key, 'suggestions', group.field, group.change, group.peer, shown],
+    queryFn: () => unwrap(api.GET('/api/metadata/suggestions', { params: { query: { ...group, limit: shown } } })),
     placeholderData: keepPreviousData,
   })
 }
 
-/** Accept or refuse suggestions: the ones named, or every one waiting of a field. */
+/** Accept or refuse suggestions: the ones named, or a whole group (a field, a kind of change,
+ * a source, or any of them together). */
 export const useDecideSuggestions = () =>
-  useChange((body: { accept: boolean; ids?: number[]; field?: string }) => unwrap(api.POST('/api/metadata/suggestions/decide', { body })))
+  useChange((body: { accept: boolean; ids?: number[]; field?: string; change?: SuggestionGroup['change']; peer?: number }) =>
+    unwrap(api.POST('/api/metadata/suggestions/decide', { body })),
+  )
 
 export type MetadataMismatch = Schemas['MetadataMismatchOut']
 

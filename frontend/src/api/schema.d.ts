@@ -8436,6 +8436,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/metadata/suggestions/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggestion Groups
+         * @description The suggestions waiting, in groups that can be decided as one: by field, by what kind
+         *     of change it is (adds where there's nothing, adds detail, changes what's there) and by
+         *     who suggests it; each with how many there are and a few of them. The ones that only
+         *     add come first.
+         */
+        get: operations["suggestion_groups_api_metadata_suggestions_groups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/metadata/suggestions": {
         parameters: {
             query?: never;
@@ -8445,7 +8468,8 @@ export interface paths {
         };
         /**
          * Suggestions
-         * @description The suggestions waiting, an album's or an artist's at a time.
+         * @description The suggestions waiting (of a field, a kind of change and a source: `peer` 0 is this
+         *     server's own lookups), an album's or an artist's at a time.
          */
         get: operations["suggestions_api_metadata_suggestions_get"];
         put?: never;
@@ -8467,8 +8491,10 @@ export interface paths {
         put?: never;
         /**
          * Decide
-         * @description Accept or refuse suggestions. Accepted ones are applied at once, and after every
-         *     scan from then on; a refused one isn't offered again unless what's offered changes.
+         * @description Accept or refuse suggestions: the ones named, or a whole group (a field, a kind of
+         *     change, a source, or any of them together). Accepted ones are applied at once, and
+         *     after every scan from then on; a refused one isn't offered again unless what's offered
+         *     changes.
          */
         post: operations["decide_api_metadata_suggestions_decide_post"];
         delete?: never;
@@ -13560,7 +13586,8 @@ export interface components {
         };
         /**
          * MetadataDecideIn
-         * @description Accept or refuse suggestions: the ones named, or every open one of a field.
+         * @description Accept or refuse suggestions: the ones named, or every open one of a group (a field,
+         *     a kind of change, a source, or any of them together).
          */
         MetadataDecideIn: {
             /** Accept */
@@ -13569,6 +13596,13 @@ export interface components {
             ids?: number[] | null;
             /** Field */
             field?: string | null;
+            /** Change */
+            change?: ("adds" | "more" | "changes") | null;
+            /**
+             * Peer
+             * @description A paired server's (0: this server's own lookups).
+             */
+            peer?: number | null;
         };
         /**
          * MetadataMismatchOut
@@ -13769,6 +13803,36 @@ export interface components {
                 };
             };
         };
+        /**
+         * MetadataSuggestionGroupOut
+         * @description Suggestions that can be decided as one: a field, a kind of change, a source.
+         */
+        MetadataSuggestionGroupOut: {
+            /** Field */
+            field: string;
+            /**
+             * Change
+             * @enum {string}
+             */
+            change: "adds" | "more" | "changes";
+            /**
+             * Peer
+             * @description The paired server they come from (0: this server's lookups).
+             */
+            peer: number;
+            /**
+             * By
+             * @description That server's name (None: MusicBrainz).
+             */
+            by: string | null;
+            /** Count */
+            count: number;
+            /**
+             * Examples
+             * @description The first few of them.
+             */
+            examples: components["schemas"]["MetadataSuggestionOut"][];
+        };
         /** MetadataSuggestionOut */
         MetadataSuggestionOut: {
             /** Id */
@@ -13780,6 +13844,12 @@ export interface components {
             kind: "album" | "artist";
             /** Field */
             field: string;
+            /**
+             * Change
+             * @description adds (there's nothing there), more (detail beside what's there) or changes (what's there).
+             * @enum {string}
+             */
+            change: "adds" | "more" | "changes";
             /** Server Id */
             server_id: number;
             /** Rating Key */
@@ -34915,10 +34985,32 @@ export interface operations {
             };
         };
     };
+    suggestion_groups_api_metadata_suggestions_groups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataSuggestionGroupOut"][];
+                };
+            };
+        };
+    };
     suggestions_api_metadata_suggestions_get: {
         parameters: {
             query?: {
                 field?: string | null;
+                change?: string | null;
+                peer?: number | null;
                 offset?: number;
                 limit?: number;
             };

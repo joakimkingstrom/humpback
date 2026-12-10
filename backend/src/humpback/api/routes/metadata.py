@@ -27,6 +27,7 @@ from humpback.api.schemas import (
     MetadataServerDecideIn,
     MetadataServerIn,
     MetadataServerOut,
+    MetadataSuggestionGroupOut,
     MetadataSuggestionOut,
     MetadataSuggestionsOut,
 )
@@ -237,28 +238,25 @@ async def decide_server(
     return await _server_out(db, peer, row)
 
 
-@router.get("/suggestions", response_model=MetadataSuggestionsOut)
-async def suggestions(
-    db: DbDep,
-    _: AdminDep,
-    field: Annotated[str | None, Query(max_length=20)] = None,
-    offset: Annotated[int, Query(ge=0)] = 0,
-    limit: Annotated[int, Query(ge=1, le=200)] = 50,
-) -> MetadataSuggestionsOut:
-    """The suggestions waiting, an album's or an artist's at a time."""
-    waiting = [MetadataSuggestion.state == take_in.OPEN]
+def _which(field: str | None, change: str | None, peer: int | None) -> list[Any]:
+    """The open suggestions of a field, a kind of change and a source (`peer` 0: this
+    server's own lookups); each left out: any."""
+    which: list[Any] = [MetadataSuggestion.state == take_in.OPEN]
     if field:
-        waiting.append(MetadataSuggestion.field == field)
-    total = await db.scalar(select(func.count()).select_from(MetadataSuggestion).where(*waiting))
-    rows = list(
-        await db.scalars(
-            select(MetadataSuggestion)
-            .where(*waiting)
-            .order_by(MetadataSuggestion.field, MetadataSuggestion.id)
-            .offset(offset)
-            .limit(limit)
+        which.append(MetadataSuggestion.field == field)
+    if change:
+        which.append(MetadataSuggestion.change == change)
+    if peer is not None:
+        which.append(
+            MetadataSuggestion.peer_id.is_(None)
+            if peer == 0
+            else MetadataSuggestion.peer_id == peer
         )
-    )
+    return which
+
+
+async def _items(db: DbDep, rows: list[MetadataSuggestion]) -> list[MetadataSuggestionOut]:
+    """Suggestions with the album or artist each is about."""
     albums: dict[tuple[int, int], Any] = {}
     artists: dict[tuple[int, int], Any] = {}
     names = dict((await db.execute(select(Peer.id, Peer.name))).all())
@@ -289,6 +287,7 @@ async def suggestions(
                 id=row.id,
                 kind="album" if row.kind == "album" else "artist",
                 field=row.field,
+                change=row.change,
                 server_id=row.server_id,
                 rating_key=row.rating_key,
                 title=item.title,
@@ -301,18 +300,102 @@ async def suggestions(
                 by=names.get(row.peer_id) if row.peer_id is not None else None,
             )
         )
-    return MetadataSuggestionsOut(total=total or 0, items=items)
+    return items
+
+
+EXAMPLES = 3
+_CHANGES = (take_in.ADDS, take_in.MORE, take_in.CHANGES)
+
+
+@router.get("/suggestions/groups", response_model=list[MetadataSuggestionGroupOut])
+async def suggestion_groups(db: DbDep, _: AdminDep) -> list[MetadataSuggestionGroupOut]:
+    """The suggestions waiting, in groups that can be decided as one: by field, by what kind
+    of change it is (adds where there's nothing, adds detail, changes what's there) and by
+    who suggests it; each with how many there are and a few of them. The ones that only
+    add come first."""
+    counted = (
+        await db.execute(
+            select(
+                MetadataSuggestion.field,
+                MetadataSuggestion.change,
+                MetadataSuggestion.peer_id,
+                func.count(),
+            )
+            .where(MetadataSuggestion.state == take_in.OPEN)
+            .group_by(
+                MetadataSuggestion.field, MetadataSuggestion.change, MetadataSuggestion.peer_id
+            )
+        )
+    ).all()
+    names = dict((await db.execute(select(Peer.id, Peer.name))).all())
+
+    def order(group: Any) -> tuple[int, int, int]:
+        field, change, peer_id, _ = group
+        return (
+            _CHANGES.index(change) if change in _CHANGES else len(_CHANGES),
+            claims.FIELDS.index(field) if field in claims.FIELDS else len(claims.FIELDS),
+            peer_id or 0,
+        )
+
+    out = []
+    for field, change, peer_id, count in sorted(counted, key=order):
+        rows = list(
+            await db.scalars(
+                select(MetadataSuggestion)
+                .where(*_which(field, change, peer_id or 0))
+                .order_by(MetadataSuggestion.id)
+                .limit(EXAMPLES)
+            )
+        )
+        out.append(
+            MetadataSuggestionGroupOut(
+                field=field,
+                change=change,
+                peer=peer_id or 0,
+                by=names.get(peer_id) if peer_id is not None else None,
+                count=count,
+                examples=await _items(db, rows),
+            )
+        )
+    return out
+
+
+@router.get("/suggestions", response_model=MetadataSuggestionsOut)
+async def suggestions(
+    db: DbDep,
+    _: AdminDep,
+    field: Annotated[str | None, Query(max_length=20)] = None,
+    change: Annotated[str | None, Query(max_length=10)] = None,
+    peer: Annotated[int | None, Query(ge=0)] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> MetadataSuggestionsOut:
+    """The suggestions waiting (of a field, a kind of change and a source: `peer` 0 is this
+    server's own lookups), an album's or an artist's at a time."""
+    waiting = _which(field, change, peer)
+    total = await db.scalar(select(func.count()).select_from(MetadataSuggestion).where(*waiting))
+    rows = list(
+        await db.scalars(
+            select(MetadataSuggestion)
+            .where(*waiting)
+            .order_by(MetadataSuggestion.field, MetadataSuggestion.id)
+            .offset(offset)
+            .limit(limit)
+        )
+    )
+    return MetadataSuggestionsOut(total=total or 0, items=await _items(db, rows))
 
 
 @router.post("/suggestions/decide", response_model=MetadataOut)
 async def decide(body: MetadataDecideIn, db: DbDep, _: AdminDep) -> MetadataOut:
-    """Accept or refuse suggestions. Accepted ones are applied at once, and after every
-    scan from then on; a refused one isn't offered again unless what's offered changes."""
-    which = [MetadataSuggestion.state == take_in.OPEN]
+    """Accept or refuse suggestions: the ones named, or a whole group (a field, a kind of
+    change, a source, or any of them together). Accepted ones are applied at once, and
+    after every scan from then on; a refused one isn't offered again unless what's offered
+    changes."""
     if body.ids is not None:
-        which.append(MetadataSuggestion.id.in_(body.ids))
-    elif body.field:
-        which.append(MetadataSuggestion.field == body.field)
+        which = [MetadataSuggestion.state == take_in.OPEN, MetadataSuggestion.id.in_(body.ids)]
+    elif body.field or body.change or body.peer is not None:
+        which = _which(body.field, body.change, body.peer)
     else:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Say which suggestions")
     await db.execute(

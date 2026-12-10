@@ -208,13 +208,14 @@ export function MetadataServer({ server }: { server: Server }) {
           {due > 0 && (
             <div className="space-y-1">
               <p className="text-xs text-muted">
-                Checking against MusicBrainz: {formatCount(due)} to go, {formatAbout(due * SECONDS_EACH)}. You can leave this page.
+                {formatCount(due)} waiting to be checked against MusicBrainz, {formatAbout(due * SECONDS_EACH)} once it’s their turn. You
+                can leave this page.
               </p>
               <ProgressBar label={`Checking ${server.name}’s answers`} done={ok + mismatch} total={held} />
             </div>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            {unchecked > 0 && due === 0 && (
+            {unchecked > 0 && (
               <Button
                 size="sm"
                 variant={stopped ? 'primary' : 'secondary'}
@@ -224,9 +225,7 @@ export function MetadataServer({ server }: { server: Server }) {
                 Check {mismatch + ok > 0 ? 'the rest' : 'them all'} against MusicBrainz
               </Button>
             )}
-            {unchecked > 0 && due === 0 && (
-              <span className="text-xs text-muted">{formatAbout(unchecked * SECONDS_EACH)}, in the background</span>
-            )}
+            {unchecked > 0 && <span className="text-xs text-muted">{formatAbout(unchecked * SECONDS_EACH)}, in the background</span>}
             {stopped && (
               <>
                 <span className="flex-1" />

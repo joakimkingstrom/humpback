@@ -73,6 +73,31 @@ _MARKS = {0x2019: "'", 0x2018: "'", 0x201C: '"', 0x201D: '"', 0x2010: "-", 0x201
           0x2014: "-", 0x2026: "..."}  # fmt: skip
 
 
+# What kind of change a suggestion is: it adds where there's nothing, it adds detail to what's
+# there (the day to a year, genres beside the ones there), or it changes what's there.
+ADDS, MORE, CHANGES = "adds", "more", "changes"
+
+
+def kind_of_change(name: str, was: dict[str, Any], value: dict[str, Any]) -> str:
+    """How much a suggestion asks: the ones that only add can be accepted without a look."""
+    if name == "genres":
+        had = {str(g).casefold() for g in was.get("genres") or []}
+        new = {str(g).casefold() for g in value.get("genres") or []}
+        return ADDS if not had else MORE if had <= new else CHANGES
+    if name == "dates":
+        old = str(was.get("date") or "")
+        if not old:
+            return ADDS
+        return MORE if len(old) == 4 and str(value.get("date") or "").startswith(old) else CHANGES
+    if name == "labels":
+        return CHANGES if was.get("label") else ADDS
+    if name == "release_types":
+        return ADDS if (was.get("type") or NO_KIND) == NO_KIND else CHANGES
+    if name in ("countries", "band_members"):
+        return ADDS
+    return CHANGES  # titles
+
+
 def _plain(text: Any) -> str:
     """A title for comparing: typographic quotes and dashes, case and spacing don't make
     two titles different."""
@@ -206,11 +231,13 @@ async def _suggest(
         row = MetadataSuggestion(
             server_id=server_id, rating_key=key, kind=kind, field=name,
             value=value, was=was, peer_id=peer_id, state=OPEN,
+            change=kind_of_change(name, was, value),
         )  # fmt: skip
         db.add(row)
         had[(key, name)] = row
     elif row.state == OPEN or row.value != value:
         row.value, row.was, row.peer_id, row.state = value, was, peer_id, OPEN
+        row.change = kind_of_change(name, was, value)
         row.decided_at = None
 
 
