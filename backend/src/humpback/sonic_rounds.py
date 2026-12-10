@@ -593,22 +593,16 @@ NOT_ROCK = ("pop rock",)
 ROCK_SHARE = 4
 
 
-def _rock() -> Any:
-    """Whether a track's artist plays some kind of rock, by the artist's genres."""
-    genres = (
-        select(func.count())
-        .select_from(ItemTag)
+def _rock(server_id: int) -> Any:
+    """The artists who play some kind of rock, by their genres: worked out once for the
+    library, not track by track (which took a large library over a minute)."""
+    rock = func.count().filter(Tag.name.op("~*")(ROCK), func.lower(Tag.name).not_in(NOT_ROCK))
+    return (
+        select(ItemTag.rating_key)
         .join(Tag, Tag.id == ItemTag.tag_id)
-        .where(
-            ItemTag.server_id == Track.server_id,
-            ItemTag.rating_key == Track.artist_rating_key,
-            Tag.kind == "genre",
-        )
-    )
-    rock = genres.where(Tag.name.op("~*")(ROCK), func.lower(Tag.name).not_in(NOT_ROCK))
-    return and_(
-        rock.scalar_subquery() > 0,
-        rock.scalar_subquery() * ROCK_SHARE >= genres.scalar_subquery(),
+        .where(ItemTag.server_id == server_id, Tag.kind == "genre")
+        .group_by(ItemTag.rating_key)
+        .having(rock > 0, rock * ROCK_SHARE >= func.count())
     )
 
 
@@ -617,7 +611,7 @@ async def _sample(
 ) -> list[tuple[int, str]]:
     """Analysed tracks drawn at random: (rating key, audio), each audio once. With `rock`,
     rock of every kind only; a library with next to none of it gives any track."""
-    for only in (_rock(), None) if rock else (None,):
+    for only in (_rock(server_id), None) if rock else (None,):
         query = (
             select(func.min(TrackAnalysis.rating_key), TrackAnalysis.audio_id)
             .where(TrackAnalysis.server_id == server_id)
@@ -632,7 +626,7 @@ async def _sample(
                     Track.server_id == TrackAnalysis.server_id,
                     Track.rating_key == TrackAnalysis.rating_key,
                 ),
-            ).where(only)
+            ).where(Track.artist_rating_key.in_(only))
         found = [(key, audio) for key, audio in await db.execute(query)]
         if len(found) >= 2:
             return found
