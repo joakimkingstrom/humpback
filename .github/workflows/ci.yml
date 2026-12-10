@@ -1,0 +1,131 @@
+name: CI
+
+on:
+  push:
+    # staging too: its builds are published as the "staging" image (publish.yml).
+    branches: [main, staging]
+    # A push that only changes these (the README, say) isn't run: nothing to test, and no image
+    # or release follows it (publish.yml and release.yml run after CI). A push that changes
+    # anything else as well runs as usual. (backend/README.md isn't here: it's in the image.)
+    # The clients (clients/desktop…) aren't in the server's image: they have workflows of their
+    # own (desktop.yml), and a change to them alone makes no image and no server release.
+    paths-ignore:
+      - README.md
+      - LICENSE
+      - docs/**
+      - branding/humpback/README.md
+      - .github/pull_request_template.md
+      - clients/**
+      - .github/workflows/desktop.yml
+  # Pull requests always: their checks are required to merge, and a skipped one would wait.
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: humpback
+          POSTGRES_PASSWORD: humpback
+          POSTGRES_DB: humpback_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U humpback" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.9"
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      # In parallel, a database per worker (tests/conftest.py): the tests are many and
+      # each takes a moment, so this is most of the job's time.
+      - run: uv run pytest -n auto
+        env:
+          TEST_DATABASE_URL: postgresql://humpback:humpback@localhost:5432/humpback_test
+      # Every model change has its migration: migrate the (test) database, then compare.
+      - name: Migrations match the models
+        run: uv run alembic upgrade head && uv run alembic check
+        env:
+          APP_SECRET_KEY: ci-only-secret-key-ci-only-secret-key-0123
+          APP_URL: http://localhost:8080
+          DATABASE_URL: postgresql://humpback:humpback@localhost:5432/humpback_test
+
+  # humpback-sonic, the sonic analyser: a program of its own (its own dependencies and Python), so
+  # a job of its own. Its tests make their own sounds: no music and no models are downloaded.
+  analyser:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: analyser
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.9"
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.9"
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: API types are up to date
+        env:
+          APP_SECRET_KEY: ci-only-secret-ci-only-secret-0123456789
+        run: |
+          npm run gen:api
+          git diff --exit-code src/api/schema.d.ts
+
+  # Beside the tests, not after them: it only checks that the image builds (nothing is
+  # pushed from here), and waiting for the tests added its time to every run.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      # The analyser's own image (analyser/Dockerfile).
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: analyser
+          push: false
+          cache-from: type=gha,scope=sonic
+          cache-to: type=gha,mode=max,scope=sonic

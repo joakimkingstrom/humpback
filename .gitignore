@@ -1,0 +1,20 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.env
+backend/openapi.json
+compose.override.yaml
+# Local spike output (may contain server names)
+backend/**/*report*.json
+.todo.md
+# Local data directory (fonts, uploads, exports) when running outside Docker
+backend/data/
+private/
+.DS_Store
+._.DS_Store
+**/.DS_Store
+**/._.DS_Store

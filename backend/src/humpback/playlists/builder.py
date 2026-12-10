@@ -1,0 +1,607 @@
+"""Turning a playlist definition into songs, plus the helpers the builder UI uses."""
+
+from __future__ import annotations
+
+import datetime as dt
+import math
+from dataclasses import dataclass, field
+from typing import Any
+
+from sqlalchemy import null, or_, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from humpback import sonic_instruments, sonic_region
+from humpback.config import get_settings
+from humpback.db.models.library import TrackAnalysis
+from humpback.history.insights import forgotten_keys, long_unheard_keys
+from humpback.playlists.definition import Definition, Dials, NewAlbums
+from humpback.playlists.energy import energies, song_energy
+from humpback.sync.parse import normalise_artist
+from humpback.tags.read import LYRICS_READER
+
+# Songs released more than once count once (earliest release); a song's rating is its
+# best-rated release's. Popularity rank is within each artist (0 = most popular).
+_SONGS = """
+    WITH songs AS (
+        SELECT t.rating_key, t.title, t.artist_rating_key, t.album_rating_key,
+               t.duration_ms, coalesce(t.popularity, 0) AS popularity,
+               coalesce(t.original_title, ar.title) AS artist_name, al.title AS album_title,
+               al.thumb,
+               max(s.user_rating) OVER song AS rating,
+               row_number() OVER (song ORDER BY al.year NULLS LAST, t.rating_key) AS release,
+               t.rating_key = ANY(:tracks) AS chosen,
+               t.rating_key = ANY(:fresh) AS fresh,
+               cardinality(CAST(:tags AS integer[])) = 0 OR EXISTS (
+                   SELECT 1 FROM item_tags it
+                   WHERE it.server_id = t.server_id AND it.tag_id = ANY(CAST(:tags AS integer[]))
+                     AND it.rating_key IN (t.album_rating_key, t.artist_rating_key)
+               ) AS tagged,
+               EXISTS (
+                   SELECT 1 FROM song_covers c
+                   WHERE c.artist_key = t.artist_key AND c.title_norm = t.title_norm
+                     AND c.status = 'cover'
+               ) AS cover,
+               (SELECT min(CASE m.lyrics WHEN 'word' THEN 0 WHEN 'synced' THEN 1
+                                         WHEN 'plain' THEN 2 END)
+                FROM media_files m
+                WHERE m.server_id = t.server_id AND m.rating_key = t.rating_key
+                  AND m.reader >= :lyrics_reader AND m.error IS NULL) AS lyrics_rank
+        FROM tracks t
+        JOIN user_item_state s
+          ON s.user_id = :user_id AND s.server_id = t.server_id AND s.rating_key = t.rating_key
+        LEFT JOIN albums al ON al.server_id = t.server_id AND al.rating_key = t.album_rating_key
+        LEFT JOIN artists ar ON ar.server_id = t.server_id AND ar.rating_key = t.artist_rating_key
+        WHERE t.server_id = :server_id AND t.section_key = ANY(:sections)
+          AND (:whole OR t.artist_rating_key = ANY(:artists) OR t.rating_key = ANY(:tracks)
+               OR t.rating_key = ANY(:found) OR t.rating_key = ANY(:fresh))
+        WINDOW song AS (PARTITION BY t.artist_rating_key, t.title_norm)
+    ),
+    ranked AS (
+        SELECT *, percent_rank() OVER (
+            PARTITION BY artist_rating_key ORDER BY popularity DESC, rating_key
+        ) AS pct
+        FROM songs WHERE release = 1 OR chosen OR fresh
+    )
+    SELECT * FROM ranked
+"""
+
+
+# Each recently added album's most popular songs (then your rating, then album order: new
+# albums often have no popularity yet). A new album's songs are its own, not an earlier
+# release of the same song.
+_FRESH = """
+    SELECT rating_key FROM (
+        SELECT t.rating_key, row_number() OVER (
+                   PARTITION BY t.album_rating_key
+                   ORDER BY coalesce(t.popularity, 0) DESC, s.user_rating DESC NULLS LAST,
+                            t.disc NULLS LAST, t.number NULLS LAST, t.rating_key
+               ) AS n
+        FROM tracks t
+        JOIN user_item_state s
+          ON s.user_id = :user_id AND s.server_id = t.server_id AND s.rating_key = t.rating_key
+        JOIN albums al ON al.server_id = t.server_id AND al.rating_key = t.album_rating_key
+        WHERE t.server_id = :server_id AND t.section_key = ANY(:sections)
+          AND al.added_at >= :since
+    ) ranked
+    WHERE n <= :per_album
+"""
+
+
+# Songs whose title has the word somewhere (narrowed down further in Python).
+_WORDS = """
+    SELECT t.rating_key, t.title
+    FROM tracks t
+    JOIN user_item_state s
+      ON s.user_id = :user_id AND s.server_id = t.server_id AND s.rating_key = t.rating_key
+    WHERE t.server_id = :server_id AND t.section_key = ANY(:sections)
+      AND t.title ILIKE ANY(:likes)
+"""
+
+
+# Every song that's a cover (by Cover songs).
+_COVERS = """
+    SELECT t.rating_key
+    FROM tracks t
+    JOIN user_item_state s
+      ON s.user_id = :user_id AND s.server_id = t.server_id AND s.rating_key = t.rating_key
+    JOIN song_covers c
+      ON c.artist_key = t.artist_key AND c.title_norm = t.title_norm AND c.status = 'cover'
+    WHERE t.server_id = :server_id AND t.section_key = ANY(:sections)
+"""
+
+
+async def cover_keys(
+    db: AsyncSession, user_id: int, server_id: int, sections: list[str]
+) -> list[int]:
+    """Every cover song in the libraries."""
+    rows = await db.scalars(
+        text(_COVERS), {"user_id": user_id, "server_id": server_id, "sections": sections}
+    )
+    return list(rows)
+
+
+async def title_word_keys(
+    db: AsyncSession, user_id: int, server_id: int, sections: list[str], wanted: list[str]
+) -> list[int]:
+    """The songs with one of these words in their title, as the word cloud counts words."""
+    from humpback.library_stats import words_in
+
+    folded = {w.casefold() for w in wanted}
+    rows = await db.execute(
+        text(_WORDS),
+        {
+            "user_id": user_id,
+            "server_id": server_id,
+            "sections": sections,
+            "likes": [f"%{w}%" for w in wanted],
+        },
+    )
+    return [key for key, title in rows.all() if words_in(title) & folded]
+
+
+async def new_album_keys(
+    db: AsyncSession,
+    user_id: int,
+    server_id: int,
+    sections: list[str],
+    new: NewAlbums,
+    now: dt.datetime | None = None,
+) -> list[int]:
+    """The best songs of the albums added in the last `new.days` days."""
+    since = (now or dt.datetime.now(dt.UTC)) - dt.timedelta(days=new.days)
+    rows = await db.scalars(
+        text(_FRESH),
+        {
+            "user_id": user_id,
+            "server_id": server_id,
+            "sections": sections,
+            "since": since,
+            "per_album": new.per_album,
+        },
+    )
+    return list(rows)
+
+
+@dataclass
+class Song:
+    rating_key: int
+    title: str
+    artist_key: int | None
+    artist: str | None
+    album: str | None
+    thumb: str | None
+    duration_ms: int | None
+    popularity: int
+    rating: float | None
+    album_key: int | None = None
+    # Within its artist's songs: 0 the most popular, 1 the least.
+    pct: float = 0.0
+    # -1 very calm ... 1 fast and loud; None when nothing says (only worked out for the dial).
+    energy: float | None = None
+    # -1 very soft ... 1 very heavy; None for a song without a place (as above).
+    heavy: float | None = None
+    # The same on the server's own dials that are turned, by slug (those it has a place on).
+    own: dict[str, float] = field(default_factory=dict)
+
+
+# The best lyrics a song's files must have for each choice (0 word-synced, 1 synced, 2 plain).
+_LYRICS_AT_MOST = {"with": 2, "synced": 1, "word": 0}
+
+
+def _passes(row: Any, d: Definition) -> bool:
+    if row.chosen:
+        return True
+    r = d.rules
+    if not row.tagged:
+        return False
+    if (r.covers == "only" and not row.cover) or (r.covers == "none" and row.cover):
+        return False
+    if r.lyrics != "any" and (
+        row.lyrics_rank is None or row.lyrics_rank > _LYRICS_AT_MOST[r.lyrics]
+    ):
+        return False
+    checks = []
+    if r.min_rating is not None:
+        checks.append(
+            (row.rating is not None and row.rating >= r.min_rating)
+            or (row.rating is None and r.include_unrated)
+        )
+    if r.top_percent is not None:
+        # percent_rank is 0 for the most popular song, 1 for the least.
+        checks.append(row.pct * 100 < r.top_percent or row.pct == 0)
+    if not checks:
+        return True
+    return all(checks) if r.op == "AND" else any(checks)
+
+
+async def matching_songs(
+    db: AsyncSession, *, user_id: int, server_id: int, sections: list[str], d: Definition
+) -> list[Song]:
+    """Every song the definition selects (before the limit), most popular first."""
+    # Songs found by a rule rather than chosen (the rules still apply to them).
+    found = await forgotten_keys(db, user_id, server_id, sections) if d.forgotten else []
+    if d.long_unheard:
+        found = [*found, *await long_unheard_keys(db, user_id, server_id, sections)]
+    worded = (
+        await title_word_keys(db, user_id, server_id, sections, d.title_words)
+        if d.title_words
+        else []
+    )
+    fresh = (
+        await new_album_keys(db, user_id, server_id, sections, d.new_albums) if d.new_albums else []
+    )
+    covers = await cover_keys(db, user_id, server_id, sections) if d.all_covers else []
+    if d.sound and d.artists:
+        found = [
+            *found,
+            *await sonic_region.tracks(
+                db,
+                get_settings().data_dir,
+                server_id,
+                d.artists,
+                d.sound.not_artists,
+                d.sound.astray,
+            ),
+        ]
+    wanted = d.rules.instrument
+    has = (
+        await sonic_instruments.having(db, server_id, wanted.name, wanted.much) if wanted else None
+    )
+    rows = await db.execute(
+        text(_SONGS),
+        {
+            "user_id": user_id,
+            "server_id": server_id,
+            "sections": sections,
+            "artists": d.artists,
+            "tracks": d.tracks,
+            "found": found + worded + covers,
+            "fresh": fresh,
+            "tags": d.rules.tags,
+            "lyrics_reader": LYRICS_READER,
+            "whole": d.whole_library,
+        },
+    )
+    songs = [
+        Song(
+            rating_key=r.rating_key,
+            title=r.title,
+            artist_key=r.artist_rating_key,
+            artist=r.artist_name,
+            album=r.album_title,
+            thumb=r.thumb,
+            duration_ms=r.duration_ms,
+            popularity=r.popularity,
+            rating=r.rating,
+            album_key=r.album_rating_key,
+            pct=float(r.pct),
+        )
+        for r in rows.all()
+        if _passes(r, d) and (has is None or r.chosen or r.rating_key in has)
+    ]
+    turned = {slug: turn for slug, turn in d.own_dials.items() if turn}
+    if (d.dials.energy or d.dials.heavy or turned) and d.order == "random":
+        await add_sound(db, server_id, songs, own=bool(turned))
+        songs = [s for s in songs if not other_way(s, d.dials, turned)]
+    if d.order == "listed":  # as the tracks are listed (the rest after them)
+        place = {key: i for i, key in enumerate(d.tracks)}
+        songs.sort(key=lambda s: (place.get(s.rating_key, len(place)), -s.popularity))
+    else:
+        songs.sort(key=lambda s: (-s.popularity, s.rating_key))
+    return songs
+
+
+async def add_sound(
+    db: AsyncSession, server_id: int, songs: list[Song], *, own: bool = False
+) -> None:
+    """Give the songs their energy and how heavy they are. Both are a song's place among the
+    library's, from our own analysis of its sound (humpback.sonic_dials), where it has
+    one. Energy without a place comes from Plex's words for the song, its album and its
+    artist, as it always did; heavy has nothing else to go on. `own`: their places on the
+    server's own dials too."""
+    placed: dict[int, tuple[float | None, float | None]] = {}
+    places: dict[int, dict[str, float]] = {}
+    keys = [s.rating_key for s in songs]
+    for start in range(0, len(keys), 20_000):
+        has = [TrackAnalysis.energy.is_not(None), TrackAnalysis.heavy.is_not(None)]
+        rows = await db.execute(
+            select(
+                TrackAnalysis.rating_key,
+                TrackAnalysis.energy,
+                TrackAnalysis.heavy,
+                TrackAnalysis.own if own else null(),
+            ).where(
+                TrackAnalysis.server_id == server_id,
+                TrackAnalysis.rating_key.in_(keys[start : start + 20_000]),
+                or_(*has, TrackAnalysis.own.is_not(None)) if own else or_(*has),
+            )
+        )
+        for key, energy, heavy, theirs in rows.all():
+            placed[key] = (energy, heavy)
+            if theirs:
+                places[key] = theirs
+    rest = [s for s in songs if placed.get(s.rating_key, (None, None))[0] is None]
+    words = await energies(
+        db,
+        server_id,
+        [k for s in rest for k in (s.rating_key, s.album_key, s.artist_key) if k is not None],
+    )
+    for s in songs:
+        energy, s.heavy = placed.get(s.rating_key, (None, None))
+        s.own = places.get(s.rating_key, {})
+        s.energy = (
+            energy
+            if energy is not None
+            else song_energy(
+                words.get(s.rating_key),
+                words.get(s.album_key) if s.album_key is not None else None,
+                words.get(s.artist_key) if s.artist_key is not None else None,
+            )
+        )
+
+
+def other_way(song: Song, dials: Dials, own: dict[str, int] | None = None) -> bool:
+    """Whether a far end of the energy or the heavy dial, or of one of the server's own
+    (`own`, by slug), leaves the song out: it's clearly the other way."""
+    turns = [(dials.energy, song.energy), (dials.heavy, song.heavy)]
+    turns += [(turn, song.own.get(slug)) for slug, turn in (own or {}).items()]
+    for turned, value in turns:
+        if abs(turned) == 2 and value is not None and value * (1 if turned > 0 else -1) <= -FAR_END:
+            return True
+    return False
+
+
+# A song "clearly the other way" for the far ends of the energy and the heavy dial.
+FAR_END = 0.15
+# How strongly a dial leans: at 2, a song at one end is e^(2 * 2 * LEAN) (about 25 times)
+# likelier than one at the other.
+LEAN = 0.8
+
+
+def weights(songs: list[Song], dials: Dials, own: dict[str, int] | None = None) -> list[float]:
+    """How likely each song is to be picked, by the dials (1 each when they're all at 0).
+
+    Each dial scores a song from -1 to 1: popularity half by its rank among its artist's
+    songs (the hits or the deep cuts) and half among all of them; rating from your stars
+    (unrated in the middle); energy, heavy and the server's own (`own`, by slug) from its
+    sound (unknown in the middle)."""
+    own = {slug: turn for slug, turn in (own or {}).items() if turn}
+    if not dials.any() and not own:
+        return [1.0] * len(songs)
+    overall: dict[int, float] = {}
+    if dials.popularity and len(songs) > 1:
+        ranked = sorted(songs, key=lambda s: -s.popularity)
+        overall = {s.rating_key: i / (len(songs) - 1) for i, s in enumerate(ranked)}
+    out = []
+    for s in songs:
+        lean = 0.0
+        if dials.popularity:
+            pct = (s.pct + overall.get(s.rating_key, s.pct)) / 2
+            lean += dials.popularity * (1 - 2 * pct)
+        if dials.rating:
+            lean += dials.rating * ((s.rating - 5) / 5 if s.rating is not None else 0.0)
+        if dials.energy:
+            lean += dials.energy * (s.energy or 0.0)
+        if dials.heavy:
+            lean += dials.heavy * (s.heavy or 0.0)
+        for slug, turn in own.items():
+            lean += turn * s.own.get(slug, 0.0)
+        out.append(math.exp(LEAN * lean))
+    return out
+
+
+def pick(songs: list[Song], d: Definition, rng: Any) -> list[Song]:
+    """Apply the order and the limit: the first N (most popular, or as listed), or a random N
+    in random order (leaning the way the dials say)."""
+    if d.order in ("popular", "listed"):
+        return songs[: d.limit] if d.limit else songs
+    if d.limit and d.leans() and len(songs) > d.limit:
+        # A weighted sample without replacement (Efraimidis and Spirakis): each song's key
+        # is u^(1/w), and the highest keys win.
+        keyed = [
+            (rng.random() ** (1 / w), i) for i, w in enumerate(weights(songs, d.dials, d.own_dials))
+        ]
+        keyed.sort(reverse=True)
+        chosen = [songs[i] for _, i in keyed[: d.limit]]
+    else:
+        chosen = rng.sample(songs, min(len(songs), d.limit)) if d.limit else list(songs)
+    rng.shuffle(chosen)
+    return chosen
+
+
+# --- builder helpers -------------------------------------------------------------------------
+
+
+_SEARCH_ARTISTS = """
+    SELECT ar.rating_key, ar.title, ar.thumb, ar.popularity
+    FROM artists ar
+    JOIN user_item_state s
+      ON s.user_id = :user_id AND s.server_id = ar.server_id AND s.rating_key = ar.rating_key
+    WHERE ar.server_id = :server_id AND ar.section_key = ANY(:sections)
+      AND ar.title ILIKE :like ESCAPE '\\'
+    ORDER BY (lower(ar.title) = lower(:q)) DESC, ar.popularity DESC NULLS LAST, ar.title
+    LIMIT 8
+"""
+_SEARCH_TRACKS = """
+    SELECT DISTINCT ON (t.artist_rating_key, t.title_norm)
+           t.rating_key, t.title, coalesce(t.original_title, ar.title) AS artist,
+           al.thumb, t.popularity, t.duration_ms
+    FROM tracks t
+    JOIN user_item_state s
+      ON s.user_id = :user_id AND s.server_id = t.server_id AND s.rating_key = t.rating_key
+    LEFT JOIN albums al ON al.server_id = t.server_id AND al.rating_key = t.album_rating_key
+    LEFT JOIN artists ar ON ar.server_id = t.server_id AND ar.rating_key = t.artist_rating_key
+    WHERE t.server_id = :server_id AND t.section_key = ANY(:sections)
+      AND (t.title ILIKE :like ESCAPE '\\'
+           OR (:artists_too AND coalesce(t.original_title, ar.title) ILIKE :like ESCAPE '\\'))
+    ORDER BY t.artist_rating_key, t.title_norm, al.year NULLS LAST
+"""
+
+
+def _like(q: str) -> str:
+    escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
+async def search(
+    db: AsyncSession,
+    *,
+    user_id: int,
+    server_id: int,
+    sections: list[str],
+    q: str,
+    artists_too: bool = False,
+    limit: int = 12,
+) -> tuple[list[Any], list[Any]]:
+    """Artists by name, and tracks by title (or, `artists_too`, by their artist's name too),
+    the most popular first."""
+    params = {
+        "artists_too": artists_too,
+        "user_id": user_id,
+        "server_id": server_id,
+        "sections": sections,
+        "like": _like(q),
+        "q": q,
+    }
+    artists = (await db.execute(text(_SEARCH_ARTISTS), params)).all()
+    tracks = (await db.execute(text(_SEARCH_TRACKS), params)).all()
+    tracks = sorted(tracks, key=lambda t: -(t.popularity or 0))[:limit]
+    return list(artists), tracks
+
+
+async def top_artists_for_tag(
+    db: AsyncSession, *, user_id: int, server_id: int, sections: list[str], tag_id: int
+) -> list[Any]:
+    """A genre's, style's or mood's top 10 artists (tagged themselves or on an album), by your
+    plays and then popularity."""
+    rows = await db.execute(
+        text(
+            """
+            SELECT ar.rating_key, ar.title, ar.thumb, ar.popularity,
+                   greatest(s.view_count, s.listens) AS plays
+            FROM artists ar
+            JOIN user_item_state s
+              ON s.user_id = :user_id AND s.server_id = ar.server_id
+             AND s.rating_key = ar.rating_key
+            WHERE ar.server_id = :server_id AND ar.section_key = ANY(:sections)
+              AND lower(btrim(ar.title)) NOT IN ('various artists', 'various', 'va')
+              AND EXISTS (
+                  SELECT 1 FROM item_tags it
+                  WHERE it.server_id = ar.server_id AND it.tag_id = :tag_id
+                    AND (it.rating_key = ar.rating_key OR it.rating_key IN (
+                        SELECT al.rating_key FROM albums al
+                        WHERE al.server_id = ar.server_id
+                          AND al.artist_rating_key = ar.rating_key
+                    ))
+              )
+            ORDER BY plays DESC, ar.popularity DESC NULLS LAST, ar.title
+            LIMIT 10
+            """
+        ),
+        {"user_id": user_id, "server_id": server_id, "sections": sections, "tag_id": tag_id},
+    )
+    return list(rows.all())
+
+
+async def similar_artists(
+    db: AsyncSession,
+    *,
+    user_id: int,
+    server_id: int,
+    sections: list[str],
+    artists: list[int],
+    limit: int = 20,
+) -> list[Any]:
+    """Library artists Plex lists as similar to the chosen ones (shared by most first)."""
+    if not artists:
+        return []
+    rows = await db.execute(
+        text(
+            "SELECT name, position FROM similar_artists "
+            "WHERE server_id = :server_id AND artist_rating_key = ANY(:artists)"
+        ),
+        {"server_id": server_id, "artists": artists},
+    )
+    score: dict[str, tuple[int, int]] = {}
+    for name, position in rows.all():
+        key = normalise_artist(name)
+        shared, best = score.get(key, (0, position))
+        score[key] = (shared + 1, min(best, position))
+    if not score:
+        return []
+    found = await db.execute(
+        text(
+            """
+            SELECT DISTINCT ON (ar.name_key) ar.rating_key, ar.title, ar.thumb, ar.name_key
+            FROM artists ar
+            JOIN user_item_state s
+              ON s.user_id = :user_id AND s.server_id = ar.server_id
+             AND s.rating_key = ar.rating_key
+            WHERE ar.server_id = :server_id AND ar.section_key = ANY(:sections)
+              AND ar.name_key = ANY(:keys) AND NOT (ar.rating_key = ANY(:artists))
+            ORDER BY ar.name_key, ar.popularity DESC NULLS LAST
+            """
+        ),
+        {
+            "user_id": user_id,
+            "server_id": server_id,
+            "sections": sections,
+            "keys": list(score),
+            "artists": artists,
+        },
+    )
+    out = sorted(found.all(), key=lambda r: (-score[r.name_key][0], score[r.name_key][1], r.title))
+    return out[:limit]
+
+
+async def visible_items(
+    db: AsyncSession,
+    *,
+    user_id: int,
+    server_id: int,
+    sections: list[str],
+    artist_keys: list[int],
+    track_keys: list[int],
+) -> tuple[list[Any], list[Any]]:
+    """The given artists and songs, as far as the user can see them (for names and art)."""
+    params = {
+        "user_id": user_id,
+        "server_id": server_id,
+        "sections": sections,
+        "artists": artist_keys,
+        "tracks": track_keys,
+    }
+    artists = await db.execute(
+        text(
+            """
+            SELECT ar.rating_key, ar.title, ar.thumb, ar.popularity
+            FROM artists ar
+            JOIN user_item_state s
+              ON s.user_id = :user_id AND s.server_id = ar.server_id
+             AND s.rating_key = ar.rating_key
+            WHERE ar.server_id = :server_id AND ar.section_key = ANY(:sections)
+              AND ar.rating_key = ANY(:artists)
+            """
+        ),
+        params,
+    )
+    tracks = await db.execute(
+        text(
+            """
+            SELECT t.rating_key, t.title, coalesce(t.original_title, ar.title) AS artist,
+                   t.artist_rating_key, al.thumb, t.popularity
+            FROM tracks t
+            JOIN user_item_state s
+              ON s.user_id = :user_id AND s.server_id = t.server_id
+             AND s.rating_key = t.rating_key
+            LEFT JOIN albums al
+              ON al.server_id = t.server_id AND al.rating_key = t.album_rating_key
+            LEFT JOIN artists ar
+              ON ar.server_id = t.server_id AND ar.rating_key = t.artist_rating_key
+            WHERE t.server_id = :server_id AND t.section_key = ANY(:sections)
+              AND t.rating_key = ANY(:tracks)
+            """
+        ),
+        params,
+    )
+    return list(artists.all()), list(tracks.all())

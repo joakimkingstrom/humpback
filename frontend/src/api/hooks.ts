@@ -1,0 +1,377 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ApiError, api, unwrap, type Schemas } from './client'
+
+export const keys = {
+  me: ['me'] as const,
+  health: ['health'] as const,
+  servers: ['servers'] as const,
+  available: ['servers', 'available'] as const,
+  sections: (id: number) => ['servers', id, 'sections'] as const,
+  adminAccess: ['admin', 'access'] as const,
+  adminServers: ['admin', 'servers'] as const,
+  adminUsers: ['admin', 'users'] as const,
+  librarySettings: ['admin', 'library'] as const,
+  ownLibrary: ['own-library'] as const,
+}
+
+/** The signed-in user, or null when signed out. */
+export function useMe() {
+  return useQuery({
+    queryKey: keys.me,
+    queryFn: async () => {
+      try {
+        return await unwrap(api.GET('/api/auth/me'))
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) return null
+        throw e
+      }
+    },
+    staleTime: 5 * 60_000,
+  })
+}
+
+export function useLogout() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => unwrap(api.POST('/api/auth/logout')),
+    onSuccess: () => {
+      qc.clear()
+      qc.setQueryData(keys.me, null)
+    },
+  })
+}
+
+export function useHealth() {
+  return useQuery({
+    queryKey: keys.health,
+    queryFn: () => unwrap(api.GET('/api/health')),
+    refetchInterval: 60_000,
+  })
+}
+
+export function useServers() {
+  return useQuery({
+    queryKey: keys.servers,
+    queryFn: () => unwrap(api.GET('/api/servers')),
+  })
+}
+
+const reading = (data: Schemas['OwnLibraryOut'] | undefined) => data?.scan_status === 'queued' || data?.scan_status === 'running'
+
+/** The library of Humpback's own (admins): its folder, how much it holds, how its last
+ * scan went. Asked often while the folder's being read; once that's done, the servers and
+ * everything of the library's are asked again. */
+export function useOwnLibrary(enabled: boolean) {
+  const qc = useQueryClient()
+  return useQuery({
+    queryKey: keys.ownLibrary,
+    enabled,
+    queryFn: async () => {
+      const data = await unwrap(api.GET('/api/own-library'))
+      if (reading(qc.getQueryData<Schemas['OwnLibraryOut']>(keys.ownLibrary)) && !reading(data)) {
+        void qc.invalidateQueries({ queryKey: keys.servers })
+        void qc.invalidateQueries({ queryKey: ['library'] })
+      }
+      return data
+    },
+    refetchInterval: (query) => (reading(query.state.data) ? 3000 : false),
+  })
+}
+
+/** Set the library up for a folder or choose the size its covers are kept at (and read the
+ * folder), or with nothing: read the folder again. */
+export function useReadOwnLibrary() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (to: Schemas['OwnLibraryIn'] | null) =>
+      unwrap(to === null ? api.POST('/api/own-library/scan') : api.PUT('/api/own-library', { body: to })),
+    onSuccess: (data) => {
+      qc.setQueryData(keys.ownLibrary, data)
+      void qc.invalidateQueries({ queryKey: keys.servers })
+    },
+  })
+}
+
+/** Bring ratings and play counts over from a Plex server's library to the own one. */
+export function useImportFromPlex() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (serverId: number) =>
+      unwrap(api.POST('/api/own-library/import/{server_id}', { params: { path: { server_id: serverId } } })),
+    onSuccess: () => qc.invalidateQueries(),
+  })
+}
+
+export function useAvailableServers() {
+  return useQuery({
+    queryKey: keys.available,
+    queryFn: () => unwrap(api.GET('/api/servers/available')),
+  })
+}
+
+export function useConnectServer() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (machineIdentifier: string) =>
+      unwrap(
+        api.POST('/api/servers', {
+          body: { machine_identifier: machineIdentifier },
+        }),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.servers }),
+  })
+}
+
+export function useDisconnectServer() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) =>
+      unwrap(
+        api.DELETE('/api/servers/{server_id}', {
+          params: { path: { server_id: id } },
+        }),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.servers }),
+  })
+}
+
+export function useSections(serverId: number) {
+  return useQuery({
+    queryKey: keys.sections(serverId),
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/servers/{server_id}/sections', {
+          params: { path: { server_id: serverId } },
+        }),
+      ),
+  })
+}
+
+export function useSelectSections(serverId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (sectionKeys: string[]) =>
+      unwrap(
+        api.PUT('/api/servers/{server_id}/sections', {
+          params: { path: { server_id: serverId } },
+          body: { keys: sectionKeys },
+        }),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.servers }),
+  })
+}
+
+// --- admin -------------------------------------------------------------------------
+
+export function useAdminAccess() {
+  return useQuery({
+    queryKey: keys.adminAccess,
+    queryFn: () => unwrap(api.GET('/api/admin/access')),
+  })
+}
+
+export function useUpdateAdminAccess() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Schemas['AccessSettingsIn']) => unwrap(api.PUT('/api/admin/access', { body })),
+    onSuccess: (data) => qc.setQueryData(keys.adminAccess, data),
+  })
+}
+
+export function useAdminServers() {
+  return useQuery({
+    queryKey: keys.adminServers,
+    queryFn: () => unwrap(api.GET('/api/admin/servers')),
+  })
+}
+
+export function useApproveServer() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, approved }: { id: number; approved: boolean }) =>
+      unwrap(
+        api.PUT('/api/admin/servers/{server_id}', {
+          params: { path: { server_id: id } },
+          body: { approved },
+        }),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.adminServers }),
+  })
+}
+
+export function useAdminUsers() {
+  return useQuery({
+    queryKey: keys.adminUsers,
+    queryFn: () => unwrap(api.GET('/api/admin/users')),
+  })
+}
+
+export function useUpdateUser() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, isAdmin }: { id: number; isAdmin: boolean }) =>
+      unwrap(
+        api.PUT('/api/admin/users/{user_id}', {
+          params: { path: { user_id: id } },
+          body: { is_admin: isAdmin },
+        }),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.adminUsers }),
+  })
+}
+
+export function useRemoveUser() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) =>
+      unwrap(
+        api.DELETE('/api/admin/users/{user_id}', {
+          params: { path: { user_id: id } },
+        }),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.adminUsers }),
+  })
+}
+
+// --- library settings (admin) ----------------------------------------------------------
+
+export function useLibrarySettings() {
+  return useQuery({
+    queryKey: keys.librarySettings,
+    queryFn: () => unwrap(api.GET('/api/admin/library')),
+  })
+}
+
+export function useUpdateLibrarySettings() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Schemas['LibrarySettings']) => unwrap(api.PUT('/api/admin/library', { body })),
+    onSuccess: (data) => {
+      qc.setQueryData(keys.librarySettings, data)
+      // Sync status shows the schedule; library pages show popularity.
+      void qc.invalidateQueries({ queryKey: ['servers'] })
+    },
+  })
+}
+
+export function usePopularityPreview(serverId: number | null, artistTopN: number) {
+  return useQuery({
+    queryKey: [...keys.librarySettings, 'preview', serverId, artistTopN],
+    enabled: serverId !== null && artistTopN >= 1 && artistTopN <= 50,
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/admin/library/preview', {
+          params: {
+            query: {
+              server_id: serverId!,
+              artist_top_n: artistTopN,
+              limit: 15,
+            },
+          },
+        }),
+      ),
+    placeholderData: (previous) => previous,
+  })
+}
+
+const DEFAULT_PREFERENCES: Schemas['Preferences'] = {
+  accent: null,
+  skip_threshold: 80,
+  phone_start: 'rate',
+  theme: null,
+  style: null,
+  achievements: true,
+  lyrics_icons: false,
+  track_previews: false,
+  instance_notifications: true,
+  cover_source: 'deezer',
+  cover_tabs: [],
+  square_covers: false,
+  cover_colours: false,
+}
+
+export type PlayerSettings = Schemas['PlayerSettings']
+const DEFAULT_PLAYER: PlayerSettings = {
+  tap: 'one',
+  hold: 'next',
+  hold_ms: 1000,
+  hold_swap: false,
+  mini_size: 'm',
+  cover_side: 'left',
+  track_list: 'flip',
+  sidebar: true,
+  artist_hero: 'standard',
+  autoplay: true,
+  history: true,
+  autoplay_albums: 'next',
+  autoplay_recent: false,
+  radio_degrees: 2,
+  sound_curve: false,
+  own_ears: false,
+  moar_mode: 'artist',
+  moar_pick: 0.5,
+  bridge_min: 0,
+  bridge_max: 5,
+  quality: 'original',
+  quality_mobile: 'original',
+  loudness: false,
+  preamp_db: 0,
+  limiter: true,
+  dsd_gain_db: 0,
+  headroom_db: 0,
+  downmix: false,
+  fades: true,
+  fade_seconds: 15,
+  skip_fade: false,
+  hold_fade: true,
+  skip_fade_seconds: 3,
+}
+
+/** The player's settings (Settings → Player), with their defaults. */
+export function usePlayerSettings(): PlayerSettings {
+  return { ...DEFAULT_PLAYER, ...useMe().data?.preferences?.player }
+}
+
+/** Whether the person wants the lyrics icons on song and album rows (their profile). */
+export function useLyricsIcons(): boolean {
+  return useMe().data?.preferences?.lyrics_icons === true
+}
+
+/** Whether the person wants a preview button on each song row (their profile). */
+export function useTrackPreviews(): boolean {
+  return useMe().data?.preferences?.track_previews === true
+}
+
+/** Change some preferences (the rest stay as saved). */
+export function useSetPreferences() {
+  const qc = useQueryClient()
+  const merged = (patch: Partial<Schemas['Preferences']>): Schemas['Preferences'] => ({
+    ...DEFAULT_PREFERENCES,
+    ...qc.getQueryData<Schemas['UserOut'] | null>(keys.me)?.preferences,
+    ...patch,
+  })
+  return useMutation({
+    mutationFn: (patch: Partial<Schemas['Preferences']>) => unwrap(api.PUT('/api/auth/me/preferences', { body: merged(patch) })),
+    onMutate: (patch) => {
+      // Show the change straight away; the server's answer replaces it.
+      const previous = qc.getQueryData<Schemas['UserOut'] | null>(keys.me)
+      if (previous) qc.setQueryData(keys.me, { ...previous, preferences: merged(patch) })
+      return { previous }
+    },
+    onError: (_e, _body, context) => {
+      if (context?.previous) qc.setQueryData(keys.me, context.previous)
+    },
+    onSuccess: (data) => qc.setQueryData(keys.me, data),
+  })
+}
+
+export type ConnectionStatus = Schemas['ConnectionStatus']
+
+/** Every connection's state, the user's own first (the Home page's Status card). */
+export function useConnections() {
+  return useQuery({
+    queryKey: ['status', 'connections'],
+    queryFn: () => unwrap(api.GET('/api/status/connections')),
+    refetchInterval: 5 * 60_000,
+  })
+}

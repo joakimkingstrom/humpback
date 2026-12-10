@@ -1,0 +1,60 @@
+/** The shared looks of the controls: a button's, a field's, a pill's, so a style reaches them
+ * all wherever they're made. The components (Button, Chip) are in ui.tsx. */
+
+export type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
+
+const variants: Record<Variant, string> = {
+  primary: 'pop-outline bg-accent text-on-accent hover:bg-accent-strong',
+  secondary: 'pop-outline bg-surface-2 text-text hover:bg-border',
+  ghost: 'text-muted hover:text-text hover:bg-surface-2',
+  danger: 'text-danger hover:bg-danger/10',
+}
+
+// Padding, text size and gap for each size of button. Set them with `size`, not in
+// className: two classes for the same property don't reliably override each other.
+const sizes = {
+  xs: 'gap-1 px-2 py-1 text-xs',
+  sm: 'gap-1.5 px-3 py-1.5 text-xs',
+  md: 'gap-2 px-4 py-2 text-sm',
+  lg: 'gap-2 px-4 py-3 text-sm',
+  none: 'gap-2', // className sets them
+}
+
+/** A button's look, for a link that does a button's job (a download, a sign-in elsewhere). */
+export type ButtonSize = keyof typeof sizes
+
+export function buttonClass(variant: Variant = 'secondary', size: ButtonSize = 'md', round = false): string {
+  return `inline-flex items-center justify-center ${round ? 'rounded-full' : 'rounded-lg'} font-semibold transition-colors ${sizes[size]} ${variants[variant]}`
+}
+
+/** A round icon button over a picture (now playing's controls), frosted: add its colours
+ * (bg-surface/50 text-muted when it's off). */
+export const roundButton =
+  'pop-round flex size-10 shrink-0 items-center justify-center rounded-full backdrop-blur hover:bg-surface/80 hover:text-text'
+
+/** A small icon button in a bar (the header's: back, search, the theme, sign out): quiet until
+ * it's hovered, faded when there's nothing to do. */
+export const iconButton = 'rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text disabled:pointer-events-none disabled:opacity-35'
+
+const PILL_TONES = {
+  filled: 'bg-surface-2 hover:bg-border',
+  muted: 'bg-surface-2 text-muted hover:text-text',
+  plain: 'border border-border text-muted hover:text-text',
+  accent: 'bg-accent/15 text-accent hover:bg-accent/25',
+}
+
+/** A pill that goes somewhere (a similar artist, a country): filled, quieter (plain), filled
+ * but faded (muted: an artist not in the library) or in the accent colour; md for a row of
+ * them on their own. */
+export function pillClass(tone: keyof typeof PILL_TONES = 'filled', size: 'sm' | 'md' = 'sm'): string {
+  return `pop-outline rounded-full ${size === 'md' ? 'px-3 py-1 text-sm' : 'px-2.5 py-1 text-xs'} ${PILL_TONES[tone]}`
+}
+
+/** A text field's frame: the same everywhere, so the styles reach them all. */
+export const fieldFrame = 'pop-field rounded-lg border border-border bg-surface-2'
+/** A text field's look, at the usual size (add its width). */
+export const fieldClass = `${fieldFrame} px-3 py-2 text-sm`
+
+/** A number in a tile on a card (Your listening, the library's counts, lyrics found): tinted,
+ * outlined in Pop. Add its padding. */
+export const statTile = 'pop-outline rounded-xl bg-surface-2/60'

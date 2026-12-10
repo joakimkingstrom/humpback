@@ -1,0 +1,657 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState, type ReactNode } from 'react'
+import { useNavigate, useParams } from 'react-router'
+import { errorMessage } from '../api/client'
+import { useLibraryAlbums, useTags } from '../api/library'
+import { useArtPresets, useArtPreview, type ArtPreset } from '../api/playlistArt'
+import { usePlaylists, usePlaylistSearch } from '../api/playlists'
+import { useInstruments } from '../api/sonic'
+import {
+  createStation,
+  deleteStation,
+  radioKeys,
+  updateStation,
+  useRadioStations,
+  type RadioStationIn,
+  type StationSpec,
+} from '../api/radio'
+import { ColorPicker } from '../components/controls'
+import { Dial } from '../components/DjDials'
+import { HowMuch, InstrumentPick, instrumentOf, muchText, useHasInstruments } from '../components/InstrumentPick'
+import { Segmented } from '../components/Segmented'
+import { SearchPick, type Found } from '../components/SearchPick'
+import { Select } from '../components/Select'
+import { Tooltip } from '../components/Tooltip'
+import { Button, Notice, Spinner } from '../components/ui'
+import { fieldClass } from '../components/looks'
+import { useLibraryServer } from '../components/useLibraryServer'
+import { dialGrid, NO_DIALS, turnedOwnDials, useDials, useOwnDials } from '../dials'
+import { startStation } from '../player/engine'
+import { DJ_ABOUT, DJ_NAMES, OUR_DJS, PLEX_DJS, rulesText, SOURCE_ABOUT, SOURCE_NAMES, sourceText } from '../player/stations'
+
+/**
+ * A station of yours, made or edited (as in the Play mockup's radio station editor): its name
+ * and picture, where it plays from, its DJ, what it leaves out, its dials, and whether it's "a
+ * real radio" (what shows of the queue, skipping, going back). Try it plays it as it is.
+ */
+
+type Source = StationSpec['source']
+type LeftOut = StationSpec['left_out'][number]
+
+const BLANK: RadioStationIn = {
+  name: 'New station',
+  picture: 0,
+  picture_preset: null,
+  source: { kind: 'library' },
+  dj: 'bridge',
+  left_out: [],
+  dials: NO_DIALS,
+  instrument: null,
+  without: [],
+  rules: { queue: 'shown', skip: true, back: true },
+}
+
+export function StationEditorPage() {
+  const { active, blocker } = useLibraryServer()
+  const { id } = useParams()
+  const serverId = active?.id ?? 0
+  const stations = useRadioStations(blocker ? null : serverId)
+  if (blocker) return blocker
+  const isNew = id === 'new'
+  if (!isNew && stations.isPending) return <Spinner />
+  const found = isNew ? null : stations.data?.find((s) => s.id === Number(id))
+  if (!isNew && !found) return <Notice tone="error">There's no such station.</Notice>
+  return <Editor key={found?.id ?? 'new'} serverId={serverId} id={found?.id ?? null} start={found ?? BLANK} />
+}
+
+function Editor({ serverId, id, start }: { serverId: number; id: number | null; start: RadioStationIn }) {
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  const [d, setD] = useState<RadioStationIn>(() => ({
+    name: start.name,
+    // (A new one gets a picture at random.)
+    picture: id === null ? Math.floor(Math.random() * 100_000) : start.picture,
+    picture_preset: start.picture_preset ?? null,
+    picture_colours: start.picture_colours ?? null,
+    source: start.source,
+    dj: start.dj,
+    left_out: start.left_out,
+    dials: start.dials,
+    own_dials: start.own_dials ?? {},
+    instrument: instrumentOf(start.instrument),
+    without: (start.without ?? []).map((w) => ({ name: w.name, much: w.much ?? 1 })),
+    rules: start.rules,
+  }))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const put = (patch: Partial<RadioStationIn>) => setD((x) => ({ ...x, ...patch }))
+  const { dials } = useDials(serverId, d.dials)
+  const ownDials = useOwnDials(serverId)
+  const own = d.own_dials ?? {}
+  const instruments = useHasInstruments(serverId, instrumentOf(d.instrument))
+  const needsPick = ['playlist', 'artist', 'album', 'song'].includes(d.source.kind) && d.source.ref == null
+
+  const save = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      if (id === null) await createStation(serverId, d)
+      else await updateStation(serverId, id, d)
+      await qc.invalidateQueries({ queryKey: radioKeys.stations(serverId) })
+      navigate('/play/radios')
+    } catch (e) {
+      setError(errorMessage(e))
+      setBusy(false)
+    }
+  }
+  const remove = async () => {
+    if (id === null) return
+    setBusy(true)
+    try {
+      await deleteStation(serverId, id)
+      await qc.invalidateQueries({ queryKey: radioKeys.stations(serverId) })
+      navigate('/play/radios')
+    } catch (e) {
+      setError(errorMessage(e))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-3">
+        <Button variant="ghost" size="sm" onClick={() => navigate('/play/radios')} aria-label="Back to Radios">
+          ←
+        </Button>
+        <h1 className="font-display text-3xl font-bold tracking-tight">{id === null ? 'A new station' : 'Edit the station'}</h1>
+      </div>
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <form className="space-y-7" onSubmit={(e) => e.preventDefault()}>
+          <Field title="Name">
+            <input
+              type="text"
+              value={d.name}
+              maxLength={60}
+              onChange={(e) => put({ name: e.target.value })}
+              aria-label="Name"
+              className={`w-full max-w-md ${fieldClass}`}
+            />
+          </Field>
+          <Field title="Picture" about="Its name, in one of the playlist image looks.">
+            <PicturePick
+              serverId={serverId}
+              name={d.name}
+              seed={d.picture}
+              preset={d.picture_preset}
+              colours={d.picture_colours ?? null}
+              onChange={(patch) => put(patch)}
+            />
+          </Field>
+          <Field title="Plays from" about="Where it starts; the DJ goes on from there.">
+            <Segmented
+              label="Plays from"
+              value={d.source.kind}
+              options={Object.entries(SOURCE_NAMES) as [Source['kind'], string][]}
+              tips={SOURCE_ABOUT}
+              onChange={(kind) => put({ source: { kind } })}
+              className="flex-wrap"
+            />
+            <SourcePick serverId={serverId} source={d.source} onChange={(source) => put({ source })} />
+          </Field>
+          <Field title="DJ">
+            {/* Two groups: Humpback's own, and the Plex DJs (as Plexamp has them); one DJ. */}
+            <div className="flex flex-wrap gap-2">
+              <Segmented
+                label="Humpback’s DJs"
+                prefix="Humpback’s"
+                value={d.dj}
+                options={OUR_DJS.map((k) => [k, DJ_NAMES[k]] as [StationSpec['dj'], string])}
+                onChange={(dj) => put({ dj })}
+              />
+              <Segmented
+                label="Plex DJs"
+                prefix="Plex"
+                value={d.dj}
+                options={PLEX_DJS.map((k) => [k, DJ_NAMES[k].replace(/^DJ /, '')] as [StationSpec['dj'], string])}
+                onChange={(dj) => put({ dj })}
+              />
+            </div>
+            <p className="text-xs text-muted">{DJ_ABOUT[d.dj]}</p>
+          </Field>
+          {instruments && (
+            <Field
+              title="Instrument (beta)"
+              about="Only tracks Humpback’s own analysis hears it in; those with more of it come up more. A guess: it finds where an instrument stands out most, and can’t yet say whether a track has it at all."
+            >
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <InstrumentPick serverId={serverId} value={instrumentOf(d.instrument)} onChange={(instrument) => put({ instrument })} />
+              </div>
+            </Field>
+          )}
+          <Field title="Leave out" about="It never plays these.">
+            <LeaveOut serverId={serverId} value={d.left_out} onChange={(left_out) => put({ left_out })} />
+            <Without serverId={serverId} value={d.without ?? []} onChange={(without) => put({ without })} />
+          </Field>
+          <Field title="Dials" about="Which way it leans (you can turn them while it plays, too).">
+            <div className={dialGrid(dials.length + ownDials.length)}>
+              {dials.map((x) => (
+                <Dial
+                  key={x.name}
+                  label={x.label}
+                  positions={x.positions}
+                  value={d.dials[x.name] ?? 0}
+                  disabled={d.dj === 'arc' && x.name === 'energy'}
+                  onChange={(v) => put({ dials: { ...d.dials, [x.name]: v } })}
+                />
+              ))}
+              {ownDials.map((x) => (
+                <Dial
+                  key={x.slug}
+                  label={x.label}
+                  positions={x.positions}
+                  value={own[x.slug] ?? 0}
+                  disabled={false}
+                  onChange={(v) => put({ own_dials: turnedOwnDials({ ...own, [x.slug]: v }) })}
+                />
+              ))}
+            </div>
+            {d.dj === 'arc' && <p className="text-xs text-muted">With the energy arc, the arc turns the Energy dial.</p>}
+          </Field>
+          <Field title="Like a real radio" about="Leave these on for a radio you steer; turn them off for one that just plays.">
+            <Segmented
+              label="What shows of the queue"
+              value={d.rules.queue}
+              options={[
+                ['shown', 'The queue is shown'],
+                ['next', 'Only the next track, halfway through'],
+                ['hidden', 'Nothing ahead is shown'],
+              ]}
+              onChange={(queue) => put({ rules: { ...d.rules, queue } })}
+              className="flex-wrap"
+            />
+            <Check
+              label="Skipping"
+              about="Next, and jumping ahead in the queue."
+              checked={d.rules.skip}
+              onChange={(skip) => put({ rules: { ...d.rules, skip } })}
+            />
+            <Check
+              label="Going back"
+              about="Previous, and the tracks already played."
+              checked={d.rules.back}
+              onChange={(back) => put({ rules: { ...d.rules, back } })}
+            />
+          </Field>
+          {error && <Notice tone="error">{error}</Notice>}
+          <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
+            {id !== null &&
+              (deleting ? (
+                <>
+                  <Button variant="danger" onClick={() => void remove()} busy={busy}>
+                    Delete it for good
+                  </Button>
+                  <Button variant="ghost" onClick={() => setDeleting(false)}>
+                    Keep it
+                  </Button>
+                </>
+              ) : (
+                <Button variant="danger" onClick={() => setDeleting(true)}>
+                  Delete
+                </Button>
+              ))}
+            <span className="flex-1" />
+            <Button variant="ghost" onClick={() => navigate('/play/radios')}>
+              Cancel
+            </Button>
+            <Button variant="primary" onClick={() => void save()} busy={busy} disabled={!d.name.trim() || needsPick}>
+              Save
+            </Button>
+          </div>
+        </form>
+        <aside className="space-y-3 self-start lg:sticky lg:top-20">
+          <StationArt
+            serverId={serverId}
+            name={d.name || 'A station'}
+            seed={d.picture}
+            preset={d.picture_preset}
+            colours={d.picture_colours ?? null}
+          />
+          <ul className="space-y-1.5 text-sm">
+            <li>{sourceText(d)}</li>
+            <li className="text-muted">{DJ_NAMES[d.dj]}</li>
+            {d.instrument && (
+              <li className="text-muted">
+                Only with {d.instrument.name} ({muchText(d.instrument.much ?? 1).toLowerCase()} or more)
+              </li>
+            )}
+            {d.left_out.length > 0 && <li className="text-muted">Leaves out {d.left_out.map((x) => x.name).join(', ')}</li>}
+            {(d.without ?? []).length > 0 && (
+              <li className="text-muted">Leaves out tracks with {(d.without ?? []).map((w) => w.name).join(', ')}</li>
+            )}
+            {rulesText(d.rules) && <li className="text-muted">{rulesText(d.rules)}</li>}
+          </ul>
+          <Button
+            className="w-full"
+            disabled={needsPick}
+            onClick={() => void startStation(serverId, { id, name: d.name || 'A station', spec: d, rules: d.rules })}
+          >
+            ▶ Try it
+          </Button>
+        </aside>
+      </div>
+    </div>
+  )
+}
+
+/** The look it's drawn in: the chosen preset, or the server's default. */
+function useLook(serverId: number, preset: number | null): ArtPreset | null {
+  const presets = useArtPresets(serverId).data ?? []
+  return presets.find((p) => p.id === preset) ?? presets.find((p) => p.is_default) ?? presets[0] ?? null
+}
+
+const art = (look: ArtPreset, name: string, seed: number, size: number, colours: string[] | null = null) => ({
+  style: colours ? { ...look.style, colors: colours } : look.style,
+  title: name || 'A station',
+  seed,
+  size,
+  name_on_image: true,
+})
+
+/** The name once typing pauses (each change of it draws the pictures again). */
+function useSettled(name: string): string {
+  const [settled, setSettled] = useState(name)
+  useEffect(() => {
+    const t = window.setTimeout(() => setSettled(name), 400)
+    return () => window.clearTimeout(t)
+  }, [name])
+  return settled
+}
+
+/** The picture as it'll be: its name in its look. */
+function StationArt({
+  serverId,
+  name: typed,
+  seed,
+  preset,
+  colours,
+}: {
+  serverId: number
+  name: string
+  seed: number
+  preset: number | null
+  colours: string[] | null
+}) {
+  const name = useSettled(typed)
+  const look = useLook(serverId, preset)
+  const image = useArtPreview(serverId, look ? art(look, name, seed, 600, colours) : null)
+  return (
+    <div className="aspect-square w-full overflow-hidden rounded-xl bg-surface-2 shadow">
+      {image.data && <img src={image.data.image} alt="" className="size-full object-cover" />}
+    </div>
+  )
+}
+
+/** Its look (one of the playlist image presets), another picture in it, and its colours (the
+ * look's, changed: back to the look's own when another look is picked). */
+function PicturePick({
+  serverId,
+  name: typed,
+  seed,
+  preset,
+  colours,
+  onChange,
+}: {
+  serverId: number
+  name: string
+  seed: number
+  preset: number | null
+  colours: string[] | null
+  onChange: (patch: { picture?: number; picture_preset?: number | null; picture_colours?: string[] | null }) => void
+}) {
+  const name = useSettled(typed)
+  const presets = useArtPresets(serverId).data ?? []
+  const look = useLook(serverId, preset)
+  const shown = colours ?? look?.style.colors ?? []
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <div role="radiogroup" aria-label="Picture" className="flex flex-wrap gap-2">
+          {presets.map((p) => (
+            <LookTile
+              key={p.id}
+              serverId={serverId}
+              look={p}
+              name={name}
+              seed={seed}
+              colours={look?.id === p.id ? colours : null}
+              on={look?.id === p.id}
+              onPick={() => look?.id !== p.id && onChange({ picture_preset: p.is_default ? null : p.id, picture_colours: null })}
+            />
+          ))}
+        </div>
+        <Tooltip content="Another picture, in the same look">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label="Another picture"
+            onClick={() => onChange({ picture: Math.floor(Math.random() * 100_000) })}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="size-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+            >
+              <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+            </svg>
+          </Button>
+        </Tooltip>
+      </div>
+      {look && shown.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+          <span className="mr-1">Its colours</span>
+          {shown.slice(0, 3).map((c, i) => (
+            <ColorPicker
+              key={i}
+              label={`The picture's colour ${i + 1}`}
+              value={c}
+              onChange={(hex) => onChange({ picture_colours: shown.map((x, j) => (j === i ? hex : x)) })}
+            />
+          ))}
+          {colours && (
+            <Tooltip content="Back to the look's own colours">
+              <button
+                type="button"
+                onClick={() => onChange({ picture_colours: null })}
+                className="ml-1 text-xs text-accent hover:underline"
+              >
+                As the look has them
+              </button>
+            </Tooltip>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function LookTile({
+  serverId,
+  look,
+  name,
+  seed,
+  colours,
+  on,
+  onPick,
+}: {
+  serverId: number
+  look: ArtPreset
+  name: string
+  seed: number
+  colours: string[] | null
+  on: boolean
+  onPick: () => void
+}) {
+  const image = useArtPreview(serverId, art(look, name, seed, 240, colours))
+  return (
+    <Tooltip content={look.name}>
+      <button
+        type="button"
+        role="radio"
+        aria-checked={on}
+        aria-label={look.name}
+        onClick={onPick}
+        className={`size-14 overflow-hidden rounded-lg bg-surface-2 ${on ? 'ring-2 ring-accent ring-offset-2 ring-offset-bg' : ''}`}
+      >
+        {image.data && <img src={image.data.image} alt="" className="size-full object-cover" />}
+      </button>
+    </Tooltip>
+  )
+}
+
+function Field({ title, about, children }: { title: string; about?: string; children: ReactNode }) {
+  return (
+    <fieldset className="space-y-2.5">
+      <legend className="mb-1 font-semibold">{title}</legend>
+      {about && <p className="-mt-1 text-xs text-muted">{about}</p>}
+      {children}
+    </fieldset>
+  )
+}
+
+function Check({ label, about, checked, onChange }: { label: string; about: string; checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="flex items-start gap-3 text-sm">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5" />
+      <span>
+        <span className="font-medium">{label}</span>
+        <span className="block text-xs text-muted">{about}</span>
+      </span>
+    </label>
+  )
+}
+
+// --- picking what it plays from, and what it leaves out ---------------------------------------
+
+function SourcePick({ serverId, source, onChange }: { serverId: number; source: Source; onChange: (s: Source) => void }) {
+  const [q, setQ] = useState('')
+  const term = q.trim()
+  const search = usePlaylistSearch(serverId, ['artist', 'song'].includes(source.kind) ? term : '')
+  const albums = useLibraryAlbums(serverId, source.kind === 'album' ? term : '', 'artist', null, null)
+  const playlists = usePlaylists(serverId)
+  if (source.kind === 'library' || source.kind === 'rediscover' || source.kind === 'unheard') return null
+  if (source.kind === 'playlist') {
+    const options = (playlists.data ?? []).map((p) => ({ value: p.id, label: p.name }))
+    if (!options.length)
+      return <p className="text-xs text-muted">{playlists.isPending ? 'Loading your playlists…' : 'You have no playlists yet.'}</p>
+    return (
+      <Select
+        label="Which playlist"
+        value={source.ref ?? -1}
+        options={[...(source.ref == null ? [{ value: -1, label: 'Choose a playlist' }] : []), ...options]}
+        onChange={(ref) => ref !== -1 && onChange({ kind: 'playlist', ref, name: options.find((o) => o.value === ref)?.label ?? null })}
+      />
+    )
+  }
+  const found: Found[] =
+    source.kind === 'artist'
+      ? (search.data?.artists ?? []).map((a) => ({ key: a.rating_key, label: a.title }))
+      : source.kind === 'song'
+        ? (search.data?.tracks ?? []).map((t) => ({ key: t.rating_key, label: t.title, sub: t.artist }))
+        : (albums.data?.pages[0]?.items ?? []).slice(0, 12).map((a) => ({ key: a.rating_key, label: a.title, sub: a.artist_title }))
+  return (
+    <div className="space-y-1.5">
+      {source.ref != null && (
+        <p className="text-sm">
+          <span className="text-muted">Starts from </span>
+          <b className="font-semibold">{source.name ?? source.ref}</b>
+        </p>
+      )}
+      <SearchPick
+        placeholder={`Find ${SOURCE_NAMES[source.kind].toLowerCase()}`}
+        query={q}
+        onQuery={setQ}
+        found={found}
+        loading={search.isFetching || albums.isFetching}
+        onPick={(f) => {
+          onChange({ kind: source.kind, ref: f.key, name: f.sub ? `${f.sub} · ${f.label}` : f.label })
+          setQ('')
+        }}
+      />
+    </div>
+  )
+}
+
+const OUT_KINDS: [LeftOut['kind'], string][] = [
+  ['artist', 'Artists'],
+  ['genre', 'Genres'],
+  ['style', 'Styles'],
+  ['mood', 'Moods'],
+]
+
+type Heard = { name: string; much: number }
+
+/** What's heard in the tracks it never plays: an instrument, talking (skits, introductions)
+ * or a live audience, from how much of the track up. From Humpback's own analysis, so
+ * there's nothing to choose until it has listened for them. */
+function Without({ serverId, value, onChange }: { serverId: number; value: Heard[]; onChange: (v: Heard[]) => void }) {
+  const known = useInstruments(serverId).data ?? []
+  if (known.length === 0 && value.length === 0) return null
+  const left = known.filter((i) => !value.some((w) => w.name === i.name))
+  return (
+    <div className="space-y-2 border-t border-border pt-2.5">
+      <p className="text-xs text-muted">
+        Or what’s heard in a track (beta, Humpback’s own guess): Talking for skits and introductions, Live audience for live recordings, or
+        any instrument.
+      </p>
+      {value.length > 0 && (
+        <ul className="space-y-1.5">
+          {value.map((w) => (
+            <li key={w.name} className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="font-medium">{w.name}</span>
+              <span className="text-xs text-muted">from</span>
+              <HowMuch value={w} onChange={(to) => onChange(value.map((x) => (x.name === w.name ? to : x)))} />
+              <button
+                type="button"
+                aria-label={`Stop leaving out tracks with ${w.name}`}
+                onClick={() => onChange(value.filter((x) => x.name !== w.name))}
+                className="flex size-5 items-center justify-center rounded-full text-muted hover:bg-border hover:text-text"
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {left.length > 0 && value.length < 10 && (
+        <Select
+          label="Leave out tracks with"
+          value=""
+          options={[{ value: '', label: 'Leave out tracks with…' }, ...left.map((i) => ({ value: i.name, label: i.name }))]}
+          // (Half the track by default: a skit or a live recording is that all through.)
+          onChange={(name) => name && onChange([...value, { name, much: 3 }])}
+        />
+      )}
+    </div>
+  )
+}
+
+function LeaveOut({ serverId, value, onChange }: { serverId: number; value: LeftOut[]; onChange: (v: LeftOut[]) => void }) {
+  const [kind, setKind] = useState<LeftOut['kind']>('artist')
+  const [q, setQ] = useState('')
+  const term = q.trim().toLowerCase()
+  const search = usePlaylistSearch(serverId, kind === 'artist' ? q.trim() : '')
+  const tags = useTags(serverId, kind === 'artist' ? 'genre' : kind)
+  const already = new Set(value.map((x) => `${x.kind}:${x.key}`))
+  const found: Found[] = (
+    kind === 'artist'
+      ? (search.data?.artists ?? []).map((a) => ({ key: a.rating_key, label: a.title }))
+      : (tags.data ?? []).filter((t) => t.name.toLowerCase().includes(term)).map((t) => ({ key: t.id, label: t.name }))
+  ).filter((f) => !already.has(`${kind}:${f.key}`))
+  return (
+    <div className="space-y-2.5">
+      {value.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5">
+          {value.map((x) => (
+            <li
+              key={`${x.kind}:${x.key}`}
+              className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-2 py-0.5 pl-2.5 pr-1 text-sm"
+            >
+              <span className="text-xs text-muted">{OUT_KINDS.find(([k]) => k === x.kind)?.[1].replace(/s$/, '')}</span>
+              {x.name}
+              <button
+                type="button"
+                aria-label={`Stop leaving out ${x.name}`}
+                onClick={() => onChange(value.filter((y) => !(y.kind === x.kind && y.key === x.key)))}
+                className="flex size-5 items-center justify-center rounded-full text-muted hover:bg-border hover:text-text"
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-start gap-2">
+        <Segmented label="What to leave out" value={kind} options={OUT_KINDS} onChange={(k) => (setKind(k), setQ(''))} />
+        <div className="min-w-48 flex-1">
+          <SearchPick
+            placeholder={`Add ${OUT_KINDS.find(([k]) => k === kind)![1].toLowerCase()}…`}
+            query={q}
+            onQuery={setQ}
+            found={kind === 'artist' ? found : term.length >= 2 ? found.slice(0, 20) : []}
+            loading={search.isFetching || tags.isPending}
+            onPick={(f) => {
+              onChange([...value, { kind, key: f.key, name: f.label }])
+              setQ('')
+            }}
+          />
+        </div>
+      </div>
+    </div>
+  )
+}

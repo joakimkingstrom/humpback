@@ -1,0 +1,1655 @@
+import { useArtistPastGigs } from '../api/gigs'
+import { MoreButton, OutsideArtist } from '../components/QuickMenu'
+import { menuProps, openQuickMenu, type MenuTarget } from '../player/quickMenu'
+import { heroBase, heroSizeOf, heroStart, heroSteps } from '../components/heroSize'
+import { start as startPlaying, usePlayer } from '../player/engine'
+import { usePlayMode } from '../player/mode'
+import { useArtistGigs, useArtistsWithGigs } from '../api/live'
+import { GigMarker } from '../components/GigMarker'
+import { GigRow } from '../components/GigRow'
+import { SongSources } from '../components/SongSources'
+import { ArtistCovers, CoverOf } from '../components/Covers'
+import { SongVersions } from '../components/SongVersions'
+import { VideoCover } from '../components/VideoCover'
+import { AlbumCoverView } from '../components/AlbumCoverView'
+import { ArtistPictureView } from '../components/ArtistPictureView'
+import { AlbumLyricsIcon, SongLyricsIcon } from '../components/LyricsIcon'
+import { useLyricsIcons, usePlayerSettings, useSetPreferences, useTrackPreviews } from '../api/hooks'
+import { PlayButton } from '../components/PlayButton'
+import { Fragment, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { AlbumFlow, AlbumViewSwitch } from '../components/AlbumFlow'
+import { savedIndex } from '../flowSpots'
+import { ALBUM_VIEWS, ARTIST_VIEWS, PLAY_VIEWS, useStageWide, type AlbumView as AlbumsShownAs, type FlowMode } from '../albumViews'
+import { ListensDialog } from '../components/listens'
+import { Select } from '../components/Select'
+import { Tooltip } from '../components/Tooltip'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router'
+import { api, errorMessage, unwrap, type Schemas } from '../api/client'
+import { useQuery } from '@tanstack/react-query'
+import {
+  imageUrl,
+  useAlbum,
+  useArtist,
+  useArtistAppearsOn,
+  useArtistNeighbours,
+  useAlbumIndex,
+  useAlbumWindow,
+  useArtists,
+  useLibraryAlbums,
+  useTags,
+  type AlbumSort,
+  type ArtistSort,
+  type TagKind,
+} from '../api/library'
+import { ColumnChart } from '../components/charts'
+import { Artwork } from '../components/library'
+import { BandMembers } from '../components/BandMembers'
+import { RateStars } from '../components/RateStars'
+import { useLibraryServer } from '../components/useLibraryServer'
+import { AlbumFiles, ArtistFiles } from '../components/MusicFiles'
+import { ArtistNfo } from '../components/NfoCards'
+import { TagHistory } from '../components/TagEditor'
+import { TagChips } from '../components/TagChip'
+import { Segmented } from '../components/Segmented'
+import { Card, Chip, Notice, Spinner } from '../components/ui'
+import { fieldClass, pillClass } from '../components/looks'
+import { formatCompact, formatCount, formatDate, formatDuration, formatList, formatRelative } from '../format'
+import { countryFlag, countryName, sungInOtherLanguages } from '../places'
+import { InfoNote } from '../components/InfoNote'
+import { COVER_PIXELS, useCoverSize, type CoverSize } from '../coverSize'
+import { useStoredChoice } from '../storedChoice'
+import { CoverSizeSwitch } from '../components/CoverSizeSwitch'
+
+const SORTS: { value: ArtistSort; label: string }[] = [
+  { value: 'title', label: 'Name' },
+  { value: 'popularity', label: 'Popularity' },
+  { value: 'plays', label: 'Most played' },
+  { value: 'rating', label: 'Your rating' },
+  { value: 'added', label: 'Recently added' },
+  { value: 'country', label: 'Country (A–Z)' },
+]
+const ARTIST_SORT_KEYS = SORTS.map((s) => s.value)
+
+/** Library → Artists or Albums: the old address (/library, ?view=albums) goes to the page. */
+export function LibraryPage() {
+  const [params] = useSearchParams()
+  return <Navigate to={params.get('view') === 'albums' ? '/library/albums' : '/library/artists'} replace />
+}
+
+/** Library → Artists: searchable, and filtered by genre, style, or mood. */
+export function LibraryArtistsPage() {
+  const { active, blocker } = useLibraryServer()
+  return blocker ?? <ArtistsView serverId={active!.id} />
+}
+
+/** Library → Albums: searchable by album or artist, filtered by tag and release type. */
+export function LibraryAlbumsPage() {
+  const { active, blocker } = useLibraryServer()
+  return blocker ?? <AlbumsView serverId={active!.id} />
+}
+
+/** Genres, styles, or moods: which the chips under the search row are. */
+function TagKindSwitch({ value, onChange }: { value: TagKind; onChange: (kind: TagKind) => void }) {
+  // Not on narrow windows, like the chips: too little room for them to be of use.
+  return <Segmented label="Filter by" value={value} options={FILTER_KINDS} onChange={onChange} className="max-sm:hidden" />
+}
+
+function ArtistsView({ serverId }: { serverId: number }) {
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useStoredChoice<ArtistSort>('library-artists-sort', ARTIST_SORT_KEYS, 'title')
+  const [tag, setTag] = useState<number | null>(null)
+  const [kind, setKind] = useStoredChoice<TagKind>('library-artists-tag-kind', TAG_KIND_KEYS, 'genre')
+  const [size, setSize] = useCoverSize('library-cover-size')
+  const deferredQuery = useDeferredValue(query.trim())
+  return (
+    <>
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search artists"
+        className={`mb-3 w-full ${fieldClass}`}
+        aria-label="Search artists"
+      />
+      <TagFilter
+        serverId={serverId}
+        kind={kind}
+        selected={tag}
+        onSelect={setTag}
+        start={
+          <TagKindSwitch
+            value={kind}
+            onChange={(k) => {
+              setKind(k)
+              setTag(null)
+            }}
+          />
+        }
+        end={
+          <>
+            <CoverSizeSwitch value={size} onChange={setSize} />
+            <Select label="Sort by" value={sort} onChange={setSort} options={SORTS} />
+          </>
+        }
+      />
+      <ArtistGrid serverId={serverId} q={deferredQuery} sort={sort} tag={tag} size={size} />
+    </>
+  )
+}
+
+const ALBUM_SORTS: { value: AlbumSort; label: string }[] = [
+  { value: 'artist', label: 'Artist' },
+  { value: 'title', label: 'Title' },
+  { value: 'newest', label: 'Newest' },
+  { value: 'oldest', label: 'Oldest' },
+  { value: 'added', label: 'Recently added' },
+  { value: 'rating', label: 'Your rating' },
+  { value: 'plays', label: 'Most played' },
+  { value: 'popularity', label: 'Popularity' },
+]
+const ALBUM_SORT_KEYS = ALBUM_SORTS.map((s) => s.value)
+
+/** Release types as the type filter names them (others as Plex has them). */
+const TYPE_NAMES: Record<string, string> = {
+  Album: 'Albums',
+  EP: 'EPs',
+  Single: 'Singles',
+  Compilation: 'Compilations',
+  Live: 'Live',
+  Soundtrack: 'Soundtracks',
+  Remix: 'Remixes',
+  Demo: 'Demos',
+  Mixtape: 'Mixtapes',
+}
+
+function AlbumsView({ serverId }: { serverId: number }) {
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useStoredChoice<AlbumSort>('library-albums-sort', ALBUM_SORT_KEYS, 'artist')
+  const [tag, setTag] = useState<number | null>(null)
+  const [kind, setKind] = useStoredChoice<TagKind>('library-albums-tag-kind', TAG_KIND_KEYS, 'genre')
+  const [type, setType] = useState<string | null>(null)
+  const [size, setSize] = useCoverSize('library-album-size')
+  const [explored, setExplored] = useStoredChoice<AlbumsShownAs>('library-albums-view', ALBUM_VIEWS, 'grid')
+  // Play mode browses on the Stage or in the crate (its own choice, the Stage first).
+  const play = usePlayMode()
+  const [played, setPlayed] = useStoredChoice<AlbumsShownAs>('play-albums-view', PLAY_VIEWS, 'stage')
+  const [view, setView] = play ? [played, setPlayed] : [explored, setExplored]
+  // (Play: the Stage always the page's whole width, no button for it.)
+  const [stageWide, setWide] = useStageWide()
+  const wide = play || stageWide
+  const q = useDeferredValue(query.trim())
+  const albums = useLibraryAlbums(serverId, q, sort, tag, type)
+  const counts = albums.data?.pages[0]?.types ?? {}
+  const types = Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  const all = types.reduce((n, [, c]) => n + c, 0)
+  return (
+    <>
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search albums or artists"
+        className={`mb-3 w-full ${fieldClass}`}
+        aria-label="Search albums or artists"
+      />
+      <TagFilter
+        serverId={serverId}
+        kind={kind}
+        selected={tag}
+        onSelect={setTag}
+        className="mb-3"
+        start={
+          <TagKindSwitch
+            value={kind}
+            onChange={(k) => {
+              setKind(k)
+              setTag(null)
+            }}
+          />
+        }
+        end={
+          <>
+            <AlbumViewSwitch value={view} onChange={setView} views={play ? PLAY_VIEWS : undefined} />
+            {view === 'grid' && <CoverSizeSwitch value={size} onChange={setSize} />}
+            <Select label="Sort by" value={sort} onChange={setSort} options={ALBUM_SORTS} />
+          </>
+        }
+      />
+      <div className="mb-5 flex items-center gap-3">
+        <div className="no-scrollbar flex min-w-0 flex-1 gap-2 overflow-x-auto py-1" role="group" aria-label="Release type">
+          {([[null, 'All', all], ...types.map(([t, n]) => [t, TYPE_NAMES[t] ?? t, n])] as [string | null, string, number][]).map(
+            ([value, label, n]) => {
+              const on = type === value
+              return (
+                <Chip key={value ?? 'all'} on={on} onClick={() => setType(value)} className="shrink-0">
+                  {label} <span className="tabular-nums opacity-75">{formatCount(n)}</span>
+                </Chip>
+              )
+            },
+          )}
+        </div>
+      </div>
+      {view === 'grid' ? (
+        <AlbumGrid serverId={serverId} albums={albums} size={size} />
+      ) : (
+        // Back to the first album when what's shown changes.
+        <AlbumFlowView
+          key={`${q}|${sort}|${tag}|${type}`}
+          remember={`albums:${serverId}:${q}|${sort}|${tag}|${type}`}
+          serverId={serverId}
+          albums={albums}
+          filters={{ q, sort, tag, type }}
+          mode={view}
+          wide={wide}
+          onWide={play ? undefined : setWide}
+        />
+      )}
+    </>
+  )
+}
+
+function AlbumFlowView({
+  serverId,
+  albums,
+  filters,
+  mode,
+  wide,
+  onWide,
+  remember,
+}: {
+  serverId: number
+  albums: ReturnType<typeof useLibraryAlbums>
+  /** What the list is filtered and sorted by. */
+  filters: { q: string; sort: AlbumSort; tag: number | null; type: string | null }
+  mode: FlowMode
+  wide: boolean
+  onWide?: (wide: boolean) => void
+  /** The list's name, to come back to the album it was on. */
+  remember: string
+}) {
+  const first = albums.isPlaceholderData ? undefined : albums.data?.pages[0]
+  // The albums by position: the page it was left on is fetched along with the first.
+  const saved = useMemo(() => savedIndex(remember), [remember])
+  const window = useAlbumWindow(serverId, filters.q, filters.sort, filters.tag, filters.type, first, saved === undefined ? [] : [saved])
+  const index = useAlbumIndex(serverId, filters.q, filters.sort, filters.tag, filters.type)
+  if (albums.isPending || albums.isPlaceholderData) return <Spinner />
+  if (albums.isError) return <Notice tone="error">{errorMessage(albums.error)}</Notice>
+  return (
+    <AlbumFlow
+      serverId={serverId}
+      albums={window.albums}
+      total={first?.total ?? 0}
+      want={window.want}
+      index={index.data}
+      mode={mode}
+      wide={wide}
+      onWide={onWide}
+      remember={remember}
+    />
+  )
+}
+
+function AlbumGrid({ serverId, albums, size }: { serverId: number; albums: ReturnType<typeof useLibraryAlbums>; size: CoverSize }) {
+  const sentinel = useRef<HTMLDivElement>(null)
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = albums
+  // Load the next page when the end of the grid scrolls into view.
+  useEffect(() => {
+    const el = sentinel.current
+    if (!el || !hasNextPage) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && !isFetchingNextPage) void fetchNextPage()
+      },
+      { rootMargin: '600px' },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+
+  if (albums.isPending) return <Spinner />
+  if (albums.isError) return <Notice tone="error">{errorMessage(albums.error)}</Notice>
+  const items = albums.data.pages.flatMap((p) => p.items)
+  const total = albums.data.pages[0]?.total ?? 0
+  return (
+    <>
+      <p className="mb-3 text-xs text-muted">
+        {formatCount(total)} {total === 1 ? 'album' : 'albums'}
+      </p>
+      {items.length === 0 ? (
+        <p className="text-sm text-muted">No albums match.</p>
+      ) : (
+        <ul className={ARTIST_GRIDS[size]} aria-label="Albums">
+          {items.map((al) => (
+            <li key={al.rating_key}>
+              <Link
+                to={`/library/albums/${al.rating_key}`}
+                className="group block"
+                {...menuProps({
+                  kind: 'album',
+                  serverId,
+                  key: al.rating_key,
+                  title: al.title,
+                  artist: al.artist_title,
+                  artistKey: al.artist_rating_key,
+                  thumb: al.thumb,
+                })}
+              >
+                <VideoCover video={al.video}>
+                  <Artwork
+                    serverId={serverId}
+                    path={al.thumb}
+                    title={al.title}
+                    size={COVER_PIXELS[size]}
+                    className="w-full transition-opacity group-hover:opacity-85"
+                  />
+                </VideoCover>
+                <div className="mt-2 truncate text-sm font-medium">{al.title}</div>
+              </Link>
+              <div className="truncate text-xs text-muted">
+                {al.artist_rating_key ? (
+                  <Link
+                    to={`/library/artists/${al.artist_rating_key}`}
+                    className="hover:text-text hover:underline"
+                    {...menuProps({ kind: 'artist', serverId, key: al.artist_rating_key, title: al.artist_title ?? 'Artist' })}
+                  >
+                    {al.artist_title}
+                  </Link>
+                ) : (
+                  al.artist_title
+                )}
+                {[al.year, al.release_type !== 'Album' ? al.release_type : null]
+                  .filter(Boolean)
+                  .map((p) => ` · ${p}`)
+                  .join('')}
+              </div>
+              <RateStars serverId={serverId} ratingKey={al.rating_key} value={al.user_rating} label={`Rate ${al.title}`} size="size-3.5" />
+            </li>
+          ))}
+        </ul>
+      )}
+      <div ref={sentinel} className="flex justify-center py-6">
+        {isFetchingNextPage && <Spinner small />}
+      </div>
+    </>
+  )
+}
+
+const FILTER_KINDS: [TagKind, string][] = [
+  ['genre', 'Genres'],
+  ['style', 'Styles'],
+  ['mood', 'Moods'],
+]
+const TAG_KIND_KEYS = FILTER_KINDS.map(([k]) => k)
+
+/** Under the search: genres, styles, or moods (`start`, the switch for `kind`), the ones to
+ * filter by as chips, and the cover size and sort on the right (`end`). The switch and the chips
+ * are left out on narrow windows. */
+function TagFilter({
+  serverId,
+  kind,
+  selected,
+  onSelect,
+  start,
+  end,
+  className = 'mb-5',
+}: {
+  serverId: number
+  kind: TagKind
+  selected: number | null
+  onSelect: (id: number | null) => void
+  /** At the start of the row (the kind of tag). */
+  start?: ReactNode
+  /** At the right end of the row (the cover size and the sort). */
+  end?: ReactNode
+  className?: string
+}) {
+  const tags = useTags(serverId, kind)
+  const label = FILTER_KINDS.find(([k]) => k === kind)?.[1] ?? ''
+  const chosen = tags.data?.find((t) => t.id === selected)
+  return (
+    // The kind switch, the chips (scrolling sideways in the room between), and the size and sort.
+    <div className={`flex items-center gap-3 ${className}`}>
+      {start && <div className="flex shrink-0 gap-2">{start}</div>}
+      <div
+        className="no-scrollbar flex min-w-0 flex-1 gap-2 overflow-x-auto py-1 max-sm:hidden"
+        role="group"
+        aria-label={`Filter by ${label.toLowerCase()}`}
+      >
+        {tags.data?.length === 0 && <span className="py-1 text-xs text-muted">No {label.toLowerCase()} yet.</span>}
+        {tags.data?.slice(0, 40).map((t) => {
+          const on = t.id === selected
+          return (
+            <Chip key={t.id} on={on} onClick={() => onSelect(on ? null : t.id)} className={`shrink-0 ${kind === 'mood' ? 'italic' : ''}`}>
+              {t.name}
+            </Chip>
+          )
+        })}
+      </div>
+      {chosen && (
+        <Link to={`/library/tags/${chosen.id}`} className="shrink-0 py-1 text-xs text-accent hover:underline max-sm:hidden">
+          {chosen.name} page →
+        </Link>
+      )}
+      {end && <div className="ml-auto flex shrink-0 gap-2 max-sm:shrink max-sm:flex-wrap max-sm:justify-end">{end}</div>}
+    </div>
+  )
+}
+
+/** The library's artists, by cover size. */
+const ARTIST_GRIDS: Record<CoverSize, string> = {
+  small: 'grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8',
+  medium: 'grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6',
+  large: 'grid grid-cols-1 gap-5 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4',
+}
+/** An artist's albums (in the wider column), by cover size. */
+const ALBUM_GRIDS: Record<CoverSize, string> = {
+  small: 'grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5',
+  medium: 'grid grid-cols-2 gap-4 sm:grid-cols-3',
+  large: 'grid grid-cols-1 gap-5 min-[420px]:grid-cols-2',
+}
+
+function ArtistGrid({
+  serverId,
+  q,
+  sort,
+  tag,
+  size,
+}: {
+  serverId: number
+  q: string
+  sort: ArtistSort
+  tag: number | null
+  size: CoverSize
+}) {
+  const artists = useArtists(serverId, q, sort, tag)
+  const withGigs = useArtistsWithGigs(serverId)
+  const sentinel = useRef<HTMLDivElement>(null)
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = artists
+
+  // Load the next page when the end of the grid scrolls into view.
+  useEffect(() => {
+    const el = sentinel.current
+    if (!el || !hasNextPage) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && !isFetchingNextPage) void fetchNextPage()
+      },
+      { rootMargin: '600px' },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+
+  if (artists.isPending) return <Spinner />
+  if (artists.isError) return <Notice tone="error">{errorMessage(artists.error)}</Notice>
+  const items = artists.data.pages.flatMap((p) => p.items)
+  const total = artists.data.pages[0]?.total ?? 0
+
+  return (
+    <>
+      <p className="mb-3 text-xs text-muted">
+        {formatCount(total)} {total === 1 ? 'artist' : 'artists'}
+      </p>
+      {items.length === 0 ? (
+        <p className="text-sm text-muted">No artists match.</p>
+      ) : (
+        <ul className={ARTIST_GRIDS[size]}>
+          {items.map((a, i) => (
+            <Fragment key={a.rating_key}>
+              {sort === 'country' && (i === 0 || (items[i - 1].country_code ?? null) !== (a.country_code ?? null)) && (
+                <li
+                  className="col-span-full mt-2 flex items-center gap-2 border-b border-border pb-1 text-sm font-semibold first:mt-0"
+                  aria-label={a.country_code ? countryName(a.country_code) : 'Country not known'}
+                >
+                  <span aria-hidden className="text-lg leading-none">
+                    {a.country_code ? countryFlag(a.country_code) : '🌐'}
+                  </span>
+                  {a.country_code ? countryName(a.country_code) : 'Not known (yet)'}
+                </li>
+              )}
+              <li>
+                <Link
+                  to={`/library/artists/${a.rating_key}`}
+                  className="group block"
+                  {...menuProps({ kind: 'artist', serverId, key: a.rating_key, title: a.title, thumb: a.thumb })}
+                >
+                  <div className="relative">
+                    <Artwork
+                      serverId={serverId}
+                      path={a.thumb}
+                      title={a.title}
+                      size={COVER_PIXELS[size]}
+                      round
+                      className="w-full transition-opacity group-hover:opacity-85"
+                    />
+                    {withGigs.data?.has(a.rating_key) && <GigMarker className="bottom-[6%] right-[6%] size-7" />}
+                  </div>
+                  <div className="mt-2 truncate text-center text-sm font-medium">{a.title}</div>
+                </Link>
+                <div className="flex justify-center">
+                  <RateStars serverId={serverId} ratingKey={a.rating_key} value={a.user_rating} label={`Rate ${a.title}`} size="size-3.5" />
+                </div>
+              </li>
+            </Fragment>
+          ))}
+        </ul>
+      )}
+      <div ref={sentinel} className="flex justify-center py-6">
+        {isFetchingNextPage && <Spinner small />}
+      </div>
+    </>
+  )
+}
+
+function TrackList({
+  serverId,
+  tracks,
+  showAlbum = false,
+  showListens = false,
+}: {
+  serverId: number
+  tracks: Schemas['TrackOut'][]
+  showAlbum?: boolean
+  /** A column with the user's own listens of each song. */
+  showListens?: boolean
+}) {
+  const lyricsIcons = useLyricsIcons()
+  const previews = useTrackPreviews()
+  const play = usePlayMode()
+  const [versionsOf, setVersionsOf] = useState<Schemas['TrackOut'] | null>(null)
+  const player = usePlayer()
+  const nowKey = player.serverId === serverId ? (player.items[player.index]?.rating_key ?? null) : null
+  const twoTap = usePlayerSettings().tap === 'two'
+  const songTarget = (t: Schemas['TrackOut']): MenuTarget => ({
+    kind: 'song',
+    serverId,
+    key: t.rating_key,
+    title: t.title,
+    artist: t.original_title,
+    album: t.album_title,
+    albumKey: t.album_rating_key,
+    artistKey: t.artist_rating_key,
+    thumb: t.album_thumb,
+    songs: tracks.map((x) => x.rating_key),
+  })
+  return (
+    <>
+      {versionsOf && (
+        <SongVersions serverId={serverId} ratingKey={versionsOf.rating_key} title={versionsOf.title} onClose={() => setVersionsOf(null)} />
+      )}
+      <ol className="divide-y divide-border">
+        {tracks.map((t, i) => (
+          <li key={t.rating_key} className="group/row flex items-center gap-3 py-2 text-sm" {...menuProps(songTarget(t))}>
+            <span className="relative w-6 shrink-0 text-right text-xs text-muted tabular-nums">
+              <span className={nowKey === t.rating_key ? 'text-accent' : 'md:group-hover/row:invisible'}>
+                {nowKey === t.rating_key ? '♪' : showAlbum ? i + 1 : (t.number ?? '')}
+              </span>
+              <Tooltip
+                content={twoTap ? 'What to do with it' : 'Play from here'}
+                className="absolute inset-y-0 right-0 hidden items-center md:group-hover/row:inline-flex"
+              >
+                <button
+                  type="button"
+                  aria-label={twoTap ? `Choose what to do with ${t.title}` : `Play from ${t.title}`}
+                  onClick={(e) =>
+                    twoTap
+                      ? openQuickMenu(songTarget(t), e.currentTarget)
+                      : void startPlaying(
+                          serverId,
+                          { kind: 'songs', rating_keys: tracks.map((x) => x.rating_key), start_rating_key: t.rating_key },
+                          t.album_title ?? null,
+                        )
+                  }
+                  // (Round, in the accent colour: as the preview button was.)
+                  className="flex size-6 items-center justify-center rounded-full bg-accent text-on-accent shadow-sm transition-transform hover:scale-110"
+                >
+                  <svg viewBox="0 0 12 12" className="ml-px size-2.5" aria-hidden>
+                    <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
+                  </svg>
+                </button>
+              </Tooltip>
+            </span>
+            {/* (Play: the preview is in the song's menu instead.) */}
+            {previews && !play && <PlayButton serverId={serverId} ratingKey={t.rating_key} title={t.title} size="size-7" />}
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setVersionsOf(t)}
+                  className="truncate text-left hover:underline"
+                  title="Every version of this track"
+                >
+                  {t.title}
+                </button>
+                {t.seen_live > 0 && <SeenLive times={t.seen_live} />}
+                {lyricsIcons && <SongLyricsIcon kind={t.lyrics} />}
+              </span>
+              {(showAlbum || t.original_title) && (
+                <span className="block truncate text-xs text-muted">
+                  {[t.original_title, showAlbum ? t.album_title : null].filter(Boolean).join(' · ')}
+                </span>
+              )}
+              {t.cover_of && <CoverOf serverId={serverId} trackKey={t.rating_key} cover={t.cover_of} />}
+            </span>
+            <Tooltip content="Last.fm listeners" className="hidden w-14 justify-end sm:inline-flex">
+              <span className="text-xs text-muted tabular-nums">{formatCompact(t.popularity)}</span>
+            </Tooltip>
+            {showListens && (
+              <Tooltip content="Your listens of this track" className="w-10 justify-end">
+                <span className="text-xs text-muted tabular-nums">{t.listens ? `${formatCount(t.listens)}×` : ''}</span>
+              </Tooltip>
+            )}
+            <RateStars serverId={serverId} ratingKey={t.rating_key} value={t.user_rating} label={`Rate ${t.title}`} size="size-4" />
+            <span className="w-10 text-right text-xs text-muted tabular-nums">{formatDuration(t.duration_ms)}</span>
+            <MoreButton
+              target={songTarget(t)}
+              className="hidden size-7 opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100 md:flex"
+            />
+          </li>
+        ))}
+      </ol>
+    </>
+  )
+}
+
+/** A song you've heard played at a gig you went to. */
+function SeenLive({ times }: { times: number }) {
+  const what = times === 1 ? 'a gig you went to' : `${formatCount(times)} gigs you went to`
+  return (
+    <Tooltip content={`Played at ${what}`} className="shrink-0">
+      <span className="rounded-full bg-accent/15 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-accent">
+        Seen live{times > 1 ? ` ${formatCount(times)}×` : ''}
+        <span className="sr-only">: played at {what}</span>
+      </span>
+    </Tooltip>
+  )
+}
+
+const folded = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/^the\s+/, '')
+    .trim()
+
+/** The gigs you've been to where this artist played, each with what they played. */
+function PastGigs({ serverId, artistKey, name }: { serverId: number; artistKey: number; name: string }) {
+  const gigs = useArtistPastGigs(serverId, artistKey)
+  const [open, setOpen] = useState<number | null>(null)
+  if (!gigs.data?.length) return null
+  return (
+    <Card
+      title="Gigs you've been to"
+      action={
+        <Link to="/gigs" className="text-sm text-accent hover:underline">
+          All gigs
+        </Link>
+      }
+    >
+      <ul className="divide-y divide-border">
+        {gigs.data.map((g) => {
+          const setlist = g.setlists.find((s) => folded(s.artist) === folded(name))
+          const others = g.artists.filter((a) => folded(a.name) !== folded(name)).map((a) => a.name)
+          return (
+            <li key={g.id} className="py-2.5 text-sm">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <span className="font-semibold">{[g.name, g.venue].filter(Boolean).join(' · ') || 'A gig'}</span>
+                <span className="text-xs text-muted tabular-nums">{formatDate(g.date)}</span>
+              </div>
+              <p className="text-xs text-muted">
+                {[g.city, others.length ? `with ${others.slice(0, 4).join(', ')}${others.length > 4 ? '…' : ''}` : null]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+              {setlist && setlist.songs.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    aria-expanded={open === g.id}
+                    onClick={() => setOpen(open === g.id ? null : g.id)}
+                    className="mt-1 text-xs text-accent hover:underline"
+                  >
+                    {open === g.id
+                      ? 'Hide the setlist'
+                      : `Setlist (${setlist.songs.length} ${setlist.songs.length === 1 ? 'track' : 'tracks'})`}
+                  </button>
+                  {open === g.id && (
+                    <ol className="mt-1 list-decimal space-y-0.5 pl-6 text-xs">
+                      {setlist.songs.map((song, i) => (
+                        <li key={i} className={song.tape ? 'text-muted' : ''}>
+                          {song.name}
+                          {song.cover && <span className="text-muted"> ({song.cover} cover)</span>}
+                          {song.tape && <span className="text-muted"> (tape)</span>}
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                  {open === g.id && setlist.url && (
+                    <a href={setlist.url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs text-muted underline">
+                      On setlist.fm
+                    </a>
+                  )}
+                </>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </Card>
+  )
+}
+
+function Summary({ text }: { text: string | null }) {
+  const [open, setOpen] = useState(false)
+  if (!text) return null
+  return (
+    <div className="text-sm text-muted">
+      <p className={open ? 'whitespace-pre-line' : 'line-clamp-4 whitespace-pre-line'}>{text}</p>
+      {text.length > 300 && (
+        <button type="button" className="mt-1 text-accent" onClick={() => setOpen(!open)}>
+          {open ? 'Less' : 'More'}
+        </button>
+      )}
+    </div>
+  )
+}
+
+function BackLink({ to, label }: { to: string; label: string }) {
+  return (
+    <Link to={to} className="mb-4 inline-block text-sm text-muted hover:text-text">
+      ← {label}
+    </Link>
+  )
+}
+
+function YourListens({ listens, showSongs, name }: { listens: Schemas['ItemListensOut']; showSongs: boolean; name: string }) {
+  const [year, setYear] = useState<number | null>(null)
+  if (!listens.listens) {
+    return (
+      <Card title="Your listens">
+        <p className="text-sm text-muted">None yet. Your listening history includes plays from Plex and imported Last.fm scrobbles.</p>
+      </Card>
+    )
+  }
+  const unit = (n: number) => `${formatCount(n)} ${n === 1 ? 'listen' : 'listens'}`
+  return (
+    <Card title="Your listens">
+      <div className="space-y-4">
+        <div>
+          <p className="font-display text-3xl font-bold">{formatCount(listens.listens)}</p>
+          <p className="text-xs text-muted">
+            {listens.first_at && `First ${formatDate(listens.first_at)}`}
+            {listens.last_at && ` · last ${formatRelative(listens.last_at)}`}
+          </p>
+        </div>
+        {listens.years.length > 1 && (
+          <ColumnChart
+            height={120}
+            caption="Your listens per year"
+            unit={unit}
+            points={listens.years.map((y) => ({ label: String(y.year), axis: String(y.year), value: y.listens }))}
+            onSelect={(i) => setYear(listens.years[i].year)}
+          />
+        )}
+        {showSongs && (
+          <ol className="space-y-1.5">
+            {listens.songs.slice(0, 5).map((song, i) => (
+              <li key={song.name} className="flex items-center gap-3 text-sm">
+                <span className="w-4 text-right text-xs text-muted tabular-nums">{i + 1}</span>
+                <span className="min-w-0 flex-1 truncate">{song.name}</span>
+                <span className="text-xs text-muted tabular-nums">{formatCount(song.listens)}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+      {year !== null && (
+        <ListensDialog
+          title={`${name} in ${year}`}
+          filter={{
+            artist: listens.artist_keys,
+            album: listens.album_key,
+            start: new Date(year, 0, 1).toISOString(),
+            end: new Date(year + 1, 0, 1).toISOString(),
+          }}
+          onClose={() => setYear(null)}
+        />
+      )}
+    </Card>
+  )
+}
+
+const RELEASE_ORDER = ['Album', 'EP', 'Single', 'Live', 'Compilation', 'Soundtrack']
+const RELEASE_HEADINGS: Record<string, string> = {
+  Album: 'Albums',
+  EP: 'EPs',
+  Single: 'Singles',
+  Live: 'Live',
+  Compilation: 'Compilations',
+  Soundtrack: 'Soundtracks',
+}
+
+/** An artist's releases grouped by type (albums, EPs, singles, live, compilations…), each
+ * group in the order given (oldest first), as the artist page shows them. */
+function releaseGroups(albums: Schemas['AlbumSummary'][]): [string, Schemas['AlbumSummary'][]][] {
+  const groups = new Map<string, Schemas['AlbumSummary'][]>()
+  for (const al of albums) groups.set(al.release_type ?? 'Album', [...(groups.get(al.release_type ?? 'Album') ?? []), al])
+  const rank = (type: string) => {
+    const i = RELEASE_ORDER.indexOf(type)
+    return i < 0 ? RELEASE_ORDER.length : i
+  }
+  return [...groups.entries()].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
+}
+
+/** An artist's releases: grouped by type (albums, EPs, singles, live, compilations…), or
+ * all in one Stage or crate, in the same order. */
+function Releases({
+  serverId,
+  remember,
+  artist,
+  albums,
+  size,
+  setSize,
+  view,
+  setView,
+}: {
+  serverId: number
+  /** The artist's list's name, to come back to the album it was on. */
+  remember: string
+  artist: string
+  albums: Schemas['AlbumSummary'][]
+  size: CoverSize
+  setSize: (size: CoverSize) => void
+  view: AlbumsShownAs
+  setView: (view: AlbumsShownAs) => void
+}) {
+  const lyricsIcons = useLyricsIcons()
+  const ordered = releaseGroups(albums)
+  const strip = useMemo(
+    () => releaseGroups(albums).flatMap(([, items]) => items.map((al) => ({ ...al, artist_title: artist }))),
+    [albums, artist],
+  )
+  const title = ordered.length > 1 ? 'Releases' : 'Albums'
+  if (view === 'crate' && albums.length > 0)
+    return (
+      <Card title={title} action={<AlbumViewSwitch value={view} onChange={setView} views={ARTIST_VIEWS} />}>
+        <AlbumFlow serverId={serverId} albums={strip} total={strip.length} mode="crate" showArtist={false} remember={remember} />
+      </Card>
+    )
+  return (
+    <>
+      {ordered.map(([type, items]) => (
+        <Card
+          key={type}
+          title={ordered.length > 1 ? (RELEASE_HEADINGS[type] ?? type) : 'Albums'}
+          action={
+            type === ordered[0][0] ? (
+              <div className="flex flex-wrap justify-end gap-2">
+                <AlbumViewSwitch value={view} onChange={setView} views={ARTIST_VIEWS} />
+                <CoverSizeSwitch value={size} onChange={setSize} />
+              </div>
+            ) : undefined
+          }
+        >
+          <ul className={ALBUM_GRIDS[size]}>
+            {items.map((al) => (
+              <li key={al.rating_key}>
+                <Link
+                  to={`/library/albums/${al.rating_key}`}
+                  className="group block"
+                  {...menuProps({ kind: 'album', serverId, key: al.rating_key, title: al.title, artist, thumb: al.thumb })}
+                >
+                  <VideoCover video={al.video}>
+                    <Artwork
+                      serverId={serverId}
+                      path={al.thumb}
+                      title={al.title}
+                      size={COVER_PIXELS[size]}
+                      className="w-full group-hover:opacity-85"
+                    />
+                  </VideoCover>
+                  <div className="mt-2 truncate text-sm font-medium">{al.title}</div>
+                </Link>
+                <div className="flex items-center justify-between gap-2 text-xs text-muted">
+                  <span className="flex items-center gap-1.5">
+                    {al.year ?? ''}
+                    {lyricsIcons && <AlbumLyricsIcon lyrics={al.lyrics} />}
+                  </span>
+                  <RateStars
+                    serverId={serverId}
+                    ratingKey={al.rating_key}
+                    value={al.user_rating}
+                    label={`Rate ${al.title}`}
+                    size="size-3.5"
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ))}
+    </>
+  )
+}
+
+/** Others' albums the artist is on (compilations, guest spots), with their songs on each. */
+function AppearsOn({ serverId, artistKey, size }: { serverId: number; artistKey: number; size: CoverSize }) {
+  const appears = useArtistAppearsOn(serverId, artistKey)
+  if (!appears.data || appears.data.albums.length === 0) return null
+  return (
+    <Card title="Appears on">
+      <ul className={ALBUM_GRIDS[size]}>
+        {appears.data.albums.map((al) => {
+          const songs = al.songs.map((s) => s.title)
+          return (
+            <li key={al.rating_key}>
+              <Link
+                to={`/library/albums/${al.rating_key}`}
+                className="group block"
+                {...menuProps({
+                  kind: 'album',
+                  serverId,
+                  key: al.rating_key,
+                  title: al.title,
+                  artist: al.artist_title,
+                  artistKey: al.artist_rating_key,
+                  thumb: al.thumb,
+                })}
+              >
+                <VideoCover video={al.video}>
+                  <Artwork
+                    serverId={serverId}
+                    path={al.thumb}
+                    title={al.title}
+                    size={COVER_PIXELS[size]}
+                    className="w-full group-hover:opacity-85"
+                  />
+                </VideoCover>
+                <div className="mt-2 truncate text-sm font-medium">{al.title}</div>
+              </Link>
+              <div className="truncate text-xs text-muted">
+                {al.artist_rating_key ? (
+                  <Link
+                    to={`/library/artists/${al.artist_rating_key}`}
+                    className="hover:text-text hover:underline"
+                    {...menuProps({ kind: 'artist', serverId, key: al.artist_rating_key, title: al.artist_title ?? 'Artist' })}
+                  >
+                    {al.artist_title}
+                  </Link>
+                ) : (
+                  al.artist_title
+                )}
+                {al.year ? ` · ${al.year}` : ''}
+              </div>
+              <Tooltip content={songs.join(', ')}>
+                <div className="truncate text-xs text-muted">{formatList(songs)}</div>
+              </Tooltip>
+            </li>
+          )
+        })}
+      </ul>
+    </Card>
+  )
+}
+
+export function ArtistPage() {
+  const { blocker, active } = useLibraryServer()
+  const key = Number(useParams().key)
+  const play = usePlayMode()
+  if (blocker) return blocker
+  return (
+    <>
+      <ArtistView serverId={active!.id} artistKey={key} />
+      {/* Edits to this artist's files, with undo (server owners; Explore: Play is for playing). */}
+      {active!.is_owner && !play && (
+        <div className="mt-4 space-y-4">
+          <ArtistFiles serverId={active!.id} artistKey={key} />
+          <ArtistNfo serverId={active!.id} artistKey={key} />
+          <TagHistory serverId={active!.id} artist={key} collapsible="artist-tag-history" />
+        </div>
+      )}
+    </>
+  )
+}
+
+type HeroArtist = { rating_key: number; title: string; art: string | null; fanart?: Schemas['ArtistFanartOut'] | null }
+
+/** Where Play's artist header's picture comes from, decided before anything's drawn (so the
+ * header doesn't come and go): Plex's (the server owner's choice) when it has one, else
+ * fanart.tv's background; none, no header. */
+function heroPicture(a: HeroArtist): 'fanart' | 'plex' | null {
+  return a.art ? 'plex' : a.fanart?.background ? 'fanart' : null
+}
+
+/** The hero's size button: what the next size is. */
+const HERO_SIZING = {
+  larger: { label: 'Show more of the picture', icon: 'M7 9l5-5 5 5M7 15l5 5 5-5' },
+  whole: { label: 'Show the whole picture', icon: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5' },
+  collapse: { label: 'Back to the usual size', icon: 'M7 4l5 5 5-5M7 20l5-5 5 5' },
+}
+
+/** Play mode's artist header: the artist's picture from Plex (else fanart.tv's background), the
+ * logo (else the name), and play and shuffle. Nothing to show: no header. */
+function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArtist }) {
+  const fanart = `/api/servers/${serverId}/library/artists/${a.rating_key}/fanart`
+  const [background, setBackground] = useState<'fanart' | 'plex' | null>(() => heroPicture(a))
+  const [logo, setLogo] = useState(a.fanart ? a.fanart.logo : true)
+  const [shown, setShown] = useState(false)
+  // Its size: the usual one, half as tall again, or the whole picture (as far as the picture
+  // allows), starting at the one last chosen; the button at its top right goes to the next.
+  // (The size chosen with the button is remembered, on the account: artist pages start there.)
+  const playerSettings = usePlayerSettings()
+  const savePreferences = useSetPreferences()
+  const start = playerSettings.artist_hero
+  // (An element in state: it's there only once there's a picture.)
+  const [box, setBox] = useState<HTMLDivElement | null>(null)
+  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null)
+  const [room, setRoom] = useState({ width: 0, window: window.innerWidth })
+  useEffect(() => {
+    if (!box || typeof ResizeObserver === 'undefined') return
+    const seen = new ResizeObserver(() => setRoom({ width: box.clientWidth, window: window.innerWidth }))
+    seen.observe(box)
+    return () => seen.disconnect()
+  }, [box])
+  const base = heroBase(room.window)
+  const steps = natural && room.width ? heroSteps(room.width, base, natural) : [base]
+  const [chosen, setChosen] = useState<number | null>(null)
+  const at = Math.min(chosen ?? heroStart(steps, start), steps.length - 1)
+  const next = (at + 1) % steps.length
+  const sizing = steps.length > 1 ? (next === 0 ? 'collapse' : next === steps.length - 1 ? 'whole' : 'larger') : null
+  // Not asked about yet (fanart.tv): ask now, for next time (and show it, if there's no other).
+  useEffect(() => {
+    if (a.fanart !== null && a.fanart !== undefined) return
+    const probe = new Image()
+    probe.onload = () => setBackground((b) => b ?? 'fanart')
+    probe.src = `${fanart}/background`
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const src = background === 'fanart' ? `${fanart}/background` : background === 'plex' ? imageUrl(serverId, a.art, 1600) : null
+  if (!src) return null
+  const round = 'flex items-center justify-center rounded-full shadow-lg transition-transform hover:scale-105'
+  const menu = menuProps({ kind: 'artist', serverId, key: a.rating_key, title: a.title })
+  return (
+    <div
+      ref={setBox}
+      {...menu}
+      className={`pop-card relative -mx-4 mb-6 h-[clamp(12rem,30vw,21rem)] overflow-hidden bg-surface-2 sm:mx-0 sm:rounded-2xl ${chosen !== null ? 'transition-[height] duration-350 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none' : ''}`}
+      style={{ ...menu.style, ...(natural && room.width ? { height: steps[at] } : {}) }}
+    >
+      <img
+        key={src}
+        src={src}
+        alt=""
+        onLoad={(e) => {
+          setShown(true)
+          const { naturalWidth: w, naturalHeight: h } = e.currentTarget
+          if (w && h) setNatural({ w, h })
+        }}
+        onError={() => setBackground(background === 'plex' && a.fanart?.background !== false ? 'fanart' : null)}
+        className={`absolute inset-0 size-full object-cover object-[50%_30%] transition-opacity duration-700 ${shown ? 'opacity-100' : 'opacity-0'}`}
+      />
+      <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+      {sizing && (
+        <Tooltip content={HERO_SIZING[sizing].label} className="absolute right-3 top-3">
+          <button
+            type="button"
+            aria-label={HERO_SIZING[sizing].label}
+            onClick={() => {
+              setChosen(next)
+              const size = heroSizeOf(steps, next)
+              if (size !== start) savePreferences.mutate({ player: { ...playerSettings, artist_hero: size } })
+            }}
+            className="flex size-9 items-center justify-center rounded-full bg-black/35 text-white shadow-lg backdrop-blur transition-transform hover:scale-105"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="size-4.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+            >
+              <path d={HERO_SIZING[sizing].icon} />
+            </svg>
+          </button>
+        </Tooltip>
+      )}
+      <div className="absolute inset-x-5 bottom-5 flex items-end justify-between gap-4">
+        {logo ? (
+          <img
+            src={`${fanart}/logo`}
+            alt={a.title}
+            onError={() => setLogo(false)}
+            className="max-h-24 min-w-0 max-w-[60%] object-contain object-left drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]"
+          />
+        ) : (
+          <span className="min-w-0 truncate font-display text-4xl font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]">
+            {a.title}
+          </span>
+        )}
+        <div className="flex shrink-0 items-center gap-2">
+          <Tooltip content="Shuffle">
+            <button
+              type="button"
+              aria-label={`Shuffle ${a.title}`}
+              onClick={() => void startPlaying(serverId, { kind: 'artist', key: a.rating_key, shuffle: true }, a.title)}
+              className={`${round} size-11 bg-white/20 text-white backdrop-blur`}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="size-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
+                <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+              </svg>
+            </button>
+          </Tooltip>
+          <Tooltip content="Play">
+            <button
+              type="button"
+              aria-label={`Play ${a.title}`}
+              onClick={() => void startPlaying(serverId, { kind: 'artist', key: a.rating_key }, a.title)}
+              className={`${round} size-14 bg-accent text-on-accent`}
+            >
+              <svg viewBox="0 0 12 12" className="ml-0.5 size-5" aria-hidden>
+                <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
+              </svg>
+            </button>
+          </Tooltip>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+type Step = { rating_key: number; title: string }
+
+/** Previous and next, as subtle arrows in the margins either side of the page, halfway down
+ * the window: placed from where the page's content really starts and ends (measured, so
+ * nothing wide can end up under them), and left out when the margins are too narrow. */
+function PageSteps({
+  what,
+  path,
+  previous,
+  next,
+}: {
+  /** "artist" or "album": for the labels. */
+  what: string
+  /** Where a step goes, e.g. "/library/artists". */
+  path: string
+  previous: Step | null | undefined
+  next: Step | null | undefined
+}) {
+  // (Play: the page is the whole width, with no margin outside it: it makes room for them on
+  // its sides while they're there.)
+  const play = usePlayMode()
+  useLayoutEffect(() => {
+    const main = document.querySelector('main')
+    if (!play || !main) return
+    main.dataset.steps = ''
+    return () => {
+      delete main.dataset.steps
+    }
+  }, [play])
+  const margins = usePageMargins()
+  const fits = margins !== null && margins.left >= ARROW_ROOM && margins.right >= ARROW_ROOM
+  const step = (to: Step | null | undefined, side: 'previous' | 'next') =>
+    to && fits ? (
+      <Link
+        to={`${path}/${to.rating_key}`}
+        aria-label={`${side === 'previous' ? 'Previous' : 'Next'} ${what}: ${to.title}`}
+        title={to.title}
+        style={side === 'previous' ? { left: margins.left - ARROW_ROOM + ARROW_GAP } : { right: margins.right - ARROW_ROOM + ARROW_GAP }}
+        className="fixed top-1/2 z-20 flex -translate-y-1/2 items-center justify-center rounded-full p-2 text-muted/60 transition-colors hover:bg-surface-2 hover:text-text"
+      >
+        <svg viewBox="0 0 24 24" className="size-8" aria-hidden>
+          <path
+            d={side === 'previous' ? 'M15 4l-8 8 8 8' : 'M9 4l8 8-8 8'}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </Link>
+    ) : null
+  return (
+    <nav aria-label={`Other ${what}s`}>
+      {step(previous, 'previous')}
+      {step(next, 'next')}
+    </nav>
+  )
+}
+
+/** Previous and next artist, by name as the library lists them. */
+function ArtistSteps({ serverId, artistKey }: { serverId: number; artistKey: number }) {
+  const found = useArtistNeighbours(serverId, artistKey)
+  return <PageSteps what="artist" path="/library/artists" previous={found.data?.previous} next={found.data?.next} />
+}
+
+/** Previous and next of the artist's releases, in the order their page shows them: by type
+ * (albums, EPs, singles…), each oldest first. */
+function AlbumSteps({ serverId, albumKey, artistKey }: { serverId: number; albumKey: number; artistKey: number }) {
+  const artist = useArtist(serverId, artistKey)
+  const order = releaseGroups(artist.data?.albums ?? []).flatMap(([, items]) => items)
+  const i = order.findIndex((al) => al.rating_key === albumKey)
+  if (i < 0) return null
+  return <PageSteps what="album" path="/library/albums" previous={order[i - 1]} next={order[i + 1]} />
+}
+
+const ARROW_GAP = 8 // px between an arrow and the content, and the window's edge
+const ARROW_ROOM = 48 + ARROW_GAP * 2 // an arrow (p-2 around 32 px) with its gaps
+
+/** How much room there is left and right of the page's content (<main>, without its
+ * padding, and however wide its content really is), kept up to date as the window and the
+ * page change size. Null before it's measured. */
+function usePageMargins(): { left: number; right: number } | null {
+  const [margins, setMargins] = useState<{ left: number; right: number } | null>(null)
+  useLayoutEffect(() => {
+    const main = document.querySelector('main')
+    if (!main) return
+    const measure = () => {
+      const box = main.getBoundingClientRect()
+      const style = getComputedStyle(main)
+      const left = box.left + parseFloat(style.paddingLeft || '0')
+      const right = box.left + Math.max(box.width, main.scrollWidth) - parseFloat(style.paddingRight || '0')
+      const next = { left: Math.round(left), right: Math.round(window.innerWidth - right) }
+      setMargins((m) => (m && m.left === next.left && m.right === next.right ? m : next))
+    }
+    measure()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    observer?.observe(main)
+    window.addEventListener('resize', measure)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [])
+  return margins
+}
+
+function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: number }) {
+  const artist = useArtist(serverId, artistKey)
+  // The releases' cover size, for "Appears on" too.
+  const [size, setSize] = useCoverSize('artist-cover-size')
+  // How the releases are shown: a grid or a crate (no Stage here).
+  const [view, setView] = useStoredChoice<AlbumsShownAs>('artist-albums-view', ARTIST_VIEWS, 'grid')
+  const gigs = useArtistGigs(serverId, artistKey)
+  const play = usePlayMode()
+  if (artist.isPending) return <Spinner />
+  if (artist.isError) return <Notice tone="error">{errorMessage(artist.error)}</Notice>
+  const a = artist.data
+  const flag = a.country && countryFlag(a.country) && (
+    <Tooltip content={countryName(a.country)}>
+      <span role="img" aria-label={`From ${countryName(a.country)}`} className={`shrink-0 leading-tight ${play ? 'text-2xl' : 'text-3xl'}`}>
+        {countryFlag(a.country)}
+      </span>
+    </Tooltip>
+  )
+  const releases = (
+    <Releases
+      serverId={serverId}
+      remember={`artist:${serverId}:${artistKey}`}
+      artist={a.title}
+      albums={a.albums}
+      size={size}
+      setSize={setSize}
+      view={view}
+      setView={setView}
+    />
+  )
+
+  // The picture, the rating, the tags and the bio; what's under it in the wide column, and in
+  // the narrow one beside it.
+  const header = (
+    <div className={`flex flex-col gap-6 sm:flex-row ${play ? '' : 'mb-8'}`}>
+      <div className="relative w-40 shrink-0 self-center sm:self-start">
+        <ArtistPictureView serverId={serverId} artist={a} className="w-full">
+          <Artwork serverId={serverId} path={a.thumb} title={a.title} size={400} round className="w-full" />
+        </ArtistPictureView>
+        {(gigs.data?.length ?? 0) > 0 && <GigMarker className="bottom-[6%] right-[6%] size-9" />}
+      </div>
+      <div className="min-w-0 flex-1 space-y-3">
+        {/* (Play: with a picture header, the name's in it, not here too; no … beside it; the
+            flag sits on the rating's row.) */}
+        <div className={`flex items-start justify-between gap-3 ${play && heroPicture(a) ? 'sr-only' : ''}`}>
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="min-w-0 text-3xl font-bold tracking-tight">{a.title}</h1>
+            {!play && (
+              <MoreButton
+                target={{ kind: 'artist', serverId, key: a.rating_key, title: a.title, thumb: a.thumb }}
+                className="hidden md:flex"
+              />
+            )}
+          </div>
+          {!play && flag}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+          {play && flag}
+          <RateStars
+            serverId={serverId}
+            ratingKey={a.rating_key}
+            value={a.user_rating}
+            label={`Rate the artist ${a.title}`}
+            size="size-5"
+          />
+          <Tooltip content="Plex plays or listens in your history, whichever is higher">
+            <span>{formatCount(a.plays)} plays</span>
+          </Tooltip>
+          {a.popularity !== null && (
+            <Tooltip content="Sum of the Last.fm listeners of the artist's top tracks">
+              <span>Popularity {formatCompact(a.popularity)}</span>
+            </Tooltip>
+          )}
+        </div>
+        <TagChips tags={a.tags} />
+        <Summary text={a.summary} />
+      </div>
+    </div>
+  )
+  const main = (
+    <>
+      {gigs.data && gigs.data.length > 0 && (
+        <Card
+          title="Upcoming gigs"
+          action={
+            <Link to="/gigs" className="text-sm text-accent hover:underline">
+              All gigs
+            </Link>
+          }
+        >
+          <ul className="-mx-3 divide-y divide-border">
+            {gigs.data.map((show) => (
+              <GigRow key={show.id} show={show} serverId={serverId} />
+            ))}
+          </ul>
+        </Card>
+      )}
+      <PastGigs serverId={serverId} artistKey={artistKey} name={a.title} />
+      {a.top_tracks.length > 0 && (
+        <Card title="Most popular tracks">
+          <TrackList serverId={serverId} tracks={a.top_tracks} showAlbum showListens={a.your_listens.listens > 0} />
+        </Card>
+      )}
+      {releases}
+      <AppearsOn serverId={serverId} artistKey={artistKey} size={size} />
+    </>
+  )
+  const side = (
+    <>
+      <YourListens listens={a.your_listens} showSongs name={a.title} />
+      <BandMembers serverId={serverId} artistKey={a.rating_key} />
+      <ArtistCovers serverId={serverId} artistKey={a.rating_key} />
+      <SoundsLike serverId={serverId} artistKey={a.rating_key} />
+      {a.similar.length > 0 && (
+        <Card
+          title="Similar artists"
+          action={
+            sungInOtherLanguages(a.country) ? (
+              <InfoNote label="About similar artists">
+                Similar artists are less reliable for artists from smaller countries. The match is often based on where they’re from, or the
+                language they sing in, rather than how they sound.
+              </InfoNote>
+            ) : undefined
+          }
+        >
+          <ul className="flex flex-wrap gap-2">
+            {a.similar.map((s) =>
+              s.rating_key ? (
+                <li key={s.name}>
+                  <Link
+                    to={`/library/artists/${s.rating_key}`}
+                    className={`block ${pillClass('accent', 'md')}`}
+                    {...menuProps({ kind: 'artist', serverId, key: s.rating_key, title: s.name })}
+                  >
+                    {s.name}
+                  </Link>
+                </li>
+              ) : (
+                <li key={s.name}>
+                  <Tooltip content="Not in your library">
+                    <OutsideArtist serverId={serverId} name={s.name} className={`block ${pillClass('muted', 'md')}`} />
+                  </Tooltip>
+                </li>
+              ),
+            )}
+          </ul>
+        </Card>
+      )}
+    </>
+  )
+
+  return (
+    <>
+      <BackLink to="/library/artists" label="Library" />
+      <ArtistSteps serverId={serverId} artistKey={artistKey} />
+      {play && <ArtistHero key={a.rating_key} serverId={serverId} artist={a} />}
+      {play ? (
+        // Play: the widgets beside the header too, so the bio isn't as wide as the window.
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-6">
+            {header}
+            {main}
+          </div>
+          <div className="space-y-6">{side}</div>
+        </div>
+      ) : (
+        <>
+          {header}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <div className="space-y-6">{main}</div>
+            <div className="space-y-6">{side}</div>
+          </div>
+        </>
+      )}
+    </>
+  )
+}
+
+export function AlbumPage() {
+  const { blocker, active } = useLibraryServer()
+  const key = Number(useParams().key)
+  const play = usePlayMode()
+  if (blocker) return blocker
+  return (
+    <>
+      <AlbumView serverId={active!.id} albumKey={key} />
+      {/* (Explore only: Play is for playing.) */}
+      {active!.is_owner && !play && (
+        <div className="mt-4">
+          <AlbumFiles serverId={active!.id} albumKey={key} />
+        </div>
+      )}
+    </>
+  )
+}
+
+/** Play the album (or shuffled), in the player. Desktop only, as the player is. */
+function PlayAlbum({
+  serverId,
+  albumKey,
+  title,
+  artist,
+  artistKey,
+  thumb,
+}: {
+  serverId: number
+  albumKey: number
+  title: string
+  artist: string | null
+  artistKey: number | null
+  thumb: string | null
+}) {
+  return (
+    <div
+      className="hidden items-center gap-2 md:flex"
+      {...menuProps({ kind: 'album', serverId, key: albumKey, title, artist, artistKey, thumb })}
+    >
+      <button
+        type="button"
+        onClick={() => void startPlaying(serverId, { kind: 'album', key: albumKey }, title)}
+        className="pop-btn inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong"
+      >
+        <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
+          <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
+        </svg>
+        Play
+      </button>
+      <Tooltip content="Shuffle the album">
+        <button
+          type="button"
+          aria-label={`Shuffle ${title}`}
+          onClick={() => void startPlaying(serverId, { kind: 'album', key: albumKey, shuffle: true }, title)}
+          className="pop-outline flex size-9 items-center justify-center rounded-full bg-surface-2 text-text hover:bg-border"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="size-4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+          </svg>
+        </button>
+      </Tooltip>
+      <MoreButton target={{ kind: 'album', serverId, key: albumKey, title, artist, artistKey, thumb }} />
+    </div>
+  )
+}
+
+function AlbumView({ serverId, albumKey }: { serverId: number; albumKey: number }) {
+  const album = useAlbum(serverId, albumKey)
+  const lyricsIcons = useLyricsIcons()
+  if (album.isPending) return <Spinner />
+  if (album.isError) return <Notice tone="error">{errorMessage(album.error)}</Notice>
+  const al = album.data
+  const discs = new Set(al.tracks.map((t) => t.disc ?? 1))
+
+  return (
+    <>
+      {al.artist_rating_key ? (
+        <>
+          <BackLink to={`/library/artists/${al.artist_rating_key}`} label={al.artist_title ?? 'Artist'} />
+          <AlbumSteps serverId={serverId} albumKey={al.rating_key} artistKey={al.artist_rating_key} />
+        </>
+      ) : (
+        <BackLink to="/library/albums" label="Library" />
+      )}
+      <div className="mb-8 flex flex-col gap-6 sm:flex-row">
+        <AlbumCoverView serverId={serverId} album={al} className="w-56 shrink-0 self-center sm:self-start">
+          <VideoCover video={al.video}>
+            <Artwork serverId={serverId} path={al.thumb} title={al.title} size={600} className="w-full" />
+          </VideoCover>
+        </AlbumCoverView>
+        <div className="min-w-0 flex-1 space-y-3">
+          <h1 className="text-3xl font-bold tracking-tight">{al.title}</h1>
+          <p className="text-sm text-muted">{[al.artist_title, al.year, al.studio].filter(Boolean).join(' · ')}</p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+            <RateStars
+              serverId={serverId}
+              ratingKey={al.rating_key}
+              value={al.user_rating}
+              label={`Rate the album ${al.title}`}
+              size="size-5"
+            />
+            {al.critic_rating !== null && <span>Critics {al.critic_rating.toFixed(1)}/10</span>}
+            <Tooltip content="Plex plays or listens in your history, whichever is higher">
+              <span>{formatCount(al.plays)} plays</span>
+            </Tooltip>
+            {lyricsIcons && <AlbumLyricsIcon lyrics={al.lyrics} />}
+          </div>
+          <PlayAlbum
+            serverId={serverId}
+            albumKey={al.rating_key}
+            title={al.title}
+            artist={al.artist_title}
+            artistKey={al.artist_rating_key}
+            thumb={al.thumb}
+          />
+          <TagChips tags={al.tags} />
+          <Summary text={al.summary} />
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Card>
+          {[...discs]
+            .sort((a, b) => a - b)
+            .map((disc) => (
+              <div key={disc}>
+                {discs.size > 1 && <h3 className="mb-1 mt-3 text-xs font-semibold uppercase tracking-wider text-muted">Disc {disc}</h3>}
+                <TrackList
+                  serverId={serverId}
+                  tracks={al.tracks.filter((t) => (t.disc ?? 1) === disc)}
+                  showListens={al.your_listens.listens > 0}
+                />
+              </div>
+            ))}
+        </Card>
+        <div className="space-y-6">
+          <YourListens listens={al.your_listens} showSongs={false} name={al.title} />
+          {al.song_sources && (
+            <SongSources
+              serverId={serverId}
+              sources={al.song_sources}
+              unmatched={al.sources_unmatched ?? 0}
+              albumArtist={al.artist_title}
+              compilation={al.release_type !== 'Live'}
+            />
+          )}
+        </div>
+      </div>
+    </>
+  )
+}
+
+/** Artists in the library that sound like this one (Plex's sonic analysis), beside the
+ * similar ones (by listeners): none without the analysis, no card. */
+function SoundsLike({ serverId, artistKey }: { serverId: number; artistKey: number }) {
+  const found = useQuery({
+    queryKey: ['servers', serverId, 'library', 'artists', artistKey, 'sounds-like'],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/servers/{server_id}/library/artists/{rating_key}/sounds-like', {
+          params: { path: { server_id: serverId, rating_key: artistKey } },
+        }),
+      ),
+    staleTime: 60 * 60_000,
+  })
+  if (!found.data?.length) return null
+  return (
+    <Card
+      title="Sounds like"
+      action={
+        <InfoNote label="About Sounds like">
+          Artists in your library that sound like this one, by Plex's sonic analysis of their music (the similar artists are by who listens
+          to them).
+        </InfoNote>
+      }
+    >
+      <ul className="flex flex-wrap gap-2">
+        {found.data.map((s) => (
+          <li key={s.rating_key}>
+            <Link
+              to={`/library/artists/${s.rating_key}`}
+              className={`block ${pillClass('accent', 'md')}`}
+              {...(s.rating_key ? menuProps({ kind: 'artist', serverId, key: s.rating_key, title: s.name }) : {})}
+            >
+              {s.name}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}

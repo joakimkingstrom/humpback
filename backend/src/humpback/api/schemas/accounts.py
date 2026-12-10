@@ -1,0 +1,323 @@
+"""Signing in and the profile, Plex servers and their libraries, who may use the app (admin),
+Tailscale, how every connection is doing, the bell's notifications, and the about and health
+answers."""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+from humpback.api.schemas.settings import Preferences
+from humpback.config import AccessMode
+
+
+class UserOut(BaseModel):
+    id: int
+    username: str
+    email: str | None
+    thumb_url: str | None
+    is_admin: bool
+    has_password: bool = Field(
+        default=False, description="Can sign in with the name and a password."
+    )
+    plex: bool = Field(default=True, description="A plex.tv account is behind it.")
+    preferences: Preferences = Field(default_factory=Preferences)
+
+
+class PinStartIn(BaseModel):
+    setup_code: str | None = Field(
+        default=None,
+        max_length=64,
+        description="While nobody has signed in: the setup code from the web app's log.",
+    )
+    in_browser: bool = Field(
+        default=False,
+        description="Signing in in the browser for the desktop app: Plex sends the browser to a "
+        "page that says to go back to the app, which finishes the sign-in itself.",
+    )
+
+
+class PinStartOut(BaseModel):
+    auth_url: str
+
+
+class SetupOut(BaseModel):
+    claimed: bool = Field(description="Someone has signed in (so no setup code is needed).")
+
+
+USERNAME = r"^[A-Za-z0-9][A-Za-z0-9._-]{1,31}$"
+
+
+class LoginIn(BaseModel):
+    username: str = Field(max_length=255)
+    password: str = Field(max_length=256)
+
+
+class AccountIn(BaseModel):
+    """A new account's name and password (from an invite link, or the very first one)."""
+
+    username: str = Field(
+        pattern=USERNAME, description="2-32 letters, digits, dots, dashes or underscores."
+    )
+    password: str = Field(min_length=10, max_length=256)
+    setup_code: str | None = Field(
+        default=None, max_length=64, description="For the very first account: from the log."
+    )
+
+
+class PasswordIn(BaseModel):
+    current: str | None = Field(default=None, max_length=256)
+    new: str = Field(min_length=10, max_length=256)
+
+
+class NewPasswordIn(BaseModel):
+    password: str = Field(min_length=10, max_length=256)
+
+
+class InviteStateOut(BaseModel):
+    """What an invite link is for, to whoever opens it."""
+
+    kind: Literal["account", "reset"]
+    username: str | None = Field(default=None, description="A reset link: whose password.")
+
+
+class InviteIn(BaseModel):
+    note: str | None = Field(default=None, max_length=120)
+
+
+class InviteOut(BaseModel):
+    id: int
+    kind: Literal["account", "reset"]
+    note: str | None
+    username: str | None = Field(default=None, description="A reset link: whose password.")
+    created_at: dt.datetime
+    expires_at: dt.datetime
+    token: str | None = Field(
+        default=None, description="Only when it's just been made: the link is /invite/<token>."
+    )
+
+
+class PasskeyAnswer(BaseModel):
+    """What the browser's passkey prompt gave back (its `toJSON()`)."""
+
+    credential: dict[str, Any]
+    name: str | None = Field(default=None, max_length=60, description="A new one's name.")
+
+
+class PasskeyOut(BaseModel):
+    id: int
+    name: str
+    host: str = Field(description="The address it works at.")
+    created_at: dt.datetime
+    last_used_at: dt.datetime | None
+
+
+class PinCheckOut(BaseModel):
+    status: Literal["pending", "ok", "expired", "denied"]
+    detail: str | None = None
+    user: UserOut | None = None
+
+
+class ServerOut(BaseModel):
+    """A server the current user has connected to Humpback."""
+
+    id: int
+    machine_identifier: str
+    name: str
+    is_owner: bool
+    approved: bool
+    connection_kind: str
+    kind: str = Field(
+        default="plex",
+        description='"plex": a Plex server; "own": the library of Humpback\'s own, read '
+        "from the music folder, which everyone on the instance sees.",
+    )
+    music_section_keys: list[str]
+    last_connected_at: dt.datetime | None
+
+
+class AvailableServerOut(BaseModel):
+    """A server the user can see on plex.tv."""
+
+    machine_identifier: str
+    name: str
+    owned: bool
+    online: bool
+    version: str | None
+    connected: bool
+    allowed: bool
+
+
+class ConnectServerIn(BaseModel):
+    machine_identifier: str = Field(min_length=1, max_length=64)
+
+
+class ProbeOut(BaseModel):
+    uri_host: str
+    kind: str
+    ok: bool
+    error: str | None
+
+
+class ConnectServerOut(BaseModel):
+    server: ServerOut
+    probes: list[ProbeOut]
+
+
+class SectionOut(BaseModel):
+    key: str
+    title: str
+    selected: bool
+
+
+class SelectSectionsIn(BaseModel):
+    keys: list[str] = Field(max_length=50)
+
+
+class AccessSettingsOut(BaseModel):
+    mode: AccessMode
+    allowlist: list[str]
+    initial_admin_configured: bool
+
+
+class AccessSettingsIn(BaseModel):
+    mode: AccessMode
+    allowlist: list[str] = Field(default_factory=list, max_length=1000)
+
+
+class AdminServerOut(BaseModel):
+    id: int
+    machine_identifier: str
+    name: str
+    approved: bool
+    user_count: int
+
+
+class AdminServerIn(BaseModel):
+    approved: bool
+
+
+class AdminUserOut(BaseModel):
+    id: int
+    username: str
+    email: str | None
+    thumb_url: str | None
+    is_admin: bool
+    created_at: dt.datetime
+    last_login_at: dt.datetime | None
+    server_count: int
+    has_password: bool = False
+    plex: bool = True
+
+
+class AdminUserIn(BaseModel):
+    is_admin: bool
+
+
+class WorkerHealth(BaseModel):
+    healthy: bool
+    last_heartbeat: dt.datetime | None
+
+
+class AboutOut(BaseModel):
+    version: str = Field(description="e.g. 0.2.212; ends in -staging or -dev for those builds.")
+    channel: Literal["release", "staging", "dev"]
+    commit: str | None
+    source_url: str
+    releases_url: str
+
+
+class LatestReleaseOut(BaseModel):
+    version: str = Field(description="The newest release on GitHub, e.g. 0.2.300.")
+    url: str = Field(description="Its release notes.")
+    published_at: dt.datetime | None
+    newer: bool = Field(description="Newer than the version running.")
+    checked_at: dt.datetime
+
+
+class HealthOut(BaseModel):
+    status: Literal["ok", "degraded"]
+    version: str = Field(description="e.g. 0.1.212 for a published image; ends in -dev otherwise.")
+    commit: str | None = Field(description="The commit the image was built from, if known.")
+    database: bool
+    worker: WorkerHealth
+
+
+class ConnectionStatus(BaseModel):
+    name: str
+    group: Literal["yours", "instance"]
+    state: Literal["ok", "warning", "error", "off"] = Field(
+        description="off: not set up; warning: working, but look (nearly at a limit)."
+    )
+    subtitle: str | None = Field(
+        default=None, description="Which one: the server's, account's or calendar's name."
+    )
+    detail: str | None = None
+    usage: float | None = Field(
+        default=None, description="Share of a request limit used (0-1), for admins."
+    )
+    link: str | None = Field(default=None, description="Where it's set up or fixed.")
+
+
+class NotificationOut(BaseModel):
+    id: int
+    level: Literal["warning", "error", "info"] = Field(
+        description="warning / error: something needs a look; info: news (new gigs)."
+    )
+    title: str
+    detail: str | None
+    link: str | None
+    instance: bool = Field(description="About this Humpback (for admins), not just you.")
+    first_at: dt.datetime
+    updated_at: dt.datetime
+    resolved_at: dt.datetime | None = Field(description="Fixed (it went away by itself).")
+    read: bool
+
+
+class NotificationsOut(BaseModel):
+    items: list[NotificationOut]
+    unread: int
+
+
+class NotificationsReadIn(BaseModel):
+    ids: list[int] | None = Field(default=None, description="Left out: all of them.")
+
+
+class ProfileServer(BaseModel):
+    name: str
+    is_owner: bool
+
+
+class ProfileOut(BaseModel):
+    username: str
+    email: str | None
+    thumb_url: str | None
+    is_admin: bool
+    joined_at: dt.datetime
+    servers: list[ProfileServer]
+    scrobbles: int
+    first_listen_at: dt.datetime | None
+    ratings: int
+    gigs: int
+
+
+class TailscaleOut(BaseModel):
+    available: bool = Field(description="Tailscale's container is there (the compose profile).")
+    state: str | None = Field(description="NeedsLogin, Running, Stopped...")
+    url: str | None = Field(description="Humpback's address on the tailnet.")
+    login_url: str | None = Field(description="Where to sign the container in to Tailscale.")
+    https: bool = Field(description="The tailnet gives it HTTPS certificates.")
+    funnel_allowed: bool = Field(description="The tailnet's policy lets it use Funnel.")
+    serve: bool = Field(description="Humpback is served on the tailnet (HTTPS).")
+    funnel: bool = Field(description="...and on the internet (Funnel).")
+    disconnected: bool = Field(
+        default=False, description="An admin disconnected it (still signed in; kept so)."
+    )
+    error: str | None = None
+
+
+class TailscaleIn(BaseModel):
+    serve: bool
+    funnel: bool = False

@@ -1,0 +1,186 @@
+"""Pure ASGI middleware: CSRF protection, security headers and simple rate limiting."""
+
+from __future__ import annotations
+
+import json
+import logging
+import time
+from collections import defaultdict, deque
+from urllib.parse import urlsplit
+
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from humpback import origins
+from humpback.config import Settings
+
+log = logging.getLogger(__name__)
+
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+CSRF_HEADER = "x-humpback"
+
+
+async def _reject(send: Send, status: int, detail: str) -> None:
+    body = json.dumps({"detail": detail}).encode()
+    await send(
+        {
+            "type": "http.response.start",
+            "status": status,
+            "headers": [
+                (b"content-type", b"application/json"),
+                (b"content-length", str(len(body)).encode()),
+            ],
+        }
+    )
+    await send({"type": "http.response.body", "body": body})
+
+
+class CSRFMiddleware:
+    """State-changing API requests must carry a custom header and a same-origin Origin.
+
+    Browsers can't add custom headers to cross-site requests without a CORS preflight
+    (which this app never allows), so the header alone blocks CSRF; the Origin check is
+    defence in depth. Session cookies are also SameSite=Lax.
+    """
+
+    def __init__(self, app: ASGIApp, *, settings: Settings) -> None:
+        self.app = app
+        self.settings = settings
+        self.allowed_origin = settings.app_origin
+        self._warned: set[str] = set()
+
+    def _wrong_scheme(self, origin: str) -> bool:
+        """The page is at APP_URL's address, but over the other scheme (https behind a
+        proxy, APP_URL set to http://): a setup mistake, not another site. Logged once."""
+        page, app = urlsplit(origin), urlsplit(self.allowed_origin)
+        if page.netloc.lower() != app.netloc.lower() or page.scheme == app.scheme:
+            return False
+        if origin not in self._warned:
+            self._warned.add(origin)
+            log.warning(
+                "Blocked a request from %s: APP_URL is %s. If people open Humpback at %s, "
+                "set APP_URL to that (in .env) and restart.",
+                origin, self.allowed_origin, origin,
+            )  # fmt: skip
+        return True
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (
+            scope["type"] == "http"
+            and scope["method"] not in SAFE_METHODS
+            and scope["path"].startswith("/api/")
+        ):
+            headers = Headers(scope=scope)
+            if headers.get(CSRF_HEADER) != "1":
+                await _reject(send, 403, "Missing CSRF header")
+                return
+            origin = headers.get("origin")
+            # APP_URL's address, EXTRA_ORIGINS, or the Tailscale one (humpback.origins).
+            if (
+                origin is not None
+                and origin.lower() not in origins.allowed(self.settings)
+                and not await origins.learnt(origin)
+            ):
+                if self._wrong_scheme(origin):
+                    await _reject(
+                        send,
+                        403,
+                        f"Humpback's APP_URL starts with {urlsplit(self.allowed_origin).scheme}"
+                        f"://, but this page is at {origin}. Set APP_URL to {origin} and restart.",
+                    )
+                    return
+                await _reject(send, 403, "Cross-origin request blocked")
+                return
+        await self.app(scope, receive, send)
+
+
+CSP = "; ".join(
+    [
+        "default-src 'self'",
+        # (Google's Cast library, for casting from Chrome.)
+        "script-src 'self' https://www.gstatic.com",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob: https://plex.tv https://*.plex.tv https://images.unsplash.com",
+        "font-src 'self'",
+        # Map tiles and fonts for the gig map; MapLibre runs its workers from blobs.
+        "connect-src 'self' https://tiles.openfreemap.org",
+        "worker-src 'self' blob:",
+        "child-src blob:",
+        "frame-ancestors 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "object-src 'none'",
+    ]
+)
+
+
+# Humpback's Chromecast receiver (/cast/receiver.html): Google's receiver library, and the
+# songs and covers from whichever of the app's addresses the casting was started at.
+RECEIVER_CSP = "; ".join(
+    [
+        "default-src 'self'",
+        "script-src 'self' https://www.gstatic.com",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob: http: https:",
+        "media-src 'self' blob: http: https:",
+        "connect-src 'self' http: https: wss:",
+        "font-src 'self' https://www.gstatic.com",
+        "base-uri 'self'",
+        "object-src 'none'",
+    ]
+)
+RECEIVER_PATH = "/cast/receiver.html"
+
+
+class SecurityHeadersMiddleware:
+    """`hsts`: served over https (APP_URL), so browsers are told to keep to https."""
+
+    def __init__(self, app: ASGIApp, *, hsts: bool = False) -> None:
+        self.app = app
+        self.hsts = hsts
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_wrapper(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers.setdefault("X-Content-Type-Options", "nosniff")
+                headers.setdefault("Referrer-Policy", "same-origin")
+                headers.setdefault("X-Frame-Options", "DENY")
+                headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+                if self.hsts:
+                    headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+                if headers.get("content-type", "").startswith("text/html"):
+                    receiver = scope["path"] == RECEIVER_PATH
+                    headers.setdefault("Content-Security-Policy", RECEIVER_CSP if receiver else CSP)
+                if scope["path"].startswith("/api/"):
+                    headers.setdefault("Cache-Control", "no-store")
+            await send(message)
+
+        await self.app(scope, receive, send_wrapper)
+
+
+class RateLimiter:
+    """In-memory sliding-window limiter, keyed by client IP and bucket name.
+
+    Good enough for a single web process; per-route limits are applied with `hit()`.
+    """
+
+    def __init__(self) -> None:
+        self._hits: dict[tuple[str, str], deque[float]] = defaultdict(deque)
+
+    def hit(self, bucket: str, key: str, *, limit: int, window: float) -> bool:
+        """Records a hit; returns False if the limit is exceeded."""
+        now = time.monotonic()
+        q = self._hits[(bucket, key)]
+        while q and now - q[0] > window:
+            q.popleft()
+        if len(q) >= limit:
+            return False
+        q.append(now)
+        if len(self._hits) > 50_000:  # crude memory bound
+            self._hits.clear()
+        return True

@@ -1,0 +1,125 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { About } from './AboutLyrics'
+import type { QueueItem } from '../api/player'
+
+const json = (d: unknown) => new Response(JSON.stringify(d), { headers: { 'content-type': 'application/json' } })
+const artist = (key: number, title: string, summary: string) => ({
+  rating_key: key,
+  title,
+  country: null,
+  summary,
+  similar: [],
+  tags: [],
+  thumb: null,
+  art: null,
+})
+const item = (over: Partial<QueueItem>) =>
+  ({
+    item_id: 1,
+    rating_key: 500,
+    title: 'Over the Rainbow',
+    artist: 'Chet Baker',
+    album: 'Jazz After Dinner',
+    album_rating_key: 300,
+    artist_rating_key: 100,
+    duration_ms: 200_000,
+    thumb: null,
+    ...over,
+  }) as QueueItem
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: Request) => {
+      const url = new URL(input.url)
+      if (url.pathname === '/api/servers/1/library/artists/100') return json(artist(100, 'Various Artists', ''))
+      if (url.pathname === '/api/servers/1/library/artists/200') return json(artist(200, 'Chet Baker', 'An American trumpeter.'))
+      if (url.pathname === '/api/servers/1/library/search')
+        return json({
+          artists:
+            url.searchParams.get('q') === 'Chet Baker'
+              ? [
+                  { rating_key: 201, title: 'Chet Baker Quartet', thumb: null, subtitle: null },
+                  { rating_key: 200, title: 'Chet Baker', thumb: null, subtitle: null },
+                ]
+              : [],
+          albums: [],
+          songs: [],
+        })
+      if (url.pathname.endsWith('/members')) return json({ status: 'none', members: [] })
+      if (url.pathname === '/api/servers/1/library/albums/300')
+        return json({
+          rating_key: 300,
+          title: 'Jazz After Dinner',
+          year: 2021,
+          summary: null,
+          tracks: [],
+          critic_rating: null,
+          user_rating: null,
+          plays: 0,
+        })
+      if (url.pathname === '/api/servers/1/sonic/tracks/500')
+        return json({
+          audio_id: 'flac-md5:1',
+          measures: { key: 'A', mode: 'minor', key_strength: 0.8, tempo_bpm: 119.6, tempo_strength: 0.4 },
+          styles: [
+            { style: 'Jazz---Cool Jazz', score: 0.6 },
+            { style: 'Rock---Doom Metal', score: 0.01 },
+          ],
+          heavy: -0.8,
+          energy: null,
+          curves: {},
+          instruments: [{ name: 'Trumpet', share: 0.5, along: '0099' }],
+        })
+      if (url.pathname.startsWith('/api/servers/1/sonic/tracks/')) return new Response('{}', { status: 404 })
+      return json({})
+    }),
+  )
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+function show(it: QueueItem) {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <About serverId={1} item={it} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+it('is about a compilation track’s own artist, not Various Artists', async () => {
+  show(item({}))
+  expect(await screen.findByText('An American trumpeter.')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Chet Baker' })).toBeTruthy()
+  expect(screen.queryByText('Various Artists')).toBeNull()
+})
+
+it('stays with the album’s artist when the track’s own isn’t in the library', async () => {
+  show(item({ artist: 'Somebody Unknown' }))
+  expect(await screen.findByRole('button', { name: 'Various Artists' })).toBeTruthy()
+})
+
+it('says how the track sounds, once it has been analysed', async () => {
+  show(item({}))
+  const sound = await screen.findByRole('region', { name: 'The sound' })
+  expect(sound.textContent).toContain('KeyA minor')
+  expect(sound.textContent).toContain('Tempo120 BPM')
+  expect(sound.textContent).toContain('HeavinessVery soft')
+  expect(sound.textContent).not.toContain('Energy')
+  expect(sound.textContent).toContain('Sounds likeCool Jazz')
+  expect(sound.textContent).not.toContain('Doom Metal')
+  expect(screen.getByRole('img', { name: 'Where Trumpet is heard along the track' }).children).toHaveLength(4)
+})
+
+it('says nothing of the sound of a track that hasn’t been', async () => {
+  show(item({ rating_key: 501 }))
+  expect(await screen.findByText('An American trumpeter.')).toBeTruthy()
+  expect(screen.queryByRole('region', { name: 'The sound' })).toBeNull()
+})

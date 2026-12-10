@@ -1,0 +1,250 @@
+"""What stands where a Plex server's client does, for a library of Humpback's own
+(humpback.own_library): the code that asks "the server" for something gets it from
+Humpback itself where it has it, and a plain "not there" where it doesn't (yet).
+
+It has the pictures: an item's `thumb` is `/own/<sha1>`, a cover the music folder's scan
+found in the files (embedded, or cover.jpg and artist.jpg beside them) and kept under
+DATA_DIR.
+
+It has the files: a track's `part_key` is `/own/part/<when the file changed>/<its path>`, and
+the file comes from the media service (humpback.media), the one container that has the
+music folder, in byte ranges as Plex gives its files. So playing, converting and previews
+read it as they read a file from Plex.
+
+And it has the play queues (humpback.own_queues) and each person's playlists
+(humpback.own_playlists), answered in the shape Plex answers in.
+What the player tells it (the timeline) is where plays are counted (humpback.own_plays).
+A rating needs nothing sent anywhere: Humpback's own record of it is the rating.
+
+Everything else Plex would be asked (its stations and mixes, collections, what sounds
+alike) answers as a server that doesn't have it, which every caller already
+copes with: it's what a Plex server that's away looks like."""
+
+from __future__ import annotations
+
+import asyncio
+import io
+import re
+from pathlib import Path
+from typing import Any
+
+import httpx
+from PIL import Image
+
+from humpback import media, own_playlists, own_plays, own_queues
+from humpback.config import Settings
+from humpback.db import get_sessionmaker
+from humpback.history.duplicates import mark_duplicates
+from humpback.plex.server import PlexServerClient
+from humpback.plex.tv import PlexError
+from humpback.tags.pictures import THUMB_PX, cover_path, prepare
+
+CONNECTION = "own"  # a connection's `connection_kind` to a library of our own
+PICTURE = re.compile(r"^/own/([0-9a-f]{40})$")
+FULL = 1000  # from this size up, a picture is given as large as it's kept
+POSTER = re.compile(r"^/playlists/(\d+)/composite(?:/\d+)?$")
+PART = re.compile(r"^/own/part/\d+(/.+)$")
+
+
+def thumb(sha1: str) -> str:
+    return f"/own/{sha1}"
+
+
+def part_key(file_path: str, mtime: float) -> str:
+    """A track's file, as its `part_key`: the file's path as the media service sees it, and
+    when it last changed (so what's kept of it, a converted copy, is made again when it does)."""
+    return f"/own/part/{int(mtime)}/{file_path.lstrip('/')}"
+
+
+class OwnClient(PlexServerClient):
+    def __init__(
+        self, settings: Settings, http: httpx.AsyncClient, server_id: int = 0, user_id: int = 0
+    ) -> None:
+        super().__init__(settings, http, "", "")
+        self._server_id = server_id
+        self._user_id = user_id
+
+    async def _request(self, path: str, **_: Any) -> httpx.Response:
+        raise PlexError("This library isn't on a Plex server", 404)
+
+    def _picture(self, path: str, size: int) -> Path:
+        found = PICTURE.match(path)
+        file = cover_path(self._settings.data_dir, found[1], size) if found else None
+        poster = POSTER.match(path)
+        if poster:  # a playlist's image
+            file = own_playlists.poster_path(self._settings.data_dir, int(poster[1]))
+            file = file if file.is_file() else None
+        if file is None:
+            raise PlexError("No such picture", 404)
+        return file
+
+    async def photo(self, path: str, size: int) -> tuple[bytes, str]:
+        """The picture at about `size` pixels: the small copy when that's enough; at the
+        largest size asked for anywhere (FULL and up), the kept copy as it is, however large
+        the admin has them kept; in between, the kept copy made smaller, so a page of covers
+        isn't a page of full-size pictures."""
+        file = self._picture(path, size)
+        data = await asyncio.to_thread(file.read_bytes)
+        if THUMB_PX < size < FULL or (size < FULL and POSTER.match(path)):
+            data = await asyncio.to_thread(prepare, data, size)
+        return data, "image/jpeg"
+
+    async def image(self, path: str, max_bytes: int = 40 * 1024 * 1024) -> bytes:
+        return await asyncio.to_thread(self._picture(path, FULL).read_bytes)
+
+    async def image_size(self, path: str, max_bytes: int = 4 * 1024 * 1024) -> tuple[int, int]:
+        data = await self.image(path)
+        try:
+            with Image.open(io.BytesIO(data)) as picture:
+                return picture.size
+        except Exception as exc:  # Pillow raises many kinds for broken images
+            raise PlexError("not an image Humpback can read") from exc
+
+    # --- the files ------------------------------------------------------------------------
+
+    def stream_part(
+        self, part_key: str, *, byte_range: str | None = None, player: str | None = None
+    ) -> Any:
+        """The track's file from the media service, as a streaming response (an async context
+        manager), whole or the bytes `byte_range` (a Range header) asks for."""
+        found = PART.match(part_key)
+        if not found or ".." in part_key:
+            raise PlexError("not a music file's path")
+        headers = {"Accept-Encoding": "identity"}
+        if byte_range:
+            headers["Range"] = byte_range
+        return self._http.stream(
+            "GET",
+            media.signed_url(self._settings, found[1]),
+            headers=headers,
+            timeout=httpx.Timeout(60.0, connect=10.0),
+            follow_redirects=False,
+        )
+
+    # --- play queues (humpback.own_queues) -----------------------------------------------
+
+    async def create_play_queue(
+        self, uri: str, *, shuffle: bool = False, start_key: int | None = None, player: str
+    ) -> dict[str, Any]:
+        async with get_sessionmaker()() as db:
+            made = await own_queues.create(
+                db, self._server_id, self._user_id, uri, shuffle=shuffle, start_key=start_key
+            )
+            await db.commit()
+            return made
+
+    async def play_queue(
+        self, queue_id: int, *, center: int | None = None, window: int = 30, player: str
+    ) -> dict[str, Any]:
+        async with get_sessionmaker()() as db:
+            return await own_queues.read(
+                db, self._server_id, self._user_id, queue_id, center=center, window=window
+            )
+
+    async def play_queue_add(
+        self, queue_id: int, uri: str, *, after: int | None = None, player: str
+    ) -> dict[str, Any]:
+        async with get_sessionmaker()() as db:
+            out = await own_queues.add(
+                db, self._server_id, self._user_id, queue_id, uri, after=after
+            )
+            await db.commit()
+            return out
+
+    async def play_queue_move(
+        self, queue_id: int, item_id: int, *, after: int | None, player: str
+    ) -> dict[str, Any]:
+        async with get_sessionmaker()() as db:
+            out = await own_queues.move(
+                db, self._server_id, self._user_id, queue_id, item_id, after=after
+            )
+            await db.commit()
+            return out
+
+    async def play_queue_shuffle(self, queue_id: int, on: bool, *, player: str) -> dict[str, Any]:
+        async with get_sessionmaker()() as db:
+            out = await own_queues.shuffle(db, self._server_id, self._user_id, queue_id, on)
+            await db.commit()
+            return out
+
+    async def play_queue_remove(self, queue_id: int, item_id: int, *, player: str) -> None:
+        async with get_sessionmaker()() as db:
+            await own_queues.remove(db, self._server_id, self._user_id, queue_id, item_id)
+            await db.commit()
+
+    async def timeline(self, params: dict[str, Any], *, player: str) -> None:
+        """What the player is doing: which item is playing, and a play once it's one."""
+        queue_id, item_id = params.get("playQueueID"), params.get("playQueueItemID")
+        if not isinstance(queue_id, int) or not isinstance(item_id, int):
+            return
+        async with get_sessionmaker()() as db:
+            started = await own_plays.told(
+                db,
+                self._server_id,
+                self._user_id,
+                queue_id,
+                item_id,
+                time_ms=int(params.get("time") or 0),
+                duration_ms=int(params.get("duration") or 0),
+            )
+            await db.commit()
+            if started is None:
+                return
+            await mark_duplicates(db, self._user_id, started)
+            await db.commit()
+        from humpback.worker import enqueue_listen_counts, enqueue_listenbrainz
+
+        await enqueue_listenbrainz([self._user_id])
+        await enqueue_listen_counts([self._user_id])
+
+    # --- playlists (humpback.own_playlists) ------------------------------------------------
+
+    async def create_playlist(self, title: str, machine_id: str, rating_keys: list[int]) -> int:
+        async with get_sessionmaker()() as db:
+            key = await own_playlists.create(db, self._server_id, self._user_id, title, rating_keys)
+            await db.commit()
+            return key
+
+    async def add_to_playlist(self, key: int, machine_id: str, rating_keys: list[int]) -> None:
+        async with get_sessionmaker()() as db:
+            await own_playlists.add(db, self._server_id, self._user_id, key, rating_keys)
+            await db.commit()
+
+    async def audio_playlists(self) -> list[dict[str, Any]]:
+        async with get_sessionmaker()() as db:
+            return await own_playlists.listed(db, self._server_id, self._user_id)
+
+    async def playlist_rating_keys(self, key: int) -> list[int]:
+        async with get_sessionmaker()() as db:
+            return await own_playlists.track_keys(db, self._server_id, self._user_id, key)
+
+    async def clear_playlist(self, key: int) -> None:
+        async with get_sessionmaker()() as db:
+            await own_playlists.clear(db, self._server_id, self._user_id, key)
+            await db.commit()
+
+    async def rename_playlist(self, key: int, title: str, summary: str | None) -> None:
+        async with get_sessionmaker()() as db:
+            await own_playlists.rename(db, self._server_id, self._user_id, key, title, summary)
+            await db.commit()
+
+    async def delete_playlist(self, key: int) -> None:
+        async with get_sessionmaker()() as db:
+            await own_playlists.delete(
+                db, self._server_id, self._user_id, key, self._settings.data_dir
+            )
+            await db.commit()
+
+    async def upload_poster(self, rating_key: int, image: bytes) -> None:
+        """A playlist's image (nothing else here takes one this way)."""
+        async with get_sessionmaker()() as db:
+            await own_playlists.pictured(db, self._server_id, self._user_id, rating_key)
+            file = own_playlists.poster_path(self._settings.data_dir, rating_key)
+            await asyncio.to_thread(file.parent.mkdir, parents=True, exist_ok=True)
+            await asyncio.to_thread(file.write_bytes, image)
+            await db.commit()
+
+    # --- ratings ----------------------------------------------------------------------------
+
+    async def rate(self, rating_key: int, rating: float | None) -> None:
+        """Nothing to tell anyone: the caller's own record of the rating is the rating."""

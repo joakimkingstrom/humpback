@@ -1,0 +1,86 @@
+[project]
+name = "humpback"
+version = "0.2.0"
+description = "Humpback: a self-hosted music server and player, for your own music or alongside Plex & Plexamp"
+requires-python = ">=3.14"
+dependencies = [
+    "alembic>=1.20.1",
+    "cryptography>=50.0.2",
+    "defusedxml>=0.7.1",
+    "fastapi>=0.163.2",
+    "httpx>=0.28.1",
+    "imageio-ffmpeg==0.8.2",
+    "maxminddb>=3.3.0",
+    "mutagen==1.48.1",
+    "numpy>=2.4",
+    "pillow>=13.0.0",
+    "procrastinate>=3.11.0,<4",
+    "psycopg[binary,pool]>=3.3.9",
+    "pydantic>=2.14.3",
+    "pydantic-settings>=2.16.3",
+    "pyyaml>=6.0.3",
+    "sqlalchemy[asyncio]>=2.1.9",
+    "starlette>=1.10.0",
+    "tzdata>=2026.6",
+    "uvicorn[standard]>=0.54.0",
+    "webauthn>=2.2",
+]
+
+[project.scripts]
+humpback = "humpback.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-xdist>=3.8.0",
+    "respx>=0.23.1",
+    "ruff>=0.17.5",
+    "types-defusedxml>=0.7.0.20260504",
+    "types-pyyaml>=6.0.12.20261122",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "ASYNC", "RUF"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106"]
+"scripts/**" = ["S", "T20"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+plugins = ["pydantic.mypy"]
+packages = ["humpback"]
+mypy_path = "src"
+
+[[tool.mypy.overrides]]
+module = ["procrastinate.*", "imageio_ffmpeg"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# mutagen's ID3 / MP4 classes have no type hints.
+module = [
+    "humpback.tags.read",
+    "humpback.tags.keys",
+    "humpback.tags.pictures",
+    "humpback.tags.embedded_lyrics",
+]
+disallow_untyped_calls = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+markers = ["db: tests that need a Postgres database (TEST_DATABASE_URL)"]

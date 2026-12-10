@@ -1,0 +1,274 @@
+"""FastAPI application factory."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import httpx
+from fastapi import FastAPI, HTTPException, status
+from fastapi.responses import FileResponse, RedirectResponse, Response
+from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
+
+from humpback import __version__, origins, shared, tailscale
+from humpback.api.middleware import CSRFMiddleware, RateLimiter, SecurityHeadersMiddleware
+from humpback.api.routes import (
+    about,
+    achievements,
+    admin,
+    album_covers,
+    artist_art,
+    artwork,
+    auth,
+    cast,
+    discover,
+    duplicates,
+    export,
+    file_artwork,
+    files,
+    game,
+    gigs,
+    health,
+    identify,
+    insights,
+    library,
+    library_stats,
+    lidarr,
+    listens,
+    live,
+    lyrics,
+    mixes,
+    moar,
+    music_requests,
+    new_music,
+    news,
+    notifications,
+    own_library,
+    passkeys,
+    player,
+    playlist_art,
+    playlists,
+    previews,
+    radio,
+    ratings,
+    releases,
+    renames,
+    rewind,
+    saved_sessions,
+    scrobblers,
+    servers,
+    sharing,
+    sonic,
+    stats,
+    statuses,
+    sync,
+    tag_editing,
+    today,
+    tracks,
+)
+from humpback.api.routes import jobs as job_stops
+from humpback.auth import setup
+from humpback.config import Settings, get_settings
+from humpback.db import get_engine, get_sessionmaker, limit_statements, share_pool
+from humpback.db.instance import get_tailscale_url
+from humpback.logs import setup_logging
+from humpback.worker import app as jobs
+
+log = logging.getLogger(__name__)
+
+
+async def _offer_setup_code(settings: Settings) -> None:
+    """Nobody has signed in yet: make a setup code and write it to the log, for whoever
+    claims the instance (see humpback.auth.setup)."""
+    try:
+        async with get_sessionmaker()() as db:
+            if not await setup.is_claimed(db):
+                await setup.issue(db, settings.app_url)
+    except Exception:  # the database may not be up yet; sign-in makes a code then
+        log.info("No setup code made at start-up (database not ready?)", exc_info=True)
+
+
+async def _known_addresses() -> None:
+    """The Tailscale address known from before is let through again."""
+    try:
+        async with get_sessionmaker()() as db:
+            if url := await get_tailscale_url(db):
+                origins.add(url)
+    except Exception:  # the database may not be up yet: the settings page adds it again
+        log.info("The Tailscale address wasn't read at start-up", exc_info=True)
+
+
+async def _leads() -> bool:
+    """Whether this is the web process that does the start-up chores (the only one, or the
+    first of several to ask)."""
+    try:
+        return await shared.leading("web-start-up")
+    except Exception:  # the database may not be up yet: it does them itself
+        log.info("Couldn't ask who does the start-up chores", exc_info=True)
+        return True
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    # (Each web process is started on its own: it sets its logging up itself.)
+    setup_logging(settings.log_level)
+    limit_statements(settings.db_statement_timeout)
+    share_pool(settings.web_workers)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        agent = {"User-Agent": f"Humpback/{__version__}"}
+        async with (
+            httpx.AsyncClient(
+                headers=agent,
+                limits=httpx.Limits(max_connections=50, max_keepalive_connections=20),
+            ) as http,
+            # Tracks being played: one connection each for as long as they play, so not
+            # counted against the 50 above (see `StreamHttpDep`).
+            httpx.AsyncClient(
+                headers=agent,
+                limits=httpx.Limits(max_connections=None, max_keepalive_connections=20),
+            ) as stream_http,
+            jobs.open_async(),
+        ):
+            app.state.http = http
+            app.state.stream_http = stream_http
+            await _known_addresses()
+            # What one web process does for all of them (with WEB_WORKERS there are several):
+            # the setup code, Tailscale's serving, and watching that a disconnect stays.
+            watcher: asyncio.Task[None] | None = None
+            if await _leads():
+                await _offer_setup_code(settings)
+                await tailscale.ensure_serve(settings)
+                watcher = asyncio.create_task(tailscale.watch_down(settings))
+            yield
+            if watcher is not None:
+                watcher.cancel()
+        await shared.stop_leading()
+        await get_engine().dispose()
+
+    app = FastAPI(
+        title="Humpback",
+        version=__version__,
+        lifespan=lifespan,
+        # Our own (below): FastAPI's loads Swagger UI from a CDN, which the CSP blocks.
+        docs_url=None,
+        redoc_url=None,
+        openapi_url="/api/openapi.json",
+    )
+    app.state.rate_limiter = RateLimiter()
+
+    # The API's interactive description: Swagger UI built into the frontend (api-docs.html),
+    # so it loads from here. In development Vite serves that page itself.
+    @app.get("/api/docs", include_in_schema=False)
+    async def api_docs() -> Response:
+        page = settings.static_dir / "api-docs.html" if settings.static_dir else None
+        if page is not None and page.is_file():
+            return FileResponse(page)
+        return RedirectResponse("/api-docs.html")
+
+    app.add_middleware(CSRFMiddleware, settings=settings)
+    app.add_middleware(SecurityHeadersMiddleware, hsts=settings.secure_cookies)
+    # Text answers (JSON above all) go compressed: a proxy such as Cloudflare does that at
+    # its edge, but over Tailscale or the LAN nothing else does, and the big lists are
+    # hundreds of kilobytes. Not audio, video, pictures or a part of a file (its defaults),
+    # nor a file of unknown type.
+    app.add_middleware(
+        GZipMiddleware,
+        minimum_size=1000,
+        compresslevel=5,
+        exclude_content_types=(*DEFAULT_EXCLUDED_CONTENT_TYPES, "application/octet-stream"),
+    )
+
+    for module in (
+        health,
+        about,
+        auth,
+        servers,
+        sync,
+        library_stats,
+        discover,
+        library,
+        tracks,
+        listens,
+        stats,
+        insights,
+        rewind,
+        statuses,
+        ratings,
+        releases,
+        playlists,
+        playlist_art,
+        player,
+        moar,
+        saved_sessions,
+        radio,
+        previews,
+        game,
+        gigs,
+        files,
+        file_artwork,
+        identify,
+        tag_editing,
+        renames,
+        lyrics,
+        mixes,
+        duplicates,
+        scrobblers,
+        album_covers,  # before artwork: /artwork/albums isn't an artist
+        artist_art,
+        artwork,
+        export,
+        live,
+        news,
+        own_library,
+        passkeys,
+        notifications,
+        today,
+        sonic,
+        job_stops,
+        achievements,
+        new_music,
+        admin,
+    ):
+        app.include_router(module.router)
+    app.include_router(discover.art_router)
+    app.include_router(sonic.analyser)
+    app.include_router(duplicates.quality_router)
+    app.include_router(music_requests.router)
+    app.include_router(music_requests.admin_router)
+    app.include_router(library.photos_router)
+    app.include_router(artwork.fonts_router)
+    app.include_router(game.stats_router)
+    app.include_router(game.sample_router)
+    app.include_router(releases.covers_router)
+    app.include_router(lidarr.router)
+    app.include_router(lidarr.admin_router)
+    app.include_router(sharing.router)
+    app.include_router(sharing.public_router)
+    app.include_router(cast.router)
+    app.include_router(cast.public_router)
+
+    if settings.static_dir:
+        _mount_spa(app, settings.static_dir)
+    return app
+
+
+def _mount_spa(app: FastAPI, static_dir: Path) -> None:
+    root = static_dir.resolve()
+    index = root / "index.html"
+
+    @app.get("/{path:path}", include_in_schema=False)
+    async def spa(path: str) -> FileResponse:
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+        candidate = (root / path).resolve()
+        if path and candidate.is_relative_to(root) and candidate.is_file():
+            # Vite puts content-hashed files under /assets; everything else may change.
+            immutable = path.startswith("assets/")
+            cache = "public, max-age=31536000, immutable" if immutable else "no-cache"
+            return FileResponse(candidate, headers={"Cache-Control": cache})
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})

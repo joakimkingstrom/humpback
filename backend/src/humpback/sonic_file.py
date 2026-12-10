@@ -1,0 +1,612 @@
+"""Humpback's own sonic analysis, read from humpback-sonic's results file (analyser/; in compose,
+the optional `sonic` service writes it and the worker mounts it read-only).
+
+The worker looks at the file every hour. For each server with its music folder set up, the
+file's tracks are matched to Plex's by where the files are, and what's known about each
+(measurements, styles) is copied into the database. The numbers used to compare tracks are
+big, so they go into plain numpy files under DATA_DIR/sonic instead, which the web app reads
+straight from disk: at a hundred thousand tracks, comparing one against all takes a moment.
+
+The results file is only ever read, a little at a time, so the analyser can keep writing."""
+
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+import functools
+import json
+import logging
+import math
+import sqlite3
+import unicodedata
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from humpback.artwork.folders import map_path
+from humpback.db.models import PlexServer, SonicImport, Track, TrackAnalysis
+
+log = logging.getLogger(__name__)
+
+# The sets of numbers kept for comparing tracks (see analyser/FORMAT.md), the default first.
+KINDS = ("effnet_track", "effnet", "clap")
+STYLES_KEPT = 5
+CHUNK = 500
+# The results file's layout this can read (its `meta.format`).
+FORMAT = 1
+
+
+class Unreadable(Exception):
+    """The results file can't be used (the reason is for the status)."""
+
+
+def _open(path: Path) -> sqlite3.Connection:
+    try:
+        db = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=30)
+        found = db.execute("SELECT value FROM meta WHERE key = 'format'").fetchone()
+    except sqlite3.Error as exc:
+        raise Unreadable("unreadable") from exc
+    if found is None or int(found[0]) > FORMAT:
+        db.close()
+        raise Unreadable("newer-format")
+    return db
+
+
+def changed(path: Path) -> float | None:
+    """When the results file last changed; None when there isn't one."""
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return None
+
+
+def _norm(path: str) -> str:
+    # (Plex and the file system don't always spell accented letters the same way.)
+    return unicodedata.normalize("NFC", path)
+
+
+# --- the numbers for comparing tracks: DATA_DIR/sonic ----------------------------------
+
+
+def _folder(data_dir: Path) -> Path:
+    return data_dir / "sonic"
+
+
+def _current(data_dir: Path) -> dict[str, Any] | None:
+    try:
+        found = json.loads((_folder(data_dir) / "current.json").read_text())
+    except OSError, ValueError:
+        return None
+    return found if isinstance(found, dict) else None
+
+
+def export_vectors(path: Path, data_dir: Path) -> dict[str, int]:
+    """Copy each kind's numbers out of the results file, one row a track, unless it's been
+    done since the file last changed. Returns how many tracks each kind has."""
+    stamp = changed(path)
+    current = _current(data_dir)
+    if stamp is None:
+        return {}
+    if current and current.get("stamp") == stamp:
+        return dict(current["kinds"])
+    folder = _folder(data_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    name = f"{int(stamp * 1000)}"
+    kinds: dict[str, int] = {}
+    db = _open(path)
+    try:
+        for kind in KINDS:
+            # (Each statement on its own: the file is never held for long.)
+            count, dims = db.execute(
+                "SELECT count(*), max(dims) FROM vectors WHERE kind = ? AND rows = 1", (kind,)
+            ).fetchone()
+            if not count:
+                continue
+            matrix = np.lib.format.open_memmap(
+                folder / f"{kind}-{name}.npy", mode="w+", dtype="<f2", shape=(count, dims)
+            )
+            ids: list[str] = []
+            after = ""
+            while len(ids) < count:
+                rows = db.execute(
+                    "SELECT audio_id, data FROM vectors WHERE kind = ? AND rows = 1 AND dims = ?"
+                    " AND audio_id > ? ORDER BY audio_id LIMIT ?",
+                    (kind, dims, after, min(2000, count - len(ids))),
+                ).fetchall()
+                if not rows:
+                    break
+                for audio_id, data in rows:
+                    matrix[len(ids)] = np.frombuffer(data, dtype="<f2")
+                    ids.append(audio_id)
+                after = rows[-1][0]
+            matrix.flush()
+            del matrix
+            (folder / f"{kind}-{name}.json").write_text(json.dumps(ids))
+            kinds[kind] = len(ids)
+    except sqlite3.Error as exc:
+        raise Unreadable("unreadable") from exc
+    finally:
+        db.close()
+    pointer = folder / "current.json.new"
+    pointer.write_text(json.dumps({"stamp": stamp, "name": name, "kinds": kinds}))
+    pointer.replace(folder / "current.json")
+    for old in folder.iterdir():  # (a reader that has one open keeps it until it's done)
+        if (
+            old.suffix in {".npy", ".json", ".npz"}
+            and old.name != "current.json"
+            and name not in old.name
+        ):
+            old.unlink(missing_ok=True)
+    return kinds
+
+
+@functools.lru_cache(maxsize=len(KINDS))
+def _load(folder: str, name: str, kind: str) -> tuple[list[str], dict[str, int], Any]:
+    ids: list[str] = json.loads((Path(folder) / f"{kind}-{name}.json").read_text())
+    matrix = np.load(Path(folder) / f"{kind}-{name}.npy", mmap_mode="r")
+    return ids, {audio_id: i for i, audio_id in enumerate(ids)}, matrix
+
+
+def nearest(data_dir: Path, kind: str, audio_id: str, count: int) -> list[tuple[str, float]]:
+    """The tracks whose numbers are most like this one's (1: the same, 0: nothing alike), the
+    nearest first, without the track itself. Nothing when the track or the kind isn't there."""
+    current = _current(data_dir)
+    if not current or kind not in current.get("kinds", {}):
+        return []
+    try:
+        ids, index, matrix = _load(str(_folder(data_dir)), current["name"], kind)
+    except OSError, ValueError:
+        return []
+    row = index.get(audio_id)
+    if row is None:
+        return []
+    query = np.asarray(matrix[row], dtype=np.float32)
+    query /= max(float(np.linalg.norm(query)), 1e-9)
+    scores = np.empty(len(ids), dtype=np.float32)
+    for start in range(0, len(ids), 20_000):
+        block = np.asarray(matrix[start : start + 20_000], dtype=np.float32)
+        lengths = np.maximum(np.linalg.norm(block, axis=1), 1e-9)
+        scores[start : start + len(block)] = (block @ query) / lengths
+    scores[row] = -2
+    count = min(count, len(ids) - 1)
+    if count <= 0:
+        return []
+    top = np.argpartition(-scores, count - 1)[:count]
+    top = top[np.argsort(-scores[top])]
+    return [(ids[i], float(scores[i])) for i in top]
+
+
+def vectors(data_dir: Path, kind: str, audio_ids: list[str]) -> dict[str, Any]:
+    """These tracks' numbers of one kind, each scaled to length 1; a track that has none is
+    left out."""
+    current = _current(data_dir)
+    if not current or kind not in current.get("kinds", {}):
+        return {}
+    try:
+        _ids, index, matrix = _load(str(_folder(data_dir)), current["name"], kind)
+    except OSError, ValueError:
+        return {}
+    out: dict[str, Any] = {}
+    for audio_id in audio_ids:
+        row = index.get(audio_id)
+        if row is not None:
+            numbers = np.asarray(matrix[row], dtype=np.float32)
+            out[audio_id] = numbers / max(float(np.linalg.norm(numbers)), 1e-9)
+    return out
+
+
+def windows(path: Path, after: str, count: int) -> list[tuple[str, Any]]:
+    """CLAP's numbers for every ten seconds of the next `count` tracks after this audio id
+    (in the ids' order), straight from the results file: (audio id, one row a stretch)."""
+    db = _open(path)
+    try:
+        rows = db.execute(
+            "SELECT audio_id, dims, rows, data FROM vectors WHERE kind = 'clap_windows'"
+            " AND audio_id > ? ORDER BY audio_id LIMIT ?",
+            (after, count),
+        ).fetchall()
+    except sqlite3.Error as exc:
+        raise Unreadable("unreadable") from exc
+    finally:
+        db.close()
+    return [
+        (audio_id, np.frombuffer(data, dtype="<f2").reshape(stretches, dims).astype(np.float32))
+        for audio_id, dims, stretches, data in rows
+        if len(data) == 2 * dims * stretches
+    ]
+
+
+def words(path: Path, kind: str) -> list[tuple[str, Any]]:
+    """The words of a kind the analyser has worked out (humpback-sonic's `words` table): (name,
+    its numbers, of length 1), by name. None from an analyser that doesn't know them yet."""
+    db = _open(path)
+    try:
+        rows = db.execute(
+            "SELECT name, dims, data FROM words WHERE kind = ? ORDER BY name", (kind,)
+        ).fetchall()
+    except sqlite3.Error:
+        return []
+    finally:
+        db.close()
+    out = []
+    for name, dims, data in rows:
+        if len(data) == 2 * dims:
+            numbers = np.frombuffer(data, dtype="<f2").astype(np.float32)
+            out.append((name, numbers / max(float(np.linalg.norm(numbers)), 1e-9)))
+    return out
+
+
+# How many of a track's nearest count towards how close it sits to the tracks around it.
+AROUND = 5
+
+
+def _centred(block: Any, mean: Any) -> Any:
+    """Rows with the library's mean taken away, each scaled to length 1. (As they are, the
+    numbers are bunched together: any two tracks come out 0.93 to 0.98 alike. Without what
+    they all share, like and unlike stand apart.)"""
+    rows = np.asarray(block, dtype=np.float32) - mean
+    rows /= np.maximum(np.linalg.norm(rows, axis=1, keepdims=True), 1e-9)
+    return rows
+
+
+def _around(matrix: Any, mean: Any) -> Any:
+    """For each track, how alike its AROUND nearest tracks are to it, on average."""
+    rows = _centred(matrix, mean)
+    out = np.zeros(len(rows), dtype=np.float32)
+    count = min(AROUND, len(rows) - 1)
+    if count <= 0:
+        return out
+    for start in range(0, len(rows), 256):
+        alike = rows[start : start + 256] @ rows.T
+        alike[np.arange(len(alike)), np.arange(start, start + len(alike))] = -2  # not itself
+        out[start : start + 256] = np.partition(alike, -count, axis=1)[:, -count:].mean(axis=1)
+    return out
+
+
+@functools.lru_cache(maxsize=len(KINDS))
+def _surroundings(folder: str, name: str, kind: str) -> tuple[Any, Any]:
+    """The mean of a kind's numbers, and how close each track sits to the tracks around it:
+    worked out once for each copy of the numbers (it compares every track with every other,
+    minutes for a big library) and kept beside them."""
+    path = Path(folder) / f"{kind}-{name}.npz"
+    try:
+        with np.load(path) as kept:
+            return kept["mean"], kept["around"]
+    except OSError, ValueError, KeyError:
+        pass
+    _ids, _index, matrix = _load(folder, name, kind)
+    mean = np.zeros(matrix.shape[1], dtype=np.float64)
+    for start in range(0, len(matrix), 20_000):
+        mean += np.asarray(matrix[start : start + 20_000], dtype=np.float64).sum(axis=0)
+    mean = (mean / max(len(matrix), 1)).astype(np.float32)
+    around = _around(matrix, mean)
+    try:
+        new = path.with_suffix(".new.npz")
+        np.savez(new, mean=mean, around=around)
+        new.replace(path)
+    except OSError:
+        pass  # (worked out again next time)
+    return mean, around
+
+
+# A path between two tracks: how many tracks it has says how far apart they are, as Plex's
+# sonic path does (humpback.player.guest_dj.bridge_length reads it that way). Two tracks
+# this alike (with the library's mean taken away) are neighbours, with next to nothing
+# between them; each step less alike is this many more tracks, up to the most. (On a real
+# library a track's 40th nearest is about 0.6 alike, and two taken at random about 0.)
+PATH_CLOSE = 0.65
+PATH_PER = 40
+PATH_MOST = 32
+
+
+@functools.lru_cache(maxsize=len(KINDS))
+def _lengths(folder: str, name: str, kind: str) -> Any:
+    """Each track's length once the library's mean is taken away (kept: every path needs it)."""
+    _ids, _index, matrix = _load(folder, name, kind)
+    mean, _around = _surroundings(folder, name, kind)
+    out = np.empty(len(matrix), dtype=np.float32)
+    for start in range(0, len(matrix), 20_000):
+        block = np.asarray(matrix[start : start + 20_000], dtype=np.float32) - mean
+        out[start : start + len(block)] = np.maximum(np.linalg.norm(block, axis=1), 1e-9)
+    return out
+
+
+def between(data_dir: Path, kind: str, start: str, end: str) -> list[str] | None:
+    """The tracks on the way from one track's sound to another's, in order, without the two:
+    for each point along the line between them, the track nearest it (when one is like it
+    at all). The further apart the two are, the more tracks (PATH_CLOSE, PATH_PER,
+    PATH_MOST). None when either track, or
+    the kind, isn't there."""
+    current = _current(data_dir)
+    if not current or kind not in current.get("kinds", {}):
+        return None
+    folder = str(_folder(data_dir))
+    try:
+        ids, index, matrix = _load(folder, current["name"], kind)
+        mean, _around = _surroundings(folder, current["name"], kind)
+        lengths = _lengths(folder, current["name"], kind)
+    except OSError, ValueError:
+        return None
+    a, b = index.get(start), index.get(end)
+    if a is None or b is None or a == b:
+        return None
+    ends = _centred(np.stack([matrix[a], matrix[b]]), mean)
+    alike = float(ends[0] @ ends[1])
+    count = min(PATH_MOST, max(1, round((PATH_CLOSE - alike) * PATH_PER)), len(ids) - 2)
+    if count <= 0:
+        return []
+    shares = (np.arange(count, dtype=np.float32) + 1) / (count + 1)
+    points = (1 - shares)[:, None] * ends[0] + shares[:, None] * ends[1]
+    points /= np.maximum(np.linalg.norm(points, axis=1, keepdims=True), 1e-9)
+    # How alike every track is to every point (each track with the mean taken away).
+    offset = points @ mean
+    scores = np.empty((len(ids), count), dtype=np.float32)
+    for at in range(0, len(ids), 20_000):
+        block = np.asarray(matrix[at : at + 20_000], dtype=np.float32)
+        scores[at : at + len(block)] = (block @ points.T - offset) / lengths[
+            at : at + len(block), None
+        ]
+    scores[[a, b]] = -2
+    out: list[str] = []
+    for step in range(count):
+        row = int(np.argmax(scores[:, step]))
+        if scores[row, step] <= 0:
+            continue  # (nothing left that's more like this point than any track is)
+        out.append(ids[row])
+        scores[row] = -2  # (each track once)
+    return out
+
+
+def surroundings(data_dir: Path, kind: str) -> bool:
+    """Make sure a kind's surroundings are worked out (the worker does, after copying the
+    numbers, so nobody waits for them). False when the kind isn't there."""
+    current = _current(data_dir)
+    if not current or kind not in current.get("kinds", {}):
+        return False
+    try:
+        _surroundings(str(_folder(data_dir)), current["name"], kind)
+    except OSError, ValueError:
+        return False
+    return True
+
+
+def near_these(
+    data_dir: Path, kind: str, these: list[str], not_these: list[str], at_least: float
+) -> list[str]:
+    """The tracks that sit about as close to `these` tracks as to the tracks around them.
+
+    A track's closeness to a set is how alike its AROUND nearest of the set are, as a share
+    of how alike its AROUND nearest of all tracks are: 1 when its nearest tracks are all in
+    the set, less the further outside it sits. Returned: the tracks at `at_least` or more,
+    that aren't closer still to `not_these`. (`these` and `not_these` themselves aren't
+    listed.)"""
+    current = _current(data_dir)
+    if not current or kind not in current.get("kinds", {}):
+        return []
+    try:
+        folder = str(_folder(data_dir))
+        ids, index, matrix = _load(folder, current["name"], kind)
+        mean, around = _surroundings(folder, current["name"], kind)
+    except OSError, ValueError:
+        return []
+    if len(around) != len(ids):
+        return []
+
+    def rows(audio_ids: list[str]) -> Any:
+        found = sorted({index[a] for a in audio_ids if a in index})
+        return found, (_centred(matrix[found], mean) if found else None)
+
+    inside, wanted = rows(these)
+    outside, unwanted = rows(not_these)
+    if wanted is None:
+        return []
+
+    def closeness(block: Any, to: Any) -> Any:
+        count = min(AROUND, len(to))
+        alike = block @ to.T
+        return np.partition(alike, -count, axis=1)[:, -count:].mean(axis=1)
+
+    skip = set(inside) | set(outside)
+    out: list[str] = []
+    for start in range(0, len(ids), 4000):
+        block = _centred(matrix[start : start + 4000], mean)
+        ours = closeness(block, wanted)
+        keep = ours >= at_least * np.maximum(around[start : start + len(block)], 1e-6)
+        if unwanted is not None:
+            keep &= ours > closeness(block, unwanted)
+        out.extend(ids[start + i] for i in np.flatnonzero(keep) if start + i not in skip)
+    return out
+
+
+# --- what's known about each track: the database -----------------------------------------
+
+
+def _read_files(path: Path) -> tuple[dict[str, str], int, int, int]:
+    """Every analysed file's audio id by its path, how many tracks and unreadable files the
+    results file has, and its newest analysis."""
+    db = _open(path)
+    try:
+        files = {
+            _norm(p): audio_id for p, audio_id in db.execute("SELECT path, audio_id FROM files")
+        }
+        tracks, version = db.execute(
+            "SELECT count(*), coalesce(max(analysis_version), 0) FROM tracks"
+        ).fetchone()
+        (failures,) = db.execute("SELECT count(*) FROM failures").fetchone()
+    except sqlite3.Error as exc:
+        raise Unreadable("unreadable") from exc
+    finally:
+        db.close()
+    return files, tracks, failures, version
+
+
+def _read_tracks(path: Path, audio_ids: list[str]) -> dict[str, tuple[dict[str, Any], list[Any]]]:
+    """These tracks' measurements and likeliest styles."""
+    marks = ",".join("?" * len(audio_ids))
+    out: dict[str, tuple[dict[str, Any], list[Any]]] = {a: ({}, []) for a in audio_ids}
+    db = _open(path)
+    try:
+        for audio_id, name, value, text in db.execute(
+            f"SELECT audio_id, name, value, text FROM measures WHERE audio_id IN ({marks})",  # noqa: S608
+            audio_ids,
+        ):
+            if text is not None:
+                out[audio_id][0][name] = text
+            elif value is not None and math.isfinite(value):
+                out[audio_id][0][name] = round(value, 4)
+        for audio_id, style, score in db.execute(
+            f"SELECT audio_id, style, score FROM styles WHERE audio_id IN ({marks})"  # noqa: S608
+            " ORDER BY score DESC",
+            audio_ids,
+        ):
+            if len(out[audio_id][1]) < STYLES_KEPT:
+                out[audio_id][1].append([style, round(score, 4)])
+    except sqlite3.Error as exc:
+        raise Unreadable("unreadable") from exc
+    finally:
+        db.close()
+    return out
+
+
+async def _note(db: AsyncSession, server_id: int, **values: Any) -> None:
+    values["imported_at"] = dt.datetime.now(dt.UTC)
+    await db.execute(
+        insert(SonicImport)
+        .values(server_id=server_id, **values)
+        .on_conflict_do_update(index_elements=[SonicImport.server_id], set_=values)
+    )
+    await db.commit()
+
+
+async def import_server(db: AsyncSession, path: Path, server: PlexServer) -> int | None:
+    """Match the results file's tracks to a server's and copy what's new. Returns how many of
+    the server's tracks are analysed; None when there was nothing to go by (and the status
+    says why)."""
+    if not server.plex_path_prefix or not server.local_path_prefix:
+        await _note(db, server.id, problem="no-folder")
+        return None
+    try:
+        files, in_file, unreadable, version = await asyncio.to_thread(_read_files, path)
+    except Unreadable as exc:
+        await _note(db, server.id, problem=str(exc))
+        return None
+    before = await db.get(SonicImport, server.id)
+    again = before is None or before.analysis_version != version
+
+    wanted: dict[int, str] = {}
+    tracks = 0
+    for key, file_path in await db.execute(
+        select(Track.rating_key, Track.file_path).where(Track.server_id == server.id)
+    ):
+        tracks += 1
+        local = (
+            map_path(file_path, server.plex_path_prefix, server.local_path_prefix)
+            if file_path
+            else None
+        )
+        if local is not None and (audio_id := files.get(_norm(str(local)))):
+            wanted[key] = audio_id
+    have = dict(
+        (
+            await db.execute(
+                select(TrackAnalysis.rating_key, TrackAnalysis.audio_id).where(
+                    TrackAnalysis.server_id == server.id
+                )
+            )
+        ).all()
+    )
+    gone = [key for key in have if key not in wanted]
+    for i in range(0, len(gone), 5000):
+        await db.execute(
+            delete(TrackAnalysis).where(
+                TrackAnalysis.server_id == server.id,
+                TrackAnalysis.rating_key.in_(gone[i : i + 5000]),
+            )
+        )
+    new = [key for key, audio_id in wanted.items() if again or have.get(key) != audio_id]
+    for i in range(0, len(new), CHUNK):
+        keys = new[i : i + CHUNK]
+        try:
+            known = await asyncio.to_thread(_read_tracks, path, sorted({wanted[k] for k in keys}))
+        except Unreadable as exc:
+            await db.commit()
+            await _note(db, server.id, problem=str(exc))
+            return None
+        rows = [
+            {
+                "server_id": server.id,
+                "rating_key": key,
+                "audio_id": wanted[key],
+                "measures": known[wanted[key]][0],
+                "styles": known[wanted[key]][1],
+            }
+            for key in keys
+        ]
+        statement = insert(TrackAnalysis).values(rows)
+        await db.execute(
+            statement.on_conflict_do_update(
+                index_elements=[TrackAnalysis.server_id, TrackAnalysis.rating_key],
+                set_={
+                    name: statement.excluded[name] for name in ("audio_id", "measures", "styles")
+                },
+            )
+        )
+        await db.commit()
+    await _note(
+        db,
+        server.id,
+        problem=None,
+        file_changed=changed(path),
+        analysis_version=version,
+        in_file=in_file,
+        unreadable=unreadable,
+        tracks=tracks,
+        matched=len(wanted),
+    )
+    return len(wanted)
+
+
+async def read(db: AsyncSession, path: Path, data_dir: Path) -> dict[int, int]:
+    """The worker's hourly look: the comparing numbers out to DATA_DIR, then each server's
+    tracks. Returns how many tracks each server has analysed. Nothing without a results file."""
+    if changed(path) is None:
+        return {}
+    try:
+        await asyncio.to_thread(export_vectors, path, data_dir)
+    except Unreadable:
+        log.warning("sonic: %s can't be read", path)
+    done: dict[int, int] = {}
+    for server in list(await db.scalars(select(PlexServer).order_by(PlexServer.id))):
+        matched = await import_server(db, path, server)
+        if matched is not None:
+            done[server.id] = matched
+    return done
+
+
+async def sounds_like(
+    db: AsyncSession, data_dir: Path, server_id: int, rating_key: int, kind: str, count: int
+) -> list[tuple[int, float]]:
+    """A server's tracks that sound most like one of them, by our own analysis: (rating key,
+    how alike), the nearest first. Other copies of the same audio aren't listed."""
+    audio_id = await db.scalar(
+        select(TrackAnalysis.audio_id).where(
+            TrackAnalysis.server_id == server_id, TrackAnalysis.rating_key == rating_key
+        )
+    )
+    if audio_id is None:
+        return []
+    # (More than asked for: some of the nearest may be other servers' tracks.)
+    found = await asyncio.to_thread(nearest, data_dir, kind, audio_id, count * 3 + 20)
+    scores = dict(found)
+    rows = await db.execute(
+        select(func.min(TrackAnalysis.rating_key), TrackAnalysis.audio_id)
+        .where(TrackAnalysis.server_id == server_id, TrackAnalysis.audio_id.in_(scores))
+        .group_by(TrackAnalysis.audio_id)
+    )
+    out = [(key, scores[other]) for key, other in rows]
+    out.sort(key=lambda item: -item[1])
+    return out[:count]

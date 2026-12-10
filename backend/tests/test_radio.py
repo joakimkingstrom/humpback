@@ -1,0 +1,285 @@
+"""Humpback's radio: the stations (four ready-made, given out once, each with a picture in
+a playlist image look), and the engine's next
+songs (never one already played, what's left out stays out, the bridge's songs leading the
+way, the energy arc)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi import FastAPI
+
+from humpback.player.guest_dj import evenly
+from humpback.player.radio import _choose, arc_energy, bridge_length
+from humpback.playlists import images
+from humpback.playlists.builder import Song
+from humpback.playlists.definition import Dials
+from tests.fakes import CSRF, FakePlex
+from tests.test_playlist_art import bundled_font  # noqa: F401 - (a fixture, used by name)
+from tests.test_sync import owner_with_library
+
+
+def test_the_arc_and_the_bridge() -> None:
+    # Calmer at the start, loud after half an hour, back down a quarter of an hour later.
+    assert arc_energy(0) == -1
+    assert arc_energy(30 * 60) == 2
+    assert arc_energy(45 * 60) == -1
+    assert arc_energy(15 * 60) in (0, 1)
+    # A short way between two songs: a song or two; a long way: up to five.
+    assert [bridge_length(n) for n in (0, 1, 3, 8, 15, 25, 60)] == [0, 1, 1, 2, 3, 4, 5]
+    # The person's range: spread over it by how far apart (never more than the path has).
+    paths = (1, 3, 8, 15, 25, 60)
+    assert [bridge_length(n, 0, 7) for n in paths] == [1, 1, 3, 4, 6, 7]
+    assert [bridge_length(n, 1, 5) for n in paths] == [1, 2, 3, 3, 4, 5]
+    assert [bridge_length(n, 0, 1) for n in paths] == [0, 0, 0, 1, 1, 1]
+    assert [bridge_length(n, 2, 2) for n in paths] == [1, 2, 2, 2, 2, 2]
+    assert evenly([1, 2, 3, 4, 5, 6], 2) == [2, 4]
+    assert evenly([1, 2], 5) == [1, 2]
+    assert evenly([], 3) == []
+
+
+@pytest.mark.db
+async def test_stations(app: FastAPI, plex: FakePlex) -> None:
+    owner, sid = await owner_with_library(app, plex)
+    url = f"/api/servers/{sid}/radio/stations"
+    first = (await owner.get(url)).json()
+    assert [(s["ready_made"], s["name"]) for s in first] == [
+        ("library", "Your library, tuned"),
+        ("real", "Real radio"),
+        ("rediscover", "Rediscover"),
+    ]
+    assert first[1]["rules"] == {"queue": "next", "skip": False, "back": False}
+    assert first[2]["source"]["kind"] == "rediscover"
+
+    # Deleted, a ready-made one stays gone.
+    assert (await owner.delete(f"{url}/{first[1]['id']}", headers=CSRF)).status_code == 204
+    assert len((await owner.get(url)).json()) == 2
+
+    body: dict[str, Any] = {
+        "name": "Calm, no Radiohead",
+        "source": {"kind": "library"},
+        "dj": "none",
+        "left_out": [{"kind": "artist", "key": 100, "name": "Radiohead"}],
+        "dials": {"energy": -2, "popularity": 0, "rating": 0},
+        "rules": {"queue": "hidden", "skip": True, "back": False},
+    }
+    made = await owner.post(url, json=body, headers=CSRF)
+    assert made.status_code == 201, made.text
+    station = made.json()
+    assert station["left_out"][0]["name"] == "Radiohead" and station["ready_made"] is None
+    edited = await owner.put(f"{url}/{station['id']}", json={**body, "dj": "arc"}, headers=CSRF)
+    assert edited.json()["dj"] == "arc"
+    assert [s["name"] for s in (await owner.get(url)).json()][-1] == "Calm, no Radiohead"
+    assert (await owner.put(f"{url}/999999", json=body, headers=CSRF)).status_code == 404
+
+
+def test_a_station_leans_by_the_servers_own_dials() -> None:
+    """A dial made on the Sonic page, turned on a station: tracks at that end are likelier,
+    one without a place sits in the middle, and a dial at 0 (or gone) does nothing."""
+    import random
+
+    def song(key: int, own: dict[str, float]) -> Song:
+        return Song(
+            rating_key=key,
+            title=str(key),
+            artist_key=key,
+            artist=None,
+            album=None,
+            thumb=None,
+            duration_ms=None,
+            popularity=0,
+            rating=None,
+            own=own,
+        )
+
+    songs = [song(1, {"sunny": 1.0}), song(2, {"sunny": -1.0}), song(3, {})]
+
+    def picked(own: dict[str, int]) -> dict[int, int]:
+        rng = random.Random(7)  # noqa: S311
+        got = {1: 0, 2: 0, 3: 0}
+        for _ in range(600):
+            pick = _choose(songs, Dials(), rng, own=own)
+            assert pick is not None
+            got[pick.rating_key] += 1
+        return got
+
+    sunny = picked({"sunny": 2})
+    assert sunny[1] > sunny[3] > sunny[2]
+    gloomy = picked({"sunny": -2})
+    assert gloomy[2] > gloomy[3] > gloomy[1]
+    for nothing in ({}, {"sunny": 0}, {"gone": 2}):
+        even = picked(nothing)
+        assert min(even.values()) > 150
+
+
+@pytest.mark.db
+async def test_next_songs(app: FastAPI, plex: FakePlex) -> None:
+    owner, sid = await owner_with_library(app, plex)
+    url = f"/api/servers/{sid}/radio/next"
+    library = {"source": {"kind": "library"}, "dj": "none"}
+
+    got = await owner.post(url, json={"station": library, "count": 3}, headers=CSRF)
+    assert got.status_code == 200, got.text
+    songs = [s["rating_key"] for s in got.json()["songs"]]
+    assert len(songs) == 3 and len(set(songs)) == 3
+
+    # Never one already played.
+    again = await owner.post(
+        url, json={"station": library, "history": songs, "count": 2}, headers=CSRF
+    )
+    assert not set(songs) & {s["rating_key"] for s in again.json()["songs"]}
+
+    # What's left out stays out: no Radiohead (artist 100).
+    calm = {**library, "left_out": [{"kind": "artist", "key": 100, "name": "Radiohead"}]}
+    left = await owner.post(url, json={"station": calm, "count": 5}, headers=CSRF)
+    artists = {s["artist"] for s in left.json()["songs"]}
+    assert artists and "Radiohead" not in artists
+
+    # The server's own dials go along (one that isn't there does nothing), up to eight.
+    own = {**library, "own_dials": {"sunny": 2}}
+    leant = await owner.post(url, json={"station": own, "count": 3}, headers=CSRF)
+    assert leant.status_code == 200 and len(leant.json()["songs"]) == 3
+    many = {**library, "own_dials": {f"d{i}": 1 for i in range(9)}}
+    assert (await owner.post(url, json={"station": many}, headers=CSRF)).status_code == 422
+
+
+@pytest.mark.db
+async def test_the_bridge_leads_the_way(app: FastAPI, plex: FakePlex) -> None:
+    owner, sid = await owner_with_library(app, plex)
+    # Nothing sounds like Paranoid Android, so the next song comes from anywhere, and the
+    # sonic path from it to that song gives the songs between.
+    plex.library.nearest[300] = []
+    for end in (301, 302, 303, 304, 305):  # (whichever it picks)
+        plex.library.paths[(300, end)] = [300, *[k for k in (303, 304, 301) if k != end], end]
+    station = {"source": {"kind": "library"}, "dj": "bridge"}
+    got = await owner.post(
+        f"/api/servers/{sid}/radio/next",
+        json={"station": station, "history": [300], "count": 1},
+        headers=CSRF,
+    )
+    songs = got.json()["songs"]
+    assert songs[-1]["bridge"] is False  # the pick, after the songs leading to it
+    assert songs[0]["bridge"] is True and len(songs) >= 2
+    assert 300 not in {s["rating_key"] for s in songs}
+
+
+@pytest.mark.db
+@pytest.mark.usefixtures("bundled_font")
+async def test_a_station_has_a_picture(
+    app: FastAPI, plex: FakePlex, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def font_file(*_args: Any) -> Path:
+        return tmp_path / "unused.ttf"  # (Pillow's own font is drawn instead)
+
+    monkeypatch.setattr(images, "font_file", font_file)
+    owner, sid = await owner_with_library(app, plex)
+    url = f"/api/servers/{sid}/radio/stations"
+    station = (await owner.get(url)).json()[0]
+    assert station["picture_preset"] is None  # (the server's default look)
+    picture = await owner.get(f"{url}/{station['id']}/picture?size=200")
+    assert picture.status_code == 200, picture.text
+    assert picture.content[:2] == b"\xff\xd8"  # (a JPEG)
+    # Drawn once, then kept: the same again.
+    assert (await owner.get(f"{url}/{station['id']}/picture?size=200")).content == picture.content
+
+    # In another look.
+    looks = (await owner.get(f"/api/servers/{sid}/playlist-art/presets")).json()
+    other = next(p for p in looks if not p["is_default"])
+    body = {**station, "picture_preset": other["id"], "picture": 7}
+    edited = await owner.put(f"{url}/{station['id']}", json=body, headers=CSRF)
+    assert edited.json()["picture_preset"] == other["id"]
+    again = await owner.get(f"{url}/{station['id']}/picture?size=200")
+    assert again.status_code == 200 and again.content != picture.content
+
+    # In colours of its own (the look's three, changed): drawn in them, and kept with it.
+    coloured = {**edited.json(), "picture_colours": ["#123456", "#abcdef", "#00ff88"]}
+    saved = await owner.put(f"{url}/{station['id']}", json=coloured, headers=CSRF)
+    assert saved.json()["picture_colours"] == ["#123456", "#abcdef", "#00ff88"]
+    recoloured = await owner.get(f"{url}/{station['id']}/picture?size=200")
+    assert recoloured.status_code == 200 and recoloured.content != again.content
+    for bad in (["#123456"], ["red", "#abcdef", "#00ff88"]):
+        refused = await owner.put(
+            f"{url}/{station['id']}", json={**coloured, "picture_colours": bad}, headers=CSRF
+        )
+        assert refused.status_code == 422
+    assert (await owner.get(f"{url}/999999/picture")).status_code == 404
+
+
+@pytest.mark.db
+async def test_not_heard_in_ten_years(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Not heard in 10 years: given out to those with stations already (once), listed only
+    with enough songs for it, and playing those songs."""
+    from sqlalchemy import text
+
+    from humpback.api.routes import radio as routes
+    from humpback.db import get_sessionmaker
+
+    owner, sid = await owner_with_library(app, plex)
+    user_id = (await owner.get("/api/auth/me")).json()["id"]
+    url = f"/api/servers/{sid}/radio/stations"
+    # Not listed while there's too little for it.
+    assert [s["ready_made"] for s in (await owner.get(url)).json()] == [
+        "library",
+        "real",
+        "rediscover",
+    ]
+    # Someone given the first three before it was added: given it once, after the others.
+    async with get_sessionmaker()() as db:
+        await db.execute(text("DELETE FROM radio_stations WHERE ready_made = 'unheard'"))
+        await db.execute(
+            text("UPDATE user_servers SET ready_made_given = NULL WHERE user_id = :u"),
+            {"u": user_id},
+        )
+        await db.commit()
+    await owner.get(url)
+    async with get_sessionmaker()() as db:
+        given = await db.scalar(
+            text("SELECT count(*) FROM radio_stations WHERE ready_made = 'unheard'")
+        )
+        assert given == 1
+
+    # Two tracks last played eleven years ago (more than enough, here).
+    monkeypatch.setattr(routes, "LONG_UNHEARD_ENOUGH", 2)
+    routes._unheard.clear()
+    async with get_sessionmaker()() as db:
+        keys = list(
+            await db.scalars(
+                text(
+                    "SELECT s.rating_key FROM user_item_state s JOIN tracks t"
+                    " ON t.server_id = s.server_id AND t.rating_key = s.rating_key"
+                    " WHERE s.user_id = :u ORDER BY s.rating_key LIMIT 2"
+                ),
+                {"u": user_id},
+            )
+        )
+        await db.execute(
+            text(
+                "UPDATE user_item_state SET view_count = 3,"
+                " last_viewed_at = now() - interval '11 years'"
+                " WHERE user_id = :u AND rating_key = ANY(:keys)"
+            ),
+            {"u": user_id, "keys": keys},
+        )
+        await db.commit()
+    stations = (await owner.get(url)).json()
+    unheard = stations[-1]
+    assert (unheard["ready_made"], unheard["name"], unheard["source"]["kind"]) == (
+        "unheard",
+        "Not heard in 10 years",
+        "unheard",
+    )
+    got = await owner.post(
+        f"/api/servers/{sid}/radio/next",
+        json={"station": {"source": {"kind": "unheard"}, "dj": "none"}, "count": 2},
+        headers=CSRF,
+    )
+    assert got.status_code == 200, got.text
+    assert sorted(s["rating_key"] for s in got.json()["songs"]) == sorted(keys)
+
+    # Deleted, it stays gone.
+    await owner.delete(f"{url}/{unheard['id']}", headers=CSRF)
+    assert "unheard" not in [s["ready_made"] for s in (await owner.get(url)).json()]

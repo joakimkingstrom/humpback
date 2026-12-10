@@ -1,0 +1,460 @@
+"""A library of Humpback's own: the music folder's files, by their tags, in the tables a
+Plex sync fills, with keys that don't depend on where the files are."""
+
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi import FastAPI
+from sqlalchemy import select, text
+
+from humpback import own_library
+from humpback.db import get_sessionmaker
+from humpback.db.models import FileScan
+from tests.fakes import CSRF, FakePlex
+from tests.test_files import OK_COMPUTER, make_audio, tag_flac
+from tests.test_sync import owner_with_library
+
+URL = "/api/own-library"
+DUMMY = {"artist": "Portishead", "album": "Dummy", "date": "1994", "genre": "Trip Hop"}
+
+
+@pytest.fixture
+def folder(tmp_path: Path) -> Path:
+    root = tmp_path / "music"
+    make_audio(root / "Radiohead" / "OK Computer" / "02 Paranoid Android.flac")
+    tag_flac(
+        root / "Radiohead" / "OK Computer" / "02 Paranoid Android.flac",
+        title="Paranoid Android",
+        tracknumber="2/12",
+        musicbrainz_releasetrackid="11111111-1111-4111-8111-111111111111",
+        musicbrainz_albumid="22222222-2222-4222-8222-222222222222",
+        musicbrainz_albumartistid="a74b1b7f-71a5-4011-9441-d0b5e4122711",
+        **OK_COMPUTER,
+    )
+    make_audio(root / "Radiohead" / "OK Computer" / "06 Karma Police.flac")
+    tag_flac(
+        root / "Radiohead" / "OK Computer" / "06 Karma Police.flac",
+        title="Karma Police",
+        tracknumber="6",
+        musicbrainz_releasetrackid="33333333-3333-4333-8333-333333333333",
+        musicbrainz_albumid="22222222-2222-4222-8222-222222222222",
+        musicbrainz_albumartistid="a74b1b7f-71a5-4011-9441-d0b5e4122711",
+        **OK_COMPUTER,
+    )
+    # No MusicBrainz ids: known by its names. And a guest on one track.
+    make_audio(root / "Portishead" / "Dummy" / "11 Glory Box.flac")
+    tag_flac(root / "Portishead" / "Dummy" / "11 Glory Box.flac", title="Glory Box", **DUMMY)
+    make_audio(root / "Portishead" / "Dummy" / "01 Mysterons.flac")
+    tag_flac(
+        root / "Portishead" / "Dummy" / "01 Mysterons.flac",
+        title="Mysterons",
+        tracknumber="1",
+        **DUMMY | {"artist": "Portishead feat. A Guest", "albumartist": "Portishead"},
+    )
+    # The same track twice (an MP3 beside the FLAC), an untagged file, and one that isn't music.
+    shutil.copy(
+        root / "Portishead" / "Dummy" / "11 Glory Box.flac",
+        root / "Portishead" / "Dummy" / "11 Glory Box (copy).flac",
+    )
+    make_audio(root / "loose" / "A demo.flac")
+    (root / "broken.flac").write_bytes(b"not audio at all")
+    return root
+
+
+async def _scanned(owner: Any) -> dict[str, Any]:
+    """What the worker does with the queued scan."""
+    from humpback.worker import scan_music_files
+
+    async with get_sessionmaker()() as db:
+        queued = list(await db.scalars(select(FileScan.id).where(FileScan.status == "queued")))
+    for scan_id in queued:
+        await scan_music_files.func(scan_id=scan_id)
+    found: dict[str, Any] = (await owner.get(URL)).json()
+    return found
+
+
+async def _rows(sql: str) -> list[Any]:
+    async with get_sessionmaker()() as db:
+        return list((await db.execute(text(sql))).all())
+
+
+@pytest.mark.db
+async def test_the_folders_files_become_a_library(
+    app: FastAPI, plex: FakePlex, folder: Path
+) -> None:
+    owner, _ = await owner_with_library(app, plex)
+    assert (await owner.get(URL)).json()["folder"] is None
+    assert (await owner.post(f"{URL}/scan", headers=CSRF)).status_code == 404
+    bad = await owner.put(URL, json={"folder": "music"}, headers=CSRF)
+    assert bad.status_code == 422
+
+    put = await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
+    assert put.status_code == 200, put.text
+    assert (put.json()["folder"], put.json()["scan_status"]) == (str(folder), "queued")
+    found = await _scanned(owner)
+    assert (found["scan_status"], found["scan_error"]) == ("succeeded", None)
+    assert (found["artists"], found["albums"], found["tracks"]) == (3, 3, 5)
+
+    artists = dict(
+        await _rows(
+            "SELECT a.title, a.mbid FROM artists a JOIN plex_servers s ON s.id = a.server_id"
+            " WHERE s.kind = 'own'"
+        )
+    )
+    assert artists == {
+        "Radiohead": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+        "Portishead": None,
+        "Unknown artist": None,
+    }
+    albums = await _rows(
+        "SELECT al.title, ar.title, al.year, al.track_count, al.release_type FROM albums al"
+        " JOIN plex_servers s ON s.id = al.server_id"
+        " JOIN artists ar ON ar.server_id = al.server_id AND ar.rating_key = al.artist_rating_key"
+        " WHERE s.kind = 'own' ORDER BY 1"
+    )
+    assert [tuple(a) for a in albums] == [
+        ("Dummy", "Portishead", 1994, 2, "Album"),
+        ("OK Computer", "Radiohead", 1997, 2, "Album"),
+        ("Unknown album", "Unknown artist", None, 1, "Album"),
+    ]
+    tracks = await _rows(
+        "SELECT t.title, t.number, t.original_title, t.file_path, t.file_format, t.duration_ms"
+        " FROM tracks t JOIN plex_servers s ON s.id = t.server_id WHERE s.kind = 'own' ORDER BY 1"
+    )
+    assert [(t[0], t[1], t[2]) for t in tracks] == [
+        ("A demo", None, None),  # (no tags: named by its file)
+        ("Glory Box", None, None),
+        ("Karma Police", 6, None),
+        ("Mysterons", 1, "Portishead feat. A Guest"),
+        ("Paranoid Android", 2, None),
+    ]
+    assert tracks[2][3] == str(folder / "Radiohead" / "OK Computer" / "06 Karma Police.flac")
+    assert tracks[2][4] == "flac" and 900 <= tracks[2][5] <= 1100
+    # The copy isn't a track of its own, and each track's file knows which it is.
+    files = dict(await _rows("SELECT path, rating_key FROM media_files WHERE error IS NULL"))
+    # (Of two copies the first by its path is the library's, the same one every scan.)
+    assert files["Portishead/Dummy/11 Glory Box (copy).flac"] is not None
+    assert files["Portishead/Dummy/11 Glory Box.flac"] is None
+    # Genres come from the tags, on the album and its artist.
+    genres = await _rows(
+        "SELECT g.name, count(*) FROM item_tags i JOIN tags g ON g.id = i.tag_id"
+        " JOIN plex_servers s ON s.id = i.server_id WHERE s.kind = 'own' GROUP BY 1 ORDER BY 1"
+    )
+    assert [tuple(g) for g in genres] == [("Rock", 2), ("Trip Hop", 2)]
+    # Plex's library is as it was.
+    plex_tracks = await _rows(
+        "SELECT count(*) FROM tracks t JOIN plex_servers s ON s.id = t.server_id"
+        " WHERE s.kind = 'plex'"
+    )
+    assert plex_tracks[0][0] == 6
+
+
+@pytest.mark.db
+async def test_keys_survive_renaming_and_follow_what_is_there(
+    app: FastAPI, plex: FakePlex, folder: Path
+) -> None:
+    owner, _ = await owner_with_library(app, plex)
+    await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
+    await _scanned(owner)
+    sql = (
+        "SELECT t.title, t.rating_key FROM tracks t JOIN plex_servers s ON s.id = t.server_id"
+        " WHERE s.kind = 'own'"
+    )
+    before = dict(await _rows(sql))
+
+    # Files renamed and moved (with and without MusicBrainz ids): the same tracks.
+    (folder / "Radiohead").rename(folder / "Radiohead (band)")
+    dummy = folder / "Portishead" / "Dummy"
+    (dummy / "01 Mysterons.flac").rename(dummy / "1 - Mysterons.flac")
+    # One retitled, one deleted (its copy takes its place), one new.
+    tag_flac(
+        folder / "Radiohead (band)" / "OK Computer" / "06 Karma Police.flac",
+        title="Karma Police (Remastered)",
+    )
+    (dummy / "11 Glory Box.flac").unlink()
+    (folder / "loose" / "A demo.flac").unlink()
+    make_audio(dummy / "02 Sour Times.flac")
+    tag_flac(dummy / "02 Sour Times.flac", title="Sour Times", tracknumber="2", **DUMMY)
+
+    assert (await owner.post(f"{URL}/scan", headers=CSRF)).status_code == 200
+    found = await _scanned(owner)
+    assert (found["artists"], found["albums"], found["tracks"]) == (2, 2, 5)
+    after = dict(await _rows(sql))
+    assert after["Paranoid Android"] == before["Paranoid Android"]
+    assert after["Mysterons"] == before["Mysterons"]
+    # (By its MusicBrainz track id, a new title is the same track; the copy of Glory Box
+    # is the Glory Box that was.)
+    assert after["Karma Police (Remastered)"] == before["Karma Police"]
+    assert after["Glory Box"] == before["Glory Box"]
+    assert after["Sour Times"] not in before.values()
+    assert "A demo" not in after
+    paths = dict(
+        await _rows(
+            "SELECT t.title, t.file_path FROM tracks t JOIN plex_servers s ON s.id = t.server_id"
+            " WHERE s.kind = 'own'"
+        )
+    )
+    assert paths["Glory Box"].endswith("11 Glory Box (copy).flac")
+    assert "Radiohead (band)" in paths["Paranoid Android"]
+
+
+def test_reading_identities() -> None:
+    """Which files are the same artist, album and track, from tags alone."""
+
+    def file(n: int, path: str, **tags: Any) -> tuple[int, str, int, float, int, dict[str, Any]]:
+        return (n, path, 1, 100.0 + n, 1000, tags)
+
+    found = own_library.read(
+        [
+            file(1, "a.flac", artist="The Beatles", album="Help!", title="Help!", date="1965"),
+            file(2, "b.flac", artist="Beatles", album="Help!", title="Yesterday", date="1965"),
+            # (The same title another year is another album: two called "Weezer".)
+            file(3, "c.flac", artist="Beatles", album="Help!", title="Help!", date="1987"),
+            # A compilation: one album, by its album artist, each track's own artist kept.
+            file(
+                4, "d.flac", albumartist="Various Artists", artist="ABBA", album="Hits", title="SOS"
+            ),
+            file(
+                5,
+                "e.flac",
+                albumartist="Various Artists",
+                artist="Blur",
+                album="Hits",
+                title="Tender",
+            ),
+        ],
+        "/music",
+    )
+    assert sorted(a.title for a in found.artists.values()) == ["The Beatles", "Various Artists"]
+    assert sorted((a.title, a.year, a.tracks) for a in found.albums.values()) == [
+        ("Help!", 1965, 2),
+        ("Help!", 1987, 1),
+        ("Hits", None, 2),
+    ]
+    assert sorted(t.row["original_title"] or "" for t in found.tracks.values()) == [
+        "",
+        "",
+        "",
+        "ABBA",
+        "Blur",
+    ]
+    assert found.tracks and all(
+        t.row["file_path"].startswith("/music/") for t in found.tracks.values()
+    )
+
+
+@pytest.mark.db
+async def test_everyone_sees_it_with_the_covers_from_the_files(
+    app: FastAPI, plex: FakePlex, folder: Path
+) -> None:
+    """Each person has a connection to the library and sees all of it, like a Plex library
+    of their own; covers are the pictures in the files and beside them."""
+    from mutagen.flac import FLAC, Picture
+
+    from tests.fakes import sign_in
+    from tests.test_files import picture_bytes
+
+    # An embedded cover on one OK Computer track, a cover.jpg for Dummy, and an artist.jpg.
+    audio = FLAC(folder / "Radiohead" / "OK Computer" / "02 Paranoid Android.flac")
+    front = Picture()
+    front.type, front.mime, front.data = 3, "image/png", picture_bytes(1600, 1600)
+    audio.add_picture(front)
+    audio.save()
+    (folder / "Portishead" / "Dummy" / "cover.jpg").write_bytes(
+        picture_bytes(200, 200, "JPEG", "blue")
+    )
+    (folder / "Portishead" / "artist.jpg").write_bytes(picture_bytes(120, 120, "JPEG", "green"))
+
+    owner, plex_sid = await owner_with_library(app, plex)
+    friend, _ = await sign_in(app, plex, "friend-token")
+    assert [s["kind"] for s in (await owner.get("/api/servers")).json()] == ["plex"]
+    await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
+    await _scanned(owner)
+
+    # The owner (an admin) and the friend each have it, beside Plex's; it can't be left.
+    servers = (await owner.get("/api/servers")).json()
+    assert [(s["kind"], s["is_owner"]) for s in servers] == [("plex", True), ("own", True)]
+    theirs = (await friend.get("/api/servers")).json()
+    assert [(s["kind"], s["is_owner"], s["music_section_keys"]) for s in theirs] == [
+        ("own", False, ["1"])
+    ]
+    sid = theirs[0]["id"]
+    assert (await friend.delete(f"/api/servers/{sid}", headers=CSRF)).status_code == 409
+    sections = (await friend.get(f"/api/servers/{sid}/sections")).json()
+    assert [(s["key"], s["selected"]) for s in sections] == [("1", True)]
+    # (It's read from the folder, not synced from Plex.)
+    sync = await friend.post(f"/api/servers/{sid}/sync", json={"kind": "full"}, headers=CSRF)
+    assert sync.status_code == 409
+    counts = (await friend.get(f"/api/servers/{sid}/sync")).json()["counts"]
+    assert (counts["artists"], counts["albums"], counts["tracks"]) == (3, 3, 5)
+
+    artists = (await friend.get(f"/api/servers/{sid}/library/artists")).json()["items"]
+    assert [a["title"] for a in artists] == ["Portishead", "Radiohead", "Unknown artist"]
+    albums = {
+        a["title"]: a
+        for a in (await friend.get(f"/api/servers/{sid}/library/albums")).json()["items"]
+    }
+    assert set(albums) == {"Dummy", "OK Computer", "Unknown album"}
+    # Covers: the embedded one, the folder's, and none; the artist's picture from artist.jpg.
+    assert albums["Unknown album"]["thumb"] is None
+    by_name = {a["title"]: a["thumb"] for a in artists}
+    assert by_name["Radiohead"] is None and by_name["Portishead"].startswith("/own/")
+    image = f"/api/servers/{sid}/image"
+    for title, small, big in (("OK Computer", 300, 1000), ("Dummy", 200, 200)):
+        thumb = albums[title]["thumb"]
+        assert thumb.startswith("/own/")
+        for size, side in ((128, small), (1000, big)):
+            got = await friend.get(image, params={"path": thumb, "size": size})
+            assert got.status_code == 200 and got.headers["content-type"] == "image/jpeg"
+            from io import BytesIO
+
+            from PIL import Image
+
+            assert Image.open(BytesIO(got.content)).size == (side, side)
+    # Kept as large as they are, when the admin says so: made again by the scan that starts.
+    assert (await owner.get(URL)).json()["cover_px"] == 1000
+    bad = await owner.put(URL, json={"folder": str(folder), "cover_px": 1234}, headers=CSRF)
+    assert bad.status_code == 422
+    put = await owner.put(URL, json={"folder": str(folder), "cover_px": 0}, headers=CSRF)
+    assert put.json()["cover_px"] == 0
+    await _scanned(owner)
+    full = await friend.get(image, params={"path": albums["OK Computer"]["thumb"], "size": 1000})
+    assert Image.open(BytesIO(full.content)).size == (1600, 1600)
+    for size, side in ((128, 300), (600, 600)):  # (smaller where less is asked for)
+        less = await friend.get(
+            image, params={"path": albums["OK Computer"]["thumb"], "size": size}
+        )
+        assert Image.open(BytesIO(less.content)).size == (side, side)
+    missing = await friend.get(image, params={"path": "/own/" + "0" * 40})
+    assert missing.status_code == 404
+    assert (await friend.get(image, params={"path": "/own/../x"})).status_code == 400
+    # A track has its file's cover, else its album's.
+    tracks = dict(
+        await _rows(
+            "SELECT t.title, t.thumb FROM tracks t JOIN plex_servers s ON s.id = t.server_id"
+            " WHERE s.kind = 'own'"
+        )
+    )
+    assert tracks["Karma Police"] == tracks["Paranoid Android"] == albums["OK Computer"]["thumb"]
+    assert tracks["A demo"] is None
+
+    # Someone who comes after the scan is connected when they first look; what a later scan
+    # finds is shown to everyone.
+    make_audio(folder / "Portishead" / "Dummy" / "02 Sour Times.flac")
+    tag_flac(folder / "Portishead" / "Dummy" / "02 Sour Times.flac", title="Sour Times", **DUMMY)
+    await owner.post(f"{URL}/scan", headers=CSRF)
+    await _scanned(owner)
+    counts = (await friend.get(f"/api/servers/{sid}/sync")).json()["counts"]
+    assert counts["tracks"] == 6
+    # Plex's library is the owner's still, and nothing of Plex's is asked about this one.
+    assert (await owner.get(f"/api/servers/{plex_sid}/sync")).json()["counts"]["tracks"] == 6
+
+
+@pytest.mark.db
+async def test_plex_only_jobs_leave_it_alone(app: FastAPI, plex: FakePlex, folder: Path) -> None:
+    from humpback import sonic
+    from humpback.worker import capture_connections, schedule_due_syncs
+
+    owner, _ = await owner_with_library(app, plex)
+    await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
+    await _scanned(owner)
+    import datetime as dt
+
+    async with get_sessionmaker()() as db:
+        own = await own_library.find(db)
+        assert own is not None
+        assert own.id not in await sonic.due(db, dt.datetime.now(dt.UTC))
+        assert all(us.server_id != own.id for us in await capture_connections(db))
+    await schedule_due_syncs(dt.datetime.now(dt.UTC) + dt.timedelta(days=30))
+    runs = await _rows(
+        "SELECT count(*) FROM sync_runs r JOIN user_servers us ON us.id = r.user_server_id"
+        " WHERE us.connection_kind = 'own'"
+    )
+    assert runs[0][0] == 0
+
+
+@pytest.mark.db
+async def test_ratings_and_plays_come_over_from_plex(
+    app: FastAPI, plex: FakePlex, folder: Path
+) -> None:
+    owner, _ = await owner_with_library(app, plex)
+    await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
+    assert (await _scanned(owner))["scan_status"] == "succeeded"
+    servers = dict(await _rows("SELECT kind, id FROM plex_servers"))
+    theirs, ours = servers["plex"], servers["own"]
+
+    carried = (
+        "SELECT t.title, s.user_rating, s.view_count FROM user_item_state s"
+        " JOIN tracks t ON t.server_id = s.server_id AND t.rating_key = s.rating_key"
+        " WHERE s.server_id = :sid AND (s.user_rating IS NOT NULL OR s.view_count > 0)"
+    )
+
+    async def had(sid: int) -> dict[str, tuple[Any, ...]]:
+        async with get_sessionmaker()() as db:
+            rows = await db.execute(text(carried), {"sid": sid})
+            return {title: (rating, plays) for title, rating, plays in rows}
+
+    there = await had(theirs)
+    # (What the fake Plex has that the folder has too, by its names: nothing ties the paths.)
+    here = {r[0] for r in await _rows(f"SELECT title FROM tracks WHERE server_id = {ours}")}  # noqa: S608
+    shared = {title: on for title, on in there.items() if title in here}
+    assert shared and await had(ours) == {}
+
+    assert (await owner.post(f"{URL}/import/{ours}", headers=CSRF)).status_code == 404
+    done = await owner.post(f"{URL}/import/{theirs}", headers=CSRF)
+    assert done.status_code == 200, done.text
+    found = done.json()
+    assert found["matched"] == 3 and found["tracks"] == 6
+    assert await had(ours) == shared
+    assert found["ratings"] >= sum(1 for rating, _ in shared.values() if rating is not None)
+
+    # A rating made here since stays; running it again changes nothing else.
+    key = (
+        await _rows(
+            "SELECT rating_key FROM tracks t JOIN plex_servers s ON s.id = t.server_id"
+            " WHERE s.kind = 'own' AND t.title = 'Karma Police'"
+        )
+    )[0][0]
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            text(
+                "UPDATE user_item_state SET user_rating = 3"
+                " WHERE server_id = :s AND rating_key = :k"
+            ),
+            {"s": ours, "k": key},
+        )
+        await db.commit()
+    again = (await owner.post(f"{URL}/import/{theirs}", headers=CSRF)).json()
+    assert (again["ratings"], again["played"]) == (0, 0)
+    assert (await had(ours))["Karma Police"][0] == 3
+    assert await had(theirs) == there
+
+
+def test_tracks_pair_by_their_files_first() -> None:
+    from humpback import own_import
+    from humpback.db.models import PlexServer
+
+    plex = PlexServer(plex_path_prefix="/data/music", local_path_prefix="/music")
+    theirs = [
+        (1, "/data/music/A/One.flac", "a", "one", "Album", 10, 20),
+        (2, "/data/music/A/Two.flac", "a", "two", "Album", 10, 20),
+        (3, "/elsewhere/Three.flac", "a", "three", "Album", 10, 20),
+        (4, "/elsewhere/Live.flac", "a", "live", "Album", 10, 20),
+        (5, "/elsewhere/Live (2).flac", "a", "live", "Album", 10, 20),
+    ]
+    ours = [
+        (101, "/music/A/One.flac", "a", "renamed since", "Album", 110, 120),
+        (102, "/music/A/Two.flac", "a", "two", "Album", 110, 120),
+        (103, "/music/A/Three.flac", "a", "three", "Album", 110, 120),
+        (104, "/music/A/Live.flac", "a", "live", "Album", 110, 120),
+    ]
+    pairs = own_import.pair(plex, theirs, ours)
+    # By the file where the folders map; by the names where that's one track on each side
+    # (two "live" there could be either, so neither).
+    assert pairs == {1: 101, 2: 102, 3: 103}
+    assert own_import._parents(pairs, theirs, ours, 5) == {10: 110}
+    assert own_import._parents(pairs, theirs, ours, 6) == {20: 120}

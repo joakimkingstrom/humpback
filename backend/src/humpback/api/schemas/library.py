@@ -1,0 +1,1061 @@
+"""Browsing the library: artists (their neighbours and band members), albums, tracks, tags,
+search, versions and tracklists, collections, recently added."""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+
+class TagOut(BaseModel):
+    id: int
+    kind: str
+    name: str
+    count: int | None = None
+
+
+class ArtistSummary(BaseModel):
+    rating_key: int
+    title: str
+    thumb: str | None
+    popularity: int | None
+    user_rating: float | None
+    plays: int
+    album_count: int
+    country_code: str | None = Field(
+        default=None, description="Where they're from (ISO code), when sorted by country."
+    )
+
+
+class CoverStatArtist(BaseModel):
+    name: str
+    rating_key: int | None = Field(description="Their page, when they're in the library.")
+    thumb: str | None
+    songs: int = Field(
+        description="Covers: how many songs of theirs are covers / of theirs covered."
+    )
+    artists: int = Field(
+        description="For the most covered: how many different artists covered them (else 0)."
+    )
+
+
+class CoverStatSong(BaseModel):
+    title: str
+    artist: str | None = Field(description="Whose song it is.")
+    artist_rating_key: int | None
+    versions: int = Field(description="Covers of it in the library.")
+    artists: int = Field(description="By how many different artists.")
+
+
+class CoverStatsOut(BaseModel):
+    songs: int = Field(description="Different songs in the library.")
+    checked: int = Field(description="Of those, looked up (Cover songs).")
+    covers: int = Field(description="Of those, covers.")
+    most_covers: list[CoverStatArtist] = Field(description="Artists with the most covers.")
+    most_covered: list[CoverStatArtist] = Field(description="Artists covered most by others.")
+    most_versions: list[CoverStatSong] = Field(description="Songs with the most covers.")
+
+
+class SeenLiveArtist(BaseModel):
+    rating_key: int
+    title: str
+    thumb: str | None
+    tracks: int = Field(description="Songs by them in the library.")
+    seen: int = Field(description="Of those, songs played at gigs the person went to.")
+
+
+class SeenLiveOut(BaseModel):
+    tracks: int = Field(description="Songs in the library.")
+    seen: int = Field(description="Songs in the library played at gigs the person went to.")
+    setlists: int = Field(description="Gigs with a setlist (what this is worked out from).")
+    gigs: int = Field(description="Gigs the person went to.")
+    artists_total: int = Field(description="Artists in the library.")
+    artists_seen: int = Field(description="Of those, artists on the bill of a gig they went to.")
+    artists: list[SeenLiveArtist] = Field(
+        description="The highest share of their songs seen live (artists with at least "
+        "a few songs in the library)."
+    )
+
+
+class ArtistPage(BaseModel):
+    items: list[ArtistSummary]
+    total: int
+    offset: int
+    limit: int
+
+
+class AlbumLyricsOut(BaseModel):
+    songs: int = Field(description="Songs on the album.")
+    with_lyrics: int = Field(
+        description="Of those, songs whose files have lyrics (or are marked instrumental)."
+    )
+
+
+LyricsKind = Literal["word", "synced", "plain", "instrumental", "none"]
+
+
+class AlbumSummary(BaseModel):
+    rating_key: int
+    title: str
+    year: int | None
+    thumb: str | None
+    popularity: int | None
+    critic_rating: float | None
+    track_count: int | None
+    user_rating: float | None
+    plays: int
+    play_rank: float | None = Field(
+        default=None,
+        description="Where it stands among the albums played: 0 the least, 1 the most. None"
+        " when it has no plays.",
+    )
+    release_type: str = Field(
+        default="Album",
+        description="Album, EP, Single, Compilation, Live, Soundtrack… (from Plex's tags).",
+    )
+    video: str | None = Field(
+        default=None,
+        description="Its video cover (cover.mp4 in its folder), to play: an API path.",
+    )
+    lyrics: AlbumLyricsOut | None = Field(
+        default=None,
+        description="How many of its songs have lyrics in their files; None: the lyrics icons "
+        "preference is off, or none of its files have been read.",
+    )
+
+
+class TagAlbum(AlbumSummary):
+    artist_rating_key: int | None
+    artist_title: str | None
+
+
+class AppearsOnSong(BaseModel):
+    rating_key: int
+    title: str
+
+
+class AppearsOnAlbum(TagAlbum):
+    """An album by someone else that the artist is on."""
+
+    songs: list[AppearsOnSong] = Field(description="The artist's songs on it, in album order.")
+
+
+class AppearsOnOut(BaseModel):
+    albums: list[AppearsOnAlbum] = Field(description="Newest first.")
+
+
+class AlbumIndexEntry(BaseModel):
+    label: str = Field(description='A letter ("A"…"Z", "#"), or a decade ("1990s", "?").')
+    position: int = Field(description="Where the first album under it is in the list.")
+    count: int = Field(description="Albums under it.")
+    parts: list[AlbumIndexEntry] = Field(
+        default_factory=list,
+        description="A letter with many albums: at most ten narrower jumps under it that exist "
+        '("LA", "LE"…, or "LAB", "LAC"… where one holds most of it), in order.',
+    )
+
+
+class AlbumListPage(BaseModel):
+    items: list[TagAlbum] = Field(description="Albums with their artist.")
+    total: int
+    offset: int
+    limit: int
+    types: dict[str, int] = Field(
+        description="Albums of each release type (Album, EP, Compilation, Live…) among those "
+        "the other filters leave, for the type filter."
+    )
+
+
+class TagDetail(BaseModel):
+    """A genre's, style's or mood's page."""
+
+    id: int
+    kind: str
+    name: str
+    artist_count: int
+    album_count: int
+    artists: list[ArtistSummary] = Field(description="Tagged themselves or on an album.")
+    albums: list[TagAlbum]
+    related: list[TagOut] = Field(description="Tags often on the same artists and albums.")
+
+
+class CoverOf(BaseModel):
+    artist: str | None
+    title: str | None
+    url: str | None = Field(description="The original on the source.")
+    cover_url: str | None = Field(description="This recording on the source.")
+    source: str = Field(description="secondhandsongs | musicbrainz")
+    artist_rating_key: int | None = Field(
+        default=None, description="The original artist, when they're in the library."
+    )
+    original_rating_key: int | None = Field(
+        default=None,
+        description="The original song in the library (its oldest release), when it's there.",
+    )
+    original_album_rating_key: int | None = Field(default=None, description="Its album.")
+    original_versions: int = Field(
+        default=0, description="Releases of the original song in the library."
+    )
+
+
+class TrackOut(BaseModel):
+    rating_key: int
+    title: str
+    original_title: str | None
+    disc: int | None
+    number: int | None
+    duration_ms: int | None
+    popularity: int | None
+    user_rating: float | None
+    plays: int
+    album_rating_key: int | None
+    album_title: str | None
+    album_thumb: str | None
+    artist_rating_key: int | None = Field(
+        default=None, description="The album's artist (Plex's grandparent), for the song's menu."
+    )
+    listens: int = Field(default=0, description="Your listens of this song (all sources).")
+    seen_live: int = Field(default=0, description="Gigs you've been to where it was played.")
+    cover_of: CoverOf | None = Field(
+        default=None, description="Whose song it is, when it's a cover (SecondHandSongs)."
+    )
+    lyrics: LyricsKind | None = Field(
+        default=None,
+        description="The best lyrics its files have (word-synced, synced, plain, instrumental "
+        "or none); None: the lyrics icons preference is off, or its files haven't been read.",
+    )
+
+
+class TrackCover(BaseModel):
+    artist: str | None
+    title: str | None
+
+
+class TrackRow(BaseModel):
+    """A row on Play's Tracks page: everything its columns can show."""
+
+    rating_key: int
+    title: str
+    artist: str | None = Field(description="The track's own artist, else its album's.")
+    artist_rating_key: int | None = Field(description="The album's artist.")
+    album_title: str | None
+    album_rating_key: int | None
+    album_thumb: str | None
+    year: int | None = Field(description="Its album's year.")
+    disc: int | None
+    number: int | None
+    duration_ms: int | None
+    plays: int
+    recent_plays: int = Field(
+        default=0, description="Listens in the last 30 days (your history, Plex plays and imports)."
+    )
+    last_played: dt.datetime | None = Field(description="In Plex, or in your listens.")
+    user_rating: float | None = Field(description="0-10, as Plex has it.")
+    added_at: dt.datetime | None
+    popularity: int | None = Field(
+        description="Popularity: Last.fm listeners, as Plex has them (Plex's popularity)."
+    )
+    genres: list[str] = Field(description="Its album's genres, else its artist's (at most 3).")
+    format: str | None = Field(description="Its file's type (flac, mp3...), from its name.")
+    size: int | None = Field(description="Its file's size in bytes.")
+    lyrics: LyricsKind | None = Field(
+        description="The best lyrics its files have; None: its files haven't been read."
+    )
+    versions: int = Field(
+        default=1,
+        description="Listed once per song: how many versions it has (live, demo, remastered "
+        "...), this one among them; 1 when there's only it, or every version is listed.",
+    )
+    cover_of: TrackCover | None = Field(
+        default=None,
+        description="A cover: whose song it is, as SecondHandSongs or MusicBrainz say (looked "
+        "up when an admin turned cover songs on); None: not known as one.",
+    )
+
+
+class TrackListPage(BaseModel):
+    items: list[TrackRow]
+    total: int
+    every: int = Field(
+        default=0,
+        description="How many tracks those listed are, every version of each song counted (the "
+        "same as `total` when each version is listed).",
+    )
+    offset: int
+    limit: int
+    formats: list[str] = Field(
+        default_factory=list,
+        description="The file types in the library, for the filter (on the first page only).",
+    )
+
+
+class SongVersion(BaseModel):
+    rating_key: int
+    title: str
+    album_rating_key: int | None
+    album_title: str | None
+    album_thumb: str | None
+    year: int | None
+    release_type: str | None = Field(description="Album, Live, Compilation… (its album's).")
+    duration_ms: int | None
+    user_rating: float | None
+    plays: int
+    current: bool = Field(description="The song the dialog was opened from.")
+
+
+class SameTitleSong(BaseModel):
+    """A song in the library with the title a cover is of, by another artist (its oldest
+    release)."""
+
+    rating_key: int
+    title: str
+    artist: str | None
+    artist_rating_key: int | None
+    album_rating_key: int | None
+    album_title: str | None
+    album_thumb: str | None
+    year: int | None
+    original: bool = Field(description="Chosen as the cover's original.")
+
+
+class CoverOriginalsOut(BaseModel):
+    title: str = Field(description="The song the cover is of (or, not one yet, the track's).")
+    songs: list[SameTitleSong] = Field(description="Oldest first.")
+    can_choose: bool = Field(description="The user may choose the original (admins).")
+    status: Literal["cover", "original", "unknown"] = Field(
+        default="cover",
+        description="A cover, not one (the artist's own song), or not known (not looked up, or "
+        "the sources don't know it).",
+    )
+    by_hand: bool = Field(default=False, description="An admin said so (Cover songs leave it).")
+
+
+class CoverOriginalIn(BaseModel):
+    rating_key: int | None = Field(
+        description="The library song that's the original; None: none of them (no artist)."
+    )
+    cover: bool = Field(
+        default=True,
+        description="False: it isn't a cover (the artist's own song), whatever the sources say.",
+    )
+
+
+class SongVersionsOut(BaseModel):
+    title: str
+    artist: str | None
+    versions: list[SongVersion] = Field(description="Oldest release first.")
+
+
+class SearchHit(BaseModel):
+    rating_key: int
+    title: str
+    thumb: str | None
+    subtitle: str | None = Field(description="Albums and songs: the artist (songs: · album).")
+    album_rating_key: int | None = Field(default=None, description="Songs: their album.")
+
+
+class LibrarySearchOut(BaseModel):
+    artists: list[SearchHit]
+    albums: list[SearchHit]
+    songs: list[SearchHit]
+
+
+class SimilarArtistOut(BaseModel):
+    name: str
+    rating_key: int | None  # set when the artist is in your library
+
+
+class SonicOwnDialNameOut(BaseModel):
+    """One of the server's own dials that's in use: what a rule knows it by, and its ends."""
+
+    slug: str
+    low: str
+    high: str
+
+
+class SonicStatusOut(BaseModel):
+    """How much of the library Humpback's own sonic analysis (humpback-sonic) covers."""
+
+    # The worker has found a results file and read it for this server.
+    available: bool
+    imported_at: dt.datetime | None = None
+    tracks: int = 0  # the library's tracks
+    matched: int = 0  # ...of which analysed
+    in_file: int = 0  # tracks in the results file, whoever's they are
+    unreadable: int = 0  # files the analyser couldn't read
+    # Why nothing could be read: no-folder (the music folder isn't set up), unreadable,
+    # newer-format (the file is from a newer humpback-sonic).
+    problem: str | None = None
+    # The dials the tracks have their places on (taught well enough to be in use).
+    dials: list[Literal["heavy", "energy"]] = []
+    # ...and the server's own dials the tracks have their places on (for the playlist
+    # builder's dials: `own_dials` in a playlist's definition).
+    own_dials: list[SonicOwnDialNameOut] = []
+
+
+class TrackStyleOut(BaseModel):
+    style: str  # as Discogs names it: "Rock---Doom Metal"
+    score: float
+
+
+class TrackInstrumentOut(BaseModel):
+    """An instrument the analysis hears in a track."""
+
+    name: str
+    share: float  # of the track it's heard in, 0-1
+    along: str  # how clearly, a digit (0-9) for every ten seconds
+
+
+class TrackSoundOut(BaseModel):
+    """What the analysis worked out about one track."""
+
+    audio_id: str
+    # Measurements by name (analyser/FORMAT.md): numbers, or text for the key.
+    measures: dict[str, float | str]
+    styles: list[TrackStyleOut]
+    # Its place on the dials, -1 (the softest, the calmest) to 1; none until the dial is
+    # taught well enough.
+    heavy: float | None
+    energy: float | None
+    # Each dial along the track: a digit, 0 (the softest, the calmest) to 9, for every ten
+    # seconds of it. Only the dials that can be read that finely.
+    curves: dict[Literal["heavy", "energy"], str] = {}
+    # The instruments it's heard in a fifth of the track or more, the most first (the
+    # analysis's own guess, from words).
+    instruments: list[TrackInstrumentOut] = []
+
+
+class SoundsLikeOut(BaseModel):
+    rating_key: int
+    title: str
+    artist: str | None
+    album: str | None
+    thumb: str | None
+    score: float  # 1: the same sound, 0: nothing alike
+
+
+class SonicGenreOut(BaseModel):
+    genre: str
+    tracks: int
+    overlap: float
+
+
+class SonicPairOut(BaseModel):
+    """How much two of them agree: "plex", or one of our sets of numbers."""
+
+    one: str
+    other: str
+    overlap: float
+
+
+class SonicCompareOut(BaseModel):
+    """Our analysis against Plex's, for tracks whose nearest were taken from Plex."""
+
+    by: str
+    depth: int
+    tracks: int  # tracks compared (a sample, on a big library)
+    # Of Plex's nearest tracks, the share that's among ours too (0-1), on average.
+    overlap: float
+    # How much of each one's nearest is by the track's own artist.
+    plex_same_artist: float
+    ours_same_artist: float
+    genres: list[SonicGenreOut]
+    # Every two of Plex's and our sets of numbers: the share of their nearest in common.
+    pairs: list[SonicPairOut]
+
+
+class SonicRoundTrackOut(BaseModel):
+    rating_key: int
+    title: str
+    artist: str | None
+    album: str | None
+    duration_ms: int | None
+
+
+class SonicInstrumentOut(BaseModel):
+    name: str  # as the analyser names it: "Hammond organ"
+    tracks: int  # the library's tracks it's heard in (a fifth of the track or more)
+
+
+class SonicInstrumentTrackOut(BaseModel):
+    track: SonicRoundTrackOut
+    share: float  # of the track's ten-second stretches, 0-1
+    # Where: a digit for every ten seconds, 0 (not there) to 9 (as clear as it gets).
+    along: str
+
+
+class SonicFollowRoundOut(BaseModel):
+    """A "which follows better?" round: a track and two that could come next, one picked by
+    Plex's analysis and one by ours. Which is which is only told with the answer."""
+
+    id: int
+    by: str
+    track: SonicRoundTrackOut
+    first: SonicRoundTrackOut
+    second: SonicRoundTrackOut
+
+
+class SonicFollowPickIn(BaseModel):
+    # "both": equally good; "neither": neither follows well, or can't say.
+    pick: Literal["first", "second", "both", "neither"]
+    # The picks flagged as odd ones, whatever the answer.
+    odd: list[Literal["first", "second"]] = []
+
+
+class SonicFollowAnswerOut(BaseModel):
+    ours: Literal["first", "second"]
+
+
+class SonicFollowGenreOut(BaseModel):
+    genre: str
+    ours: int
+    plex: int
+    both: int
+    neither: int
+
+
+class SonicOddPickOut(BaseModel):
+    """A pick flagged as an odd one: whose it was, and after which track."""
+
+    whose: Literal["ours", "plex"]
+    track: SonicRoundTrackOut
+    pick: SonicRoundTrackOut
+
+
+class SonicFollowResultOut(BaseModel):
+    """Your "which follows better?" answers for one of our sets of numbers."""
+
+    by: str
+    ours: int
+    plex: int
+    both: int
+    neither: int
+    genres: list[SonicFollowGenreOut]
+    # Picks flagged as odd: how many of each side's, and the latest of them.
+    ours_odd: int
+    plex_odd: int
+    odd: list[SonicOddPickOut]
+
+
+class SonicHeavierRoundOut(BaseModel):
+    id: int
+    a: SonicRoundTrackOut
+    b: SonicRoundTrackOut
+
+
+class SonicHearRoundOut(BaseModel):
+    """Is it there? Ten seconds of a track, to say whether an instrument is heard in."""
+
+    id: int
+    track: SonicRoundTrackOut
+    start_ms: int
+    seconds: int
+
+
+class SonicHearAnswerIn(BaseModel):
+    heard: bool
+
+
+class SonicHearAnswerOut(BaseModel):
+    said: bool  # whether the analysis said the instrument plays in that stretch
+
+
+class SonicHearResultOut(BaseModel):
+    """Your answers for an instrument, against what the analysis said of each stretch."""
+
+    said_yes: int  # stretches it said the instrument plays in
+    right_yes: int  # ...where you heard it too
+    said_no: int  # stretches it said it doesn't
+    missed: int  # ...where you heard it
+
+
+class SonicHeavierPickIn(BaseModel):
+    pick: Literal["a", "b", "same"]
+
+
+class SonicDialSetOut(BaseModel):
+    # measures (loudness, bass, tempo, moods…), clap, effnet, or all of them together.
+    name: str
+    # How often a dial made from these agrees with answers it wasn't taught with (0-1).
+    agreement: float
+
+
+SonicDialName = Literal["heavy", "energy"]
+
+
+class OwnLibraryIn(BaseModel):
+    folder: str = Field(
+        min_length=2, max_length=1024, description="The music folder, as the worker sees it."
+    )
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    cover_px: Literal[0, 600, 1000, 1500, 2000, 3000] | None = Field(
+        default=None,
+        description="The size covers are kept at for showing large, in pixels on the longest "
+        "side; 0: as large as the pictures are. Another size than before: they're all made "
+        "again by the scan this starts. None: as it is.",
+    )
+
+
+class OwnImportOut(BaseModel):
+    """What came over from a Plex library to the library of Humpback's own."""
+
+    tracks: int = Field(description="Tracks in the Plex library.")
+    matched: int = Field(description="...that are a track here too.")
+    ratings: int = Field(
+        description="Ratings that came over (everyone's; tracks, albums, artists)."
+    )
+    played: int = Field(description="Items that got their play count.")
+
+
+class OwnLibraryOut(BaseModel):
+    """A library of Humpback's own (from the music folder's files, by their tags)."""
+
+    folder: str | None = Field(default=None, description="None: not set up.")
+    name: str | None = None
+    artists: int = 0
+    albums: int = 0
+    tracks: int = 0
+    cover_px: int = Field(default=1000, description="The size covers are kept at; 0: as they are.")
+    scan_status: str | None = Field(default=None, description="queued|running|succeeded|failed")
+    scan_error: str | None = None
+    scanned_at: dt.datetime | None = None
+
+
+class SonicAnalyserIn(BaseModel):
+    """What's asked of the analyser. None: not chosen here (it goes by how it was started)."""
+
+    level: Literal["quick", "good", "thorough"] | None = None
+    quick_first: bool | None = None
+    jobs: int | None = Field(default=None, ge=1, le=64)
+
+
+class SonicBenchmarkOut(BaseModel):
+    """How long the analyser takes here: it timed a few of the library's own tracks."""
+
+    at: dt.datetime
+    tracks: int = Field(description="How many tracks it timed.")
+    files: int = Field(description="The music files in the folder.")
+    jobs: int = Field(description="Tracks it does at once, as it was set up then.")
+    seconds: dict[str, float] = Field(
+        description="Seconds for one track on one core, at each level (quick, good, thorough)."
+    )
+
+
+class SonicAnalyserOut(SonicAnalyserIn):
+    """...and what the worker last found beside the analyser's results (every hour, and when
+    the choices change)."""
+
+    looked_at: dt.datetime | None = None
+    levels: dict[str, int] = Field(
+        default_factory=dict, description="Tracks analysed at each level (quick, good, thorough)."
+    )
+    first: int = Field(default=0, description="Files on the list of what to analyse first.")
+    benchmark: SonicBenchmarkOut | None = None
+    problem: str | None = Field(
+        default=None,
+        description="read-only: the worker can't write to the analyser's folder, so the "
+        "choices don't reach it.",
+    )
+
+
+class SonicOwnDialIn(BaseModel):
+    """A dial of your own: what its two ends are called, and (optionally) a few artists that
+    stand for each end, to start it off from."""
+
+    low: str = Field(min_length=1, max_length=40, description='The low end: "Dark".')
+    high: str = Field(min_length=1, max_length=40, description='The high end: "Bright".')
+    low_artists: list[int] = Field(default_factory=list, max_length=10)
+    high_artists: list[int] = Field(default_factory=list, max_length=10)
+
+
+class SonicDialArtistOut(BaseModel):
+    rating_key: int
+    title: str
+
+
+class SonicOwnDialOut(BaseModel):
+    slug: str = Field(description="What the rounds and the rules know it by.")
+    low: str
+    high: str
+    low_artists: list[SonicDialArtistOut]
+    high_artists: list[SonicDialArtistOut]
+    examples: int = Field(description="Tracks it started from, both ends together.")
+    answers: int = Field(description="Everyone's answers when its places were last worked out.")
+    placed: int = Field(description="Tracks with a place on it; 0 when it isn't in use.")
+    agreement: float | None = Field(
+        description="How often it agrees with answers it wasn't taught with (0-1); none while "
+        "it's a first guess."
+    )
+    guess: bool = Field(
+        description="From its examples or the words at its ends alone so far: not yet checked "
+        "by answers."
+    )
+
+
+class SonicHeavierResultOut(BaseModel):
+    """A dial (soft to heavy, calm to energetic, or one of the server's own), as your answers
+    have taught it so far."""
+
+    dial: str
+    # Taught from its examples alone so far (one of the server's own dials): the lists below
+    # are a first guess, with nothing yet to say how good it is.
+    guess: bool = False
+    # What a first guess is from: the artists given for its ends, or the words at its ends.
+    guess_from: Literal["artists", "words"] | None = None
+    # The library's tracks that have their place on the dial (worked out hourly from
+    # everyone's answers, once the dial is good enough); 0 when it isn't in use.
+    placed: int
+    answers: int
+    decided: int  # ...that named one track ("about the same" teaches too, but can't be scored)
+    needed: int  # answers naming a track before the dial says anything
+    sets: list[SonicDialSetOut]
+    best: str | None
+    # From a few thousand tracks drawn at random, the ones the dial puts at each end.
+    heaviest: list[SonicRoundTrackOut]
+    softest: list[SonicRoundTrackOut]
+
+
+class HeardSoFarOut(BaseModel):
+    """How much of the library's songs you've heard (each song once, whatever its versions)."""
+
+    heard: int
+    songs: int
+    share: int = Field(description="Whole per cent, rounded down (100: every song).")
+    artists_heard: int = Field(default=0, description="Artists with any track played.")
+    artists: int = 0
+    albums_heard: int = Field(default=0, description="Albums with any track played.")
+    albums: int = 0
+
+
+class ArtistLinksOut(BaseModel):
+    """An artist in the library, and how many of the library's other artists are similar to
+    it (by Plex's similar lists, either way: they list it, or it lists them)."""
+
+    rating_key: int
+    title: str
+    thumb: str | None
+    links: int
+    plays: int
+
+
+class ScrobbledArtistOut(BaseModel):
+    """An artist in the listening history (scrobbles included) who isn't in the library."""
+
+    key: str = Field(description="Their name as listens are matched (to hide or link them).")
+    name: str
+    listens: int
+    last_listened_at: dt.datetime
+
+
+class CollectionOut(BaseModel):
+    """One of Plex's collections in a music library."""
+
+    rating_key: int
+    title: str
+    thumb: str | None
+    kind: Literal["album", "artist", "track"] = Field(description="What it collects.")
+    count: int
+    summary: str | None = None
+
+
+class CollectionItemOut(BaseModel):
+    """An album, artist or track in a collection."""
+
+    rating_key: int
+    title: str
+    thumb: str | None
+    subtitle: str | None = Field(default=None, description="An album's or a track's artist.")
+    artist_rating_key: int | None = None
+    year: int | None = None
+
+
+class CollectionDetailOut(BaseModel):
+    collection: CollectionOut
+    items: list[CollectionItemOut]
+
+
+class ScrobbledChoiceOut(BaseModel):
+    """An artist in the history hidden from "Scrobbled, not in your library", or linked to one
+    of the library's artists."""
+
+    key: str
+    name: str
+    hidden: bool
+    server_id: int | None = None
+    rating_key: int | None = None
+    linked_to: str | None = Field(default=None, description="The library artist's name.")
+
+
+class ScrobbledChoiceIn(BaseModel):
+    key: str = Field(min_length=1, max_length=500)
+    name: str = Field(min_length=1, max_length=500)
+    choice: Literal["hide", "link", "clear"]
+    server_id: int | None = Field(default=None, description="Linking: the server (yours).")
+    rating_key: int | None = Field(default=None, description="Linking: the library artist.")
+
+
+class NewsArtistOut(BaseModel):
+    rating_key: int
+    name: str
+
+
+class NewsStoryOut(BaseModel):
+    """A news story: its headline, where it's from and when, and the library's artists it's
+    about (by their names in the headline)."""
+
+    id: int
+    title: str
+    link: str
+    summary: str | None
+    site: str
+    published_at: dt.datetime
+    picture: bool = Field(
+        description="It has a picture (served at /api/news/stories/{id}/picture)."
+    )
+    artists: list[NewsArtistOut]
+
+
+class NewsOut(BaseModel):
+    enabled: bool = Field(description="News is on (an admin switches it on).")
+    stories: list[NewsStoryOut]
+
+
+class NewsSourceOut(BaseModel):
+    """A feed your news comes from (the server's and your own, those switched on), and whether
+    you've left it out."""
+
+    id: int
+    name: str = Field(description="Its title, else its site.")
+    yours: bool = Field(description="One of your own feeds.")
+    left_out: bool = Field(description="Left out of your news (Preferences.news_left_out).")
+
+
+class NewsFeedOut(BaseModel):
+    id: int | None = Field(description="None: a suggested feed never switched on.")
+    url: str
+    title: str | None
+    suggested: str | None
+    enabled: bool
+    fetched_at: dt.datetime | None
+    error: str | None
+    stories: int
+
+
+class NewsAdminOut(BaseModel):
+    enabled: bool
+    feeds: list[NewsFeedOut]
+
+
+class NewsMineOut(BaseModel):
+    enabled: bool
+    feeds: list[NewsFeedOut]
+
+
+class NewsFeedIn(BaseModel):
+    url: str = Field(min_length=8, max_length=2000, pattern=r"^https?://")
+    everyone: bool = Field(default=False, description="Admins: the instance's, for everyone.")
+
+
+class NewsOnIn(BaseModel):
+    enabled: bool
+
+
+class YearListens(BaseModel):
+    year: int
+    listens: int
+
+
+class SongListens(BaseModel):
+    name: str
+    listens: int
+
+
+class ItemListensOut(BaseModel):
+    """The user's own listening history for an artist or album (from Humpback's
+    history, incl. imported Last.fm scrobbles; not Plex's play count)."""
+
+    listens: int
+    first_at: dt.datetime | None
+    last_at: dt.datetime | None
+    years: list[YearListens]
+    songs: list[SongListens]
+    artist_keys: list[str] = Field(description="Filters for /api/listens: these artists…")
+    album_key: str | None = Field(description="…and, for an album, this album.")
+
+
+class ArtistCover(BaseModel):
+    """A song by the artist that's a cover (its oldest release in the library)."""
+
+    rating_key: int
+    title: str
+    artist: str | None = Field(
+        default=None,
+        description="Who the song credits, when that isn't the artist whose page it is (Various"
+        ' Artists, "Radiohead & Friends").',
+    )
+    artist_rating_key: int | None = None
+    album_rating_key: int | None
+    album_title: str | None
+    year: int | None
+    cover_of: CoverOf
+
+
+class CoveredSong(BaseModel):
+    """The artist's song, covered by someone else in the library (the cover's oldest
+    release)."""
+
+    rating_key: int
+    title: str
+    artist: str | None = Field(description="Who covered it.")
+    artist_rating_key: int | None
+    album_rating_key: int | None
+    album_title: str | None
+    year: int | None
+    original_title: str | None = Field(description="The song as the artist recorded it.")
+    original_rating_key: int | None = Field(
+        default=None, description="The artist's own recording in the library (oldest release)."
+    )
+    original_album_rating_key: int | None = None
+    original_versions: int = Field(default=0, description="Releases of it in the library.")
+    cover_url: str | None = Field(description="The cover on its source.")
+    source: str
+
+
+class ArtistCoversOut(BaseModel):
+    covers: list[ArtistCover] = Field(description="Their covers, oldest first.")
+    covered: list[CoveredSong] = Field(
+        description="Their songs covered by others in the library, oldest cover first."
+    )
+
+
+class ArtistFanartOut(BaseModel):
+    background: bool
+    logo: bool
+
+
+class ArtistDetail(ArtistSummary):
+    summary: str | None
+    art: str | None
+    country: str | None = Field(
+        default=None,
+        description="Where they're from: an ISO 3166 code (Plex's, else MusicBrainz's).",
+    )
+    tags: list[TagOut]
+    fanart: ArtistFanartOut | None = Field(
+        default=None,
+        description="What fanart.tv has for it (Play's header), as far as is known already "
+        "(None: not asked yet; nothing at all without a fanart.tv key).",
+    )
+    similar: list[SimilarArtistOut]
+    albums: list[AlbumSummary]
+    top_tracks: list[TrackOut]
+    your_listens: ItemListensOut
+
+
+class SourceSong(BaseModel):
+    """A song on the album, as the album has it."""
+
+    rating_key: int
+    title: str
+    disc: int | None
+    number: int | None
+
+
+class SongSource(BaseModel):
+    """A release a live album's or a compilation's songs first came out on."""
+
+    rating_key: int
+    title: str
+    artist: str | None = Field(description="Its album artist.")
+    year: int | None
+    thumb: str | None
+    release_type: str
+    songs: int = Field(description="Songs on the album first released on it.")
+    tracks: list[SourceSong] = Field(description="Those songs, in the album's order.")
+
+
+class AlbumDetail(AlbumSummary):
+    summary: str | None
+    released: dt.date | None
+    studio: str | None
+    artist_rating_key: int | None
+    artist_title: str | None
+    tags: list[TagOut]
+    tracks: list[TrackOut]
+    your_listens: ItemListensOut
+    song_sources: list[SongSource] | None = Field(
+        default=None,
+        description="Live albums and compilations: the releases (albums, EPs, singles) their "
+        "songs first came out on, oldest first; by the album artist for live albums, by each "
+        "song's own artist for compilations. None for other albums.",
+    )
+    sources_unmatched: int = Field(
+        default=0,
+        description="Live albums and compilations: songs not found on any of those releases.",
+    )
+
+
+class RecentItem(BaseModel):
+    """An album or artist recently added to Plex."""
+
+    rating_key: int
+    title: str
+    subtitle: str | None = Field(description="Albums: the artist.")
+    thumb: str | None
+    added_at: dt.datetime | None
+
+
+class ArtistNeighbourOut(BaseModel):
+    rating_key: int
+    title: str
+
+
+class ArtistNeighboursOut(BaseModel):
+    """The artists before and after one, in the library's order by name."""
+
+    previous: ArtistNeighbourOut | None
+    next: ArtistNeighbourOut | None
+
+
+class BandMemberOut(BaseModel):
+    mbid: str
+    name: str
+    instruments: list[str] = Field(description="What they play, as MusicBrainz says.")
+    begin: str | None = Field(description="When they joined: a year, or a date.")
+    end: str | None = Field(description="When they left; None while they're in the band.")
+    current: bool
+    founder: bool
+    rating_key: int | None = Field(description="Their own artist page in the library, if any.")
+    bio: str | None = Field(description="The start of their English Wikipedia article.")
+    page_url: str | None = Field(description="That article.")
+    photo: str | None = Field(description="Their photo (from Wikimedia Commons): an API path.")
+    photo_page: str | None = Field(description="The photo's page on Wikimedia Commons (credit).")
+
+
+class BandMembersOut(BaseModel):
+    status: Literal["none", "looking", "done"] = Field(
+        description="none: not a band, or not on MusicBrainz; looking: the worker is on it."
+    )
+    members: list[BandMemberOut] = Field(description="Current members first.")
+
+
+class TracklistTrack(BaseModel):
+    rating_key: int
+    title: str
+    duration_ms: int | None
+    disc: int | None
+    number: int | None
+
+
+class AlbumTracklist(BaseModel):
+    rating_key: int
+    studio: str | None = Field(default=None, description="The record label, as Plex has it.")
+    tracks: list[TracklistTrack]
+
+
+class TracklistsOut(BaseModel):
+    """Albums' track lists, for the backs of the sleeves in the crate."""
+
+    albums: list[AlbumTracklist]
