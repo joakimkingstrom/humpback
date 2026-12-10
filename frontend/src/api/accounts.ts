@@ -172,3 +172,29 @@ export function passkeyProblem(error: unknown): string | null {
   if (error instanceof DOMException && error.name === 'InvalidStateError') return 'This device already has a passkey for this account.'
   return error instanceof Error ? error.message : 'That didn’t work.'
 }
+
+// --- passwords for other apps (Subsonic apps) -------------------------------------------
+
+const appPasswords = ['auth', 'app-passwords'] as const
+
+/** The person's passwords for other apps, and the name those apps sign in with. */
+export function useAppPasswords() {
+  return useQuery({ queryKey: appPasswords, queryFn: () => unwrap(api.GET('/api/app-passwords')) })
+}
+
+/** A new one, for the app named: the password itself is in the answer, and nowhere after. */
+export function useAddAppPassword() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (name: string) => unwrap(api.POST('/api/app-passwords', { body: { name } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: appPasswords }),
+  })
+}
+
+export function useRemoveAppPassword() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => unwrap(api.DELETE('/api/app-passwords/{password_id}', { params: { path: { password_id: id } } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: appPasswords }),
+  })
+}

@@ -5,6 +5,7 @@ import { useMe, useSetPreferences } from '../api/hooks'
 import { AchievementList } from '../components/Achievements'
 import { GigPlaylistsCard } from '../components/GigPlaylistsCard'
 import { PasswordCard } from '../components/PasswordCard'
+import { AppPasswordsCard } from '../components/AppPasswordsCard'
 import { PasskeysCard } from '../components/PasskeysCard'
 import { Avatar, Badge, Card, Notice, PageTitle, Spinner } from '../components/ui'
 import { formatCount, formatDate } from '../format'
@@ -109,6 +110,7 @@ export function ProfilePage() {
         </Card>
         <PasswordCard />
         <PasskeysCard />
+        <AppPasswordsCard />
         <GigPlaylistsCard />
       </div>
 

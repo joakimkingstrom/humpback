@@ -5719,6 +5719,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/app-passwords": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mine
+         * @description The person's passwords for other apps (not the passwords themselves), and the name
+         *     those apps sign in with.
+         */
+        get: operations["mine_api_app_passwords_get"];
+        put?: never;
+        /**
+         * Make
+         * @description A new password for an app. It's in the answer, and nowhere after.
+         */
+        post: operations["make_api_app_passwords_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app-passwords/{password_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove */
+        delete: operations["remove_api_app_passwords__password_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/passkeys": {
         parameters: {
             query?: never;
@@ -8569,6 +8611,48 @@ export interface components {
             studio?: string | null;
             /** Tracks */
             tracks: components["schemas"]["TracklistTrack"][];
+        };
+        /**
+         * AppAccessOut
+         * @description What to type into another app (a Subsonic one) to use Humpback from it.
+         */
+        AppAccessOut: {
+            /**
+             * Available
+             * @description There's a music folder: other apps have a library.
+             */
+            available: boolean;
+            /** Username */
+            username: string;
+            /** Passwords */
+            passwords: components["schemas"]["AppPasswordOut"][];
+        };
+        /** AppPasswordIn */
+        AppPasswordIn: {
+            /**
+             * Name
+             * @description Which app it's for.
+             */
+            name: string;
+        };
+        /** AppPasswordOut */
+        AppPasswordOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Used At */
+            last_used_at: string | null;
+            /**
+             * Password
+             * @description Only when it's just been made: shown once.
+             */
+            password?: string | null;
         };
         /** AppTimeIn */
         AppTimeIn: {
@@ -28942,6 +29026,88 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OwnImportOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mine_api_app_passwords_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppAccessOut"];
+                };
+            };
+        };
+    };
+    make_api_app_passwords_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppPasswordIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppPasswordOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_api_app_passwords__password_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                password_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

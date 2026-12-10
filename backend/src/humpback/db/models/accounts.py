@@ -162,6 +162,24 @@ class UserServer(TimestampMixin, Base):
     server: Mapped[PlexServer] = relationship(back_populates="users", lazy="joined")
 
 
+class AppPassword(Base):
+    """A password of a person's for another app (humpback.app_passwords): what a Subsonic
+    app signs in with, in place of the account's own password. Made by Humpback, and kept
+    so that it can be read back (encrypted, purpose "app_password"): Subsonic's sign-in sends
+    a hash of the password and a salt, which only the password itself can be checked against."""
+
+    __tablename__ = "app_passwords"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(80))  # which app it's for, in the person's words
+    secret_enc: Mapped[str] = mapped_column(Text)
+    # SHA-256 of it: to find it when it's sent whole (as an API key).
+    secret_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    last_used_at: Mapped[dt.datetime | None]
+
+
 class InstanceSetting(Base):
     """Key/value store for instance-wide settings and state (access mode, heartbeats...)."""
 

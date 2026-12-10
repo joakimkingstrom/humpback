@@ -19,6 +19,7 @@ Humpback isn't affiliated with or endorsed by Plex.
 ## What it does
 
 - **Play**: Humpback's own player. A home page of widgets, your library as tiles and a Tracks table, now playing with lyrics and karaoke, gapless fades, your own radio stations with DJs (Humpback's and Plex's), Plex's mixes, casting, and keyboard shortcuts.
+- **Other apps**: a music folder's library also plays from any Subsonic or OpenSubsonic app (Symfonium, Feishin, …), with a password made for each in your profile.
 - **Mix tapes and CDs**: record one for someone, with a note and a picture, and send it as a link they open in the browser.
 - **Rate**: swipe cards on a phone, fifteen at a time on a computer, or play Guess the intro. Ratings go to Plex.
 - **History**: every Plex play, plus Last.fm and ListenBrainz, with stats, a map, streaks, Rediscover and Rewind; scrobbling onwards.

@@ -11,6 +11,8 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': { target: 'http://127.0.0.1:8080', changeOrigin: false },
+      // (The Subsonic API, for other apps.)
+      '/rest': { target: 'http://127.0.0.1:8080', changeOrigin: false },
     },
   },
   build: {

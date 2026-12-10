@@ -119,6 +119,28 @@ class PasskeyOut(BaseModel):
     last_used_at: dt.datetime | None
 
 
+class AppPasswordIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80, description="Which app it's for.")
+
+
+class AppPasswordOut(BaseModel):
+    id: int
+    name: str
+    created_at: dt.datetime
+    last_used_at: dt.datetime | None
+    password: str | None = Field(
+        default=None, description="Only when it's just been made: shown once."
+    )
+
+
+class AppAccessOut(BaseModel):
+    """What to type into another app (a Subsonic one) to use Humpback from it."""
+
+    available: bool = Field(description="There's a music folder: other apps have a library.")
+    username: str
+    passwords: list[AppPasswordOut]
+
+
 class PinCheckOut(BaseModel):
     status: Literal["pending", "ok", "expired", "denied"]
     detail: str | None = None

@@ -172,6 +172,12 @@ class RateLimiter:
     def __init__(self) -> None:
         self._hits: dict[tuple[str, str], deque[float]] = defaultdict(deque)
 
+    def full(self, bucket: str, key: str, *, limit: int, window: float) -> bool:
+        """Whether the limit has been reached, without recording a hit (for limits on what
+        fails only: wrong passwords)."""
+        now = time.monotonic()
+        return sum(1 for at in self._hits.get((bucket, key), ()) if now - at <= window) >= limit
+
     def hit(self, bucket: str, key: str, *, limit: int, window: float) -> bool:
         """Records a hit; returns False if the limit is exceeded."""
         now = time.monotonic()

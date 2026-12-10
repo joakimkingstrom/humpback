@@ -106,6 +106,14 @@ async def _listen(
     return True
 
 
+async def heard(
+    db: AsyncSession, server_id: int, user_id: int, key: int, started: dt.datetime, ref: str
+) -> bool:
+    """A play told whole, by an app that keeps count itself (the Subsonic API's scrobble):
+    in the history and on the track, as one the player here reported is."""
+    return await _listen(db, server_id, user_id, key, started, ref)
+
+
 async def told(
     db: AsyncSession,
     server_id: int,
