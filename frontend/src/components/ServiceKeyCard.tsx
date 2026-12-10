@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { errorMessage } from '../api/client'
+import type { ServiceId } from '../api/services'
+import { ServiceSwitch } from './ServiceSwitch'
 import { Button, Card, Notice, Spinner } from './ui'
 
 /** A service's key as the server has it: where it comes from, and whether there is one. */
@@ -21,6 +23,7 @@ type KeySave = {
  */
 export function ServiceKeyCard({
   title,
+  id,
   service,
   env,
   field,
@@ -32,6 +35,8 @@ export function ServiceKeyCard({
   children,
 }: {
   title: string
+  /** The service, for its on/off switch. */
+  id: ServiceId
   /** The service's name, for "Saved. … accepted the key." */
   service: string
   /** The environment variable that can hold the key too. */
@@ -51,7 +56,7 @@ export function ServiceKeyCard({
   const [saved, setSaved] = useState(false)
   const ok = valid.test(value.trim())
   return (
-    <Card title={title}>
+    <Card title={title} action={<ServiceSwitch id={id} name={service} />}>
       <div className="space-y-3">
         <p className="text-sm text-muted">{children}</p>
         {query.isPending ? (

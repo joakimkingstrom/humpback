@@ -7,6 +7,7 @@ export function TicketmasterKeyCard() {
   return (
     <ServiceKeyCard
       title="Ticketmaster API key"
+      id="ticketmaster"
       service="Ticketmaster"
       env="TICKETMASTER_API_KEY"
       field="Consumer Key"

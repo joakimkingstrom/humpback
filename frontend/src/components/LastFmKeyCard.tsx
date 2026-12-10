@@ -1,3 +1,4 @@
+import { ServiceSwitch } from './ServiceSwitch'
 import { useId, useState } from 'react'
 import { errorMessage } from '../api/client'
 import { useLastFmKey, useSetLastFmKey } from '../api/listens'
@@ -27,7 +28,7 @@ export function LastFmKeyCard() {
   const clearing = save.isPending && save.variables?.api_key == null && save.variables?.shared_secret == null
 
   return (
-    <Card title="Last.fm API">
+    <Card title="Last.fm API" action={<ServiceSwitch id="lastfm" name="Last.fm" />}>
       <div className="space-y-4">
         <p className="text-sm text-muted">
           For everyone’s Last.fm imports and scrobbling to Last.fm on this server. Create an API account at{' '}

@@ -112,6 +112,19 @@ class CoverSourcesSettings(BaseModel):
     coverartarchive: bool = True
 
 
+class ServiceOut(BaseModel):
+    """An outside service an admin can switch off: whether something's set for it (a key,
+    an app, tokens), and whether it's on."""
+
+    id: str
+    configured: bool
+    enabled: bool
+
+
+class ServiceEnabledIn(BaseModel):
+    enabled: bool
+
+
 class FanartKeyOut(BaseModel):
     configured: bool
     source: Literal["settings", "environment"] | None

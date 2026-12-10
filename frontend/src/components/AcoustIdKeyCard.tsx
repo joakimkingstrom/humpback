@@ -6,6 +6,7 @@ export function AcoustIdKeyCard() {
   return (
     <ServiceKeyCard
       title="AcoustID application key"
+      id="acoustid"
       service="AcoustID"
       env="ACOUSTID_API_KEY"
       field="Application key"

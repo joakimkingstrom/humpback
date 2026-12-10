@@ -906,3 +906,41 @@ async def test_artists_by_name_or_newest_first(
     # Added a second apart in the fake library, by key: the highest is the newest.
     keys = [a["rating_key"] for a in newest]
     assert keys == sorted(keys, reverse=True) and newest[0]["added_at"] is not None
+
+
+async def test_a_service_switched_off_keeps_its_key_and_is_not_used(
+    app: FastAPI, plex: FakePlex, web: respx.MockRouter
+) -> None:
+    from humpback.config import get_settings
+    from humpback.db import get_sessionmaker
+    from humpback.db.instance import get_fanart_api_key
+
+    owner, _sid = await setup(app, plex)
+    settings = get_settings()
+
+    def fanart_now(found: list[dict[str, Any]]) -> dict[str, Any]:
+        return next(s for s in found if s["id"] == "fanart")
+
+    listed = (await owner.get("/api/admin/services")).json()
+    assert fanart_now(listed) == {"id": "fanart", "configured": True, "enabled": True}
+    assert {s["id"]: s["configured"] for s in listed}["spotify"] is False
+
+    off = await owner.put("/api/admin/services/fanart", json={"enabled": False}, headers=CSRF)
+    assert off.status_code == 200, off.text
+    assert fanart_now(off.json()) == {"id": "fanart", "configured": True, "enabled": False}
+    # Nothing that asks for the key finds one; the settings page still sees it's set.
+    async with get_sessionmaker()() as db:
+        assert await get_fanart_api_key(db, settings) == (None, None)
+        assert (await get_fanart_api_key(db, settings, even_off=True))[1] == "settings"
+    assert (await owner.get("/api/admin/fanart")).json() == {
+        "configured": True,
+        "source": "settings",
+    }
+
+    on = await owner.put("/api/admin/services/fanart", json={"enabled": True}, headers=CSRF)
+    assert fanart_now(on.json())["enabled"] is True
+    async with get_sessionmaker()() as db:
+        assert (await get_fanart_api_key(db, settings))[0] == FANART_KEY
+
+    missing = await owner.put("/api/admin/services/nope", json={"enabled": False}, headers=CSRF)
+    assert missing.status_code == 404

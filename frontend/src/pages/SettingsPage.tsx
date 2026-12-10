@@ -1,3 +1,4 @@
+import { ServiceSwitch } from '../components/ServiceSwitch'
 import { useDeferredValue, useState } from 'react'
 import { ColorPicker, Stepper } from '../components/controls'
 import { BRAND, PRESETS } from '../accent'
@@ -339,7 +340,7 @@ export function FanartKeyCard() {
   const [saved, setSaved] = useState(false)
   const valid = /^[0-9A-Fa-f]{32}$/.test(value.trim())
   return (
-    <Card title="fanart.tv">
+    <Card title="fanart.tv" action={<ServiceSwitch id="fanart" name="fanart.tv" />}>
       <div className="space-y-3">
         <p className="text-sm text-muted">
           Used by the Artwork page to find artist logos. Get a free key at{' '}

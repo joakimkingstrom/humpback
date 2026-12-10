@@ -1,3 +1,4 @@
+import { ServiceSwitch } from './ServiceSwitch'
 import { useState } from 'react'
 import { useSetTidal, useTidal } from '../api/albumCovers'
 import { errorMessage } from '../api/client'
@@ -15,7 +16,7 @@ export function TidalCard() {
   const [saved, setSaved] = useState(false)
   const valid = /^[A-Za-z0-9]{8,64}$/.test(id.trim()) && secret.trim().length >= 8
   return (
-    <Card title="Tidal">
+    <Card title="Tidal" action={<ServiceSwitch id="tidal" name="Tidal" />}>
       <div className="space-y-3 text-sm">
         <p className="text-muted">
           Album covers from Tidal’s catalogue (Library → Edit → Album covers) and importing public Tidal playlists from their links

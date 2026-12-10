@@ -1,3 +1,4 @@
+import { ServiceSwitch } from './ServiceSwitch'
 import { useState } from 'react'
 import { errorMessage } from '../api/client'
 import { useSetSpotifyApp, useSpotifyApp } from '../api/playlists'
@@ -14,7 +15,7 @@ export function SpotifyAppCard() {
   const valid = /^[A-Za-z0-9]{20,64}$/.test(id.trim()) && /^[A-Za-z0-9]{20,64}$/.test(secret.trim())
   const field = `w-full ${fieldFrame} px-3 py-2 font-mono text-sm`
   return (
-    <Card title="Spotify">
+    <Card title="Spotify" action={<ServiceSwitch id="spotify" name="Spotify" />}>
       <div className="space-y-3">
         <p className="text-sm text-muted">
           Lets people import public Spotify playlists by their link (Playlists → Import a playlist). Create an app at{' '}

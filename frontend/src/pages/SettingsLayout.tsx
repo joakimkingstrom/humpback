@@ -26,6 +26,7 @@ import { PasswordCard } from '../components/PasswordCard'
 import { AddScrobbleServiceCard, ScrobbleTargetsCard, type ScrobbleAgain } from '../components/ScrobbleServicesCard'
 import { Select } from '../components/Select'
 import { SetlistFmKeyCard } from '../components/SetlistFmKeyCard'
+import { Sources } from '../components/ServiceSwitch'
 import { SettingsSearch } from '../components/SettingsNav'
 import { SharingSettings } from '../components/SharingSettings'
 import { ShortcutSettings } from '../components/ShortcutSettings'
@@ -293,38 +294,38 @@ const VIEWS: Record<string, () => ReactNode> = {
     </Stack>
   ),
   'common/services/artwork': () => (
-    <Columns
-      left={
-        <>
-          <FanartKeyCard />
-          <TidalCard />
-        </>
-      }
-      right={<CoverSourcesCard />}
+    <Sources
+      what="to find artist logos and album covers"
+      fixed={<CoverSourcesCard />}
+      sources={[
+        { id: 'fanart', name: 'fanart.tv', about: 'Artist logos, pictures and album covers, by MusicBrainz ID.', card: <FanartKeyCard /> },
+        { id: 'tidal', name: 'Tidal', about: 'Album covers from Tidal’s catalogue.', card: <TidalCard /> },
+      ]}
     />
   ),
   'common/services/playlists': () => (
-    <Columns
-      left={
-        <>
-          <SpotifyAppCard />
-          <TidalCard />
-        </>
-      }
-      right={null}
+    <Sources
+      what="to import playlists from"
+      sources={[
+        { id: 'spotify', name: 'Spotify', about: 'Public playlists, from their links.', card: <SpotifyAppCard /> },
+        { id: 'tidal', name: 'Tidal', about: 'Public playlists, from their links.', card: <TidalCard /> },
+      ]}
     />
   ),
   'common/services/gigs': () => (
-    <Columns
-      left={
-        <>
-          <SetlistFmKeyCard />
-          <TicketmasterKeyCard />
-          <JamBaseKeyCard />
-          <DataThistleCard />
-        </>
-      }
-      right={null}
+    <Sources
+      what="to find upcoming gigs, and the ones people went to"
+      sources={[
+        { id: 'setlistfm', name: 'setlist.fm', about: 'The gigs people marked as attended, and setlists.', card: <SetlistFmKeyCard /> },
+        { id: 'ticketmaster', name: 'Ticketmaster', about: 'Upcoming gigs, worldwide.', card: <TicketmasterKeyCard /> },
+        { id: 'jambase', name: 'JamBase', about: 'Upcoming gigs, mostly North America and Europe.', card: <JamBaseKeyCard /> },
+        {
+          id: 'datathistle',
+          name: 'Data Thistle',
+          about: 'UK listings, with the small local gigs the others miss.',
+          card: <DataThistleCard />,
+        },
+      ]}
     />
   ),
   'common/services/other': () => <OtherServices />,

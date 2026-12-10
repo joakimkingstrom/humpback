@@ -1,22 +1,31 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ServiceKeyCard } from './ServiceKeyCard'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
 const card = (data: { source: string | null; configured: boolean }, mutate = vi.fn()) => (
-  <ServiceKeyCard
-    title="Example API key"
-    service="Example"
-    env="EXAMPLE_API_KEY"
-    field="API key"
-    valid={/^[a-z]{6}$/}
-    query={{ isPending: false, isError: false, error: null, data }}
-    save={{ mutate, isPending: false, isError: false, error: null, variables: undefined }}
-    status={<p>12 of 100 requests.</p>}
-  >
-    What it&rsquo;s for.
-  </ServiceKeyCard>
+  <QueryClientProvider client={client}>
+    <ServiceKeyCard
+      title="Example API key"
+      id="acoustid"
+      service="Example"
+      env="EXAMPLE_API_KEY"
+      field="API key"
+      valid={/^[a-z]{6}$/}
+      query={{ isPending: false, isError: false, error: null, data }}
+      save={{ mutate, isPending: false, isError: false, error: null, variables: undefined }}
+      status={<p>12 of 100 requests.</p>}
+    >
+      What it&rsquo;s for.
+    </ServiceKeyCard>
+  </QueryClientProvider>
 )
 
 it('says where the key comes from, and only saves one that looks like a key', () => {

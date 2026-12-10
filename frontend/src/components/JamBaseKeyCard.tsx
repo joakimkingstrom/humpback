@@ -11,6 +11,7 @@ export function JamBaseKeyCard() {
   return (
     <ServiceKeyCard
       title="JamBase API key"
+      id="jambase"
       service="JamBase"
       env="JAMBASE_API_KEY"
       field="API key"

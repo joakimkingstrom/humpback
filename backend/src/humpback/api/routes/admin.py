@@ -42,6 +42,8 @@ from humpback.api.schemas import (
     MusicBrainzContactIn,
     MusicBrainzContactOut,
     PopularityPreviewItem,
+    ServiceEnabledIn,
+    ServiceOut,
     SetlistFmKeyIn,
     SetlistFmKeyOut,
     SpotifyAppIn,
@@ -61,6 +63,7 @@ from humpback.auth import invites
 from humpback.auth.sessions import end_sessions_without_access
 from humpback.db.instance import (
     OPEN_COVER_SOURCES,
+    SERVICES,
     CoverSongsSettings,
     DataThistleTokens,
     LibrarySettings,
@@ -78,6 +81,7 @@ from humpback.db.instance import (
     get_lastfm_shared_secret,
     get_library_settings,
     get_musicbrainz_contact,
+    get_services_off,
     get_setlistfm_api_key,
     get_spotify_app,
     get_tailscale_url,
@@ -87,6 +91,7 @@ from humpback.db.instance import (
     get_unsplash_access_key,
     save_datathistle_quota,
     save_jambase_quota,
+    services_configured,
     set_access_settings,
     set_acoustid_api_key,
     set_cover_songs,
@@ -98,6 +103,7 @@ from humpback.db.instance import (
     set_lastfm_api_key,
     set_library_settings,
     set_musicbrainz_contact,
+    set_service_off,
     set_setlistfm_api_key,
     set_spotify_app,
     set_tailscale_url,
@@ -335,8 +341,8 @@ async def preview_popularity(
 
 @router.get("/lastfm", response_model=LastFmKeyOut)
 async def get_lastfm(db: DbDep, _: AdminDep, settings: SettingsDep) -> LastFmKeyOut:
-    key, source = await get_lastfm_api_key(db, settings)
-    secret = await get_lastfm_shared_secret(db, settings)
+    key, source = await get_lastfm_api_key(db, settings, even_off=True)
+    secret = await get_lastfm_shared_secret(db, settings, even_off=True)
     return LastFmKeyOut(configured=key is not None, source=source, scrobbling=bool(key and secret))
 
 
@@ -360,7 +366,7 @@ async def put_lastfm(
                 code = status.HTTP_502_BAD_GATEWAY if exc.transient else status.HTTP_400_BAD_REQUEST
                 raise HTTPException(code, str(exc)) from exc
             reads = False  # the secret's signed call below says whether the key is real
-    key, source = await get_lastfm_api_key(db, settings)
+    key, source = await get_lastfm_api_key(db, settings, even_off=True)
     if body.shared_secret:
         api_key = body.api_key or key
         if not api_key:
@@ -414,9 +420,31 @@ async def put_cover_sources(
     return await get_cover_sources(db, admin)
 
 
+@router.get("/services", response_model=list[ServiceOut])
+async def get_services(db: DbDep, _: AdminDep, settings: SettingsDep) -> list[ServiceOut]:
+    """The outside services that can be switched off: whether each has something set, and
+    whether it's on."""
+    off = await get_services_off(db)
+    configured = await services_configured(db, settings)
+    return [ServiceOut(id=s, configured=configured[s], enabled=s not in off) for s in SERVICES]
+
+
+@router.put("/services/{service}", response_model=list[ServiceOut])
+async def put_service(
+    service: str, body: ServiceEnabledIn, db: DbDep, admin: AdminDep, settings: SettingsDep
+) -> list[ServiceOut]:
+    """Switch a service off, or on again. Off, its key stays where it is and nothing uses
+    it: what needs the service behaves as if no key were set."""
+    if service not in SERVICES:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such service")
+    await set_service_off(db, service, not body.enabled)
+    await db.commit()
+    return await get_services(db, admin, settings)
+
+
 @router.get("/fanart", response_model=FanartKeyOut)
 async def get_fanart(db: DbDep, _: AdminDep, settings: SettingsDep) -> FanartKeyOut:
-    key, source = await get_fanart_api_key(db, settings)
+    key, source = await get_fanart_api_key(db, settings, even_off=True)
     return FanartKeyOut(configured=key is not None, source=source)
 
 
@@ -437,7 +465,7 @@ async def put_fanart(
 
 @router.get("/tidal", response_model=TidalOut)
 async def get_tidal(db: DbDep, _: AdminDep, settings: SettingsDep) -> TidalOut:
-    client = await get_tidal_client(db, settings)
+    client = await get_tidal_client(db, settings, even_off=True)
     return TidalOut(configured=client is not None, client_id=client[0] if client else None)
 
 
@@ -482,7 +510,7 @@ async def put_musicbrainz(
 
 @router.get("/acoustid", response_model=AcoustIdKeyOut)
 async def get_acoustid(db: DbDep, _: AdminDep, settings: SettingsDep) -> AcoustIdKeyOut:
-    key, source = await get_acoustid_api_key(db, settings)
+    key, source = await get_acoustid_api_key(db, settings, even_off=True)
     return AcoustIdKeyOut(configured=key is not None, source=source)
 
 
@@ -504,7 +532,7 @@ async def put_acoustid(
 @router.get("/unsplash", response_model=AcoustIdKeyOut)
 async def get_unsplash(db: DbDep, _: AdminDep, settings: SettingsDep) -> AcoustIdKeyOut:
     """Whether there's an Unsplash access key (photos for playlist images), and from where."""
-    key, source = await get_unsplash_access_key(db, settings)
+    key, source = await get_unsplash_access_key(db, settings, even_off=True)
     return AcoustIdKeyOut(configured=key is not None, source=source)
 
 
@@ -529,7 +557,7 @@ async def get_jambase(
 ) -> JamBaseKeyOut:
     """The JamBase key and this month's requests; `check` asks JamBase for its own count
     (a free request)."""
-    key, source = await get_jambase_api_key(db, settings)
+    key, source = await get_jambase_api_key(db, settings, even_off=True)
     if check and key:
         try:
             await save_jambase_quota(db, await jambase.quota(http, settings.jambase_api_url, key))
@@ -567,7 +595,7 @@ async def put_jambase(
 @router.get("/ticketmaster", response_model=TicketmasterKeyOut)
 async def get_ticketmaster(db: DbDep, _: AdminDep, settings: SettingsDep) -> TicketmasterKeyOut:
     """The Ticketmaster key and today's requests."""
-    key, source = await get_ticketmaster_api_key(db, settings)
+    key, source = await get_ticketmaster_api_key(db, settings, even_off=True)
     usage = await get_ticketmaster_usage(db)
     return TicketmasterKeyOut(
         configured=key is not None,
@@ -594,7 +622,7 @@ async def put_ticketmaster(
 
 
 async def _datathistle_out(db: DbDep, settings: SettingsDep) -> DataThistleOut:
-    tokens = await get_datathistle_tokens(db, settings)
+    tokens = await get_datathistle_tokens(db, settings, even_off=True)
     usage = await get_datathistle_usage(db)
     return DataThistleOut(
         configured=tokens is not None,
@@ -718,7 +746,7 @@ async def put_cover_songs_settings(
 
 @router.get("/setlistfm", response_model=SetlistFmKeyOut)
 async def get_setlistfm(db: DbDep, _: AdminDep, settings: SettingsDep) -> SetlistFmKeyOut:
-    key, source = await get_setlistfm_api_key(db, settings)
+    key, source = await get_setlistfm_api_key(db, settings, even_off=True)
     return SetlistFmKeyOut(configured=key is not None, source=source)
 
 
@@ -752,7 +780,7 @@ async def put_setlistfm(
 
 @router.get("/spotify", response_model=SpotifyAppOut)
 async def get_spotify(db: DbDep, _: AdminDep, settings: SettingsDep) -> SpotifyAppOut:
-    app = await get_spotify_app(db, settings)
+    app = await get_spotify_app(db, settings, even_off=True)
     return SpotifyAppOut(
         configured=app is not None,
         source=app[2] if app else None,

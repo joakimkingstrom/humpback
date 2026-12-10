@@ -6,6 +6,7 @@ export function SetlistFmKeyCard() {
   return (
     <ServiceKeyCard
       title="setlist.fm API key"
+      id="setlistfm"
       service="setlist.fm"
       env="SETLISTFM_API_KEY"
       field="API key"

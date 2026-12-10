@@ -1,3 +1,4 @@
+import { ServiceSwitch } from './ServiceSwitch'
 import { useState } from 'react'
 import { errorMessage } from '../api/client'
 import { useDataThistle, useSetDataThistle } from '../api/live'
@@ -16,7 +17,7 @@ export function DataThistleCard() {
   const valid = JWT.test(access.trim()) && JWT.test(refresh.trim()) && access.trim() !== refresh.trim()
   const data = status.data
   return (
-    <Card title="Data Thistle">
+    <Card title="Data Thistle" action={<ServiceSwitch id="datathistle" name="Data Thistle" />}>
       <div className="space-y-3">
         <p className="text-sm text-muted">
           UK listings for Gigs → Upcoming, including small local gigs. Register for free at{' '}

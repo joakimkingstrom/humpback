@@ -123,7 +123,7 @@ def _cipher(settings: Settings) -> TokenCipher:
     return token_cipher(settings)
 
 
-async def get_lastfm_api_key(
+async def _stored_lastfm_api_key(
     db: AsyncSession, settings: Settings
 ) -> tuple[str | None, Literal["settings", "environment"] | None]:
     """The Last.fm API key and where it came from: Settings page first, then LASTFM_API_KEY."""
@@ -138,7 +138,7 @@ async def get_lastfm_api_key(
     return None, None
 
 
-async def get_lastfm_shared_secret(db: AsyncSession, settings: Settings) -> str | None:
+async def _stored_lastfm_shared_secret(db: AsyncSession, settings: Settings) -> str | None:
     """The shared secret that goes with the API key (scrobbling needs both): Settings page
     first, then LASTFM_SHARED_SECRET."""
     stored = await _get(db, LASTFM_KEY) or {}
@@ -190,7 +190,7 @@ async def set_cover_sources_off(db: AsyncSession, off: set[str]) -> None:
 FANART_PURPOSE = "instance.fanart_api_key"
 
 
-async def get_fanart_api_key(
+async def _stored_fanart_api_key(
     db: AsyncSession, settings: Settings
 ) -> tuple[str | None, Literal["settings", "environment"] | None]:
     """The fanart.tv API key and where it came from: Settings page first, then FANART_API_KEY."""
@@ -242,7 +242,7 @@ ACOUSTID_KEY = "acoustid"
 ACOUSTID_PURPOSE = "instance.acoustid_api_key"
 
 
-async def get_acoustid_api_key(
+async def _stored_acoustid_api_key(
     db: AsyncSession, settings: Settings
 ) -> tuple[str | None, Literal["settings", "environment"] | None]:
     """The AcoustID key and where it came from: Settings page first, then ACOUSTID_API_KEY."""
@@ -272,7 +272,7 @@ UNSPLASH_KEY = "unsplash"
 UNSPLASH_PURPOSE = "instance.unsplash_access_key"
 
 
-async def get_unsplash_access_key(
+async def _stored_unsplash_access_key(
     db: AsyncSession, settings: Settings
 ) -> tuple[str | None, Literal["settings", "environment"] | None]:
     """The Unsplash access key and where it came from: Settings first, then the environment."""
@@ -306,7 +306,7 @@ TIDAL_KEY = "tidal"
 TIDAL_PURPOSE = "instance.tidal_client"
 
 
-async def get_tidal_client(db: AsyncSession, settings: Settings) -> tuple[str, str] | None:
+async def _stored_tidal_client(db: AsyncSession, settings: Settings) -> tuple[str, str] | None:
     """Tidal's client ID and secret (a free app on Tidal's developer platform), from the
     Settings page."""
     stored = await _get(db, TIDAL_KEY) or {}
@@ -340,7 +340,7 @@ JAMBASE_PURPOSE = "instance.jambase_api_key"
 JAMBASE_USAGE_KEY = "jambase_usage"
 
 
-async def get_jambase_api_key(
+async def _stored_jambase_api_key(
     db: AsyncSession, settings: Settings
 ) -> tuple[str | None, Literal["settings", "environment"] | None]:
     """The JamBase API key and where it came from: Settings page first, then JAMBASE_API_KEY."""
@@ -458,7 +458,7 @@ TICKETMASTER_PURPOSE = "instance.ticketmaster_api_key"
 TICKETMASTER_USAGE_KEY = "ticketmaster_usage"
 
 
-async def get_ticketmaster_api_key(
+async def _stored_ticketmaster_api_key(
     db: AsyncSession, settings: Settings
 ) -> tuple[str | None, Literal["settings", "environment"] | None]:
     """The Ticketmaster key: Settings page first, then TICKETMASTER_API_KEY."""
@@ -536,7 +536,9 @@ class DataThistleTokens(BaseModel):
     error: str | None = None  # why renewing failed, the last time
 
 
-async def get_datathistle_tokens(db: AsyncSession, settings: Settings) -> DataThistleTokens | None:
+async def _stored_datathistle_tokens(
+    db: AsyncSession, settings: Settings
+) -> DataThistleTokens | None:
     stored = await _get(db, DATATHISTLE_KEY) or {}
     if not stored.get("access_enc") or not stored.get("refresh_enc"):
         return None
@@ -645,7 +647,7 @@ SETLISTFM_KEY = "setlistfm"
 SETLISTFM_PURPOSE = "instance.setlistfm_api_key"
 
 
-async def get_setlistfm_api_key(
+async def _stored_setlistfm_api_key(
     db: AsyncSession, settings: Settings
 ) -> tuple[str | None, Literal["settings", "environment"] | None]:
     """The setlist.fm key: Settings page first, then SETLISTFM_API_KEY."""
@@ -676,7 +678,7 @@ SPOTIFY_KEY = "spotify"
 SPOTIFY_PURPOSE = "instance.spotify_secret"
 
 
-async def get_spotify_app(
+async def _stored_spotify_app(
     db: AsyncSession, settings: Settings
 ) -> tuple[str, str, Literal["settings", "environment"]] | None:
     """The Spotify app's client ID and secret: Settings page first, then the environment."""
@@ -792,3 +794,158 @@ async def get_tailscale_url(db: AsyncSession) -> str | None:
 
 async def set_tailscale_url(db: AsyncSession, url: str | None) -> None:
     await _put(db, TAILSCALE_KEY, {"url": url} if url else {})
+
+
+# --- services switched off (their keys kept) -----------------------------------------------
+
+# The outside services an admin can switch off without removing what's set for them
+# (Settings → Services): everything that asks for them finds nothing set while they're off.
+SERVICES = (
+    "fanart",
+    "tidal",
+    "spotify",
+    "setlistfm",
+    "ticketmaster",
+    "jambase",
+    "datathistle",
+    "unsplash",
+    "acoustid",
+    "lastfm",
+)
+SERVICES_OFF_KEY = "services_off"
+
+
+async def get_services_off(db: AsyncSession) -> set[str]:
+    stored = await _get(db, SERVICES_OFF_KEY) or {}
+    return {s for s in stored.get("off") or [] if s in SERVICES}
+
+
+async def set_service_off(db: AsyncSession, service: str, off: bool) -> None:
+    now = await get_services_off(db)
+    await _put(db, SERVICES_OFF_KEY, {"off": sorted(now | {service} if off else now - {service})})
+
+
+async def services_configured(db: AsyncSession, settings: Settings) -> dict[str, bool]:
+    """Which services have something set (a key, an app, tokens), switched off or not."""
+    return {
+        "fanart": (await _stored_fanart_api_key(db, settings))[0] is not None,
+        "tidal": await _stored_tidal_client(db, settings) is not None,
+        "spotify": await _stored_spotify_app(db, settings) is not None,
+        "setlistfm": (await _stored_setlistfm_api_key(db, settings))[0] is not None,
+        "ticketmaster": (await _stored_ticketmaster_api_key(db, settings))[0] is not None,
+        "jambase": (await _stored_jambase_api_key(db, settings))[0] is not None,
+        "datathistle": await _stored_datathistle_tokens(db, settings) is not None,
+        "unsplash": (await _stored_unsplash_access_key(db, settings))[0] is not None,
+        "acoustid": (await _stored_acoustid_api_key(db, settings))[0] is not None,
+        "lastfm": (await _stored_lastfm_api_key(db, settings))[0] is not None,
+    }
+
+
+async def get_lastfm_api_key(
+    db: AsyncSession, settings: Settings, *, even_off: bool = False
+) -> tuple[str | None, Literal["settings", "environment"] | None]:
+    """As stored or from the environment, unless an admin has switched the service off
+    (`even_off`: all the same, for the page that shows what's set)."""
+    if not even_off and "lastfm" in await get_services_off(db):
+        return None, None
+    return await _stored_lastfm_api_key(db, settings)
+
+
+async def get_lastfm_shared_secret(
+    db: AsyncSession, settings: Settings, *, even_off: bool = False
+) -> str | None:
+    """As stored or from the environment, unless an admin has switched the service off
+    (`even_off`: all the same, for the page that shows what's set)."""
+    if not even_off and "lastfm" in await get_services_off(db):
+        return None
+    return await _stored_lastfm_shared_secret(db, settings)
+
+
+async def get_fanart_api_key(
+    db: AsyncSession, settings: Settings, *, even_off: bool = False
+) -> tuple[str | None, Literal["settings", "environment"] | None]:
+    """As stored or from the environment, unless an admin has switched the service off
+    (`even_off`: all the same, for the page that shows what's set)."""
+    if not even_off and "fanart" in await get_services_off(db):
+        return None, None
+    return await _stored_fanart_api_key(db, settings)
+
+
+async def get_acoustid_api_key(
+    db: AsyncSession, settings: Settings, *, even_off: bool = False
+) -> tuple[str | None, Literal["settings", "environment"] | None]:
+    """As stored or from the environment, unless an admin has switched the service off
+    (`even_off`: all the same, for the page that shows what's set)."""
+    if not even_off and "acoustid" in await get_services_off(db):
+        return None, None
+    return await _stored_acoustid_api_key(db, settings)
+
+
+async def get_unsplash_access_key(
+    db: AsyncSession, settings: Settings, *, even_off: bool = False
+) -> tuple[str | None, Literal["settings", "environment"] | None]:
+    """As stored or from the environment, unless an admin has switched the service off
+    (`even_off`: all the same, for the page that shows what's set)."""
+    if not even_off and "unsplash" in await get_services_off(db):
+        return None, None
+    return await _stored_unsplash_access_key(db, settings)
+
+
+async def get_tidal_client(
+    db: AsyncSession, settings: Settings, *, even_off: bool = False
+) -> tuple[str, str] | None:
+    """As stored or from the environment, unless an admin has switched the service off
+    (`even_off`: all the same, for the page that shows what's set)."""
+    if not even_off and "tidal" in await get_services_off(db):
+        return None
+    return await _stored_tidal_client(db, settings)
+
+
+async def get_jambase_api_key(
+    db: AsyncSession, settings: Settings, *, even_off: bool = False
+) -> tuple[str | None, Literal["settings", "environment"] | None]:
+    """As stored or from the environment, unless an admin has switched the service off
+    (`even_off`: all the same, for the page that shows what's set)."""
+    if not even_off and "jambase" in await get_services_off(db):
+        return None, None
+    return await _stored_jambase_api_key(db, settings)
+
+
+async def get_ticketmaster_api_key(
+    db: AsyncSession, settings: Settings, *, even_off: bool = False
+) -> tuple[str | None, Literal["settings", "environment"] | None]:
+    """As stored or from the environment, unless an admin has switched the service off
+    (`even_off`: all the same, for the page that shows what's set)."""
+    if not even_off and "ticketmaster" in await get_services_off(db):
+        return None, None
+    return await _stored_ticketmaster_api_key(db, settings)
+
+
+async def get_datathistle_tokens(
+    db: AsyncSession, settings: Settings, *, even_off: bool = False
+) -> DataThistleTokens | None:
+    """As stored or from the environment, unless an admin has switched the service off
+    (`even_off`: all the same, for the page that shows what's set)."""
+    if not even_off and "datathistle" in await get_services_off(db):
+        return None
+    return await _stored_datathistle_tokens(db, settings)
+
+
+async def get_setlistfm_api_key(
+    db: AsyncSession, settings: Settings, *, even_off: bool = False
+) -> tuple[str | None, Literal["settings", "environment"] | None]:
+    """As stored or from the environment, unless an admin has switched the service off
+    (`even_off`: all the same, for the page that shows what's set)."""
+    if not even_off and "setlistfm" in await get_services_off(db):
+        return None, None
+    return await _stored_setlistfm_api_key(db, settings)
+
+
+async def get_spotify_app(
+    db: AsyncSession, settings: Settings, *, even_off: bool = False
+) -> tuple[str, str, Literal["settings", "environment"]] | None:
+    """As stored or from the environment, unless an admin has switched the service off
+    (`even_off`: all the same, for the page that shows what's set)."""
+    if not even_off and "spotify" in await get_services_off(db):
+        return None
+    return await _stored_spotify_app(db, settings)

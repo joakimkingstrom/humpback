@@ -6712,6 +6712,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Services
+         * @description The outside services that can be switched off: whether each has something set, and
+         *     whether it's on.
+         */
+        get: operations["get_services_api_admin_services_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/services/{service}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Service
+         * @description Switch a service off, or on again. Off, its key stays where it is and nothing uses
+         *     it: what needs the service behaves as if no key were set.
+         */
+        put: operations["put_service_api_admin_services__service__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/fanart": {
         parameters: {
             query?: never;
@@ -17444,6 +17486,24 @@ export interface components {
             music_section_keys: string[];
             /** Last Connected At */
             last_connected_at: string | null;
+        };
+        /** ServiceEnabledIn */
+        ServiceEnabledIn: {
+            /** Enabled */
+            enabled: boolean;
+        };
+        /**
+         * ServiceOut
+         * @description An outside service an admin can switch off: whether something's set for it (a key,
+         *     an app, tokens), and whether it's on.
+         */
+        ServiceOut: {
+            /** Id */
+            id: string;
+            /** Configured */
+            configured: boolean;
+            /** Enabled */
+            enabled: boolean;
         };
         /** SessionSong */
         SessionSong: {
@@ -32061,6 +32121,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CoverSourcesSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_services_api_admin_services_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOut"][];
+                };
+            };
+        };
+    };
+    put_service_api_admin_services__service__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceEnabledIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOut"][];
                 };
             };
             /** @description Validation Error */
