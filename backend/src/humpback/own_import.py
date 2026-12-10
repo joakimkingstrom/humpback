@@ -383,9 +383,27 @@ async def similar_from_plex(
     db: AsyncSession, own: PlexServer, plex: PlexServer, matched: dict[int, int]
 ) -> int:
     """Each artist's similar artists as Plex has them (the last sync's), for the artists that
-    are here too: by name, as Plex lists them, so one that's in this library links to it.
-    What an artist had here is replaced. Returns how many artists got theirs."""
-    mine = set(await db.scalars(select(Artist.rating_key).where(Artist.server_id == own.id)))
+    are here too: every name Plex lists, whether that artist is in this library or not (one
+    that is links to it). An artist here is the one its tracks were paired with, else the
+    one of the same name. What an artist had here is replaced. Returns how many artists got
+    theirs."""
+    named = {
+        title.casefold(): key
+        for key, title in await db.execute(
+            select(Artist.rating_key, Artist.title)
+            .where(Artist.server_id == own.id)
+            .order_by(Artist.rating_key.desc())
+        )
+    }
+    mine = set(named.values())
+    by_name = {
+        key: named[title.casefold()]
+        for key, title in await db.execute(
+            select(Artist.rating_key, Artist.title).where(Artist.server_id == plex.id)
+        )
+        if title.casefold() in named
+    }
+    matched = by_name | {k: v for k, v in matched.items() if v in mine}
     rows = await db.execute(
         select(SimilarArtist.artist_rating_key, SimilarArtist.name)
         .where(SimilarArtist.server_id == plex.id)

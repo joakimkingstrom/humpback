@@ -3,6 +3,7 @@ Plex sync fills, with keys that don't depend on where the files are."""
 
 from __future__ import annotations
 
+import datetime as dt
 import shutil
 from pathlib import Path
 from typing import Any
@@ -15,7 +16,7 @@ from sqlalchemy import delete, select, text
 from humpback import own_import, own_library
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
-from humpback.db.models import FileScan, PlexServer, RadioStation, SimilarArtist
+from humpback.db.models import Artist, FileScan, PlexServer, RadioStation, SimilarArtist
 from tests.fakes import CSRF, FakePlex
 from tests.test_files import OK_COMPUTER, make_audio, tag_flac
 from tests.test_sync import owner_with_library
@@ -79,9 +80,9 @@ async def _scanned(owner: Any) -> dict[str, Any]:
     return found
 
 
-async def _rows(sql: str) -> list[Any]:
+async def _rows(sql: str, **values: Any) -> list[Any]:
     async with get_sessionmaker()() as db:
-        return list((await db.execute(text(sql))).all())
+        return [tuple(row) for row in (await db.execute(text(sql), values)).all()]
 
 
 @pytest.mark.db
@@ -365,7 +366,6 @@ async def test_plex_only_jobs_leave_it_alone(app: FastAPI, plex: FakePlex, folde
     owner, _ = await owner_with_library(app, plex)
     await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
     await _scanned(owner)
-    import datetime as dt
 
     async with get_sessionmaker()() as db:
         own = await own_library.find(db)
@@ -470,6 +470,21 @@ async def test_ratings_and_plays_come_over_from_plex(
             db.add(
                 SimilarArtist(server_id=theirs, artist_rating_key=artist, position=at, name=name)
             )
+        # (An artist in Plex none of whose tracks are paired, with the name of one here.)
+        its_name = await db.scalar(
+            select(Artist.title).where(Artist.server_id == theirs, Artist.rating_key == artist)
+        )
+        other = await db.scalar(
+            select(Artist.title).where(Artist.server_id == ours, Artist.title != its_name)
+        )
+        assert other is not None
+        db.add(
+            Artist(
+                server_id=theirs, rating_key=987654, section_key="1", title=other.upper(),
+                last_seen_at=dt.datetime.now(dt.UTC),
+            )
+        )  # fmt: skip
+        db.add(SimilarArtist(server_id=theirs, artist_rating_key=987654, position=0, name="Tricky"))
         await db.commit()
 
     assert (await owner.post(f"{URL}/import/{ours}", headers=CSRF)).status_code == 404
@@ -477,14 +492,15 @@ async def test_ratings_and_plays_come_over_from_plex(
     assert done.status_code == 200, done.text
     found = done.json()
     assert found["stations"] == 1
-    # The artist's similar artists came, in Plex's order.
-    assert found["similar"] == 1
-    assert [
-        r[0]
-        for r in await _rows(
-            f"SELECT name FROM similar_artists WHERE server_id = {ours} ORDER BY position"  # noqa: S608
-        )
-    ] == ["Portishead", "Somebody Else"]
+    # (Every name Plex lists, in its order; and by the artist's name where no track pairs.)
+    assert found["similar"] == 2
+    assert await _rows(
+        "SELECT s.name, a.title = :other FROM similar_artists s JOIN artists a"
+        " ON a.server_id = s.server_id AND a.rating_key = s.artist_rating_key"
+        " WHERE s.server_id = :ours ORDER BY 2, s.position",
+        other=other,
+        ours=ours,
+    ) == [("Portishead", False), ("Somebody Else", False), ("Tricky", True)]
     came = await _rows(
         "SELECT r.name, r.spec, a.title, r.ready_made FROM radio_stations r"
         " JOIN user_servers us ON us.id = r.user_server_id"
