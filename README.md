@@ -168,6 +168,8 @@ Every image built from `main` gets the next version number (`0.2.<commits>`), sh
 
 ## Licence
 
-Humpback is free software, under the [GNU General Public License](LICENSE), version 3 or (at your option) any later version. It comes with no warranty.
+Humpback is free software, under the [GNU Affero General Public License](LICENSE), version 3 or (at your option) any later version. It comes with no warranty. The Affero licence asks one thing more than the GPL: if you change Humpback and let other people use your copy over a network, they must be able to get your version's source. Settings → About links to it.
+
+The name and the logo aren't part of that: they're under [their own terms](branding/LICENSE.md). Use them to point at Humpback; a changed version needs a name and a logo of its own.
 
 The models the sonic analyser downloads have terms of their own (see `analyser/README.md`): some are for non-commercial use only.

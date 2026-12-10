@@ -3,7 +3,7 @@ name = "humpback-sonic"
 version = "0.1.0"
 description = "Sonic analysis for a music library: what each track sounds like, in an open SQLite file"
 readme = "README.md"
-license = "GPL-3.0-or-later"
+license = "AGPL-3.0-or-later"
 requires-python = ">=3.12,<3.15"
 dependencies = [
     "av>=14",

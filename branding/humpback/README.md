@@ -9,6 +9,10 @@ A humpback's broad front flipper, with knobs along its leading edge and a highli
 
 Every file is plain filled shapes: no fonts, strokes, gradients or effects, so it renders the same in browsers, design tools and print.
 
+## Licence
+
+The name and the artwork here are under [their own terms](../LICENSE.md), not the software's licence: free to use as they are to point at Humpback, not for a changed version or something else. The scripts are under the software's licence, and the font under its own (OFL).
+
 ## Files
 
 | File | Use |
