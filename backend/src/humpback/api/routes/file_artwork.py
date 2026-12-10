@@ -25,6 +25,7 @@ from humpback.api.schemas import (
     TagChangeSetOut,
 )
 from humpback.db.models import Album, FolderImage, MediaFile, TagChange, TagChangeSet, Track
+from humpback.music_folders import within
 from humpback.tags.pictures import EMBEDDABLE, MAX_BYTES, MAX_PX, needs_shrinking, thumbnail_path
 from humpback.worker import enqueue_tag_changes
 
@@ -74,10 +75,16 @@ async def _album(db: DbDep, server_id: int, album_key: int) -> tuple[Album, list
     return album, files
 
 
-def _album_folder(files: list[MediaFile]) -> str | None:
-    """Where most of the album's songs are (where its cover.jpg goes)."""
-    folders = Counter(str(PurePosixPath(f.path).parent) for f in files)
+def _album_place(files: list[MediaFile]) -> tuple[int | None, str] | None:
+    """Where most of the album's songs are (where its cover.jpg goes): the music folder,
+    and the folder in it."""
+    folders = Counter((f.folder_id, str(PurePosixPath(f.path).parent)) for f in files)
     return folders.most_common(1)[0][0] if folders else None
+
+
+def _album_folder(files: list[MediaFile]) -> str | None:
+    place = _album_place(files)
+    return place[1] if place else None
 
 
 @router.get("/albums/{album_key}/artwork", response_model=AlbumArtworkOut)
@@ -95,6 +102,13 @@ async def album_artwork(
     folders = {str(PurePosixPath(f.path).parent) for f in files}
     # The album's folders, and the folders above them (disc folders: CD1, CD2).
     places = folders | ({str(PurePosixPath(f).parent) for f in folders} - {"."})
+    # (In which music folder each is: the same path can be in two.)
+    homes = {(f.folder_id, str(PurePosixPath(f.path).parent)) for f in files}
+    homes |= {
+        (m, str(PurePosixPath(f).parent))
+        for m, f in homes
+        if PurePosixPath(f).parent != PurePosixPath(".")
+    }
     images: list[FolderImage] = []
     if places:
         in_places = or_(
@@ -112,7 +126,7 @@ async def album_artwork(
                 .order_by(FolderImage.path)
             )
         )
-    images = [i for i in images if str(PurePosixPath(i.path).parent) in places]
+    images = [i for i in images if (i.folder_id, str(PurePosixPath(i.path).parent)) in homes]
     return AlbumArtworkOut(
         songs=len(files),
         without_cover=sum(1 for f in files if not f.cover),
@@ -142,9 +156,11 @@ async def embed_cover(
     us, server = await _editable(db, user, server_id)
     album, files = await _album(db, us.server_id, album_key)
     if body.source == "folder":
+        place = _album_place(files)
         image = await db.scalar(
             select(FolderImage).where(
-                FolderImage.server_id == us.server_id, FolderImage.path == body.path
+                within(FolderImage, us.server_id, place[0] if place else None),
+                FolderImage.path == body.path,
             )
         )
         if image is None or image.sha1 is None or image.error:
@@ -197,9 +213,10 @@ async def folder_cover(
     puts back the one it replaced)."""
     us, server = await _editable(db, user, server_id)
     album, files = await _album(db, us.server_id, album_key)
-    folder = _album_folder(files)
-    if folder is None:
+    place = _album_place(files)
+    if place is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No scanned files for this album.")
+    folder_id, folder = place
     if body.source == "embedded":
         holder = next((f for f in files if (f.cover or {}).get("sha1") == body.sha1), None)
         if holder is None:
@@ -213,10 +230,13 @@ async def folder_cover(
         what = "Plex's poster"
     path = str(PurePosixPath(folder) / body.name)
     existing = await db.scalar(
-        select(FolderImage).where(FolderImage.server_id == us.server_id, FolderImage.path == path)
+        select(FolderImage).where(
+            within(FolderImage, us.server_id, folder_id), FolderImage.path == path
+        )
     )
     change = TagChange(
         media_file_id=None,
+        folder_id=folder_id,
         path=path,
         rating_key=files[0].rating_key,
         field="image",
@@ -254,14 +274,22 @@ async def artwork_summary(server_id: int, db: DbDep, user: UserDep) -> ArtworkSu
     ).one()
     song_folders = set(
         await db.scalars(
-            select(func.regexp_replace(MediaFile.path, "/[^/]*$", "")).where(*base).distinct()
+            select(
+                func.concat(
+                    MediaFile.folder_id, ":", func.regexp_replace(MediaFile.path, "/[^/]*$", "")
+                )
+            )
+            .where(*base)
+            .distinct()
         )
     )
     image_folders = set(
         await db.scalars(
-            select(func.regexp_replace(FolderImage.path, "/[^/]*$", "")).where(
-                FolderImage.server_id == us.server_id, FolderImage.kind == "cover"
-            )
+            select(
+                func.concat(
+                    FolderImage.folder_id, ":", func.regexp_replace(FolderImage.path, "/[^/]*$", "")
+                )
+            ).where(FolderImage.server_id == us.server_id, FolderImage.kind == "cover")
         )
     )
     return ArtworkSummaryOut(
@@ -280,9 +308,13 @@ async def shrink_covers(
     us, server = await _editable(db, user, server_id)
     rows = (
         await db.execute(
-            select(MediaFile.id, MediaFile.path, MediaFile.rating_key, MediaFile.cover).where(
-                MediaFile.server_id == us.server_id, MediaFile.error.is_(None), _oversized()
-            )
+            select(
+                MediaFile.id,
+                MediaFile.path,
+                MediaFile.rating_key,
+                MediaFile.cover,
+                MediaFile.folder_id,
+            ).where(MediaFile.server_id == us.server_id, MediaFile.error.is_(None), _oversized())
         )
     ).all()
     if not rows:
@@ -299,6 +331,7 @@ async def shrink_covers(
         {
             "change_set_id": change_set.id,
             "media_file_id": file_id,
+            "folder_id": folder_id,
             "path": path,
             "rating_key": rating_key,
             "field": "picture",
@@ -306,7 +339,7 @@ async def shrink_covers(
             "new_value": {"from": "self", "max_px": body.max_px},
             "status": "pending",
         }
-        for file_id, path, rating_key, cover in rows
+        for file_id, path, rating_key, cover, folder_id in rows
     ]
     for start in range(0, len(values), 2000):
         await db.execute(insert(TagChange).values(values[start : start + 2000]))

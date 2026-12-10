@@ -37,6 +37,7 @@ from humpback.db.models import (
     UserServer,
 )
 from humpback.jobs import check_stop
+from humpback.music_folders import Roots
 from humpback.plex.tv import PlexError
 from humpback.tags.pictures import (
     MAX_PX,
@@ -199,7 +200,7 @@ async def apply_pictures(
     db: AsyncSession,
     http: httpx.AsyncClient,
     settings: Settings,
-    root: Path,
+    roots: Roots,
     server: PlexServer,
     set_id: int,
     touched: set[tuple[int | None, str]],
@@ -228,8 +229,6 @@ async def apply_pictures(
                     if isinstance(c.new_value, dict) and c.new_value.get("thumb") == new["thumb"]:
                         c.status, c.error = exc.status, str(exc)
     data_dir = settings.data_dir
-    # (A picture beside the music is named by its path alone: the first folder's.)
-    folder_id = await music_folders.first_id(db, server)
     for change in changes:
         await check_stop(db, TagChangeSet, set_id)
         if change.status != "pending":
@@ -241,6 +240,7 @@ async def apply_pictures(
                 )
                 if media is None:
                     raise Skip("failed", "The file isn't in the music folder any more.")
+                folder_id, root = media.folder_id, roots.of(media.folder_id)
                 await asyncio.to_thread(_apply_picture, root, data_dir, media, change, plex)
                 path = _within(root, media.path)
                 media.cover = await asyncio.to_thread(cover_of, path, data_dir)
@@ -249,6 +249,8 @@ async def apply_pictures(
                 media.size, media.mtime = st.st_size, st.st_mtime
                 touched.add((media.rating_key, str(PurePosixPath(media.path).parent)))
             else:
+                # (A picture beside the music has no file's row: the change names its folder.)
+                folder_id, root = change.folder_id, roots.of(change.folder_id)
                 described = await asyncio.to_thread(_apply_image, root, data_dir, change, plex)
                 if described is None:
                     await db.execute(

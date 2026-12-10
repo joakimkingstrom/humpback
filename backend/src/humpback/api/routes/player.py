@@ -23,6 +23,7 @@ from sqlalchemy import and_, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
 
+from humpback import music_folders
 from humpback.api.deps import (
     CipherDep,
     DbDep,
@@ -771,15 +772,18 @@ async def _file_lyrics(
     server = await db.get(PlexServer, server_id)
     if server is None or not server.local_path_prefix:
         return "none", []
-    path = await db.scalar(
-        select(MediaFile.path)
-        .where(MediaFile.server_id == server_id, MediaFile.rating_key == rating_key)
-        .order_by(MediaFile.id)
-        .limit(1)
-    )
-    if path is None:
+    found = (
+        await db.execute(
+            select(MediaFile.folder_id, MediaFile.path)
+            .where(MediaFile.server_id == server_id, MediaFile.rating_key == rating_key)
+            .order_by(MediaFile.id)
+            .limit(1)
+        )
+    ).first()
+    root = (await music_folders.roots(db, server)).get(found[0]) if found else None
+    if found is None or root is None:
         return "none", []
-    return await asyncio.to_thread(lyrics_from_files, Path(server.local_path_prefix), path)
+    return await asyncio.to_thread(lyrics_from_files, Path(root), found[1])
 
 
 # --- play queues ------------------------------------------------------------------------

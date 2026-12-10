@@ -19,6 +19,7 @@ from pathlib import Path, PurePosixPath
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from humpback import music_folders
 from humpback.db.models import Artist, PlexServer, Track
 from humpback.sync.parse import normalise_artist
 
@@ -49,7 +50,8 @@ def artist_plex_folder(paths: list[str]) -> PurePosixPath | None:
 
 async def artist_folder(db: AsyncSession, server: PlexServer, artist: Artist) -> Path:
     """Where artist.jpg goes for this artist (raises FolderError when unsure)."""
-    if not (server.plex_path_prefix and server.local_path_prefix):
+    prefixes = await music_folders.prefixes(db, server)
+    if not prefixes:
         raise FolderError("Folder saving isn't set up for this server.")
     paths = list(
         await db.scalars(
@@ -65,10 +67,11 @@ async def artist_folder(db: AsyncSession, server: PlexServer, artist: Artist) ->
         raise FolderError("Plex has no file paths for this artist's tracks.")
     if normalise_artist(folder.name) != normalise_artist(artist.title):
         raise FolderError(f"The artist's folder ({folder.name}) doesn't match the artist's name.")
-    local = map_path(str(folder), server.plex_path_prefix, server.local_path_prefix)
-    if local is None:
-        raise FolderError(f"{folder} isn't under the Plex path {server.plex_path_prefix}.")
-    return await asyncio.to_thread(_within, local, Path(server.local_path_prefix))
+    for shown, here in prefixes:
+        local = map_path(str(folder), shown, here)
+        if local is not None:
+            return await asyncio.to_thread(_within, local, Path(here))
+    raise FolderError(f"{folder} isn't under {' or '.join(shown for shown, _ in prefixes)}.")
 
 
 def _within(local: Path, root: Path) -> Path:

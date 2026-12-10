@@ -9,7 +9,9 @@ and the worker's), and its files' rows have no folder.
 
 from __future__ import annotations
 
-from pathlib import PurePosixPath
+import asyncio
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from sqlalchemy import ColumnElement, and_, func, select
@@ -61,6 +63,64 @@ async def first_id(db: AsyncSession, server: PlexServer) -> int | None:
         return None
     folders = await of(db, server.id)
     return folders[0].id if folders else None
+
+
+# Where a folder that isn't the library's (any more) is looked for: nowhere, so a change
+# to a file in it fails, and nothing is ever written somewhere else instead.
+GONE = Path("/nonexistent/humpback-music-folder")
+
+
+@dataclass
+class Roots:
+    """Where each folder of a server's is, for whoever reads or changes its files: the real
+    place (links followed) by the folder its files' rows name, and the path its tracks'
+    files are under in the library (Plex's path to it; a folder of our own's own path)."""
+
+    paths: dict[int | None, Path]
+    shown: dict[int | None, str]
+
+    def of(self, folder_id: int | None) -> Path:
+        return self.paths.get(folder_id, GONE)
+
+    def track_path(self, folder_id: int | None, relative: str) -> str | None:
+        prefix = self.shown.get(folder_id)
+        return str(PurePosixPath(prefix) / relative) if prefix else None
+
+    def __bool__(self) -> bool:
+        return bool(self.paths)
+
+
+async def resolved(db: AsyncSession, server: PlexServer) -> Roots:
+    """A server's folders, as they are on disk now (empty: no music folder set up)."""
+    places = await roots(db, server)
+
+    def resolve() -> dict[int | None, Path]:
+        return {folder_id: Path(path).resolve() for folder_id, path in places.items()}
+
+    shown: dict[int | None, str] = {}
+    if server.kind == "own":
+        shown = dict(places)
+    elif places and server.plex_path_prefix:
+        shown = {None: server.plex_path_prefix}
+    return Roots(await asyncio.to_thread(resolve), shown)
+
+
+def folder_of(change: Any, media: Any = None) -> int | None:
+    """The folder a change to a file is made in: the file's own, as it is now, or the one
+    the change names (a change with no file of its own)."""
+    found: int | None = media.folder_id if media is not None else change.folder_id
+    return found
+
+
+async def prefixes(db: AsyncSession, server: PlexServer) -> list[tuple[str, str]]:
+    """How a track's file path leads to the file here: (the path it's under in the library,
+    the folder that is for the worker), for each folder. A Plex server's one mapping, or a
+    library of our own's folders (each under its own path)."""
+    if server.kind != "own":
+        if server.plex_path_prefix and server.local_path_prefix:
+            return [(server.plex_path_prefix, server.local_path_prefix)]
+        return []
+    return [(folder.path, folder.path) for folder in await of(db, server.id)]
 
 
 def name_of(path: str) -> str:

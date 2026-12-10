@@ -13,6 +13,7 @@ import httpx
 from sqlalchemy import ColumnElement, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from humpback import music_folders
 from humpback.config import Settings, get_settings
 from humpback.db.models import (
     MediaFile,
@@ -24,6 +25,7 @@ from humpback.db.models import (
     UserServer,
 )
 from humpback.jobs import JobStopped, check_stop
+from humpback.music_folders import Roots
 from humpback.plex.tv import PlexError
 from humpback.tags.lyrics import FIELDS as LYRICS_FIELDS
 from humpback.tags.lyrics import apply_lyrics, undo_edit
@@ -74,15 +76,15 @@ async def run_change_set(
         change_set.error = "Tag editing is off, or the music folder isn't set up."
         await db.commit()
         return
-    root = await asyncio.to_thread(lambda: Path(server.local_path_prefix or "").resolve())
+    roots = await music_folders.resolved(db, server)
     touched: set[tuple[int | None, str]] = set()  # (Plex track, folder) for Plex rescans
     moved: set[int] = set()
     stopped: JobStopped | None = None
     try:
-        moved = await _apply_moves(db, root, server, set_id)
-        await apply_pictures(db, http, settings, root, server, set_id, touched)
-        await apply_lyrics(db, root, server, set_id, touched)
-        await _apply_files(db, root, set_id, change_set, touched)
+        moved = await _apply_moves(db, roots, server, set_id)
+        await apply_pictures(db, http, settings, roots, server, set_id, touched)
+        await apply_lyrics(db, roots, server, set_id, touched)
+        await _apply_files(db, roots, set_id, change_set, touched)
     except JobStopped as exc:
         stopped = exc
         await db.rollback()
@@ -106,7 +108,7 @@ async def run_change_set(
 
 async def _apply_files(
     db: AsyncSession,
-    root: Path,
+    roots: Roots,
     set_id: int,
     change_set: TagChangeSet,
     touched: set[tuple[int | None, str]],
@@ -148,7 +150,7 @@ async def _apply_files(
         for change in changes:
             by_file[change.media_file_id].append(change)
         for file_id, file_changes in by_file.items():
-            await _apply_file(db, root, file_id, file_changes, touched)
+            await _apply_file(db, roots, file_id, file_changes, touched)
         change_set.updated_at = dt.datetime.now(dt.UTC)
         await db.commit()
 
@@ -176,7 +178,7 @@ async def finish(db: AsyncSession, change_set: TagChangeSet, set_id: int) -> Non
     await db.commit()
 
 
-async def _apply_moves(db: AsyncSession, root: Path, server: PlexServer, set_id: int) -> set[int]:
+async def _apply_moves(db: AsyncSession, roots: Roots, server: PlexServer, set_id: int) -> set[int]:
     """Move files (renames): each one only if it's still where it was and nothing is where it
     goes. Returns the Plex tracks moved (their library sections are rescanned)."""
     changes = list(
@@ -191,10 +193,14 @@ async def _apply_moves(db: AsyncSession, root: Path, server: PlexServer, set_id:
         )
     )
     moved: set[int] = set()
-    left: set[str] = set()
+    left: dict[Path, set[str]] = defaultdict(set)
     for change in changes:
         await check_stop(db, TagChangeSet, set_id)
         source, target = str(change.old_value), str(change.new_value)
+        # (A file moves within its own music folder, never to another.)
+        media = await db.get(MediaFile, change.media_file_id) if change.media_file_id else None
+        folder_id = music_folders.folder_of(change, media)
+        root = roots.of(folder_id)
         try:
             await asyncio.to_thread(move, root, source, target)
         except MoveError as exc:
@@ -202,12 +208,12 @@ async def _apply_moves(db: AsyncSession, root: Path, server: PlexServer, set_id:
             await db.commit()
             continue
         change.status, change.error = "applied", None
-        left.add(str(PurePosixPath(source).parent))
+        left[root].add(str(PurePosixPath(source).parent))
         if change.media_file_id is not None:
             # A row for a file that was at the target before is out of date (it isn't there).
             await db.execute(
                 delete(MediaFile).where(
-                    MediaFile.server_id == server.id,
+                    music_folders.within(MediaFile, server.id, folder_id),
                     MediaFile.path == target,
                     MediaFile.id != change.media_file_id,
                 )
@@ -215,28 +221,31 @@ async def _apply_moves(db: AsyncSession, root: Path, server: PlexServer, set_id:
             await db.execute(
                 update(MediaFile).where(MediaFile.id == change.media_file_id).values(path=target)
             )
-        if change.rating_key is not None and server.plex_path_prefix:
+        now_at = roots.track_path(folder_id, target)
+        if change.rating_key is not None and now_at:
             moved.add(change.rating_key)
             await db.execute(  # what Plex will call it (the next library sync confirms)
                 update(Track)
                 .where(Track.server_id == server.id, Track.rating_key == change.rating_key)
-                .values(file_path=str(PurePosixPath(server.plex_path_prefix) / target))
+                .values(file_path=now_at)
             )
         await db.commit()
-    if left:
-        await asyncio.to_thread(remove_empty_folders, root, left)
+    for root, folders in left.items():
+        await asyncio.to_thread(remove_empty_folders, root, folders)
     return moved
 
 
 async def _apply_file(
     db: AsyncSession,
-    root: Path,
+    roots: Roots,
     file_id: int | None,
     file_changes: list[TagChange],
     touched: set[tuple[int | None, str]],
 ) -> None:
     media = await db.get(MediaFile, file_id) if file_id else None
-    path = await asyncio.to_thread(_inside, root, media.path) if media else None
+    path = (
+        await asyncio.to_thread(_inside, roots.of(media.folder_id), media.path) if media else None
+    )
     if media is None or path is None:
         for change in file_changes:
             change.status, change.error = "failed", "The file isn't in the music folder any more."

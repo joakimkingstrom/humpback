@@ -27,6 +27,7 @@ from typing import Any
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from humpback import music_folders
 from humpback.db.models import Album, FileScan, MediaFile, PlexServer, Track
 from humpback.tags.read import is_song_file
 
@@ -175,6 +176,8 @@ class Move:
     target: str
     file_id: int | None = None
     rating_key: int | None = None
+    # The music folder both places are in (None: a Plex server's one).
+    folder_id: int | None = None
 
 
 @dataclass
@@ -298,7 +301,7 @@ async def run_rename_plan(db: AsyncSession, job_id: int) -> None:
         server = await db.get(PlexServer, job.server_id)
         if server is None or not server.local_path_prefix:
             raise TemplateError("Set up the music folder first (Settings → Library).")
-        root = await asyncio.to_thread(Path(server.local_path_prefix).resolve)
+        roots = await music_folders.resolved(db, server)
         template = check_template(job.params["template"])
         files = await _files(db, job.server_id, job.params["scope"], int(job.params["key"]))
         if len(files) > MAX_FILES:
@@ -309,15 +312,23 @@ async def run_rename_plan(db: AsyncSession, job_id: int) -> None:
             t = f.tags or {}
             album = (t.get("albumartist") or t.get("artist"), t.get("album"))
             discs[album] = max(discs[album], int(t.get("disc") or 1), int(t.get("disc_total") or 1))
-        songs = []
+        songs: dict[int | None, list[Move]] = defaultdict(list)
         for f in files:
             t = f.tags or {}
             album = (t.get("albumartist") or t.get("artist"), t.get("album"))
             target = render(
                 template, values_for(t, f.path, discs[album]), PurePosixPath(f.path).suffix
             )
-            songs.append(Move("song", f.path, target, f.id, f.rating_key))
-        moves, skipped, unchanged = await asyncio.to_thread(plan_moves, root, songs)
+            songs[f.folder_id].append(Move("song", f.path, target, f.id, f.rating_key))
+        # Folder by folder: a file is renamed within its own music folder.
+        moves, skipped, unchanged = [], [], 0
+        for folder_id, in_folder in songs.items():
+            planned = await asyncio.to_thread(plan_moves, roots.of(folder_id), in_folder)
+            for move_ in planned[0]:
+                move_.folder_id = folder_id
+            moves += planned[0]
+            skipped += planned[1]
+            unchanged += planned[2]
         job.stats = {
             "template": template,
             "songs": len(files),

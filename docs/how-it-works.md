@@ -979,7 +979,10 @@ The library of Humpback's own can have more than one music folder (`music_folder
 - **The first folder is also on the server's row** (`local_path_prefix`), for everything that only asks whether there's a folder at all.
 - **A scan reads every folder** (`tags/scan.py`, `places`), or the one its `file_scans.folder_id` names, and looks that each is there before reading any: a folder that isn't mounted would otherwise take its tracks out of the library. The library is built once, after them all.
 - **The same track in two folders** is the first folder's file (by `position`), since a track is known by its release, not its path: the same release twice is a double, another release is another album.
-- Each folder has switches of its own (`scan_auto`, `new_music`, `tag_editing`). So far nothing reads them, and a second folder can't be added from the app yet: the tools that change files still work in the first folder only.
+- **Whatever reads or changes a file looks in that file's folder** (`music_folders.resolved` gives a `Roots`: each folder's real place): tag writing, moves, pictures, lyrics, identifying, duplicates, the player's lyrics, artist folders, and the sonic file's matching. A rename plans folder by folder, so a file never moves from one music folder to another.
+- **A change names its folder** (`tag_changes.folder_id`), filled in from the file's row when the edit is queued; a change with no file of its own (a picture beside the music, a lyrics file that moves with its track) says it itself. A folder that's been taken out of the library is looked for nowhere (`music_folders.GONE`), so a change left for one of its files fails instead of landing in another folder.
+- Not folder-aware yet, and only for show: an album's `.nfo` and the unknown-files list go by path alone, so the same path in two folders can show the other folder's.
+- Each folder has switches of its own (`scan_auto`, `new_music`, `tag_editing`). So far nothing reads them ("Allow changing files" is still the whole library's), and a second folder can't be added from the app yet.
 
 ## Accounts of Humpback's own
 

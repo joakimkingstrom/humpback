@@ -403,8 +403,23 @@ async def _sets_out(db: DbDep, sets: list[TagChangeSet]) -> list[TagChangeSetOut
 async def _queue(db: DbDep, change_set: TagChangeSet, changes: list[TagChange]) -> TagChangeSetOut:
     db.add(change_set)
     await db.flush()
+    # A change is made in its file's music folder (one with no file of its own, a picture
+    # beside the music or a file that moves along, says which itself).
+    ids = {c.media_file_id for c in changes if c.media_file_id and c.folder_id is None}
+    folders: dict[int, int | None] = {}
+    for start in range(0, len(ordered := sorted(ids)), 10000):
+        folders.update(
+            (file_id, folder_id)
+            for file_id, folder_id in await db.execute(
+                select(MediaFile.id, MediaFile.folder_id).where(
+                    MediaFile.id.in_(ordered[start : start + 10000])
+                )
+            )
+        )
     for change in changes:
         change.change_set_id = change_set.id
+        if change.folder_id is None and change.media_file_id:
+            change.folder_id = folders.get(change.media_file_id)
         db.add(change)
     await db.commit()
     await enqueue_tag_changes(change_set)
@@ -493,6 +508,7 @@ async def undo_tags(server_id: int, body: TagUndoIn, db: DbDep, user: UserDep) -
     changes = [
         TagChange(
             media_file_id=c.media_file_id,
+            folder_id=c.folder_id,
             path=c.path,
             rating_key=c.rating_key,
             field=c.field,

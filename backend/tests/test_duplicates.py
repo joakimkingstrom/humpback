@@ -105,8 +105,8 @@ def test_moves_keep_a_copy() -> None:
         ]}
     ]  # fmt: skip
     assert dupes.moves_for(groups, {2}) == [
-        {"file_id": 2, "rating_key": None, "source": "b/a.mp3", "target": ".humpback-duplicates/b/a.mp3"},
-        {"file_id": None, "rating_key": None, "source": "b/a.lrc", "target": ".humpback-duplicates/b/a.lrc"},
+        {"file_id": 2, "rating_key": None, "source": "b/a.mp3", "target": ".humpback-duplicates/b/a.mp3", "folder_id": None},
+        {"file_id": None, "rating_key": None, "source": "b/a.lrc", "target": ".humpback-duplicates/b/a.lrc", "folder_id": None},
     ]  # fmt: skip
     with pytest.raises(dupes.DuplicatesError, match="Keep at least one"):
         dupes.moves_for(groups, {1, 2})

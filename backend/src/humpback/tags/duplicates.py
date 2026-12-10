@@ -31,7 +31,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import acoustid
+from humpback import acoustid, music_folders
 from humpback.config import Settings
 from humpback.db.models import (
     FileFingerprint,
@@ -41,6 +41,7 @@ from humpback.db.models import (
     TrackAnalysis,
 )
 from humpback.jobs import JobStopped, check_stop
+from humpback.music_folders import Roots
 from humpback.sync.parse import normalise_artist, normalise_title
 from humpback.tags.lyrics_kinds import SIDECARS, sidecar_path
 
@@ -262,6 +263,8 @@ class DupeFile:
     # and what's wrong with it by its sound (see `notes`).
     cutoff_hz: int | None = None
     notes: list[str] = field(default_factory=list)
+    # The music folder it's in (its lyrics files move with it, in the same one).
+    folder_id: int | None = None
 
 
 @dataclass
@@ -283,7 +286,7 @@ def _sidecars(root: Path, path: str) -> list[str]:
 
 
 async def _fingerprints(
-    db: AsyncSession, settings: Settings, root: Path, files: list[MediaFile]
+    db: AsyncSession, settings: Settings, roots: Roots, files: list[MediaFile]
 ) -> tuple[dict[int, list[int]], str | None]:
     """Each file's raw fingerprint (kept ones while the file is unchanged), and the error
     when fpcalc can't be run at all."""
@@ -300,7 +303,9 @@ async def _fingerprints(
             out[media.id] = [v & 0xFFFFFFFF for v in kept.values]
             continue
         try:
-            values = await acoustid.raw_fingerprint(settings.fpcalc_path, root / media.path)
+            values = await acoustid.raw_fingerprint(
+                settings.fpcalc_path, roots.of(media.folder_id) / media.path
+            )
         except acoustid.FingerprintError as exc:
             if "can't be run" in str(exc):
                 return out, str(exc)
@@ -351,7 +356,7 @@ async def run_duplicates(db: AsyncSession, settings: Settings, job_id: int) -> N
         server = await db.get(PlexServer, job.server_id)
         if server is None or not server.local_path_prefix:
             raise DuplicatesError("Set up the music folder first (Settings → Library).")
-        root = await asyncio.to_thread(Path(server.local_path_prefix).resolve)
+        roots = await music_folders.resolved(db, server)
         files = list(
             await db.scalars(
                 select(MediaFile).where(
@@ -368,7 +373,7 @@ async def run_duplicates(db: AsyncSession, settings: Settings, job_id: int) -> N
         for start in range(0, len(todo), 25):
             await check_stop(db, FileScan, job.id)
             batch = todo[start : start + 25]
-            found, problem = await _fingerprints(db, settings, root, batch)
+            found, problem = await _fingerprints(db, settings, roots, batch)
             prints.update(found)
             job.progress = {"done": min(start + 25, len(todo)), "total": len(todo)}
             job.updated_at = dt.datetime.now(dt.UTC)
@@ -401,7 +406,10 @@ async def run_duplicates(db: AsyncSession, settings: Settings, job_id: int) -> N
                             title=tags.get("title"),
                             artist=tags.get("artist") or tags.get("albumartist"),
                             album=tags.get("album"),
-                            sidecars=await asyncio.to_thread(_sidecars, root, f.path),
+                            sidecars=await asyncio.to_thread(
+                                _sidecars, roots.of(f.folder_id), f.path
+                            ),
+                            folder_id=f.folder_id,
                             keep=f.id == keep.id,
                             cutoff_hz=round(sounds[f.id].cutoff_hz) if f.id in sounds else None,
                             notes=notes(f, sounds.get(f.id), heard),
@@ -467,6 +475,7 @@ def moves_for(groups: list[dict[str, Any]], remove: set[int]) -> list[dict[str, 
                     "rating_key": f["rating_key"],
                     "source": f["path"],
                     "target": f"{TRASH}/{f['path']}",
+                    "folder_id": f.get("folder_id"),
                 }
             )
             for extra in f["sidecars"]:
@@ -476,6 +485,7 @@ def moves_for(groups: list[dict[str, Any]], remove: set[int]) -> list[dict[str, 
                         "rating_key": None,
                         "source": extra,
                         "target": f"{TRASH}/{extra}",
+                        "folder_id": f.get("folder_id"),
                     }
                 )
     return moves

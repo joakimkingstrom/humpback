@@ -293,6 +293,11 @@ class TagChange(Base):
         ForeignKey("media_files.id", ondelete="SET NULL")
     )
     path: Mapped[str] = mapped_column(Text)  # the file at the time (relative)
+    # The music folder that path is under (None: a Plex server's one mapped folder, or a
+    # folder that's been taken out of the library since).
+    folder_id: Mapped[int | None] = mapped_column(
+        ForeignKey("music_folders.id", ondelete="SET NULL")
+    )
     rating_key: Mapped[int | None] = mapped_column(BigInteger)  # its Plex track
     field: Mapped[str] = mapped_column(String(32))
     old_value: Mapped[Any] = mapped_column(JSONB, nullable=True)

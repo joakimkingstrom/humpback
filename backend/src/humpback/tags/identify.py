@@ -17,11 +17,12 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import acoustid
+from humpback import acoustid, music_folders
 from humpback.config import Settings
 from humpback.db.instance import get_acoustid_api_key
 from humpback.db.models import FileScan, MediaFile, PlexServer
 from humpback.jobs import JobStopped, check_stop
+from humpback.music_folders import Roots
 
 log = logging.getLogger(__name__)
 
@@ -41,8 +42,8 @@ def _inside(root: Path, relative: str) -> Path | None:
     return path if path.is_relative_to(root) and path.is_file() else None
 
 
-async def _fingerprint(settings: Settings, root: Path, media: MediaFile) -> dict[str, Any]:
-    path = await asyncio.to_thread(_inside, root, media.path)
+async def _fingerprint(settings: Settings, roots: Roots, media: MediaFile) -> dict[str, Any]:
+    path = await asyncio.to_thread(_inside, roots.of(media.folder_id), media.path)
     if path is None:
         return {"error": "The file isn't in the music folder any more (scan again)."}
     try:
@@ -68,10 +69,11 @@ async def run_identify(
         key, _ = await get_acoustid_api_key(db, settings)
         if not key:
             raise IdentifyError("Add an AcoustID application key first (Settings → Services).")
-        root = await asyncio.to_thread(Path(server.local_path_prefix).resolve)
-        if not await asyncio.to_thread(root.is_dir):
-            raise IdentifyError(f"{root} doesn't exist in the worker container.")
-        job.stats = await _identify(db, http, settings, job, root, key)
+        roots = await music_folders.resolved(db, server)
+        for root in roots.paths.values():
+            if not await asyncio.to_thread(root.is_dir):
+                raise IdentifyError(f"{root} doesn't exist in the worker container.")
+        job.stats = await _identify(db, http, settings, job, roots, key)
         job.status = "succeeded"
     except JobStopped as stopped:
         await db.rollback()
@@ -107,7 +109,7 @@ async def _identify(
     http: httpx.AsyncClient,
     settings: Settings,
     job: FileScan,
-    root: Path,
+    roots: Roots,
     key: str,
 ) -> dict[str, int]:
     ids = [int(i) for i in job.params.get("file_ids", [])]
@@ -132,7 +134,7 @@ async def _identify(
             if f.identity and f.identity.get("key") == file_key(f) and f.identity.get("fingerprint")
         }
         todo = [f for f in files if f.id not in current]
-        prints = await asyncio.gather(*(_fingerprint(settings, root, f) for f in todo))
+        prints = await asyncio.gather(*(_fingerprint(settings, roots, f) for f in todo))
         for media, fp in zip(todo, prints, strict=True):
             current[media.id] = {"key": file_key(media), **fp}
         for media in files:

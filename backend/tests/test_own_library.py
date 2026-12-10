@@ -692,3 +692,104 @@ async def test_a_second_folder_makes_one_library(
         await db.commit()
     await owner.post(f"{URL}/scan", headers=CSRF)
     assert (await _scanned(owner))["tracks"] == 5
+
+
+@pytest.mark.db
+async def test_changing_files_in_a_second_folder(
+    app: FastAPI, plex: FakePlex, folder: Path, tmp_path: Path
+) -> None:
+    """A file is changed and moved in its own music folder, though a file in another folder
+    has the very same path under it."""
+    from mutagen.flac import FLAC
+
+    from humpback import music_folders
+    from humpback.worker import apply_tag_changes, plan_renames
+
+    owner, _ = await owner_with_library(app, plex)
+    await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
+    await _scanned(owner)
+    more = tmp_path / "more"
+    same = "Radiohead/OK Computer/06 Karma Police.flac"  # in both folders
+    make_audio(more / same)
+    tag_flac(
+        more / same,
+        title="Karma Police",
+        tracknumber="6",
+        musicbrainz_releasetrackid="44444444-4444-4444-8444-444444444444",
+        musicbrainz_albumid="55555555-5555-4555-8555-555555555555",
+        musicbrainz_albumartistid="a74b1b7f-71a5-4011-9441-d0b5e4122711",
+        **OK_COMPUTER,
+    )
+    (more / same).with_suffix(".lrc").write_text("[00:01.00] Karma police\n")
+    async with get_sessionmaker()() as db:
+        own = await own_library.find(db)
+        assert own is not None
+        second = (await music_folders.add(db, own, str(more))).id
+        await db.commit()
+    await owner.post(f"{URL}/scan", headers=CSRF)
+    assert (await _scanned(owner))["tracks"] == 6
+    mine = next(s["id"] for s in (await owner.get("/api/servers")).json() if s["kind"] == "own")
+    base = f"/api/servers/{mine}/files"
+    await owner.put(f"{base}/settings", json={"tag_editing": True}, headers=CSRF)
+    [(file_id, track, album)] = await _rows(
+        "SELECT m.id, m.rating_key, t.album_rating_key FROM media_files m"
+        " JOIN tracks t ON t.server_id = m.server_id AND t.rating_key = m.rating_key"
+        " JOIN music_folders f ON f.id = m.folder_id WHERE f.position = 1"
+    )
+
+    # A tag: written to the second folder's file, and undone there.
+    edit = await owner.post(
+        f"{base}/edits",
+        json={"changes": [{"file_id": file_id, "field": "title", "value": "Karma Police (again)"}]},
+        headers=CSRF,
+    )
+    assert edit.status_code == 201, edit.text
+    await apply_tag_changes.func(set_id=edit.json()["id"])
+    assert FLAC(more / same)["title"] == ["Karma Police (again)"]
+    assert FLAC(folder / same)["title"] == ["Karma Police"]
+    assert await _rows("SELECT DISTINCT folder_id, status FROM tag_changes") == [
+        (second, "applied")
+    ]
+    undo = await owner.post(f"{base}/undo", json={"set_id": edit.json()["id"]}, headers=CSRF)
+    await apply_tag_changes.func(set_id=undo.json()["id"])
+    assert FLAC(more / same)["title"] == ["Karma Police"]
+
+    # Renamed: it and its lyrics file move within the second folder.
+    job = (
+        await owner.post(
+            f"{base}/renames",
+            json={"scope": "album", "key": album, "template": "{albumartist}/{album}/{title}"},
+            headers=CSRF,
+        )
+    ).json()
+    await plan_renames.func(job_id=job["id"])
+    plan = (await owner.get(f"{base}/renames/{job['id']}")).json()
+    assert plan["job"]["status"] == "succeeded", plan
+    assert {(m["kind"], m["target"]) for m in plan["moves"]} == {
+        ("song", "Radiohead/OK Computer/Karma Police.flac"),
+        ("sidecar", "Radiohead/OK Computer/Karma Police.lrc"),
+    }
+    moved = await owner.post(f"{base}/renames/{job['id']}/apply", headers=CSRF)
+    assert moved.status_code == 201, moved.text
+    await apply_tag_changes.func(set_id=moved.json()["id"])
+    there = more / "Radiohead" / "OK Computer"
+    assert sorted(p.name for p in there.iterdir()) == ["Karma Police.flac", "Karma Police.lrc"]
+    assert (folder / same).exists()  # the first folder's file with that path stays
+    paths = dict(await _rows("SELECT rating_key, file_path FROM tracks"))
+    assert paths[track] == str(there / "Karma Police.flac")
+    assert await _rows("SELECT DISTINCT folder_id, status FROM tag_changes") == [
+        (second, "applied")
+    ]
+
+    # A folder taken out of the library: a change left for one of its files changes nothing.
+    late = await owner.post(
+        f"{base}/edits",
+        json={"changes": [{"file_id": file_id, "field": "title", "value": "Too late"}]},
+        headers=CSRF,
+    )
+    async with get_sessionmaker()() as db:
+        await db.execute(text("DELETE FROM music_folders WHERE id = :f"), {"f": second})
+        await db.commit()
+    await apply_tag_changes.func(set_id=late.json()["id"])
+    assert FLAC(there / "Karma Police.flac")["title"] == ["Karma Police"]
+    assert FLAC(folder / same)["title"] == ["Karma Police"]

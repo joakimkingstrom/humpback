@@ -28,6 +28,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from humpback import music_folders
 from humpback.artwork.folders import map_path
 from humpback.db.models import PlexServer, SonicImport, Track, TrackAnalysis
 
@@ -650,7 +651,8 @@ async def import_server(db: AsyncSession, path: Path, server: PlexServer) -> int
     """Match the results file's tracks to a server's and copy what's new. Returns how many of
     the server's tracks are analysed; None when there was nothing to go by (and the status
     says why)."""
-    if not server.plex_path_prefix or not server.local_path_prefix:
+    prefixes = await music_folders.prefixes(db, server)
+    if not prefixes:
         await _note(db, server.id, problem="no-folder")
         return None
     try:
@@ -675,10 +677,13 @@ async def import_server(db: AsyncSession, path: Path, server: PlexServer) -> int
             shared.add(key)
             continue
         tracks += 1
-        local = (
-            map_path(file_path, server.plex_path_prefix, server.local_path_prefix)
-            if file_path
-            else None
+        local = next(
+            (
+                at
+                for shown, here in prefixes
+                if file_path and (at := map_path(file_path, shown, here)) is not None
+            ),
+            None,
         )
         if local is not None and (audio_id := files.get(_norm(str(local)))):
             wanted[key] = audio_id

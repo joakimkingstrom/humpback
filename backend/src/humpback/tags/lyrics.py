@@ -28,6 +28,7 @@ from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from humpback import music_folders
 from humpback.config import Settings
 from humpback.db.models import (
     FileScan,
@@ -39,6 +40,7 @@ from humpback.db.models import (
     TrackLyrics,
 )
 from humpback.jobs import JobStopped, check_stop
+from humpback.music_folders import Roots
 from humpback.tags import embedded_lyrics, lrclib
 from humpback.tags.lyrics_kinds import LYRICSFILE, SIDECARS, best, of_sidecar, of_text
 from humpback.tags.lyrics_kinds import sidecar_path as sidecar
@@ -220,7 +222,7 @@ async def run_lookup(
         server = await db.get(PlexServer, job.server_id)
         if server is None or not server.local_path_prefix:
             raise LookupStopped("Set up the music folder first (Settings → Library).")
-        root = await asyncio.to_thread(Path(server.local_path_prefix).resolve)
+        roots = await music_folders.resolved(db, server)
         write = job.params.get("write")
         if write:
             if not server.tag_editing:
@@ -252,7 +254,11 @@ async def run_lookup(
         mode = lookup_mode(job.params)
         due = set()
         for f in files:
-            has = await _lyrics_had(root, f) if mode in ("missing", "unsynced") else None
+            has = (
+                await _lyrics_had(roots.of(f.folder_id), f)
+                if mode in ("missing", "unsynced")
+                else None
+            )
             if _due(known.get(f.id), mode, now, has):
                 due.add(f.id)
         # Writing: every song (those found before are written as they come); else the due ones.
@@ -267,7 +273,7 @@ async def run_lookup(
                 if media.id not in due:
                     continue
                 await _check_stop(db, job.id)
-                row, failed = await _look_up(http, settings, root, media)
+                row, failed = await _look_up(http, settings, roots.of(media.folder_id), media)
                 errors = errors + 1 if failed else 0
                 stmt = insert(TrackLyrics).values(row)
                 await db.execute(
@@ -301,7 +307,7 @@ async def run_lookup(
                     file_ids=[m.id for m in batch],
                 )
                 await db.commit()
-                await apply_lyrics(db, root, server, change_set.id, touched)
+                await apply_lyrics(db, roots, server, change_set.id, touched)
             progress["done"] += len(batch)
             job.progress = dict(progress)
             job.updated_at = dt.datetime.now(dt.UTC)
@@ -476,10 +482,10 @@ async def undo_edit(
     await db.execute(
         text(
             """
-            INSERT INTO tag_changes (change_set_id, media_file_id, path, rating_key, field,
-                                     old_value, new_value, status, undoes_id)
-            SELECT :undo_id, media_file_id, path, rating_key, field, new_value, old_value,
-                   'pending', id
+            INSERT INTO tag_changes (change_set_id, media_file_id, folder_id, path, rating_key,
+                                     field, old_value, new_value, status, undoes_id)
+            SELECT :undo_id, media_file_id, folder_id, path, rating_key, field, new_value,
+                   old_value, 'pending', id
             FROM tag_changes
             WHERE change_set_id = :set_id AND status = 'applied'
             ORDER BY id DESC
@@ -639,9 +645,10 @@ def _insert(field: str) -> Any:
     return text(
         f"""
         INSERT INTO tag_changes
-            (change_set_id, media_file_id, path, rating_key, field, old_value, new_value, status)
-        SELECT :set_id, m.id, {path}, m.rating_key, '{field}', to_jsonb({old}), to_jsonb({new}),
-               'pending'
+            (change_set_id, media_file_id, folder_id, path, rating_key, field, old_value,
+             new_value, status)
+        SELECT :set_id, m.id, m.folder_id, {path}, m.rating_key, '{field}', to_jsonb({old}),
+               to_jsonb({new}), 'pending'
         FROM media_files m
         JOIN track_lyrics l ON l.media_file_id = m.id
         WHERE {_SCOPE} AND {want}
@@ -718,7 +725,7 @@ def write_sidecar(root: Path, relative: str, expected: str | None, new: str | No
 
 async def apply_lyrics(
     db: AsyncSession,
-    root: Path,
+    roots: Roots,
     server: PlexServer,
     set_id: int,
     touched: set[tuple[int | None, str]],
@@ -745,7 +752,7 @@ async def apply_lyrics(
                     raise embedded_lyrics.LyricsError(
                         "The file isn't in the music folder any more."
                     )
-                path = _within(root, media.path)
+                path = _within(roots.of(media.folder_id), media.path)
                 await asyncio.to_thread(
                     embedded_lyrics.write, path, change.old_value, change.new_value
                 )
@@ -753,8 +760,15 @@ async def apply_lyrics(
                 media.size, media.mtime = st.st_size, st.st_mtime  # no need to re-read it
                 folder = str(PurePosixPath(media.path).parent)
             else:
+                beside = (
+                    await db.get(MediaFile, change.media_file_id) if change.media_file_id else None
+                )
                 await asyncio.to_thread(
-                    write_sidecar, root, change.path, change.old_value, change.new_value
+                    write_sidecar,
+                    roots.of(music_folders.folder_of(change, beside)),
+                    change.path,
+                    change.old_value,
+                    change.new_value,
                 )
                 folder = str(PurePosixPath(change.path).parent)
             change.status, change.error = "applied", None
@@ -783,6 +797,6 @@ async def apply_lyrics(
         batch = ids[start : start + 1000]
         for media in await db.scalars(select(MediaFile).where(MediaFile.id.in_(batch))):
             media.lyrics, media.embedded_lyrics = await asyncio.to_thread(
-                lyrics_kind, root, media.path
+                lyrics_kind, roots.of(media.folder_id), media.path
             )
         await db.commit()

@@ -108,6 +108,7 @@ async def apply_renames(server_id: int, job_id: int, db: DbDep, user: UserDep) -
         [
             TagChange(
                 media_file_id=m.get("file_id"),
+                folder_id=m.get("folder_id"),
                 path=m["source"],
                 rating_key=m.get("rating_key"),
                 field="path",

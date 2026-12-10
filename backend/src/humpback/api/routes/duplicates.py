@@ -122,6 +122,7 @@ async def remove_duplicates(
         [
             TagChange(
                 media_file_id=m["file_id"],
+                folder_id=m.get("folder_id"),
                 path=m["source"],
                 rating_key=m["rating_key"],
                 field="path",
