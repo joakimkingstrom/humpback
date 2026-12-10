@@ -56,7 +56,8 @@ def photo_path(settings: Settings, mbid: str) -> Path:
 
 def due(row: BandMembers | None, now: dt.datetime) -> bool:
     """Whether a band's members should be looked up (again)."""
-    if row is None:
+    if row is None or row.peer_id is not None:
+        # (A paired server's answer has no biographies or photos: those are fetched here.)
         return True
     return now - row.checked_at > (RETRY_AFTER if row.error else REFRESH_AFTER)
 
@@ -214,7 +215,13 @@ async def look_up(
 ) -> BandMembers:
     """Look a band's members up and keep them (a solo artist: kept as not a group)."""
     now = dt.datetime.now(dt.UTC)
-    values: dict[str, Any] = {"is_group": False, "members": [], "error": None, "checked_at": now}
+    values: dict[str, Any] = {
+        "is_group": False,
+        "members": [],
+        "error": None,
+        "checked_at": now,
+        "peer_id": None,  # this server's own answer now
+    }
     try:
         band = await musicbrainz.lookup(http, "artist", mbid, "artist-rels")
         if band.get("type") in GROUP_TYPES:

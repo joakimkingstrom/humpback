@@ -185,6 +185,7 @@ async def look_up(db: AsyncSession, http: httpx.AsyncClient, limit: int = BATCH)
                 set_={
                     "country_code": stmt.excluded.country_code,
                     "checked_at": stmt.excluded.checked_at,
+                    "peer_id": None,  # this server's own answer now
                 },
             )
         )

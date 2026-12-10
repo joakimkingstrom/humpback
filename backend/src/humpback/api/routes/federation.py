@@ -199,6 +199,9 @@ async def ended(who: FromDep, db: DbDep) -> None:
         await shared.settle(db)  # (what it shared with people here goes with it)
         await db.commit()
         log.info("%s ended the pairing", peer.name)
+        from humpback.worker import enqueue_retake_metadata
+
+        await enqueue_retake_metadata()
 
 
 # --- the admin's side -------------------------------------------------------------------
@@ -317,6 +320,10 @@ async def end_pairing(
     await shared.settle(db)  # (what it shared with people here goes with it)
     shared.forget_links(peer_id)
     await db.commit()
+    # (So does the metadata it gave: the library is gone through again without it.)
+    from humpback.worker import enqueue_retake_metadata
+
+    await enqueue_retake_metadata()
 
 
 @router.post("/pairings/{peer_id}/hello", response_model=HelloOut)

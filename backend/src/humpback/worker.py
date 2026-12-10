@@ -327,6 +327,94 @@ async def enqueue_shared_library(peer_id: int, *, always: bool = False) -> None:
         pass
 
 
+# --- metadata: lookups, paired servers' answers and the rules (humpback.claims) -------------
+
+
+@app.task(queue="files")
+async def retake_metadata() -> None:
+    """The library built from the tags again, with what's taken in on top by the rules as
+    they are now (humpback.take_in)."""
+    from humpback import own_library, take_in
+
+    async with get_sessionmaker()() as db:
+        own = await own_library.find(db)
+        if own is None or not own.local_path_prefix:
+            return
+        counts = await take_in.retake(db, own)
+    log.info("Metadata taken in: %s", counts)
+
+
+async def enqueue_retake_metadata() -> None:
+    """(One at a time, and never while the folder is being scanned.)"""
+    from humpback import own_library
+
+    async with get_sessionmaker()() as db:
+        own = await own_library.find(db)
+    if own is None:
+        return
+    try:
+        await retake_metadata.configure(
+            lock=f"folders-{own.id}", queueing_lock="retake-metadata"
+        ).defer_async()
+    except AlreadyEnqueued:
+        pass
+
+
+@app.periodic(cron="2 * * * *", periodic_id="release-claims")
+@app.task(queue="maintenance", queueing_lock="release-claims")
+async def look_up_release_claims(timestamp: int | None = None) -> None:
+    """Hourly: the library's releases asked about on MusicBrainz (kind, first release date,
+    label, genres, titles), a few hundred an hour; those a paired server answered aren't
+    asked about."""
+    from humpback import claims
+
+    async with (
+        get_sessionmaker()() as db,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
+    ):
+        done = await claims.look_up(db, http)
+    if done:
+        log.info("Asked MusicBrainz about %d releases", done)
+        await enqueue_retake_metadata()
+
+
+@app.periodic(cron="32 * * * *", periodic_id="take-metadata")
+@app.task(queue="maintenance", queueing_lock="take-metadata")
+async def take_metadata(timestamp: int | None = None) -> None:
+    """Hourly, and when a paired server's metadata is turned on: what this server would
+    otherwise ask MusicBrainz is asked of the paired servers it takes metadata from, and
+    some of what they said before is checked against MusicBrainz
+    (humpback.federation.metadata)."""
+    from humpback import claims
+    from humpback.db.models import Peer
+    from humpback.federation import keys, metadata
+    from humpback.security.crypto import token_cipher
+
+    taken = 0
+    async with (
+        get_sessionmaker()() as db,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
+    ):
+        me = await keys.ours(db, token_cipher(get_settings()))
+        await db.commit()
+        for peer_id in await claims.trusted(db):
+            peer = await db.get(Peer, peer_id)
+            if peer is not None:
+                taken += await metadata.take(db, http, me, peer)
+        checked, stopped = await metadata.check(db, http)
+    if taken or checked:
+        log.info("Metadata from paired servers: %d answers taken, %d checked", taken, checked)
+    if taken or stopped:
+        await enqueue_retake_metadata()
+
+
+async def enqueue_take_metadata() -> None:
+    try:
+        await take_metadata.defer_async()
+    except AlreadyEnqueued:
+        pass
+
+
 @app.periodic(cron="47 * * * *", periodic_id="shared-libraries")
 @app.task(queue="maintenance", queueing_lock="shared-libraries")
 async def refresh_shared_libraries(timestamp: int | None = None) -> None:

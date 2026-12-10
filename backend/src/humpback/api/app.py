@@ -42,6 +42,7 @@ from humpback.api.routes import (
     listens,
     live,
     lyrics,
+    metadata,
     mixes,
     moar,
     music_requests,
@@ -262,6 +263,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(federation.well_known)
     app.include_router(shared_libraries.serve)
     app.include_router(shared_libraries.router)
+    app.include_router(metadata.serve)
+    app.include_router(metadata.router)
 
     if settings.static_dir:
         _mount_spa(app, settings.static_dir)

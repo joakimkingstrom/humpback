@@ -294,6 +294,20 @@ async def _release_raw(http: httpx.AsyncClient, mbid: str) -> dict[str, Any]:
     return data
 
 
+RELEASE_DETAILS = "artist-credits+labels+recordings+release-groups+genres"
+
+
+async def release_details(http: httpx.AsyncClient, mbid: str) -> dict[str, Any]:
+    """A release as MusicBrainz gives it, with its release group, labels, genres and
+    tracks (humpback.claims). Not cached: each release is asked about once."""
+    if not MBID.fullmatch(mbid):
+        raise NotFound("Not a MusicBrainz ID.")
+    data = await _get(http, f"/release/{mbid}", {"inc": RELEASE_DETAILS}, cache=False)
+    if not isinstance(data, dict):
+        raise MusicBrainzError("MusicBrainz's answer wasn't readable.")
+    return data
+
+
 def _raw_release_summary(r: dict[str, Any]) -> dict[str, Any]:
     return {**r, "track-count": sum(len(m.get("tracks") or []) for m in r.get("media") or [])}
 
@@ -423,11 +437,18 @@ async def release_groups(http: httpx.AsyncClient, artist_mbid: str) -> list[dict
 
 
 async def lookup(
-    http: httpx.AsyncClient, entity: str, mbid: str, inc: str | None = None
+    http: httpx.AsyncClient,
+    entity: str,
+    mbid: str,
+    inc: str | None = None,
+    *,
+    cache: bool = True,
 ) -> dict[str, Any]:
     """A recording, work, artist... by its MBID, with `inc` (e.g. "work-rels"). Raises
     NotFound when MusicBrainz has none, MusicBrainzError when it's busy or unreachable."""
-    data = await _get(http, f"/{entity}/{mbid}", {"inc": inc} if inc else {})
+    if not MBID.fullmatch(mbid):
+        raise NotFound("Not a MusicBrainz ID.")
+    data = await _get(http, f"/{entity}/{mbid}", {"inc": inc} if inc else {}, cache=cache)
     if not isinstance(data, dict):
         raise MusicBrainzError("MusicBrainz's answer wasn't readable.")
     return data

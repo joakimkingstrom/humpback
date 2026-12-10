@@ -14,6 +14,7 @@ from humpback.api.schemas.library_stats import *  # noqa: F403
 from humpback.api.schemas.lidarr import *  # noqa: F403
 from humpback.api.schemas.listening import *  # noqa: F403
 from humpback.api.schemas.live import *  # noqa: F403
+from humpback.api.schemas.metadata import *  # noqa: F403
 from humpback.api.schemas.player import *  # noqa: F403
 from humpback.api.schemas.playlists import *  # noqa: F403
 from humpback.api.schemas.ratings import *  # noqa: F403
