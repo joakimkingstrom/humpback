@@ -83,6 +83,11 @@ describe('Settings', () => {
     expect(within(tabs).getByRole('link', { name: 'You' })).toHaveAttribute('href', '/settings/you')
     expect(findSettings(settingsTabs(all), 'you')).toEqual({ to: '/settings/you/profile' })
     expect(findSettings(settingsTabs(all), '')).toEqual({ to: '/settings/common/library/folders' })
+    // Every tab's own address leads into that tab (an old address never shadows one).
+    for (const tab of settingsTabs(all)) {
+      const found = findSettings(settingsTabs(all), tab.slug)
+      expect('to' in found && found.to.startsWith(`/settings/${tab.slug}/`)).toBe(true)
+    }
   })
 
   it('lists a tab’s pages in groups, with the open page’s parts under it', async () => {

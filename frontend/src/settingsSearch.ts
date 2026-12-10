@@ -389,8 +389,8 @@ export function searchable(tabs: Tab[], current: TabSlug): Group[] {
 
 /** Where the addresses from before the settings were sorted into these tabs lead now
  * (bookmarks, links in old notifications, an installed app's start page). */
+// (A tab's own address, such as "common", is never here: it's the tab's link.)
 const MOVED: Record<string, string> = {
-  common: 'you/appearance',
   'common/look': 'you/appearance',
   'common/music': 'common/library/folders',
   'common/news': 'you/account/news',
