@@ -207,6 +207,13 @@ h1 { font: 400 30px/1.1 var(--display); margin: 0; text-wrap: balance; }
 .grouphead .n { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; padding-right: 2px; }
 .groupempty { margin: 0 0 0 22px; padding: 3px 8px; font-size: 13px; color: var(--muted); }
 
+/* Comments: a note of your own on a page, a subpage or a section. */
+.cmt { grid-column: 2 / -1; margin: 2px 0 0; background: var(--warn-soft); color: var(--warn); border-radius: 8px; padding: 6px 9px; font-size: 13px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; text-align: left; border: 0; width: 100%; display: block; }
+.cmt b { font-weight: 700; }
+textarea.cmt-edit { grid-column: 2 / -1; display: block; width: 100%; min-height: 64px; margin-top: 2px; border: 1px solid var(--water); border-radius: 8px; padding: 6px 9px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; resize: vertical; }
+.cmts { display: grid; gap: 6px; margin: 0 0 10px; }
+.mark { font-size: 11px; color: var(--warn); background: var(--warn-soft); border-radius: 999px; padding: 0 6px; font-weight: 700; }
+.ghost.tiny { padding: 2px 8px; font-size: 12px; }
 .tray { margin-top: 22px; border: 1px solid var(--warn); background: var(--warn-soft); border-radius: 12px; padding: 12px; }
 .tray h2 { color: var(--warn); }
 .tray p { margin: 0 0 8px; font-size: 13px; color: var(--warn); }
@@ -234,7 +241,7 @@ textarea.copy { width: 100%; height: 220px; margin-top: 12px; border: 1px solid 
   <header class="top">
     <div>
       <h1>Settings layout</h1>
-      <p class="lede">Humpback's settings as they are today. Drag tabs, groups, pages, subpages and sections to where they should go, or use each one's ⋯ menu. Each section is drawn with roughly what's in it. Nothing here changes the app.</p>
+      <p class="lede">Humpback's settings as they are today. Drag tabs, groups, pages, subpages and sections to where they should go, or use each one's ⋯ menu. Pages, subpages and sections can each carry a comment of yours. Each section is drawn with roughly what's in it. Nothing here changes the app.</p>
     </div>
     <div class="actions">
       <span class="status" id="status"><i></i><span>Opening…</span></span>
@@ -542,6 +549,7 @@ let state = JSON.parse(START)
 let sel = { tab: state.tabs[0].id, page: state.tabs[0].pages[0].id, sub: null }
 let history = []
 let editing = null // id of the thing being renamed
+let commenting = null // id of the thing whose comment is being written
 let drag = null
 let seq = Date.now() % 100000
 let peek = (() => { try { return localStorage.getItem('humpback-settings-layout-peek') !== 'off' } catch (e) { return true } })()
@@ -702,6 +710,33 @@ function rename(id, name) {
   if (!f || !to || to === f.item.name) return render()
   change(() => { f.item.name = to })
 }
+function setNote(id, text) {
+  const f = find(id); const to = text.trim()
+  commenting = null
+  if (!f || to === (f.item.note || '')) return render()
+  change(() => { if (to) f.item.note = to; else delete f.item.note })
+}
+/** Open a page's, subpage's or section's comment for writing, going to where it is first. */
+function comment(id) {
+  const f = find(id)
+  if (!f) return
+  if (f.kind === 'page') sel = { tab: f.tab.id, page: f.item.id, sub: sel.page === f.item.id ? sel.sub : null }
+  if (f.kind === 'sub') sel = { tab: f.tab.id, page: f.page.id, sub: f.item.id }
+  commenting = id; closeMenu(); render()
+}
+/** A comment as it stands (click to change it), or the box it's written in. `lead`: whose it is. */
+function noteBox(item, lead) {
+  if (commenting === item.id) {
+    const area = el('textarea', { class: 'cmt-edit', 'aria-label': `Comment on ${item.name}`, placeholder: 'A comment: Enter keeps it, Shift+Enter for a new line, Esc leaves it as it was', onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); setNote(item.id, area.value) } if (e.key === 'Escape') { commenting = null; render() } e.stopPropagation() }, onblur: () => { if (commenting === item.id) setNote(item.id, area.value) }, onclick: (e) => e.stopPropagation() })
+    area.value = item.note || ''
+    setTimeout(() => { area.focus(); area.setSelectionRange(area.value.length, area.value.length) }, 0)
+    return area
+  }
+  if (!item.note) return null
+  return el('button', { type: 'button', class: 'cmt', 'aria-label': `Comment on ${item.name}: ${item.note}. Change it`, onclick: (e) => { e.stopPropagation(); commenting = item.id; render() } }, lead ? el('b', { text: `${lead}: ` }) : null, item.note)
+}
+const noteItem = (item) => ({ label: item.note ? 'Change the comment' : 'Add a comment', run: () => comment(item.id) })
+const noteMark = (item) => (item.note ? el('span', { class: 'mark', title: item.note, 'aria-label': 'Has a comment', text: '✎' }) : null)
 function addTab() {
   change(() => { const t = { id: fresh('t'), name: 'New tab', groups: [], pages: [] }; state.tabs.push(t); sel = { tab: t.id, page: null, sub: null }; editing = t.id })
 }
@@ -822,6 +857,7 @@ function pageMenu(p, t) {
   const i = sibs.indexOf(p); const n = sectionsOf(p).length
   return [
     { label: 'Rename', run: () => { editing = p.id; render() } },
+    noteItem(p),
     { label: 'Add a subpage', run: () => addSub(p) },
     { label: 'Move up', off: i === 0, run: () => pageNudge(p, t, -1) },
     { label: 'Move down', off: i === sibs.length - 1, run: () => pageNudge(p, t, 1) },
@@ -842,6 +878,7 @@ function subMenu(u, p, t) {
   const i = p.subs.indexOf(u); const n = u.sections.length
   return [
     { label: 'Rename', run: () => { editing = u.id; render() } },
+    noteItem(u),
     { label: 'Move up', off: i === 0, run: () => nudge(u.id, -1) },
     { label: 'Move down', off: i === p.subs.length - 1, run: () => nudge(u.id, 1) },
     { label: 'Move under another page', more: () => state.tabs.flatMap((x) => x.pages.filter((y) => y !== p).map((y) => ({ label: `${x.name} → ${y.name}`, run: () => moveSub(u.id, y.id) }))) },
@@ -854,6 +891,7 @@ function sectionMenu(s, node) {
   const list = node ? node.sections : state.unplaced; const i = list.indexOf(s)
   return [
     { label: 'Rename', off: !node, run: () => { editing = s.id; render() } },
+    ...(node ? [noteItem(s)] : []),
     { label: 'Move earlier', off: !node || i === 0, run: () => nudge(s.id, -1) },
     { label: 'Move later', off: !node || i === list.length - 1, run: () => nudge(s.id, 1) },
     { label: 'Move to', more: () => [{ head: 'Pages and subpages' }, ...places(node).map((d) => ({ label: d.label, run: () => moveSection(s.id, d.id) }))] },
@@ -865,7 +903,7 @@ function sectionMenu(s, node) {
 /* ---------- dragging ---------- */
 function draggable(node, kind, id) {
   node.setAttribute('draggable', 'true')
-  node.addEventListener('dragstart', (e) => { if (editing) return e.preventDefault(); drag = { kind, id }; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', id) } catch (x) { /* fine */ } ; e.stopPropagation(); setTimeout(() => node.classList.add('dragging'), 0) })
+  node.addEventListener('dragstart', (e) => { if (editing || commenting) return e.preventDefault(); drag = { kind, id }; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', id) } catch (x) { /* fine */ } ; e.stopPropagation(); setTimeout(() => node.classList.add('dragging'), 0) })
   node.addEventListener('dragend', () => { drag = null; node.classList.remove('dragging'); document.querySelectorAll('.drop').forEach((n) => n.classList.remove('drop')) })
 }
 function droppable(node, takes, onDrop) {
@@ -893,6 +931,7 @@ function render() {
   const nMoved = sections.filter(([s, t, p, u]) => moved(s, t, p, u)).length
   const nNew = sections.filter(([s]) => !s.was).length
   const nWidth = sections.filter(([s]) => s.was && s.was.width !== s.width).length
+  const nNotes = sections.filter(([s]) => s.note).length + state.tabs.reduce((n, t) => n + t.pages.reduce((m, p) => m + (p.note ? 1 : 0) + p.subs.filter((u) => u.note).length, 0), 0)
   const nSubs = state.tabs.reduce((n, t) => n + t.pages.reduce((m, p) => m + p.subs.length, 0), 0)
   const stat = (n, label, cls) => el('li', { class: cls || '' }, el('b', { text: String(n) }), ` ${label}`)
   $('counts').replaceChildren(...[
@@ -904,6 +943,7 @@ function render() {
     nMoved ? stat(nMoved, 'moved', 'moved') : null,
     nWidth ? stat(nWidth, nWidth === 1 ? 'width changed' : 'widths changed', 'moved') : null,
     nNew ? stat(nNew, 'new', 'moved') : null,
+    nNotes ? stat(nNotes, nNotes === 1 ? 'comment' : 'comments', 'attn') : null,
     state.unplaced.length ? stat(state.unplaced.length, 'not placed yet', 'attn') : null,
   ].filter(Boolean))
   $('undo').disabled = !history.length
@@ -936,6 +976,7 @@ function render() {
     const row = el('div', { class: `row${p === page && !p.subs.length ? ' on' : ''}`, 'data-id': p.id },
       grip(),
       editing === p.id ? nameOrEdit(p, 'span') : el('button', { type: 'button', class: 'name', text: p.name, 'aria-current': p === page ? 'page' : null, onclick: () => { sel = { tab: tab.id, page: p.id, sub: null }; render() }, ondblclick: () => { editing = p.id; render() } }),
+      noteMark(p),
       whoBadge(p.who),
       el('span', { class: 'n', text: String(sectionsOf(p).length) }),
       kebab(`${p.name}: more`, () => pageMenu(p, tab)),
@@ -950,6 +991,7 @@ function render() {
       const line = el('div', { class: `row${p === page && u === sub ? ' on' : ''}`, 'data-id': u.id },
         grip(),
         editing === u.id ? nameOrEdit(u, 'span') : el('button', { type: 'button', class: 'name', text: u.name, 'aria-current': p === page && u === sub ? 'page' : null, onclick: () => { sel = { tab: tab.id, page: p.id, sub: u.id }; render() }, ondblclick: () => { editing = u.id; render() } }),
+        noteMark(u),
         el('span', { class: 'n', text: String(count(u)) }),
         kebab(`${u.name}: more`, () => subMenu(u, p, tab)),
       )
@@ -1001,6 +1043,7 @@ function render() {
       kebab(`${s.name}: more`, () => sectionMenu(s, node)),
       was ? el('p', { class: 'was', text: `Was in ${NAMES[`${s.was.at[0]}/${s.was.at[1]}/${s.was.at[2] || ''}`] || 'another place'}` }) : null,
       !s.was ? el('p', { class: 'new', text: 'New: not in the app today' }) : null,
+      noteBox(s),
       peek ? sketch(s) : el('div', { class: 'skeleton', 'aria-hidden': 'true' }, el('i'), el('i')),
       el('div', { class: 'foot' },
         el('div', { class: 'seg', role: 'group', 'aria-label': `Where ${s.name} goes` },
@@ -1010,6 +1053,7 @@ function render() {
           }),
         ),
         whoBadge(s.who !== page.who ? s.who : ''),
+        commenting === s.id ? null : el('button', { type: 'button', class: 'ghost tiny', text: s.note ? 'Change comment' : '+ Comment', onclick: () => comment(s.id) }),
       ),
     )
     draggable(card, 'section', s.id)
@@ -1041,7 +1085,9 @@ function render() {
       el('h2', { text: sub ? sub.name : page.name }),
       el('span', { class: 'path', text: sub ? `${tab.name} → ${page.name}` : tab.name }),
       whoBadge(page.who),
+      ...[page, sub].filter((x) => x && !x.note && commenting !== x.id).map((x) => el('button', { type: 'button', class: 'ghost tiny', text: sub ? `+ Comment on ${x.name}` : '+ Comment', onclick: () => comment(x.id) })),
     ),
+    el('div', { class: 'cmts' }, [page, sub].filter(Boolean).map((x) => noteBox(x, sub ? x.name : ''))),
     el('p', { class: 'hint', text: 'Drag a section by its handle onto another section, or onto a page or subpage on the left. Drop it on the left or the right column to put it there, or use Left, Right and Full on the section. Double-click a name to change it.' }),
     grid,
     el('div', { class: 'addline' }, el('button', { type: 'button', class: 'ghost', text: '+ Section', onclick: () => addSection(node) })),
@@ -1081,6 +1127,7 @@ function tray() {
 /* ---------- the result as text ---------- */
 function outline() {
   const lines = []
+  const said = (item, pad) => { if (item.note) item.note.split('\n').forEach((l, i) => lines.push(`${pad}${i ? '  ' : '> '}${l}`)) }
   const sec = (s, t, p, u, pad) => {
     const notes = [s.width === 'full' ? 'full width' : s.col === 'right' ? 'right column' : 'left column']
     if (!s.was) notes.push('NEW')
@@ -1091,13 +1138,15 @@ function outline() {
     }
     if (s.who) notes.push(s.who === 'admin' ? 'admins only' : 'owner only')
     lines.push(`${pad}- ${s.name} [${notes.join('; ')}]`)
+    said(s, `${pad}  `)
   }
   for (const t of state.tabs) {
     lines.push(`# ${t.name}`)
     for (const { group, pages } of buckets(t)) for (const p of pages) {
       if (p === pages[0] && (group || t.groups.length)) lines.push(`  [${group ? group.name : 'No group'}]`)
       lines.push(`  ${p.name}${p.who ? ` (${p.who === 'admin' ? 'admins' : 'owner'})` : ''}`)
-      if (p.subs.length) for (const u of p.subs) { lines.push(`    ${u.name}`); u.sections.forEach((s) => sec(s, t, p, u, '      ')) }
+      said(p, '    ')
+      if (p.subs.length) for (const u of p.subs) { lines.push(`    ${u.name}`); said(u, '      '); u.sections.forEach((s) => sec(s, t, p, u, '      ')) }
       else p.sections.forEach((s) => sec(s, t, p, null, '    '))
     }
     lines.push('')
