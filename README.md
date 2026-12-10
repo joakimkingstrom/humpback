@@ -12,7 +12,7 @@ A self-hosted music server and player, for a folder of music of your own or alon
 Humpback isn't affiliated with or endorsed by Plex.
 
 > [!WARNING]
-> Humpback is in active development, and things can change quickly, sometimes several versions in one day. Before you update, read the [release notes](https://github.com/joakimkingstrom/plekstender/releases), and take regular [backups](#backups).
+> Humpback is in active development, and things can change quickly, sometimes several versions in one day. Before you update, read the [release notes](https://github.com/joakimkingstrom/humpback/releases), and take regular [backups](#backups).
 
 ![Play mode's home: recently played albums, Plex's mixes for you, your radios, the sidebar and the player bar](docs/screenshots/play-home.png)
 
@@ -75,21 +75,6 @@ HUMPBACK_IMAGE=ghcr.io/joakimkingstrom/humpback:staging
 ```
 
 `docker compose pull && docker compose up -d` updates it.
-
-### Coming from Plekstender
-
-Humpback used to be called Plekstender. An install from then keeps everything (the database, artwork, settings), with a few changes by hand, once:
-
-1. Take the new `compose.yaml` (and `.env.example`, to compare).
-2. In `.env`:
-   - add `COMPOSE_PROJECT_NAME=plekstender`, so Compose keeps using the volumes it made under the old name. Without it, Humpback starts empty (the old volumes are still there: add the line and start again);
-   - make sure `POSTGRES_USER` and `POSTGRES_DB` are there, with what they were (`plekstender` unless you chose otherwise);
-   - rename the settings that started with `PLEKSTENDER_` to `HUMPBACK_` (`PLEKSTENDER_PORT` is now `HUMPBACK_PORT`, and so on), and `PLEK_SONIC_IMAGE` to `HUMPBACK_SONIC_IMAGE`;
-   - if you named an image, it's now `ghcr.io/joakimkingstrom/humpback` (and `humpback-sonic`), with the same tags;
-   - with the `tailscale` profile, add `TAILSCALE_HOSTNAME=plekstender` to keep the address it has.
-3. `docker compose pull && docker compose up -d`.
-
-Everyone signs in once more, and the desktop app is a new one to install (it takes its settings from the old one).
 
 ### On a phone
 
@@ -183,4 +168,6 @@ Every image built from `main` gets the next version number (`0.2.<commits>`), sh
 
 ## Licence
 
-MIT
+Humpback is free software, under the [GNU General Public License](LICENSE), version 3 or (at your option) any later version. It comes with no warranty.
+
+The models the sonic analyser downloads have terms of their own (see `analyser/README.md`): some are for non-commercial use only.

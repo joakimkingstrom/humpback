@@ -3,7 +3,7 @@
 Sonic analysis for a music library: what each track *sounds* like, worked out from the audio
 and kept in one open SQLite file that any program can read.
 
-It's part of [Humpback](https://github.com/joakimkingstrom/plekstender) but doesn't need
+It's part of [Humpback](https://github.com/joakimkingstrom/humpback) but doesn't need
 it: no server, no account, no GPU. Point it at a folder of music.
 
 ```sh
@@ -132,9 +132,9 @@ or wherever `--models` or `HUMPBACK_SONIC_MODELS` says, and checked against know
 - **CLAP** ([laion/clap-htsat-unfused](https://huggingface.co/laion/clap-htsat-unfused)), in
   [Xenova's ONNX export](https://huggingface.co/Xenova/clap-htsat-unfused), Apache 2.0.
 
-humpback-sonic's own code is MIT. It doesn't use the Essentia library, PyTorch or TensorFlow: the
-models run in ONNX Runtime, and the spectrograms they need are computed here, checked against
-the originals.
+humpback-sonic's own code is under the GNU General Public License, version 3 or later. It
+doesn't use the Essentia library, PyTorch or TensorFlow: the models run in ONNX Runtime, and
+the spectrograms they need are computed here, checked against the originals.
 
 ### How good it is
 

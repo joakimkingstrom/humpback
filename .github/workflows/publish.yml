@@ -99,7 +99,7 @@ jobs:
           labels: |
             org.opencontainers.image.title=Humpback
             org.opencontainers.image.description=Self-hosted helper app for Plex and Plexamp music libraries
-            org.opencontainers.image.licenses=MIT
+            org.opencontainers.image.licenses=GPL-3.0-or-later
             org.opencontainers.image.version=${{ steps.version.outputs.version }}
             org.opencontainers.image.revision=${{ steps.commit.outputs.sha }}
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
