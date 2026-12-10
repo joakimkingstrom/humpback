@@ -39,6 +39,8 @@ when it changes.
   header. The same for any FLAC of the same audio, however it's compressed.
 - `packets-sha256:<64 hex>`: for everything else (and FLACs whose encoder left the MD5 out),
   the SHA-256 of the compressed audio packets, in order, without the tags or the container.
+  (Tags after the audio, as MP3s have them, were once counted in: `same_audio` (`packets_id`,
+  `audio_id`) names the record of audio that's known under such an older identity.)
 
 ### `files`: where the audio is
 `path` (absolute, as humpback-sonic saw it), `size`, `mtime`, `audio_id`. Several files can hold

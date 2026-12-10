@@ -251,6 +251,27 @@ def analyse_folder(
         if report:
             report(progress, f"{path.name}: {result}" if isinstance(result, str) else path.name)
 
+    def retagged(path: Path, size: int) -> str | None:
+        """The record of a changed file's audio, going by its packets (read through,
+        nothing decoded)."""
+        packets = audio.packets_id(path)
+        if not packets or store.is_current(packets, level):
+            return packets
+        if same := store.same_audio(packets):
+            return same
+        # Analysed when an identity still took in the tags after the audio: a file that
+        # has such tags and is the same size to the byte has had them written again.
+        was = store.linked(str(path))
+        if (
+            was
+            and was[0] == size
+            and was[1].startswith("packets-sha256:")
+            and audio.audio_end(path) is not None
+        ):
+            store.call_same(packets, was[1])
+            return was[1]
+        return packets
+
     def moved(item: tuple[Path, int, float]) -> bool:
         """Audio that's already analysed, under a new name or with new tags: nothing to do.
         (Looked at only now, a file at a time: it means opening the file, and on a first
@@ -259,7 +280,7 @@ def analyse_folder(
         path, size, mtime = item
         quick = audio.quick_id(path)
         if not quick and str(path) in changed:
-            quick = audio.packets_id(path)  # (no FLAC MD5 to go by: an MP3, say)
+            quick = retagged(path, size)  # (no FLAC MD5 to go by: an MP3, say)
         if not quick or not store.is_current(quick, level):
             return False
         store.link(str(path), size, mtime, quick)

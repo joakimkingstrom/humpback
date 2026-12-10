@@ -133,6 +133,58 @@ def quick_id(path: Path) -> str | None:
     return f"flac-md5:{md5}" if md5 else None
 
 
+def audio_end(path: Path) -> int | None:
+    """Where the audio stops in a file with tags after it (ID3v1, Lyrics3, APEv2, as MP3s
+    have them): the decoder hands those over as the end of the last packet. None when
+    there are none."""
+    try:
+        with path.open("rb") as f:
+            whole = end = f.seek(0, 2)
+
+            def tail(count: int) -> bytes:
+                if end < count:
+                    return b""
+                f.seek(end - count)
+                return f.read(count)
+
+            while True:
+                if tail(128)[:3] == b"TAG":
+                    end -= 128
+                elif (ape := tail(32))[:8] == b"APETAGEX":
+                    size = int.from_bytes(ape[12:16], "little")
+                    header = 32 if int.from_bytes(ape[20:24], "little") & 0x80000000 else 0
+                    if not 32 <= size <= end - header:
+                        break
+                    end -= size + header
+                elif (lyrics := tail(15))[6:] == b"LYRICS200" and lyrics[:6].isdigit():
+                    if int(lyrics[:6]) + 15 > end:
+                        break
+                    end -= int(lyrics[:6]) + 15
+                else:
+                    break
+            return end if end < whole else None
+    except OSError:
+        return None
+
+
+class _Packets:
+    """The SHA-256 of a file's compressed audio packets, in order, with whatever tags
+    follow the audio left out: new tags mustn't make it other audio."""
+
+    def __init__(self, path: Path) -> None:
+        self.digest = hashlib.sha256()
+        self.end = audio_end(path)
+
+    def feed(self, packet: Any) -> None:
+        data = bytes(packet)
+        if self.end is not None and packet.pos is not None and packet.pos >= 0:
+            data = data[: max(0, self.end - packet.pos)]
+        self.digest.update(data)
+
+    def identity(self) -> str:
+        return f"packets-sha256:{self.digest.hexdigest()}"
+
+
 def packets_id(path: Path) -> str | None:
     """The audio's identity from its compressed packets, with nothing decoded: the whole
     file is read, which is quick beside analysing it. For a file that was analysed before
@@ -146,14 +198,14 @@ def packets_id(path: Path) -> str | None:
         stream = next((s for s in container.streams if s.type == "audio"), None)
         if stream is None:
             return None
-        digest = hashlib.sha256()
+        digest = _Packets(path)
         try:
             for packet in container.demux(stream):
                 if packet.size:
-                    digest.update(bytes(packet))
+                    digest.feed(packet)
         except (av.error.FFmpegError, ValueError):
             pass  # (a damaged ending: an analysis hashes what could be read, too)
-    return f"packets-sha256:{digest.hexdigest()}"
+    return digest.identity()
 
 
 # A file must be this much longer than the stretch asked for, for only the stretch to be read.
@@ -238,7 +290,7 @@ def _skim(path: Path) -> _Skimmed:
         plain = av.AudioResampler(format="flt", rate=rate)  # (the samples as they are)
         block = max(1, rate // BLOCKS_PER_S)
         md5 = flac_md5(path)
-        digest = hashlib.sha256()
+        digest = _Packets(path)
         powers: list[Any] = []
         left = np.zeros(0, dtype=np.float32)
         samples = 0
@@ -246,7 +298,7 @@ def _skim(path: Path) -> _Skimmed:
         try:
             for packet in container.demux(stream):
                 if packet.size and not md5:
-                    digest.update(bytes(packet))
+                    digest.feed(packet)
                 if truncated:
                     if md5:
                         break
@@ -267,7 +319,7 @@ def _skim(path: Path) -> _Skimmed:
     if samples < rate:
         raise Unreadable("less than a second of audio")
     return _Skimmed(
-        identity=f"flac-md5:{md5}" if md5 else f"packets-sha256:{digest.hexdigest()}",
+        identity=f"flac-md5:{md5}" if md5 else digest.identity(),
         seconds=samples / rate,
         truncated=truncated,
         power=np.concatenate(powers),
@@ -295,7 +347,7 @@ def _decode(path: Path, skimmed: _Skimmed | None, loudest: float | None) -> Deco
         to48 = av.AudioResampler(format="flt", rate=48000)
         to16 = av.AudioResampler(format="flt", rate=16000)
         stats = StreamStats()
-        digest = hashlib.sha256()
+        digest = _Packets(path)
         parts48: list[Floats] = []
         parts16: list[Floats] = []
         seconds = 0.0
@@ -320,7 +372,7 @@ def _decode(path: Path, skimmed: _Skimmed | None, loudest: float | None) -> Deco
                 container.seek(int(stretch[0] / stream.time_base), stream=stream)
             for packet in container.demux(stream):
                 if packet.size and not stretch:
-                    digest.update(bytes(packet))
+                    digest.feed(packet)
                 if truncated:
                     continue  # still hashing the rest: the identity is of the whole file
                 if stretch and packet.pts is not None:
@@ -361,7 +413,7 @@ def _decode(path: Path, skimmed: _Skimmed | None, loudest: float | None) -> Deco
             quieter_db=skimmed.quieter_db(stretch),
         )
     return Decoded(
-        audio_id=f"flac-md5:{md5}" if md5 else f"packets-sha256:{digest.hexdigest()}",
+        audio_id=f"flac-md5:{md5}" if md5 else digest.identity(),
         mono16=np.concatenate(parts16),
         mono48=mono48,
         stats=stats,

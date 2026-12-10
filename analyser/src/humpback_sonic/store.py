@@ -97,6 +97,10 @@ CREATE TABLE IF NOT EXISTS words (
     dims INTEGER NOT NULL,
     data BLOB NOT NULL
 );
+CREATE TABLE IF NOT EXISTS same_audio (
+    packets_id TEXT PRIMARY KEY,
+    audio_id TEXT NOT NULL REFERENCES tracks (audio_id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS failures (
     path TEXT PRIMARY KEY,
     size INTEGER NOT NULL,
@@ -209,6 +213,24 @@ class Store:
     def linked_files(self) -> set[str]:
         """Every file that's been analysed before, whatever it looks like now."""
         return {path for (path,) in self.db.execute("SELECT path FROM files")}
+
+    def linked(self, path: str) -> tuple[int, str] | None:
+        """A file as it was when its audio was last known: (size, audio id)."""
+        row = self.db.execute("SELECT size, audio_id FROM files WHERE path = ?", (path,)).fetchone()
+        return (int(row[0]), str(row[1])) if row else None
+
+    def same_audio(self, packets_id: str) -> str | None:
+        """The record of audio that's known under an older identity (see `call_same`)."""
+        row = self.db.execute(
+            "SELECT audio_id FROM same_audio WHERE packets_id = ?", (packets_id,)
+        ).fetchone()
+        return str(row[0]) if row else None
+
+    def call_same(self, packets_id: str, audio_id: str) -> None:
+        """Audio with this identity is what that record is of. (An identity used to take
+        in the tags after an MP3's audio, so new tags made it another: the record keeps
+        the identity it has, and the audio is known by both.)"""
+        self.db.execute("INSERT OR REPLACE INTO same_audio VALUES (?, ?)", (packets_id, audio_id))
 
     def failed_files(self, *, retry: bool = False) -> dict[str, tuple[int, float]]:
         """The files not to try again: all that failed, or with `retry` only the ones with no

@@ -12,7 +12,7 @@ import av
 import numpy as np
 import pytest
 
-from humpback_sonic import benchmark, cli, instruments, search, store
+from humpback_sonic import audio, benchmark, cli, instruments, search, store
 from humpback_sonic.analyse import analyse_folder, music_files
 
 from .conftest import FakeAnalyser, tone, write_flac, write_wav
@@ -116,7 +116,10 @@ def _retag(path: Path, title: str) -> None:
         for b in data[6:10]:
             had = (had << 7) | (b & 0x7F)
         data = data[10 + had :]
-    path.write_bytes(b"ID3\x04\x00\x00" + size + frame + data)
+    if data[-128:-125] == b"TAG":
+        data = data[:-128]
+    old = b"TAG" + title.encode()[:30].ljust(125, b"\x00")  # (and an ID3v1 tag after it)
+    path.write_bytes(b"ID3\x04\x00\x00" + size + frame + data + old)
 
 
 def test_a_retagged_file_that_is_not_flac(
@@ -146,6 +149,31 @@ def test_a_retagged_file_that_is_not_flac(
     assert store.Store(db).audio_id_of(str(song)) == was
     p = run(music, db, analyser)
     assert (p.analysed, p.moved) == (1, 0)
+
+    # The tags after the audio aren't part of what it is, whatever they say.
+    _retag(song, "F, once more")
+    assert audio.audio_end(song) == song.stat().st_size - 128
+    p = run(music, db, analyser)
+    assert (p.analysed, p.moved) == (0, 1)
+    assert store.Store(db).audio_id_of(str(song)) == was
+
+    # Analysed when those tags still counted (its record has another identity): written
+    # again at the same size, it's the same audio, and stays so however it's tagged after.
+    older = "packets-sha256:old"
+    s = store.Store(db)
+    s.db.execute("PRAGMA foreign_keys = OFF")
+    for table in ("tracks", "files", "measures", "styles", "vectors"):
+        s.db.execute(f"UPDATE {table} SET audio_id = ? WHERE audio_id = ?", (older, was))
+    s.commit()
+    s.close()
+    data = song.read_bytes()
+    song.write_bytes(data[:-100] + b"x" * 100)
+    p = run(music, db, analyser)
+    assert (p.analysed, p.moved) == (0, 1)
+    _retag(song, "F, with a far longer title than it had before")
+    p = run(music, db, analyser)
+    assert (p.analysed, p.moved) == (0, 1)
+    assert store.Store(db).audio_id_of(str(song)) == older
 
 
 def test_an_older_analysis_is_done_again(
