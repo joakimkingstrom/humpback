@@ -37,11 +37,12 @@ export const roundButton =
 export const iconButton = 'rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text disabled:pointer-events-none disabled:opacity-35'
 
 const PILL_TONES = {
-  filled: 'bg-surface-2 hover:bg-border',
-  muted: 'bg-surface-2 text-muted hover:text-text',
+  filled: 'border border-transparent bg-surface-2 hover:bg-border',
+  muted: 'border border-transparent bg-surface-2 text-muted hover:text-text',
   plain: 'border border-border text-muted hover:text-text',
-  accent: 'bg-accent/15 text-accent hover:bg-accent/25',
+  accent: 'border border-transparent bg-accent/15 text-accent hover:bg-accent/25',
 }
+// (Every tone has a border, seen or not, so pills in a row are one size whatever their tones.)
 
 /** A pill that goes somewhere (a similar artist, a country): filled, quieter (plain), filled
  * but faded (muted: an artist not in the library) or in the accent colour; md for a row of
