@@ -404,11 +404,37 @@ async def test_ratings_and_plays_come_over_from_plex(
     shared = {title: on for title, on in there.items() if title in here}
     assert shared and await had(ours) == {}
 
+    # Two playlists in Plex: one with a track that's here too, one with none of them.
+    plex_keys = dict(
+        await _rows(f"SELECT title, rating_key FROM tracks WHERE server_id = {theirs}")  # noqa: S608
+    )
+    one_here = next(iter(shared))
+    not_here = next(title for title in plex_keys if title not in here)
+    token = "srv-owner"
+    plex.library.playlists[901] = {
+        "token": token,
+        "title": "Road trip",
+        "summary": "For the car",
+        "items": [plex_keys[not_here], plex_keys[one_here]],
+    }
+    plex.library.playlists[902] = {
+        "token": token,
+        "title": "Nothing here",
+        "summary": "",
+        "items": [plex_keys[not_here]],
+    }
+
     assert (await owner.post(f"{URL}/import/{ours}", headers=CSRF)).status_code == 404
     done = await owner.post(f"{URL}/import/{theirs}", headers=CSRF)
     assert done.status_code == 200, done.text
     found = done.json()
     assert found["matched"] == 3 and found["tracks"] == 6
+    assert found["playlists"] == 1
+    made = await _rows(
+        "SELECT p.title, p.summary, t.title FROM own_playlists p JOIN tracks t"
+        " ON t.server_id = p.server_id AND t.rating_key = (p.track_keys->>0)::bigint"
+    )
+    assert [tuple(row) for row in made] == [("Road trip", "For the car", one_here)]
     assert await had(ours) == shared
     assert found["ratings"] >= sum(1 for rating, _ in shared.values() if rating is not None)
 
@@ -429,7 +455,7 @@ async def test_ratings_and_plays_come_over_from_plex(
         )
         await db.commit()
     again = (await owner.post(f"{URL}/import/{theirs}", headers=CSRF)).json()
-    assert (again["ratings"], again["played"]) == (0, 0)
+    assert (again["ratings"], again["played"], again["playlists"]) == (0, 0, 0)
     assert (await had(ours))["Karma Police"][0] == 3
     assert await had(theirs) == there
 

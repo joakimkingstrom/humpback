@@ -256,9 +256,10 @@ function FromPlex() {
     <div className="space-y-2 border-t border-border pt-4 text-sm">
       <p className="font-medium">Bring over from Plex</p>
       <p className="text-muted">
-        Everyone&rsquo;s ratings and play counts from a Plex library with the same music, as it was last synced. Tracks are matched by their
-        files, or by artist, album and title. Nothing is taken away on either side, and a rating made here since is kept, so it can be done
-        again.
+        Everyone&rsquo;s ratings, play counts and playlists from a Plex library with the same music. Tracks are matched by their files, or
+        by artist, album and title. Ratings and play counts are as Plex was last synced; playlists are read from Plex now, with the tracks
+        that are here too. Nothing is taken away on either side, a rating made here since is kept, and a playlist whose name someone already
+        has here is left alone, so it can be done again.
       </p>
       <div className="flex flex-wrap gap-2">
         {plex.map((s) => (
@@ -277,7 +278,7 @@ function FromPlex() {
         <Notice>
           {got.matched.toLocaleString()} of its {got.tracks.toLocaleString()} tracks are here too. {got.ratings.toLocaleString()}{' '}
           {got.ratings === 1 ? 'rating' : 'ratings'} and {got.played.toLocaleString()} play {got.played === 1 ? 'count' : 'counts'} came
-          over.
+          over, and {got.playlists.toLocaleString()} {got.playlists === 1 ? 'playlist' : 'playlists'}.
         </Notice>
       )}
     </div>

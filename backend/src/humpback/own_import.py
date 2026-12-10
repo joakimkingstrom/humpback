@@ -13,18 +13,32 @@ of Plex, or once more files have been read.
 
 The plays themselves need no bringing over: the listening history is one for all sources,
 and matches whichever library has the track.
+
+Playlists are the one thing asked of Plex itself, since they're kept there and not in the
+mirror: each person's audio playlists are read with their own connection, and made here with
+the tracks that are here too, in the same order. One whose name the person already has here
+is left alone, so this too can be run again. Someone whose Plex can't be reached is skipped.
 """
 
 from __future__ import annotations
 
+import logging
 from collections import Counter
 from typing import Any
 
+import httpx
 from sqlalchemy import and_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback.db.models import Album, PlexServer, Track, UserItemState
+from humpback import own_playlists
+from humpback.config import Settings
+from humpback.db.models import Album, OwnPlaylist, PlexServer, Track, UserItemState, UserServer
+from humpback.plex.server import client_for
+from humpback.plex.tv import PlexError
+from humpback.security.crypto import DecryptionError
 from humpback.sync.parse import normalise_title
+
+log = logging.getLogger(__name__)
 
 CHUNK = 20000
 _COPY = text(
@@ -106,9 +120,12 @@ def _parents(
     return {parent: counted.most_common(1)[0][0] for parent, counted in votes.items()}
 
 
-async def from_plex(db: AsyncSession, own: PlexServer, plex: PlexServer) -> dict[str, int]:
+async def from_plex(
+    db: AsyncSession, own: PlexServer, plex: PlexServer
+) -> tuple[dict[str, int], dict[int, int]]:
     """Bring over what people have on `plex`'s library. Returns how much matched and how many
-    ratings and play counts came over. The caller commits."""
+    ratings and play counts came over, and which track there is which here (for the
+    playlists). The caller commits."""
     theirs, ours = await _tracks(db, plex.id), await _tracks(db, own.id)
     tracks = pair(plex, theirs, ours)
     matched = {
@@ -130,12 +147,62 @@ async def from_plex(db: AsyncSession, own: PlexServer, plex: PlexServer) -> dict
             },
         )
     after = await _carried(db, own.id)
-    return {
+    counts = {
         "tracks": len(theirs),
         "matched": len(tracks),
         "ratings": after[0] - before[0],
         "played": after[1] - before[1],
     }
+    return counts, tracks
+
+
+async def playlists_from_plex(
+    db: AsyncSession,
+    settings: Settings,
+    http: httpx.AsyncClient,
+    own: PlexServer,
+    plex: PlexServer,
+    tracks: dict[int, int],
+) -> int:
+    """Each person's Plex playlists, made here from the tracks that are here too (`tracks`:
+    Plex's track → ours). Returns how many were made. The caller commits."""
+    here = set(await db.scalars(select(UserServer.user_id).where(UserServer.server_id == own.id)))
+    theirs = await db.scalars(
+        select(UserServer).where(
+            UserServer.server_id == plex.id, UserServer.connection_kind != "own"
+        )
+    )
+    made = 0
+    for us in list(theirs):
+        if us.user_id not in here:
+            continue
+        have = {
+            title.casefold()
+            for title in await db.scalars(
+                select(OwnPlaylist.title).where(
+                    OwnPlaylist.server_id == own.id, OwnPlaylist.user_id == us.user_id
+                )
+            )
+        }
+        try:
+            client = client_for(settings, http, us)
+            for playlist in await client.audio_playlists():
+                title = str(playlist.get("title") or "").strip()
+                if not title or title[:200].casefold() in have:
+                    continue
+                keys = await client.playlist_rating_keys(int(playlist["ratingKey"]))
+                ours = [tracks[k] for k in keys if k in tracks]
+                if not ours:
+                    continue
+                key = await own_playlists.create(db, own.id, us.user_id, title, ours)
+                summary = str(playlist.get("summary") or "").strip()
+                if summary:
+                    await own_playlists.rename(db, own.id, us.user_id, key, title, summary)
+                have.add(title[:200].casefold())
+                made += 1
+        except (PlexError, httpx.HTTPError, DecryptionError, KeyError, ValueError) as exc:
+            log.warning("playlists of user %s not read from Plex: %s", us.user_id, exc)
+    return made
 
 
 async def _carried(db: AsyncSession, server_id: int) -> tuple[int, int]:
