@@ -1,3 +1,4 @@
+import { PlexOnly } from './PlexOnly'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
@@ -128,8 +129,10 @@ function DjMenu({ anchor, onClose }: { anchor: RefObject<HTMLButtonElement | nul
       {item(null)}
       <p className="px-2.5 pb-0.5 pt-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted">Humpback’s DJs</p>
       {GUEST_DJS.filter((dj) => !PLEX_DJS.includes(dj)).map(item)}
-      <p className="px-2.5 pb-0.5 pt-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted">Plex DJs</p>
-      {PLEX_DJS.map(item)}
+      <PlexOnly>
+        <p className="px-2.5 pb-0.5 pt-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted">Plex DJs</p>
+        {PLEX_DJS.map(item)}
+      </PlexOnly>
     </div>,
     document.body,
   )

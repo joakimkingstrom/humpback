@@ -161,7 +161,7 @@ export function TagEditor({ serverId, tracks, onClose }: { serverId: number; tra
           Review {changes.length || ''} {changes.length === 1 ? 'change' : 'changes'}
         </Button>
         <Button variant="secondary" onClick={fromPlex}>
-          Fill in from Plex
+          Fill in from the library
         </Button>
         <Button variant="ghost" onClick={onClose}>
           Cancel

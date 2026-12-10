@@ -191,8 +191,8 @@ function PlanView({ plan, canWrite, busy, onApply }: { plan: RenamePlan; canWrit
         (canWrite ? (
           <div className="space-y-2 border-t border-border pt-3">
             <p className="text-xs text-muted">
-              Nothing is overwritten, and emptied folders are removed. Plex is asked to rescan the library, which usually recognises moved
-              files and keeps their ratings and plays: try one album first. Undo moves everything back.
+              Nothing is overwritten, and emptied folders are removed. The library is read again, which usually recognises moved files and
+              keeps their ratings and plays: try one album first. Undo moves everything back.
             </p>
             <div className="flex justify-end">
               <Button variant="primary" busy={busy} onClick={onApply}>

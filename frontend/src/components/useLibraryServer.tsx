@@ -19,7 +19,7 @@ export function useLibraryServer() {
         <p className="mb-4 text-sm text-muted">
           {active
             ? `Pick a music library on ${active.name}: everything here works from it.`
-            : 'Connect your Plex server and pick its music library: everything here works from it.'}{' '}
+            : 'Point Humpback at your music folder, or connect a Plex server and pick its music library: everything here works from it.'}{' '}
           (Or in{' '}
           <Link to="/settings" className="underline">
             Settings

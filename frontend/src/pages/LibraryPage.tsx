@@ -766,7 +766,7 @@ function YourListens({ listens, showSongs, name }: { listens: Schemas['ItemListe
   if (!listens.listens) {
     return (
       <Card title="Your listens">
-        <p className="text-sm text-muted">None yet. Your listening history includes plays from Plex and imported Last.fm scrobbles.</p>
+        <p className="text-sm text-muted">None yet. Your listening history includes what you played and imported Last.fm scrobbles.</p>
       </Card>
     )
   }
@@ -1340,7 +1340,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
             label={`Rate the artist ${a.title}`}
             size="size-5"
           />
-          <Tooltip content="Plex plays or listens in your history, whichever is higher">
+          <Tooltip content="The library’s play count or listens in your history, whichever is higher">
             <span>{formatCount(a.plays)} plays</span>
           </Tooltip>
           {a.popularity !== null && (
@@ -1564,7 +1564,7 @@ function AlbumView({ serverId, albumKey }: { serverId: number; albumKey: number 
               size="size-5"
             />
             {al.critic_rating !== null && <span>Critics {al.critic_rating.toFixed(1)}/10</span>}
-            <Tooltip content="Plex plays or listens in your history, whichever is higher">
+            <Tooltip content="The library’s play count or listens in your history, whichever is higher">
               <span>{formatCount(al.plays)} plays</span>
             </Tooltip>
             {lyricsIcons && <AlbumLyricsIcon lyrics={al.lyrics} />}
@@ -1632,8 +1632,8 @@ function SoundsLike({ serverId, artistKey }: { serverId: number; artistKey: numb
       title="Sounds like"
       action={
         <InfoNote label="About Sounds like">
-          Artists in your library that sound like this one, by Plex's sonic analysis of their music (the similar artists are by who listens
-          to them).
+          Artists in your library that sound like this one, by the sonic analysis of their music (the similar artists are by who listens to
+          them).
         </InfoNote>
       }
     >

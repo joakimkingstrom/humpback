@@ -108,7 +108,7 @@ it('suggests the copy to keep, leaves unchecked groups alone, and moves the rest
   expect(screen.getByText('Same recording · 97% alike')).toBeInTheDocument()
   expect(screen.getByText('Same name and length; not compared by sound')).toBeInTheDocument()
   expect(screen.getByRole('radio', { name: /Keep Radiohead\/OK Computer\/02 Paranoid Android\.flac/ })).toBeChecked()
-  expect(screen.getByText(/MP3 · 188 kbps · 9\.0 MB .* not in Plex · with a lyrics file/)).toBeInTheDocument()
+  expect(screen.getByText(/MP3 · 188 kbps · 9\.0 MB .* not in the library · with a lyrics file/)).toBeInTheDocument()
   const [, leaveAlone] = screen.getAllByRole('radio', { name: 'Keep them all' })
   expect(leaveAlone).toBeChecked()
   const move = screen.getByRole('button', { name: 'Move 1 copy out of the library (9.0 MB)' })

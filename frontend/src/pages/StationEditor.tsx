@@ -1,3 +1,4 @@
+import { PlexOnly } from '../components/PlexOnly'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
@@ -169,13 +170,15 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
                 options={OUR_DJS.map((k) => [k, DJ_NAMES[k]] as [StationSpec['dj'], string])}
                 onChange={(dj) => put({ dj })}
               />
-              <Segmented
-                label="Plex DJs"
-                prefix="Plex"
-                value={d.dj}
-                options={PLEX_DJS.map((k) => [k, DJ_NAMES[k].replace(/^DJ /, '')] as [StationSpec['dj'], string])}
-                onChange={(dj) => put({ dj })}
-              />
+              <PlexOnly>
+                <Segmented
+                  label="Plex DJs"
+                  prefix="Plex"
+                  value={d.dj}
+                  options={PLEX_DJS.map((k) => [k, DJ_NAMES[k].replace(/^DJ /, '')] as [StationSpec['dj'], string])}
+                  onChange={(dj) => put({ dj })}
+                />
+              </PlexOnly>
             </div>
             <p className="text-xs text-muted">{DJ_ABOUT[d.dj]}</p>
           </Field>

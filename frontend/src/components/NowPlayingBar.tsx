@@ -626,8 +626,8 @@ function HistoryButton() {
       label={on ? 'Plays are recorded' : 'Plays aren’t recorded'}
       tip={
         on
-          ? 'Plays go into Plex’s history (and scrobbles): click to stop that while trying things'
-          : 'Not recorded: nothing played here goes into Plex’s history or scrobbles. Click to record again'
+          ? 'Plays go into your history (and scrobbles): click to stop that while trying things'
+          : 'Not recorded: nothing played here goes into your history or scrobbles. Click to record again'
       }
       pressed={!on}
       onClick={() => save.mutate({ player: { ...settings, history: !on } })}

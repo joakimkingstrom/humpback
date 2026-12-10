@@ -261,8 +261,8 @@ export function ReleasesPage({ part = 'new' }: { part?: ReleasesPart }) {
         )}
       </CoverSizeContext>
       <p className="text-xs text-muted">
-        Releases come from MusicBrainz, by the artist's MusicBrainz ID in Plex. Each artist is looked up in the background: the ones you
-        follow daily, the rest every two weeks.
+        Releases come from MusicBrainz, by the artist's MusicBrainz ID in the library. Each artist is looked up in the background: the ones
+        you follow daily, the rest every two weeks.
       </p>
     </div>
   )

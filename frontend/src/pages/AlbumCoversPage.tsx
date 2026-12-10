@@ -474,7 +474,7 @@ export function CoverEditor({
                 { key: album.rating_key, source, square },
                 {
                   onSuccess: (saved) => {
-                    setNotice('Saved to Plex.')
+                    setNotice('Saved.')
                     setSource(null)
                     onSaved(saved)
                   },
@@ -482,7 +482,7 @@ export function CoverEditor({
               )
             }
           >
-            Save to Plex
+            Save
           </Button>
           {(wide || square) && (
             <>
@@ -523,7 +523,7 @@ export function CoverEditor({
             {album.source && ` (from ${SOURCE_NAME[album.source] ?? album.source})`}.
           </p>
         )}
-        <p className="mt-3 text-xs text-muted">Saved to Plex for everyone using the server. Covers over 3000 pixels are scaled down.</p>
+        <p className="mt-3 text-xs text-muted">Saved for everyone using the library. Covers over 3000 pixels are scaled down.</p>
       </section>
 
       {/* The covers found: one row, glued to the bottom of the window, scrolling sideways. */}
@@ -580,8 +580,8 @@ const BEST_RULE = 'the same album by the same artist, at least 1000 × 1000'
 
 function bestText(out: BestOutcome): string {
   const found = out.source ? `${SOURCE_NAME[out.source] ?? out.source}, ${size(out.width, out.height)}` : ''
-  if (out.outcome === 'applied') return `Saved the best match to Plex (${found}).`
-  if (out.outcome === 'already') return `The cover in Plex is already as big as the best match (${found}).`
+  if (out.outcome === 'applied') return `Saved the best match (${found}).`
+  if (out.outcome === 'already') return `The cover it has is already as big as the best match (${found}).`
   return `No match found: nothing on Deezer, iTunes, Tidal or the Cover Art Archive is ${BEST_RULE}.`
 }
 
@@ -657,7 +657,7 @@ function BestMatches({
         <div className="space-y-2">
           <p>
             Look for a cover for {count === 1 ? 'the album' : `all ${formatCount(count)} albums`} {ticked.length ? 'ticked' : 'listed'} that
-            is {BEST_RULE}, and save the biggest to Plex{upgrade ? ' where it’s bigger than the one there' : ''}? Albums without one
+            is {BEST_RULE}, and save the biggest{upgrade ? ' where it’s bigger than the one there' : ''}? Albums without one
             {upgrade ? ' (or with a cover as big already)' : ''} are left alone. It takes a few seconds an album.
           </p>
           <fieldset className="space-y-1">

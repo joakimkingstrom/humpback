@@ -249,7 +249,7 @@ function Sidebar({
     const p = inPlex.find((x) => x.id === id)
     const plexKey = p?.plex_playlist_key ?? null
     const play = () =>
-      plexKey !== null ? void start(serverId, { kind: 'playlist', key: plexKey }, title) : showError(`${title} isn't in Plex yet.`)
+      plexKey !== null ? void start(serverId, { kind: 'playlist', key: plexKey }, title) : showError(`${title} isn't built yet.`)
     const pic = picture(serverId, thumb ?? (p ? playlistPicture(serverId, p) : null))
     return {
       id: `playlist:${id}`,
@@ -369,12 +369,12 @@ function Sidebar({
     },
     radios: {
       items: radioEntries.map((e) => row(e)),
-      empty: stations.isPending ? '' : 'Plex has no radios for this library.',
+      empty: stations.isPending ? '' : 'No radios for this library.',
       add: { label: 'A new station', to: '/play/radios/new' },
     },
     playlists: {
       items: playlistEntries.map((e) => row(e)),
-      empty: playlists.isPending ? '' : 'No playlists in Plex yet.',
+      empty: playlists.isPending ? '' : 'No playlists yet.',
       add: { label: 'A new playlist', to: '/library/playlists/new' },
     },
   }

@@ -165,9 +165,9 @@ describe('Tag editing', () => {
       </QueryClientProvider>,
     )
     expect(await screen.findByRole('link', { name: 'OK Computer' })).toHaveAttribute('href', '/library/albums/200')
-    expect(screen.getByText('2 differ from Plex: title, year')).toBeInTheDocument()
+    expect(screen.getByText('2 differ from the library: title, year')).toBeInTheDocument()
     expect(screen.getAllByText('No MusicBrainz ID')).toHaveLength(2)
-    expect(screen.getByText(/3 files aren't in Plex/)).toBeInTheDocument()
+    expect(screen.getByText(/3 files aren't in the library/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByLabelText('Select all on this page'))
     expect(screen.getByText('2 albums selected')).toBeInTheDocument()

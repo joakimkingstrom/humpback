@@ -72,7 +72,7 @@ function RatedList({ serverId }: { serverId: number }) {
       ) : items.length === 0 ? (
         <Card>
           <p className="text-sm text-muted">
-            Nothing rated yet. Ratings you set here or in Plex and Plexamp show up once the library has synced.{' '}
+            Nothing rated yet. Ratings you set here show up straight away; ones set in Plex or Plexamp, once the library has synced.{' '}
             <Link to="/library/rate" className="text-accent underline">
               Start rating
             </Link>

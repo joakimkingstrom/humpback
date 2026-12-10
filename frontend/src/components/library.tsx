@@ -179,7 +179,7 @@ export function SyncPanel({ serverId, compact = false }: { serverId: number; com
         />
       )}
       {!active && own && (
-        <Tooltip content="Read your latest ratings and plays from Plex now">
+        <Tooltip content="Read the library again now">
           <Button busy={start.isPending} onClick={() => start.mutate('incremental')}>
             Sync your ratings and plays
           </Button>

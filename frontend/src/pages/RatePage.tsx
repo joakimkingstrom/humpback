@@ -87,7 +87,7 @@ export function RatePage() {
       </div>
       <div className="hidden md:block">
         <p className="mb-4 text-sm text-muted">
-          Ratings are saved to Plex with your own account.{' '}
+          Ratings are saved under your own account.{' '}
           <Link to="/history/ratings" className="text-accent underline">
             Everything you've rated
           </Link>
@@ -521,7 +521,7 @@ function SwipeView({
       )}
       {game && unplayable >= MAX_UNPLAYABLE && (
         <Notice tone="warn">
-          The last {MAX_UNPLAYABLE} cards couldn't be played (silent intros, very short titles, or no file in Plex). Try another selection,
+          The last {MAX_UNPLAYABLE} cards couldn't be played (silent intros, very short titles, or no file to play). Try another selection,
           or{' '}
           <button type="button" className="underline" onClick={keepGoing}>
             keep going
@@ -798,7 +798,7 @@ function SongsGrid({ serverId, queue, overrides, rate }: ViewProps) {
                 <p className="truncate text-xs text-muted">{details(item)}</p>
               </div>
               <Tooltip
-                content="Plays (Plex or your listening history, whichever is higher)"
+                content="Plays (the library’s count or your listening history, whichever is higher)"
                 className="hidden w-20 justify-end sm:inline-flex"
               >
                 <span className="text-xs text-muted tabular-nums">{formatCount(item.plays)} plays</span>

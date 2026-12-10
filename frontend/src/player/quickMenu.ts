@@ -303,7 +303,7 @@ async function radio(serverId: number, key: number, title: string) {
     const station = await fetchItemRadio(serverId, key)
     await start(serverId, { kind: 'station', station: station.station }, `${title} radio`)
   } catch (error) {
-    showError(error instanceof ApiError && error.status === 404 ? `Plex has no radio for ${title}.` : errorMessage(error))
+    showError(error instanceof ApiError && error.status === 404 ? `There's no radio for ${title}.` : errorMessage(error))
   }
 }
 

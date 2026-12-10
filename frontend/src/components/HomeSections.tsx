@@ -44,7 +44,7 @@ export function YourListening({ serverId }: { serverId: number | null }) {
     return (
       <Card title="Your listening">
         <p className="text-sm text-muted">
-          No listens yet. Plays in Plex show up here, and you can import your Last.fm or ListenBrainz history on{' '}
+          No listens yet. What you play shows up here, and you can import your Last.fm or ListenBrainz history on{' '}
           <Link to="/settings/export/history" className="text-accent hover:underline">
             Settings → Export &amp; import → History
           </Link>

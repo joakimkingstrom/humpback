@@ -153,7 +153,7 @@ export async function playSample(serverId: number, mode: GameMode, ratingKey: nu
     const sample = await fetchSample(serverId, mode, ratingKey)
     if (state.key !== key) return
     if (!sample.playable || !sample.preview) {
-      set({ key: null, status: 'error', error: 'Nothing to play for this one (no audio file in Plex).' })
+      set({ key: null, status: 'error', error: 'Nothing to play for this one (no audio file for it).' })
       return
     }
     await playClip(key, sample.preview)

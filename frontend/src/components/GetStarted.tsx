@@ -40,7 +40,7 @@ export function GetStarted() {
   return (
     <Dialog
       title="Get started"
-      subtitle="Connect your Plex server and pick its music library: everything in Humpback works from that."
+      subtitle="Point Humpback at your music folder, or connect a Plex server and pick its music library: everything works from that."
       onClose={close}
       panelClassName="max-h-[90dvh] w-full max-w-4xl"
     >

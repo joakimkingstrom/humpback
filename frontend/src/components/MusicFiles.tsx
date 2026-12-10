@@ -1,3 +1,4 @@
+import { PlexOnly } from './PlexOnly'
 import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
 import { useState } from 'react'
@@ -147,7 +148,7 @@ export function AlbumFiles({ serverId, albumKey }: { serverId: number; albumKey:
   const different = tracks.filter((t) => t.differences.length > 0).length
   const withFiles = tracks.filter((t) => t.file_id && !t.error)
   const canEdit = Boolean(summary.data?.tag_editing) && withFiles.length > 0
-  const differ = different ? `${different} of ${tracks.length} tracks differ from Plex` : 'Same as Plex'
+  const differ = different ? `${different} of ${tracks.length} tracks differ from the library` : 'Same as the library'
   return (
     <div className="space-y-4">
       {renaming && (
@@ -236,8 +237,11 @@ export function AlbumFiles({ serverId, albumKey }: { serverId: number; albumKey:
                           return (
                             <td key={key} className="max-w-48 px-2 py-2">
                               {differs ? (
-                                <Tooltip content={`Plex: ${show(t.plex[key])}`}>
-                                  <span className="rounded bg-warn/15 px-1 text-warn" aria-label={`${value} (Plex: ${show(t.plex[key])})`}>
+                                <Tooltip content={`Library: ${show(t.plex[key])}`}>
+                                  <span
+                                    className="rounded bg-warn/15 px-1 text-warn"
+                                    aria-label={`${value} (library: ${show(t.plex[key])})`}
+                                  >
                                     {value}
                                   </span>
                                 </Tooltip>
@@ -262,7 +266,7 @@ export function AlbumFiles({ serverId, albumKey }: { serverId: number; albumKey:
               </tbody>
             </table>
             <p className="mt-2 text-xs text-muted">
-              Highlighted: different from Plex (hover for Plex's value).
+              Highlighted: different from the library (hover for the library's value).
               {!summary.data?.tag_editing && (
                 <>
                   {' '}
@@ -301,9 +305,11 @@ export function ArtistFiles({ serverId, artistKey }: { serverId: number; artistK
             Rename files…
           </Button>
           {!open && (
-            <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
-              Take tags from Plex…
-            </Button>
+            <PlexOnly>
+              <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
+                Take tags from Plex…
+              </Button>
+            </PlexOnly>
           )}
         </span>
       }
@@ -311,9 +317,7 @@ export function ArtistFiles({ serverId, artistKey }: { serverId: number; artistK
       {open ? (
         <PlexSync serverId={serverId} scope="artist" scopeKey={artistKey} canWrite={summary.data.tag_editing} />
       ) : (
-        <p className="text-sm text-muted">
-          Make this artist's files' tags match Plex, rename them into folders, or edit them album by album.
-        </p>
+        <p className="text-sm text-muted">Rename this artist's files into folders, or edit their tags album by album.</p>
       )}
       {renaming && (
         <RenameFiles

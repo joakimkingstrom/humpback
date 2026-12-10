@@ -160,8 +160,8 @@ describe('Album covers', () => {
     expect(screen.getByText(caption('Now · 300×300'))).toBeInTheDocument()
     expect(screen.getByText('· 1000×1000')).not.toHaveClass('text-ok') // green from 1500 px
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save to Plex' }))
-    expect(await screen.findByText('Saved to Plex.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
     const [request] = requests('/api/servers/1/artwork/albums/201/apply').at(-1)!
     expect(await (request as Request).clone().json()).toEqual({ source: { kind: 'candidate', token: 'tok-deezer' }, square: false })
   })
@@ -177,7 +177,7 @@ describe('Album covers', () => {
     // One album: found on iTunes at 1400 px and saved.
     fireEvent.click(await screen.findByRole('button', { name: /OK Computer OKNOTOK/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Apply best match' }))
-    expect(await screen.findByText('Saved the best match to Plex (iTunes, 1400×1400).')).toBeInTheDocument()
+    expect(await screen.findByText('Saved the best match (iTunes, 1400×1400).')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Dummy/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Apply best match' }))
     expect(await screen.findByText(/No match found: nothing on Deezer, iTunes, Tidal or the Cover Art Archive/)).toBeInTheDocument()

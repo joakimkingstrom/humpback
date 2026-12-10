@@ -9,7 +9,11 @@ import { Select } from './Select'
 import { Button, Notice, Spinner } from './ui'
 
 const DESTINATIONS: [keyof LyricsDestinations, string, string][] = [
-  ['sidecar', 'Next to each track as .lrc or .txt', 'Synced lyrics as .lrc, plain ones as .txt. Plex and Plexamp read these.'],
+  [
+    'sidecar',
+    'Next to each track as .lrc or .txt',
+    'Synced lyrics as .lrc, plain ones as .txt. Humpback reads these, and so do Plex and Plexamp.',
+  ],
   [
     'lyricsfile',
     'Next to each track as a Lyricsfile',

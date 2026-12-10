@@ -57,7 +57,7 @@ function ArtworkBody({ serverId, albumKey, art, canWrite }: { serverId: number; 
   const covers = art.folder_images.filter((i) => i.kind === 'cover' && i.sha1 && !i.error)
   const sources: [string, string][] = [
     ...covers.map((i): [string, string] => [`folder:${i.path}`, i.path.split('/').at(-1) ?? i.path]),
-    ...(art.plex_poster ? [['plex', "Plex's poster"] as [string, string]] : []),
+    ...(art.plex_poster ? [['plex', "The library's cover"] as [string, string]] : []),
   ]
   const [source, setSource] = useState(sources[0]?.[0] ?? '')
   const [maxPx, setMaxPx] = useState(1000)
@@ -164,7 +164,7 @@ function ArtworkBody({ serverId, albumKey, art, canWrite }: { serverId: number; 
                   busy={save.isPending && save.variables?.source === 'plex'}
                   onClick={() => save.mutate({ source: 'plex', name: 'cover.jpg' })}
                 >
-                  Plex's poster
+                  The library's cover
                 </Button>
               )}
             </div>

@@ -1,3 +1,4 @@
+import { PlexOnly } from '../components/PlexOnly'
 import { useDeferredValue, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
@@ -30,7 +31,7 @@ const PAGE = 50
 
 const ISSUES: { value: AlbumIssue; label: string }[] = [
   { value: 'any', label: 'Anything to look at' },
-  { value: 'differs', label: 'Differs from Plex' },
+  { value: 'differs', label: 'Differs from the library' },
   { value: 'no_mbid', label: 'No MusicBrainz ID' },
   { value: 'missing', label: 'Missing tags' },
   { value: 'errors', label: 'Unreadable files' },
@@ -140,9 +141,8 @@ function TagEditing({ serverId }: { serverId: number }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted">
-        Albums whose files don't match Plex, have no MusicBrainz release ID, or are missing tags. Pick a few and look them up on
-        MusicBrainz, write Plex's metadata into them, rename their files, or add lyrics: each album becomes its own edit, which you can undo
-        on its album page.
+        Albums whose files don't match the library, have no MusicBrainz release ID, or are missing tags. Pick a few and look them up on
+        MusicBrainz, rename their files, or add lyrics: each album becomes its own edit, which you can undo on its album page.
       </p>
       <div className="flex flex-wrap gap-2">
         <Link to="/library/edit/lyrics" className={buttonClass('secondary', 'sm')}>
@@ -206,8 +206,8 @@ function TagEditing({ serverId }: { serverId: number }) {
       </label>
       {(page.data?.not_in_plex ?? 0) > 0 && (
         <p className="text-xs text-muted">
-          {formatCount(page.data!.not_in_plex)} {page.data!.not_in_plex === 1 ? "file isn't" : "files aren't"} in Plex at all: identify them
-          by sound on{' '}
+          {formatCount(page.data!.not_in_plex)} {page.data!.not_in_plex === 1 ? "file isn't" : "files aren't"} in the library at all:
+          identify them by sound on{' '}
           <Link to="/settings/files/unknown" className="text-accent hover:underline">
             Settings → Music files → Unknown files
           </Link>
@@ -275,7 +275,9 @@ function TagEditing({ serverId }: { serverId: number }) {
           <Button variant="primary" onClick={() => setAction('musicbrainz')}>
             Look up on MusicBrainz
           </Button>
-          <Button onClick={() => setAction('plex')}>Write Plex's metadata</Button>
+          <PlexOnly>
+            <Button onClick={() => setAction('plex')}>Write Plex's metadata</Button>
+          </PlexOnly>
           <Button onClick={() => setAction('rename')}>Rename files</Button>
           <Button onClick={() => setAction('lyrics')}>Lyrics</Button>
           <Button variant="ghost" onClick={() => setSelected(new Map())}>
@@ -327,7 +329,7 @@ function AlbumRow({
   if (a.missing) badges.push(`${formatCount(a.missing)} missing tags`)
   if (a.differs)
     badges.push(
-      `${a.differs === a.files ? 'Differs' : `${formatCount(a.differs)} differ`} from Plex: ${a.differing_fields.map((f) => FIELD_NAMES[f] ?? f).join(', ')}`,
+      `${a.differs === a.files ? 'Differs' : `${formatCount(a.differs)} differ`} from the library: ${a.differing_fields.map((f) => FIELD_NAMES[f] ?? f).join(', ')}`,
     )
   if (a.no_mbid) badges.push(a.no_mbid === a.files ? 'No MusicBrainz ID' : `${formatCount(a.no_mbid)} without MusicBrainz ID`)
   return (

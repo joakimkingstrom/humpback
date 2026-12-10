@@ -193,7 +193,7 @@ describe('Library stats', () => {
       </QueryClientProvider>,
     )
     expect(await screen.findByText('1,234')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Total tracks by when they were added to Plex' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Total tracks by when they were added' })).toBeInTheDocument()
     // File types: the four most common, the rest as "Other" (named underneath).
     const types = await screen.findByRole('table', { name: 'Tracks by file type' })
     expect(

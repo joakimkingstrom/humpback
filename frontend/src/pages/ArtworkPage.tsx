@@ -82,7 +82,7 @@ export function ArtworkPage() {
         {albums
           ? 'Find albums without a cover or with a blurry one, and replace them from Deezer, iTunes, the Cover Art Archive, Tidal, fanart.tv or the web. '
           : 'Replace artist photos with logos. '}
-        Changes are saved to Plex for everyone using the server.
+        Changes are saved for everyone using the library.
       </p>
       {blocker ??
         (!active!.is_owner ? (
@@ -388,21 +388,21 @@ export function ArtistEditor({
                           )
                         setNotice(
                           result.folder_queued
-                            ? 'Saved to Plex. artist.jpg is being written to the artist folder.'
+                            ? 'Saved. artist.jpg is being written to the artist folder.'
                             : result.folder
-                              ? `Saved to Plex and to ${result.folder}.`
+                              ? `Saved, and to ${result.folder}.`
                               : result.folder_error
-                                ? `Saved to Plex, but not to the artist folder: ${result.folder_error}`
-                                : 'Saved to Plex.',
+                                ? `Saved, but not to the artist folder: ${result.folder_error}`
+                                : 'Saved.',
                         )
                       },
                     },
                   )
                 }
               >
-                Save to Plex
+                Save
               </Button>
-              <Tooltip content="Adjust the image Plex has now">
+              <Tooltip content="Adjust the image it has now">
                 <Button variant="ghost" onClick={() => choose({ kind: 'current' })}>
                   Edit current
                 </Button>
@@ -889,9 +889,7 @@ function BulkLogos({
               Cancel
             </Button>
           </div>
-          <p className="text-xs text-muted">
-            Saved to Plex as the artists’ pictures; the whole run can be cancelled to put the old ones back.
-          </p>
+          <p className="text-xs text-muted">Saved as the artists’ pictures; the whole run can be cancelled to put the old ones back.</p>
         </div>
       )}
       {error && <Notice tone="error">{errorMessage(error)}</Notice>}

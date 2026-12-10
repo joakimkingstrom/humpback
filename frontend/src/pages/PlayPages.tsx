@@ -1,3 +1,4 @@
+import { PlexOnly } from '../components/PlexOnly'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
@@ -31,10 +32,12 @@ export function PlayRadiosPage() {
         {/* (One way to make a station: the button at the top.) */}
         <YourStations serverId={active!.id} large />
       </section>
-      <section className="space-y-3">
-        <h2 className="font-display text-lg font-semibold">Plex's own</h2>
-        <Stations serverId={active!.id} large />
-      </section>
+      <PlexOnly>
+        <section className="space-y-3">
+          <h2 className="font-display text-lg font-semibold">Plex's own</h2>
+          <Stations serverId={active!.id} large />
+        </section>
+      </PlexOnly>
     </div>
   )
 }
@@ -52,7 +55,7 @@ function Stations({ serverId, large = false }: { serverId: number; large?: boole
   if (stations.isPending) return <Spinner />
   if (stations.isError) return <Notice tone="error">{errorMessage(stations.error)}</Notice>
   if (!stations.data.length)
-    return <p className="text-sm text-muted">Plex has no radios for this library (they need Plex Pass and its sonic analysis).</p>
+    return <p className="text-sm text-muted">No radios for this library (with Plex, they need Plex Pass and its sonic analysis).</p>
   return (
     <ul
       className={`grid gap-4 ${large ? 'grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]'}`}

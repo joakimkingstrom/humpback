@@ -158,8 +158,8 @@ describe('ArtworkPage', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Invert' }))
     await vi.waitFor(() => expect(bodiesFor('/api/servers/1/artwork/artists/100/preview').at(-1)?.transform.invert).toBe(true))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save to Plex' }))
-    expect(await screen.findByText('Saved to Plex.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
   })
 
   it('exports the library and history, and previews a logo pack and applies the matched artists (Export / import)', async () => {

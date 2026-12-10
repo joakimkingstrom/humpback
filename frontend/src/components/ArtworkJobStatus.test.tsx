@@ -91,7 +91,7 @@ describe('An artwork job in the bell', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Notifications (a job is running)' }))
     fireEvent.click(screen.getByRole('button', { name: 'Cancel the covers job…' }))
     const dialog = screen.getByRole('dialog', { name: 'Cancel the covers job?' })
-    expect(dialog).toHaveTextContent('The covers it has saved to Plex so far are put back.')
+    expect(dialog).toHaveTextContent('The covers it has saved so far are put back.')
     // Clicking in the dialog leaves the bell's list open (the job's in it).
     fireEvent.mouseDown(dialog)
     fireEvent.click(screen.getByRole('button', { name: 'Cancel the covers job' }))

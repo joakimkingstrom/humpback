@@ -441,7 +441,7 @@ describe('Artist page', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Find a better picture' }))
     // The artist pictures page's editor, for this artist: now and new side by side, and the sources.
     expect(await screen.findByText('Choose an image below')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Save to Plex' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     expect(screen.getByRole('tab', { name: 'fanart.tv' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '← The picture' }))
     expect(await screen.findByRole('button', { name: 'Find a better picture' })).toBeInTheDocument()

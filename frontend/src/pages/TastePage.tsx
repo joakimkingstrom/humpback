@@ -67,7 +67,7 @@ export function TastePage() {
         }
       >
         {t.genres.length === 0 ? (
-          <p className="text-sm text-muted">None of the artists you've played has a {words.one} in Plex.</p>
+          <p className="text-sm text-muted">None of the artists you've played has a {words.one} in the library.</p>
         ) : (
           <>
             <ShareGrid
@@ -78,9 +78,9 @@ export function TastePage() {
               note={(c) => `of ${formatCount(t.genre_matched[c])} listens with a ${words.one}`}
             />
             <p className="mt-3 text-xs text-muted">
-              Your {t.genres.length} most played {words.many}. Each listen counts towards its artist's {words.many} in Plex (split when an
-              artist has several). Based on {formatShare(withGenre, totalListens)} of your listens: the rest are by artists not in this
-              library, or without a {words.one}.
+              Your {t.genres.length} most played {words.many}. Each listen counts towards its artist's {words.many} in the library (split
+              when an artist has several). Based on {formatShare(withGenre, totalListens)} of your listens: the rest are by artists not in
+              this library, or without a {words.one}.
             </p>
           </>
         )}

@@ -393,7 +393,7 @@ it('lets the server’s owner find a better cover from there, and go back', asyn
   fireEvent.click(await screen.findByRole('button', { name: 'Find a better cover' }))
   // The album covers page's editor, for this album: now and new side by side, and the sources.
   expect(await screen.findByText('Choose a cover below')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Save to Plex' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   expect(screen.getByRole('tab', { name: 'Deezer' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: '← The cover' }))
   expect(await screen.findByLabelText('Video cover of Hail to the Thief')).toBeInTheDocument()

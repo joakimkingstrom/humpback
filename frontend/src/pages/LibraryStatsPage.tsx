@@ -469,7 +469,7 @@ function Countries({ serverId }: { serverId: number }) {
         </ul>
       )}
       <p className="mt-3 text-xs text-muted">
-        {formatCount(known)} {known === 1 ? 'artist' : 'artists'} placed, from Plex's country or else MusicBrainz.
+        {formatCount(known)} {known === 1 ? 'artist' : 'artists'} placed, from the library's country or else MusicBrainz.
         {c.unknown > 0 && ` ${formatCount(c.unknown)} without a country`}
         {c.pending > 0 && ` (${formatCount(c.pending)} still to be looked up on MusicBrainz, a few hundred an hour)`}
         {c.unknown > 0 && '.'}
@@ -492,11 +492,11 @@ function Growth({ growth, className }: { growth: Schemas['GrowthPoint'][]; class
       action={<Segmented label="Count" value={measure} options={MEASURES} onChange={setMeasure} />}
     >
       {points.length < 2 ? (
-        <p className="text-sm text-muted">Everything was added to Plex in the same month.</p>
+        <p className="text-sm text-muted">Everything was added in the same month.</p>
       ) : (
-        <AreaChart points={points} unit={(n) => `${formatCount(n)} ${label}`} caption={`Total ${label} by when they were added to Plex`} />
+        <AreaChart points={points} unit={(n) => `${formatCount(n)} ${label}`} caption={`Total ${label} by when they were added`} />
       )}
-      <p className="mt-2 text-xs text-muted">By when they were added to Plex, month by month.</p>
+      <p className="mt-2 text-xs text-muted">By when they were added, month by month.</p>
     </Card>
   )
 }

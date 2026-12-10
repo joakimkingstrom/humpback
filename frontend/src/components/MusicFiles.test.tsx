@@ -144,8 +144,8 @@ describe('Music files', () => {
         ],
       },
     })
-    expect(await screen.findByText('1 of 3 tracks differ from Plex')).toBeInTheDocument()
-    const different = screen.getByLabelText('Karma Police (Live) (Plex: Karma Police)')
+    expect(await screen.findByText('1 of 3 tracks differ from the library')).toBeInTheDocument()
+    const different = screen.getByLabelText('Karma Police (Live) (library: Karma Police)')
     expect(different).toBeInTheDocument()
     const rows = within(screen.getByRole('table')).getAllByRole('row')
     expect(rows[3].textContent).toContain('no file found')
@@ -176,7 +176,7 @@ describe('Music files', () => {
     renderWith(<AlbumFiles serverId={1} albumKey={200} />, album)
     const toggle = await screen.findByRole('button', { name: 'Tags in the files' })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.getByText('1 of 1 tracks differ from Plex')).toHaveClass('text-warn')
+    expect(screen.getByText('1 of 1 tracks differ from the library')).toHaveClass('text-warn')
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     fireEvent.click(toggle)
     expect(screen.getByRole('table')).toBeInTheDocument()

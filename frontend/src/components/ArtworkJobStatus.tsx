@@ -13,7 +13,7 @@ const KINDS: Record<Kind, { running: string; done: string; page: string }> = {
   import: { running: 'Importing artist logos', done: 'Artist logos imported', page: '/settings/export/logos' },
 }
 
-const PUT_BACK = "Plex selects the picture each artist had before again. An artist.jpg already saved in an artist's folder stays."
+const PUT_BACK = "Each artist gets the picture it had before again. An artist.jpg already saved in an artist's folder stays."
 
 /** Stop and Cancel… for a running artwork job, saying what each keeps or takes back. */
 export function ArtworkJobStop({ job, compact = false }: { job: ArtworkJob; compact?: boolean }) {
@@ -27,8 +27,8 @@ export function ArtworkJobStop({ job, compact = false }: { job: ArtworkJob; comp
       keeps={`Stop keeps the ${things} saved so far.`}
       cancel={
         <>
-          <p>The {things} it has saved to Plex so far are put back.</p>
-          <p className="text-muted">{job.kind === 'covers' ? 'Plex selects the cover each album had before again.' : PUT_BACK}</p>
+          <p>The {things} it has saved so far are put back.</p>
+          <p className="text-muted">{job.kind === 'covers' ? 'Each album gets the cover it had before again.' : PUT_BACK}</p>
         </>
       }
     />

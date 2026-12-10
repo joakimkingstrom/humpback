@@ -226,7 +226,7 @@ function Results({
                           megabytes(f.size),
                           f.duration_ms && formatDuration(f.duration_ms),
                           f.album,
-                          f.rating_key !== null ? 'in Plex' : 'not in Plex',
+                          f.rating_key !== null ? 'in the library' : 'not in the library',
                           f.sidecars.length > 0 && `with ${f.sidecars.length === 1 ? 'a lyrics file' : 'lyrics files'}`,
                           f.keep && (g.by_sound ? 'suggested, by how they sound' : 'suggested'),
                         ]

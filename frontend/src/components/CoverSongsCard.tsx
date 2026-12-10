@@ -138,7 +138,7 @@ export function CoverSongsCard() {
               <span className="font-medium">MusicBrainz</span>
               <span className="block text-xs text-muted">
                 For tracks SecondHandSongs doesn’t know (or all of them, without it): needs the recording’s MusicBrainz ID in the files (as
-                Picard tags them) or in Plex.
+                Picard tags them) or in the library.
               </span>
             </span>
           </label>

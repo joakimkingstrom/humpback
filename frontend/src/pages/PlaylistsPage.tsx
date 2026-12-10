@@ -99,7 +99,9 @@ export function PlaylistsPage() {
   const { active, blocker } = useLibraryServer()
   return (
     <>
-      <p className="mb-4 text-sm text-muted">Playlists built from artists, tracks, and genres, saved to Plex under your own account.</p>
+      <p className="mb-4 text-sm text-muted">
+        Playlists built from artists, tracks, and genres, saved to the library under your own account.
+      </p>
       {blocker ?? <Playlists serverId={active!.id} />}
     </>
   )
@@ -109,11 +111,11 @@ function StatusBadge({ playlist }: { playlist: Playlist }) {
   if (playlist.status === 'queued' || playlist.status === 'running')
     return (
       <span className="inline-flex items-center gap-1.5 text-xs text-muted">
-        <Spinner small /> Building in Plex…
+        <Spinner small /> Building…
       </span>
     )
   if (playlist.status === 'error') return <Badge>Needs attention</Badge>
-  if (playlist.status === 'ok') return <Badge tone="ok">In Plex</Badge>
+  if (playlist.status === 'ok') return <Badge tone="ok">Built</Badge>
   return <Badge>Not built yet</Badge>
 }
 
@@ -343,12 +345,12 @@ function PlexPlaylists({ serverId }: { serverId: number }) {
     <section className="space-y-3" aria-labelledby="plex-playlists">
       <div>
         <h2 id="plex-playlists" className="font-display text-lg font-bold">
-          In Plex
+          Other playlists
         </h2>
-        <p className="text-sm text-muted">Your other playlists in Plex: made in Plex or Plexamp, or imported.</p>
+        <p className="text-sm text-muted">Your other playlists: made by hand, in another app, or imported.</p>
       </div>
       {error && <Notice tone="error">{error}</Notice>}
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="Playlists in Plex">
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="Other playlists">
         {found.data.map((p: PlexPlaylist) => {
           const pic = imageUrl(serverId, p.picture, 400)
           const go = () => void start(serverId, { kind: 'playlist', key: p.key }, p.title)
@@ -375,7 +377,7 @@ function PlexPlaylists({ serverId }: { serverId: number }) {
                   </button>
                 </Tooltip>
                 {!play && !p.smart && (
-                  <Tooltip content="Bring into Humpback, to edit here (the same playlist: nothing changes in Plex)">
+                  <Tooltip content="Bring into Humpback, to edit here (the same playlist: nothing else changes)">
                     <button
                       type="button"
                       aria-label={`Bring ${p.title} into Humpback`}
@@ -558,8 +560,8 @@ function PlaylistList({ serverId, view }: { serverId: number; view: CardView }) 
             <p className="font-semibold">No playlists yet</p>
             <p className="text-muted">
               Start from a few artists, tracks, or a genre, add similar artists, then keep only what you rate highly or each artist's
-              best-known tracks. Playlists are saved to Plex, so they show up in Plexamp, and can refresh themselves daily, weekly, or
-              monthly.
+              best-known tracks. Playlists are saved to the library (with Plex, they show up in Plexamp), and can refresh themselves daily,
+              weekly, or monthly.
             </p>
           </div>
         </Card>
@@ -588,13 +590,13 @@ function PlaylistList({ serverId, view }: { serverId: number; view: CardView }) 
                   <p className="flex items-center gap-2 text-xs text-white/80">
                     {building ? (
                       <>
-                        <Spinner small /> Building in Plex…
+                        <Spinner small /> Building…
                       </>
                     ) : (
                       <>
                         <span
                           className={`size-2 shrink-0 rounded-full ${p.status === 'ok' ? 'bg-ok' : 'bg-warn'}`}
-                          title={p.status === 'ok' ? 'In Plex' : p.status === 'error' ? 'Needs attention' : 'Not built yet'}
+                          title={p.status === 'ok' ? 'Built' : p.status === 'error' ? 'Needs attention' : 'Not built yet'}
                         />
                         {result.count !== undefined ? songsAndLength(result) : 'Not built yet'}
                       </>
@@ -678,11 +680,11 @@ function DeleteDialog({ serverId, playlist, onClose }: { serverId: number; playl
         {playlist.plex_playlist_key !== null && (
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={fromPlex} onChange={(e) => setFromPlex(e.target.checked)} />
-            Delete the playlist in Plex too
+            Delete the built playlist too
           </label>
         )}
         {!fromPlex && playlist.plex_playlist_key !== null && (
-          <p className="text-sm text-muted">It stays in Plex as an ordinary playlist and won't refresh any more.</p>
+          <p className="text-sm text-muted">It stays as an ordinary playlist and won't refresh any more.</p>
         )}
         {remove.isError && <Notice tone="error">{errorMessage(remove.error)}</Notice>}
         <div className="flex justify-end gap-2">
@@ -742,7 +744,7 @@ function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
             {building ? (
               <span className="inline-flex items-center gap-2">
-                <Spinner small /> Building in Plex…
+                <Spinner small /> Building…
               </span>
             ) : (
               <StatusBadge playlist={playlist} />
@@ -769,9 +771,7 @@ function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
           <Notice tone="error">{errorMessage(songs.error)}</Notice>
         ) : songs.data.songs.length === 0 ? (
           <p className="text-sm text-muted">
-            {songs.data.built
-              ? 'No tracks in it: its rules match none right now.'
-              : 'Not built yet: its tracks show here once it’s in Plex.'}
+            {songs.data.built ? 'No tracks in it: its rules match none right now.' : 'Not built yet: its tracks show here once it’s built.'}
           </p>
         ) : (
           <ol className="-my-2 divide-y divide-border" aria-label="Tracks">
@@ -1134,7 +1134,7 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
         <Card title="2. Keep">
           <Rules draft={draft} set={set} serverId={serverId} />
         </Card>
-        <Card title="3. Save to Plex">
+        <Card title="3. Save">
           <div className="space-y-3">
             <label className="block text-sm">
               <span className="mb-1 block font-medium">Name</span>
@@ -1170,12 +1170,12 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <Select label="Refresh" value={draft.schedule} options={SCHEDULES} onChange={(schedule) => set({ schedule })} />
-              <p className="text-xs text-muted">A refresh picks the tracks again and replaces them in the same Plex playlist.</p>
+              <p className="text-xs text-muted">A refresh picks the tracks again and replaces them in the same playlist.</p>
             </div>
             {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
             <div className="flex gap-2">
               <Button variant="primary" onClick={submit} disabled={!canSave} busy={save.isPending}>
-                {initial ? 'Save and update in Plex' : 'Create in Plex'}
+                {initial ? 'Save and update' : 'Create'}
               </Button>
               <Link to="/library/playlists" className={buttonClass('ghost')}>
                 Cancel
@@ -1209,7 +1209,7 @@ const FOUND: Record<Found, { name: string; about: string }> = {
   library: {
     name: 'Your whole library',
     about:
-      'Every track, like Plex’s Library Radio. Turn the DJ dials (under Keep) to lean it calmer or louder, towards the hits or the deep cuts, and towards your favourites.',
+      'Every track, like a library radio. Turn the DJ dials (under Keep) to lean it calmer or louder, towards the hits or the deep cuts, and towards your favourites.',
   },
 }
 

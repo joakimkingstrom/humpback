@@ -19,8 +19,8 @@ export function PlaylistImport({ serverId, extra }: { serverId: number; extra?: 
       <div className="space-y-3 text-sm">
         <p className="text-muted">
           From a CSV (e.g. Exportify or TuneMyMusic, for Spotify, Apple Music, Tidal, and more), an M3U or a JSPF file. Its tracks are
-          matched to your library; you choose which go in, and it’s made in Plex under your account. Or paste a public Spotify or Tidal
-          playlist’s link.
+          matched to your library; you choose which go in, and it’s made under your account. Or paste a public Spotify or Tidal playlist’s
+          link.
         </p>
         <FilePicker
           accept=".csv,.m3u,.m3u8,.jspf,.json,text/csv,audio/x-mpegurl,application/json"
@@ -65,7 +65,7 @@ function Review({ serverId, data }: { serverId: number; data: PlaylistImportPrev
   if (create.data)
     return (
       <Notice>
-        Made “{name}” in Plex with {create.data.songs} {create.data.songs === 1 ? 'track' : 'tracks'}.
+        Made “{name}” with {create.data.songs} {create.data.songs === 1 ? 'track' : 'tracks'}.
       </Notice>
     )
   return (
@@ -133,7 +133,7 @@ function Review({ serverId, data }: { serverId: number; data: PlaylistImportPrev
           <input value={name} onChange={(e) => setName(e.target.value)} className={`w-full ${fieldFrame} px-3 py-2`} />
         </label>
         <Button type="submit" variant="primary" disabled={!keys.length || !name.trim()} busy={create.isPending}>
-          Make it in Plex ({keys.length} {keys.length === 1 ? 'track' : 'tracks'})
+          Make it ({keys.length} {keys.length === 1 ? 'track' : 'tracks'})
         </Button>
       </form>
       {create.isError && <Notice tone="error">{errorMessage(create.error)}</Notice>}

@@ -279,7 +279,7 @@ describe('Playlists', () => {
     expect(await screen.findByText('3 tracks')).toBeInTheDocument()
     expect(screen.getAllByText('Glory Box')).toHaveLength(2) // a search result, and in the preview
 
-    const save = screen.getByRole('button', { name: 'Create in Plex' })
+    const save = screen.getByRole('button', { name: 'Create' })
     expect(save).toBeDisabled() // needs a name
     fireEvent.change(screen.getByPlaceholderText('e.g. Trip hop essentials'), { target: { value: 'Bristol & Oxford' } })
     fireEvent.click(save)
@@ -330,9 +330,9 @@ describe('Playlists', () => {
     expect(await screen.findByText('Glory Box')).toBeInTheDocument() // the preview
     // Without it, and nothing else chosen, there's nothing to save.
     fireEvent.click(forgotten)
-    expect(screen.getByRole('button', { name: 'Create in Plex' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled()
     fireEvent.click(forgotten)
-    fireEvent.click(screen.getByRole('button', { name: 'Create in Plex' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
     await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
     const [saved] = await posted('/api/servers/1/playlists')
     expect(saved).toMatchObject({
@@ -351,7 +351,7 @@ describe('Playlists', () => {
     expect(await screen.findByText('Karma Police (Remastered)')).toBeInTheDocument() // the preview
     fireEvent.click(screen.getByRole('button', { name: /Tracks from each album/ }))
     fireEvent.click(await screen.findByRole('option', { name: '5 tracks' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Create in Plex' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
     await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
     const [saved] = await posted('/api/servers/1/playlists')
     expect(saved).toMatchObject({
@@ -367,7 +367,7 @@ describe('Playlists', () => {
     expect(screen.getByText('Tracks with “Love” in the title')).toBeInTheDocument()
     expect(await screen.findByText('Love Track')).toBeInTheDocument() // the preview
     expect(screen.getByRole('button', { name: 'Remove “Love”' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Create in Plex' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
     await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
     const [saved] = await posted('/api/servers/1/playlists')
     expect(saved).toMatchObject({ name: 'Tracks about Love', schedule: 'weekly', definition: { title_words: ['Love'] } })
@@ -384,7 +384,7 @@ describe('Playlists', () => {
     await vi.waitFor(async () =>
       expect((await posted('/api/servers/1/playlists/preview')).at(-1)).toMatchObject({ rules: { covers: 'only', lyrics: 'synced' } }),
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Create in Plex' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
     await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
     const [saved] = await posted('/api/servers/1/playlists')
     expect(saved.definition.rules).toMatchObject({ covers: 'only', lyrics: 'synced' })
@@ -400,7 +400,7 @@ describe('Playlists', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Instrument/ }))
     fireEvent.click(await screen.findByRole('option', { name: 'Hammond organ (1,234)' }))
     fireEvent.click(screen.getByRole('button', { name: 'All through' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Create in Plex' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
     await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
     const [saved] = await posted('/api/servers/1/playlists')
     expect(saved.definition.rules.instrument).toEqual({ name: 'Hammond organ', much: 4 })
@@ -417,7 +417,7 @@ describe('Playlists', () => {
     renderAt('/playlists/new')
     fireEvent.click(await screen.findByRole('button', { name: /Every cover/ }))
     expect(screen.getByDisplayValue('Covers')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Create in Plex' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
     await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
     const [saved] = await posted('/api/servers/1/playlists')
     expect(saved).toMatchObject({ name: 'Covers', definition: { artists: [], all_covers: true } })
@@ -503,7 +503,7 @@ describe('Playlists', () => {
     fireEvent.click(within(sort).getByRole('button', { name: 'Shuffle' }))
     fireEvent.click(within(dials).getByRole('button', { name: 'Back to the middle' }))
     expect(within(dials).getByRole('slider', { name: 'Energy' })).toHaveValue('0')
-    fireEvent.click(screen.getByRole('button', { name: 'Create in Plex' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
     await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
     const [saved] = await posted('/api/servers/1/playlists')
     expect(saved).toMatchObject({ name: 'Library mix', definition: { whole_library: true, order: 'random', limit: 100 } })

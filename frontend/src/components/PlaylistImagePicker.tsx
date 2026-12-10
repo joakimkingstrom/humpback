@@ -310,7 +310,7 @@ export function PlaylistImagePicker({
           }
         />
       )}
-      {kind === 'none' && <p className="text-sm text-muted">No image from Humpback: Plex shows its own mosaic of the album covers.</p>}
+      {kind === 'none' && <p className="text-sm text-muted">No image of its own: a mosaic of the album covers is shown.</p>}
       {image.data && kind !== 'none' && (
         <div className="space-y-2">
           <div className="relative w-56 overflow-hidden rounded-lg">

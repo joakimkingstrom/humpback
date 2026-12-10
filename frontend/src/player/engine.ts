@@ -846,7 +846,7 @@ async function cantPlay(): Promise<void> {
   if (failures >= MAX_FAILURES) {
     failures = 0
     playing().el.pause()
-    set({ status: 'paused', error: "Tracks can't be played right now: Humpback or Plex may be down. Try again in a while." })
+    set({ status: 'paused', error: "Tracks can't be played right now: Humpback (or Plex) may be down. Try again in a while." })
     return
   }
   set({ error: item ? `${item.title} couldn't be played: skipped.` : null })

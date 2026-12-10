@@ -101,7 +101,7 @@ const WIDGETS: Record<string, Widget> = {
   radios: {
     name: 'Your radios',
     size: 'l',
-    about: "Your stations, and Plex's radios for your library",
+    about: 'Your stations, and the radios for your library',
     body: (id) => <Radios serverId={id} />,
   },
   // (Its title: every track by how often it was played these 30 days.)
@@ -1015,7 +1015,7 @@ function ArtistLinks({ serverId, order }: { serverId: number; order: 'islands' |
   })
   if (found.isPending) return <Spinner />
   const artists = found.data ?? []
-  if (!artists.length) return <Empty text="Plex hasn't said which artists are similar yet (it does once the library's synced)." />
+  if (!artists.length) return <Empty text="Nothing says which artists are similar yet." />
   return (
     <Strip>
       {artists.map((a) => (
@@ -1298,7 +1298,7 @@ function Gigs({ serverId }: { serverId: number }) {
 function PlexMixes({ serverId }: { serverId: number }) {
   const mixes = usePlexMixes(serverId)
   if (mixes.isPending) return <Spinner />
-  if (!mixes.data?.length) return <Empty text="Plex has no mixes for this library yet (they need Plex Pass and its sonic analysis)." />
+  if (!mixes.data?.length) return <Empty text="No mixes for this library yet (with Plex, they need Plex Pass and its sonic analysis)." />
   return (
     <Strip>
       {mixes.data.slice(0, MOST_TILES).map((m) => (
@@ -1342,7 +1342,7 @@ function MixTile({ serverId, mix: m }: { serverId: number; mix: PlexMix }) {
           body: { name: m.title, rating_keys: keys },
         }),
       )
-      showNote(`Kept: “${m.title}” is a playlist in Plex now`)
+      showNote(`Kept: “${m.title}” is a playlist now`)
     } catch (error) {
       showError(errorMessage(error))
     } finally {

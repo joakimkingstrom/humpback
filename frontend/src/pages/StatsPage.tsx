@@ -163,8 +163,8 @@ export function StatsPage() {
     return (
       <Card>
         <p className="text-sm text-muted">
-          No listens yet. Plays from your Plex servers are added every few minutes once a library has synced, and you can import your
-          Last.fm or ListenBrainz history on{' '}
+          No listens yet. What you play is added as it plays (from a Plex server, every few minutes), and you can import your Last.fm or
+          ListenBrainz history on{' '}
           <Link to="/settings/export/history" className="text-accent underline">
             Settings → Export &amp; import → History
           </Link>

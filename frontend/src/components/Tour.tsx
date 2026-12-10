@@ -47,7 +47,7 @@ const TOURS: Record<TourId, { name: string; home: string; steps: Step[] }> = {
       {
         target: 'aside section[aria-label="Your radios"]',
         title: 'Radios',
-        body: "Plex's radios for your library and your own stations. Tune a station with the DJ dials.",
+        body: 'Your own stations, and the radios for your library. Tune a station with the DJ dials.',
       },
       {
         target: 'section[aria-label="Now playing"]',
