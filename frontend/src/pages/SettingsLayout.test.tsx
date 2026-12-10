@@ -142,17 +142,17 @@ describe('Settings', () => {
     expect(within(nav).queryByRole('link', { name: 'Services' })).not.toBeInTheDocument()
   })
 
-  it('has four tabs: App (with its list), Player (with its own), Common and About', async () => {
+  it('has four tabs: Explore (with its list), Player (with its own), Common and About', async () => {
     renderAt('/settings/player')
     const tabs = screen.getByRole('navigation', { name: 'Settings tabs' })
     expect(within(tabs).getByRole('link', { name: 'About' })).toHaveAttribute('href', '/settings/about')
     expect(within(tabs).getByRole('link', { name: 'Player' })).toHaveAttribute('aria-current', 'page')
-    expect(within(tabs).getByRole('link', { name: 'App' })).toHaveAttribute('href', '/settings/scrobbling')
+    expect(within(tabs).getByRole('link', { name: 'Explore' })).toHaveAttribute('href', '/settings/scrobbling')
     expect(within(tabs).getByRole('link', { name: 'Common' })).toHaveAttribute('href', '/settings')
     expect(screen.queryByRole('navigation', { name: 'Settings' })).not.toBeInTheDocument() // (Explore's list)
     cleanup()
     renderAt('/settings/scrobbling')
-    expect(within(screen.getByRole('navigation', { name: 'Settings tabs' })).getByRole('link', { name: 'App' })).toHaveAttribute(
+    expect(within(screen.getByRole('navigation', { name: 'Settings tabs' })).getByRole('link', { name: 'Explore' })).toHaveAttribute(
       'aria-current',
       'page',
     )

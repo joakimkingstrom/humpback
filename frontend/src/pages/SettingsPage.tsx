@@ -109,7 +109,7 @@ type Tab = 'explore' | 'player' | 'common' | 'about'
 /** Explore (the settings of everything but Play), Player, Common (what both use), and About. */
 function SettingsTabsNav({ tab }: { tab: Tab }) {
   const tabs: [Tab, string, string][] = [
-    ['explore', 'App', '/settings/scrobbling'],
+    ['explore', 'Explore', '/settings/scrobbling'],
     ['player', 'Player', '/settings/player'],
     ['common', 'Common', '/settings'],
     ['about', 'About', '/settings/about'],
