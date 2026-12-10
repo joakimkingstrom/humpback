@@ -39,7 +39,7 @@ import httpx
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, literal_column, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -366,7 +366,7 @@ async def set_take(db: AsyncSession, peer_id: int, on: bool) -> PeerMetadata:
     or off (what it gave is taken out)."""
     row = await state(db, peer_id)
     if on and (not row.take or row.stopped_at is not None):
-        row.take, row.stopped_at, row.problem = True, None, None
+        row.take, row.stopped_at, row.kept_at, row.problem = True, None, None, None
         row.checked = row.mismatches = 0
     elif not on:
         row.take = False
@@ -621,16 +621,16 @@ async def _more(db: AsyncSession, peer_id: int, count: int) -> None:
 
 
 async def stop(db: AsyncSession, row: PeerMetadata) -> None:
-    """Too many of a server's claims didn't match the source: nothing more is taken from it,
-    and what it gave is taken out."""
+    """Too many of a server's claims didn't match the source: nothing more is taken from
+    it. What it gave stays as it is (the claims that didn't match aside: for those the
+    source's answer is this server's own now), for an admin to look at and keep or remove."""
     row.stopped_at = utcnow()
+    row.kept_at = None
     row.problem = (
         f"{row.mismatches} of the {row.checked} answers checked weren't what MusicBrainz says. "
-        "Everything this server gave has been taken out."
+        "Nothing more is taken from this server."
     )
     row.summary = row.summary_version = None
-    row.taken = 0
-    await purge(db, row.peer_id)
 
 
 async def _mismatch(
@@ -644,7 +644,7 @@ async def _mismatch(
          "at": now.isoformat()},
         *row.evidence,
     ][:MOST_EVIDENCE]  # fmt: skip
-    claim.spot, claim.spot_at = "mismatch", now
+    claim.spot, claim.spot_at, claim.found = "mismatch", now, found
     if claim.pack:
         await db.execute(update(ClaimPack).where(ClaimPack.hash == claim.pack).values(flagged=True))
     # What the source says is this server's own answer now, and its own always wins.
@@ -669,7 +669,8 @@ async def _mismatch(
         await db.execute(
             delete(BandMembers).where(BandMembers.mbid == mbid, BandMembers.peer_id.is_not(None))
         )
-    await _more(db, row.peer_id, MORE)
+    if row.stopped_at is None:
+        await _more(db, row.peer_id, MORE)
 
 
 async def check(
@@ -708,9 +709,107 @@ async def check(
             claim.spot, claim.spot_at = "ok", utcnow()
         else:
             await _mismatch(db, row, claim, found, raw)
-            if row.mismatches >= STOP_AT and row.mismatches > row.checked * STOP_SHARE:
+            if (
+                row.stopped_at is None
+                and row.mismatches >= STOP_AT
+                and row.mismatches > row.checked * STOP_SHARE
+            ):
                 await stop(db, row)
                 stopped.append(row.peer_id)
                 log.warning("Metadata from paired server %d stopped: %s", row.peer_id, row.problem)
         await db.commit()
     return done, stopped
+
+
+# --- an admin's look at what a server gave ---------------------------------------------------
+
+
+async def keep(db: AsyncSession, peer_id: int) -> PeerMetadata:
+    """An admin has looked at what a stopped server gave, and it stays."""
+    row = await state(db, peer_id)
+    if row.stopped_at is not None:
+        row.kept_at = utcnow()
+    return row
+
+
+async def check_all(db: AsyncSession, peer_id: int) -> int:
+    """Pick every claim of a server's that hasn't been checked, to be asked of the source:
+    so nobody has to go through them by eye. Returns how many."""
+    picked = await db.execute(
+        update(Claim)
+        .where(Claim.peer_id == peer_id, Claim.spot.is_(None))
+        .values(spot="due")
+        .execution_options(synchronize_session=None)
+    )
+    return int(getattr(picked, "rowcount", 0) or 0)
+
+
+async def counts(db: AsyncSession, peer_id: int) -> dict[str, dict[str, int]]:
+    """A server's claims by kind (release, country, members), and how each has checked out:
+    ok, mismatch, due (waiting to be checked) or unchecked."""
+    out = {kind: {"ok": 0, "mismatch": 0, "due": 0, "unchecked": 0} for kind in claims.KINDS}
+    kind_of = func.split_part(Claim.key, literal_column("'/'"), literal_column("1"))
+    rows = await db.execute(
+        select(kind_of, Claim.spot, func.count())
+        .where(Claim.peer_id == peer_id)
+        .group_by(kind_of, Claim.spot)
+    )
+    for kind, spot, count in rows:
+        if kind in out:
+            out[kind][spot or "unchecked"] = count
+    return out
+
+
+async def mismatches(
+    db: AsyncSession, peer_id: int, offset: int = 0, limit: int = 50
+) -> tuple[int, list[dict[str, Any]]]:
+    """The claims of a server's that weren't what the source says, the latest first: what
+    each is about (the album or artist in the library, where there is one), what the server
+    said and what the source said."""
+    which = (Claim.peer_id == peer_id, Claim.spot == "mismatch")
+    total = await db.scalar(select(func.count()).select_from(Claim).where(*which)) or 0
+    rows = list(
+        await db.scalars(
+            select(Claim)
+            .where(*which)
+            .order_by(Claim.spot_at.desc(), Claim.id)
+            .offset(offset)
+            .limit(limit)
+        )
+    )
+    releases = [c.key.split("/", 1)[1] for c in rows if c.key.startswith(f"{RELEASE}/")]
+    artists = [c.key.split("/", 1)[1] for c in rows if not c.key.startswith(f"{RELEASE}/")]
+    names: dict[str, tuple[str | None, str | None]] = {}
+    if releases:
+        for mbid, title, artist in await db.execute(
+            select(Album.mbid, Album.title, Artist.title)
+            .outerjoin(
+                Artist,
+                (Artist.server_id == Album.server_id)
+                & (Artist.rating_key == Album.artist_rating_key),
+            )
+            .where(Album.mbid.in_(releases))
+        ):
+            names.setdefault(str(mbid), (title, artist))
+    if artists:
+        for mbid, title in await db.execute(
+            select(Artist.mbid, Artist.title).where(Artist.mbid.in_(artists))
+        ):
+            names.setdefault(str(mbid), (title, None))
+    items = []
+    for claim in rows:
+        kind, mbid = claim.key.split("/", 1)
+        about, by = names.get(mbid, (None, None))
+        items.append(
+            {
+                "key": claim.key,
+                "kind": kind,
+                "title": about,
+                "artist": by if kind == RELEASE else None,
+                "said": claim.value,
+                "found": claim.found or {},
+                "pack": claim.pack,
+                "at": claim.spot_at,
+            }
+        )
+    return total, items

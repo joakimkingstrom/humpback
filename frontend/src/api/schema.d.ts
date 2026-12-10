@@ -8361,10 +8361,75 @@ export interface paths {
         /**
          * Take From
          * @description Take a paired server's metadata, or stop (what it gave is taken out). Turning it on
-         *     again after it was stopped for answers that didn't match is a fresh start.
+         *     again after it was stopped for answers that didn't match is a fresh start: more is
+         *     taken, and what it gave before is still there.
          */
         put: operations["take_from_api_metadata_servers__peer_id__put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metadata/servers/{peer_id}/mismatches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Server Mismatches
+         * @description A paired server's answers that weren't what MusicBrainz says, the latest first: what
+         *     it said beside what MusicBrainz said.
+         */
+        get: operations["server_mismatches_api_metadata_servers__peer_id__mismatches_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metadata/servers/{peer_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Server
+         * @description Have everything a paired server gave checked against MusicBrainz, in the background
+         *     (about one answer a second), so nobody has to go through it by eye.
+         */
+        post: operations["check_server_api_metadata_servers__peer_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metadata/servers/{peer_id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Server
+         * @description What becomes of what a stopped server gave: it stays as it is, or it's all taken out
+         *     (and this server asks MusicBrainz itself). Either way nothing more is taken from it
+         *     until it's turned on again.
+         */
+        post: operations["decide_server_api_metadata_servers__peer_id__decide_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13506,6 +13571,57 @@ export interface components {
             field?: string | null;
         };
         /**
+         * MetadataMismatchOut
+         * @description An answer of a paired server's that wasn't what the source says.
+         */
+        MetadataMismatchOut: {
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "release" | "country" | "members";
+            /**
+             * Title
+             * @description The album or artist in the library it's about.
+             */
+            title: string | null;
+            /**
+             * Artist
+             * @description An album's artist.
+             */
+            artist: string | null;
+            /**
+             * Said
+             * @description What the server said.
+             */
+            said: {
+                [key: string]: unknown;
+            };
+            /**
+             * Found
+             * @description What the source said when asked.
+             */
+            found: {
+                [key: string]: unknown;
+            };
+            /**
+             * Pack
+             * @description The hash of the signed pack it came in.
+             */
+            pack: string | null;
+            /** At */
+            at: string | null;
+        };
+        /** MetadataMismatchesOut */
+        MetadataMismatchesOut: {
+            /** Total */
+            total: number;
+            /** Items */
+            items: components["schemas"]["MetadataMismatchOut"][];
+        };
+        /**
          * MetadataOut
          * @description What this server does with metadata it looks up or is given, field by field.
          */
@@ -13587,6 +13703,14 @@ export interface components {
                 [key: string]: "never" | "fill" | "suggest" | "replace";
             } | null;
         };
+        /**
+         * MetadataServerDecideIn
+         * @description What becomes of what a server gave: it stays, or it's all taken out.
+         */
+        MetadataServerDecideIn: {
+            /** Keep */
+            keep: boolean;
+        };
         /** MetadataServerIn */
         MetadataServerIn: {
             /** Take */
@@ -13625,18 +13749,25 @@ export interface components {
             mismatches: number;
             /**
              * Stopped At
-             * @description When too many didn't match: what it gave was taken out.
+             * @description When too many didn't match: nothing more is taken. What it gave stays until an admin decides.
              */
             stopped_at: string | null;
+            /**
+             * Kept At
+             * @description When an admin decided that what a stopped server gave is to stay.
+             */
+            kept_at: string | null;
             /** Problem */
             problem: string | null;
             /**
-             * Evidence
-             * @description The answers that didn't match: key, said, found, pack (its hash), at.
+             * Answers
+             * @description Its answers by kind (release, country, members) and how each checked out: ok, mismatch, due (waiting to be checked), unchecked.
              */
-            evidence: {
-                [key: string]: unknown;
-            }[];
+            answers: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
         };
         /** MetadataSuggestionOut */
         MetadataSuggestionOut: {
@@ -34661,6 +34792,106 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MetadataServerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataServerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    server_mismatches_api_metadata_servers__peer_id__mismatches_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                peer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataMismatchesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_server_api_metadata_servers__peer_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                peer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataServerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_server_api_metadata_servers__peer_id__decide_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                peer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetadataServerDecideIn"];
             };
         };
         responses: {

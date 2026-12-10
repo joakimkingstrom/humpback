@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import type { ArtworkJob } from '../api/artwork'
 import { isRunning } from '../api/artworkJobStatus'
 import { JobStop } from './JobStop'
+import { ProgressBar } from './ui'
 
 type Kind = ArtworkJob['kind']
 
@@ -97,16 +98,7 @@ export function ArtworkJobItem({ job, onClose, onNavigate }: { job: ArtworkJob; 
                 {done} / {total || '?'}
               </span>
             </p>
-            <div
-              className="h-1.5 overflow-hidden rounded-full bg-surface-2"
-              role="progressbar"
-              aria-label={kind.running}
-              aria-valuemin={0}
-              aria-valuemax={total || undefined}
-              aria-valuenow={total ? done : undefined}
-            >
-              <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${total ? (done / total) * 100 : 5}%` }} />
-            </div>
+            <ProgressBar label={kind.running} done={done} total={total} />
             <ArtworkJobStop job={job} compact />
           </>
         ) : job.status === 'failed' ? (

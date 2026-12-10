@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import type { Schemas } from '../api/client'
 import { isRunning } from '../api/artworkJobStatus'
 import { formatCount } from '../format'
+import { ProgressBar } from './ui'
 
 type Progress = { done?: number; total?: number; looked_up?: number; written?: number }
 
@@ -27,16 +28,7 @@ export function LyricsJobItem({ job, onClose, onNavigate }: { job: Schemas['File
                 {formatCount(done)} / {total ? formatCount(total) : '?'}
               </span>
             </p>
-            <div
-              className="h-1.5 overflow-hidden rounded-full bg-surface-2"
-              role="progressbar"
-              aria-label="Looking up lyrics"
-              aria-valuemin={0}
-              aria-valuemax={total || undefined}
-              aria-valuenow={total ? done : undefined}
-            >
-              <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${total ? (done / total) * 100 : 5}%` }} />
-            </div>
+            <ProgressBar label="Looking up lyrics" done={done} total={total} />
             {written > 0 && <p className="text-xs text-muted">{formatCount(written)} files written so far</p>}
           </>
         ) : job.status === 'failed' ? (

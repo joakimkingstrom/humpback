@@ -572,36 +572,114 @@ async def test_a_server_that_alters_what_the_source_says_is_caught(
             await db.scalar(select(func.count()).select_from(Claim).where(Claim.spot == "due")) == 2
         )
 
-    # They don't match either: the server is stopped, and all it gave is taken out.
+    # They don't match either: the server is stopped. Nothing more is taken from it, but
+    # nothing it gave is taken out: that's for the admin to look at and decide.
     await take_metadata.func()
     state = await _state(peer)
-    assert (state.checked, state.mismatches, state.taken) == (3, 3, 0)
-    assert state.stopped_at is not None and "MusicBrainz" in (state.problem or "")
-    said = {e["key"]: (e["said"], e["found"]) for e in state.evidence}
-    assert said[f"country/{RADIOHEAD}"] == ({"code": "SE"}, {"code": "GB"})
+    assert (state.checked, state.mismatches, state.taken) == (3, 3, 3)
+    assert state.stopped_at is not None and state.kept_at is None
+    assert "Nothing more is taken" in (state.problem or "")
     await _retaken()
     async with get_sessionmaker()() as db:
-        assert list(await db.scalars(select(Claim.peer_id))) == [None]  # this server's own
-        # (The pack it signed is kept: what it said, in its own words.)
-        (kept,) = await db.scalars(select(ClaimPack))
-        assert kept.flagged and "A Label of Its Own" in kept.body
+        assert sorted(str(p) for p in await db.scalars(select(Claim.peer_id))) == sorted(
+            ["None", str(peer), str(peer), str(peer)]
+        )
+        # An answer that didn't match isn't used: MusicBrainz's own is, as this server's.
         area = await db.get(ArtistArea, f"mbid:{RADIOHEAD}")
         assert area is not None and (area.country_code, area.peer_id) == ("GB", None)
         assert await db.get(BandMembers, RADIOHEAD) is None
-        assert await db.scalar(select(func.count()).select_from(MetadataSuggestion)) == 0
-    # What MusicBrainz said when asked is what's used.
+        (kept,) = await db.scalars(select(ClaimPack))
+        assert kept.flagged and "A Label of Its Own" in kept.body
     assert (await _album(sid))["label"] == "Parlophone"
     (server,) = (await owner.get(API)).json()["servers"]
-    assert server["stopped_at"] and server["mismatches"] == 3 and len(server["evidence"]) == 3
-
-    # Nothing more is taken from it...
+    assert server["stopped_at"] and server["mismatches"] == 3 and server["taken"] == 3
+    assert server["answers"]["release"] == {"ok": 0, "mismatch": 1, "due": 0, "unchecked": 0}
     packs = friend.packs
     await take_metadata.func()
     assert friend.packs == packs
-    # ...until an admin turns it on again: a fresh start.
+
+    # What it said beside what MusicBrainz says, by the album's and the artist's names.
+    listed = (await owner.get(f"{API}/servers/{peer}/mismatches")).json()
+    assert listed["total"] == 3
+    by_key = {item["key"]: item for item in listed["items"]}
+    release = by_key[f"release/{RELEASE}"]
+    assert (release["artist"], release["title"]) == ("Radiohead", "OK Computer")
+    assert (release["said"]["label"], release["found"]["label"]) == (
+        "A Label of Its Own",
+        "Parlophone",
+    )
+    country = by_key[f"country/{RADIOHEAD}"]
+    assert (country["title"], country["said"], country["found"]) == (
+        "Radiohead",
+        {"code": "SE"},
+        {"code": "GB"},
+    )
+    assert len(release["pack"]) == 64
+
+    # The admin keeps what's there: it stays, and still nothing more is taken.
+    decide = f"{API}/servers/{peer}/decide"
+    kept_now = await owner.post(decide, json={"keep": True}, headers=CSRF)
+    assert kept_now.status_code == 200 and kept_now.json()["kept_at"]
+    assert kept_now.json()["stopped_at"] and kept_now.json()["taken"] == 3
+    await take_metadata.func()
+    assert friend.packs == packs
+    # Or removes it: everything it gave goes (the pack it signed stays, as evidence).
+    gone = await owner.post(decide, json={"keep": False}, headers=CSRF)
+    assert gone.status_code == 200 and gone.json()["taken"] == 0 and not gone.json()["kept_at"]
+    await _retaken()
+    async with get_sessionmaker()() as db:
+        assert list(await db.scalars(select(Claim.peer_id))) == [None]  # this server's own
+        assert await db.scalar(select(func.count()).select_from(MetadataSuggestion)) == 0
+        (kept,) = await db.scalars(select(ClaimPack))
+        assert kept.flagged
+    assert (await _album(sid))["label"] == "Parlophone"
+    # Turning it on again is a fresh start.
     again = await _take(owner, peer)
     assert again["stopped_at"] is None and again["mismatches"] == 0
     assert len(source.asked) == 3
+
+
+async def test_everything_a_server_gave_can_be_checked_at_once(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from humpback.worker import check_metadata, take_metadata
+
+    owner, _, sid = await _library(app, plex, folder)
+    source = Source(plex, monkeypatch)
+    away, peer = await _pair(owner, plex)
+    friend = Friend(away, plex)
+    friend.values[f"release/{RELEASE}"]["label"] = "A Label of Its Own"
+    await _rules(
+        owner, friends=dict.fromkeys((*claims.ALBUM_FIELDS, *claims.LOOKUP_FIELDS), "fill")
+    )
+    await _take(owner, peer)
+    await take_metadata.func()
+    assert (await _state(peer)).checked == 1
+
+    # Nobody goes through it by eye: the rest is asked of MusicBrainz, in the background.
+    asked = await owner.post(f"{API}/servers/{peer}/check", headers=CSRF)
+    assert asked.status_code == 200, asked.text
+    assert sum(kind["due"] for kind in asked.json()["answers"].values()) == 2
+    await check_metadata.func()
+    await _retaken()
+    (server,) = (await owner.get(API)).json()["servers"]
+    assert (server["checked"], server["mismatches"], server["stopped_at"]) == (3, 1, None)
+    assert server["answers"] == {
+        "release": {"ok": 0, "mismatch": 1, "due": 0, "unchecked": 0},
+        "country": {"ok": 1, "mismatch": 0, "due": 0, "unchecked": 0},
+        "members": {"ok": 1, "mismatch": 0, "due": 0, "unchecked": 0},
+    }
+    assert len(source.asked) == 3
+    # The one that differed is the only thing to look at, and it's put right already.
+    (item,) = (await owner.get(f"{API}/servers/{peer}/mismatches")).json()["items"]
+    assert (item["said"]["label"], item["found"]["label"]) == ("A Label of Its Own", "Parlophone")
+    assert (await _album(sid))["label"] == "Parlophone"
+    async with get_sessionmaker()() as db:
+        area = await db.get(ArtistArea, f"mbid:{RADIOHEAD}")
+        assert area is not None and (area.country_code, area.peer_id) == ("GB", peer)
 
 
 async def test_an_honest_servers_answers_check_out(

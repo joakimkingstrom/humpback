@@ -7,17 +7,15 @@ import {
   useMetadata,
   useMetadataSuggestions,
   useSetMetadataRules,
-  useTakeMetadataFrom,
   type Metadata,
-  type MetadataServer,
   type MetadataSuggestion,
   type Rule,
   type Start,
 } from '../api/metadata'
 import { useConfirm } from '../components/Confirm'
+import { MetadataServer } from '../components/MetadataServer'
 import { iconButton } from '../components/looks'
 import { Select } from '../components/Select'
-import { Switch } from '../components/Switch'
 import { Tooltip } from '../components/Tooltip'
 import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
 import { formatCount, formatRelative } from '../format'
@@ -143,65 +141,6 @@ function Rules({ now }: { now: Metadata }) {
         {set.isError && <Notice tone="error">{errorMessage(set.error)}</Notice>}
       </div>
     </Card>
-  )
-}
-
-/** What a claim's key is about, in words. */
-function about(key: string): string {
-  const [kind, id] = key.split('/')
-  const what = kind === 'release' ? 'A release' : kind === 'country' ? 'An artist’s country' : 'A band’s members'
-  return `${what} (${id})`
-}
-
-function Server({ server }: { server: MetadataServer }) {
-  const take = useTakeMetadataFrom()
-  const [ask, asking] = useConfirm()
-  const label = useId()
-  const change = (on: boolean) => {
-    if (on) take.mutate({ peerId: server.peer_id, take: true })
-    else
-      ask({
-        title: `Stop taking metadata from ${server.name}?`,
-        body: 'Everything it gave is taken out, and this server asks MusicBrainz itself.',
-        yes: 'Stop',
-        then: () => take.mutate({ peerId: server.peer_id, take: false }),
-      })
-  }
-  return (
-    <li className="space-y-2 py-3 text-sm">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="min-w-0 flex-1">
-          <span id={label} className="flex flex-wrap items-center gap-2 font-medium">
-            {server.name}
-            {server.stopped_at && <Badge>Stopped</Badge>}
-          </span>
-          <span className="block text-xs text-muted">
-            {server.take
-              ? `${formatCount(server.taken)} answers taken${server.taken_at ? `, the last ${formatRelative(server.taken_at)}` : ''} · ${formatCount(server.checked)} checked against MusicBrainz${server.mismatches ? `, ${formatCount(server.mismatches)} didn’t match` : ''}`
-              : 'Its metadata isn’t taken.'}
-          </span>
-        </span>
-        <Switch on={server.take && !server.stopped_at} onChange={change} labelledBy={label} disabled={take.isPending} />
-      </div>
-      {server.problem && <Notice tone={server.stopped_at ? 'error' : 'warn'}>{server.problem}</Notice>}
-      {server.evidence.length > 0 && (
-        <details className="text-xs text-muted">
-          <summary className="cursor-pointer">The answers that didn’t match ({server.evidence.length})</summary>
-          <ul className="mt-2 space-y-2">
-            {server.evidence.map((e, i) => (
-              <li key={i} className="space-y-1">
-                <span className="block text-text">{about(String(e.key))}</span>
-                <span className="block break-all">It said: {JSON.stringify(e.said)}</span>
-                <span className="block break-all">MusicBrainz says: {JSON.stringify(e.found)}</span>
-                <span className="block break-all font-mono">Signed pack {String(e.pack)}</span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-      {take.isError && <Notice tone="error">{errorMessage(take.error)}</Notice>}
-      {asking}
-    </li>
   )
 }
 
@@ -394,13 +333,13 @@ export function MetadataSettingsPage() {
         ) : (
           <div className="space-y-2">
             <p className="text-sm text-muted">
-              Taking a server’s metadata is off until you turn it on. About one answer in a hundred is checked against MusicBrainz; a server
-              whose answers keep failing is stopped, and everything it gave is taken out. Each paired server can ask this one for what it
-              has looked up itself.
+              Taking a server’s metadata is off until you turn it on. About one answer in a hundred is checked against MusicBrainz. A server
+              whose answers keep failing is stopped: nothing more is taken, and you decide what happens to what it gave. Each paired server
+              can ask this one for what it has looked up itself.
             </p>
             <ul className="divide-y divide-border">
               {now.servers.map((server) => (
-                <Server key={server.peer_id} server={server} />
+                <MetadataServer key={server.peer_id} server={server} />
               ))}
             </ul>
           </div>

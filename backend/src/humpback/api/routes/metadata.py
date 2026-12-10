@@ -20,8 +20,11 @@ from humpback.api.deps import AdminDep, DbDep
 from humpback.api.routes.federation import FromDep
 from humpback.api.schemas import (
     MetadataDecideIn,
+    MetadataMismatchesOut,
+    MetadataMismatchOut,
     MetadataOut,
     MetadataRulesIn,
+    MetadataServerDecideIn,
     MetadataServerIn,
     MetadataServerOut,
     MetadataSuggestionOut,
@@ -65,7 +68,7 @@ async def pack(who: FromDep, db: DbDep) -> dict[str, str]:
 # --- the admin's side -------------------------------------------------------------------
 
 
-def _server_out(peer: Peer, row: PeerMetadata | None) -> MetadataServerOut:
+async def _server_out(db: DbDep, peer: Peer, row: PeerMetadata | None) -> MetadataServerOut:
     return MetadataServerOut(
         peer_id=peer.id,
         name=peer.name,
@@ -75,8 +78,9 @@ def _server_out(peer: Peer, row: PeerMetadata | None) -> MetadataServerOut:
         checked=row.checked if row else 0,
         mismatches=row.mismatches if row else 0,
         stopped_at=row.stopped_at if row else None,
+        kept_at=row.kept_at if row else None,
         problem=row.problem if row else None,
-        evidence=list(row.evidence) if row else [],
+        answers=await metadata.counts(db, peer.id),
     )
 
 
@@ -115,7 +119,7 @@ async def _overview(db: DbDep) -> MetadataOut:
         )
         or 0,
         waiting=len(await claims.to_look_up(db, limit=100_000)),
-        servers=[_server_out(peer, row) for peer, row in servers],
+        servers=[await _server_out(db, peer, row) for peer, row in servers],
     )
 
 
@@ -157,7 +161,8 @@ async def take_from(
     peer_id: int, body: MetadataServerIn, db: DbDep, _: AdminDep
 ) -> MetadataServerOut:
     """Take a paired server's metadata, or stop (what it gave is taken out). Turning it on
-    again after it was stopped for answers that didn't match is a fresh start."""
+    again after it was stopped for answers that didn't match is a fresh start: more is
+    taken, and what it gave before is still there."""
     from humpback.worker import enqueue_retake_metadata, enqueue_take_metadata
 
     peer = await db.get(Peer, peer_id)
@@ -169,7 +174,67 @@ async def take_from(
         await enqueue_take_metadata()
     else:
         await enqueue_retake_metadata()
-    return _server_out(peer, row)
+    return await _server_out(db, peer, row)
+
+
+async def _paired(db: DbDep, peer_id: int) -> Peer:
+    peer = await db.get(Peer, peer_id)
+    if peer is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such pairing")
+    return peer
+
+
+@router.get("/servers/{peer_id}/mismatches", response_model=MetadataMismatchesOut)
+async def server_mismatches(
+    peer_id: int,
+    db: DbDep,
+    _: AdminDep,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> MetadataMismatchesOut:
+    """A paired server's answers that weren't what MusicBrainz says, the latest first: what
+    it said beside what MusicBrainz said."""
+    await _paired(db, peer_id)
+    total, items = await metadata.mismatches(db, peer_id, offset, limit)
+    return MetadataMismatchesOut(
+        total=total, items=[MetadataMismatchOut.model_validate(item) for item in items]
+    )
+
+
+@router.post("/servers/{peer_id}/check", response_model=MetadataServerOut)
+async def check_server(peer_id: int, db: DbDep, _: AdminDep) -> MetadataServerOut:
+    """Have everything a paired server gave checked against MusicBrainz, in the background
+    (about one answer a second), so nobody has to go through it by eye."""
+    from humpback.worker import enqueue_check_metadata
+
+    peer = await _paired(db, peer_id)
+    await metadata.check_all(db, peer_id)
+    await db.commit()
+    await enqueue_check_metadata()
+    return await _server_out(db, peer, await db.get(PeerMetadata, peer_id))
+
+
+@router.post("/servers/{peer_id}/decide", response_model=MetadataServerOut)
+async def decide_server(
+    peer_id: int, body: MetadataServerDecideIn, db: DbDep, _: AdminDep
+) -> MetadataServerOut:
+    """What becomes of what a stopped server gave: it stays as it is, or it's all taken out
+    (and this server asks MusicBrainz itself). Either way nothing more is taken from it
+    until it's turned on again."""
+    from humpback.worker import enqueue_retake_metadata
+
+    peer = await _paired(db, peer_id)
+    if body.keep:
+        row = await metadata.keep(db, peer_id)
+    else:
+        row = await metadata.state(db, peer_id)
+        row.taken = 0
+        row.kept_at = None
+        await metadata.purge(db, peer_id)
+    await db.commit()
+    if not body.keep:
+        await enqueue_retake_metadata()
+    return await _server_out(db, peer, row)
 
 
 @router.get("/suggestions", response_model=MetadataSuggestionsOut)

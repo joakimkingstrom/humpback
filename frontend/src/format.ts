@@ -90,7 +90,8 @@ const TIME_UNITS: [string, number][] = [
 /** How long something will take, roughly: "about 40 minutes", "about 9 hours", "about 2 days". */
 export function formatAbout(seconds: number): string {
   const minutes = seconds / 60
-  if (minutes < 90) return `about ${Math.max(1, Math.round(minutes))} ${Math.round(minutes) === 1 ? 'minute' : 'minutes'}`
+  const whole = Math.max(1, Math.round(minutes))
+  if (minutes < 90) return `about ${whole} ${whole === 1 ? 'minute' : 'minutes'}`
   const hours = minutes / 60
   if (hours < 48) return `about ${Math.round(hours)} hours`
   return `about ${Math.round(hours / 24)} days`

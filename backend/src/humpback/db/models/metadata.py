@@ -47,6 +47,8 @@ class Claim(Base):
     # A peer's claim picked to be checked against the source: due, ok or mismatch.
     spot: Mapped[str | None] = mapped_column(String(10))
     spot_at: Mapped[dt.datetime | None]
+    # What the source said when a check didn't match (this server's own answer since).
+    found: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
 
 class ClaimPack(Base):
@@ -87,9 +89,11 @@ class PeerMetadata(Base):
     mismatches: Mapped[int] = mapped_column(default=0, server_default="0")
     # [{key, said, found, pack, at}]: the claims that didn't match the source (the latest).
     evidence: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list, server_default="[]")
-    # Set when too many of its claims didn't match: nothing more is taken, and what it gave
-    # is gone, until an admin turns it on again.
+    # Set when too many of its claims didn't match: nothing more is taken until an admin
+    # turns it on again. What it gave stays in use (but for the claims that didn't match)
+    # until the admin has looked at it and decided: `kept_at` when it's to stay.
     stopped_at: Mapped[dt.datetime | None]
+    kept_at: Mapped[dt.datetime | None]
     problem: Mapped[str | None] = mapped_column(Text)
 
 

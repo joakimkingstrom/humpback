@@ -397,7 +397,7 @@ async def take_metadata(timestamp: int | None = None) -> None:
     ):
         me = await keys.ours(db, token_cipher(get_settings()))
         await db.commit()
-        for peer_id in await claims.trusted(db):
+        for peer_id in await claims.taking(db):
             peer = await db.get(Peer, peer_id)
             if peer is not None:
                 taken += await metadata.take(db, http, me, peer)
@@ -411,6 +411,46 @@ async def take_metadata(timestamp: int | None = None) -> None:
 async def enqueue_take_metadata() -> None:
     try:
         await take_metadata.defer_async()
+    except AlreadyEnqueued:
+        pass
+
+
+# How many of a server's answers one run checks (about ten minutes) before the next takes over.
+CHECK_RUN = 500
+
+
+@app.task(queue="maintenance", queueing_lock="check-metadata")
+async def check_metadata() -> None:
+    """When an admin asks for everything a paired server gave to be checked: its answers
+    asked of MusicBrainz one by one, run after run until none is left
+    (humpback.federation.metadata.check_all)."""
+    from sqlalchemy import func, select
+
+    from humpback.db.models import Claim
+    from humpback.federation import metadata
+
+    async with (
+        get_sessionmaker()() as db,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
+    ):
+        checked, stopped = await metadata.check(db, http, limit=CHECK_RUN)
+        left = await db.scalar(select(func.count()).select_from(Claim).where(Claim.spot == "due"))
+    if checked:
+        log.info("Checked %d of paired servers' answers against MusicBrainz", checked)
+        # (An answer that didn't match has MusicBrainz's in its place: put on the library.)
+        await enqueue_retake_metadata()
+    if stopped:
+        log.warning("Metadata from %d paired servers stopped", len(stopped))
+    # (None checked: MusicBrainz is busy or there's no contact set; the hourly run goes on.)
+    if left and checked:
+        await enqueue_check_metadata(later=True)
+
+
+async def enqueue_check_metadata(*, later: bool = False) -> None:
+    try:
+        # (The run that asks for the next one still holds the lock: it's put a moment on.)
+        job = check_metadata.configure(schedule_in={"seconds": 5}) if later else check_metadata
+        await job.defer_async()
     except AlreadyEnqueued:
         pass
 

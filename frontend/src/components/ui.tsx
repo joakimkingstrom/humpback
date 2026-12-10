@@ -242,3 +242,19 @@ export function UndoIcon({ className = 'size-3.5' }: { className?: string }) {
     </svg>
   )
 }
+
+/** A thin bar for something that's under way: how much of it is done. */
+export function ProgressBar({ label, done, total }: { label: string; done: number; total: number }) {
+  return (
+    <div
+      className="h-1.5 overflow-hidden rounded-full bg-surface-2"
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={total || undefined}
+      aria-valuenow={total ? done : undefined}
+    >
+      <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${total ? (done / total) * 100 : 5}%` }} />
+    </div>
+  )
+}

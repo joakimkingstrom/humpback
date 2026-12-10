@@ -7,8 +7,11 @@ from pydantic import BaseModel, Field
 
 __all__ = [
     "MetadataDecideIn",
+    "MetadataMismatchOut",
+    "MetadataMismatchesOut",
     "MetadataOut",
     "MetadataRulesIn",
+    "MetadataServerDecideIn",
     "MetadataServerIn",
     "MetadataServerOut",
     "MetadataSuggestionOut",
@@ -29,11 +32,16 @@ class MetadataServerOut(BaseModel):
     checked: int = Field(description="Answers of its checked against the source.")
     mismatches: int = Field(description="Those that weren't what the source says.")
     stopped_at: dt.datetime | None = Field(
-        description="When too many didn't match: what it gave was taken out."
+        description="When too many didn't match: nothing more is taken. What it gave stays "
+        "until an admin decides."
+    )
+    kept_at: dt.datetime | None = Field(
+        description="When an admin decided that what a stopped server gave is to stay."
     )
     problem: str | None
-    evidence: list[dict[str, Any]] = Field(
-        description="The answers that didn't match: key, said, found, pack (its hash), at."
+    answers: dict[str, dict[str, int]] = Field(
+        description="Its answers by kind (release, country, members) and how each checked "
+        "out: ok, mismatch, due (waiting to be checked), unchecked."
     )
 
 
@@ -54,6 +62,30 @@ class MetadataOut(BaseModel):
     given: int = Field(description="Answers held from paired servers.")
     waiting: int = Field(description="Releases still to ask about.")
     servers: list[MetadataServerOut]
+
+
+class MetadataMismatchOut(BaseModel):
+    """An answer of a paired server's that wasn't what the source says."""
+
+    key: str
+    kind: Literal["release", "country", "members"]
+    title: str | None = Field(description="The album or artist in the library it's about.")
+    artist: str | None = Field(description="An album's artist.")
+    said: dict[str, Any] = Field(description="What the server said.")
+    found: dict[str, Any] = Field(description="What the source said when asked.")
+    pack: str | None = Field(description="The hash of the signed pack it came in.")
+    at: dt.datetime | None
+
+
+class MetadataMismatchesOut(BaseModel):
+    total: int
+    items: list[MetadataMismatchOut]
+
+
+class MetadataServerDecideIn(BaseModel):
+    """What becomes of what a server gave: it stays, or it's all taken out."""
+
+    keep: bool
 
 
 class MetadataRulesIn(BaseModel):

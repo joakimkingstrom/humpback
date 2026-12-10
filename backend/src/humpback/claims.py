@@ -275,7 +275,13 @@ async def keep(
 
 
 async def trusted(db: AsyncSession) -> list[int]:
-    """The paired servers whose metadata is taken: turned on, and not stopped."""
+    """The paired servers whose metadata is in use: those it's turned on for. One that was
+    stopped is still among them: what it gave stays until an admin decides about it."""
+    return list(await db.scalars(select(PeerMetadata.peer_id).where(PeerMetadata.take.is_(True))))
+
+
+async def taking(db: AsyncSession) -> list[int]:
+    """The paired servers more is taken from: turned on, and not stopped."""
     return list(
         await db.scalars(
             select(PeerMetadata.peer_id).where(
