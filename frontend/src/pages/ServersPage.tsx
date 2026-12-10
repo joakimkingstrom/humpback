@@ -248,6 +248,8 @@ const FolderIcon = ({ d }: { d: string }) => (
   </svg>
 )
 const READ_AGAIN = 'M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5'
+const LOCKED = 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3'
+const UNLOCKED = 'M4 11h12v9H4zM13.5 11V7.5a3.5 3.5 0 0 1 7 0V9'
 const TAKE_OUT = 'M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3'
 
 /** The library's music folders (admins), once it has its first: each with how many files
@@ -269,7 +271,8 @@ export function MusicFoldersCard() {
       <div className="space-y-4 text-sm">
         <p className="text-muted">
           The library can be read from several folders. They make one library: an artist with albums in two folders is one artist. When two
-          folders have the same track of the same release, the earlier folder&rsquo;s file is the one played.
+          folders have the same track of the same release, the earlier folder&rsquo;s file is the one played. A folder added is read only
+          until its padlock is opened: tags, renaming, and pictures and lyrics beside the music leave its files alone.
         </p>
         <ul className="divide-y divide-border">
           {folders.map((f, i) => (
@@ -279,8 +282,30 @@ export function MusicFoldersCard() {
                 <span className="block text-muted">
                   {f.files.toLocaleString()} {f.files === 1 ? 'file' : 'files'}
                   {i === 0 && folders.length > 1 ? ' · the first' : ''}
+                  {f.tag_editing ? '' : ' · read only'}
                 </span>
               </span>
+              {/* (A library with one folder goes by "Allow changing files" alone.) */}
+              {(folders.length > 1 || !f.tag_editing) && (
+                <Tooltip
+                  content={
+                    f.tag_editing
+                      ? 'Its files can be changed, when “Allow changing files” is on. Click to make it read only'
+                      : 'Read only: its files are never changed. Click to allow changing them'
+                  }
+                >
+                  <button
+                    type="button"
+                    aria-label={f.tag_editing ? `Make ${f.path} read only` : `Allow changing files in ${f.path}`}
+                    aria-pressed={!f.tag_editing}
+                    disabled={change.isPending}
+                    onClick={() => change.mutate({ allow: f.id, on: !f.tag_editing })}
+                    className={iconButton}
+                  >
+                    <FolderIcon d={f.tag_editing ? UNLOCKED : LOCKED} />
+                  </button>
+                </Tooltip>
+              )}
               <Tooltip content="Read this folder again">
                 <button
                   type="button"

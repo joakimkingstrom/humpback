@@ -77,6 +77,8 @@ async def run_change_set(
         await db.commit()
         return
     roots = await music_folders.resolved(db, server)
+    await music_folders.refuse_locked(db, set_id, roots.locked)
+    await db.commit()
     touched: set[tuple[int | None, str]] = set()  # (Plex track, folder) for Plex rescans
     moved: set[int] = set()
     stopped: JobStopped | None = None

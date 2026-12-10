@@ -112,6 +112,9 @@ def _write(folder: Path, data: bytes) -> Path:
 
 async def save_to_folder(db: AsyncSession, server: PlexServer, artist: Artist, jpeg: bytes) -> Path:
     folder = await artist_folder(db, server, artist)
+    roots = await music_folders.resolved(db, server)
+    if any(folder.is_relative_to(roots.of(shut)) for shut in roots.locked):
+        raise FolderError(music_folders.READ_ONLY)
     return await asyncio.to_thread(_write, folder, jpeg)
 
 

@@ -12,6 +12,7 @@ from humpback.api.deps import AdminDep, DbDep, HttpDep, SettingsDep
 from humpback.api.schemas import (
     MusicFolderIn,
     MusicFolderOut,
+    MusicFolderSettingsIn,
     OwnImportIn,
     OwnImportLastOut,
     OwnImportOut,
@@ -46,7 +47,13 @@ async def _out(db: AsyncSession, server: PlexServer | None) -> OwnLibraryOut:
     return OwnLibraryOut(
         folder=server.local_path_prefix,
         folders=[
-            MusicFolderOut(id=f.id, name=f.name, path=f.path, files=files.get(f.id, 0))
+            MusicFolderOut(
+                id=f.id,
+                name=f.name,
+                path=f.path,
+                files=files.get(f.id, 0),
+                tag_editing=f.tag_editing,
+            )
             for f in await music_folders.of(db, server.id)
         ],
         name=server.name,
@@ -149,6 +156,21 @@ async def scan_folder(folder_id: int, db: DbDep, _: AdminDep) -> OwnLibraryOut:
     if folder_id not in {f.id for f in await music_folders.of(db, server.id)}:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such folder")
     await _scan(db, server, folder_id)
+    return await _out(db, server)
+
+
+@router.put("/folders/{folder_id}", response_model=OwnLibraryOut)
+async def folder_settings(
+    folder_id: int, body: MusicFolderSettingsIn, db: DbDep, _: AdminDep
+) -> OwnLibraryOut:
+    """Whether a folder's files may be changed (tags, moves, pictures and lyrics beside the
+    music). The library's own "Allow changing files" has to be on as well."""
+    server = await _library(db)
+    try:
+        await music_folders.allow_changes(db, server, folder_id, body.tag_editing)
+    except music_folders.NotAFolder as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    await db.commit()
     return await _out(db, server)
 
 

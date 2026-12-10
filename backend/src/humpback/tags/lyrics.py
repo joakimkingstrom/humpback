@@ -297,6 +297,8 @@ async def run_lookup(
                         "Stopped: writing to the files was turned off. What was found so far "
                         "is kept, and what was written is in the edit history."
                     )
+                # (Read-only folders' tracks are looked up, and not written.)
+                shut = await music_folders.locked(db, server)
                 progress["written"] += await add_changes(
                     db,
                     change_set.id,
@@ -304,8 +306,9 @@ async def run_lookup(
                     list(job.params.get("albums") or []),
                     _destinations(write),
                     bool(write.get("overwrite")),
-                    file_ids=[m.id for m in batch],
+                    file_ids=[m.id for m in batch if m.folder_id not in shut],
                 )
+                await music_folders.refuse_locked(db, change_set.id, shut)
                 await db.commit()
                 await apply_lyrics(db, roots, server, change_set.id, touched)
             progress["done"] += len(batch)

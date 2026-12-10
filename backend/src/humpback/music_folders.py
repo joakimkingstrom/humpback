@@ -14,10 +14,10 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, func, select
+from sqlalchemy import ColumnElement, and_, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback.db.models import MusicFolder, PlexServer
+from humpback.db.models import MediaFile, MusicFolder, PlexServer, TagChange
 
 
 class NotAFolder(ValueError):
@@ -78,6 +78,8 @@ class Roots:
 
     paths: dict[int | None, Path]
     shown: dict[int | None, str]
+    # Folders whose files aren't to be changed (their own "Allow changing files" is off).
+    locked: frozenset[int | None] = frozenset()
 
     def of(self, folder_id: int | None) -> Path:
         return self.paths.get(folder_id, GONE)
@@ -102,7 +104,48 @@ async def resolved(db: AsyncSession, server: PlexServer) -> Roots:
         shown = dict(places)
     elif places and server.plex_path_prefix:
         shown = {None: server.plex_path_prefix}
-    return Roots(await asyncio.to_thread(resolve), shown)
+    return Roots(await asyncio.to_thread(resolve), shown, await locked(db, server))
+
+
+READ_ONLY = "This music folder is read only (Settings → Library → Folders)."
+
+
+async def locked(db: AsyncSession, server: PlexServer) -> frozenset[int | None]:
+    """The folders of a library of our own whose files aren't to be changed. (A Plex
+    server's one folder goes by the server's switch alone.)"""
+    if server.kind != "own":
+        return frozenset()
+    return frozenset(f.id for f in await of(db, server.id) if not f.tag_editing)
+
+
+async def refuse_locked(db: AsyncSession, set_id: int, shut: frozenset[int | None]) -> int:
+    """Fail an edit's waiting changes to files in read-only folders, before anything is
+    written: by the folder the file is in now, or the one the change names."""
+    ids = [f for f in shut if f is not None]
+    if not ids:
+        return 0
+    now = (
+        select(MediaFile.folder_id).where(MediaFile.id == TagChange.media_file_id).scalar_subquery()
+    )
+    done = await db.execute(
+        update(TagChange)
+        .where(
+            TagChange.change_set_id == set_id,
+            TagChange.status == "pending",
+            func.coalesce(now, TagChange.folder_id).in_(ids),
+        )
+        .values(status="failed", error=READ_ONLY)
+        .execution_options(synchronize_session=False)
+    )
+    return int(getattr(done, "rowcount", 0) or 0)
+
+
+async def allow_changes(db: AsyncSession, server: PlexServer, folder_id: int, on: bool) -> None:
+    folder = next((f for f in await of(db, server.id) if f.id == folder_id), None)
+    if folder is None:
+        raise NotAFolder("No such folder.")
+    folder.tag_editing = on
+    await db.flush()
 
 
 def folder_of(change: Any, media: Any = None) -> int | None:

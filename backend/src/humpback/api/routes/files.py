@@ -11,7 +11,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, HTTPException, Query, Response, status
 from sqlalchemy import func, insert, or_, select
 
-from humpback import musicbrainz
+from humpback import music_folders, musicbrainz
 from humpback.api.deps import DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.routes.artwork import owner_server
 from humpback.api.schemas import (
@@ -400,6 +400,19 @@ async def _sets_out(db: DbDep, sets: list[TagChangeSet]) -> list[TagChangeSetOut
     return out
 
 
+async def _refuse_read_only(db: DbDep, server_id: int, folders: set[int | None]) -> None:
+    """Nothing is queued for a music folder whose files aren't to be changed."""
+    shut = [
+        f for f in await music_folders.of(db, server_id) if not f.tag_editing and f.id in folders
+    ]
+    if shut:
+        names = " and ".join(f.path for f in shut)
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            f"{names} is read only: allow changing its files first (Settings → Library → Folders).",
+        )
+
+
 async def _queue(db: DbDep, change_set: TagChangeSet, changes: list[TagChange]) -> TagChangeSetOut:
     db.add(change_set)
     await db.flush()
@@ -421,6 +434,7 @@ async def _queue(db: DbDep, change_set: TagChangeSet, changes: list[TagChange]) 
         if change.folder_id is None and change.media_file_id:
             change.folder_id = folders.get(change.media_file_id)
         db.add(change)
+    await _refuse_read_only(db, change_set.server_id, {c.folder_id for c in changes})
     await db.commit()
     await enqueue_tag_changes(change_set)
     [out] = await _sets_out(db, [change_set])

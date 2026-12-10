@@ -93,18 +93,20 @@ export function useReadOwnLibrary() {
   })
 }
 
-/** Add a music folder to the library ({path}), take one out ({remove}) or read one again
- * ({scan}). */
+/** Add a music folder to the library ({path}), take one out ({remove}), read one again
+ * ({scan}), or say whether its files may be changed ({allow, on}). */
 export function useMusicFolder() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (to: { path: string } | { remove: number } | { scan: number }) =>
+    mutationFn: (to: { path: string } | { remove: number } | { scan: number } | { allow: number; on: boolean }) =>
       unwrap(
         'path' in to
           ? api.POST('/api/own-library/folders', { body: { path: to.path } })
-          : 'remove' in to
-            ? api.DELETE('/api/own-library/folders/{folder_id}', { params: { path: { folder_id: to.remove } } })
-            : api.POST('/api/own-library/folders/{folder_id}/scan', { params: { path: { folder_id: to.scan } } }),
+          : 'allow' in to
+            ? api.PUT('/api/own-library/folders/{folder_id}', { params: { path: { folder_id: to.allow } }, body: { tag_editing: to.on } })
+            : 'remove' in to
+              ? api.DELETE('/api/own-library/folders/{folder_id}', { params: { path: { folder_id: to.remove } } })
+              : api.POST('/api/own-library/folders/{folder_id}/scan', { params: { path: { folder_id: to.scan } } }),
       ),
     onSuccess: (data) => {
       qc.setQueryData(keys.ownLibrary, data)

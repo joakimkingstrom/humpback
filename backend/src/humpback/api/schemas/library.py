@@ -617,6 +617,14 @@ class MusicFolderOut(BaseModel):
     name: str
     path: str
     files: int = Field(description="Music files read from it.")
+    tag_editing: bool = Field(
+        default=False,
+        description="Its files may be changed, when the library's own switch is on too.",
+    )
+
+
+class MusicFolderSettingsIn(BaseModel):
+    tag_editing: bool
 
 
 ImportPart = Literal["ratings", "plays", "playlists", "stations", "pictures"]

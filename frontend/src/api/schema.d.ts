@@ -5746,7 +5746,12 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /**
+         * Folder Settings
+         * @description Whether a folder's files may be changed (tags, moves, pictures and lyrics beside the
+         *     music). The library's own "Allow changing files" has to be on as well.
+         */
+        put: operations["folder_settings_api_own_library_folders__folder_id__put"];
         post?: never;
         /**
          * Remove Folder
@@ -14301,6 +14306,17 @@ export interface components {
              * @description Music files read from it.
              */
             files: number;
+            /**
+             * Tag Editing
+             * @description Its files may be changed, when the library's own switch is on too.
+             * @default false
+             */
+            tag_editing: boolean;
+        };
+        /** MusicFolderSettingsIn */
+        MusicFolderSettingsIn: {
+            /** Tag Editing */
+            tag_editing: boolean;
         };
         /** MusicPermission */
         MusicPermission: {
@@ -30441,6 +30457,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnLibraryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    folder_settings_api_own_library_folders__folder_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                folder_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MusicFolderSettingsIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

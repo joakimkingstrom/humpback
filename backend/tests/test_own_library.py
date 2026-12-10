@@ -756,6 +756,31 @@ async def test_changing_files_in_a_second_folder(
         " JOIN music_folders f ON f.id = m.folder_id WHERE f.position = 1"
     )
 
+    # A folder added is read only until its own switch is on: nothing is queued for it.
+    listed = (await owner.get(URL)).json()["folders"]
+    assert [f["tag_editing"] for f in listed] == [True, False]
+    title = {"changes": [{"file_id": file_id, "field": "title", "value": "Not yet"}]}
+    shut = await owner.post(f"{base}/edits", json=title, headers=CSRF)
+    assert shut.status_code == 403 and str(more) in shut.json()["detail"], shut.text
+    assert await _rows("SELECT count(*) FROM tag_change_sets") == [(0,)]
+    assert (
+        await owner.put(f"{URL}/folders/0", json={"tag_editing": True}, headers=CSRF)
+    ).status_code == 404
+    allowed = await owner.put(f"{URL}/folders/{second}", json={"tag_editing": True}, headers=CSRF)
+    assert [f["tag_editing"] for f in allowed.json()["folders"]] == [True, True]
+    # (Shut after an edit was queued: the edit fails, and the file is as it was.)
+    waiting = await owner.post(f"{base}/edits", json=title, headers=CSRF)
+    await owner.put(f"{URL}/folders/{second}", json={"tag_editing": False}, headers=CSRF)
+    await apply_tag_changes.func(set_id=waiting.json()["id"])
+    assert FLAC(more / same)["title"] == ["Karma Police"]
+    assert await _rows("SELECT status, error FROM tag_changes") == [
+        ("failed", "This music folder is read only (Settings → Library → Folders).")
+    ]
+    async with get_sessionmaker()() as db:
+        await db.execute(text("DELETE FROM tag_change_sets"))
+        await db.commit()
+    await owner.put(f"{URL}/folders/{second}", json={"tag_editing": True}, headers=CSRF)
+
     # A tag: written to the second folder's file, and undone there.
     edit = await owner.post(
         f"{base}/edits",
