@@ -239,7 +239,7 @@ function OwnLibrary({ server }: { server?: Schemas['ServerOut'] }) {
               </div>
             )}
             {read.isError && <Notice tone="error">{errorMessage(read.error)}</Notice>}
-            {now && now.tracks > 0 && !busy && <FromPlex />}
+            {now && now.tracks > 0 && <FromPlex waiting={busy} />}
           </>
         )}
       </div>
@@ -251,8 +251,9 @@ function OwnLibrary({ server }: { server?: Schemas['ServerOut'] }) {
  * server's library (the same music, as Humpback last synced it). */
 /** Bringing ratings, play counts and playlists over from a Plex server. `alone`: by itself (in
  * Get started), not under the music folder's own choices; then it says so when there's no
- * Plex server to bring anything from. */
-export function FromPlex({ alone = false }: { alone?: boolean }) {
+ * Plex server to bring anything from. `waiting`: the folder is being read, so it has to wait
+ * (it stays where it is, with its buttons off, and says why). */
+export function FromPlex({ alone = false, waiting = false }: { alone?: boolean; waiting?: boolean }) {
   const servers = useAdminServers()
   const bring = useImportFromPlex()
   const plex = servers.data?.filter((s) => s.machine_identifier !== 'own') ?? []
@@ -273,13 +274,14 @@ export function FromPlex({ alone = false }: { alone?: boolean }) {
           <Button
             key={s.id}
             busy={bring.isPending && bring.variables === s.id}
-            disabled={bring.isPending}
+            disabled={bring.isPending || waiting}
             onClick={() => bring.mutate(s.id)}
           >
             From {s.name}
           </Button>
         ))}
       </div>
+      {waiting && <p className="text-muted">Once the folder has been read: only the tracks that are here by then can be matched.</p>}
       {bring.isError && <Notice tone="error">{errorMessage(bring.error)}</Notice>}
       {got && (
         <Notice>

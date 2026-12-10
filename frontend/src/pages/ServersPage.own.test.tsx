@@ -144,3 +144,11 @@ it('offers an account without Plex to connect one, where its servers would be', 
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(await screen.findByRole('button', { name: 'Connect a Plex account' })).toBeTruthy()
 })
+
+it('keeps bringing over from Plex in sight while the folder is read, to do once it has been', async () => {
+  library = { ...library, folder: '/music', name: 'Your music', tracks: 5, scan_status: 'running' }
+  plexServers = [{ id: 7, machine_identifier: 'home-machine', name: 'Home', approved: true, user_count: 1 }]
+  show()
+  expect(await screen.findByRole('button', { name: 'From Home' })).toBeDisabled()
+  expect(screen.getByText(/Once the folder has been read/)).toBeTruthy()
+})
