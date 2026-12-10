@@ -36,7 +36,7 @@ log = logging.getLogger(__name__)
 
 W, H = 1920, 1080
 COVER = 720
-FONT = "Bricolage Grotesque"
+FONT = "Faculty Glyphic"  # (the logo's; it has one weight)
 VERSION = 1  # (a new look makes new files)
 
 _locks: dict[Path, asyncio.Lock] = {}
@@ -54,12 +54,11 @@ def cached_path(settings: Settings, track: Track, words: str, lossless: bool) ->
 async def _fonts(http: httpx.AsyncClient, settings: Settings) -> tuple[Font, Font, Font]:
     """The app's font for the title, the artist and the small print (Pillow's own without one)."""
     try:
-        bold = await text.font_path(http, fonts_dir(settings), FONT, 700)
-        regular = await text.font_path(http, fonts_dir(settings), FONT, 400)
+        font = await text.font_path(http, fonts_dir(settings), FONT, 400)
         return (
-            ImageFont.truetype(str(bold), 84),
-            ImageFont.truetype(str(regular), 46),
-            ImageFont.truetype(str(bold), 30),
+            ImageFont.truetype(str(font), 84),
+            ImageFont.truetype(str(font), 46),
+            ImageFont.truetype(str(font), 30),
         )
     except (text.FontError, OSError) as exc:
         log.info("Now-playing screen font: %s; Pillow's own", exc)
