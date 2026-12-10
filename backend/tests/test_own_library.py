@@ -99,6 +99,7 @@ async def test_the_folders_files_become_a_library(
     assert (put.json()["folder"], put.json()["scan_status"]) == (str(folder), "queued")
     found = await _scanned(owner)
     assert (found["scan_status"], found["scan_error"]) == ("succeeded", None)
+    assert found["scan_progress"] == {}  # only filled while the folder is being read
     assert (found["artists"], found["albums"], found["tracks"]) == (3, 3, 5)
 
     artists = dict(
@@ -519,6 +520,14 @@ async def test_ratings_and_plays_come_over_from_plex(
     assert last["pictures_done"] is (done.json()["pictures"] == 0)
     again = (await owner.post(f"{URL}/import/{theirs}", headers=CSRF)).json()
     assert (again["ratings"], again["played"], again["playlists"]) == (0, 0, 0)
+    # Only the parts asked for come: with just the stations named, nothing else is looked at.
+    some = await owner.post(f"{URL}/import/{theirs}", json={"parts": ["stations"]}, headers=CSRF)
+    assert some.status_code == 200, some.text
+    assert some.json()["parts"] == ["stations"]
+    assert (some.json()["pictures"], some.json()["matched"] > 0) == (0, True)
+    assert again["parts"] == ["ratings", "plays", "playlists", "stations", "pictures"]
+    odd = await owner.post(f"{URL}/import/{theirs}", json={"parts": ["lyrics"]}, headers=CSRF)
+    assert odd.status_code == 422
     assert again["stations"] == 0
     assert (await had(ours))["Karma Police"][0] == 3
     assert await had(theirs) == there

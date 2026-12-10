@@ -93,12 +93,15 @@ export function useReadOwnLibrary() {
   })
 }
 
-/** Bring ratings and play counts over from a Plex server's library to the own one. */
+export type ImportPart = NonNullable<Schemas['OwnImportIn']['parts']>[number]
+
+/** Bring things over from a Plex server's library to the own one: the parts chosen (ratings,
+ * play counts, playlists, radio stations, artists' pictures). */
 export function useImportFromPlex() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (serverId: number) =>
-      unwrap(api.POST('/api/own-library/import/{server_id}', { params: { path: { server_id: serverId } } })),
+    mutationFn: ({ serverId, parts }: { serverId: number; parts: ImportPart[] }) =>
+      unwrap(api.POST('/api/own-library/import/{server_id}', { params: { path: { server_id: serverId } }, body: { parts } })),
     onSuccess: () => qc.invalidateQueries(),
   })
 }

@@ -23,6 +23,8 @@ let syncedAt: string | null
 let last: Record<string, unknown> | null
 let admin: boolean
 let asked: string[]
+let sent: unknown[]
+let folder: Record<string, unknown>
 
 beforeEach(() => {
   servers = [server(7, 'plex', 'Home', ['1']), server(9, 'own', 'Your music', ['1'])]
@@ -30,6 +32,8 @@ beforeEach(() => {
   last = null
   admin = true
   asked = []
+  sent = []
+  folder = { scan_status: 'succeeded', scanned_at: new Date().toISOString(), scan_progress: {} }
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request) => {
@@ -50,12 +54,26 @@ beforeEach(() => {
           is_owner: true,
         })
       if (url.pathname === '/api/own-library/import/7') {
-        last = { ...came, server_id: 7, server_name: 'Home', at: new Date().toISOString(), pictures_fetched: 0, pictures_done: false }
-        return json(came)
+        const { parts } = (await input.json()) as { parts: string[] }
+        sent.push(parts)
+        last = {
+          ...came,
+          parts,
+          server_id: 7,
+          server_name: 'Home',
+          at: new Date().toISOString(),
+          pictures_fetched: 0,
+          pictures_done: false,
+        }
+        return json({ ...came, parts })
+      }
+      if (url.pathname === '/api/own-library/scan') {
+        folder = { scan_status: 'running', scan_progress: { step: 'Music files', done: 2, total: 6 } }
+        return json({ folder: '/music', name: 'Your music', artists: 1, albums: 2, tracks: 6, cover_px: 1000, ...folder })
       }
       if (url.pathname === '/api/own-library/import') return json(last)
       if (url.pathname === '/api/own-library')
-        return json({ folder: '/music', name: 'Your music', artists: 1, albums: 2, tracks: 6, cover_px: 1000, scan_status: 'succeeded' })
+        return json({ folder: '/music', name: 'Your music', artists: 1, albums: 2, tracks: 6, cover_px: 1000, ...folder })
       return json([])
     }),
   )
@@ -112,10 +130,13 @@ it('brings things over, can be put away while the pictures come, and picks up wh
   show()
   await waitFor(() => expect(current()).toBe('3. Bring it over'))
   fireEvent.click(await screen.findByRole('button', { name: 'Bring it over from Home' }))
-  expect(await screen.findByText(/3 of Home’s 6 tracks are here too. 2 ratings and 1 play count came over/)).toBeTruthy()
+  expect(
+    await screen.findByText(/3 of Home’s 6 tracks are here too. 2 ratings, 1 play count, 4 playlists and 2 radio stations came over/),
+  ).toBeTruthy()
   expect(current()).toBe('4. Done')
   expect(screen.getByText(/The pictures of 5 artists are being fetched from Plex now/)).toBeTruthy()
   expect(asked).toEqual(['POST /api/own-library/import/7'])
+  expect(sent).toEqual([['ratings', 'plays', 'playlists', 'stations', 'pictures']])
 
   // Put away: a pill that says what's going on, and opens it again where it was.
   fireEvent.click(screen.getByRole('button', { name: 'Minimise' }))
@@ -134,4 +155,36 @@ it('brings things over, can be put away while the pictures come, and picks up wh
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(localStorage.getItem('humpback-import')).toBeNull()
+})
+
+it('brings over only what’s chosen, and says only that', async () => {
+  openImportWizard()
+  show()
+  const bring = await screen.findByRole('button', { name: 'Bring it over from Home' })
+  for (const name of [/^Ratings/, /^Play counts/, /^Radio stations/, /^Artists’ pictures/])
+    fireEvent.click(screen.getByRole('checkbox', { name }))
+  fireEvent.click(bring)
+  expect(await screen.findByText(/3 of Home’s 6 tracks are here too. 4 playlists came over/)).toBeTruthy()
+  expect(sent).toEqual([['playlists']])
+  expect(screen.queryByText(/The pictures of|no pictures/)).toBeNull()
+})
+
+it('needs something chosen', async () => {
+  openImportWizard()
+  show()
+  const bring = await screen.findByRole('button', { name: 'Bring it over from Home' })
+  for (const box of screen.getAllByRole('checkbox')) fireEvent.click(box)
+  expect(bring).toBeDisabled()
+  expect(screen.getByText('Nothing is chosen to bring over.')).toBeTruthy()
+})
+
+it('says when the folder was read, and shows how far a new read has got', async () => {
+  openImportWizard()
+  show()
+  expect(await screen.findByText(/6 tracks, read just now\. No need to read it again/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Read it again' }))
+  const bar = await screen.findByRole('progressbar', { name: 'Reading the music folder' })
+  expect(bar).toHaveAttribute('aria-valuenow', '2')
+  expect(screen.getByText('Music files: 2 of 6')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Bring it over from Home' })).toBeDisabled()
 })

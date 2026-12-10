@@ -72,21 +72,36 @@ from humpback.tags.pictures import PictureError, keep_cover, thumbnail
 log = logging.getLogger(__name__)
 
 CHUNK = 20000
-_COPY = text(
-    """
-    UPDATE user_item_state o SET
+_RATINGS = """
         user_rating = COALESCE(o.user_rating, p.user_rating),
         last_rated_at = CASE WHEN o.user_rating IS NULL THEN p.last_rated_at
-                             ELSE o.last_rated_at END,
+                             ELSE o.last_rated_at END"""
+_PLAYS = """
         view_count = GREATEST(o.view_count, p.view_count),
         skip_count = GREATEST(o.skip_count, p.skip_count),
-        last_viewed_at = GREATEST(o.last_viewed_at, p.last_viewed_at)
+        last_viewed_at = GREATEST(o.last_viewed_at, p.last_viewed_at)"""
+
+
+def _copy(ratings: bool, plays: bool) -> Any:
+    """Bring the ratings, the play counts, or both, of the tracks paired."""
+    sets = ",".join(part for part, wanted in ((_RATINGS, ratings), (_PLAYS, plays)) if wanted)
+    has = " OR ".join(
+        part
+        for part, wanted in (
+            ("p.user_rating IS NOT NULL", ratings),
+            ("p.view_count > 0 OR p.skip_count > 0", plays),
+        )
+        if wanted
+    )
+    return text(
+        f"""
+    UPDATE user_item_state o SET{sets}
     FROM unnest(CAST(:theirs AS bigint[]), CAST(:ours AS bigint[])) AS m(theirs, ours)
     JOIN user_item_state p ON p.server_id = :plex AND p.rating_key = m.theirs
     WHERE o.server_id = :own AND o.rating_key = m.ours AND o.user_id = p.user_id
-      AND (p.user_rating IS NOT NULL OR p.view_count > 0 OR p.skip_count > 0)
+      AND ({has})
     """
-)
+    )
 
 
 async def _tracks(db: AsyncSession, server_id: int) -> list[Any]:
@@ -152,9 +167,15 @@ def _parents(
 
 
 async def from_plex(
-    db: AsyncSession, own: PlexServer, plex: PlexServer
+    db: AsyncSession,
+    own: PlexServer,
+    plex: PlexServer,
+    *,
+    ratings: bool = True,
+    plays: bool = True,
 ) -> tuple[dict[str, int], dict[int, int], dict[int, int]]:
-    """Bring over what people have on `plex`'s library. Returns how much matched and how many
+    """Bring over what people have on `plex`'s library: their ratings, their play counts, or
+    both (neither: only the pairing is worked out). Returns how much matched and how many
     ratings and play counts came over; which track there is which here (for the playlists);
     and the same for every item, albums and artists too (for the stations). The caller
     commits."""
@@ -167,10 +188,13 @@ async def from_plex(
     }
     before = await _carried(db, own.id)
     keys = list(matched.items())
+    if not (ratings or plays):
+        keys = []
+    copy = _copy(ratings or not plays, plays)
     for start in range(0, len(keys), CHUNK):
         part = keys[start : start + CHUNK]
         await db.execute(
-            _COPY,
+            copy,
             {
                 "theirs": [k for k, _ in part],
                 "ours": [k for _, k in part],
@@ -335,7 +359,7 @@ IMPORT = "own_library.import"
 doing. For the import's window, which can be left and come back to."""
 
 
-async def remember(db: AsyncSession, plex: PlexServer, came: dict[str, int]) -> None:
+async def remember(db: AsyncSession, plex: PlexServer, came: dict[str, Any]) -> None:
     await put_instance_value(
         db,
         IMPORT,

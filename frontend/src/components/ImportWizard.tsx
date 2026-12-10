@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
-import { useImportFromPlex, useLastImport, useMe, useOwnLibrary, useReadOwnLibrary, useServers } from '../api/hooks'
+import { useFilesSummary } from '../api/files'
+import { useImportFromPlex, useLastImport, useMe, useOwnLibrary, useReadOwnLibrary, useServers, type ImportPart } from '../api/hooks'
 import { useSyncStatus } from '../api/library'
 import { formatRelative } from '../format'
 import { closeImportWizard, minimiseImportWizard, openImportWizard, useImportWizard } from '../importWizard'
@@ -9,13 +10,14 @@ import { ARTIST_PICTURES, AvailableServers, SectionPicker } from '../pages/Serve
 import { Dialog } from './Dialog'
 import { SyncPanel } from './library'
 import { pillClass } from './looks'
+import { PlexSync } from './PlexSync'
 import { Select } from './Select'
-import { Button, Notice, Spinner } from './ui'
+import { Button, Notice, ProgressBar, Spinner } from './ui'
 
 /**
  * Bringing things over from Plex, as a run of steps in a window of its own: connect the
- * server, pick its music and let it sync, bring over everyone's ratings, play counts,
- * playlists and radio stations, and watch the artists' pictures come. It's done once or
+ * server, pick its music and let it sync, bring over what's chosen of everyone's ratings,
+ * play counts, playlists and radio stations, and watch the artists' pictures come. It's done once or
  * twice in a Humpback's life, so it isn't a page of Settings: it's opened from the music
  * folder's card (and from Get started), can be put away as a pill at the bottom of the
  * window while a sync or the pictures take their time, and picks up where it was, since
@@ -28,6 +30,20 @@ import { Button, Notice, Spinner } from './ui'
 const STEPS = ['Your Plex server', 'Its music', 'Bring it over', 'Done'] as const
 
 const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
+
+/** What can come over, each on or off. */
+const PARTS: { id: ImportPart; label: string; about: string }[] = [
+  { id: 'ratings', label: 'Ratings', about: 'Everyone’s stars. A rating made here since is kept.' },
+  { id: 'plays', label: 'Play counts', about: 'How often each track was played and skipped, and when last.' },
+  { id: 'playlists', label: 'Playlists', about: 'Read from Plex now. One whose name someone already has here is left alone.' },
+  { id: 'stations', label: 'Radio stations', about: 'The stations people made in Humpback from this Plex library.' },
+  { id: 'pictures', label: 'Artists’ pictures', about: 'Plex’s picture of each artist, and the large one on their page.' },
+]
+const ALL = PARTS.map((p) => p.id)
+
+/** "a, b and c". */
+const listed = (things: string[]) =>
+  things.length > 1 ? `${things.slice(0, -1).join(', ')} and ${things[things.length - 1]}` : (things[0] ?? '')
 
 export function ImportWizard() {
   const { open, minimised } = useImportWizard()
@@ -45,6 +61,14 @@ function Wizard({ minimised }: { minimised: boolean }) {
   const library = useOwnLibrary(true)
   const last = useLastImport()
   const bring = useImportFromPlex()
+  const [parts, setParts] = useState<Set<ImportPart>>(new Set(ALL))
+  const togglePart = (id: ImportPart) =>
+    setParts((now) => {
+      const next = new Set(now)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
 
   const picked = Boolean(server?.music_section_keys.length)
   const syncing = Boolean(sync.data?.active)
@@ -98,10 +122,8 @@ function Wizard({ minimised }: { minimised: boolean }) {
     server ? (
       <div key="bring" className="space-y-4 text-sm">
         <p className="text-muted">
-          Everyone&rsquo;s ratings, play counts, playlists and radio stations come over from {server.name} to the music folder&rsquo;s
-          library, with Plex&rsquo;s pictures of the artists (their own, and the large one on their page). Tracks are matched by their
-          files, or by artist, album and title. Nothing is taken away on either side, a rating made here since is kept, and a playlist whose
-          name someone already has here is left alone, so it can be done again.
+          Choose what comes over from {server.name} to the music folder&rsquo;s library. Tracks are matched by their files, or by artist,
+          album and title. Nothing is taken away on either side, so it can be done again.
         </p>
         {library.isPending ? (
           <Spinner small />
@@ -115,27 +137,42 @@ function Wizard({ minimised }: { minimised: boolean }) {
           </Notice>
         ) : (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span id="import-artist-pictures">
-                <span className="block font-medium">Artists&rsquo; pictures</span>
-                <span className="block text-muted">
-                  Which comes first when an artist has both an artist.jpg in the music folder and a picture from Plex.
+            <PlexTags serverId={server.id} />
+            <FolderRead own={own} reading={reading} />
+            <fieldset className="space-y-2">
+              <legend className="mb-2 font-medium">What comes over</legend>
+              {PARTS.map((p) => (
+                <label key={p.id} className="flex items-start gap-2">
+                  <input type="checkbox" className="mt-0.5" checked={parts.has(p.id)} onChange={() => togglePart(p.id)} />
+                  <span>
+                    {p.label}
+                    <span className="block text-xs text-muted">{p.about}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            {parts.has('pictures') && (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span id="import-artist-pictures" className="text-muted">
+                  Which picture comes first when an artist has both an artist.jpg in the music folder and one from Plex. (Changing it reads
+                  the folder again.)
                 </span>
-              </span>
-              <PicturesFirst own={own} disabled={reading} />
-            </div>
-            {(reading || own.tracks === 0) && (
-              <p className="text-muted">Once the folder has been read: only the tracks that are here by then can be matched.</p>
+                <PicturesFirst own={own} disabled={reading} />
+              </div>
             )}
             <Button
               variant="primary"
               busy={bring.isPending}
-              disabled={reading || own.tracks === 0 || !synced}
-              onClick={() => bring.mutate(server.id, { onSuccess: () => setAt(3) })}
+              disabled={reading || own.tracks === 0 || !synced || parts.size === 0}
+              onClick={() => bring.mutate({ serverId: server.id, parts: ALL.filter((p) => parts.has(p)) }, { onSuccess: () => setAt(3) })}
             >
               {came ? 'Bring it over again' : `Bring it over from ${server.name}`}
             </Button>
             {!synced && <p className="text-muted">Once {server.name} has been synced (the step before this).</p>}
+            {synced && !reading && own.tracks === 0 && (
+              <p className="text-muted">Once the folder has been read: there are no tracks here yet.</p>
+            )}
+            {parts.size === 0 && <p className="text-muted">Nothing is chosen to bring over.</p>}
             {bring.isError && <Notice tone="error">{errorMessage(bring.error)}</Notice>}
           </>
         )}
@@ -145,10 +182,9 @@ function Wizard({ minimised }: { minimised: boolean }) {
       <div key="done" className="space-y-4 text-sm">
         <Notice>
           {came.matched.toLocaleString()} of {came.server_name}&rsquo;s {came.tracks.toLocaleString()} tracks are here too.{' '}
-          {count(came.ratings, 'rating')} and {count(came.played, 'play count')} came over, with {count(came.playlists, 'playlist')} and{' '}
-          {count(came.stations, 'radio station')} ({formatRelative(came.at)}).
+          {brought(came) ? `${brought(came)} came over` : 'Only the pictures were asked for'} ({formatRelative(came.at)}).
         </Notice>
-        {came.pictures > 0 || came.pictures_fetched > 0 ? (
+        {!asked(came, 'pictures') ? null : came.pictures > 0 || came.pictures_fetched > 0 ? (
           came.pictures_done ? (
             <p className="text-muted">The pictures of {count(came.pictures_fetched, 'artist')} came over too.</p>
           ) : (
@@ -177,7 +213,7 @@ function Wizard({ minimised }: { minimised: boolean }) {
   return (
     <Dialog
       title="Import from Plex"
-      subtitle="Everyone’s ratings, play counts, playlists, radio stations and artists’ pictures, brought over to the music folder’s library."
+      subtitle="What you choose of everyone’s ratings, play counts, playlists, radio stations and artists’ pictures, brought over to the music folder’s library."
       onClose={closeImportWizard}
       onMinimise={minimiseImportWizard}
       panelClassName="max-h-[90dvh] w-full max-w-2xl"
@@ -258,6 +294,86 @@ function Connect({
         <p className="mb-1 font-medium">{plex.length > 0 ? 'Your other Plex servers' : 'Your Plex servers'}</p>
         <AvailableServers />
       </div>
+    </div>
+  )
+}
+
+type Came = Schemas['OwnImportLastOut']
+const asked = (came: Came, part: ImportPart) => (came.parts ?? ALL).includes(part)
+
+/** "2 ratings, 1 play count and 4 playlists": what came, of the parts asked for. */
+function brought(came: Came): string {
+  return listed(
+    [
+      asked(came, 'ratings') && count(came.ratings, 'rating'),
+      asked(came, 'plays') && count(came.played, 'play count'),
+      asked(came, 'playlists') && count(came.playlists, 'playlist'),
+      asked(came, 'stations') && count(came.stations, 'radio station'),
+    ].filter((t): t is string => Boolean(t)),
+  )
+}
+
+/** The music folder's state: while it's being read, a spinner and how far it has got; once
+ * read, when that was, and the choice to read it again first (there's no need to when it was
+ * read lately: only the tracks that are here can be matched). */
+function FolderRead({ own, reading }: { own: Schemas['OwnLibraryOut']; reading: boolean }) {
+  const read = useReadOwnLibrary()
+  const progress = own.scan_progress as { step?: string; done?: number; total?: number } | undefined
+  const done = progress?.done ?? 0
+  const total = progress?.total ?? 0
+  if (reading)
+    return (
+      <div className="space-y-2" role="status">
+        <div className="flex items-center gap-2">
+          <Spinner small />
+          <span className="font-medium">Reading the music folder</span>
+          <span className="text-muted">
+            {progress?.step ?? 'Starting'}
+            {total > 0 && `: ${done.toLocaleString()} of ${total.toLocaleString()}`}
+          </span>
+        </div>
+        <ProgressBar label="Reading the music folder" done={done} total={total} />
+        <p className="text-muted">Things can be brought over once it&rsquo;s done: only the tracks that are here by then can be matched.</p>
+      </div>
+    )
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <span>
+        <span className="block font-medium">The music folder</span>
+        <span className="block text-muted">
+          {own.scan_status === 'failed'
+            ? `Reading it failed${own.scan_error ? `: ${own.scan_error}` : '.'}`
+            : `${count(own.tracks, 'track')}${own.scanned_at ? `, read ${formatRelative(own.scanned_at)}` : ''}. No need to read it again unless files have changed since.`}
+        </span>
+      </span>
+      <Button size="sm" busy={read.isPending} onClick={() => read.mutate(null)}>
+        Read it again
+      </Button>
+    </div>
+  )
+}
+
+/** Plex's tags (titles, artists, albums, genres…) written into the files, for a Plex library
+ * whose folder is known here: the same tool as in Settings, tucked away until asked for. */
+function PlexTags({ serverId }: { serverId: number }) {
+  const summary = useFilesSummary(serverId)
+  const [open, setOpen] = useState(false)
+  if (!summary.data?.mapped || !summary.data.files) return null
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span>
+          <span className="block font-medium">Plex&rsquo;s tags, into the files</span>
+          <span className="block text-muted">
+            Titles, artists, albums, genres and the rest, where they were edited in Plex and the files differ. Do it first, then read the
+            folder again.
+          </span>
+        </span>
+        <Button size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? 'Hide' : 'Choose tags'}
+        </Button>
+      </div>
+      {open && <PlexSync serverId={serverId} scope="library" canWrite={summary.data.tag_editing} />}
     </div>
   )
 }

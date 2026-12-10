@@ -5710,8 +5710,8 @@ export interface paths {
          * Import From Plex
          * @description Bring over everyone's ratings and play counts from a Plex server's library (as last
          *     synced) to the library of Humpback's own, their playlists (read from Plex now) and the
-         *     radio stations they made. Artists' pictures follow, fetched by the worker. Takes nothing
-         *     away, so it can be run again.
+         *     radio stations they made. Artists' pictures follow, fetched by the worker. Only the
+         *     parts asked for, when some are named. Takes nothing away, so it can be run again.
          */
         post: operations["import_from_plex_api_own_library_import__server_id__post"];
         delete?: never;
@@ -14633,11 +14633,24 @@ export interface components {
             years: components["schemas"]["DayYearOut"][];
         };
         /**
+         * OwnImportIn
+         * @description Which things to bring over from Plex (all of them, when not said).
+         */
+        OwnImportIn: {
+            /** Parts */
+            parts?: ("ratings" | "plays" | "playlists" | "stations" | "pictures")[];
+        };
+        /**
          * OwnImportLastOut
          * @description The last time things were brought over from Plex, for the import's window to pick up
          *     where it was left.
          */
         OwnImportLastOut: {
+            /**
+             * Parts
+             * @description What was asked for.
+             */
+            parts?: ("ratings" | "plays" | "playlists" | "stations" | "pictures")[];
             /**
              * Tracks
              * @description Tracks in the Plex library.
@@ -14702,6 +14715,11 @@ export interface components {
          * @description What came over from a Plex library to the library of Humpback's own.
          */
         OwnImportOut: {
+            /**
+             * Parts
+             * @description What was asked for.
+             */
+            parts?: ("ratings" | "plays" | "playlists" | "stations" | "pictures")[];
             /**
              * Tracks
              * @description Tracks in the Plex library.
@@ -14809,6 +14827,13 @@ export interface components {
             scan_error?: string | null;
             /** Scanned At */
             scanned_at?: string | null;
+            /**
+             * Scan Progress
+             * @description While the folder is being read: how far it has got (done, total, step).
+             */
+            scan_progress?: {
+                [key: string]: unknown;
+            };
         };
         /** OwnPermissionIn */
         OwnPermissionIn: {
@@ -30288,7 +30313,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OwnImportIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

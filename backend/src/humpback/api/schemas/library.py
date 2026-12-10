@@ -4,7 +4,7 @@ search, versions and tracklists, collections, recently added."""
 from __future__ import annotations
 
 import datetime as dt
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -603,8 +603,22 @@ class OwnLibraryIn(BaseModel):
     )
 
 
+ImportPart = Literal["ratings", "plays", "playlists", "stations", "pictures"]
+IMPORT_PARTS: tuple[ImportPart, ...] = ("ratings", "plays", "playlists", "stations", "pictures")
+
+
+class OwnImportIn(BaseModel):
+    """Which things to bring over from Plex (all of them, when not said)."""
+
+    parts: list[ImportPart] = Field(default_factory=lambda: list(IMPORT_PARTS), min_length=1)
+
+
 class OwnImportOut(BaseModel):
     """What came over from a Plex library to the library of Humpback's own."""
+
+    parts: list[ImportPart] = Field(
+        default_factory=lambda: list(IMPORT_PARTS), description="What was asked for."
+    )
 
     tracks: int = Field(description="Tracks in the Plex library.")
     matched: int = Field(description="...that are a track here too.")
@@ -648,6 +662,10 @@ class OwnLibraryOut(BaseModel):
     scan_status: str | None = Field(default=None, description="queued|running|succeeded|failed")
     scan_error: str | None = None
     scanned_at: dt.datetime | None = None
+    scan_progress: dict[str, Any] = Field(
+        default_factory=dict,
+        description="While the folder is being read: how far it has got (done, total, step).",
+    )
 
 
 class SonicAnalyserIn(BaseModel):
