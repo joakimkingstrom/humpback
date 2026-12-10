@@ -77,9 +77,10 @@ minutes) for what's new, saying something only when it found something. Files it
 read are tried again about once a day. That's what its container image runs:
 
 ```sh
+docker build -t humpback-sonic analyser
 docker run -d --read-only --tmpfs /tmp \
   -v /mnt/music:/music:ro -v sonic:/sonic -v sonic-models:/models \
-  ghcr.io/joakimkingstrom/humpback-sonic
+  humpback-sonic
 ```
 
 The results are in `/sonic/sonic.db`, the downloaded models in `/models`;

@@ -68,13 +68,12 @@ Already running Traefik? Copy `compose.override.example.yaml` to `compose.overri
 
 ### The image
 
-Compose runs the published image, `ghcr.io/joakimkingstrom/humpback:latest` (amd64 and arm64). It's published after each successful CI run on `main` (`latest`, `sha-<commit>`, and version tags), and `stable` follows releases. Pushes to `staging` that pass CI are published as `staging` (and `staging-<commit>`), for trying changes before they reach `main`. To run another tag, or your own build (`docker build -t humpback:local .`), set `HUMPBACK_IMAGE` in `.env`:
+Compose builds Humpback from this folder the first time it starts (the web app, the worker and the rest share one image, `humpback`; the sonic analyser has its own, `humpback-sonic`). To update, fetch the newer code and build again:
 
 ```bash
-HUMPBACK_IMAGE=ghcr.io/joakimkingstrom/humpback:staging
+git pull
+docker compose up -d --build
 ```
-
-`docker compose pull && docker compose up -d` updates it.
 
 ### On a phone
 

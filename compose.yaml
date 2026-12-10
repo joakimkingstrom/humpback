@@ -1,8 +1,8 @@
 name: humpback
 
-# The three services that run the Humpback image (db-init, frontend, worker) use the
-# published one: `latest` unless HUMPBACK_IMAGE in .env names another (see .env.example).
-# It's updated by `docker compose pull`, or on every `up` with HUMPBACK_PULL_POLICY=always.
+# The services that run Humpback itself (db-init, frontend, worker, media) are built here,
+# from this folder's Dockerfile, the first time they start; the sonic analyser from analyser/.
+# After fetching newer code, `docker compose up -d --build` builds them again.
 
 services:
   db:
@@ -38,8 +38,8 @@ services:
 
   # Applies database migrations, then exits. The app services wait for it.
   db-init:
-    image: ${HUMPBACK_IMAGE:-ghcr.io/joakimkingstrom/humpback:latest}
-    pull_policy: ${HUMPBACK_PULL_POLICY:-missing}
+    build: .
+    image: humpback
     restart: "no"
     env_file: .env
     environment:
@@ -63,8 +63,8 @@ services:
 
   # Web app: serves the API under /api and the frontend for everything else.
   frontend:
-    image: ${HUMPBACK_IMAGE:-ghcr.io/joakimkingstrom/humpback:latest}
-    pull_policy: ${HUMPBACK_PULL_POLICY:-missing}
+    build: .
+    image: humpback
     restart: unless-stopped
     env_file: .env
     environment:
@@ -111,8 +111,8 @@ services:
 
   # Background jobs (library sync, bulk artwork, playlist refreshes...).
   worker:
-    image: ${HUMPBACK_IMAGE:-ghcr.io/joakimkingstrom/humpback:latest}
-    pull_policy: ${HUMPBACK_PULL_POLICY:-missing}
+    build: .
+    image: humpback
     restart: unless-stopped
     env_file: .env
     environment:
@@ -157,8 +157,8 @@ services:
   # way out to the internet). It only answers requests the web app signed, so of .env it's
   # given APP_SECRET_KEY alone: not the database's password or any service's key.
   media:
-    image: ${HUMPBACK_IMAGE:-ghcr.io/joakimkingstrom/humpback:latest}
-    pull_policy: ${HUMPBACK_PULL_POLICY:-missing}
+    build: .
+    image: humpback
     restart: unless-stopped
     environment:
       APP_SECRET_KEY: ${APP_SECRET_KEY:-}
@@ -190,8 +190,8 @@ services:
   # library; after that it looks for new music every hour. It never talks to Humpback or
   # the database: it writes one file, /sonic/sonic.db, which the worker reads every hour.
   sonic:
-    image: ${HUMPBACK_SONIC_IMAGE:-ghcr.io/joakimkingstrom/humpback-sonic:latest}
-    pull_policy: ${HUMPBACK_PULL_POLICY:-missing}
+    build: ./analyser
+    image: humpback-sonic
     profiles: ["sonic"]
     restart: unless-stopped
     environment:
