@@ -9,8 +9,6 @@ A self-hosted music server and player, for a folder of music of your own or alon
 
 **Documentation, every feature, the services it uses, and the API reference: [plekstender.com](https://plekstender.com).**
 
-Humpback isn't affiliated with or endorsed by Plex.
-
 > [!WARNING]
 > Humpback is in active development, and things can change quickly, sometimes several versions in one day. Before you update, read the [release notes](https://github.com/joakimkingstrom/humpback/releases), and take regular [backups](#backups).
 
