@@ -110,6 +110,8 @@ class CoverSourcesSettings(BaseModel):
     deezer: bool = True
     itunes: bool = True
     coverartarchive: bool = True
+    search: bool = True
+    upload: bool = True
 
 
 class ServiceOut(BaseModel):

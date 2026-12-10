@@ -402,10 +402,23 @@ async def test_best_match(
 
     # An admin can turn the open sources off: gone from the page and from best matches.
     sources = (await owner.get("/api/admin/cover-sources")).json()
-    assert sources == {"deezer": True, "itunes": True, "coverartarchive": True}
-    off = {"deezer": False, "itunes": False, "coverartarchive": True}
+    assert sources == dict.fromkeys(
+        ("deezer", "itunes", "coverartarchive", "search", "upload"), True
+    )
+    assert (await owner.get(f"{base}/sources")).json()["upload"] is True
+    off = sources | {"deezer": False, "itunes": False, "search": False, "upload": False}
     assert (await owner.put("/api/admin/cover-sources", json=off, headers=CSRF)).json() == off
-    assert "deezer" not in (await owner.get(f"{base}/sources")).json()["sources"]
+    usable = (await owner.get(f"{base}/sources")).json()
+    assert "deezer" not in usable["sources"]
+    # (So can the web search and uploads be: neither is offered, for covers or artists.)
+    assert (usable["upload"], usable["search"]) == (False, False)
+    for url, args in (
+        (f"{base}/201/candidates", {"source": "search"}),
+        (f"/api/servers/{sid}/artwork/artists/101/candidates", {"source": "search"}),
+    ):
+        assert (await owner.get(url, params=args)).status_code == 409, url
+    no_upload = await owner.post(f"/api/servers/{sid}/artwork/uploads", content=b"x", headers=CSRF)
+    assert no_upload.status_code == 409
     refused = await owner.get(f"{base}/201/candidates", params={"source": "deezer"})
     assert refused.status_code == 409
     only_off = await owner.post(

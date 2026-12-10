@@ -27,6 +27,7 @@ import {
   type SourceSpec,
   type Transform,
 } from '../api/artwork'
+import { useCoverSources } from '../api/albumCovers'
 import { errorMessage, type Schemas } from '../api/client'
 import { useMe } from '../api/hooks'
 import { Artwork } from '../components/library'
@@ -266,6 +267,8 @@ export function ArtistEditor({
 }) {
   const qc = useQueryClient()
   const [tab, setTab] = useState<Tab>('fanart')
+  // (An admin can turn the web search and uploads off: Settings → Services → Artwork.)
+  const allowed = useCoverSources(serverId).data ?? { upload: true, search: true }
   const [source, setSource] = useState<SourceSpec | null>(null)
   const [transform, setTransform] = useState<Transform>(DEFAULT_TRANSFORM)
   const [notice, setNotice] = useState<string | null>(null)
@@ -433,7 +436,7 @@ export function ArtistEditor({
         className={`flex shrink-0 flex-col pop-card rounded-2xl border border-border bg-surface px-3 pt-2 pb-3 ${tab === 'text' ? '' : 'h-[17rem]'}`}
       >
         <div className="pop-tabs mb-3 flex gap-1 overflow-x-auto border-b border-border" role="tablist">
-          {TABS.map(([key, label]) => (
+          {TABS.filter(([key]) => (key === 'upload' ? allowed.upload : key === 'search' ? allowed.search : true)).map(([key, label]) => (
             <button
               key={key}
               type="button"

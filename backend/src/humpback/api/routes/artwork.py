@@ -56,7 +56,7 @@ from humpback.artwork.sources import Candidate
 from humpback.artwork.text import FontError, render_preview
 from humpback.artwork.text import font_path as font_file
 from humpback.config import Settings
-from humpback.db.instance import get_fonts
+from humpback.db.instance import get_cover_sources_off, get_fonts
 from humpback.db.models import (
     Artist,
     ArtistArtwork,
@@ -345,6 +345,8 @@ async def get_candidates(
 ) -> CandidatesOut:
     us = await owner_server(db, user, server_id)
     artist = await get_artist(db, user, us, rating_key)
+    if source == "search" and "search" in await get_cover_sources_off(db):
+        raise HTTPException(status.HTTP_409_CONFLICT, "An admin has turned this source off.")
     client = server_client(us, cipher, settings, http)
     try:
         found, note = await art.candidates(db, http, settings, client, artist, source)
@@ -431,6 +433,8 @@ async def upload(
 ) -> UploadOut:
     """Upload an image file (the raw bytes as the request body)."""
     await owner_server(db, user, server_id)
+    if "upload" in await get_cover_sources_off(db):
+        raise HTTPException(status.HTTP_409_CONFLICT, "An admin has turned uploads off.")
     body = bytearray()
     async for chunk in request.stream():
         body.extend(chunk)

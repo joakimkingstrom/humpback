@@ -551,7 +551,10 @@ class FolderCoverIn(BaseModel):
 class ArtworkSummaryOut(BaseModel):
     songs: int
     without_cover: int
-    oversized: int = Field(description="Embedded covers over 1000 px or about 1 MB.")
+    oversized: int = Field(description="Embedded covers bigger than album covers are kept at.")
+    oversized_px: int | None = Field(
+        default=None, description="The size over which one counts (None: none does)."
+    )
     folders_without_cover: int = Field(description="Folders with songs and no cover image.")
 
 

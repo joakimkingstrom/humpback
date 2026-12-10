@@ -56,7 +56,7 @@ describe('Album artwork in the files', () => {
       },
     ])
     expect(await screen.findByText('10 of 12 tracks · 3000×3000 · 2.4 MB')).toBeInTheDocument()
-    expect(screen.getByText('Too big for some players')).toBeInTheDocument()
+    expect(screen.getByText('Bigger than album covers are kept at')).toBeInTheDocument()
     expect(screen.getByText('2 without a cover.')).toBeInTheDocument()
     expect(screen.queryByText(/No cover.jpg yet/)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Embed in 12 tracks' }))

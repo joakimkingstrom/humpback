@@ -97,7 +97,7 @@ function ArtworkBody({ serverId, albumKey, art, canWrite }: { serverId: number; 
                 serverId={serverId}
                 sha1={c.sha1}
                 caption={`${c.files} of ${art.songs} ${art.songs === 1 ? 'track' : 'tracks'}${c.width ? ` · ${c.width}×${c.height}` : ''} · ${kb(c.bytes)}`}
-                warn={c.oversized ? 'Too big for some players' : undefined}
+                warn={c.oversized ? 'Bigger than album covers are kept at' : undefined}
               />
             ))}
             {art.without_cover > 0 && (
@@ -199,10 +199,12 @@ export function ArtworkSummaryCard({ serverId, canWrite }: { serverId: number; c
             {formatCount(s.songs - s.without_cover)} of {formatCount(s.songs)} tracks have a cover in the file.
           </li>
           <li>{formatCount(s.folders_without_cover)} folders with tracks have no cover.jpg or folder.jpg.</li>
-          <li className={s.oversized ? 'text-warn' : undefined}>
-            {formatCount(s.oversized)} embedded {s.oversized === 1 ? 'cover is' : 'covers are'} too big for some players (over 1000 px or
-            about 1 MB).
-          </li>
+          {s.oversized_px != null && (
+            <li className={s.oversized ? 'text-warn' : undefined}>
+              {formatCount(s.oversized)} embedded {s.oversized === 1 ? 'cover is' : 'covers are'} bigger than album covers are kept at (over{' '}
+              {formatCount(s.oversized_px)} px).
+            </li>
+          )}
         </ul>
         {s.oversized > 0 &&
           (canWrite ? (

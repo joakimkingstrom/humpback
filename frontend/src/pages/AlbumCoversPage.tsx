@@ -303,7 +303,8 @@ export function CoverEditor({
   const savePreferences = useSetPreferences()
   const opensOn = me.data?.preferences?.cover_source ?? 'deezer'
   const usable = useUsableSources(serverId)
-  const tabs = TABS.filter(([key]) => key === 'upload' || usable.includes(key))
+  const uploads = useCoverSources(serverId).data?.upload ?? true
+  const tabs = TABS.filter(([key]) => (key === 'upload' ? uploads : usable.includes(key)))
   // In your order (others after them, as listed).
   const savedOrder = (me.data?.preferences?.cover_tabs ?? []) as Tab[]
   const tabOrder = [

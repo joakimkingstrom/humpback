@@ -9,8 +9,9 @@ from pathlib import PurePosixPath
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Response, status
-from sqlalchemy import func, insert, or_, select
+from sqlalchemy import false, func, insert, or_, select
 
+from humpback import own_library
 from humpback.api.deps import DbDep, SettingsDep, UserDep
 from humpback.api.routes.artwork import owner_server
 from humpback.api.routes.files import _editable, _queue, _sets_out
@@ -127,6 +128,7 @@ async def album_artwork(
             )
         )
     images = [i for i in images if (i.folder_id, str(PurePosixPath(i.path).parent)) in homes]
+    limit = await _limit(db)
     return AlbumArtworkOut(
         songs=len(files),
         without_cover=sum(1 for f in files if not f.cover),
@@ -134,7 +136,7 @@ async def album_artwork(
             EmbeddedCoverOut(
                 **{k: c.get(k) for k in ("sha1", "mime", "bytes", "width", "height")},
                 files=counts[sha],
-                oversized=needs_shrinking(c),
+                oversized=needs_shrinking(c, limit),
             )
             for sha, c in sorted(covers.items(), key=lambda kv: -counts[kv[0]])
         ],
@@ -252,23 +254,35 @@ async def folder_cover(
     )
 
 
-def _oversized() -> Any:
+async def _limit(db: DbDep) -> int | None:
+    """The size over which an embedded cover counts as too big: the size album covers are
+    kept at (Settings → Library → Folders), and at least what most players take. None: covers
+    are kept as they are, so none is too big."""
+    px = await own_library.cover_px(db)
+    return max(px, MAX_PX) if px else None
+
+
+def _oversized(limit: int | None) -> Any:
+    if limit is None:
+        return false()
     width = MediaFile.cover["width"].as_integer()
     height = MediaFile.cover["height"].as_integer()
     size = MediaFile.cover["bytes"].as_integer()
-    return or_(width > MAX_PX, height > MAX_PX, size > MAX_BYTES * 2)
+    most = MAX_BYTES * 2 * (limit * limit) // (MAX_PX * MAX_PX)
+    return or_(width > limit, height > limit, size > most)
 
 
 @router.get("/artwork/summary", response_model=ArtworkSummaryOut)
 async def artwork_summary(server_id: int, db: DbDep, user: UserDep) -> ArtworkSummaryOut:
     us = await owner_server(db, user, server_id)
+    limit = await _limit(db)
     base = (MediaFile.server_id == us.server_id, MediaFile.error.is_(None))
     songs, without, oversized = (
         await db.execute(
             select(
                 func.count(),
                 func.count().filter(MediaFile.cover.is_(None)),
-                func.count().filter(_oversized()),
+                func.count().filter(_oversized(limit)),
             ).where(*base)
         )
     ).one()
@@ -296,6 +310,7 @@ async def artwork_summary(server_id: int, db: DbDep, user: UserDep) -> ArtworkSu
         songs=songs,
         without_cover=without,
         oversized=oversized,
+        oversized_px=limit,
         folders_without_cover=len(song_folders - image_folders),
     )
 
@@ -314,7 +329,11 @@ async def shrink_covers(
                 MediaFile.rating_key,
                 MediaFile.cover,
                 MediaFile.folder_id,
-            ).where(MediaFile.server_id == us.server_id, MediaFile.error.is_(None), _oversized())
+            ).where(
+                MediaFile.server_id == us.server_id,
+                MediaFile.error.is_(None),
+                _oversized(await _limit(db)),
+            )
         )
     ).all()
     if not rows:

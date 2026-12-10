@@ -9,7 +9,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
 from fastapi.responses import Response as RawResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import and_, case, false, func, or_, select
 
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
@@ -243,6 +243,8 @@ def _cover_out(album: Album, artist: str | None, row: AlbumCover) -> AlbumCoverO
 
 class CoverSourcesOut(BaseModel):
     sources: list[CoverSource]
+    upload: bool = Field(default=True, description="A picture of one's own can be uploaded.")
+    search: bool = Field(default=True, description="An admin hasn't turned the web search off.")
 
 
 @router.get("/sources", response_model=CoverSourcesOut)
@@ -260,9 +262,13 @@ async def cover_sources(
     if (await get_fanart_api_key(db, settings))[0]:
         found.append("fanart")
     found.append("plex")
-    if settings.searxng_url and await searxng_healthy(http, settings.searxng_url):
+    if (
+        "search" not in off
+        and settings.searxng_url
+        and await searxng_healthy(http, settings.searxng_url)
+    ):
         found.append("search")
-    return CoverSourcesOut(sources=found)
+    return CoverSourcesOut(sources=found, upload="upload" not in off, search="search" not in off)
 
 
 NO_MBID = "MusicBrainz doesn't know this album by its name and artist, so {} can't be searched."

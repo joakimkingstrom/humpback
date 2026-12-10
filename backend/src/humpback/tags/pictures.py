@@ -245,10 +245,12 @@ def prepare(data: bytes, max_px: int = MAX_PX, max_bytes: int = MAX_BYTES) -> by
 
 
 def needs_shrinking(
-    found: dict[str, Any] | None, max_px: int = MAX_PX, max_bytes: int = MAX_BYTES
+    found: dict[str, Any] | None, max_px: int | None = MAX_PX, max_bytes: int = MAX_BYTES
 ) -> bool:
-    if not found:
+    """Whether an embedded cover is bigger than wanted (`max_px` None: none is)."""
+    if not found or max_px is None:
         return False
+    max_bytes = max_bytes * (max_px * max_px) // (MAX_PX * MAX_PX)
     longest = max(found.get("width") or 0, found.get("height") or 0)
     return longest > max_px or int(found.get("bytes") or 0) > max_bytes * 2
 

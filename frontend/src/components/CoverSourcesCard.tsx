@@ -14,6 +14,8 @@ const SOURCES: { key: keyof CoverSources; name: string; about: string }[] = [
     name: 'Cover Art Archive',
     about: 'MusicBrainz’s covers, scanned by its editors: by the album’s MusicBrainz release.',
   },
+  { key: 'search', name: 'Search', about: 'Pictures found on the web, through the image search (SearXNG) when it’s running.' },
+  { key: 'upload', name: 'Upload', about: 'A picture of your own, for an album cover or an artist.' },
 ]
 
 /** Settings → Services → Artwork (admins): the album cover sources that need no key, on or off. */
@@ -33,8 +35,8 @@ export function CoverSourcesCard() {
     <Card title="Default sources">
       <div className="space-y-3">
         <p className="text-sm text-muted">
-          These need no key, so they're on unless turned off here. A source that's off isn't offered on Library → Edit → Album covers, and
-          best matches don't look there.
+          These need no key, so they're on unless turned off here. A source that's off isn't offered on Library → Edit (Album covers and
+          Artist pics), and best matches don't look there.
         </p>
         {current.isPending ? (
           <Spinner small />

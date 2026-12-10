@@ -173,8 +173,9 @@ async def set_lastfm_api_key(
 
 FANART_KEY = "fanart"
 COVER_SOURCES_KEY = "cover_sources"
-# Album cover sources that need nothing set up, and so can only be turned off.
-OPEN_COVER_SOURCES = ("deezer", "itunes", "coverartarchive")
+# Picture sources that need nothing set up, and so can only be turned off: the three open
+# album cover sources, the web image search, and uploading a picture of one's own.
+OPEN_COVER_SOURCES = ("deezer", "itunes", "coverartarchive", "search", "upload")
 
 
 async def get_cover_sources_off(db: AsyncSession) -> set[str]:
