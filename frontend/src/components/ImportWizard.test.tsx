@@ -17,7 +17,7 @@ const server = (id: number, kind: string, name: string, keys: string[]) => ({
   music_section_keys: keys,
   last_connected_at: null,
 })
-const came = { tracks: 6, matched: 3, ratings: 2, played: 1, playlists: 4, stations: 2, pictures: 5 }
+const came = { tracks: 6, matched: 3, ratings: 2, played: 1, playlists: 4, stations: 2, similar: 3, pictures: 5 }
 let servers: unknown[]
 let syncedAt: string | null
 let last: Record<string, unknown> | null
@@ -131,12 +131,14 @@ it('brings things over, can be put away while the pictures come, and picks up wh
   await waitFor(() => expect(current()).toBe('3. Bring it over'))
   fireEvent.click(await screen.findByRole('button', { name: 'Bring it over from Home' }))
   expect(
-    await screen.findByText(/3 of Home’s 6 tracks are here too. 2 ratings, 1 play count, 4 playlists and 2 radio stations came over/),
+    await screen.findByText(
+      /3 of Home’s 6 tracks are here too. 2 ratings, 1 play count, 4 playlists, 2 radio stations and similar artists for 3 artists came over/,
+    ),
   ).toBeTruthy()
   expect(current()).toBe('4. Done')
   expect(screen.getByText(/The pictures of 5 artists are being fetched from Plex now/)).toBeTruthy()
   expect(asked).toEqual(['POST /api/own-library/import/7'])
-  expect(sent).toEqual([['ratings', 'plays', 'playlists', 'stations', 'pictures']])
+  expect(sent).toEqual([['ratings', 'plays', 'playlists', 'stations', 'similar', 'pictures']])
 
   // Put away: a pill that says what's going on, and opens it again where it was.
   fireEvent.click(screen.getByRole('button', { name: 'Minimise' }))
@@ -161,7 +163,7 @@ it('brings over only what’s chosen, and says only that', async () => {
   openImportWizard()
   show()
   const bring = await screen.findByRole('button', { name: 'Bring it over from Home' })
-  for (const name of [/^Ratings/, /^Play counts/, /^Radio stations/, /^Artists’ pictures/])
+  for (const name of [/^Ratings/, /^Play counts/, /^Radio stations/, /^Similar artists/, /^Artists’ pictures/])
     fireEvent.click(screen.getByRole('checkbox', { name }))
   fireEvent.click(bring)
   expect(await screen.findByText(/3 of Home’s 6 tracks are here too. 4 playlists came over/)).toBeTruthy()

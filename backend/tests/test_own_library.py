@@ -10,12 +10,12 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import select, text
+from sqlalchemy import delete, select, text
 
 from humpback import own_import, own_library
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
-from humpback.db.models import FileScan, PlexServer, RadioStation
+from humpback.db.models import FileScan, PlexServer, RadioStation, SimilarArtist
 from tests.fakes import CSRF, FakePlex
 from tests.test_files import OK_COMPUTER, make_audio, tag_flac
 from tests.test_sync import owner_with_library
@@ -464,6 +464,12 @@ async def test_ratings_and_plays_come_over_from_plex(
                     ready_made=ready,
                 )
             )
+        # (And what Plex says that artist is similar to: one that's here too, one that isn't.)
+        await db.execute(delete(SimilarArtist).where(SimilarArtist.server_id == theirs))
+        for at, name in enumerate(("Portishead", "Somebody Else")):
+            db.add(
+                SimilarArtist(server_id=theirs, artist_rating_key=artist, position=at, name=name)
+            )
         await db.commit()
 
     assert (await owner.post(f"{URL}/import/{ours}", headers=CSRF)).status_code == 404
@@ -471,6 +477,14 @@ async def test_ratings_and_plays_come_over_from_plex(
     assert done.status_code == 200, done.text
     found = done.json()
     assert found["stations"] == 1
+    # The artist's similar artists came, in Plex's order.
+    assert found["similar"] == 1
+    assert [
+        r[0]
+        for r in await _rows(
+            f"SELECT name FROM similar_artists WHERE server_id = {ours} ORDER BY position"  # noqa: S608
+        )
+    ] == ["Portishead", "Somebody Else"]
     came = await _rows(
         "SELECT r.name, r.spec, a.title, r.ready_made FROM radio_stations r"
         " JOIN user_servers us ON us.id = r.user_server_id"
@@ -537,7 +551,7 @@ async def test_ratings_and_plays_come_over_from_plex(
     assert some.status_code == 200, some.text
     assert some.json()["parts"] == ["stations"]
     assert (some.json()["pictures"], some.json()["matched"] > 0) == (0, True)
-    assert again["parts"] == ["ratings", "plays", "playlists", "stations", "pictures"]
+    assert again["parts"] == ["ratings", "plays", "playlists", "stations", "similar", "pictures"]
     odd = await owner.post(f"{URL}/import/{theirs}", json={"parts": ["lyrics"]}, headers=CSRF)
     assert odd.status_code == 422
     assert again["stations"] == 0

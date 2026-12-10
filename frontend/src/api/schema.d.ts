@@ -5797,8 +5797,8 @@ export interface paths {
         /**
          * Import From Plex
          * @description Bring over everyone's ratings and play counts from a Plex server's library (as last
-         *     synced) to the library of Humpback's own, their playlists (read from Plex now) and the
-         *     radio stations they made. Artists' pictures follow, fetched by the worker. Only the
+         *     synced) to the library of Humpback's own, their playlists (read from Plex now), the
+         *     radio stations they made, and each artist's similar artists. Artists' pictures follow, fetched by the worker. Only the
          *     parts asked for, when some are named. Takes nothing away, so it can be run again.
          */
         post: operations["import_from_plex_api_own_library_import__server_id__post"];
@@ -14791,7 +14791,7 @@ export interface components {
          */
         OwnImportIn: {
             /** Parts */
-            parts?: ("ratings" | "plays" | "playlists" | "stations" | "pictures")[];
+            parts?: ("ratings" | "plays" | "playlists" | "stations" | "similar" | "pictures")[];
         };
         /**
          * OwnImportLastOut
@@ -14803,7 +14803,7 @@ export interface components {
              * Parts
              * @description What was asked for.
              */
-            parts?: ("ratings" | "plays" | "playlists" | "stations" | "pictures")[];
+            parts?: ("ratings" | "plays" | "playlists" | "stations" | "similar" | "pictures")[];
             /**
              * Tracks
              * @description Tracks in the Plex library.
@@ -14835,6 +14835,12 @@ export interface components {
              * @default 0
              */
             stations: number;
+            /**
+             * Similar
+             * @description Artists that got Plex's similar artists.
+             * @default 0
+             */
+            similar: number;
             /**
              * Pictures
              * @description Artists whose pictures Plex has and aren't here yet: being fetched now.
@@ -14872,7 +14878,7 @@ export interface components {
              * Parts
              * @description What was asked for.
              */
-            parts?: ("ratings" | "plays" | "playlists" | "stations" | "pictures")[];
+            parts?: ("ratings" | "plays" | "playlists" | "stations" | "similar" | "pictures")[];
             /**
              * Tracks
              * @description Tracks in the Plex library.
@@ -14904,6 +14910,12 @@ export interface components {
              * @default 0
              */
             stations: number;
+            /**
+             * Similar
+             * @description Artists that got Plex's similar artists.
+             * @default 0
+             */
+            similar: number;
             /**
              * Pictures
              * @description Artists whose pictures Plex has and aren't here yet: being fetched now.

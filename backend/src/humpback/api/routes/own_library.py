@@ -214,9 +214,10 @@ async def import_from_plex(
     body: OwnImportIn | None = None,
 ) -> OwnImportOut:
     """Bring over everyone's ratings and play counts from a Plex server's library (as last
-    synced) to the library of Humpback's own, their playlists (read from Plex now) and the
-    radio stations they made. Artists' pictures follow, fetched by the worker. Only the
-    parts asked for, when some are named. Takes nothing away, so it can be run again."""
+    synced) to the library of Humpback's own, their playlists (read from Plex now), the
+    radio stations they made, and each artist's similar artists. Artists' pictures follow,
+    fetched by the worker. Only the parts asked for, when some are named. Takes nothing
+    away (an artist's similar artists are replaced by Plex's), so it can be run again."""
     parts = set((body or OwnImportIn()).parts)
     own = await own_library.find(db)
     plex = await db.get(PlexServer, server_id)
@@ -235,6 +236,9 @@ async def import_from_plex(
     stations = (
         await own_import.stations_from_plex(db, own, plex, matched) if "stations" in parts else 0
     )
+    similar = (
+        await own_import.similar_from_plex(db, own, plex, matched) if "similar" in parts else 0
+    )
     people = list(
         await db.scalars(select(UserServer.user_id).where(UserServer.server_id == own.id))
     )
@@ -243,6 +247,7 @@ async def import_from_plex(
         **found,
         playlists=playlists,
         stations=stations,
+        similar=similar,
         pictures=pictures,
         parts=[p for p in IMPORT_PARTS if p in parts],
     )

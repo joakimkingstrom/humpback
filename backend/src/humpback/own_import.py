@@ -26,6 +26,9 @@ something that isn't here, or from one of Humpback's playlists (those are each l
 own), is left behind; so is one whose name the person already has here. The ready-made
 stations aren't copied: every library gets its own.
 
+Each artist's similar artists come over as Plex has them in the mirror (the names it
+lists), for the artists that are here too.
+
 Artists' pictures come over too, afterwards (the worker's `bring_plex_pictures`, since it's a
 request or two to Plex for every artist): the artist's own picture and the large one behind
 their page. They're kept with Humpback's data, by their SHA-1 like every other picture, and
@@ -43,7 +46,7 @@ from collections import Counter
 from typing import Any
 
 import httpx
-from sqlalchemy import and_, func, select, text, update
+from sqlalchemy import and_, delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -57,6 +60,7 @@ from humpback.db.models import (
     OwnPlaylist,
     PlexServer,
     RadioStation,
+    SimilarArtist,
     Tag,
     Track,
     UserItemState,
@@ -373,6 +377,41 @@ async def stations_from_plex(
         have[user_id].add(station.name.casefold())
         made += 1
     return made
+
+
+async def similar_from_plex(
+    db: AsyncSession, own: PlexServer, plex: PlexServer, matched: dict[int, int]
+) -> int:
+    """Each artist's similar artists as Plex has them (the last sync's), for the artists that
+    are here too: by name, as Plex lists them, so one that's in this library links to it.
+    What an artist had here is replaced. Returns how many artists got theirs."""
+    mine = set(await db.scalars(select(Artist.rating_key).where(Artist.server_id == own.id)))
+    rows = await db.execute(
+        select(SimilarArtist.artist_rating_key, SimilarArtist.name)
+        .where(SimilarArtist.server_id == plex.id)
+        .order_by(SimilarArtist.artist_rating_key, SimilarArtist.position)
+    )
+    names: dict[int, list[str]] = {}
+    for theirs, name in rows:
+        ours = matched.get(theirs)
+        if ours in mine and name not in names.setdefault(ours, []):
+            names[ours].append(name)
+    keys = sorted(names)
+    for start in range(0, len(keys), CHUNK):
+        part = keys[start : start + CHUNK]
+        await db.execute(
+            delete(SimilarArtist).where(
+                SimilarArtist.server_id == own.id, SimilarArtist.artist_rating_key.in_(part)
+            )
+        )
+        new = [
+            {"server_id": own.id, "artist_rating_key": key, "position": at, "name": name}
+            for key in part
+            for at, name in enumerate(names[key])
+        ]
+        for some in range(0, len(new), 5000):
+            await db.execute(insert(SimilarArtist).values(new[some : some + 5000]))
+    return len(keys)
 
 
 async def _carried(db: AsyncSession, server_id: int) -> tuple[int, int]:

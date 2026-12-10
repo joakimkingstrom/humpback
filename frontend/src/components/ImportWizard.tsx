@@ -37,6 +37,7 @@ const PARTS: { id: ImportPart; label: string; about: string }[] = [
   { id: 'plays', label: 'Play counts', about: 'How often each track was played and skipped, and when last.' },
   { id: 'playlists', label: 'Playlists', about: 'Read from Plex now. One whose name someone already has here is left alone.' },
   { id: 'stations', label: 'Radio stations', about: 'The stations people made in Humpback from this Plex library.' },
+  { id: 'similar', label: 'Similar artists', about: 'Who Plex says each artist is similar to, for their pages.' },
   { id: 'pictures', label: 'Artists’ pictures', about: 'Plex’s picture of each artist, and the large one on their page.' },
 ]
 const ALL = PARTS.map((p) => p.id)
@@ -213,7 +214,7 @@ function Wizard({ minimised }: { minimised: boolean }) {
   return (
     <Dialog
       title="Import from Plex"
-      subtitle="What you choose of everyone’s ratings, play counts, playlists, radio stations and artists’ pictures, brought over to the music folder’s library."
+      subtitle="What you choose of everyone’s ratings, play counts, playlists, radio stations, similar artists and artists’ pictures, brought over to the music folder’s library."
       onClose={closeImportWizard}
       onMinimise={minimiseImportWizard}
       panelClassName="max-h-[90dvh] w-full max-w-2xl"
@@ -309,6 +310,7 @@ function brought(came: Came): string {
       asked(came, 'plays') && count(came.played, 'play count'),
       asked(came, 'playlists') && count(came.playlists, 'playlist'),
       asked(came, 'stations') && count(came.stations, 'radio station'),
+      asked(came, 'similar') && `similar artists for ${count(came.similar ?? 0, 'artist')}`,
     ].filter((t): t is string => Boolean(t)),
   )
 }
