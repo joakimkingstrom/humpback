@@ -20,6 +20,7 @@
     "duplicates": "jscpd src --min-lines 12 --min-tokens 90 --ignore '**/schema.d.ts,**/*.test.ts,**/*.test.tsx'"
   },
   "dependencies": {
+    "@fontsource/bricolage-grotesque": "^5.3.1",
     "@fontsource/caveat": "^5.3.0",
     "@fontsource/faculty-glyphic": "^5.3.1",
     "@fontsource/homemade-apple": "^5.3.0",

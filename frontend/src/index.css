@@ -42,7 +42,9 @@
   --color-grade-fair: #e8833a;
   --color-grade-improved: #4a9cf0;
   --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-display: 'Faculty Glyphic', var(--font-sans);
+  --font-display: 'Bricolage Grotesque', var(--font-sans);
+  /* The logo's font: for the large headings only (a page's or an item's title). */
+  --font-heading: 'Faculty Glyphic', var(--font-display);
 }
 
 /* Colours from what's playing: these are registered as colours, so a change of song glides from
@@ -133,11 +135,12 @@ h2 {
   font-family: var(--font-display);
 }
 
-/* Faculty Glyphic (the logo's font) has one weight. Where a heading asks for a bolder one it
- * stays as drawn: a browser's made-up bold smears it. */
+/* The large headings are in the logo's font (also where one asks for the display font by
+ * class). It has one weight: where a heading asks for a bolder one it stays as drawn, since a
+ * browser's made-up bold smears it. */
 h1,
-h2,
-.font-display {
+h1.font-display {
+  font-family: var(--font-heading);
   font-synthesis-weight: none;
 }
 

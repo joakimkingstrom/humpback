@@ -1,4 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import '@fontsource/bricolage-grotesque/600.css'
+import '@fontsource/bricolage-grotesque/700.css'
 import '@fontsource/faculty-glyphic/400.css'
 import { StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
