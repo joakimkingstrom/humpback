@@ -971,6 +971,16 @@ Humpback keeps every user's plays in its own `listens` table. Stats, the ratings
 
 **Privacy.** Listens are only visible to the user who made them, not to other users or admins. Each user can export their history (ListenBrainz JSONL) and delete all of it.
 
+## Music folders (10 Dec)
+
+The library of Humpback's own can have more than one music folder (`music_folders`, `humpback/music_folders.py`). They make one library: an artist with albums in two folders is one artist.
+
+- **A file's row says which folder it's in** (`folder_id` on `media_files`, `nfo_files`, `folder_images` and `folder_videos`), and its path is under that folder. The same path can be in two folders. A Plex server has no folder rows: its files' `folder_id` is empty, and its one folder is still the mapping on its own row.
+- **The first folder is also on the server's row** (`local_path_prefix`), for everything that only asks whether there's a folder at all.
+- **A scan reads every folder** (`tags/scan.py`, `places`), or the one its `file_scans.folder_id` names, and looks that each is there before reading any: a folder that isn't mounted would otherwise take its tracks out of the library. The library is built once, after them all.
+- **The same track in two folders** is the first folder's file (by `position`), since a track is known by its release, not its path: the same release twice is a double, another release is another album.
+- Each folder has switches of its own (`scan_auto`, `new_music`, `tag_editing`). So far nothing reads them, and a second folder can't be added from the app yet: the tools that change files still work in the first folder only.
+
 ## Accounts of Humpback's own
 
 - **A name and a password instead of plex.tv** (`auth/passwords.py`, routes in `api/routes/auth.py`). A user's Plex fields can be empty (`plex_account_id`, `plex_uuid` nullable; `plex_token_enc` empty); `password_hash` holds Argon2id (64 MiB, 3 passes, 4 lanes, from `cryptography`) as one string that names its settings. Anyone signed in can set a password (Profile), so a Plex account can use either way in. Names are matched without case; only one account with a password can have a name.

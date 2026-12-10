@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import own_import, own_library
+from humpback import music_folders, own_import, own_library
 from humpback.api.deps import AdminDep, DbDep, HttpDep, SettingsDep
 from humpback.api.schemas import (
     OwnImportIn,
@@ -75,7 +75,7 @@ async def set_up(body: OwnLibraryIn, db: DbDep, _: AdminDep) -> OwnLibraryOut:
     files' tags and builds the library from them."""
     try:
         server = await own_library.ensure(db, body.folder, body.name)
-    except own_library.NotAFolder as exc:
+    except music_folders.NotAFolder as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     if body.cover_px is not None:
         await own_library.set_cover_px(db, body.cover_px)

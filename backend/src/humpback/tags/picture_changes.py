@@ -26,6 +26,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from humpback import music_folders
 from humpback.config import Settings
 from humpback.db.models import (
     FolderImage,
@@ -227,6 +228,8 @@ async def apply_pictures(
                     if isinstance(c.new_value, dict) and c.new_value.get("thumb") == new["thumb"]:
                         c.status, c.error = exc.status, str(exc)
     data_dir = settings.data_dir
+    # (A picture beside the music is named by its path alone: the first folder's.)
+    folder_id = await music_folders.first_id(db, server)
     for change in changes:
         await check_stop(db, TagChangeSet, set_id)
         if change.status != "pending":
@@ -250,12 +253,14 @@ async def apply_pictures(
                 if described is None:
                     await db.execute(
                         delete(FolderImage).where(
-                            FolderImage.server_id == server.id, FolderImage.path == change.path
+                            music_folders.within(FolderImage, server.id, folder_id),
+                            FolderImage.path == change.path,
                         )
                     )
                 else:
                     row = {
                         "server_id": server.id,
+                        "folder_id": folder_id,
                         "path": change.path,
                         "kind": image_kind(PurePosixPath(change.path).name) or "cover",
                         "error": None,
@@ -264,9 +269,15 @@ async def apply_pictures(
                     stmt = insert(FolderImage).values(row)
                     await db.execute(
                         stmt.on_conflict_do_update(
-                            index_elements=[FolderImage.server_id, FolderImage.path],
+                            index_elements=[
+                                FolderImage.server_id,
+                                FolderImage.folder_id,
+                                FolderImage.path,
+                            ],
                             set_={
-                                k: stmt.excluded[k] for k in row if k not in ("server_id", "path")
+                                k: stmt.excluded[k]
+                                for k in row
+                                if k not in ("server_id", "folder_id", "path")
                             },
                         )
                     )

@@ -38,6 +38,7 @@ from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from humpback import music_folders
 from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import (
     Album,
@@ -46,6 +47,7 @@ from humpback.db.models import (
     ItemTag,
     LibrarySection,
     MediaFile,
+    MusicFolder,
     OwnArtistPicture,
     OwnItem,
     PlexServer,
@@ -55,6 +57,7 @@ from humpback.db.models import (
     UserItemState,
     UserServer,
 )
+from humpback.music_folders import NotAFolder
 from humpback.own_client import CONNECTION, part_key, thumb
 from humpback.sync.parse import core_title, normalise_artist, normalise_title
 from humpback.sync.runner import upsert_items
@@ -73,10 +76,6 @@ SETTINGS = "own_library"
 _MBID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
 
 
-class NotAFolder(ValueError):
-    pass
-
-
 async def find(db: AsyncSession) -> PlexServer | None:
     found: PlexServer | None = await db.scalar(
         select(PlexServer).where(PlexServer.kind == KIND).order_by(PlexServer.id)
@@ -85,11 +84,10 @@ async def find(db: AsyncSession) -> PlexServer | None:
 
 
 async def ensure(db: AsyncSession, folder: str, name: str | None = None) -> PlexServer:
-    """The library's row, made if there's none, for the music folder at `folder` (as the
-    worker sees it: an absolute path, such as /music)."""
-    path = PurePosixPath(folder.strip())
-    if not path.is_absolute() or ".." in path.parts or str(path) == "/":
-        raise NotAFolder("The music folder is an absolute path, such as /music.")
+    """The library's row, made if there's none, with its first music folder at `folder` (as
+    the worker sees it: an absolute path, such as /music). A library that has folders gets
+    its first pointed there instead; more are added with music_folders.add."""
+    path = music_folders.checked(folder)
     server = await find(db)
     if server is None:
         server = PlexServer(machine_identifier=MACHINE, name=name or NAME, kind=KIND, approved=True)
@@ -97,7 +95,24 @@ async def ensure(db: AsyncSession, folder: str, name: str | None = None) -> Plex
     elif name:
         server.name = name
     # (The files are where they are: no Plex in between to call them something else.)
-    server.plex_path_prefix = server.local_path_prefix = str(path)
+    # (The server's own row names the first folder too, for what only asks whether there's one.)
+    server.plex_path_prefix = server.local_path_prefix = path
+    await db.flush()
+    folders = await music_folders.of(db, server.id)
+    if folders:
+        if any(f.path == path for f in folders[1:]):
+            raise NotAFolder("That folder is one of the library's already.")
+        folders[0].path = path
+    else:
+        db.add(
+            MusicFolder(
+                server_id=server.id,
+                path=path,
+                name=music_folders.name_of(path),
+                scan_auto=True,
+                tag_editing=server.tag_editing,
+            )
+        )
     await db.flush()
     return server
 
@@ -197,17 +212,22 @@ def read(
     files: list[tuple[int, str, int, float, int | None, dict[str, Any]]],
     root: str,
     pictures: Pictures | None = None,
+    *,
+    in_order: bool = False,
 ) -> Read:
     """Artists, albums and tracks from the files (id, path under the folder, size, mtime,
-    duration, tags), each by its identity. Files in the order of their paths, so which of two
-    copies of a track is kept doesn't change from scan to scan.
+    duration, tags), each by its identity. Files in the order of their paths (or as given,
+    `in_order`: a library with several folders, the first folder's files first), so which of
+    two copies of a track is kept doesn't change from scan to scan.
 
     An album's cover is the first there is, going through its files: the one in the file,
     else the one in its folder. A track's is its own file's, else its album's. An artist's is
     an artist.jpg beside the file or one folder up (Artist/Album/track, or Artist/track)."""
     out = Read()
     pictures = pictures or Pictures()
-    for file_id, path, size, mtime, duration_ms, tags in sorted(files, key=lambda f: f[1]):
+    for file_id, path, size, mtime, duration_ms, tags in (
+        files if in_order else sorted(files, key=lambda f: f[1])
+    ):
         album_artist = str(tags.get("albumartist") or tags.get("artist") or UNKNOWN_ARTIST)
         track_artist = str(tags.get("artist") or album_artist)
         artist_mbid = _mbid(tags.get("musicbrainz_albumartistid")) or (
@@ -355,21 +375,34 @@ async def _genres(db: AsyncSession, server_id: int, tagged: dict[int, set[str]])
 async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
     """The library from the files the scan has read: new items added, changed ones updated,
     and those whose files are gone taken out (with what hung on them). Returns the counts."""
-    assert server.kind == KIND and server.local_path_prefix
+    assert server.kind == KIND
     started = dt.datetime.now(dt.UTC)
-    files = [
-        (file_id, path, size, mtime, duration_ms, tags or {})
-        for file_id, path, size, mtime, duration_ms, tags in await db.execute(
-            select(
-                MediaFile.id,
-                MediaFile.path,
-                MediaFile.size,
-                MediaFile.mtime,
-                MediaFile.duration_ms,
-                MediaFile.tags,
-            ).where(MediaFile.server_id == server.id, MediaFile.error.is_(None))
-        )
-    ]
+    # Every file by its whole path, the folders in their order: the same track in two
+    # folders is the first folder's file.
+    folders = await music_folders.of(db, server.id)
+    place = {f.id: (n, f.path) for n, f in enumerate(folders)}
+
+    def whole(folder_id: int | None, path: str) -> str:
+        return str(PurePosixPath(place[folder_id][1]) / path) if folder_id in place else path
+
+    files = sorted(
+        (
+            (file_id, whole(folder_id, path), size, mtime, duration_ms, tags or {}, folder_id)
+            for file_id, folder_id, path, size, mtime, duration_ms, tags in await db.execute(
+                select(
+                    MediaFile.id,
+                    MediaFile.folder_id,
+                    MediaFile.path,
+                    MediaFile.size,
+                    MediaFile.mtime,
+                    MediaFile.duration_ms,
+                    MediaFile.tags,
+                ).where(MediaFile.server_id == server.id, MediaFile.error.is_(None))
+            )
+            if folder_id in place
+        ),
+        key=lambda f: (place[f[6]][0], f[1]),
+    )
     sid = server.id
     pictures = Pictures(
         embedded={
@@ -382,16 +415,16 @@ async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
             if cover.get("sha1")
         }
     )
-    for path, kind, sha1 in await db.execute(
-        select(FolderImage.path, FolderImage.kind, FolderImage.sha1)
+    for folder_id, path, kind, sha1 in await db.execute(
+        select(FolderImage.folder_id, FolderImage.path, FolderImage.kind, FolderImage.sha1)
         .where(
             FolderImage.server_id == sid, FolderImage.sha1.is_not(None), FolderImage.error.is_(None)
         )
         .order_by(FolderImage.path)
     ):
         into = pictures.artists if kind == "artist" else pictures.covers
-        into.setdefault(str(PurePosixPath(path).parent), str(sha1))
-    found = read(files, server.local_path_prefix, pictures)
+        into.setdefault(str(PurePosixPath(whole(folder_id, path)).parent), str(sha1))
+    found = read([f[:6] for f in files], "/", pictures, in_order=True)
     artist_keys = await _keys(db, sid, "artist", list(found.artists))
     album_keys = await _keys(db, sid, "album", list(found.albums))
     track_keys = await _keys(db, sid, "track", list(found.tracks))
@@ -581,30 +614,34 @@ async def keep_covers(db: AsyncSession, server: PlexServer, data_dir: Path) -> i
     """A copy of each picture the scan found, kept for showing large, at the chosen size:
     those not kept yet, or all of them again when another size was chosen since. How many
     were made."""
-    assert server.local_path_prefix
     px = await cover_px(db)
+    roots = await music_folders.roots(db, server)
+
+    def whole(folder_id: int | None, path: str) -> str | None:
+        return str(Path(roots[folder_id]) / path) if folder_id in roots else None
+
     settings = await get_instance_value(db, SETTINGS) or {}
     again = settings.get("covers_at") != px
     todo: dict[str, tuple[str, str, bool]] = {}
-    for sha1, path in await db.execute(
-        select(MediaFile.cover["sha1"].astext, MediaFile.path).where(
+    for sha1, folder_id, path in await db.execute(
+        select(MediaFile.cover["sha1"].astext, MediaFile.folder_id, MediaFile.path).where(
             MediaFile.server_id == server.id, MediaFile.cover.is_not(None)
         )
     ):
-        if sha1:
-            todo.setdefault(sha1, (sha1, path, True))
-    for sha1, path in await db.execute(
-        select(FolderImage.sha1, FolderImage.path).where(
+        if sha1 and (at := whole(folder_id, path)):
+            todo.setdefault(sha1, (sha1, at, True))
+    for sha1, folder_id, path in await db.execute(
+        select(FolderImage.sha1, FolderImage.folder_id, FolderImage.path).where(
             FolderImage.server_id == server.id,
             FolderImage.sha1.is_not(None),
             FolderImage.error.is_(None),
         )
     ):
-        if sha1:
-            todo.setdefault(sha1, (sha1, path, False))
+        if sha1 and (at := whole(folder_id, path)):
+            todo.setdefault(sha1, (sha1, at, False))
     await db.commit()  # (the connection goes back while the pictures are read)
-    root = Path(server.local_path_prefix)
-    made = await asyncio.to_thread(_keep, root, data_dir, list(todo.values()), px, again)
+    # (Whole paths, so under no folder in particular.)
+    made = await asyncio.to_thread(_keep, Path("/"), data_dir, list(todo.values()), px, again)
     await put_instance_value(db, SETTINGS, settings | {"cover_px": px, "covers_at": px})
     await db.commit()
     return made

@@ -23,7 +23,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import own_library
+from humpback import music_folders, own_library
 from humpback.artwork.folders import MOUNT_HINT, is_empty
 from humpback.config import get_settings
 from humpback.db.models import (
@@ -36,6 +36,7 @@ from humpback.db.models import (
     Track,
 )
 from humpback.jobs import JobStopped, check_stop
+from humpback.music_folders import within
 from humpback.tags import embedded_lyrics
 from humpback.tags.lyrics_kinds import (
     LYRICSFILE,
@@ -151,7 +152,12 @@ def _read_nfos(root: Path, items: list[Found]) -> list[dict[str, Any]]:
 
 
 async def _scan_nfos(
-    db: AsyncSession, server: PlexServer, root: Path, nfos: list[Found], report: Report = None
+    db: AsyncSession,
+    server: PlexServer,
+    root: Path,
+    nfos: list[Found],
+    report: Report = None,
+    folder_id: int | None = None,
 ) -> int:
     """Read new and changed .nfo files; forget the ones that are gone."""
     known = {
@@ -159,7 +165,7 @@ async def _scan_nfos(
         for path, size, mtime in (
             await db.execute(
                 select(NfoFile.path, NfoFile.size, NfoFile.mtime).where(
-                    NfoFile.server_id == server.id
+                    within(NfoFile, server.id, folder_id)
                 )
             )
         ).all()
@@ -173,6 +179,7 @@ async def _scan_nfos(
         rows = [
             {
                 "server_id": server.id,
+                "folder_id": folder_id,
                 "path": f.path,
                 "kind": info["kind"],
                 "size": f.size,
@@ -185,8 +192,12 @@ async def _scan_nfos(
         stmt = insert(NfoFile).values(rows)
         await db.execute(
             stmt.on_conflict_do_update(
-                index_elements=[NfoFile.server_id, NfoFile.path],
-                set_={c: stmt.excluded[c] for c in rows[0] if c not in ("server_id", "path")},
+                index_elements=[NfoFile.server_id, NfoFile.folder_id, NfoFile.path],
+                set_={
+                    c: stmt.excluded[c]
+                    for c in rows[0]
+                    if c not in ("server_id", "folder_id", "path")
+                },
             )
         )
         await db.commit()
@@ -195,7 +206,7 @@ async def _scan_nfos(
     for start in range(0, len(gone), 1000):
         await db.execute(
             delete(NfoFile).where(
-                NfoFile.server_id == server.id, NfoFile.path.in_(gone[start : start + 1000])
+                within(NfoFile, server.id, folder_id), NfoFile.path.in_(gone[start : start + 1000])
             )
         )
     await db.commit()
@@ -274,7 +285,12 @@ def _read_images(root: Path, items: list[Found], data_dir: Path) -> list[dict[st
 
 
 async def _scan_images(
-    db: AsyncSession, server: PlexServer, root: Path, images: list[Found], report: Report = None
+    db: AsyncSession,
+    server: PlexServer,
+    root: Path,
+    images: list[Found],
+    report: Report = None,
+    folder_id: int | None = None,
 ) -> int:
     """Describe new and changed folder images (cover.jpg, artist.jpg...); forget gone ones."""
     data_dir = get_settings().data_dir
@@ -283,7 +299,7 @@ async def _scan_images(
         for path, size, mtime in (
             await db.execute(
                 select(FolderImage.path, FolderImage.size, FolderImage.mtime).where(
-                    FolderImage.server_id == server.id
+                    within(FolderImage, server.id, folder_id)
                 )
             )
         ).all()
@@ -297,6 +313,7 @@ async def _scan_images(
         rows = [
             {
                 "server_id": server.id,
+                "folder_id": folder_id,
                 "path": f.path,
                 "kind": image_kind(PurePosixPath(f.path).name) or "cover",
                 "size": f.size,
@@ -308,8 +325,12 @@ async def _scan_images(
         stmt = insert(FolderImage).values(rows)
         await db.execute(
             stmt.on_conflict_do_update(
-                index_elements=[FolderImage.server_id, FolderImage.path],
-                set_={c: stmt.excluded[c] for c in rows[0] if c not in ("server_id", "path")},
+                index_elements=[FolderImage.server_id, FolderImage.folder_id, FolderImage.path],
+                set_={
+                    c: stmt.excluded[c]
+                    for c in rows[0]
+                    if c not in ("server_id", "folder_id", "path")
+                },
             )
         )
         await db.commit()
@@ -318,7 +339,7 @@ async def _scan_images(
     for start in range(0, len(gone), 1000):
         await db.execute(
             delete(FolderImage).where(
-                FolderImage.server_id == server.id,
+                within(FolderImage, server.id, folder_id),
                 FolderImage.path.in_(gone[start : start + 1000]),
             )
         )
@@ -333,20 +354,24 @@ def video_folder(data_dir: Path, server_id: int) -> Path:
     return data_dir / "video-covers" / str(server_id)
 
 
-def _stored_name(path: str) -> str:
-    """The copy's name: from the path (a new file there replaces it), with its extension."""
-    digest = hashlib.sha1(path.encode(), usedforsecurity=False).hexdigest()
+def _stored_name(path: str, folder_id: int | None = None) -> str:
+    """The copy's name: from the path (a new file there replaces it) and the folder it's
+    under, with its extension."""
+    named = path if folder_id is None else f"{folder_id}:{path}"
+    digest = hashlib.sha1(named.encode(), usedforsecurity=False).hexdigest()
     return f"{digest}{PurePosixPath(path).suffix.lower()}"
 
 
-def _copy_videos(root: Path, folder: Path, items: list[Found]) -> list[dict[str, Any]]:
+def _copy_videos(
+    root: Path, folder: Path, items: list[Found], folder_id: int | None = None
+) -> list[dict[str, Any]]:
     folder.mkdir(parents=True, exist_ok=True)
     out: list[dict[str, Any]] = []
     for item in items:
         if item.size > VIDEO_MAX:
             out.append({"stored": None, "error": "Too big to show (over 80 MB)."})
             continue
-        name = _stored_name(item.path)
+        name = _stored_name(item.path, folder_id)
         part = folder / f"{name}.part"
         try:
             shutil.copyfile(root / item.path, part)
@@ -359,27 +384,40 @@ def _copy_videos(root: Path, folder: Path, items: list[Found]) -> list[dict[str,
     return out
 
 
-async def scan_videos(db: AsyncSession, server: PlexServer, root: Path, videos: list[Found]) -> int:
+async def scan_videos(
+    db: AsyncSession,
+    server: PlexServer,
+    root: Path,
+    videos: list[Found],
+    folder_id: int | None = None,
+) -> int:
     """Copy new and changed video covers to DATA_DIR (where the web app can stream them from);
     forget gone ones (and their copies)."""
     folder = video_folder(get_settings().data_dir, server.id)
     known = {
         v.path: v
-        for v in await db.scalars(select(FolderVideo).where(FolderVideo.server_id == server.id))
+        for v in await db.scalars(
+            select(FolderVideo).where(within(FolderVideo, server.id, folder_id))
+        )
     }
     changed = [
         f
         for f in videos
         if f.path not in known or (known[f.path].size, known[f.path].mtime) != (f.size, f.mtime)
     ]
-    copied = await asyncio.to_thread(_copy_videos, root, folder, changed)
+    copied = await asyncio.to_thread(_copy_videos, root, folder, changed, folder_id)
     for f, info in zip(changed, copied, strict=True):
         stmt = insert(FolderVideo).values(
-            server_id=server.id, path=f.path, size=f.size, mtime=f.mtime, **info
+            server_id=server.id,
+            folder_id=folder_id,
+            path=f.path,
+            size=f.size,
+            mtime=f.mtime,
+            **info,
         )
         await db.execute(
             stmt.on_conflict_do_update(
-                index_elements=[FolderVideo.server_id, FolderVideo.path],
+                index_elements=[FolderVideo.server_id, FolderVideo.folder_id, FolderVideo.path],
                 set_={"size": f.size, "mtime": f.mtime, **info},
             )
         )
@@ -394,7 +432,12 @@ async def scan_videos(db: AsyncSession, server: PlexServer, root: Path, videos: 
 
 
 async def _scan_lyrics(
-    db: AsyncSession, server: PlexServer, root: Path, songs: list[str], lyrics: set[str]
+    db: AsyncSession,
+    server: PlexServer,
+    root: Path,
+    songs: list[str],
+    lyrics: set[str],
+    folder_id: int | None = None,
 ) -> int:
     """Each song's kind of lyrics: the best of its tags' and the files next to it (read on
     every scan: a .lrc added next to a song doesn't change the song). Returns how many have
@@ -403,7 +446,7 @@ async def _scan_lyrics(
     rows = (
         await db.execute(
             select(MediaFile.id, MediaFile.path, MediaFile.embedded_lyrics, MediaFile.lyrics).where(
-                MediaFile.server_id == server.id
+                within(MediaFile, server.id, folder_id)
             )
         )
     ).all()
@@ -430,9 +473,40 @@ def _reporter(db: AsyncSession, scan: FileScan, step: str) -> Callable[[int, int
     return report
 
 
-def plex_path(server: PlexServer, relative: str) -> str:
-    assert server.plex_path_prefix is not None
-    return str(PurePosixPath(server.plex_path_prefix) / relative)
+@dataclass
+class Place:
+    """One folder to scan: its files' rows' folder (None: a Plex server's one), where it is
+    for the worker, and the path its tracks' files are under in the library (Plex's path to
+    it; for a folder of our own, the folder's own)."""
+
+    folder_id: int | None
+    root: str
+    shown: str
+
+    def track_path(self, relative: str) -> str:
+        return str(PurePosixPath(self.shown) / relative)
+
+
+async def places(db: AsyncSession, server: PlexServer, only: int | None = None) -> list[Place]:
+    """The folders a scan of a server reads: its music folders (or the one asked for), or a
+    Plex server's mapped one."""
+    if server.kind != own_library.KIND:
+        if not (server.plex_path_prefix and server.local_path_prefix):
+            return []
+        return [Place(None, server.local_path_prefix, server.plex_path_prefix)]
+    return [
+        Place(folder.id, folder.path, folder.path)
+        for folder in await music_folders.of(db, server.id)
+        if only is None or folder.id == only
+    ]
+
+
+def _summed(all_stats: list[dict[str, int]]) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for stats in all_stats:
+        for key, value in stats.items():
+            out[key] = value if key == "matched" else out.get(key, 0) + value
+    return out
 
 
 async def run_scan(db: AsyncSession, scan_id: int) -> None:
@@ -446,15 +520,18 @@ async def run_scan(db: AsyncSession, scan_id: int) -> None:
     scan.updated_at = now
     await db.commit()
     try:
-        if server is None or not (server.plex_path_prefix and server.local_path_prefix):
+        todo = await places(db, server, scan.folder_id) if server else []
+        if server is None or not todo:
             raise ScanError("Set up the music folder first (Settings → Library).")
-        root = Path(server.local_path_prefix)
-        if not await asyncio.to_thread(root.is_dir):
-            raise ScanError(f"{root} doesn't exist in the worker container. {MOUNT_HINT}")
-        if await asyncio.to_thread(is_empty, root):
-            raise ScanError(f"{root} is empty in the worker container. {MOUNT_HINT}")
-        resolved = await asyncio.to_thread(root.resolve)
-        stats = await _scan(db, scan, server, resolved)
+        # (Every folder is looked at before any is read: one that isn't mounted would
+        # otherwise take its tracks out of the library.)
+        for place in todo:
+            root = Path(place.root)
+            if not await asyncio.to_thread(root.is_dir):
+                raise ScanError(f"{root} doesn't exist in the worker container. {MOUNT_HINT}")
+            if await asyncio.to_thread(is_empty, root):
+                raise ScanError(f"{root} is empty in the worker container. {MOUNT_HINT}")
+        stats = _summed([await _scan(db, scan, server, place) for place in todo])
         if server.kind == own_library.KIND:
             # A library of our own: the files just read are the library.
             stats |= {f"library_{k}": v for k, v in (await own_library.build(db, server)).items()}
@@ -498,7 +575,11 @@ async def run_scan(db: AsyncSession, scan_id: int) -> None:
     await db.commit()
 
 
-async def _scan(db: AsyncSession, scan: FileScan, server: PlexServer, root: Path) -> dict[str, int]:
+async def _scan(
+    db: AsyncSession, scan: FileScan, server: PlexServer, place: Place
+) -> dict[str, int]:
+    folder_id = place.folder_id
+    root = await asyncio.to_thread(Path(place.root).resolve)
     walked = await asyncio.to_thread(walk_all, root)
     files, nfos, images, lyrics = walked.audio, walked.nfos, walked.images, walked.lyrics
     known = {
@@ -506,7 +587,7 @@ async def _scan(db: AsyncSession, scan: FileScan, server: PlexServer, root: Path
         for path, size, mtime, reader in (
             await db.execute(
                 select(MediaFile.path, MediaFile.size, MediaFile.mtime, MediaFile.reader).where(
-                    MediaFile.server_id == server.id
+                    within(MediaFile, server.id, folder_id)
                 )
             )
         ).all()
@@ -535,6 +616,7 @@ async def _scan(db: AsyncSession, scan: FileScan, server: PlexServer, root: Path
         rows = [
             {
                 "server_id": server.id,
+                "folder_id": folder_id,
                 "path": f.path,
                 "size": f.size,
                 "mtime": f.mtime,
@@ -547,15 +629,19 @@ async def _scan(db: AsyncSession, scan: FileScan, server: PlexServer, root: Path
                 "embedded_lyrics": info["embedded_lyrics"],
                 "reader": READER,
                 "error": info["error"],
-                "rating_key": tracks.get(plex_path(server, f.path)),
+                "rating_key": tracks.get(place.track_path(f.path)),
             }
             for f, info in zip(batch, read, strict=True)
         ]
         stmt = insert(MediaFile).values(rows)
         await db.execute(
             stmt.on_conflict_do_update(
-                index_elements=[MediaFile.server_id, MediaFile.path],
-                set_={c: stmt.excluded[c] for c in rows[0] if c not in ("server_id", "path")},
+                index_elements=[MediaFile.server_id, MediaFile.folder_id, MediaFile.path],
+                set_={
+                    c: stmt.excluded[c]
+                    for c in rows[0]
+                    if c not in ("server_id", "folder_id", "path")
+                },
             )
         )
         stats["read"] += len(batch)
@@ -568,30 +654,35 @@ async def _scan(db: AsyncSession, scan: FileScan, server: PlexServer, root: Path
     for start in range(0, len(gone), 1000):
         await db.execute(
             delete(MediaFile).where(
-                MediaFile.server_id == server.id, MediaFile.path.in_(gone[start : start + 1000])
+                within(MediaFile, server.id, folder_id),
+                MediaFile.path.in_(gone[start : start + 1000]),
             )
         )
     stats["removed"] = len(gone)
     # The steps after the tags (on a first scan, the pictures can take a while).
     await _reporter(db, scan, STEPS["lyrics"])(0, 0)
-    stats["lyrics"] = await _scan_lyrics(db, server, root, [f.path for f in files], lyrics)
-    stats["nfo"] = await _scan_nfos(db, server, root, nfos, _reporter(db, scan, STEPS["nfo"]))
-    stats["images"] = await _scan_images(
-        db, server, root, images, _reporter(db, scan, STEPS["images"])
+    stats["lyrics"] = await _scan_lyrics(
+        db, server, root, [f.path for f in files], lyrics, folder_id
     )
-    stats["videos"] = await scan_videos(db, server, root, walked.videos)
+    stats["nfo"] = await _scan_nfos(
+        db, server, root, nfos, _reporter(db, scan, STEPS["nfo"]), folder_id
+    )
+    stats["images"] = await _scan_images(
+        db, server, root, images, _reporter(db, scan, STEPS["images"]), folder_id
+    )
+    stats["videos"] = await scan_videos(db, server, root, walked.videos, folder_id)
     await _reporter(db, scan, STEPS["matching"])(0, 0)
     unmatched = (
         await db.execute(
             select(MediaFile.id, MediaFile.path).where(
-                MediaFile.server_id == server.id, MediaFile.rating_key.is_(None)
+                within(MediaFile, server.id, folder_id), MediaFile.rating_key.is_(None)
             )
         )
     ).all()
     matches = [
         {"id": file_id, "rating_key": key}
         for file_id, path in unmatched
-        if (key := tracks.get(plex_path(server, path))) is not None
+        if (key := tracks.get(place.track_path(path))) is not None
     ]
     for start in range(0, len(matches), 1000):
         await db.execute(update(MediaFile), matches[start : start + 1000])

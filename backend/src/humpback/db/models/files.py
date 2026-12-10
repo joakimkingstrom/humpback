@@ -25,6 +25,29 @@ from sqlalchemy.orm import Mapped, mapped_column
 from humpback.db.models.base import Base
 
 
+class MusicFolder(Base):
+    """A music folder of the library of Humpback's own (it can have several), with what's
+    allowed in it. `path` is absolute, as the worker sees it; its files' paths are under it.
+    (A Plex server has no rows here: its one folder is the mapping on its own row.)"""
+
+    __tablename__ = "music_folders"
+    __table_args__ = (UniqueConstraint("server_id", "path"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    path: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(String(255))
+    # Which folder's file is kept when two are the same track: the lowest first.
+    position: Mapped[int] = mapped_column(default=0, server_default="0")
+    # Read by the scheduled scan (off: only when asked).
+    scan_auto: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # The automatic actions for new albums run for what's new in it.
+    new_music: Mapped[bool] = mapped_column(default=True, server_default="true")
+    # Its files may be changed (tags, names, places, pictures beside them).
+    tag_editing: Mapped[bool] = mapped_column(default=False, server_default="false")
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
 class MediaFile(Base):
     """A music file in the mounted music folder, with its tags (read by the worker).
 
@@ -34,12 +57,16 @@ class MediaFile(Base):
 
     __tablename__ = "media_files"
     __table_args__ = (
-        UniqueConstraint("server_id", "path"),
+        UniqueConstraint("server_id", "folder_id", "path", postgresql_nulls_not_distinct=True),
         Index("ix_media_files_track", "server_id", "rating_key"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    # The music folder it's in (a library of our own; None: a Plex server's one mapped folder).
+    folder_id: Mapped[int | None] = mapped_column(
+        ForeignKey("music_folders.id", ondelete="CASCADE")
+    )
     path: Mapped[str] = mapped_column(Text)
     size: Mapped[int] = mapped_column(BigInteger)
     mtime: Mapped[float]
@@ -72,10 +99,16 @@ class NfoFile(Base):
     (worker scans). `path` is relative to the mapped folder; its folder says what it's about."""
 
     __tablename__ = "nfo_files"
-    __table_args__ = (UniqueConstraint("server_id", "path"),)
+    __table_args__ = (
+        UniqueConstraint("server_id", "folder_id", "path", postgresql_nulls_not_distinct=True),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    # The music folder it's in (a library of our own; None: a Plex server's one mapped folder).
+    folder_id: Mapped[int | None] = mapped_column(
+        ForeignKey("music_folders.id", ondelete="CASCADE")
+    )
     path: Mapped[str] = mapped_column(Text)
     kind: Mapped[str] = mapped_column(String(8))  # artist | album
     size: Mapped[int] = mapped_column(BigInteger)
@@ -89,10 +122,16 @@ class FolderImage(Base):
     (worker scans), described like embedded covers."""
 
     __tablename__ = "folder_images"
-    __table_args__ = (UniqueConstraint("server_id", "path"),)
+    __table_args__ = (
+        UniqueConstraint("server_id", "folder_id", "path", postgresql_nulls_not_distinct=True),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    # The music folder it's in (a library of our own; None: a Plex server's one mapped folder).
+    folder_id: Mapped[int | None] = mapped_column(
+        ForeignKey("music_folders.id", ondelete="CASCADE")
+    )
     path: Mapped[str] = mapped_column(Text)
     kind: Mapped[str] = mapped_column(String(8))  # cover | artist
     size: Mapped[int] = mapped_column(BigInteger)
@@ -108,10 +147,16 @@ class FolderVideo(Base):
     DATA_DIR/video-covers by the worker (the web app never reads the music folder)."""
 
     __tablename__ = "folder_videos"
-    __table_args__ = (UniqueConstraint("server_id", "path"),)
+    __table_args__ = (
+        UniqueConstraint("server_id", "folder_id", "path", postgresql_nulls_not_distinct=True),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    # The music folder it's in (a library of our own; None: a Plex server's one mapped folder).
+    folder_id: Mapped[int | None] = mapped_column(
+        ForeignKey("music_folders.id", ondelete="CASCADE")
+    )
     path: Mapped[str] = mapped_column(Text)  # relative to the mapped folder
     size: Mapped[int] = mapped_column(BigInteger)
     mtime: Mapped[float]
@@ -131,6 +176,10 @@ class FileScan(Base):
     kind: Mapped[str] = mapped_column(
         String(8), default="scan", server_default="scan"
     )  # | identify | rename | lyrics | dupes
+    # A scan of one music folder (None: of them all, or of a Plex server's one).
+    folder_id: Mapped[int | None] = mapped_column(
+        ForeignKey("music_folders.id", ondelete="SET NULL")
+    )
     # What an identify job covers: {"file_ids": [...], "again": bool}.
     params: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
     status: Mapped[str] = mapped_column(

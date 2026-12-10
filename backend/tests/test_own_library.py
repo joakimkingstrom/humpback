@@ -605,3 +605,90 @@ def test_tracks_pair_by_their_files_first() -> None:
     assert pairs == {1: 101, 2: 102, 3: 103}
     assert own_import._parents(pairs, theirs, ours, 5) == {10: 110}
     assert own_import._parents(pairs, theirs, ours, 6) == {20: 120}
+
+
+@pytest.mark.db
+async def test_a_second_folder_makes_one_library(
+    app: FastAPI, plex: FakePlex, folder: Path, tmp_path: Path
+) -> None:
+    """Two music folders are one library: an artist in both is one artist, the same track
+    of the same release is the first folder's file, and another release is another album."""
+    from humpback import music_folders
+
+    owner, _ = await owner_with_library(app, plex)
+    await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
+    assert (await _scanned(owner))["tracks"] == 5
+
+    more = tmp_path / "more"
+    karma = "Radiohead/OK Computer/06 Karma Police.flac"  # the same path as in the first
+    make_audio(more / karma)
+    tag_flac(
+        more / karma,
+        title="Karma Police",
+        tracknumber="6",
+        musicbrainz_releasetrackid="33333333-3333-4333-8333-333333333333",
+        musicbrainz_albumid="22222222-2222-4222-8222-222222222222",
+        musicbrainz_albumartistid="a74b1b7f-71a5-4011-9441-d0b5e4122711",
+        **OK_COMPUTER,
+    )
+    reissue = "Radiohead/OK Computer (reissue)/06 Karma Police.flac"
+    make_audio(more / reissue)
+    tag_flac(
+        more / reissue,
+        title="Karma Police",
+        tracknumber="6",
+        musicbrainz_releasetrackid="44444444-4444-4444-8444-444444444444",
+        musicbrainz_albumid="55555555-5555-4555-8555-555555555555",
+        musicbrainz_albumartistid="a74b1b7f-71a5-4011-9441-d0b5e4122711",
+        **OK_COMPUTER,
+    )
+    make_audio(more / "Portishead" / "Third" / "01 Silence.flac")
+    tag_flac(
+        more / "Portishead" / "Third" / "01 Silence.flac",
+        title="Silence",
+        **DUMMY | {"album": "Third", "date": "2008"},
+    )
+    async with get_sessionmaker()() as db:
+        own = await own_library.find(db)
+        assert own is not None
+        for bad in (str(folder), str(folder / "Radiohead"), str(tmp_path)):
+            with pytest.raises(music_folders.NotAFolder):
+                await music_folders.add(db, own, bad)
+        second = await music_folders.add(db, own, str(more))
+        assert (second.name, second.position, second.scan_auto, second.tag_editing) == (
+            "more",
+            1,
+            True,
+            False,
+        )
+        await db.commit()
+        first_id, second_id = [f.id for f in await music_folders.of(db, own.id)]
+
+    await owner.post(f"{URL}/scan", headers=CSRF)
+    found = await _scanned(owner)
+    assert (found["scan_status"], found["scan_error"]) == ("succeeded", None)
+    # No new artist; two more albums (the reissue, Third); two more tracks (the same track
+    # of the same release isn't one).
+    assert (found["artists"], found["albums"], found["tracks"]) == (3, 5, 7)
+    files = "SELECT folder_id, count(*) FROM media_files GROUP BY 1 ORDER BY 1"
+    assert [tuple(r) for r in await _rows(files)] == [(first_id, 7), (second_id, 3)]
+    where = await _rows(
+        "SELECT t.file_path FROM tracks t JOIN plex_servers s ON s.id = t.server_id"
+        " WHERE s.kind = 'own' AND t.title IN ('Karma Police', 'Silence')"
+    )
+    assert sorted(path for (path,) in where) == sorted(
+        [str(folder / karma), str(more / reissue), str(more / "Portishead/Third/01 Silence.flac")]
+    )
+
+    # A folder that isn't there stops the scan before anything is read: its tracks stay.
+    shutil.move(str(more), str(tmp_path / "away"))
+    await owner.post(f"{URL}/scan", headers=CSRF)
+    failed = await _scanned(owner)
+    assert failed["scan_status"] == "failed" and "doesn't exist" in failed["scan_error"]
+    assert failed["tracks"] == 7
+    # Taken out of the library, its files' rows go, and the next scan takes its tracks out.
+    async with get_sessionmaker()() as db:
+        await db.execute(text("DELETE FROM music_folders WHERE id = :f"), {"f": second_id})
+        await db.commit()
+    await owner.post(f"{URL}/scan", headers=CSRF)
+    assert (await _scanned(owner))["tracks"] == 5
