@@ -66,7 +66,7 @@ function source(name: string): string {
   return name === 'plex' ? 'Plex' : (KINDS.find(([kind]) => kind === name)?.[1] ?? name)
 }
 const PROBLEMS: Record<string, string> = {
-  'no-folder': 'The music folder isn’t set up (Settings → Music files), so analysed files can’t be matched to Plex’s tracks.',
+  'no-folder': 'The music folder isn’t set up (Settings → Music files), so analysed files can’t be matched to the library’s tracks.',
   unreadable: 'The analyser’s results file couldn’t be read.',
   'newer-format': 'The analyser’s results file is from a newer humpback-sonic than this Humpback can read.',
 }
@@ -346,12 +346,23 @@ export function SonicPage() {
   if (!active.is_owner) return <Notice>This is for the server’s owner.</Notice>
   if (status.isError) return <Notice tone="error">{errorMessage(status.error)}</Notice>
   const found = status.data
+  // A music folder has no Plex analysis to measure against: only the tests of its own.
+  const own = active.kind === 'own'
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted">
-        Humpback’s own sonic analysis (the <code>sonic</code> service), measured against Plex’s. Three things decide whether it’s good
-        enough to build on: how much the two agree, which one you prefer when you can’t tell them apart, and whether a soft-to-heavy dial
-        can learn your ear.
+        {own ? (
+          <>
+            Humpback’s own sonic analysis (the <code>sonic</code> service): how much of the library it has listened to, what it’s asked to
+            do, and the dials and instruments it learns from your answers.
+          </>
+        ) : (
+          <>
+            Humpback’s own sonic analysis (the <code>sonic</code> service), measured against Plex’s. Three things decide whether it’s good
+            enough to build on: how much the two agree, which one you prefer when you can’t tell them apart, and whether a soft-to-heavy
+            dial can learn your ear.
+          </>
+        )}
       </p>
       <Card title="The analysis">
         {found.problem ? (
@@ -377,11 +388,15 @@ export function SonicPage() {
       {me.data?.is_admin && <Analyser />}
       {found.available && (
         <>
-          <div className="flex flex-wrap items-center gap-3">
-            <Segmented value={by} options={KINDS} tips={KIND_TIPS} onChange={setBy} label="Compare tracks by" prefix="Compare by" />
-          </div>
-          <Overlap serverId={active.id} by={by} />
-          <Follow key={`follow-${by}`} serverId={active.id} by={by} />
+          {!own && (
+            <>
+              <div className="flex flex-wrap items-center gap-3">
+                <Segmented value={by} options={KINDS} tips={KIND_TIPS} onChange={setBy} label="Compare tracks by" prefix="Compare by" />
+              </div>
+              <Overlap serverId={active.id} by={by} />
+              <Follow key={`follow-${by}`} serverId={active.id} by={by} />
+            </>
+          )}
           {(['heavy', 'energy'] as const).map((d) => (
             <Heavier key={d} serverId={active.id} dial={d} words={DIALS[d]} title={`${DIALS[d].number}. ${DIALS[d].question}`} />
           ))}
