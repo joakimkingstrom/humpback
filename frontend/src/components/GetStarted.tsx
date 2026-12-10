@@ -112,11 +112,11 @@ export function GetStarted() {
   const own = Boolean(servers.data?.some((s) => s.kind === 'own'))
   const [later, setLater] = useState(() => Boolean(sessionStorage.getItem(LATER)))
   // Open by itself once the servers are known and none has a library (unless put off this
-  // visit; not on Settings, where the same choices are), or when asked; then it stays open,
+  // visit; not on Settings → Common → Your music, where the same choices are), or when asked; then it stays open,
   // through its steps, till it's closed.
   const [open, setOpen] = useState(false)
   const [at, setAt] = useState(0)
-  const wanted = asked || (servers.isSuccess && !ready && pathname !== '/settings' && !later)
+  const wanted = asked || (servers.isSuccess && !ready && pathname !== '/settings/common/music' && !later)
   if (wanted && !open) setOpen(true)
   if (!open) return null
   const all = steps(Boolean(me.data?.is_admin), ready, own)

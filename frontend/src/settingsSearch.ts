@@ -189,15 +189,37 @@ export const PLAYER_SEARCH: Section[] = [
   { to: '/settings/player/shortcuts', label: 'Keyboard shortcuts', keywords: 'keyboard keys shortcuts hotkeys space' },
 ]
 
-/** Neither App's nor Player's: Common, About and the profile page. */
-const OTHERS: Section[] = [
+/** Settings → Common's pages (the first is at /settings itself). */
+export const COMMON_PAGES = [
   {
-    to: '/settings',
-    label: 'Common: theme, appearance, your music',
-    end: true,
+    slug: 'look',
+    label: 'Theme and appearance',
     keywords:
-      'theme light dark appearance background album covers blur accent colour music folder read again covers Plex server connect reconnect disconnect bring over import music library',
+      "theme light dark system style soft pop your own colours from what's playing background album covers blur accent colour phone open on rate home screen install",
   },
+  {
+    slug: 'music',
+    label: 'Your music',
+    keywords: 'music folder read again covers kept at Plex server connect reconnect disconnect bring over import music library sync',
+  },
+  { slug: 'news', label: 'Your news feeds', keywords: 'news feeds RSS widgets' },
+] as const
+export type CommonPage = (typeof COMMON_PAGES)[number]['slug']
+export const commonTo = (slug: CommonPage) => (slug === 'look' ? '/settings' : `/settings/common/${slug}`)
+
+/** Common's pages as the sidebar and the search have them. `news`: whether news is on (its
+ * page is only there then). */
+export function commonSections(news: boolean): Section[] {
+  return COMMON_PAGES.filter((p) => p.slug !== 'news' || news).map((p) => ({
+    to: commonTo(p.slug),
+    label: p.label,
+    end: true,
+    keywords: p.keywords,
+  }))
+}
+
+/** Neither Explore's, Player's nor Common's: About and the profile page. */
+const OTHERS: Section[] = [
   { to: '/settings/about', label: 'About', keywords: 'version release notes update check newer' },
   {
     to: '/profile',
@@ -206,19 +228,33 @@ const OTHERS: Section[] = [
   },
 ]
 
-/** Only in App's search results: Player's pages and the rest, so "theme" finds it from there. */
+/** Another tab's pages, named with it ("Player: sound"). */
+const of = (tab: string, sections: Section[]): Section[] =>
+  sections.map((s) => ({ ...s, label: `${tab}: ${s.label[0].toLowerCase()}${s.label.slice(1)}` }))
+
+/** Only in Explore's search results: Common's and Player's pages and the rest, so "theme" finds
+ * it from there. */
 export const ELSEWHERE: Group = {
   name: 'Elsewhere',
-  sections: [
-    OTHERS[0],
-    ...PLAYER_SEARCH.map((s) => ({ ...s, label: `Player: ${s.label[0].toLowerCase()}${s.label.slice(1)}` })),
-    ...OTHERS.slice(1),
-  ],
+  sections: [...of('Common', commonSections(false)), ...of('Player', PLAYER_SEARCH), ...OTHERS],
 }
 
-/** What Player's search looks through: its own pages first, then App's and the rest. */
+/** What Player's search looks through: its own pages first, then Explore's and the rest. */
 export function playerSearchGroups(owner: boolean, admin: boolean): Group[] {
-  return [{ name: 'Player', sections: PLAYER_SEARCH }, ...settingsGroups(owner, admin), { name: 'Elsewhere', sections: OTHERS }]
+  return [
+    { name: 'Player', sections: PLAYER_SEARCH },
+    ...settingsGroups(owner, admin),
+    { name: 'Elsewhere', sections: [...of('Common', commonSections(false)), ...OTHERS] },
+  ]
+}
+
+/** What Common's search looks through: its own pages first, then Explore's and the rest. */
+export function commonSearchGroups(owner: boolean, admin: boolean, news: boolean): Group[] {
+  return [
+    { name: 'Common', sections: commonSections(news) },
+    ...settingsGroups(owner, admin),
+    { name: 'Elsewhere', sections: [...of('Player', PLAYER_SEARCH), ...OTHERS] },
+  ]
 }
 
 /** Lower case, without accents ("Sigur Rós" finds "ros"). */

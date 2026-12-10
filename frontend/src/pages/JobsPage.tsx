@@ -30,7 +30,7 @@ function more(job: Job): { to: string; label: string } | null {
   if (job.kind === 'files' && job.subkind === 'identify') return { to: '/settings/files/unknown', label: 'Unknown files' }
   if (job.kind === 'files' && job.subkind === 'scan') return { to: '/settings/files/scan', label: 'Folder scan' }
   if (job.kind === 'artwork') return { to: '/library/edit/artist-pics', label: 'Artwork' }
-  if (job.kind === 'sync') return { to: '/settings', label: 'Servers' }
+  if (job.kind === 'sync') return { to: '/settings/common/music', label: 'Servers' }
   if (job.kind === 'imports') return { to: '/settings/listening', label: 'Listening history' }
   return null
 }

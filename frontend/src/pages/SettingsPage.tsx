@@ -10,7 +10,7 @@ import { fontPreviewUrl, useEditFonts, useFanartKey, useFontCatalogue, useFonts,
 import { Segmented } from '../components/Segmented'
 import { Select } from '../components/Select'
 import { ELSEWHERE, FILES_PARTS, searchGroups, settingsGroups, type Section } from '../settingsSearch'
-import { SettingsNavGroups, SettingsSearch } from '../components/SettingsNav'
+import { SettingsNavGroups, SettingsSearch, SettingsSide } from '../components/SettingsNav'
 import { FolderSettings } from '../components/FolderSettings'
 import { ScanCard } from '../components/MusicFiles'
 import { ArtworkSummaryCard } from '../components/FileArtwork'
@@ -24,7 +24,8 @@ import { fieldClass } from '../components/looks'
 import { formatCompact } from '../format'
 import { useConfirm } from '../components/Confirm'
 
-/** Settings shell: a grouped sidebar (a section picker on phones) beside the section. */
+/** Settings shell: the tabs, and for Explore's a grouped sidebar (a section picker on phones)
+ * beside the section. (Player and Common have sidebars of their own.) */
 export function SettingsLayout() {
   const { data: me } = useMe()
   const { active } = useActiveServer()
@@ -42,15 +43,15 @@ export function SettingsLayout() {
   const current = sections.filter(matches).sort((a, b) => b.to.length - a.to.length)[0] ?? sections[0]
   const parent = sections.find((s) => s.children?.includes(current))
   const tab =
-    pathname === '/settings' || pathname === '/settings/'
+    pathname === '/settings' || pathname === '/settings/' || pathname.startsWith('/settings/common')
       ? 'common'
       : pathname.startsWith('/settings/player')
         ? 'player'
         : pathname.startsWith('/settings/about')
           ? 'about'
-          : 'app'
+          : 'explore'
   const tabs = <SettingsTabsNav tab={tab} />
-  if (tab !== 'app') {
+  if (tab !== 'explore') {
     return (
       <>
         <PageTitle>Settings</PageTitle>
@@ -63,14 +64,17 @@ export function SettingsLayout() {
     <>
       <PageTitle>Settings</PageTitle>
       {tabs}
-      <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
-        <nav aria-label="Settings" className="hidden lg:block">
-          <SettingsSearch query={query} onChange={setQuery} onOpen={() => foundPages[0] && navigate(foundPages[0].to)} className="mb-4" />
-          {searching && found.length === 0 && <p className="px-3 text-sm text-muted">No settings match.</p>}
-          <SettingsNavGroups groups={found} open={(s) => matches(s) || searching} />
-        </nav>
-        <div className="min-w-0">
-          <div className="mb-4 space-y-2 lg:hidden">
+      <SettingsSide
+        label="Settings"
+        nav={
+          <>
+            <SettingsSearch query={query} onChange={setQuery} onOpen={() => foundPages[0] && navigate(foundPages[0].to)} className="mb-4" />
+            {searching && found.length === 0 && <p className="px-3 text-sm text-muted">No settings match.</p>}
+            <SettingsNavGroups groups={found} open={(s) => matches(s) || searching} />
+          </>
+        }
+        picker={
+          <>
             <SettingsSearch query={query} onChange={setQuery} onOpen={() => foundPages[0] && navigate(foundPages[0].to)} />
             {searching && found.length === 0 && <p className="text-sm text-muted">No settings match.</p>}
             <Select
@@ -85,24 +89,27 @@ export function SettingsLayout() {
               )}
               onChange={(to) => navigate(to)}
             />
-          </div>
-          <h2 className="mb-4 hidden text-lg font-semibold lg:block">
+          </>
+        }
+        heading={
+          <>
             {parent && <span className="font-normal text-muted">{parent.label} · </span>}
             {current.label}
-          </h2>
-          <Outlet />
-        </div>
-      </div>
+          </>
+        }
+      >
+        <Outlet />
+      </SettingsSide>
     </>
   )
 }
 
-type Tab = 'app' | 'player' | 'common' | 'about'
+type Tab = 'explore' | 'player' | 'common' | 'about'
 
-/** App (this app's settings, as they were), Player, Common (what both use), and About. */
+/** Explore (the settings of everything but Play), Player, Common (what both use), and About. */
 function SettingsTabsNav({ tab }: { tab: Tab }) {
   const tabs: [Tab, string, string][] = [
-    ['app', 'App', '/settings/scrobbling'],
+    ['explore', 'App', '/settings/scrobbling'],
     ['player', 'Player', '/settings/player'],
     ['common', 'Common', '/settings'],
     ['about', 'About', '/settings/about'],

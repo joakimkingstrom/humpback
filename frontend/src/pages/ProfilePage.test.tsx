@@ -104,6 +104,39 @@ describe('Profile', () => {
     await vi.waitFor(() => expect(saved).toMatchObject({ theme: 'light', style: 'soft' }))
   })
 
+  it('has Common’s pages in a sidebar: the look, where the music is, and the news feeds while news is on', async () => {
+    const at = (path: string) =>
+      render(
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <MemoryRouter initialEntries={[path]}>
+            <Routes>
+              <Route path="/settings" element={<CommonSettingsPage />} />
+              <Route path="/settings/common/:part" element={<CommonSettingsPage />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      )
+    at('/settings')
+    const nav = screen.getByRole('navigation', { name: 'Common settings' })
+    expect(await screen.findByText('Accent colour')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Theme and appearance' })).toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: 'Theme and appearance' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('link', { name: 'Your music' })).toHaveAttribute('href', '/settings/common/music')
+    // (News is off here: no page for one's feeds.)
+    expect(within(nav).queryByRole('link', { name: 'Your news feeds' })).not.toBeInTheDocument()
+    // The search finds the other tabs' pages too.
+    fireEvent.change(within(nav).getByRole('searchbox', { name: 'Search settings' }), { target: { value: 'equaliser' } })
+    expect(within(nav).getByRole('link', { name: 'Player: sound' })).toHaveAttribute('href', '/settings/player/playing/sound')
+    cleanup()
+    at('/settings/common/music')
+    expect(screen.getByRole('heading', { name: 'Your music' })).toBeInTheDocument()
+    expect(screen.queryByText('Accent colour')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('navigation', { name: 'Common settings' })).getByRole('link', { name: 'Your music' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  })
+
   it('has the player’s settings in Settings → Player, saved to the account', async () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

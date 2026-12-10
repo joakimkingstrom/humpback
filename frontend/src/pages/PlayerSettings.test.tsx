@@ -99,7 +99,7 @@ it('has a search, as App has: Player’s pages first, then the rest of the setti
   fireEvent.change(search, { target: { value: 'equaliser' } })
   expect([...nav.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Sound'])
   expect(within(nav).getByRole('link', { name: 'Sound' })).toHaveAttribute('href', '/settings/player/playing/sound')
-  // App's pages are found from here too, after Player's own.
+  // Explore's pages are found from here too, after Player's own.
   fireEvent.change(search, { target: { value: 'scrobble' } })
   expect([...nav.querySelectorAll('p')].map((p) => p.textContent)).toEqual(['Player', 'You'])
   expect(within(nav).getByRole('link', { name: 'Scrobbling' })).toHaveAttribute('href', '/settings/scrobbling')

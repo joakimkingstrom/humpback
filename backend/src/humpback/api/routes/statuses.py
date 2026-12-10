@@ -230,9 +230,15 @@ async def your_connections(db: DbDep, user_id: int) -> list[ConnectionStatus]:
             .limit(1)
         )
         if last is not None and last.status == "failed":
-            add("Plex", "error", last.error or "The last sync failed", "/settings", us.server.name)
+            add(
+                "Plex",
+                "error",
+                last.error or "The last sync failed",
+                "/settings/common/music",
+                us.server.name,
+            )
         else:
-            add("Plex", "ok", None, "/settings", us.server.name)
+            add("Plex", "ok", None, "/settings/common/music", us.server.name)
     link = await db.get(ListenBrainzLink, user_id)
     if link is not None:
         state: State = "error" if link.paused else "warning" if link.last_error else "ok"

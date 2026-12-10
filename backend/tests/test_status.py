@@ -54,7 +54,7 @@ async def test_connections_status(
         "subtitle": "Home",
         "detail": None,
         "usage": None,
-        "link": "/settings",
+        "link": "/settings/common/music",
     }
     assert (found["Koito"]["state"], found["Koito"]["group"]) == ("error", "yours")
     assert (

@@ -78,7 +78,7 @@ docker compose up -d --build
 
 ### On a phone
 
-Open your Humpback address in Safari and choose **Share → Add to Home Screen** (Chrome: **⋮ → Add to Home screen**). Opened from its icon, it runs full screen like an app and starts on the Rate page (Settings → Appearance changes that).
+Open your Humpback address in Safari and choose **Share → Add to Home Screen** (Chrome: **⋮ → Add to Home screen**). Opened from its icon, it runs full screen like an app and starts on the Rate page (Settings → Common changes that).
 
 ### Optional services
 

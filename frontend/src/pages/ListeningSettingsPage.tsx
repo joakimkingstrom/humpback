@@ -57,7 +57,7 @@ function PlexPlaysCard() {
         <Notice tone="error">{errorMessage(capture.error)}</Notice>
       ) : capture.data.length === 0 ? (
         <p className="text-sm text-muted">
-          <Link to="/settings" className="text-accent underline">
+          <Link to="/settings/common/music" className="text-accent underline">
             Connect a server
           </Link>{' '}
           to start.

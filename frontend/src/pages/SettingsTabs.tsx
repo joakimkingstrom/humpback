@@ -15,8 +15,19 @@ import { Card } from '../components/ui'
 import { Stepper } from '../components/controls'
 import { YourNewsFeedsCard } from '../components/News'
 import { useStyle, useTheme } from '../theme'
-import { SettingsNavGroups, SettingsSearch } from '../components/SettingsNav'
-import { playerSearchGroups, searchGroups, settingsLink, settingsSubLink } from '../settingsSearch'
+import { SettingsNavGroups, SettingsSearch, SettingsSide } from '../components/SettingsNav'
+import {
+  COMMON_PAGES,
+  commonSearchGroups,
+  commonSections,
+  commonTo,
+  playerSearchGroups,
+  searchGroups,
+  settingsLink,
+  settingsSubLink,
+  type CommonPage,
+} from '../settingsSearch'
+import { useMyNews } from '../api/news'
 import { AppearancePage } from './SettingsPage'
 import { ServersPage } from './ServersPage'
 
@@ -28,7 +39,7 @@ const PLAYING_PARTS = [
 ] as const
 type PlayingPart = (typeof PLAYING_PARTS)[number]['slug']
 
-/** Settings → Player's pages (a sidebar, as App's has): what the player does, each its own page. */
+/** Settings → Player's pages (a sidebar, as Explore's has): what the player does, each its own page. */
 const PLAYER_PAGES = [
   { slug: 'playing', label: 'Playing', parts: PLAYING_PARTS },
   { slug: 'fades', label: 'Fades and skipping' },
@@ -51,7 +62,7 @@ export function PlayerSettingsPage() {
   const shown = page === 'playing' ? PLAYING_PARTS.find((p) => p.slug === playing)! : null
   const title = shown?.label ?? PLAYER_PAGES.find((p) => p.slug === page)!.label
   const to = (p: (typeof PLAYER_PAGES)[number]) => `/settings/player/${p.slug}${'parts' in p ? `/${p.parts[0].slug}` : ''}`
-  // The search (as App's): Player's pages first, then the rest of the settings.
+  // The search (as Explore's): Player's pages first, then the rest of the settings.
   const { data: me } = useMe()
   const { active } = useActiveServer()
   const [query, setQuery] = useState('')
@@ -70,35 +81,38 @@ export function PlayerSettingsPage() {
           : [{ value: `/settings/player/${p.slug}`, label: p.label }],
       )
   return (
-    <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
-      <nav aria-label="Player settings" className="hidden lg:block">
-        {search('mb-4')}
-        {searching && found.length === 0 && <p className="px-3 text-sm text-muted">No settings match.</p>}
-        {searching && <SettingsNavGroups groups={found} open={() => true} />}
-        {!searching &&
-          PLAYER_PAGES.map((p) => (
-            <div key={p.slug}>
-              <NavLink to={to(p)} className={() => settingsLink({ isActive: p.slug === page })}>
-                {p.label}
-              </NavLink>
-              {'parts' in p && p.slug === page && (
-                <div className="mb-1 ml-3 mt-0.5 border-l border-border pl-2">
-                  {p.parts.map((c) => (
-                    <NavLink
-                      key={c.slug}
-                      to={`/settings/player/${p.slug}/${c.slug}`}
-                      className={() => settingsSubLink({ isActive: c.slug === playing })}
-                    >
-                      {c.label}
-                    </NavLink>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-      </nav>
-      <div className="min-w-0">
-        <div className="mb-4 space-y-2 lg:hidden">
+    <SettingsSide
+      label="Player settings"
+      nav={
+        <>
+          {search('mb-4')}
+          {searching && found.length === 0 && <p className="px-3 text-sm text-muted">No settings match.</p>}
+          {searching && <SettingsNavGroups groups={found} open={() => true} />}
+          {!searching &&
+            PLAYER_PAGES.map((p) => (
+              <div key={p.slug}>
+                <NavLink to={to(p)} className={() => settingsLink({ isActive: p.slug === page })}>
+                  {p.label}
+                </NavLink>
+                {'parts' in p && p.slug === page && (
+                  <div className="mb-1 ml-3 mt-0.5 border-l border-border pl-2">
+                    {p.parts.map((c) => (
+                      <NavLink
+                        key={c.slug}
+                        to={`/settings/player/${p.slug}/${c.slug}`}
+                        className={() => settingsSubLink({ isActive: c.slug === playing })}
+                      >
+                        {c.label}
+                      </NavLink>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+        </>
+      }
+      picker={
+        <>
           {search()}
           {searching && found.length === 0 && <p className="text-sm text-muted">No settings match.</p>}
           <Select
@@ -107,18 +121,19 @@ export function PlayerSettingsPage() {
             options={choices.length ? choices : [{ value: `/settings/player/${page}`, label: title }]}
             onChange={(to) => navigate(to)}
           />
-        </div>
-        <h2 className="mb-4 hidden text-lg font-semibold lg:block">{title}</h2>
-        {shown && <p className="-mt-2 mb-4 text-sm text-muted">{shown.about}</p>}
-        {page === 'playing' && <Playing part={playing} />}
-        {page === 'fades' && <Fades />}
-        {page === 'radios' && <Radios />}
-        {page === 'layout' && <Layout />}
-        {page === 'casting' && <CastSettings />}
-        {page === 'links' && <SharingSettings />}
-        {page === 'shortcuts' && <ShortcutSettings />}
-      </div>
-    </div>
+        </>
+      }
+      heading={title}
+    >
+      {shown && <p className="-mt-2 mb-4 text-sm text-muted">{shown.about}</p>}
+      {page === 'playing' && <Playing part={playing} />}
+      {page === 'fades' && <Fades />}
+      {page === 'radios' && <Radios />}
+      {page === 'layout' && <Layout />}
+      {page === 'casting' && <CastSettings />}
+      {page === 'links' && <SharingSettings />}
+      {page === 'shortcuts' && <ShortcutSettings />}
+    </SettingsSide>
   )
 }
 
@@ -789,53 +804,93 @@ function FadeLength({
 }
 
 /** Settings → Common: what both Play and Explore use: the theme and the look, and where the
- * music is (the music folder, Plex servers). (Public links and casting are the Player's.) */
+ * music is (the music folder, Plex servers), a page each, chosen in the sidebar (as Explore's
+ * and Player's are). (Public links and casting are the Player's.) */
 export function CommonSettingsPage() {
+  const { part } = useParams()
+  const navigate = useNavigate()
+  const { data: me } = useMe()
+  const { active } = useActiveServer()
+  const news = Boolean(useMyNews().data?.enabled)
+  const pages = commonSections(news)
+  const page: CommonPage = COMMON_PAGES.find((p) => p.slug === part)?.slug ?? 'look'
+  const title = COMMON_PAGES.find((p) => p.slug === page)!.label
+  const [query, setQuery] = useState('')
+  const searching = query.trim() !== ''
+  const found = searching ? searchGroups(commonSearchGroups(Boolean(active?.is_owner), Boolean(me?.is_admin), news), query) : []
+  const foundPages = found.flatMap((g) => g.sections.flatMap((s) => s.children ?? [s]))
+  const search = (className?: string) => (
+    <SettingsSearch query={query} onChange={setQuery} onOpen={() => foundPages[0] && navigate(foundPages[0].to)} className={className} />
+  )
+  const choices = (searching ? foundPages : pages).map((s) => ({ value: s.to, label: s.label }))
+  return (
+    <SettingsSide
+      label="Common settings"
+      nav={
+        <>
+          {search('mb-4')}
+          {searching && found.length === 0 && <p className="px-3 text-sm text-muted">No settings match.</p>}
+          <SettingsNavGroups groups={searching ? found : [{ name: '', sections: pages }]} open={() => true} />
+        </>
+      }
+      picker={
+        <>
+          {search()}
+          {searching && found.length === 0 && <p className="text-sm text-muted">No settings match.</p>}
+          <Select
+            label="Common settings"
+            value={commonTo(page)}
+            options={choices.length ? choices : [{ value: commonTo(page), label: title }]}
+            onChange={(to) => navigate(to)}
+          />
+        </>
+      }
+      heading={title}
+    >
+      {page === 'look' && <Look />}
+      {page === 'music' && <ServersPage />}
+      {/* (Only while news is on.) */}
+      {page === 'news' && <YourNewsFeedsCard />}
+    </SettingsSide>
+  )
+}
+
+/** Common → Theme and appearance: the theme and the style (this browser's, or the account's),
+ * then the accent colour and how it opens on a phone. */
+function Look() {
   const me = useMe()
   const save = useSetPreferences()
   const [theme, setChoice, choice] = useTheme()
   const [style] = useStyle()
   const prefs = me.data?.preferences
   return (
-    <div className="space-y-8">
-      <section>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Theme</h2>
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card>
-            <ThemeOptions about />
-            <label className="mt-4 flex items-start gap-2 border-t border-border pt-3 text-sm">
-              <input
-                type="checkbox"
-                className="mt-0.5"
-                checked={Boolean(prefs?.theme)}
-                onChange={(e) => {
-                  // The account keeps light or dark: the system's is each device's own.
-                  if (e.target.checked && choice === 'system') setChoice(theme)
-                  // (And the style with it: Soft or Pop.)
-                  save.mutate(e.target.checked ? { theme, style } : { theme: null, style: null })
-                }}
-              />
-              <span>
-                <span className="font-medium">Use this theme and style on all your devices</span>
-                <span className="block text-xs text-muted">
-                  Saved to your account, so every device you sign in on follows it (System becomes the theme it shows now). Off: each
-                  browser keeps its own.
-                </span>
+    <div className="space-y-4">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title="Theme">
+          <ThemeOptions about />
+          <label className="mt-4 flex items-start gap-2 border-t border-border pt-3 text-sm">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={Boolean(prefs?.theme)}
+              onChange={(e) => {
+                // The account keeps light or dark: the system's is each device's own.
+                if (e.target.checked && choice === 'system') setChoice(theme)
+                // (And the style with it: Soft or Pop.)
+                save.mutate(e.target.checked ? { theme, style } : { theme: null, style: null })
+              }}
+            />
+            <span>
+              <span className="font-medium">Use this theme and style on all your devices</span>
+              <span className="block text-xs text-muted">
+                Saved to your account, so every device you sign in on follows it (System becomes the theme it shows now). Off: each browser
+                keeps its own.
               </span>
-            </label>
-          </Card>
-        </div>
-      </section>
-      <section>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Appearance</h2>
-        <AppearancePage />
-      </section>
-      {/* (Only while news is on.) */}
-      <YourNewsFeedsCard />
-      <section>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Your music</h2>
-        <ServersPage />
-      </section>
+            </span>
+          </label>
+        </Card>
+      </div>
+      <AppearancePage />
     </div>
   )
 }

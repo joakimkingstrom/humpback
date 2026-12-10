@@ -197,6 +197,8 @@ const router = createBrowserRouter([
         element: <SettingsLayout />,
         children: [
           { index: true, element: <CommonSettingsPage /> },
+          { path: 'common', element: <Navigate to="/settings" replace /> },
+          { path: 'common/:part', element: <CommonSettingsPage /> },
           { path: 'player', element: <PlayerSettingsPage /> },
           { path: 'player/:part', element: <PlayerSettingsPage /> },
           { path: 'player/:part/:sub', element: <PlayerSettingsPage /> },

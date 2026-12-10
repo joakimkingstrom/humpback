@@ -128,7 +128,7 @@ export function NewsSources() {
       )}
       <p className="mt-3 text-xs text-muted">
         For both news widgets. Feeds of your own:{' '}
-        <Link to="/settings" className="underline">
+        <Link to="/settings/common/news" className="underline">
           Settings
         </Link>
         .

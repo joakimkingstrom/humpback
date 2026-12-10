@@ -149,7 +149,7 @@ describe('Settings', () => {
     expect(within(tabs).getByRole('link', { name: 'Player' })).toHaveAttribute('aria-current', 'page')
     expect(within(tabs).getByRole('link', { name: 'App' })).toHaveAttribute('href', '/settings/scrobbling')
     expect(within(tabs).getByRole('link', { name: 'Common' })).toHaveAttribute('href', '/settings')
-    expect(screen.queryByRole('navigation', { name: 'Settings' })).not.toBeInTheDocument() // (App's list)
+    expect(screen.queryByRole('navigation', { name: 'Settings' })).not.toBeInTheDocument() // (Explore's list)
     cleanup()
     renderAt('/settings/scrobbling')
     expect(within(screen.getByRole('navigation', { name: 'Settings tabs' })).getByRole('link', { name: 'App' })).toHaveAttribute(

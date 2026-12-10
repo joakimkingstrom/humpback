@@ -81,7 +81,7 @@ export function ProfilePage() {
         <Card
           title="Servers"
           action={
-            <Link to="/settings" className="text-sm text-accent hover:underline">
+            <Link to="/settings/common/music" className="text-sm text-accent hover:underline">
               Manage
             </Link>
           }

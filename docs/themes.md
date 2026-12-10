@@ -3,7 +3,7 @@
 A theme changes how Humpback looks: its corners, lines, shadows, outlines and colours. It sits
 beside light and dark, so a theme can look right in both. The app comes with two: **Soft** (its
 own look) and **Pop** (bold borders and solid shadows, like plekstender.com). Anyone can make
-another one, and upload it in **Settings → Common → Theme**.
+another one, and upload it in **Settings → Common → Theme and appearance**.
 
 A theme is a small JSON file of settings. It holds no CSS, HTML or script: the app writes the
 CSS itself from the settings, so a theme can only choose from what's described here. The app
