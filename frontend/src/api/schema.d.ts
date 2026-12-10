@@ -8109,7 +8109,8 @@ export interface paths {
         head?: never;
         /**
          * Change Pairing
-         * @description How many requests an hour the paired server is answered.
+         * @description How many requests an hour the paired server is answered, and how much music each of
+         *     its people may be sent in a day.
          */
         patch: operations["change_pairing_api_federation_pairings__peer_id__patch"];
         trace?: never;
@@ -8167,14 +8168,15 @@ export interface paths {
         };
         /**
          * List Grants
-         * @description What that server's people may do here.
+         * @description Which of that server's people this server's library is shared with, and what each
+         *     has been sent.
          */
         get: operations["list_grants_api_federation_pairings__peer_id__grants_get"];
         put?: never;
         /**
          * Grant
-         * @description Let one of that server's people do something here (nothing uses these yet but the
-         *     hello: sharing a library will).
+         * @description Share this server's library with one of that server's people, by their name there.
+         *     With at most ten people in all.
          */
         post: operations["grant_api_federation_pairings__peer_id__grants_post"];
         delete?: never;
@@ -8193,7 +8195,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Take Back */
+        /**
+         * Take Back
+         * @description Stop sharing with that person: at once, links they already have included.
+         */
         delete: operations["take_back_api_federation_pairings__peer_id__grants__grant_id__delete"];
         options?: never;
         head?: never;
@@ -8215,6 +8220,89 @@ export interface paths {
         get: operations["describe__well_known_humpback_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shared-libraries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shared With Me
+         * @description The libraries paired servers share with the person: those offered and those taken.
+         */
+        get: operations["shared_with_me_api_shared_libraries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shared-libraries/{share_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept
+         * @description Take a library that's been offered: its music joins the person's own once its
+         *     catalogue has been fetched (a job in the background; at once if it's here already).
+         */
+        post: operations["accept_api_shared_libraries__share_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shared-libraries/{share_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Leave
+         * @description Stop having a shared library: its music leaves the person's library. It stays
+         *     offered, to take again.
+         */
+        delete: operations["leave_api_shared_libraries__share_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shared-libraries/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh
+         * @description Ask every paired server again what it shares with people here (it's asked every
+         *     hour anyway), and fetch what has changed in the libraries this person has.
+         */
+        post: operations["refresh_api_shared_libraries_refresh_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10695,6 +10783,21 @@ export interface components {
             peers: components["schemas"]["PeerOut"][];
             /** Invites */
             invites: components["schemas"]["PeerInviteOut"][];
+            /**
+             * Shared With
+             * @description People, at all paired servers, the library is shared with.
+             */
+            shared_with: number;
+            /**
+             * Most People
+             * @description The most it can be shared with.
+             */
+            most_people: number;
+            /**
+             * Has Library
+             * @description There's a library of this server's own to share.
+             */
+            has_library: boolean;
         };
         /** FileScanOut */
         FileScanOut: {
@@ -14097,28 +14200,48 @@ export interface components {
              * Requests Per Hour
              * @description 0: nothing is answered.
              */
-            requests_per_hour: number;
+            requests_per_hour?: number | null;
+            /**
+             * Stream Mb Per Day
+             * @description 0: no music is sent.
+             */
+            stream_mb_per_day?: number | null;
         };
         /** PeerGrantIn */
         PeerGrantIn: {
-            /** Person */
+            /**
+             * Person
+             * @description Their name at their own server (what they sign in with there).
+             */
             person: string;
-            /** What */
-            what: string;
         };
-        /** PeerGrantOut */
+        /**
+         * PeerGrantOut
+         * @description One person at a paired server the library is shared with, and what they've used.
+         */
         PeerGrantOut: {
-            /** Person */
+            /**
+             * Person
+             * @description Their name at their own server (what they sign in with there).
+             */
             person: string;
-            /** What */
-            what: string;
             /** Id */
             id: number;
+            /** What */
+            what: string;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+            /** Bytes Today */
+            bytes_today: number;
+            /** Bytes Sent */
+            bytes_sent: number;
+            /** Tracks Sent */
+            tracks_sent: number;
+            /** Last Used At */
+            last_used_at: string | null;
         };
         /** PeerInviteIn */
         PeerInviteIn: {
@@ -14167,6 +14290,11 @@ export interface components {
             invited: boolean;
             /** Requests Per Hour */
             requests_per_hour: number;
+            /**
+             * Stream Mb Per Day
+             * @description What each of its people may be sent of this server's music in a day, in MB.
+             */
+            stream_mb_per_day: number;
             /**
              * Created At
              * Format: date-time
@@ -16902,6 +17030,62 @@ export interface components {
              * @description Per year in `years`: the share of matched listens.
              */
             shares: number[];
+        };
+        /** SharedLibrariesOut */
+        SharedLibrariesOut: {
+            /** Libraries */
+            libraries: components["schemas"]["SharedLibraryOut"][];
+            /**
+             * Most
+             * @description The most libraries a person can accept.
+             */
+            most: number;
+        };
+        /**
+         * SharedLibraryOut
+         * @description A paired server's library, shared with the person asking.
+         */
+        SharedLibraryOut: {
+            /** Id */
+            id: number;
+            /**
+             * Server
+             * @description What the paired server is called.
+             */
+            server: string;
+            /**
+             * Name
+             * @description What it calls its library.
+             */
+            name: string;
+            /** Accepted */
+            accepted: boolean;
+            /**
+             * Offered At
+             * Format: date-time
+             */
+            offered_at: string;
+            /** Artists */
+            artists: number;
+            /** Albums */
+            albums: number;
+            /**
+             * Tracks
+             * @description As the other server counts them (0: not fetched yet).
+             */
+            tracks: number;
+            /**
+             * Doubles
+             * @description Tracks of theirs this server has itself (ours are played).
+             */
+            doubles: number;
+            /** Synced At */
+            synced_at: string | null;
+            /**
+             * Problem
+             * @description Why the last look at it failed, if it did.
+             */
+            problem: string | null;
         };
         /** SharingAddress */
         SharingAddress: {
@@ -33997,6 +34181,108 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    shared_with_me_api_shared_libraries_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedLibrariesOut"];
+                };
+            };
+        };
+    };
+    accept_api_shared_libraries__share_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                share_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedLibrariesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leave_api_shared_libraries__share_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                share_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedLibrariesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refresh_api_shared_libraries_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedLibrariesOut"];
                 };
             };
         };

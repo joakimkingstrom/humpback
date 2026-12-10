@@ -19,8 +19,8 @@ paired them, and everything one asks of the other is signed.
 - **A key can be changed**: the new one is announced signed with the old, and published
   with that proof for a server that missed the announcement.
 - **A limit per pairing**: requests an hour.
-- **Grants**: "`name` at that server may do this here", kept per pairing. Nothing reads them
-  yet but the hello: sharing a library (phase 5) is what they're for.
+- **Grants**: "`name` at that server may do this here", kept per pairing: what sharing a
+  library goes by (`serving`, the giving side; `shared`, the receiving side).
 
 Another server never gets an account here. A person is `name@their.server`, and is believed
 because their server signed for them.

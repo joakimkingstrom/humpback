@@ -1,0 +1,689 @@
+"""A paired server's library, shared with people here: the receiving side.
+
+The other server's admin names a person here (humpback.federation.serving, there). That
+person sees the offer and accepts it; from then on the friend's music is part of the library
+they see, in search, browsing, playlists and queues, and for any Subsonic app.
+
+- **A copy of the catalogue** is kept here (`sync`): the friend's artists, albums and tracks
+  as rows of our own library, in a section of their own (SECTION), each under the key its
+  identity has here (humpback.own_library). So an artist both servers have is one artist,
+  and the friend's albums by them sit beside ours. It's fetched again only when the friend's
+  library says it has changed.
+- **When both have a track, ours is played**: a track the music folder has is left as it
+  is, and counted as a double.
+- **Only those it's shared with see it**: each has their own rows for the friend's items
+  (as for everything else they can see), and the section among theirs.
+- **Playing** (`link`): a track with no file here is played straight from the friend's
+  server, with a link this server asked it for on the listener's behalf. No music passes
+  through this server, and none is kept.
+- **Plays and ratings stay here**: they're on the listener's rows, as for our own music.
+
+A person accepts at most MOST_LIBRARIES libraries: fixed here, not a setting.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import logging
+import re
+import time
+from typing import Any
+
+import httpx
+from pydantic import BaseModel, Field, ValidationError
+from sqlalchemy import delete, func, select, text
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from humpback import own_library
+from humpback.db.models import (
+    Album,
+    Artist,
+    ItemTag,
+    LibrarySection,
+    Peer,
+    PeerLibrary,
+    PeerShare,
+    PlexServer,
+    SharedItem,
+    Track,
+    User,
+    UserItemState,
+    UserServer,
+)
+from humpback.db.models.base import utcnow
+from humpback.federation import pairing, signing
+from humpback.federation.keys import OurKey
+from humpback.federation.pairing import PairingError
+from humpback.sync.parse import core_title, normalise_artist, normalise_title
+from humpback.sync.runner import upsert_items
+
+log = logging.getLogger(__name__)
+
+SECTION = "shared"
+TITLE = "Shared with you"
+MOST_LIBRARIES = 10
+CHUNK = 1000
+MOST_ITEMS = 2_000_000  # (a catalogue past this isn't a friend's library)
+_SHA1 = r"^[0-9a-f]{40}$"
+_TOKEN = re.compile(r"^[A-Za-z0-9_-]{1,400}\.[0-9a-f]{64}$")
+
+
+class TooMany(Exception):
+    """The person has accepted as many libraries as they can."""
+
+
+def picture(peer_id: int, sha1: str) -> str:
+    """A shared item's picture, as its `thumb`: which server has it, and its SHA-1 there."""
+    return f"/own/p{peer_id}/{sha1}"
+
+
+# --- what the other server says (taken strictly: it's someone else's data) ----------------
+
+
+class _Item(BaseModel):
+    key: int = Field(gt=0)
+    identity: str = Field(min_length=1, max_length=600)
+    title: str = Field(min_length=1, max_length=1000)
+    mbid: str | None = Field(default=None, max_length=64)
+    picture: str | None = Field(default=None, pattern=_SHA1)
+    added_at: dt.datetime | None = None
+
+
+class _ArtistIn(_Item):
+    genres: list[str] = Field(default_factory=list, max_length=50)
+
+
+class _AlbumIn(_ArtistIn):
+    artist: int
+    year: int | None = Field(default=None, ge=1000, le=2999)
+    released: dt.date | None = None
+    label: str | None = Field(default=None, max_length=500)
+    tracks: int | None = Field(default=None, ge=0, le=100_000)
+
+
+class _TrackIn(_Item):
+    album: int
+    artist: int
+    disc: int | None = Field(default=None, ge=0, le=10_000)
+    number: int | None = Field(default=None, ge=0, le=100_000)
+    duration_ms: int | None = Field(default=None, ge=0, le=7 * 24 * 3600 * 1000)
+    track_artist: str | None = Field(default=None, max_length=1000)
+    suffix: str | None = Field(default=None, pattern=r"^[a-z0-9]{1,8}$")
+
+
+class _LibraryIn(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    version: str = Field(min_length=1, max_length=64)
+    artists: int = Field(ge=0)
+    albums: int = Field(ge=0)
+    tracks: int = Field(ge=0)
+
+
+class _SharesIn(BaseModel):
+    library: _LibraryIn | None = None
+    people: list[str] = Field(default_factory=list, max_length=1000)
+
+
+async def _get(
+    http: httpx.AsyncClient, me: OurKey, peer: Peer, path: str, query: str = "", person: str = ""
+) -> Any:
+    """A signed GET's JSON answer, or PairingError saying why there's none."""
+    headers = signing.sign(
+        me.private,
+        me.id,
+        method="GET",
+        path=path,
+        query=query,
+        to=peer.key_id,
+        person=person or None,
+    )
+    try:
+        got = await http.get(
+            f"{peer.address}{path}{'?' + query if query else ''}",
+            headers=headers,
+            timeout=pairing.TIMEOUT * 2,
+            follow_redirects=False,
+        )
+    except httpx.HTTPError as exc:
+        raise PairingError(f"{peer.name} couldn't be reached.") from exc
+    if got.status_code != 200:
+        raise PairingError(_said(got) or f"{peer.name} answered {got.status_code}.")
+    peer.last_reached_at = utcnow()
+    try:
+        return got.json()
+    except ValueError as exc:
+        raise PairingError(f"{peer.name} gave an answer that can't be read.") from exc
+
+
+def _said(answer: httpx.Response) -> str | None:
+    try:
+        detail = answer.json().get("detail")
+    except ValueError, AttributeError:
+        return None
+    return str(detail)[:300] if isinstance(detail, str) else None
+
+
+# --- offers, accepting and leaving ----------------------------------------------------------
+
+
+async def offers(db: AsyncSession, http: httpx.AsyncClient, me: OurKey, peer: Peer) -> int:
+    """Ask a paired server which of our people its library is shared with, and keep that:
+    new offers made, and those it has taken back ended (with what they showed). How many of
+    our people it's shared with. The caller commits."""
+    try:
+        said = _SharesIn.model_validate(await _get(http, me, peer, "/federation/shares"))
+    except ValidationError as exc:
+        raise PairingError(f"{peer.name} gave an answer that can't be read.") from exc
+    names = {name.lower() for name in said.people}
+    users = (
+        list(
+            await db.scalars(
+                select(User).where(func.lower(User.username).in_(names)).order_by(User.id)
+            )
+        )
+        if names and said.library
+        else []
+    )
+    library = await db.get(PeerLibrary, peer.id)
+    if said.library is not None:
+        if library is None:
+            library = PeerLibrary(peer_id=peer.id, name=said.library.name)
+            db.add(library)
+        library.name, library.version = said.library.name, said.library.version
+        library.checked_at = utcnow()
+    have = {
+        share.user_id: share
+        for share in await db.scalars(select(PeerShare).where(PeerShare.peer_id == peer.id))
+    }
+    for user in users:
+        if user.id not in have:
+            db.add(PeerShare(peer_id=peer.id, user_id=user.id))
+    ended = [share for user_id, share in have.items() if user_id not in {u.id for u in users}]
+    for share in ended:
+        await db.delete(share)
+    await db.flush()
+    if ended:
+        await settle(db)
+    return len(users)
+
+
+async def accepted(db: AsyncSession, user_id: int) -> int:
+    return (
+        await db.scalar(
+            select(func.count())
+            .select_from(PeerShare)
+            .where(PeerShare.user_id == user_id, PeerShare.accepted_at.is_not(None))
+        )
+    ) or 0
+
+
+async def accept(db: AsyncSession, share: PeerShare) -> None:
+    """Take the library that was offered. It shows once its catalogue has been fetched
+    (`sync`), or at once if someone else here already has it."""
+    if share.accepted_at is not None:
+        return
+    if await accepted(db, share.user_id) >= MOST_LIBRARIES:
+        raise TooMany(f"You have {MOST_LIBRARIES} shared libraries, the most. Leave one first.")
+    share.accepted_at = utcnow()
+    await db.flush()
+    await settle(db)
+
+
+async def leave(db: AsyncSession, share: PeerShare) -> None:
+    """Stop having the library (it stays offered, to take again)."""
+    share.accepted_at = None
+    await db.flush()
+    await settle(db)
+
+
+async def settle(db: AsyncSession) -> None:
+    """Make what people see match what's shared with them: the friend's items shown to
+    those who've accepted them, taken from those who no longer have them, the section in
+    each person's libraries or out of them, and items no paired server has any more removed.
+    The caller commits."""
+    own = await own_library.find(db)
+    if own is None:
+        return
+    sid = own.id
+    # Sources that nobody here uses any more: a pairing's copy goes with its last share.
+    used = select(PeerShare.peer_id).where(PeerShare.accepted_at.is_not(None))
+    await db.execute(delete(SharedItem).where(SharedItem.peer_id.not_in(used)))
+    # Shown to those it's shared with...
+    for table, kind in (("artists", "artist"), ("albums", "album"), ("tracks", "track")):
+        await db.execute(
+            text(
+                f"""
+                INSERT INTO user_item_state
+                    (user_id, server_id, rating_key, item_type, section_key, view_count,
+                     skip_count, seen_at)
+                SELECT DISTINCT ps.user_id, i.server_id, i.rating_key, :kind, i.section_key,
+                       0, 0, now()
+                FROM {table} i
+                JOIN shared_items si
+                  ON si.server_id = i.server_id AND si.rating_key = i.rating_key
+                JOIN peer_shares ps ON ps.peer_id = si.peer_id AND ps.accepted_at IS NOT NULL
+                WHERE i.server_id = :sid AND i.section_key = :section
+                ON CONFLICT (user_id, server_id, rating_key) DO UPDATE
+                    SET section_key = EXCLUDED.section_key
+                    WHERE user_item_state.section_key <> EXCLUDED.section_key
+                """  # noqa: S608 - (the table is one of the three named here)
+            ),
+            {"sid": sid, "kind": kind, "section": SECTION},
+        )
+    # ...and to nobody else: someone who left, or whose share was taken back. (What they had
+    # on those items goes with them.)
+    await db.execute(
+        text(
+            """
+            DELETE FROM user_item_state s
+            WHERE s.server_id = :sid AND s.section_key = :section
+              AND EXISTS (
+                SELECT 1 FROM shared_items si
+                WHERE si.server_id = s.server_id AND si.rating_key = s.rating_key)
+              AND NOT EXISTS (
+                SELECT 1 FROM shared_items si
+                JOIN peer_shares ps ON ps.peer_id = si.peer_id AND ps.accepted_at IS NOT NULL
+                WHERE si.server_id = s.server_id AND si.rating_key = s.rating_key
+                  AND ps.user_id = s.user_id)
+            """
+        ),
+        {"sid": sid, "section": SECTION},
+    )
+    # Items no paired server has any more. (A rating or plays someone has on one stay, as
+    # for our own music: it's the same item if it comes back.)
+    for model in (Track, Album, Artist):
+        sourced = select(SharedItem.rating_key).where(SharedItem.server_id == sid)
+        gone = (
+            model.server_id == sid,
+            model.section_key == SECTION,
+            model.rating_key.not_in(sourced),
+        )
+        stale = select(model.rating_key).where(*gone)
+        await db.execute(
+            delete(ItemTag).where(ItemTag.server_id == sid, ItemTag.rating_key.in_(stale))
+        )
+        await db.execute(
+            delete(UserItemState).where(
+                UserItemState.server_id == sid,
+                UserItemState.rating_key.in_(stale),
+                UserItemState.user_rating.is_(None),
+                UserItemState.view_count == 0,
+                UserItemState.skip_count == 0,
+            )
+        )
+        await db.execute(delete(model).where(*gone))
+    # The section, for those with something in it.
+    section = insert(LibrarySection).values(server_id=sid, section_key=SECTION, title=TITLE)
+    await db.execute(section.on_conflict_do_nothing())
+    having = set(
+        await db.scalars(select(PeerShare.user_id).where(PeerShare.accepted_at.is_not(None)))
+    )
+    for us in await db.scalars(select(UserServer).where(UserServer.server_id == sid)):
+        keys = [key for key in us.music_section_keys if key != SECTION]
+        if us.user_id in having:
+            keys.append(SECTION)
+        if keys != list(us.music_section_keys):
+            us.music_section_keys = keys
+    # Catalogues nobody here has any more.
+    await db.execute(
+        delete(PeerLibrary).where(PeerLibrary.peer_id.not_in(select(PeerShare.peer_id)))
+    )
+    await db.flush()
+
+
+# --- the catalogue --------------------------------------------------------------------------
+
+
+async def _all(
+    http: httpx.AsyncClient, me: OurKey, peer: Peer, person: str, kind: str, shape: Any
+) -> list[Any]:
+    out: list[Any] = []
+    after = 0
+    while True:
+        said = await _get(
+            http, me, peer, "/federation/catalogue", f"kind={kind}&after={after}", person
+        )
+        try:
+            items = [shape.model_validate(item) for item in said["items"]]
+        except (ValidationError, KeyError, TypeError) as exc:
+            raise PairingError(f"{peer.name} gave a catalogue that can't be read.") from exc
+        if not items:
+            return out
+        if items[0].key <= after or len(out) + len(items) > MOST_ITEMS:
+            raise PairingError(f"{peer.name} gave a catalogue that can't be read.")
+        out.extend(items)
+        after = max(item.key for item in items)
+
+
+async def _sections(db: AsyncSession, model: Any, sid: int, keys: list[int]) -> dict[int, str]:
+    out: dict[int, str] = {}
+    for start in range(0, len(keys), CHUNK * 5):
+        out.update(
+            dict(
+                (
+                    await db.execute(
+                        select(model.rating_key, model.section_key).where(
+                            model.server_id == sid,
+                            model.rating_key.in_(keys[start : start + CHUNK * 5]),
+                        )
+                    )
+                ).all()
+            )
+        )
+    return out
+
+
+async def sync(
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    me: OurKey,
+    peer: Peer,
+    own: PlexServer,
+    person: str,
+) -> dict[str, int]:
+    """Fetch a paired server's catalogue (on `person`'s behalf: one of ours it's shared
+    with) and make our copy match it. Commits. Returns the counts."""
+    started = utcnow()
+    took = time.monotonic()
+    artists: list[_ArtistIn] = await _all(http, me, peer, person, "artist", _ArtistIn)
+    albums: list[_AlbumIn] = await _all(http, me, peer, person, "album", _AlbumIn)
+    tracks: list[_TrackIn] = await _all(http, me, peer, person, "track", _TrackIn)
+    sid, pid = own.id, peer.id
+
+    # Our keys for their items, by identity: the item we have, or a new one.
+    artist_keys = await own_library._keys(
+        db, sid, "artist", list(dict.fromkeys(a.identity for a in artists))
+    )
+    album_keys = await own_library._keys(
+        db, sid, "album", list(dict.fromkeys(a.identity for a in albums))
+    )
+    track_keys = await own_library._keys(
+        db, sid, "track", list(dict.fromkeys(t.identity for t in tracks))
+    )
+    artist_of = {a.key: a for a in artists}
+    album_of = {a.key: a for a in albums}
+    # (An album or a track whose artist or album wasn't listed is left out.)
+    albums = [a for a in albums if a.artist in artist_of]
+    tracks = [t for t in tracks if t.album in album_of and t.artist in artist_of]
+
+    ours_artists = await _sections(db, Artist, sid, list(artist_keys.values()))
+    ours_albums = await _sections(db, Album, sid, list(album_keys.values()))
+    ours_tracks = await _sections(db, Track, sid, list(track_keys.values()))
+
+    def theirs(have: dict[int, str], key: int) -> bool:
+        """Whether the row is ours to write: new, or one a paired server gave."""
+        return have.get(key, SECTION) == SECTION
+
+    def common(key: int, item: _Item) -> dict[str, Any]:
+        return {
+            "server_id": sid,
+            "rating_key": key,
+            "section_key": SECTION,
+            "mbid": item.mbid,
+            "title": item.title,
+            "added_at": item.added_at or started,
+            "last_seen_at": started,
+            "thumb": picture(pid, item.picture) if item.picture else None,
+        }
+
+    artist_rows = {
+        artist_keys[a.identity]: common(artist_keys[a.identity], a)
+        | {"name_key": normalise_artist(a.title)}
+        for a in artists
+        if theirs(ours_artists, artist_keys[a.identity])
+    }
+    album_rows = {
+        album_keys[a.identity]: common(album_keys[a.identity], a)
+        | {
+            "artist_rating_key": artist_keys[artist_of[a.artist].identity],
+            "year": a.year,
+            "released": a.released,
+            "studio": a.label,
+            "track_count": a.tracks,
+            "title_norm": normalise_title(a.title),
+        }
+        for a in albums
+        if theirs(ours_albums, album_keys[a.identity])
+    }
+    track_rows: dict[int, dict[str, Any]] = {}
+    doubles = 0
+    for t in tracks:
+        key = track_keys[t.identity]
+        if not theirs(ours_tracks, key):
+            doubles += 1
+            continue
+        album_artist = artist_of[t.artist].title
+        track_rows[key] = common(key, t) | {
+            "album_rating_key": album_keys[album_of[t.album].identity],
+            "artist_rating_key": artist_keys[artist_of[t.artist].identity],
+            "disc": t.disc,
+            "number": t.number,
+            "duration_ms": t.duration_ms,
+            "original_title": t.track_artist,
+            "title_norm": normalise_title(t.title),
+            "title_core": core_title(t.title),
+            "artist_key": normalise_artist(t.track_artist or album_artist),
+            "file_path": None,
+            "part_key": None,
+            "file_size": None,
+        }
+        if track_rows[key]["thumb"] is None:
+            cover = album_of[t.album].picture
+            track_rows[key]["thumb"] = picture(pid, cover) if cover else None
+    for model, rows in (
+        (Artist, list(artist_rows.values())),
+        (Album, list(album_rows.values())),
+        (Track, list(track_rows.values())),
+    ):
+        for start in range(0, len(rows), CHUNK):
+            await upsert_items(db, model, rows[start : start + CHUNK])
+    await own_library._genres(
+        db,
+        sid,
+        {
+            artist_keys[a.identity]: set(a.genres)
+            for a in artists
+            if artist_keys[a.identity] in artist_rows
+        }
+        | {
+            album_keys[a.identity]: set(a.genres)
+            for a in albums
+            if album_keys[a.identity] in album_rows
+        },
+    )
+
+    # Which of our items this server has (all it listed: a track we have ourselves too, so
+    # that it's known as a double), and those it no longer has.
+    sources = (
+        [(artist_keys[a.identity], "artist", a.key, None) for a in artists]
+        + [(album_keys[a.identity], "album", a.key, None) for a in albums]
+        + [(track_keys[t.identity], "track", t.key, t.suffix) for t in tracks]
+    )
+    seen: set[int] = set()
+    values = []
+    for key, kind, remote, suffix in sources:
+        if key in seen:  # (two of theirs with one identity: the first stands for it)
+            continue
+        seen.add(key)
+        values.append(
+            {
+                "server_id": sid,
+                "rating_key": key,
+                "peer_id": pid,
+                "kind": kind,
+                "remote_key": remote,
+                "suffix": suffix,
+                "seen_at": started,
+            }
+        )
+    for start in range(0, len(values), CHUNK * 2):
+        stmt = insert(SharedItem).values(values[start : start + CHUNK * 2])
+        await db.execute(
+            stmt.on_conflict_do_update(
+                index_elements=["server_id", "rating_key", "peer_id"],
+                set_={
+                    "kind": stmt.excluded.kind,
+                    "remote_key": stmt.excluded.remote_key,
+                    "suffix": stmt.excluded.suffix,
+                    "seen_at": stmt.excluded.seen_at,
+                },
+            )
+        )
+    await db.execute(
+        delete(SharedItem).where(SharedItem.peer_id == pid, SharedItem.seen_at < started)
+    )
+    library = await db.get(PeerLibrary, pid)
+    if library is not None:
+        library.artists, library.albums = len(artists), len(albums)
+        library.tracks, library.doubles = len(tracks), doubles
+        library.synced_version, library.synced_at = library.version, started
+        library.problem = None
+    await settle(db)
+    await db.commit()
+    log.info(
+        "%s's library: %s artists, %s albums, %s tracks (%s we have ourselves), in %.1f s",
+        peer.name, len(artists), len(albums), len(tracks), doubles, time.monotonic() - took,
+    )  # fmt: skip
+    return {
+        "artists": len(artists),
+        "albums": len(albums),
+        "tracks": len(tracks),
+        "doubles": doubles,
+    }
+
+
+async def refresh(
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    me: OurKey,
+    peer: Peer,
+    *,
+    always: bool = False,
+) -> dict[str, int] | None:
+    """One paired server, brought up to date: who it's shared with, then its catalogue if
+    someone here has accepted it and it has changed (or `always`). Commits. None: nothing
+    was fetched."""
+    peer_id, name = peer.id, peer.name
+    try:
+        await offers(db, http, me, peer)
+        await db.commit()
+        person = await db.scalar(
+            select(User.username)
+            .join(PeerShare, PeerShare.user_id == User.id)
+            .where(PeerShare.peer_id == peer.id, PeerShare.accepted_at.is_not(None))
+            .order_by(PeerShare.accepted_at)
+        )
+        library = await db.get(PeerLibrary, peer.id)
+        own = await own_library.find(db)
+        if person is None or library is None or own is None:
+            return None
+        if not always and library.version == library.synced_version:
+            return None
+        return await sync(db, http, me, peer, own, person)
+    except PairingError as exc:
+        await db.rollback()
+        library = await db.get(PeerLibrary, peer_id)
+        if library is not None:
+            library.problem = str(exc)
+            library.checked_at = utcnow()
+            await db.commit()
+        log.info("%s's shared library: %s", name, exc)
+        return None
+
+
+# --- playing --------------------------------------------------------------------------------
+
+
+async def source(
+    db: AsyncSession, user_id: int, server_id: int, rating_key: int
+) -> tuple[Peer, SharedItem] | None:
+    """Where a track with no file here is played from, for this person: a paired server
+    that has it and shares its library with them."""
+    found = (
+        await db.execute(
+            select(Peer, SharedItem)
+            .join(SharedItem, SharedItem.peer_id == Peer.id)
+            .join(PeerShare, PeerShare.peer_id == Peer.id)
+            .where(
+                SharedItem.server_id == server_id,
+                SharedItem.rating_key == rating_key,
+                SharedItem.kind == "track",
+                PeerShare.user_id == user_id,
+                PeerShare.accepted_at.is_not(None),
+            )
+            .order_by(Peer.id)
+        )
+    ).first()
+    return (found[0], found[1]) if found else None
+
+
+# Links not long given out, to hand out again: a player asks for a track many times over
+# (in ranges, as it seeks). In this process only.
+_links: dict[tuple[int, str, int, str | None], tuple[str, float]] = {}
+_LINK_KEPT = 600.0
+
+
+async def link(
+    http: httpx.AsyncClient,
+    me: OurKey,
+    peer: Peer,
+    person: str,
+    remote_key: int,
+    target: str | None,
+) -> str:
+    """The address `person` plays the track from, on the paired server (PairingError: why
+    not)."""
+    known = (peer.id, person.lower(), remote_key, target)
+    now = time.monotonic()
+    for key in [k for k, (_, until) in _links.items() if until < now]:
+        del _links[key]
+    if known in _links:
+        return _links[known][0]
+    try:
+        got = await pairing.ask(
+            http,
+            me,
+            peer,
+            "POST",
+            "/federation/stream",
+            payload={"track": remote_key, "target": target},
+            person=person,
+        )
+    except httpx.HTTPError as exc:
+        raise PairingError(f"{peer.name} couldn't be reached.") from exc
+    token = None
+    if got.status_code == 200:
+        try:
+            token = got.json().get("token")
+        except ValueError, AttributeError:
+            token = None
+    if not isinstance(token, str) or not _TOKEN.match(token):
+        raise PairingError(_said(got) or f"{peer.name} answered {got.status_code}.")
+    address = f"{peer.address}/federation/play/{token}"
+    _links[known] = (address, now + _LINK_KEPT)
+    return address
+
+
+def forget_links(peer_id: int | None = None) -> None:
+    for key in [k for k in _links if peer_id is None or k[0] == peer_id]:
+        del _links[key]
+
+
+async def fetch_picture(http: httpx.AsyncClient, me: OurKey, peer: Peer, sha1: str) -> bytes:
+    """A picture of a shared item, from the paired server that has it."""
+    headers = signing.sign(
+        me.private, me.id, method="GET", path=f"/federation/picture/{sha1}", to=peer.key_id
+    )
+    try:
+        got = await http.get(
+            f"{peer.address}/federation/picture/{sha1}",
+            headers=headers,
+            timeout=pairing.TIMEOUT * 2,
+            follow_redirects=False,
+        )
+    except httpx.HTTPError as exc:
+        raise PairingError(f"{peer.name} couldn't be reached.") from exc
+    if got.status_code != 200 or len(got.content) > 40 * 1024 * 1024:
+        raise PairingError(f"{peer.name} has no such picture.")
+    return got.content

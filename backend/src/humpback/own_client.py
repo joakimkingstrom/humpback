@@ -37,10 +37,20 @@ from humpback.db import get_sessionmaker
 from humpback.history.duplicates import mark_duplicates
 from humpback.plex.server import PlexServerClient
 from humpback.plex.tv import PlexError
-from humpback.tags.pictures import THUMB_PX, cover_path, prepare
+from humpback.tags.pictures import (
+    THUMB_PX,
+    PictureError,
+    cover_path,
+    keep_cover,
+    prepare,
+    thumbnail,
+)
 
 CONNECTION = "own"  # a connection's `connection_kind` to a library of our own
 PICTURE = re.compile(r"^/own/([0-9a-f]{40})$")
+# A picture a paired server has, of something it shares (humpback.federation.shared): kept
+# here like our own once it's been fetched.
+PEER_PICTURE = re.compile(r"^/own/p(\d+)/([0-9a-f]{40})$")
 FULL = 1000  # from this size up, a picture is given as large as it's kept
 POSTER = re.compile(r"^/playlists/(\d+)/composite(?:/\d+)?$")
 PART = re.compile(r"^/own/part/\d+(/.+)$")
@@ -54,6 +64,15 @@ def part_key(file_path: str, mtime: float) -> str:
     """A track's file, as its `part_key`: the file's path as the media service sees it, and
     when it last changed (so what's kept of it, a converted copy, is made again when it does)."""
     return f"/own/part/{int(mtime)}/{file_path.lstrip('/')}"
+
+
+def _keep(data_dir: Path, data: bytes, sha1: str) -> None:
+    """Keep a fetched picture as our own are kept: a small copy and a bigger one."""
+    try:
+        thumbnail(data_dir, data, sha1)
+    except PictureError as exc:
+        raise PlexError("not an image Humpback can read", 404) from exc
+    keep_cover(data_dir, data, sha1)
 
 
 class OwnClient(PlexServerClient):
@@ -78,11 +97,38 @@ class OwnClient(PlexServerClient):
             raise PlexError("No such picture", 404)
         return file
 
+    async def _ours(self, path: str) -> str:
+        """`path`, as one of our own pictures: one a paired server has is fetched from it the
+        first time it's asked for, and kept."""
+        found = PEER_PICTURE.match(path)
+        if not found:
+            return path
+        sha1 = found[2]
+        if cover_path(self._settings.data_dir, sha1, FULL) is None:
+            from humpback.db.models import Peer
+            from humpback.federation import keys, shared
+            from humpback.federation.pairing import PairingError
+            from humpback.security.crypto import token_cipher
+
+            async with get_sessionmaker()() as db:
+                peer = await db.get(Peer, int(found[1]))
+                me = await keys.ours(db, token_cipher(self._settings))
+                await db.commit()
+            if peer is None:
+                raise PlexError("No such picture", 404)
+            try:
+                data = await shared.fetch_picture(self._http, me, peer, sha1)
+            except PairingError as exc:
+                raise PlexError(str(exc), 404) from exc
+            await asyncio.to_thread(_keep, self._settings.data_dir, data, sha1)
+        return thumb(sha1)
+
     async def photo(self, path: str, size: int) -> tuple[bytes, str]:
         """The picture at about `size` pixels: the small copy when that's enough; at the
         largest size asked for anywhere (FULL and up), the kept copy as it is, however large
         the admin has them kept; in between, the kept copy made smaller, so a page of covers
         isn't a page of full-size pictures."""
+        path = await self._ours(path)
         file = self._picture(path, size)
         data = await asyncio.to_thread(file.read_bytes)
         if THUMB_PX < size < FULL or (size < FULL and POSTER.match(path)):
@@ -90,7 +136,7 @@ class OwnClient(PlexServerClient):
         return data, "image/jpeg"
 
     async def image(self, path: str, max_bytes: int = 40 * 1024 * 1024) -> bytes:
-        return await asyncio.to_thread(self._picture(path, FULL).read_bytes)
+        return await asyncio.to_thread(self._picture(await self._ours(path), FULL).read_bytes)
 
     async def image_size(self, path: str, max_bytes: int = 4 * 1024 * 1024) -> tuple[int, int]:
         data = await self.image(path)

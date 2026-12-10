@@ -461,6 +461,14 @@ async def run_scan(db: AsyncSession, scan_id: int) -> None:
             stats["covers_kept"] = await own_library.keep_covers(
                 db, server, get_settings().data_dir
             )
+            if stats.get("library_removed"):
+                # A track that's gone from the folder may be one a paired server shares:
+                # their catalogues are gone through again, so it's played from there.
+                from humpback.db.models import PeerLibrary
+                from humpback.worker import enqueue_shared_library
+
+                for peer_id in list(await db.scalars(select(PeerLibrary.peer_id))):
+                    await enqueue_shared_library(peer_id, always=True)
         scan.stats = stats
         scan.status = "succeeded"
     except JobStopped:

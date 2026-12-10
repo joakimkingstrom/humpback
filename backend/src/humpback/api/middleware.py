@@ -102,6 +102,8 @@ CSP = "; ".join(
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: blob: https://plex.tv https://*.plex.tv https://images.unsplash.com",
         "font-src 'self'",
+        # A track a paired server shares is played straight from that server.
+        "media-src 'self' blob: https: http:",
         # Map tiles and fonts for the gig map; MapLibre runs its workers from blobs.
         "connect-src 'self' https://tiles.openfreemap.org",
         "worker-src 'self' blob:",

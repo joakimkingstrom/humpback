@@ -13,14 +13,27 @@ const away = {
   key_id: 'a'.repeat(32),
   invited: true,
   requests_per_hour: 600,
+  stream_mb_per_day: 2000,
   created_at: '2026-12-01T10:00:00Z',
   key_changed_at: null,
   last_heard_at: null,
   last_reached_at: null,
 }
 
-function serve(reachable = true) {
+const anna = {
+  id: 4,
+  person: 'anna',
+  what: 'library',
+  created_at: '2026-12-09T10:00:00Z',
+  bytes_today: 52_000_000,
+  bytes_sent: 400_000_000,
+  tracks_sent: 31,
+  last_used_at: new Date().toISOString(),
+}
+
+function serve(reachable = true, hasLibrary = false) {
   const state = { peers: [away], invites: [] as unknown[] }
+  let people = [anna]
   const calls: { call: string; body?: unknown }[] = []
   vi.stubGlobal(
     'fetch',
@@ -37,6 +50,16 @@ function serve(reachable = true) {
         return json({ detail: 'The server that answered has another key than the link names.' }, 422)
       if (call === 'POST /api/federation/pairings/7/hello') return json({ ok: true, detail: 'Away knows this server as Home.' })
       if (call === 'PATCH /api/federation/pairings/7') return json({ ...away, requests_per_hour: body.requests_per_hour })
+      if (call === 'GET /api/federation/pairings/7/grants') return json(people)
+      if (call === 'POST /api/federation/pairings/7/grants') {
+        if (body.person === 'toomany') return json({ detail: 'The library is already shared with 10 people, the most.' }, 409)
+        people = [...people, { ...anna, id: 5, person: body.person, last_used_at: null as unknown as string }]
+        return json(people[1], 201)
+      }
+      if (call === 'DELETE /api/federation/pairings/7/grants/4') {
+        people = people.filter((p) => p.id !== 4)
+        return new Response(null, { status: 204 })
+      }
       if (call === 'DELETE /api/federation/pairings/7') {
         state.peers = []
         return new Response(null, { status: 204 })
@@ -46,6 +69,9 @@ function serve(reachable = true) {
         address: reachable ? 'https://home.example' : 'http://home.lan',
         key_id: '0123456789abcdef'.repeat(2),
         reachable,
+        shared_with: people.length,
+        most_people: 10,
+        has_library: hasLibrary,
         ...state,
       })
     }),
@@ -96,7 +122,12 @@ it('checks, limits and ends a pairing', async () => {
   fireEvent.change(screen.getByLabelText('Requests an hour from Away'), { target: { value: '60' } })
   const saves = screen.getAllByRole('button', { name: 'Save' })
   fireEvent.click(saves[saves.length - 1])
-  await waitFor(() => expect(calls.find((c) => c.call === 'PATCH /api/federation/pairings/7')?.body).toEqual({ requests_per_hour: 60 }))
+  await waitFor(() =>
+    expect(calls.find((c) => c.call === 'PATCH /api/federation/pairings/7')?.body).toEqual({
+      requests_per_hour: 60,
+      stream_mb_per_day: null,
+    }),
+  )
 
   // Ending asks first, in the app's own dialog.
   fireEvent.click(screen.getByRole('button', { name: 'End pairing' }))
@@ -104,4 +135,50 @@ it('checks, limits and ends a pairing', async () => {
   fireEvent.click(within(dialog).getByRole('button', { name: 'End the pairing' }))
   expect(await screen.findByText('None yet.')).toBeInTheDocument()
   expect(calls.some((c) => c.call === 'DELETE /api/federation/pairings/7')).toBe(true)
+})
+
+it('shares the library with a named person at a paired server, and stops', async () => {
+  const calls = serve(true, true)
+  // Who it's for, said plainly; who has it, and what they've played.
+  expect(await screen.findByText(/for people you know/)).toBeInTheDocument()
+  expect(await screen.findByText('anna')).toBeInTheDocument()
+  expect(screen.getByText(/52 MB today · 31 tracks in all/)).toBeInTheDocument()
+
+  const who = screen.getByLabelText('Someone at Away to share with')
+  expect(screen.getByRole('button', { name: 'Share' })).toBeDisabled()
+  fireEvent.change(who, { target: { value: 'bo@away' } }) // (a name, not an address)
+  expect(screen.getByRole('button', { name: 'Share' })).toBeDisabled()
+  fireEvent.change(who, { target: { value: ' bo ' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+  expect(await screen.findByText('bo')).toBeInTheDocument()
+  expect(screen.getByText('Hasn’t played anything yet')).toBeInTheDocument()
+  expect(calls.find((c) => c.call === 'POST /api/federation/pairings/7/grants')?.body).toEqual({ person: 'bo' })
+
+  // The most it can be shared with is the server's to say.
+  fireEvent.change(who, { target: { value: 'toomany' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+  expect(await screen.findByText(/already shared with 10 people/)).toBeInTheDocument()
+
+  // What each may play in a day.
+  fireEvent.change(screen.getByLabelText('Megabytes a day for each person at Away'), { target: { value: '500' } })
+  const saves = screen.getAllByRole('button', { name: 'Save' })
+  fireEvent.click(saves[saves.length - 1])
+  await waitFor(() =>
+    expect(calls.find((c) => c.call === 'PATCH /api/federation/pairings/7')?.body).toEqual({
+      requests_per_hour: null,
+      stream_mb_per_day: 500,
+    }),
+  )
+
+  // Stopping asks first.
+  fireEvent.click(screen.getAllByRole('button', { name: 'Stop sharing' })[0])
+  const dialog = await screen.findByRole('dialog', { name: 'Stop sharing with anna?' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Stop sharing' }))
+  await waitFor(() => expect(screen.queryByText('anna')).not.toBeInTheDocument())
+})
+
+it('offers no sharing where there’s no library of this server’s own', async () => {
+  serve()
+  expect(await screen.findByText('Away')).toBeInTheDocument()
+  expect(screen.queryByText(/Share your library/)).not.toBeInTheDocument()
 })

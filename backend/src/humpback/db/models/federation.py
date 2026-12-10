@@ -4,12 +4,30 @@ from __future__ import annotations
 
 import datetime as dt
 
-from sqlalchemy import ForeignKey, Index, PrimaryKeyConstraint, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    BigInteger,
+    Date,
+    ForeignKey,
+    Index,
+    PrimaryKeyConstraint,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from humpback.db.models.base import Base
 
-__all__ = ["Peer", "PeerGrant", "PeerInvite", "PeerNonce"]
+__all__ = [
+    "Peer",
+    "PeerGrant",
+    "PeerInvite",
+    "PeerLibrary",
+    "PeerNonce",
+    "PeerShare",
+    "SharedItem",
+]
 
 
 class Peer(Base):
@@ -25,6 +43,8 @@ class Peer(Base):
     public_key: Mapped[str] = mapped_column(String(64))  # base64, 32 bytes
     invited: Mapped[bool] = mapped_column(default=False)  # we made the link (else: we used theirs)
     requests_per_hour: Mapped[int] = mapped_column(default=600, server_default="600")
+    # What each of its people may stream from here in a day, in megabytes (0: nothing).
+    stream_mb_per_day: Mapped[int] = mapped_column(default=2000, server_default="2000")
     created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
     key_changed_at: Mapped[dt.datetime | None]
     last_heard_at: Mapped[dt.datetime | None]  # a signed request of theirs
@@ -72,3 +92,66 @@ class PeerGrant(Base):
     what: Mapped[str] = mapped_column(String(32))
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    # What they've been sent of the music: in all, and on `bytes_day` (UTC) for the day's
+    # allowance (as share links count theirs: in the database, so web processes count together).
+    bytes_sent: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    bytes_day: Mapped[dt.date | None] = mapped_column(Date)
+    bytes_today: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    tracks_sent: Mapped[int] = mapped_column(default=0, server_default="0")
+    last_used_at: Mapped[dt.datetime | None]
+
+
+class PeerLibrary(Base):
+    """A paired server's library, as far as this server has a copy of its catalogue
+    (humpback.federation.shared): kept while one of our people has it shared with them."""
+
+    __tablename__ = "peer_libraries"
+
+    peer_id: Mapped[int] = mapped_column(
+        ForeignKey("peers.id", ondelete="CASCADE"), primary_key=True
+    )
+    name: Mapped[str] = mapped_column(String(255))
+    # What the other server calls the state of its library; the same again: nothing to fetch.
+    version: Mapped[str | None] = mapped_column(String(64))
+    synced_version: Mapped[str | None] = mapped_column(String(64))
+    synced_at: Mapped[dt.datetime | None]
+    checked_at: Mapped[dt.datetime | None]
+    artists: Mapped[int] = mapped_column(default=0, server_default="0")
+    albums: Mapped[int] = mapped_column(default=0, server_default="0")
+    tracks: Mapped[int] = mapped_column(default=0, server_default="0")
+    # Tracks of theirs left out because this server has them itself.
+    doubles: Mapped[int] = mapped_column(default=0, server_default="0")
+    problem: Mapped[str | None] = mapped_column(Text)
+
+
+class PeerShare(Base):
+    """A paired server's library, shared with one of our people: offered (its admin named
+    them), then accepted by them. Gone when either side ends it."""
+
+    __tablename__ = "peer_shares"
+    __table_args__ = (UniqueConstraint("peer_id", "user_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    peer_id: Mapped[int] = mapped_column(ForeignKey("peers.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    offered_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    accepted_at: Mapped[dt.datetime | None]
+
+
+class SharedItem(Base):
+    """An artist, album or track of our library that a paired server has (by the key it has
+    there). A track with no file of our own is played from one of these."""
+
+    __tablename__ = "shared_items"
+    __table_args__ = (
+        PrimaryKeyConstraint("server_id", "rating_key", "peer_id"),
+        Index("ix_shared_items_peer", "peer_id", "kind"),
+    )
+
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    rating_key: Mapped[int] = mapped_column(BigInteger)
+    peer_id: Mapped[int] = mapped_column(ForeignKey("peers.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(8))  # artist | album | track
+    remote_key: Mapped[int] = mapped_column(BigInteger)
+    suffix: Mapped[str | None] = mapped_column(String(8))  # a track's kind of file: flac, mp3…
+    seen_at: Mapped[dt.datetime]

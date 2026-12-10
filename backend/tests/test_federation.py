@@ -48,6 +48,7 @@ class Away:
         router.get(f"{self.address}/federation/hello").mock(side_effect=self._signed)
         router.delete(f"{self.address}/federation/pairing").mock(side_effect=self._signed)
         router.post(f"{self.address}/federation/key").mock(side_effect=self._signed)
+        router.post(f"{self.address}/federation/shares/changed").mock(side_effect=self._signed)
 
     @property
     def id(self) -> str:
@@ -199,12 +200,12 @@ async def test_pairing_with_a_link_made_here_and_signed_requests(
     assert got.json() == {"name": "testserver", "you": "Away", "person": None, "may": []}
     grant = await owner.post(
         f"{URL}/pairings/{peer['id']}/grants",
-        json={"person": "anna", "what": "stream"},
+        json={"person": "anna"},
         headers=CSRF,
     )
     assert grant.status_code == 201, grant.text
     for_anna = await away.ask("GET", "/federation/hello", person="anna")
-    assert for_anna.json()["person"] == "anna" and for_anna.json()["may"] == ["stream"]
+    assert for_anna.json()["person"] == "anna" and for_anna.json()["may"] == ["library"]
     assert (await away.ask("GET", "/federation/hello", person="bo")).json()["may"] == []
     gone = await owner.delete(
         f"{URL}/pairings/{peer['id']}/grants/{grant.json()['id']}", headers=CSRF

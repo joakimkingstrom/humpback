@@ -29,6 +29,7 @@ from humpback import app_passwords, own_library, own_playlists, own_plays, sonic
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep
 from humpback.api.middleware import RateLimiter
 from humpback.api.ratelimit import _client_key
+from humpback.api.routes import shared_libraries
 from humpback.api.routes.player import _file_lyrics, stream_converted, stream_file
 from humpback.api.routes.previews import visible_track
 from humpback.config import Settings
@@ -56,7 +57,7 @@ from humpback.player.own_ears import KIND, OwnEars
 from humpback.plex.server import client_for
 from humpback.plex.tv import PlexError
 from humpback.ratings.service import NotRateable, set_rating
-from humpback.security.crypto import TokenCipher
+from humpback.security.crypto import TokenCipher, token_cipher
 from humpback.subsonic import shapes
 from humpback.subsonic.respond import Failed, answer
 from humpback.subsonic.shapes import STAR, Reader, ident, parse, sort_key, stamp
@@ -938,6 +939,14 @@ async def stream(c: Call) -> Response:
     client = client_for(c.settings, c.request.app.state.stream_http, c.us)
     whole = c.request.url.path.removesuffix(".view").endswith("/download")
     target = None if whole else _target(c, track)
+    if not track.part_key:
+        # A track a paired server shares: played straight from there, and never as a file
+        # to keep.
+        if whole:
+            raise Failed(70, "A shared library's tracks play, but aren't downloaded.")
+        return await shared_libraries.redirect(
+            c.db, c.http, token_cipher(c.settings), c.user, track, target
+        )
     await release(c.db)  # (converting can take a while)
     byte_range = c.request.headers.get("range")
     if target is not None:

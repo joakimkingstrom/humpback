@@ -6,6 +6,7 @@ import { AchievementList } from '../components/Achievements'
 import { GigPlaylistsCard } from '../components/GigPlaylistsCard'
 import { PasswordCard } from '../components/PasswordCard'
 import { AppPasswordsCard } from '../components/AppPasswordsCard'
+import { SharedWithYouCard } from '../components/SharedWithYouCard'
 import { PasskeysCard } from '../components/PasskeysCard'
 import { Avatar, Badge, Card, Notice, PageTitle, Spinner } from '../components/ui'
 import { formatCount, formatDate } from '../format'
@@ -111,6 +112,7 @@ export function ProfilePage() {
         <PasswordCard />
         <PasskeysCard />
         <AppPasswordsCard />
+        <SharedWithYouCard />
         <GigPlaylistsCard />
       </div>
 

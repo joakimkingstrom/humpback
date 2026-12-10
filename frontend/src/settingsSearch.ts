@@ -109,7 +109,8 @@ export function settingsGroups(owner: boolean, admin: boolean): Group[] {
         {
           to: '/settings/other-servers',
           label: 'Other servers',
-          keywords: 'pair pairing invite link federation friends another Humpback server key revoke signed requests limit',
+          keywords:
+            'pair pairing invite link federation friends another Humpback server key revoke signed requests limit share library shared sharing',
         },
         ...(owner
           ? [

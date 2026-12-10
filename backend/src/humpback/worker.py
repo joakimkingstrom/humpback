@@ -287,6 +287,54 @@ async def enqueue_sonic_settings() -> None:
         pass
 
 
+# --- libraries paired servers share with people here (humpback.federation.shared) -----------
+
+
+@app.task(queue="maintenance", lock="shared-libraries")
+async def refresh_shared_library(peer_id: int, always: bool = False) -> None:
+    """One paired server's shared library: who it's shared with, and our copy of its
+    catalogue if someone here has it and it has changed."""
+    from humpback.db.models import Peer
+    from humpback.federation import keys, shared
+    from humpback.security.crypto import token_cipher
+
+    settings = get_settings()
+    async with (
+        get_sessionmaker()() as db,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
+    ):
+        peer = await db.get(Peer, peer_id)
+        if peer is None:
+            return
+        me = await keys.ours(db, token_cipher(settings))
+        await db.commit()
+        await shared.refresh(db, http, me, peer, always=always)
+
+
+async def enqueue_shared_library(peer_id: int, *, always: bool = False) -> None:
+    try:
+        await refresh_shared_library.configure(
+            queueing_lock=f"shared-library-{peer_id}-{int(always)}"
+        ).defer_async(peer_id=peer_id, always=always)
+    except AlreadyEnqueued:
+        pass
+
+
+@app.periodic(cron="47 * * * *", periodic_id="shared-libraries")
+@app.task(queue="maintenance", queueing_lock="shared-libraries")
+async def refresh_shared_libraries(timestamp: int | None = None) -> None:
+    """Every hour: each paired server asked what it shares with people here, and whether
+    its library has changed."""
+    from sqlalchemy import select
+
+    from humpback.db.models import Peer
+
+    async with get_sessionmaker()() as db:
+        peers = list(await db.scalars(select(Peer.id).order_by(Peer.id)))
+    for peer_id in peers:
+        await enqueue_shared_library(peer_id)
+
+
 @app.task(queue="maintenance", lock="new-music")
 async def act_on_new_music(server_id: int) -> None:
     """After a sync: the owner's automatic actions for artists and albums new in Plex (see

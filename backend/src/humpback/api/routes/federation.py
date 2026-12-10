@@ -13,9 +13,11 @@ import json
 import logging
 from typing import Annotated, Any
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 
+from humpback import own_library
 from humpback.api.deps import AdminDep, CipherDep, DbDep, HttpDep, SettingsDep
 from humpback.api.middleware import RateLimiter
 from humpback.api.ratelimit import rate_limit
@@ -33,7 +35,7 @@ from humpback.api.schemas import (
     ServerNameIn,
 )
 from humpback.db.models import Peer, PeerGrant, PeerInvite
-from humpback.federation import keys, pairing, signing
+from humpback.federation import keys, pairing, serving, shared, signing
 from humpback.federation.keys import OurKey
 from humpback.federation.pairing import PairingError
 from humpback.federation.signing import BadSignature
@@ -85,7 +87,12 @@ class From:
         self.me = me
 
 
-async def signed_by_a_peer(request: Request, db: DbDep, cipher: CipherDep) -> From:
+# Requests that come many to a page or a seek (a picture, a link to play a track with) have
+# an allowance of their own: this many times the pairing's requests an hour.
+LIGHT = 20
+
+
+async def _signed(request: Request, db: DbDep, cipher: CipherDep, *, light: bool) -> From:
     body = await _body(request)
     me = await keys.ours(db, cipher)
     try:
@@ -102,15 +109,25 @@ async def signed_by_a_peer(request: Request, db: DbDep, cipher: CipherDep) -> Fr
         await db.rollback()
         raise _refused(exc) from exc
     limiter: RateLimiter = request.app.state.rate_limiter
-    allowed = peer.requests_per_hour
-    if allowed <= 0 or not limiter.hit("peer", str(peer.id), limit=allowed, window=3600):
+    allowed = peer.requests_per_hour * (LIGHT if light else 1)
+    bucket = "peer-light" if light else "peer"
+    if allowed <= 0 or not limiter.hit(bucket, str(peer.id), limit=allowed, window=3600):
         await db.commit()
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "That's this hour's requests")
     await db.commit()
     return From(peer, person, body, me)
 
 
+async def signed_by_a_peer(request: Request, db: DbDep, cipher: CipherDep) -> From:
+    return await _signed(request, db, cipher, light=False)
+
+
+async def signed_lightly(request: Request, db: DbDep, cipher: CipherDep) -> From:
+    return await _signed(request, db, cipher, light=True)
+
+
 FromDep = Annotated[From, Depends(signed_by_a_peer)]
+LightDep = Annotated[From, Depends(signed_lightly)]
 
 
 @peers.post("/pair", dependencies=[rate_limit("pair", 20, 300)])
@@ -178,6 +195,8 @@ async def ended(who: FromDep, db: DbDep) -> None:
     peer = await db.get(Peer, who.peer.id)
     if peer is not None:
         await db.delete(peer)
+        await db.flush()
+        await shared.settle(db)  # (what it shared with people here goes with it)
         await db.commit()
         log.info("%s ended the pairing", peer.name)
 
@@ -222,6 +241,9 @@ async def overview(
         reachable=settings.app_url.startswith("https://"),
         peers=[_peer_out(peer) for peer in known],
         invites=[_invite_out(row) for row in waiting],
+        shared_with=await serving.people(db),
+        most_people=serving.MOST_PEOPLE,
+        has_library=await serving.described(db, await own_library.find(db)) is not None,
     )
     await db.commit()
     return out
@@ -271,9 +293,13 @@ async def pair_with(
 
 @router.patch("/pairings/{peer_id}", response_model=PeerOut)
 async def change_pairing(peer_id: int, body: PeerChange, db: DbDep, _: AdminDep) -> PeerOut:
-    """How many requests an hour the paired server is answered."""
+    """How many requests an hour the paired server is answered, and how much music each of
+    its people may be sent in a day."""
     peer = await _peer(db, peer_id)
-    peer.requests_per_hour = body.requests_per_hour
+    if body.requests_per_hour is not None:
+        peer.requests_per_hour = body.requests_per_hour
+    if body.stream_mb_per_day is not None:
+        peer.stream_mb_per_day = body.stream_mb_per_day
     await db.commit()
     await db.refresh(peer)
     return _peer_out(peer)
@@ -287,6 +313,9 @@ async def end_pairing(
     it can be reached."""
     peer = await _peer(db, peer_id)
     await pairing.forget(db, http, await keys.ours(db, cipher), peer)
+    await db.flush()
+    await shared.settle(db)  # (what it shared with people here goes with it)
+    shared.forget_links(peer_id)
     await db.commit()
 
 
@@ -329,42 +358,67 @@ async def change_key(db: DbDep, http: HttpDep, cipher: CipherDep, _: AdminDep) -
     return KeyChangeOut(key_id=new.id, told=told, missed=missed)
 
 
+def _grant_out(grant: PeerGrant) -> PeerGrantOut:
+    return PeerGrantOut(
+        id=grant.id,
+        person=grant.person,
+        what=grant.what,
+        created_at=grant.created_at,
+        bytes_today=serving.sent_today(grant),
+        bytes_sent=grant.bytes_sent,
+        tracks_sent=grant.tracks_sent,
+        last_used_at=grant.last_used_at,
+    )
+
+
+async def _tell(db: DbDep, http: HttpDep, cipher: CipherDep, peer: Peer) -> None:
+    """Let the paired server know who the library is shared with has changed, so its people
+    see it at once. If it can't be reached, it finds out when it next asks."""
+    try:
+        await pairing.ask(
+            http, await keys.ours(db, cipher), peer, "POST", "/federation/shares/changed"
+        )
+    except httpx.HTTPError:
+        log.info("%s wasn't reached to be told who the library is shared with", peer.name)
+
+
 @router.get("/pairings/{peer_id}/grants", response_model=list[PeerGrantOut])
 async def list_grants(peer_id: int, db: DbDep, _: AdminDep) -> list[PeerGrantOut]:
-    """What that server's people may do here."""
+    """Which of that server's people this server's library is shared with, and what each
+    has been sent."""
     await _peer(db, peer_id)
-    return [
-        PeerGrantOut.model_validate(grant, from_attributes=True)
-        for grant in await pairing.grants(db, peer_id)
-    ]
+    return [_grant_out(grant) for grant in await pairing.grants(db, peer_id)]
 
 
 @router.post(
     "/pairings/{peer_id}/grants", response_model=PeerGrantOut, status_code=status.HTTP_201_CREATED
 )
-async def grant(peer_id: int, body: PeerGrantIn, db: DbDep, admin: AdminDep) -> PeerGrantOut:
-    """Let one of that server's people do something here (nothing uses these yet but the
-    hello: sharing a library will)."""
-    await _peer(db, peer_id)
-    row = await db.scalar(
-        select(PeerGrant).where(
-            PeerGrant.peer_id == peer_id,
-            PeerGrant.person == body.person,
-            PeerGrant.what == body.what,
-        )
-    )
-    if row is None:
-        row = PeerGrant(peer_id=peer_id, person=body.person, what=body.what, created_by=admin.id)
-        db.add(row)
-        await db.commit()
-        await db.refresh(row)
-    return PeerGrantOut.model_validate(row, from_attributes=True)
+async def grant(
+    peer_id: int, body: PeerGrantIn, db: DbDep, http: HttpDep, cipher: CipherDep, admin: AdminDep
+) -> PeerGrantOut:
+    """Share this server's library with one of that server's people, by their name there.
+    With at most ten people in all."""
+    peer = await _peer(db, peer_id)
+    try:
+        row = await serving.share(db, peer_id, body.person, admin.id)
+    except serving.TooMany as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    await db.commit()
+    await db.refresh(row)
+    out = _grant_out(row)
+    await _tell(db, http, cipher, peer)
+    return out
 
 
 @router.delete("/pairings/{peer_id}/grants/{grant_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def take_back(peer_id: int, grant_id: int, db: DbDep, _: AdminDep) -> Response:
+async def take_back(
+    peer_id: int, grant_id: int, db: DbDep, http: HttpDep, cipher: CipherDep, _: AdminDep
+) -> Response:
+    """Stop sharing with that person: at once, links they already have included."""
     row = await db.get(PeerGrant, grant_id)
     if row is not None and row.peer_id == peer_id:
+        peer = await _peer(db, peer_id)
         await db.delete(row)
         await db.commit()
+        await _tell(db, http, cipher, peer)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

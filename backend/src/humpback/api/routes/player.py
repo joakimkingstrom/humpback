@@ -31,6 +31,7 @@ from humpback.api.deps import (
     StreamHttpDep,
     UserDep,
 )
+from humpback.api.routes import shared_libraries
 from humpback.api.routes.library.base import IMAGE_PATH
 from humpback.api.routes.library.parts import _cover_of, _originals
 from humpback.api.routes.previews import visible_track
@@ -235,6 +236,9 @@ async def stream(
     """A track's file as it is (FLAC, MP3, …), or converted, with byte ranges for seeking."""
     us, client = await _client(db, user, server_id, settings, http, cipher)
     track = await visible_track(db, user, us, rating_key)
+    if not track.part_key and us.server.kind == "own":
+        # A track a paired server shares: played straight from there (converted there too).
+        return await shared_libraries.redirect(db, http, cipher, user, track, t)  # type: ignore[return-value]
     await release(db)  # (converting, and Plex answering, can take a while)
     if t is not None:
         return await stream_converted(settings, client, track, t, request.headers.get("range"))

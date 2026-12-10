@@ -214,6 +214,9 @@ let live = 0 // which deck is playing
 function makeDeck(): Deck {
   const el = new Audio()
   el.preload = 'auto'
+  // A track a paired server shares is played straight from that server, another site to this
+  // page: asked for this way, its sound may go through the fades and the equaliser like ours.
+  el.crossOrigin = 'anonymous'
   el.setAttribute('x-webkit-airplay', 'allow') // (Safari: it can go to AirPlay)
   return { el, itemId: null, gain: 1 }
 }

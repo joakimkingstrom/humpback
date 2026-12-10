@@ -14,6 +14,9 @@ class PeerOut(BaseModel):
     key_id: str
     invited: bool = Field(description="It used a link made here (else: this one used its link).")
     requests_per_hour: int
+    stream_mb_per_day: int = Field(
+        description="What each of its people may be sent of this server's music in a day, in MB."
+    )
     created_at: dt.datetime
     key_changed_at: dt.datetime | None
     last_heard_at: dt.datetime | None = Field(description="Its last signed request here.")
@@ -37,7 +40,12 @@ class PairIn(BaseModel):
 
 
 class PeerChange(BaseModel):
-    requests_per_hour: int = Field(ge=0, le=100_000, description="0: nothing is answered.")
+    requests_per_hour: int | None = Field(
+        default=None, ge=0, le=100_000, description="0: nothing is answered."
+    )
+    stream_mb_per_day: int | None = Field(
+        default=None, ge=0, le=1_000_000, description="0: no music is sent."
+    )
 
 
 class FederationOut(BaseModel):
@@ -51,6 +59,11 @@ class FederationOut(BaseModel):
     )
     peers: list[PeerOut]
     invites: list[PeerInviteOut]
+    shared_with: int = Field(
+        description="People, at all paired servers, the library is shared with."
+    )
+    most_people: int = Field(description="The most it can be shared with.")
+    has_library: bool = Field(description="There's a library of this server's own to share.")
 
 
 class ServerNameIn(BaseModel):
@@ -71,10 +84,42 @@ class KeyChangeOut(BaseModel):
 
 
 class PeerGrantIn(BaseModel):
-    person: str = Field(min_length=1, max_length=255, pattern=r"^[^\s@\"\\]+$")
-    what: str = Field(min_length=1, max_length=32, pattern=r"^[a-z][a-z0-9-]*$")
+    person: str = Field(
+        min_length=1,
+        max_length=255,
+        pattern=r"^[^\s@\"\\]+$",
+        description="Their name at their own server (what they sign in with there).",
+    )
 
 
 class PeerGrantOut(PeerGrantIn):
+    """One person at a paired server the library is shared with, and what they've used."""
+
     id: int
+    what: str
     created_at: dt.datetime
+    bytes_today: int
+    bytes_sent: int
+    tracks_sent: int
+    last_used_at: dt.datetime | None
+
+
+class SharedLibraryOut(BaseModel):
+    """A paired server's library, shared with the person asking."""
+
+    id: int
+    server: str = Field(description="What the paired server is called.")
+    name: str = Field(description="What it calls its library.")
+    accepted: bool
+    offered_at: dt.datetime
+    artists: int
+    albums: int
+    tracks: int = Field(description="As the other server counts them (0: not fetched yet).")
+    doubles: int = Field(description="Tracks of theirs this server has itself (ours are played).")
+    synced_at: dt.datetime | None
+    problem: str | None = Field(description="Why the last look at it failed, if it did.")
+
+
+class SharedLibrariesOut(BaseModel):
+    libraries: list[SharedLibraryOut]
+    most: int = Field(description="The most libraries a person can accept.")

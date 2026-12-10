@@ -101,6 +101,18 @@ async def ensure(db: AsyncSession, folder: str, name: str | None = None) -> Plex
     return server
 
 
+async def bare(db: AsyncSession) -> PlexServer:
+    """The library's row, made if there's none, with no music folder (yet): for a server
+    whose people have a paired server's library shared with them
+    (humpback.federation.shared) before it has music of its own."""
+    server = await find(db)
+    if server is None:
+        server = PlexServer(machine_identifier=MACHINE, name=NAME, kind=KIND, approved=True)
+        db.add(server)
+        await db.flush()
+    return server
+
+
 def _mbid(value: Any) -> str | None:
     """The first MusicBrainz id in a tag (some taggers write several, "a/b" or "a; b")."""
     found = _MBID.search(str(value or ""))
@@ -455,7 +467,14 @@ async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
     # theirs in `own_items`, so a track that comes back is the track it was.)
     removed = 0
     for model in (Track, Album, Artist):
-        stale = select(model.rating_key).where(model.server_id == sid, model.last_seen_at < started)
+        # (Only what came from the music folder: what paired servers share is in a section
+        # of its own, looked after by humpback.federation.shared.)
+        gone_now = (
+            model.server_id == sid,
+            model.section_key == SECTION,
+            model.last_seen_at < started,
+        )
+        stale = select(model.rating_key).where(*gone_now)
         await db.execute(
             delete(ItemTag).where(ItemTag.server_id == sid, ItemTag.rating_key.in_(stale))
         )
@@ -470,9 +489,7 @@ async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
                 UserItemState.skip_count == 0,
             )
         )
-        gone = await db.execute(
-            delete(model).where(model.server_id == sid, model.last_seen_at < started)
-        )
+        gone = await db.execute(delete(model).where(*gone_now))
         removed += int(getattr(gone, "rowcount", 0) or 0)
     section = insert(LibrarySection).values(
         server_id=sid, section_key=SECTION, title=server.name, last_owner_full_sync_at=started
@@ -602,7 +619,9 @@ async def connected(db: AsyncSession, server_id: int, user_id: int) -> bool:
 
 async def show(db: AsyncSession, server_id: int, user_id: int | None = None) -> None:
     """Every item of the library shown to everyone connected to it (or to one of them): a
-    row of theirs for each item they've none for yet."""
+    row of theirs for each item they've none for yet. (The music folder's items: what a
+    paired server shares is shown to those it's shared with, humpback.federation.shared.
+    One of those that the folder now has too becomes everyone's here.)"""
     for table, kind in (("artists", "artist"), ("albums", "album"), ("tracks", "track")):
         await db.execute(
             text(
@@ -614,11 +633,14 @@ async def show(db: AsyncSession, server_id: int, user_id: int | None = None) -> 
                 FROM {table} i
                 JOIN user_servers us ON us.server_id = i.server_id
                 WHERE i.server_id = :sid
+                  AND i.section_key = :section
                   AND (CAST(:uid AS integer) IS NULL OR us.user_id = :uid)
-                ON CONFLICT DO NOTHING
+                ON CONFLICT (user_id, server_id, rating_key) DO UPDATE
+                    SET section_key = EXCLUDED.section_key
+                    WHERE user_item_state.section_key <> EXCLUDED.section_key
                 """  # noqa: S608 - (the table is one of the three named here)
             ),
-            {"sid": server_id, "uid": user_id, "kind": kind},
+            {"sid": server_id, "uid": user_id, "kind": kind, "section": SECTION},
         )
 
 
@@ -627,7 +649,9 @@ async def counts(db: AsyncSession, server_id: int) -> dict[str, int]:
     for name, model in (("artists", Artist), ("albums", Album), ("tracks", Track)):
         out[name] = (
             await db.scalar(
-                select(func.count()).select_from(model).where(model.server_id == server_id)
+                select(func.count())
+                .select_from(model)
+                .where(model.server_id == server_id, model.section_key == SECTION)
             )
             or 0
         )

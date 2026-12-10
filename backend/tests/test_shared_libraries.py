@@ -1,0 +1,464 @@
+"""Libraries shared between paired servers: the app sharing its own with a person at
+"Away" (the catalogue, links to play with, the day's allowance, taking it back), and the
+app's people having Away's library as part of their own (offers, the copy of the catalogue,
+doubles, who sees it, playing straight from Away)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+from fastapi import FastAPI
+from sqlalchemy import select
+
+from humpback.config import get_settings
+from humpback.db import get_sessionmaker
+from humpback.db.models import Peer, PeerGrant
+from humpback.federation import serving, shared, signing
+from humpback.federation.signing import key_id
+from tests.fakes import CSRF, FakePlex, client_for, sign_in
+from tests.test_federation import URL, Away
+from tests.test_files import picture_bytes
+from tests.test_own_library import folder  # noqa: F401 - a fixture
+from tests.test_own_playing import PLAYER, _keys, _library
+
+pytestmark = pytest.mark.db
+MINE = "/api/shared-libraries"
+RADIOHEAD = "mb:a74b1b7f-71a5-4011-9441-d0b5e4122711"
+OK_COMPUTER = "mb:22222222-2222-4222-8222-222222222222"
+KARMA_POLICE = "mb:33333333-3333-4333-8333-333333333333"
+COVER = "c" * 40
+
+
+async def _pair(owner: httpx.AsyncClient, plex: FakePlex) -> tuple[Away, int]:
+    away = Away(owner, plex)
+    made = await owner.post(f"{URL}/invites", json={"note": "For Away"}, headers=CSRF)
+    assert (await away.pair_with(made.json()["link"])).status_code == 200
+    (peer,) = (await owner.get(URL)).json()["peers"]
+    return away, peer["id"]
+
+
+async def _get(away: Away, path: str, query: str = "", person: str | None = None) -> httpx.Response:
+    assert away.home is not None
+    headers = signing.sign(
+        away.private,
+        away.id,
+        method="GET",
+        path=path,
+        query=query,
+        to=key_id(away.home),
+        person=person,
+    )
+    return await away.client.get(f"{path}?{query}" if query else path, headers=headers)
+
+
+# --- the app shares its library -------------------------------------------------------------
+
+
+async def test_a_library_is_shared_with_a_named_person(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    owner, _, _ = await _library(app, plex, folder)
+    away, peer = await _pair(owner, plex)
+    told = plex.router.post(f"{away.address}/federation/shares/changed").mock(
+        side_effect=away._signed
+    )
+    grants = f"{URL}/pairings/{peer}/grants"
+
+    # Nothing is shared by pairing alone.
+    said = (await _get(away, "/federation/shares")).json()
+    assert said["people"] == [] and said["library"]["tracks"] == 5
+    refused = await _get(away, "/federation/catalogue", "kind=track", "anna")
+    assert refused.status_code == 403
+
+    made = await owner.post(grants, json={"person": "Anna"}, headers=CSRF)
+    assert made.status_code == 201, made.text
+    assert told.call_count == 1  # (Away is told, so Anna sees it at once)
+    again = await owner.post(grants, json={"person": "anna"}, headers=CSRF)
+    assert again.json()["id"] == made.json()["id"]  # (the same person, however it's typed)
+    mine = (await owner.get(URL)).json()
+    assert (mine["shared_with"], mine["most_people"], mine["has_library"]) == (1, 10, True)
+    said = (await _get(away, "/federation/shares")).json()
+    assert said["people"] == ["Anna"]
+    version = said["library"]["version"]
+
+    # The catalogue, for her only: each item with the identity it has here.
+    for nobody in (None, "bob"):
+        refused = await _get(away, "/federation/catalogue", "kind=artist", nobody)
+        assert refused.status_code == 403
+    artists = (await _get(away, "/federation/catalogue", "kind=artist", "anna")).json()["items"]
+    assert {a["title"]: a["identity"] for a in artists}["Radiohead"] == RADIOHEAD
+    assert [a["genres"] for a in artists if a["title"] == "Portishead"] == [["Trip Hop"]]
+    albums = (await _get(away, "/federation/catalogue", "kind=album", "anna")).json()["items"]
+    ok = next(a for a in albums if a["title"] == "OK Computer")
+    assert ok["identity"] == OK_COMPUTER
+    assert ok["artist"] == next(a["key"] for a in artists if a["title"] == "Radiohead")
+    tracks = (await _get(away, "/federation/catalogue", "kind=track", "anna")).json()["items"]
+    assert len(tracks) == 5
+    karma = next(t for t in tracks if t["title"] == "Karma Police")
+    assert (karma["identity"], karma["album"], karma["suffix"]) == (KARMA_POLICE, ok["key"], "flac")
+    assert "file_path" not in karma and "part_key" not in karma
+    # In pages, by key.
+    after = sorted(t["key"] for t in tracks)[2]
+    rest = await _get(away, "/federation/catalogue", f"kind=track&after={after}", "anna")
+    assert len(rest.json()["items"]) == 2
+
+    # A link to play one track with: asked for on her behalf, opened by her own app.
+    for nobody in (None, "bob"):
+        no = await away.ask("POST", "/federation/stream", {"track": karma["key"]}, person=nobody)
+        assert no.status_code == 403
+    unknown = await away.ask("POST", "/federation/stream", {"track": 999_999}, person="anna")
+    assert unknown.status_code == 404
+    got = await away.ask("POST", "/federation/stream", {"track": karma["key"]}, person="anna")
+    assert got.status_code == 200, got.text
+    token = got.json()["token"]
+    file = folder / "Radiohead" / "OK Computer" / "06 Karma Police.flac"
+    anyone = client_for(app)  # (no session: the link is what lets her app in)
+    whole = await anyone.get(f"/federation/play/{token}")
+    assert whole.status_code == 200, whole.text
+    assert whole.content == file.read_bytes()
+    assert whole.headers["access-control-allow-origin"] == "*"
+    part = await anyone.get(f"/federation/play/{token}", headers={"Range": "bytes=0-99"})
+    assert (part.status_code, part.content) == (206, file.read_bytes()[:100])
+    # A link altered, or for another track, is no link.
+    head = token.split(".")[0]
+    assert (await anyone.get(f"/federation/play/{head}.{'0' * 64}")).status_code == 403
+    other = serving.link_token(get_settings(), made.json()["id"], 999_999, None)
+    assert (await anyone.get(f"/federation/play/{other}")).status_code == 404
+    late = serving.link_token(get_settings(), made.json()["id"], karma["key"], None, now=0)
+    assert (await anyone.get(f"/federation/play/{late}")).status_code == 403
+
+    # What she's been sent is counted, and seen by the admin here.
+    (hers,) = (await owner.get(grants)).json()
+    size = file.stat().st_size
+    # (The whole file once, and a hundred bytes of it: one track started.)
+    assert (hers["bytes_today"], hers["bytes_sent"]) == (size + 100, size + 100)
+    assert hers["tracks_sent"] == 1
+    assert hers["last_used_at"] is not None
+
+    # Past the day's allowance: no more today.
+    less = await owner.patch(f"{URL}/pairings/{peer}", json={"stream_mb_per_day": 0}, headers=CSRF)
+    assert (less.json()["stream_mb_per_day"], less.json()["requests_per_hour"]) == (0, 600)
+    assert (await anyone.get(f"/federation/play/{token}")).status_code == 429
+    no = await away.ask("POST", "/federation/stream", {"track": karma["key"]}, person="anna")
+    assert no.status_code == 429
+    await owner.patch(f"{URL}/pairings/{peer}", json={"stream_mb_per_day": 2000}, headers=CSRF)
+    assert (await anyone.get(f"/federation/play/{token}")).status_code == 200
+
+    # Nothing has changed in the library: the same version. A scan that changes it: another.
+    assert (await _get(away, "/federation/shares")).json()["library"]["version"] == version
+
+    # Taken back: at once, the link she already has included.
+    gone = await owner.delete(f"{grants}/{hers['id']}", headers=CSRF)
+    assert gone.status_code == 204 and told.call_count == 3
+    assert (await anyone.get(f"/federation/play/{token}")).status_code == 403
+    assert (await _get(away, "/federation/shares")).json()["people"] == []
+    refused = await _get(away, "/federation/catalogue", "kind=track", "anna")
+    assert refused.status_code == 403
+
+
+async def test_a_library_is_shared_with_ten_people_at_most(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    owner, _, _ = await _library(app, plex, folder)
+    away, peer = await _pair(owner, plex)
+    plex.router.post(f"{away.address}/federation/shares/changed").mock(side_effect=away._signed)
+    grants = f"{URL}/pairings/{peer}/grants"
+    for n in range(10):
+        made = await owner.post(grants, json={"person": f"friend{n}"}, headers=CSRF)
+        assert made.status_code == 201
+    one_more = await owner.post(grants, json={"person": "friend10"}, headers=CSRF)
+    assert one_more.status_code == 409 and "10 people" in one_more.json()["detail"]
+    # (Someone it's already shared with isn't one more.)
+    assert (await owner.post(grants, json={"person": "friend3"}, headers=CSRF)).status_code == 201
+
+
+def test_only_a_few_tracks_are_sent_to_one_person_at_once() -> None:
+    serving._sending.clear()
+    assert all(serving.begin(7, track) for track in (1, 2, 3, 4))
+    assert serving.begin(7, 1)  # (a track already being sent: another range of it)
+    assert not serving.begin(7, 5)
+    assert serving.begin(8, 5)  # (someone else's)
+    serving.end(7, 2)
+    assert serving.begin(7, 5)
+    serving._sending.clear()
+
+
+# --- the app's people have Away's library ---------------------------------------------------
+
+
+class Library:
+    """Away's library, as it tells the app of it."""
+
+    def __init__(self, away: Away, plex: FakePlex) -> None:
+        self.away = away
+        self.people = ["owner"]
+        self.version = "v1"
+        self.catalogues = 0
+        self.links: list[tuple[str | None, Any]] = []
+        self.artists = [
+            {"key": 10, "identity": RADIOHEAD, "title": "Radiohead", "genres": ["Rock"]},
+            {"key": 11, "identity": "name:bjork", "title": "Björk", "picture": COVER,
+             "genres": ["Art Pop"]},
+        ]  # fmt: skip
+        self.albums = [
+            {"key": 20, "identity": OK_COMPUTER, "title": "OK Computer", "artist": 10,
+             "year": 1997},
+            {"key": 21, "identity": "mb:kid-a", "title": "Kid A", "artist": 10, "year": 2000,
+             "tracks": 1, "genres": ["Electronic"]},
+            {"key": 22, "identity": "name:bjork|debut|1993", "title": "Debut", "artist": 11,
+             "year": 1993, "tracks": 1, "picture": COVER},
+        ]  # fmt: skip
+        self.tracks = [
+            # One the app has itself, one it lacks on an album it has, and two new to it.
+            {"key": 30, "identity": KARMA_POLICE, "title": "Karma Police", "album": 20,
+             "artist": 10, "number": 6, "suffix": "flac"},
+            {"key": 31, "identity": "mb:airbag", "title": "Airbag", "album": 20, "artist": 10,
+             "number": 1, "duration_ms": 284_000, "suffix": "flac"},
+            {"key": 32, "identity": "mb:everything", "title": "Everything in Its Right Place",
+             "album": 21, "artist": 10, "number": 1, "suffix": "mp3"},
+            {"key": 33, "identity": "mb:human", "title": "Human Behaviour", "album": 22,
+             "artist": 11, "number": 1, "suffix": "flac"},
+        ]  # fmt: skip
+        at = away.address
+        plex.router.get(f"{at}/federation/shares").mock(side_effect=self._shares)
+        plex.router.get(url__startswith=f"{at}/federation/catalogue").mock(side_effect=self._page)
+        plex.router.post(f"{at}/federation/stream").mock(side_effect=self._link)
+        plex.router.get(f"{at}/federation/picture/{COVER}").mock(side_effect=self._picture)
+
+    def _shares(self, request: httpx.Request) -> httpx.Response:
+        assert self.away.home is not None
+        self.away._read(request, self.away.home)
+        library = {"name": "Away's music", "version": self.version, "artists": len(self.artists),
+                   "albums": len(self.albums), "tracks": len(self.tracks)}  # fmt: skip
+        return httpx.Response(200, json={"library": library, "people": self.people})
+
+    def _page(self, request: httpx.Request) -> httpx.Response:
+        assert self.away.home is not None
+        self.away._read(request, self.away.home)
+        person = request.headers["humpback-on-behalf-of"]
+        if person not in self.people:
+            return httpx.Response(403, json={"detail": "The library isn't shared with them"})
+        self.catalogues += 1
+        kind, after = request.url.params["kind"], int(request.url.params["after"])
+        items = {"artist": self.artists, "album": self.albums, "track": self.tracks}[kind]
+        # (Two to a page: the app has to ask on.)
+        return httpx.Response(200, json={"items": [i for i in items if i["key"] > after][:2]})
+
+    def _link(self, request: httpx.Request) -> httpx.Response:
+        assert self.away.home is not None
+        self.away._read(request, self.away.home)
+        self.links.append(
+            (request.headers.get("humpback-on-behalf-of"), json.loads(request.content))
+        )
+        return httpx.Response(200, json={"token": f"abc{len(self.links)}.{'f' * 64}"})
+
+    def _picture(self, request: httpx.Request) -> httpx.Response:
+        assert self.away.home is not None
+        self.away._read(request, self.away.home)
+        return httpx.Response(200, content=picture_bytes(400, 400, "JPEG", "red"))
+
+    async def changed(self) -> None:
+        """Tell the app who it's shared with has changed, as Away does."""
+        assert (await self.away.ask("POST", "/federation/shares/changed")).status_code == 204
+
+
+async def _job(peer: int, always: bool = False) -> None:
+    from humpback.worker import refresh_shared_library
+
+    await refresh_shared_library.func(peer_id=peer, always=always)
+
+
+async def _titles(client: httpx.AsyncClient, sid: int, what: str) -> list[str]:
+    got = await client.get(f"/api/servers/{sid}/library/{what}", params={"limit": 200})
+    assert got.status_code == 200, got.text
+    return sorted(item["title"] for item in got.json()["items"])
+
+
+async def test_a_friends_library_becomes_part_of_ones_own(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    owner, mine, sid = await _library(app, plex, folder)
+    friend, _ = await sign_in(app, plex, "friend-token")
+    theirs = next(s["id"] for s in (await friend.get("/api/servers")).json() if s["kind"] == "own")
+    away, peer = await _pair(owner, plex)
+    library = Library(away, plex)
+    shared.forget_links()
+
+    # Away shares its library with "owner": told, the app asks, and the offer is theirs alone.
+    assert (await owner.get(MINE)).json() == {"libraries": [], "most": 10}
+    await library.changed()
+    (offer,) = (await owner.get(MINE)).json()["libraries"]
+    assert (offer["server"], offer["name"], offer["accepted"]) == ("Away", "Away's music", False)
+    assert (await friend.get(MINE)).json()["libraries"] == []
+    assert (await friend.post(f"{MINE}/{offer['id']}/accept", headers=CSRF)).status_code == 404
+    before = await _titles(owner, mine, "artists")
+    assert "Björk" not in before
+
+    # Accepted: the catalogue is fetched, and Away's music is among the owner's.
+    took = await owner.post(f"{MINE}/{offer['id']}/accept", headers=CSRF)
+    assert took.status_code == 200, took.text
+    await _job(peer)
+    (has,) = (await owner.get(MINE)).json()["libraries"]
+    assert (has["accepted"], has["artists"], has["albums"], has["tracks"]) == (True, 2, 3, 4)
+    assert has["doubles"] == 1 and has["synced_at"] and has["problem"] is None
+    assert await _titles(owner, mine, "artists") == sorted([*before, "Björk"])
+    albums = await _titles(owner, mine, "albums")
+    assert {"Kid A", "Debut", "OK Computer", "Dummy"} <= set(albums)
+    assert albums.count("OK Computer") == 1  # (the album both have is one album)
+    tracks = await _titles(owner, mine, "tracks")
+    assert {"Airbag", "Everything in Its Right Place", "Human Behaviour"} <= set(tracks)
+    assert tracks.count("Karma Police") == 1
+    servers = {s["id"]: s for s in (await owner.get("/api/servers")).json()}
+    assert servers[mine]["music_section_keys"] == ["1", "shared"]
+    # Not the friend's: it wasn't shared with them.
+    assert await _titles(friend, theirs, "artists") == before
+    assert "Airbag" not in await _titles(friend, theirs, "tracks")
+
+    # A track both have plays from here; one only Away has, straight from Away, with a
+    # link asked for on the listener's behalf.
+    keys = await _keys(sid)
+    stream = f"/api/servers/{mine}/player/tracks/{{}}/stream"
+    ours = await owner.get(stream.format(keys["Karma Police"]), params={"player": PLAYER})
+    assert ours.status_code == 200 and library.links == []
+    there = await owner.get(stream.format(keys["Airbag"]), params={"player": PLAYER})
+    assert there.status_code == 307, there.text
+    assert there.headers["location"] == f"{away.address}/federation/play/abc1.{'f' * 64}"
+    assert library.links == [("owner", {"track": 31, "target": None})]
+    # (Asked again straight away, as a player does when it seeks: the same link.)
+    await owner.get(stream.format(keys["Airbag"]), params={"player": PLAYER})
+    assert len(library.links) == 1
+    lower = await owner.get(stream.format(keys["Airbag"]), params={"player": PLAYER, "t": "aac128"})
+    assert lower.status_code == 307
+    assert library.links[-1] == ("owner", {"track": 31, "target": "aac128"})
+    # The friend can't play it: it isn't theirs to see.
+    no = await friend.get(
+        f"/api/servers/{theirs}/player/tracks/{keys['Airbag']}/stream", params={"player": PLAYER}
+    )
+    assert no.status_code == 404
+
+    # Its pictures come from Away the first time, and are kept.
+    image = await owner.get(
+        f"/api/servers/{mine}/image", params={"path": f"/own/p{peer}/{COVER}", "size": 256}
+    )
+    assert image.status_code == 200, image.text
+    assert image.headers["content-type"] == "image/jpeg"
+
+    # A rating is the listener's own, kept here.
+    rated = await owner.post(
+        f"/api/servers/{mine}/ratings",
+        json={"rating_key": keys["Airbag"], "rating": 10},
+        headers=CSRF,
+    )
+    assert rated.status_code == 200, rated.text
+
+    # Nothing changed at Away: nothing fetched again. Changed: fetched, and what's gone goes.
+    fetched = library.catalogues
+    await _job(peer)
+    assert library.catalogues == fetched
+    library.version = "v2"
+    library.tracks = [t for t in library.tracks if t["key"] != 33]
+    library.albums = [a for a in library.albums if a["key"] != 22]
+    library.artists = [a for a in library.artists if a["key"] != 11]
+    await _job(peer)
+    assert library.catalogues > fetched
+    assert "Björk" not in await _titles(owner, mine, "artists")
+    assert "Human Behaviour" not in await _titles(owner, mine, "tracks")
+    assert "Airbag" in await _titles(owner, mine, "tracks")
+
+    # Away takes it back: its music leaves the owner's library, ours stays.
+    library.people = []
+    await library.changed()
+    assert (await owner.get(MINE)).json()["libraries"] == []
+    assert await _titles(owner, mine, "artists") == before
+    tracks = await _titles(owner, mine, "tracks")
+    assert "Airbag" not in tracks and "Karma Police" in tracks
+    servers = {s["id"]: s for s in (await owner.get("/api/servers")).json()}
+    assert servers[mine]["music_section_keys"] == ["1"]
+    gone = await owner.get(stream.format(keys["Airbag"]), params={"player": PLAYER})
+    assert gone.status_code == 404
+
+
+async def test_leaving_a_shared_library_and_ending_the_pairing(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    owner, mine, _ = await _library(app, plex, folder)
+    friend, _ = await sign_in(app, plex, "friend-token")
+    theirs = next(s["id"] for s in (await friend.get("/api/servers")).json() if s["kind"] == "own")
+    away, peer = await _pair(owner, plex)
+    library = Library(away, plex)
+    library.people = ["owner", "Friend"]
+    await library.changed()
+    for client in (owner, friend):
+        (offer,) = (await client.get(MINE)).json()["libraries"]
+        await client.post(f"{MINE}/{offer['id']}/accept", headers=CSRF)
+    await _job(peer)
+    assert "Björk" in await _titles(owner, mine, "artists")
+    assert "Björk" in await _titles(friend, theirs, "artists")
+
+    # One of them leaves: it's still the other's, and still offered to the one who left.
+    (has,) = (await friend.get(MINE)).json()["libraries"]
+    left = await friend.delete(f"{MINE}/{has['id']}", headers=CSRF)
+    assert [(s["accepted"]) for s in left.json()["libraries"]] == [False]
+    assert "Björk" not in await _titles(friend, theirs, "artists")
+    assert "Björk" in await _titles(owner, mine, "artists")
+
+    # The pairing ended: everything it shared is gone.
+    plex.router.delete(f"{away.address}/federation/pairing").mock(side_effect=away._signed)
+    assert (await owner.delete(f"{URL}/pairings/{peer}", headers=CSRF)).status_code == 204
+    assert (await owner.get(MINE)).json()["libraries"] == []
+    assert "Björk" not in await _titles(owner, mine, "artists")
+    async with get_sessionmaker()() as db:
+        assert (await db.scalar(select(Peer.id))) is None
+        assert (await db.scalar(select(PeerGrant.id))) is None
+
+
+async def test_a_catalogue_that_cant_be_read_changes_nothing(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    owner, mine, _ = await _library(app, plex, folder)
+    away, peer = await _pair(owner, plex)
+    library = Library(away, plex)
+    await library.changed()
+    (offer,) = (await owner.get(MINE)).json()["libraries"]
+    await owner.post(f"{MINE}/{offer['id']}/accept", headers=CSRF)
+    library.tracks[1]["picture"] = "../../etc/passwd"
+    await _job(peer)
+    (has,) = (await owner.get(MINE)).json()["libraries"]
+    assert has["synced_at"] is None and "can't be read" in has["problem"]
+    assert "Björk" not in await _titles(owner, mine, "artists")
+
+
+async def test_a_server_with_no_music_of_its_own_can_have_a_friends(
+    app: FastAPI, plex: FakePlex
+) -> None:
+    from tests.test_sync import owner_with_library
+
+    owner, _ = await owner_with_library(app, plex)
+    assert (await owner.get(URL)).json()["has_library"] is False  # (nothing of its own to share)
+    away, peer = await _pair(owner, plex)
+    library = Library(away, plex)
+    await library.changed()
+    (offer,) = (await owner.get(MINE)).json()["libraries"]
+    assert (await owner.post(f"{MINE}/{offer['id']}/accept", headers=CSRF)).status_code == 200
+    await _job(peer)
+    mine = next(s for s in (await owner.get("/api/servers")).json() if s["kind"] == "own")
+    assert mine["music_section_keys"] == ["1", "shared"]
+    assert await _titles(owner, mine["id"], "artists") == ["Björk", "Radiohead"]
+    assert len(await _titles(owner, mine["id"], "tracks")) == 4
+    (has,) = (await owner.get(MINE)).json()["libraries"]
+    assert has["doubles"] == 0
+    assert (await owner.get(URL)).json()["has_library"] is False

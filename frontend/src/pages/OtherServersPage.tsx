@@ -10,13 +10,16 @@ import {
   useRemovePeerInvite,
   useRenameServer,
   useSayHello,
+  useSharedWith,
+  useShareWith,
+  useStopSharing,
   type Peer,
 } from '../api/federation'
 import { useConfirm } from '../components/Confirm'
 import { fieldClass } from '../components/looks'
 import { ToCopy } from '../components/ToCopy'
 import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
-import { formatRelative } from '../format'
+import { formatBytes, formatCount, formatRelative } from '../format'
 
 /** A key's id in fours, to read out or compare by eye. */
 const inFours = (id: string) => id.match(/.{1,4}/g)?.join(' ') ?? id
@@ -175,15 +178,121 @@ function Pair({ invites }: { invites: { id: number; note?: string | null; expire
   )
 }
 
-function Paired({ peer }: { peer: Peer }) {
+/** A whole number typed into a field, from 0 to `most` (null: not one). */
+function wholeNumber(typed: string, most: number): number | null {
+  const n = Number(typed)
+  return typed.trim() !== '' && Number.isInteger(n) && n >= 0 && n <= most ? n : null
+}
+
+/** This server's library, shared with people at one paired server: who, what each has been
+ * sent, and how much a day each may be. */
+function Sharing({ peer, full }: { peer: Peer; full: boolean }) {
+  const people = useSharedWith(peer.id)
+  const share = useShareWith()
+  const stop = useStopSharing()
+  const limit = useLimitPairing()
+  const [ask, asking] = useConfirm()
+  const [person, setPerson] = useState('')
+  const [perDay, setPerDay] = useState<string | null>(null)
+  const typed = perDay ?? String(peer.stream_mb_per_day)
+  const wanted = wholeNumber(typed, 1_000_000)
+  const name = person.trim()
+  return (
+    <div className="space-y-2 rounded-lg border border-border bg-surface-2/40 p-3">
+      <p className="font-medium">Share your library with people at {peer.name}</p>
+      {people.data && people.data.length > 0 && (
+        <ul className="divide-y divide-border">
+          {people.data.map((p) => (
+            <li key={p.id} className="flex flex-wrap items-center gap-3 py-1.5">
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">{p.person}</span>
+                <span className="block text-xs text-muted">
+                  {p.last_used_at
+                    ? `${formatBytes(p.bytes_today)} today · ${formatCount(p.tracks_sent)} ${p.tracks_sent === 1 ? 'track' : 'tracks'} in all · last played ${formatRelative(p.last_used_at)}`
+                    : 'Hasn’t played anything yet'}
+                </span>
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                busy={stop.isPending && stop.variables?.grant === p.id}
+                onClick={() =>
+                  ask({
+                    title: `Stop sharing with ${p.person}?`,
+                    body: 'Your music leaves their library at once, and what they’re playing from here stops.',
+                    yes: 'Stop sharing',
+                    then: () => stop.mutate({ id: peer.id, grant: p.id }),
+                  })
+                }
+              >
+                Stop sharing
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (name) share.mutate({ id: peer.id, person: name }, { onSuccess: () => setPerson('') })
+        }}
+      >
+        <label className="min-w-0 flex-1">
+          <span className="mb-1 block text-muted">Their name at {peer.name} (what they sign in with there)</span>
+          <input
+            value={person}
+            onChange={(e) => setPerson(e.target.value)}
+            maxLength={255}
+            placeholder="anna"
+            aria-label={`Someone at ${peer.name} to share with`}
+            className={`w-full ${fieldClass}`}
+          />
+        </label>
+        <Button type="submit" busy={share.isPending} disabled={!name || /[\s@"\\]/.test(name) || full}>
+          Share
+        </Button>
+      </form>
+      <form
+        className="flex flex-wrap items-center gap-2 text-muted"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (wanted !== null) limit.mutate({ id: peer.id, mbPerDay: wanted }, { onSuccess: () => setPerDay(null) })
+        }}
+      >
+        <label className="flex flex-wrap items-center gap-2">
+          <span>Each may play at most</span>
+          <input
+            value={typed}
+            onChange={(e) => setPerDay(e.target.value)}
+            inputMode="numeric"
+            aria-label={`Megabytes a day for each person at ${peer.name}`}
+            className={`w-24 ${fieldClass}`}
+          />
+          <span>MB a day</span>
+        </label>
+        {wanted !== null && wanted !== peer.stream_mb_per_day && (
+          <Button type="submit" size="sm" busy={limit.isPending}>
+            Save
+          </Button>
+        )}
+      </form>
+      {(people.isError || share.isError || stop.isError || limit.isError) && (
+        <Notice tone="error">{errorMessage(people.error ?? share.error ?? stop.error ?? limit.error)}</Notice>
+      )}
+      {asking}
+    </div>
+  )
+}
+
+function Paired({ peer, canShare, full }: { peer: Peer; canShare: boolean; full: boolean }) {
   const hello = useSayHello()
   const end = useEndPairing()
   const limit = useLimitPairing()
   const [ask, asking] = useConfirm()
   const [perHour, setPerHour] = useState<string | null>(null)
   const typed = perHour ?? String(peer.requests_per_hour)
-  const wanted = Number(typed)
-  const valid = typed.trim() !== '' && Number.isInteger(wanted) && wanted >= 0 && wanted <= 100000
+  const wanted = wholeNumber(typed, 100_000)
   return (
     <li className="space-y-2 py-3 text-sm">
       <div className="flex flex-wrap items-center gap-3">
@@ -223,7 +332,7 @@ function Paired({ peer }: { peer: Peer }) {
         className="flex flex-wrap items-center gap-2 text-muted"
         onSubmit={(e) => {
           e.preventDefault()
-          if (valid) limit.mutate({ id: peer.id, perHour: wanted }, { onSuccess: () => setPerHour(null) })
+          if (wanted !== null) limit.mutate({ id: peer.id, perHour: wanted }, { onSuccess: () => setPerHour(null) })
         }}
       >
         <label className="flex flex-wrap items-center gap-2">
@@ -237,12 +346,13 @@ function Paired({ peer }: { peer: Peer }) {
           />
           <span>requests an hour from it</span>
         </label>
-        {valid && wanted !== peer.requests_per_hour && (
+        {wanted !== null && wanted !== peer.requests_per_hour && (
           <Button type="submit" size="sm" busy={limit.isPending}>
             Save
           </Button>
         )}
       </form>
+      {canShare && <Sharing peer={peer} full={full} />}
       {hello.data && <Notice tone={hello.data.ok ? undefined : 'warn'}>{hello.data.detail}</Notice>}
       {(hello.isError || end.isError || limit.isError) && (
         <Notice tone="error">{errorMessage(hello.error ?? end.error ?? limit.error)}</Notice>
@@ -253,9 +363,9 @@ function Paired({ peer }: { peer: Peer }) {
 }
 
 /**
- * Settings → Other servers (admins): the Humpback servers this one is paired with. Pairing
- * is the foundation for what servers do together later (sharing a library with friends,
- * passing metadata on); for now a pairing can be made, checked, limited and ended.
+ * Settings → Other servers (admins): the Humpback servers this one is paired with, and
+ * which of their people this server's library is shared with. Pairing is also the
+ * foundation for what servers do together later (passing metadata on).
  */
 export function OtherServersPage() {
   const found = useFederation()
@@ -268,6 +378,13 @@ export function OtherServersPage() {
         Other Humpback servers this one knows. There’s no central service: two servers are paired by their admins, and everything one asks
         of the other is signed. Pairing by itself shares nothing.
       </p>
+      {now.has_library && now.peers.length > 0 && (
+        <Notice>
+          Sharing your library is for people you know, with music that’s yours to share with them: named people only, {now.most_people} at
+          most (now {now.shared_with}). They play it from this server, in their own Humpback; nothing is copied to theirs. You see how much
+          each has played, and this server sees which tracks.
+        </Notice>
+      )}
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <ThisServer name={now.name} address={now.address} keyId={now.key_id} reachable={now.reachable} />
         <Pair invites={now.invites} />
@@ -277,7 +394,7 @@ export function OtherServersPage() {
           ) : (
             <ul className="divide-y divide-border">
               {now.peers.map((peer) => (
-                <Paired key={peer.id} peer={peer} />
+                <Paired key={peer.id} peer={peer} canShare={now.has_library} full={now.shared_with >= now.most_people} />
               ))}
             </ul>
           )}

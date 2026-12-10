@@ -31,10 +31,72 @@ export const usePairWith = () => useChange((link: string) => unwrap(api.POST('/a
 export const useEndPairing = () =>
   useChange((id: number) => unwrap(api.DELETE('/api/federation/pairings/{peer_id}', { params: { path: { peer_id: id } } })))
 
+/** A pairing's limits: requests an hour, and megabytes of music a day for each of its people. */
 export const useLimitPairing = () =>
-  useChange(({ id, perHour }: { id: number; perHour: number }) =>
-    unwrap(api.PATCH('/api/federation/pairings/{peer_id}', { params: { path: { peer_id: id } }, body: { requests_per_hour: perHour } })),
+  useChange(({ id, perHour, mbPerDay }: { id: number; perHour?: number; mbPerDay?: number }) =>
+    unwrap(
+      api.PATCH('/api/federation/pairings/{peer_id}', {
+        params: { path: { peer_id: id } },
+        body: { requests_per_hour: perHour ?? null, stream_mb_per_day: mbPerDay ?? null },
+      }),
+    ),
   )
+
+// --- sharing this server's library with people at a paired server ---
+
+export type SharedWith = Schemas['PeerGrantOut']
+
+const sharedKey = (peerId: number) => ['federation', 'shared-with', peerId] as const
+
+/** Which of a paired server's people this server's library is shared with, and what each has used. */
+export function useSharedWith(peerId: number) {
+  return useQuery({
+    queryKey: sharedKey(peerId),
+    queryFn: () => unwrap(api.GET('/api/federation/pairings/{peer_id}/grants', { params: { path: { peer_id: peerId } } })),
+  })
+}
+
+/** Share the library with one of that server's people, by their name there. */
+export const useShareWith = () =>
+  useChange(({ id, person }: { id: number; person: string }) =>
+    unwrap(api.POST('/api/federation/pairings/{peer_id}/grants', { params: { path: { peer_id: id } }, body: { person } })),
+  )
+
+export const useStopSharing = () =>
+  useChange(({ id, grant }: { id: number; grant: number }) =>
+    unwrap(api.DELETE('/api/federation/pairings/{peer_id}/grants/{grant_id}', { params: { path: { peer_id: id, grant_id: grant } } })),
+  )
+
+// --- libraries paired servers share with the person signed in ---
+
+export type SharedLibrary = Schemas['SharedLibraryOut']
+
+const mineKey = ['shared-libraries'] as const
+
+export function useSharedLibraries() {
+  return useQuery({ queryKey: mineKey, queryFn: () => unwrap(api.GET('/api/shared-libraries')) })
+}
+
+/** After a change to what's shared with the person: the list, and the library it's part of. */
+function useMine<A>(run: (arg: A) => Promise<Schemas['SharedLibrariesOut']>) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: run,
+    onSuccess: (now) => {
+      qc.setQueryData(mineKey, now)
+      void qc.invalidateQueries({ queryKey: ['servers'] })
+    },
+  })
+}
+
+export const useAcceptShared = () =>
+  useMine((id: number) => unwrap(api.POST('/api/shared-libraries/{share_id}/accept', { params: { path: { share_id: id } } })))
+
+export const useLeaveShared = () =>
+  useMine((id: number) => unwrap(api.DELETE('/api/shared-libraries/{share_id}', { params: { path: { share_id: id } } })))
+
+/** Ask the paired servers again what they share (they're asked every hour anyway). */
+export const useRefreshShared = () => useMine(() => unwrap(api.POST('/api/shared-libraries/refresh')))
 
 /** Ask a paired server whether it still knows this one. */
 export const useSayHello = () =>

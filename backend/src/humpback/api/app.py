@@ -62,6 +62,7 @@ from humpback.api.routes import (
     saved_sessions,
     scrobblers,
     servers,
+    shared_libraries,
     sharing,
     sonic,
     stats,
@@ -259,6 +260,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(federation.router)
     app.include_router(federation.peers)
     app.include_router(federation.well_known)
+    app.include_router(shared_libraries.serve)
+    app.include_router(shared_libraries.router)
 
     if settings.static_dir:
         _mount_spa(app, settings.static_dir)
