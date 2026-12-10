@@ -2,19 +2,22 @@
 
 /* Theme tokens. Dark is the default; light applies via [data-theme='light']. */
 @theme {
-  /* The app's own colours (plate, ink and amber). The logo's are in src/brand.ts. */
-  --color-bg: #17181c;
-  --color-surface: #1f2025;
-  --color-surface-2: #292a30;
-  --color-border: #34353c;
-  --color-text: #f1efe9;
-  --color-muted: #a19f99;
-  --color-accent: #f2ad45;
-  --color-accent-strong: #f6c06d;
-  --color-on-accent: #1c1d21;
+  /* The app's colours are the brand's (branding/humpback): the deep navy (Abyss) and the
+     off-white (Foam) for the page and its text, the waves' teal (Sonar) for what's chosen or
+     pressed. The flipper's coral (Krill) stays the logo's. */
+  --color-bg: #0b1c2c;
+  --color-surface: #11263a;
+  --color-surface-2: #193349;
+  --color-border: #264559;
+  --color-text: #eaf4f4;
+  --color-muted: #94aab6;
+  --color-accent: #4fd1c5;
+  --color-accent-strong: #7cdfd5;
+  --color-on-accent: #0b1c2c;
   /* Single-series chart marks (validated >= 3:1 against the surface in each theme). */
-  --color-chart: #f2ad45;
-  --color-ok: #3ccf91;
+  --color-chart: #4fd1c5;
+  /* (A yellower green than usual, to stand apart from the teal.) */
+  --color-ok: #8bd450;
   --color-warn: #f5c451;
   --color-danger: #f0616d;
   /* Categorical chart slots, in this order (validated: adjacent pairs, colour-blind safe,
@@ -23,18 +26,18 @@
   --color-series-2: #d95926;
   --color-series-3: #199e70;
   --color-series-4: #c98500;
-  --color-series-other: #6b6a66;
-  /* Kinds of lyrics: one hue, plain -> synced -> word-synced (validated as an ordinal ramp),
-     and neutrals for instrumental and none. */
-  --color-lyrics-plain: #7d5a2c;
-  --color-lyrics-synced: #b98238;
-  --color-lyrics-word: #f2ad45;
-  --color-lyrics-instrumental: #8b8a85;
-  --color-lyrics-none: #3d3e45;
+  --color-series-other: #6b7f8a;
+  /* Kinds of lyrics: one hue, plain -> synced -> word-synced (an ordinal ramp), and neutrals
+     for instrumental and none. */
+  --color-lyrics-plain: #2a6f75;
+  --color-lyrics-synced: #38a39b;
+  --color-lyrics-word: #7cdfd5;
+  --color-lyrics-instrumental: #8497a3;
+  --color-lyrics-none: #264559;
   /* How good something is, on the format and lyrics pills' borders: the best there is (green),
      good (yellow), fair (orange). Blue is for "made better on the way" (loudness levelling)
      and nothing else, as Plexamp has it. */
-  --color-grade-best: #3ccf91;
+  --color-grade-best: #8bd450;
   --color-grade-good: #f5c451;
   --color-grade-fair: #e8833a;
   --color-grade-improved: #4a9cf0;
@@ -47,32 +50,32 @@
 @property --color-accent {
   syntax: '<color>';
   inherits: true;
-  initial-value: #f2ad45;
+  initial-value: #4fd1c5;
 }
 @property --color-accent-strong {
   syntax: '<color>';
   inherits: true;
-  initial-value: #f6c06d;
+  initial-value: #7cdfd5;
 }
 @property --color-bg {
   syntax: '<color>';
   inherits: true;
-  initial-value: #17181c;
+  initial-value: #0b1c2c;
 }
 @property --color-surface {
   syntax: '<color>';
   inherits: true;
-  initial-value: #1f2025;
+  initial-value: #11263a;
 }
 @property --color-surface-2 {
   syntax: '<color>';
   inherits: true;
-  initial-value: #292a30;
+  initial-value: #193349;
 }
 @property --color-border {
   syntax: '<color>';
   inherits: true;
-  initial-value: #34353c;
+  initial-value: #264559;
 }
 :root.cover-colours {
   transition:
@@ -88,30 +91,30 @@
 }
 
 :root[data-theme='light'] {
-  --color-bg: #f7f5f0;
+  --color-bg: #eaf4f4;
   --color-surface: #ffffff;
-  --color-surface-2: #efece5;
-  --color-border: #dedad1;
-  --color-text: #1c1d21;
-  --color-muted: #66645e;
-  --color-accent: #d9821a;
-  --color-accent-strong: #b86c12;
-  --color-on-accent: #1c1d21;
-  --color-chart: #c97716;
-  --color-ok: #198754;
+  --color-surface-2: #dcebeb;
+  --color-border: #c3d8d9;
+  --color-text: #0b1c2c;
+  --color-muted: #4d6370;
+  --color-accent: #278681;
+  --color-accent-strong: #1c5f62;
+  --color-on-accent: #ffffff;
+  --color-chart: #278681;
+  --color-ok: #2e7d32;
   --color-warn: #a86b00;
   --color-danger: #c62f3c;
   --color-series-1: #2a78d6;
   --color-series-2: #eb6834;
   --color-series-3: #1baf7a;
   --color-series-4: #eda100;
-  --color-series-other: #b5b3ad;
-  --color-lyrics-plain: #e09a45;
-  --color-lyrics-synced: #b86c12;
-  --color-lyrics-word: #7a4708;
-  --color-lyrics-instrumental: #9a978f;
-  --color-lyrics-none: #d9d6ce;
-  --color-grade-best: #198754;
+  --color-series-other: #a9b9c0;
+  --color-lyrics-plain: #7cc9c2;
+  --color-lyrics-synced: #278681;
+  --color-lyrics-word: #134448;
+  --color-lyrics-instrumental: #8fa1aa;
+  --color-lyrics-none: #c3d8d9;
+  --color-grade-best: #2e7d32;
   --color-grade-good: #b98400;
   --color-grade-fair: #c2540f;
   --color-grade-improved: #2a78d6;

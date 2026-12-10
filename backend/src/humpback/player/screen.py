@@ -96,7 +96,7 @@ def render(
 ) -> bytes:
     """The screen, as a PNG."""
     big, medium, small = fonts
-    image = Image.new("RGB", (W, H), "#17181c")
+    image = Image.new("RGB", (W, H), "#0b1c2c")
     art: Image.Image | None = None
     if cover:
         try:
@@ -129,13 +129,13 @@ def render(
     height = len(title_lines) * 100 + 24 + len(by_lines) * 60
     y = (H - height) // 2
     for line in title_lines:
-        draw.text((tx, y), line, font=big, fill="#f7f5f0")
+        draw.text((tx, y), line, font=big, fill="#eaf4f4")
         y += 100
     y += 24
     for line in by_lines:
         draw.text((tx, y), line, font=medium, fill="#d8d4cc")
         y += 60
-    draw.text((W - 80, H - 70), "humpback", font=small, fill="#a19f99", anchor="rs")
+    draw.text((W - 80, H - 70), "humpback", font=small, fill="#94aab6", anchor="rs")
     out = io.BytesIO()
     image.save(out, "PNG")
     return out.getvalue()

@@ -78,13 +78,13 @@ export function siteColours(): MapColours {
   const get = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback
   const light = document.documentElement.dataset.theme === 'light'
   return {
-    bg: get('--color-surface-2', light ? '#efece5' : '#292a30'),
+    bg: get('--color-surface-2', light ? '#dcebeb' : '#193349'),
     water: light ? '#c9d6dd' : '#1c242c',
-    road: get('--color-surface', light ? '#ffffff' : '#1f2025'),
+    road: get('--color-surface', light ? '#ffffff' : '#11263a'),
     major: light ? '#d9d2c3' : '#3b3d44',
-    border: get('--color-border', light ? '#dedad1' : '#34353c'),
-    label: get('--color-muted', light ? '#66645e' : '#a19f99'),
-    halo: get('--color-surface-2', light ? '#efece5' : '#292a30'),
+    border: get('--color-border', light ? '#c3d8d9' : '#264559'),
+    label: get('--color-muted', light ? '#4d6370' : '#94aab6'),
+    halo: get('--color-surface-2', light ? '#dcebeb' : '#193349'),
   }
 }
 

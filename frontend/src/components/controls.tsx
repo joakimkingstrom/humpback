@@ -229,8 +229,8 @@ export function FilePicker({
 
 const SWATCHES = [
   '#ffffff', '#d4d4d4', '#8a8a8a', '#3a3a3a', '#000000',
-  '#f2ad45', '#d9821a', '#e5484d', '#e93d82', '#8e4ec6',
-  '#3e63dd', '#0090ff', '#12a594', '#30a46c', '#ffc53d',
+  '#4fd1c5', '#ff7a5c', '#e5484d', '#e93d82', '#8e4ec6',
+  '#3e63dd', '#0090ff', '#278681', '#30a46c', '#ffc53d',
 ] // prettier-ignore
 
 /** A colour as hue (0–360), saturation and brightness (0–1): what the picker moves. */

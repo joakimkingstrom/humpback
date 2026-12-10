@@ -84,7 +84,7 @@ describe('AppearancePage', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     )
-    expect(await screen.findByRole('radio', { name: 'Amber' })).toHaveAttribute('aria-checked', 'true')
+    expect(await screen.findByRole('radio', { name: 'Sonar' })).toHaveAttribute('aria-checked', 'true')
     fireEvent.click(screen.getByRole('radio', { name: 'Blue' }))
     expect(await screen.findByRole('radio', { name: 'Blue' })).toHaveAttribute('aria-checked', 'true')
     await vi.waitFor(async () => {

@@ -1,23 +1,23 @@
 /* The settings window, in Humpback's colours (as the connect screen). */
 :root {
   color-scheme: dark light;
-  --bg: #1c1d21;
-  --surface: #26272c;
-  --border: #3a3b42;
-  --text: #ececf0;
-  --muted: #9a9ba5;
-  --accent: #f2ad45;
-  --on-accent: #1c1d21;
+  --bg: #0b1c2c;
+  --surface: #11263a;
+  --border: #264559;
+  --text: #eaf4f4;
+  --muted: #94aab6;
+  --accent: #4fd1c5;
+  --on-accent: #0b1c2c;
   --danger: #e5484d;
 }
 @media (prefers-color-scheme: light) {
   :root {
-    --bg: #f6f3ec;
+    --bg: #eaf4f4;
     --surface: #ffffff;
-    --border: #ddd8cc;
-    --text: #1c1d21;
-    --muted: #6b6c75;
-    --accent: #d98a17;
+    --border: #c3d8d9;
+    --text: #0b1c2c;
+    --muted: #4d6370;
+    --accent: #278681;
     --on-accent: #ffffff;
     --danger: #c7353a;
   }

@@ -6,20 +6,21 @@
 export type Rgb = [number, number, number]
 export type Theme = 'dark' | 'light'
 
-/** The theme's own amber; a user without a choice keeps the stylesheet's values. */
-export const BRAND = '#f2ad45'
-const SURFACE: Record<Theme, string> = { dark: '#1f2025', light: '#ffffff' }
-const INK = { dark: '#1c1d21', light: '#ffffff' }
+/** The brand's teal (Sonar); a user without a choice keeps the stylesheet's values. */
+export const BRAND = '#4fd1c5'
+const SURFACE: Record<Theme, string> = { dark: '#11263a', light: '#ffffff' }
+const INK = { dark: '#0b1c2c', light: '#ffffff' }
 const MIN_CONTRAST = 3
 
 export const PRESETS: [string, string][] = [
-  ['Amber', BRAND],
+  ['Sonar', BRAND],
+  ['Krill', '#ff7a5c'],
+  ['Amber', '#f2ad45'],
   ['Red', '#e5484d'],
   ['Pink', '#e93d82'],
   ['Purple', '#8e4ec6'],
   ['Blue', '#3e63dd'],
   ['Sky', '#0090ff'],
-  ['Teal', '#12a594'],
   ['Green', '#30a46c'],
 ]
 
@@ -94,8 +95,8 @@ export function applyAccent(color: string | null | undefined, theme: Theme, root
 // --- colours from what's playing --------------------------------------------------------------
 
 const BASE: Record<Theme, Record<string, string>> = {
-  dark: { '--color-bg': '#17181c', '--color-surface': '#1f2025', '--color-surface-2': '#292a30', '--color-border': '#34353c' },
-  light: { '--color-bg': '#f7f5f0', '--color-surface': '#ffffff', '--color-surface-2': '#efece5', '--color-border': '#dedad1' },
+  dark: { '--color-bg': '#0b1c2c', '--color-surface': '#11263a', '--color-surface-2': '#193349', '--color-border': '#264559' },
+  light: { '--color-bg': '#eaf4f4', '--color-surface': '#ffffff', '--color-surface-2': '#dcebeb', '--color-border': '#c3d8d9' },
 }
 // How much of the cover's colour each surface takes: a tint, the text stays as readable.
 const TINT: Record<Theme, Record<string, number>> = {
