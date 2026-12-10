@@ -93,6 +93,7 @@ describe('AppearancePage', () => {
         accent: '#3e63dd',
         skip_threshold: 80,
         phone_start: 'rate',
+        fonts: { heading: null, display: null, text: null },
         theme: null,
         style: null,
         achievements: true,

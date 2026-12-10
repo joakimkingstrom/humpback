@@ -290,6 +290,7 @@ const DEFAULT_PREFERENCES: Schemas['Preferences'] = {
   accent: null,
   skip_threshold: 80,
   phone_start: 'rate',
+  fonts: { heading: null, display: null, text: null },
   theme: null,
   style: null,
   achievements: true,

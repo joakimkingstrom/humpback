@@ -11180,6 +11180,28 @@ export interface components {
              */
             problem?: string | null;
         };
+        /**
+         * FontChoices
+         * @description Fonts of the person's own choosing for the app itself, from those offered here (the
+         *     text logo fonts). None: the app's own.
+         */
+        FontChoices: {
+            /**
+             * Heading
+             * @description Page and card titles.
+             */
+            heading?: string | null;
+            /**
+             * Display
+             * @description Names and numbers.
+             */
+            display?: string | null;
+            /**
+             * Text
+             * @description Everything else.
+             */
+            text?: string | null;
+        };
         /** FontGroup */
         FontGroup: {
             /** Name */
@@ -15770,6 +15792,7 @@ export interface components {
              * @enum {string}
              */
             phone_start: "rate" | "home";
+            fonts?: components["schemas"]["FontChoices"];
             game?: components["schemas"]["GameSettings"];
             releases?: components["schemas"]["ReleaseSettings"];
             gig_playlists?: components["schemas"]["GigPlaylistSettings"];

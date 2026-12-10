@@ -423,6 +423,7 @@ Tell people when something they rely on stops working, before they notice it the
 ## Profile
 - A profile page (/profile, from the avatar in the header): name, picture and email from Plex, when you joined, admin badge; scrobbles, ratings and gigs been to (each linking to its page) and how far back your history goes; your servers (yours or shared with you).
 - Personal preferences in one place: the accent colour and what the app opens on a phone (moved from Settings → Appearance, which now leads here); the theme on the account (dark or light on every device, or per device as before: the header's ☀ / ☾ then saves to the account too when it has a theme); achievements on or off (Phase 19); for admins, whether to get the instance's notifications (Phase 17).
+- **Fonts of your own** (Settings → Common → Theme and appearance, `components/FontsCard.tsx`, `fonts.ts`). Three parts of the app's text each take a font of the person's choosing: headings (`--font-heading`), names and numbers (`--font-display`) and everything else (`--font-sans`). The choice is from the fonts offered here (the text logo fonts an admin picks), whose files this server already has (`GET /api/artwork/fonts/file`), so no browser asks Google for them; it's kept on the account (`preferences.fonts`) and applied as the app loads, with the app's own font left behind it in case the file can't be had. A font has the one file, so bold is the browser's thickening of it.
 - Settings → Appearance moved here (Settings keeps servers, services and admin).
 
 ## Achievements

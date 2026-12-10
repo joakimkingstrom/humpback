@@ -32,6 +32,7 @@ import { RememberPlays } from './RememberPlays'
 import { useActiveServer } from '../api/library'
 import { QuickMenu } from './QuickMenu'
 import { GetStarted } from './GetStarted'
+import { applyFonts } from '../fonts'
 import { ImportWizard } from './ImportWizard'
 import { TourHost, TourOffer } from './Tour'
 import { useCastSettings } from '../api/cast'
@@ -265,6 +266,9 @@ export function Layout() {
     // (Play's pointers are drawn in them.)
     applyPointers()
   }, [accent, cover, theme])
+  // Fonts of their own choosing (Settings → Common → Theme and appearance).
+  const fonts = me?.preferences?.fonts
+  useEffect(() => applyFonts(fonts), [fonts])
   useAppTime(Boolean(me))
   // A theme saved to the account wins over this browser's own choice.
   const savedTheme = me?.preferences?.theme ?? null

@@ -195,7 +195,7 @@ export const COMMON_PAGES = [
     slug: 'look',
     label: 'Theme and appearance',
     keywords:
-      "theme light dark system style soft pop your own colours from what's playing background album covers blur accent colour phone open on rate home screen install",
+      "theme light dark system style soft pop your own colours from what's playing background album covers blur accent colour fonts typeface headings text phone open on rate home screen install",
   },
   {
     slug: 'music',

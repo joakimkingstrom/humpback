@@ -202,6 +202,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "accent": None,
         "skip_threshold": 80,
         "phone_start": "rate",
+        "fonts": {"heading": None, "display": None, "text": None},
         "game": GAME,
         "releases": {"kinds": ["album", "ep"], "follow_rating": 8, "follow_top": 50},
         "gig_playlists": {
@@ -285,6 +286,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "accent": "#3e63dd",
         "skip_threshold": 80,
         "phone_start": "rate",
+        "fonts": {"heading": None, "display": None, "text": None},
         "game": GAME,
         "releases": {"kinds": ["album", "ep"], "follow_rating": 8, "follow_top": 50},
         "gig_playlists": {

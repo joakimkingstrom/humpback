@@ -12,6 +12,7 @@ import { EqualiserCard } from '../components/EqualiserCard'
 import { SharingSettings } from '../components/SharingSettings'
 import { ShortcutSettings } from '../components/ShortcutSettings'
 import { ThemeOptions } from '../components/ThemeOptions'
+import { FontsCard } from '../components/FontsCard'
 import { Card } from '../components/ui'
 import { Stepper } from '../components/controls'
 import { YourNewsFeedsCard } from '../components/News'
@@ -890,6 +891,7 @@ function Look() {
             </span>
           </label>
         </Card>
+        <FontsCard />
       </div>
       <AppearancePage />
     </div>

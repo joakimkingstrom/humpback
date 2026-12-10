@@ -396,6 +396,15 @@ TODAY_CHARTS: tuple[TodayChart, ...] = ("billboard", "uk", "se")
 MAX_THEMES = 10
 
 
+class FontChoices(BaseModel):
+    """Fonts of the person's own choosing for the app itself, from those offered here (the
+    text logo fonts). None: the app's own."""
+
+    heading: str | None = Field(default=None, max_length=64, description="Page and card titles.")
+    display: str | None = Field(default=None, max_length=64, description="Names and numbers.")
+    text: str | None = Field(default=None, max_length=64, description="Everything else.")
+
+
 class Preferences(BaseModel):
     """Per-user settings, stored on the account so they follow the user across devices."""
 
@@ -416,6 +425,7 @@ class Preferences(BaseModel):
     phone_start: Literal["rate", "home"] = Field(
         default="rate", description="The page the app opens on, on a phone."
     )
+    fonts: FontChoices = Field(default_factory=FontChoices)
     game: GameSettings = Field(default_factory=GameSettings)
     releases: ReleaseSettings = Field(default_factory=ReleaseSettings)
     gig_playlists: GigPlaylistSettings = Field(default_factory=GigPlaylistSettings)

@@ -56,6 +56,7 @@ beforeEach(() => {
           ratings: 5000,
           gigs: 42,
         })
+      if (url.pathname === '/api/artwork/fonts') return json([])
       return json({})
     }),
   )
