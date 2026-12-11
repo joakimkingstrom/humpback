@@ -1034,6 +1034,8 @@ const HERO_SIZING = {
  * logo (else the name), and play and shuffle. Nothing to show: no header. */
 function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArtist }) {
   const fanart = `/api/servers/${serverId}/library/artists/${a.rating_key}/fanart`
+  // (In the pictures' addresses: it changes when the owner chooses another, so that one shows.)
+  const stamp = a.fanart?.version ? `?v=${a.fanart.version}` : ''
   const [background, setBackground] = useState<'fanart' | 'plex' | null>(() => heroPicture(a))
   const [logo, setLogo] = useState(a.fanart ? a.fanart.logo : true)
   const [shown, setShown] = useState(false)
@@ -1068,7 +1070,7 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
     probe.src = `${fanart}/background`
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  const src = background === 'fanart' ? `${fanart}/background` : background === 'plex' ? imageUrl(serverId, a.art, 1600) : null
+  const src = background === 'fanart' ? `${fanart}/background${stamp}` : background === 'plex' ? imageUrl(serverId, a.art, 1600) : null
   if (!src) return null
   const round = 'flex items-center justify-center rounded-full shadow-lg transition-transform hover:scale-105'
   const menu = menuProps({ kind: 'artist', serverId, key: a.rating_key, title: a.title })
@@ -1132,7 +1134,7 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
       <div className="absolute inset-x-5 bottom-5 flex items-end justify-between gap-4">
         {logo ? (
           <img
-            src={`${fanart}/logo`}
+            src={`${fanart}/logo${stamp}`}
             alt={a.title}
             onError={() => setLogo(false)}
             className="max-h-24 min-w-0 max-w-[60%] object-contain object-left drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]"
@@ -1460,7 +1462,8 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
     <>
       <BackLink to="/library/artists" label="Library" />
       <ArtistSteps serverId={serverId} artistKey={artistKey} />
-      {play && <ArtistHero key={a.rating_key} serverId={serverId} artist={a} />}
+      {/* (Made afresh when the owner changes its picture or logo: it starts from what there is.) */}
+      {play && <ArtistHero key={`${a.rating_key}:${JSON.stringify(a.fanart ?? null)}`} serverId={serverId} artist={a} />}
       {play ? (
         // Play: the widgets beside the header too, so the bio isn't as wide as the window.
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

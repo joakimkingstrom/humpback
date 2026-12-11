@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ArtistLogosPage } from './ArtistLogosPage'
 
@@ -71,19 +71,39 @@ it('finds an artist, chooses a logo, says why an upload won’t do, and goes bac
   const calls = serve()
   fireEvent.change(await screen.findByPlaceholderText('Search your artists'), { target: { value: 'port' } })
   fireEvent.click(await screen.findByRole('button', { name: 'Portishead' }))
-  // The header picture first: nothing on fanart.tv for it here, so an upload is offered.
+  // It opens on the logo. The header picture: nothing on fanart.tv for it here, so an upload is offered.
+  expect(await screen.findByText(/The most liked one on fanart.tv, chosen by itself/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Header picture' }))
   expect(await screen.findByText('fanart.tv has no header picture for this artist. You can upload one.')).toBeInTheDocument()
+  expect(screen.getByLabelText('Upload a picture')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Logo' }))
   expect(await screen.findByText(/The most liked one on fanart.tv, chosen by itself/)).toBeInTheDocument()
-  expect(screen.getByRole('img', { name: 'Portishead’s logo' }).getAttribute('src')).toMatch(
-    /^\/api\/servers\/1\/library\/artists\/99\/fanart\/logo\?v=/,
-  )
+  // The header in small, at its own shape: the picture and the logo over it, asked for anew.
+  const logoNow = () => screen.getByRole('img', { name: 'Portishead’s logo' }).getAttribute('src')!
+  expect(logoNow()).toMatch(/^\/api\/servers\/1\/library\/artists\/99\/fanart\/logo\?v=/)
+  const before = logoNow()
+  const preview = screen.getByTestId('header-preview')
+  const shape = () => preview.style.aspectRatio
+  const standard = shape()
+  expect(standard).toMatch(/^\d+ \/ \d/)
+  // (Its size starts at the one set, and can be changed to look: taller once the picture's own shape is known.)
+  expect(screen.getByRole('button', { name: 'Standard' })).toHaveAttribute('aria-pressed', 'true')
+  const picture = screen.getByRole('img', { name: 'Portishead’s header picture' })
+  Object.defineProperty(picture, 'naturalWidth', { value: 1000 })
+  Object.defineProperty(picture, 'naturalHeight', { value: 1000 })
+  fireEvent.load(picture)
+  fireEvent.click(screen.getByRole('button', { name: 'Whole' }))
+  expect(shape()).not.toBe(standard)
+  fireEvent.click(screen.getByRole('button', { name: 'Standard' }))
+  expect(shape()).toBe(standard)
   expect(screen.queryByRole('button', { name: 'Back to the most liked' })).toBeNull()
 
   const other = screen.getByRole('button', { name: 'Logo 12, 1 like' })
   expect(other).toHaveAttribute('aria-pressed', 'false')
   fireEvent.click(other)
   expect(await screen.findByText('One you chose.')).toBeInTheDocument()
+  // (The preview shows the one chosen, without the page being loaded again.)
+  await waitFor(() => expect(logoNow()).not.toBe(before))
   expect(screen.getByRole('button', { name: 'Logo 12, 1 like' })).toHaveAttribute('aria-pressed', 'true')
   expect(calls.find((c) => c.call.startsWith('PUT'))?.body).toEqual({ id: '12' })
 

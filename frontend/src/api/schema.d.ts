@@ -10024,6 +10024,12 @@ export interface components {
              * @default false
              */
             background_chosen: boolean;
+            /**
+             * Version
+             * @description Changes when the header picture or the logo does: for their addresses.
+             * @default 0
+             */
+            version: number;
         };
         /**
          * ArtistLinksOut

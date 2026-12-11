@@ -524,6 +524,7 @@ describe('Artist page', () => {
     // Explore: by the name.
     renderArtist()
     fireEvent.click(await screen.findByRole('button', { name: 'Choose Portishead’s header' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Header picture' }))
     expect(await screen.findByText('One you uploaded.')).toBeInTheDocument()
     cleanup()
     // Play: in the header, which shows the chosen picture, not the library's.

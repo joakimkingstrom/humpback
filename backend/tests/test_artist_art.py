@@ -65,6 +65,7 @@ async def test_artist_fanart(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
         "background": False,
         "logo": False,
         "background_chosen": False,
+        "version": 0,
     }
 
     async with get_sessionmaker()() as db:
@@ -80,11 +81,10 @@ async def test_artist_fanart(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
     assert logo.headers["content-type"] == "image/png"
     # Kept: fanart.tv isn't asked again (for a month), and the page knows what's there.
     assert asked.call_count == 1
-    assert (await owner.get(page)).json()["fanart"] == {
-        "background": True,
-        "logo": True,
-        "background_chosen": False,
-    }
+    seen = (await owner.get(page)).json()["fanart"]
+    # (A number for the pictures' addresses, which changes when a picture does.)
+    assert seen.pop("version") > 0
+    assert seen == {"background": True, "logo": True, "background_chosen": False}
     assert (await owner.get(f"{url}/poster")).status_code == 422
     assert (
         await owner.get(f"/api/servers/{sid}/library/artists/999999/fanart/logo")
@@ -188,6 +188,7 @@ async def test_the_owner_chooses_an_artists_logo(
     # one is said to be, so it comes before the library's own.
     page = f"/api/servers/{sid}/library/artists/{key}"
     assert (await owner.get(page)).json()["fanart"]["background_chosen"] is False
+    seen_before = (await owner.get(page)).json()["fanart"]["version"]
     assert (await owner.get(f"{url}/background/choices")).json() == {
         "choices": [{"id": "21", "likes": 3}],
         "chosen": None,
@@ -198,6 +199,7 @@ async def test_the_owner_chooses_an_artists_logo(
     ).status_code == 204
     assert (await owner.get(f"{url}/background/choices")).json()["chosen"] == "upload"
     assert (await owner.get(page)).json()["fanart"]["background_chosen"] is True
+    assert (await owner.get(page)).json()["fanart"]["version"] >= seen_before
     assert (
         await owner.put(f"{url}/background", json={"id": "21"}, headers=CSRF)
     ).status_code == 204

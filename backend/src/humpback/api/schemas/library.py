@@ -1044,6 +1044,10 @@ class ArtistFanartOut(BaseModel):
         default=False,
         description="The owner chose the header picture: it comes before the library's own.",
     )
+    version: int = Field(
+        default=0,
+        description="Changes when the header picture or the logo does: for their addresses.",
+    )
 
 
 class ArtistDetail(ArtistSummary):

@@ -617,7 +617,9 @@ async def get_artist(
         seen = artist_art.known(settings, mbid)
         fanart = (
             ArtistFanartOut(
-                **seen, background_chosen=artist_art.chosen(settings, mbid, "background")
+                **seen,
+                background_chosen=artist_art.chosen(settings, mbid, "background"),
+                version=artist_art.version(settings, mbid),
             )
             if seen is not None
             else None

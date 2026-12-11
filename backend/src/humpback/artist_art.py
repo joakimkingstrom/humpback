@@ -84,6 +84,21 @@ def chosen(settings: Settings, mbid: str | None, kind: Kind) -> bool:
     )
 
 
+def version(settings: Settings, mbid: str | None) -> int:
+    """A number that changes when either of the artist's header pictures does (when they
+    were last written): for a picture's address, so a browser doesn't show the old one."""
+    if not mbid or not musicbrainz.MBID.fullmatch(mbid):
+        return 0
+    latest = 0.0
+    for kind in FANART:
+        for file in (path(settings, mbid, kind), _chosen(settings, mbid, kind)):
+            try:
+                latest = max(latest, file.stat().st_mtime)
+            except OSError:
+                pass
+    return int(latest * 1000)
+
+
 def see_through(data: bytes) -> bool:
     """Whether a picture has a see-through background: some of it really is transparent
     (a PNG may be opaque all over). ImageError when it isn't a picture."""
