@@ -15818,6 +15818,12 @@ export interface components {
              */
             artist_hero: "standard" | "large" | "whole";
             /**
+             * Hide Artist Picture
+             * @description Play mode: leave the artist's round picture off their page when its header has a picture and the artist's logo.
+             * @default false
+             */
+            hide_artist_picture: boolean;
+            /**
              * Fades
              * @description Sweet fades: each song fades into the next, overlapping its quiet ending with the next one's quiet intro (from Plex's loudness ramps); an album's songs stay gapless.
              * @default true

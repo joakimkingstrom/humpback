@@ -168,6 +168,11 @@ class PlayerSettings(BaseModel):
         description="Play mode: how much of an artist's picture their page shows at first "
         "(the nearest size the picture allows).",
     )
+    hide_artist_picture: bool = Field(
+        default=False,
+        description="Play mode: leave the artist's round picture off their page when its "
+        "header has a picture and the artist's logo.",
+    )
     fades: bool = Field(
         default=True,
         description="Sweet fades: each song fades into the next, overlapping its quiet ending "

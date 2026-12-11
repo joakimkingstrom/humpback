@@ -1283,6 +1283,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
   const [view, setView] = useStoredChoice<AlbumsShownAs>('artist-albums-view', ARTIST_VIEWS, 'grid')
   const gigs = useArtistGigs(serverId, artistKey)
   const play = usePlayMode()
+  const hidePicture = usePlayerSettings().hide_artist_picture
   if (artist.isPending) return <Spinner />
   if (artist.isError) return <Notice tone="error">{errorMessage(artist.error)}</Notice>
   const a = artist.data
@@ -1310,12 +1311,16 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
   // the narrow one beside it.
   const header = (
     <div className={`flex flex-col gap-6 sm:flex-row ${play ? '' : 'mb-8'}`}>
-      <div className="relative w-40 shrink-0 self-center sm:self-start">
-        <ArtistPictureView serverId={serverId} artist={a} className="w-full">
-          <Artwork serverId={serverId} path={a.thumb} title={a.title} size={400} round className="w-full" />
-        </ArtistPictureView>
-        {(gigs.data?.length ?? 0) > 0 && <GigMarker className="bottom-[6%] right-[6%] size-9" />}
-      </div>
+      {/* (Play, when asked for in Settings: no round picture under a header that has the
+          artist's picture and logo already.) */}
+      {!(play && hidePicture && heroPicture(a) && a.fanart?.logo) && (
+        <div className="relative w-40 shrink-0 self-center sm:self-start">
+          <ArtistPictureView serverId={serverId} artist={a} className="w-full">
+            <Artwork serverId={serverId} path={a.thumb} title={a.title} size={400} round className="w-full" />
+          </ArtistPictureView>
+          {(gigs.data?.length ?? 0) > 0 && <GigMarker className="bottom-[6%] right-[6%] size-9" />}
+        </div>
+      )}
       <div className="min-w-0 flex-1 space-y-3">
         {/* (Play: with a picture header, the name's in it, not here too; no … beside it; the
             flag sits on the rating's row.) */}

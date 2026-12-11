@@ -504,4 +504,37 @@ describe('Artist page', () => {
     ).toHaveAttribute('href', '/library/artists/140')
     localStorage.removeItem('humpback-play-mode')
   })
+
+  it('in Play: no round picture under a header with the logo, when that’s chosen', async () => {
+    localStorage.setItem('humpback-play-mode', '1')
+    const base = vi.mocked(fetch).getMockImplementation()!
+    const serve = (logo: boolean, hide: boolean) =>
+      vi.mocked(fetch).mockImplementation(async (input) => {
+        const path = new URL((input as Request).url).pathname
+        const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
+        if (path === '/api/servers/1/library/artists/99')
+          return json({ ...artist(99, 'Portishead'), thumb: '/library/metadata/99/thumb/1', fanart: { background: true, logo } })
+        if (path === '/api/auth/me') return json({ id: 1, username: 'me', preferences: { player: { hide_artist_picture: hide } } })
+        return base(input)
+      })
+    const round = () => document.querySelector('img[src*="%2F99%2Fthumb%2F1"]')
+    // Chosen, and the header has the logo: only the header.
+    serve(true, true)
+    renderArtist(99)
+    expect(await screen.findByRole('img', { name: 'Portishead' })).toHaveAttribute('src', '/api/servers/1/library/artists/99/fanart/logo')
+    await vi.waitFor(() => expect(round()).toBeNull())
+    cleanup()
+    // Chosen, but no logo: the picture stays.
+    serve(false, true)
+    renderArtist(99)
+    await screen.findByText('Portishead', { selector: 'span' })
+    await vi.waitFor(() => expect(round()).not.toBeNull())
+    cleanup()
+    // Not chosen: the picture stays.
+    serve(true, false)
+    renderArtist(99)
+    await screen.findByRole('img', { name: 'Portishead' })
+    await vi.waitFor(() => expect(round()).not.toBeNull())
+    localStorage.removeItem('humpback-play-mode')
+  })
 })

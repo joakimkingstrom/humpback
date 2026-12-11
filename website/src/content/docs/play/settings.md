@@ -11,7 +11,7 @@ description: Settings → Play → Player.
   - **Sound**: the **quality**, **loudness levelling** and the **equaliser** (below).
 - **Fades and skipping**: fades between tracks (and gapless albums), and what **Next** does: a click skips (or fades), a long press fades (or skips), and how long a fade is. When a skip fades, the track playing fades out over that long and the next one comes in as a sweet fade brings it in.
 - **Radios and MOAR!**: what MOAR! adds (a track that sounds like this one, or another by the artist) and, for one by the artist, how it picks: from deep cuts to favourites. MOAR! never changes the DJ: its tracks are extra.
-- **Layout**: the sidebar, how much of an artist's picture their page shows at first, the mini player's size, which side now playing's cover is on, the track list.
+- **Layout**: the sidebar, how much of an artist's picture their page shows at first, whether the round picture is left off when the header has the artist's logo, the mini player's size, which side now playing's cover is on, the track list.
 - **Casting**: Chromecast and AirPlay.
 - **Public links**: links to albums, tracks and mix tapes (admins turn them on), with the most a link sends (its quality) and how much a day.
 - **Keyboard shortcuts**: see [Keyboard shortcuts](/play/shortcuts/).

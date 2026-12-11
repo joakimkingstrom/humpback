@@ -391,6 +391,7 @@ const DEFAULT_PLAYER: PlayerSettings = {
   track_list: 'flip',
   sidebar: true,
   artist_hero: 'standard',
+  hide_artist_picture: false,
   autoplay: true,
   history: true,
   autoplay_albums: 'next',

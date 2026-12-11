@@ -592,6 +592,17 @@ export function PlayLayout() {
                   onChange={(artist_hero) => put({ artist_hero })}
                 />,
               )}
+              <div className="mt-4">
+                {row(
+                  'Only the header, when it has a logo',
+                  'Leaves the round picture of the artist off their page when the header at the top has a picture and their logo.',
+                  <Switch
+                    on={settings.hide_artist_picture ?? false}
+                    onChange={(hide_artist_picture) => put({ hide_artist_picture })}
+                    label="Only the header, when it has a logo"
+                  />,
+                )}
+              </div>
             </div>
           </Card>
           <Card title="Now playing">
