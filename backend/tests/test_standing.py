@@ -406,6 +406,87 @@ async def test_which_network_an_address_is_on(monkeypatch: pytest.MonkeyPatch) -
     assert await standing.network_of("https://nowhere.example") is None
 
 
+async def test_a_crowd_of_new_servers_cant_shut_out_those_with_standing(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    truth = dict.fromkeys(_keys(2), "SE")
+    Source(monkeypatch, truth)
+    crowd = [Giver(f"Crowd{n}", dict.fromkeys(truth, "XX")) for n in range(standing.MOST_A_KEY)]
+    old = Giver("Old", dict(truth))
+    late = Giver("Late", dict(truth))
+    _, me = await _start(app, plex, *crowd, old, late)
+    await _stand(old)
+    assert await _take_all(me, *crowd) == 2 * standing.MOST_A_KEY  # (every place taken)
+    assert await _take_all(me, late) == 0  # (no standing: no place)
+    assert await _take_all(me, old) == 2  # (standing: it takes the place of one without)
+    async with get_sessionmaker()() as db:
+        by_key = dict(
+            (await db.execute(select(OpenClaim.key, func.count()).group_by(OpenClaim.key))).all()
+        )
+        assert set(by_key.values()) == {standing.MOST_A_KEY}
+        held = set(await db.scalars(select(OpenClaim.key).where(OpenClaim.server == old.id)))
+        assert held == set(truth)
+        # And however many of the crowd say the same, nothing is agreed.
+        assert await standing.agree(db) == 0
+
+
+async def test_servers_with_standing_that_disagree_agree_on_nothing(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    truth = dict.fromkeys(_keys(4), "SE")
+    Source(monkeypatch, truth)
+    odd = sorted(truth)[0]
+    honest = [Giver(f"H{n}", dict(truth)) for n in range(3)]
+    liars = [Giver(f"L{n}", dict(truth) | {odd: "XX"}) for n in range(3)]
+    _, me = await _start(app, plex, *honest, *liars)
+    assert await _take_all(me, *honest, *liars) == 24
+    nets = {g.address: f"10.{n}.0.0/16" for n, g in enumerate([*honest, *liars])}
+
+    async def network_of(address: str) -> str | None:
+        return nets.get(address)
+
+    monkeypatch.setattr(standing, "network_of", network_of)
+    await _stand(*honest, *liars)
+    async with get_sessionmaker()() as db:
+        # Three say one thing about `odd` and three another: neither is agreed.
+        assert await standing.agree(db) == 3
+        await db.commit()
+        assert set(await db.scalars(select(AgreedClaim.key))) == set(truth) - {odd}
+        # One server with standing saying otherwise is enough.
+        for liar in liars[1:]:
+            row = await db.get(OpenServer, liar.id)
+            assert row is not None
+            row.checked = 0
+        await db.commit()
+        await standing.agree(db)
+        assert set(await db.scalars(select(AgreedClaim.key))) == set(truth) - {odd}
+
+
+async def test_a_long_good_record_doesnt_buy_a_run_of_lies(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    truth = dict.fromkeys(_keys(12), "SE")
+    Source(monkeypatch, truth)
+    monkeypatch.setattr(standing, "A_DAY", 100)
+    turned = Giver("Turned", dict.fromkeys(truth, "XX"))
+    _, me = await _start(app, plex, turned)
+    async with get_sessionmaker()() as db:
+        row = await db.get(OpenServer, turned.id)
+        assert row is not None
+        row.checked = 1000  # (a thousand that matched, over years)
+        row.ok_since = utcnow() - dt.timedelta(days=900)
+        await db.commit()
+    assert await _take_all(me, turned) == 12
+    async with get_sessionmaker()() as db:
+        done, stopped = await standing.check(db, httpx.AsyncClient(), limit=4)
+        assert (done, stopped) == (4, [])  # (four wrong of 1,004: not yet)
+        done, stopped = await standing.check(db, httpx.AsyncClient(), limit=4)
+        assert (done, stopped) == (1, [turned.id])  # (the fifth in a fortnight)
+        assert await db.scalar(select(func.count()).select_from(OpenClaim)) == 0
+    row = await _server(turned)
+    assert row.stopped_at is not None and row.mismatches == standing.RECENT_STOP
+
+
 async def _stand(*givers: Giver) -> None:
     async with get_sessionmaker()() as db:
         for giver in givers:

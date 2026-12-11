@@ -46,6 +46,15 @@ too: what a server finds when checking is its own answer from then on, and it gi
 others like any other). A copy of someone's answer is nobody's evidence. The owner's "fill
 blanks" for the network puts in only what's established; what's merely agreed is offered.
 
+**Three attacks, and what meets them.** *A burst of new servers*: none has standing, so
+what they say alike is agreed by nobody, their records aren't in the network's figures
+(humpback.federation.census), and where a key's places are all taken, a server with
+standing takes one of theirs. *A server that earns standing and then lies*: five
+mismatches in fourteen days stop it however many matched before, and while it stands, an
+answer it gives differently from the others with standing is agreed by nobody. *A server
+that tells different servers different things*: each server judges what it was itself
+told, against the source, so the lied-to ones stop it and the others were told the truth.
+
 **Doubts.** A server whose own check found an answer wrong says so to those it meets: the
 key, and whose answer it was. A doubt from a server with standing isn't believed, only
 acted on: that server's answer to the key counts for nothing here until this server has
@@ -103,6 +112,8 @@ PAGES = 2  # pages' worth of answers taken at one meeting...
 FOLLOWS = 4  # ...in at most this many requests (several buckets, when they're small)
 AGAIN_DAYS = 7  # before a bucket is asked of the same server again
 MOST_A_KEY = 8  # servers whose answer to one key is kept
+RECENT_STOP = 5  # mismatches in RECENT_DAYS that stop a server, however long its record
+RECENT_DAYS = 14
 A_DAY = 3  # of one server's answers asked of the source a day
 CHECKS = 12  # a run
 EARN = 50  # answers that matched before a server has standing...
@@ -266,6 +277,25 @@ async def _keep(
             .having(func.count() >= MOST_A_KEY)
         )
     )
+    if full and has_standing(server, now):
+        # A crowd of new servers got there first: a server with standing takes the place
+        # of one without, so a crowd can't shut out the answers that count.
+        without = [
+            s.key_id
+            for s in await db.scalars(select(OpenServer).where(OpenServer.key_id != server.key_id))
+            if not has_standing(s, now)
+        ]
+        for key in sorted(full):
+            newest = await db.scalar(
+                select(OpenClaim)
+                .where(OpenClaim.key == key, OpenClaim.server.in_(without))
+                .order_by(OpenClaim.got_at.desc(), OpenClaim.id.desc())
+                .limit(1)
+            )
+            if newest is not None:
+                await db.delete(newest)
+                full.discard(key)
+        await db.flush()
     named = hashlib.sha256(body.encode()).hexdigest()
     rows = []
     for claim in given:
@@ -449,6 +479,7 @@ async def judge(db: AsyncSession, key: str, found: dict[str, Any], now: dt.datet
     and let go. Returns the servers stopped for it."""
     stopped: list[str] = []
     packs: set[str] = set()
+    since = (now - dt.timedelta(days=RECENT_DAYS)).isoformat()
     # (Whatever was agreed about it: this server has the source's own answer now.)
     await db.execute(delete(AgreedClaim).where(AgreedClaim.key == key))
     for claim in list(await db.scalars(select(OpenClaim).where(OpenClaim.key == key))):
@@ -475,10 +506,11 @@ async def judge(db: AsyncSession, key: str, found: dict[str, Any], now: dt.datet
             *server.evidence,
         ][: metadata.MOST_EVIDENCE]  # fmt: skip
         await db.execute(update(ClaimPack).where(ClaimPack.hash == claim.pack).values(flagged=True))
+        recent = sum(1 for e in server.evidence if e["at"] >= since)
         if (
             server.mismatches >= metadata.STOP_AT
             and server.mismatches > server.checked * metadata.STOP_SHARE
-        ):
+        ) or recent >= RECENT_STOP:  # (a long good record doesn't buy a run of lies)
             await db.flush()
             await stop(db, server, now)
             stopped.append(server.key_id)
@@ -571,6 +603,17 @@ async def agree(db: AsyncSession, now: dt.datetime | None = None) -> int:
     long_ago = now - dt.timedelta(days=ESTABLISH_DAYS)
     for key, given in by_key.items():
         if len(given) < AGREE:
+            continue
+        # Servers with standing that give different answers: nothing is agreed about it,
+        # whichever side is bigger. This server asks the source itself, as it would have.
+        if any(
+            metadata.DIFFERENT
+            in (
+                metadata.compare(key, c.value, given[0].value),
+                metadata.compare(key, given[0].value, c.value),
+            )
+            for c in given[1:]
+        ):
             continue
         for one in given:
             alike = [
