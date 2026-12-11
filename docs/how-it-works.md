@@ -973,6 +973,10 @@ Humpback keeps every user's plays in its own `listens` table. Stats, the ratings
 
 **Privacy.** Listens are only visible to the user who made them, not to other users or admins. Each user can export their history (ListenBrainz JSONL) and delete all of it.
 
+## Where a play of your own library was heard (11 Dec)
+
+Plex tells where its plays were heard; for a library of Humpback's own the play itself says (`own_plays.placed`). When the player's report makes a track a play, the listen gets the **player** ("Firefox · macOS", "Safari · iPhone", "Humpback · macOS" for the desktop app: read from what the browser says of itself, `own_plays.player_of`), the **address** the report came from, **home network or not** (an address that isn't a public one is the home network), and the **place** from the IP database, as a Plex play has, so History's player, place and map filters cover these plays too. A play told by a Subsonic app (`scrobble`) gets the app's own name (its `c`) and the address it asked from. Behind a reverse proxy the address is the proxy's unless `FORWARDED_ALLOW_IPS` trusts it (as for the rate limits), and then every play reads as the home network. A home-network play has a country only when the server's own public address is known. Plays from before this have no player or place.
+
 ## Music folders (10 Dec)
 
 The library of Humpback's own can have more than one music folder (`music_folders`, `humpback/music_folders.py`). They make one library: an artist with albums in two folders is one artist. The unknown-files list (Edit → Unknown files) goes by music folder too: with several, each row says which one it's in, so an "extra" in two of them is two rows (`music_folder` on `GET …/files/unknown`).

@@ -901,12 +901,21 @@ async def scrobble(c: Call) -> None:
     keys = _tracks(c.every("id"))
     times = c.every("time")
     first: dt.datetime | None = None
+    heard_at = await own_plays.placed(
+        c.db,
+        c.settings,
+        c.server_id,
+        own_plays.Where(
+            client=own_plays.app_name(c.get("c")),
+            address=c.request.client.host if c.request.client else None,
+        ),
+    )
     for i, key in enumerate(keys):
         at = utcnow()
         if i < len(times) and times[i].isdigit():
             at = dt.datetime.fromtimestamp(int(times[i]) / 1000, dt.UTC)
         ref = f"subsonic:{key}:{int(at.timestamp())}"
-        if await own_plays.heard(c.db, c.server_id, c.user.id, key, at, ref):
+        if await own_plays.heard(c.db, c.server_id, c.user.id, key, at, ref, heard_at):
             first = min(first, at) if first else at
     await c.db.commit()
     if first is None:

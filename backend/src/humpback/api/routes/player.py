@@ -23,7 +23,7 @@ from sqlalchemy import and_, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
 
-from humpback import music_folders
+from humpback import music_folders, own_plays
 from humpback.api.deps import (
     CipherDep,
     DbDep,
@@ -73,6 +73,7 @@ from humpback.db.models import (
     UserServer,
 )
 from humpback.library.queries import visible
+from humpback.own_client import OwnClient
 from humpback.player import transcode
 from humpback.player.lyrics import RANK
 from humpback.player.lyrics import Kind as LyricsKind
@@ -956,6 +957,7 @@ async def timeline(
     settings: SettingsDep,
     http: HttpDep,
     cipher: CipherDep,
+    request: Request,
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> None:
     """What the player is doing, as Plexamp tells Plex (about every 15 s while playing). With
@@ -964,6 +966,12 @@ async def timeline(
     if not PlayerSettings.model_validate((user.preferences or {}).get("player") or {}).history:
         return
     _us, client = await _client(db, user, server_id, settings, http, cipher)
+    if isinstance(client, OwnClient):
+        # (Plex sees its players itself; for a library of our own, the play says where.)
+        client.where = own_plays.Where(
+            client=own_plays.player_of(request.headers.get("user-agent")),
+            address=request.client.host if request.client else None,
+        )
     params = {
         "state": body.state,
         "time": body.time_ms,

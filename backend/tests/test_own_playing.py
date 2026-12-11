@@ -306,8 +306,14 @@ async def test_plays_and_ratings_are_kept_here(
             )
             return tuple(row.one())
 
+    firefox = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:140.0) Gecko/20100101 Firefox/140.0"
+
     async def tell(item: dict[str, Any], time_ms: int) -> None:
-        told = await owner.post(f"{base}/timeline", json=_at(qid, item, time_ms), headers=HEAD)
+        told = await owner.post(
+            f"{base}/timeline",
+            json=_at(qid, item, time_ms),
+            headers={**HEAD, "User-Agent": firefox},
+        )
         assert told.status_code == 204, told.text
 
     # Not a play until it's half heard; then one play, however often the player reports.
@@ -323,6 +329,11 @@ async def test_plays_and_ratings_are_kept_here(
         ("own", "Glory Box", "Portishead", "Dummy", keys["Glory Box"])
     ]
     assert await state("Glory Box") == (None, 1, 0)
+    # ...with where it was heard, as a Plex play has: the player, and the home network.
+    heard = await _rows("SELECT client, address, network, location FROM listens")
+    assert [tuple(row) for row in heard] == [
+        ("Firefox · macOS", "127.0.0.1", "lan", "Local network")
+    ]
 
     # Left after a few seconds: a skip, not a play. Then the first again, from the start: a
     # second play of it.

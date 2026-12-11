@@ -14,6 +14,9 @@ often the player reports, and a track played again from the start is a play of i
 from __future__ import annotations
 
 import datetime as dt
+import ipaddress
+import re
+from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import and_, select, update
@@ -21,6 +24,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import own_queues
+from humpback.config import Settings
 from humpback.db.models import Album, Artist, Listen, Track, UserItemState
 from humpback.db.models.base import utcnow
 from humpback.sync.parse import normalise_artist, normalise_title
@@ -30,6 +34,82 @@ COUNTS_AFTER_MS = 4 * 60 * 1000  # ...or half the track, whichever comes first
 MIN_LENGTH_MS = 30 * 1000  # shorter than this is never a play
 SKIP_AFTER_MS = 2 * 1000  # left before it's a play, but after this much: a skip
 AGAIN_MS = 30 * 1000  # this far back from where it was: played again from the start
+
+
+@dataclass(frozen=True)
+class Where:
+    """Where a play was heard: the player ("Firefox · macOS", or an app's name) and the
+    address it asked from."""
+
+    client: str | None = None
+    address: str | None = None
+
+
+_BROWSERS = (
+    ("HumpbackDesktop/", "Humpback"),
+    ("Edg/", "Edge"),
+    ("OPR/", "Opera"),
+    ("Firefox/", "Firefox"),
+    ("FxiOS/", "Firefox"),
+    ("CriOS/", "Chrome"),
+    ("Chrome/", "Chrome"),
+    ("Safari/", "Safari"),
+)
+_SYSTEMS = (
+    ("iPhone", "iPhone"),
+    ("iPad", "iPad"),
+    ("Android", "Android"),
+    ("CrOS", "ChromeOS"),
+    ("Mac OS X", "macOS"),
+    ("Macintosh", "macOS"),
+    ("Windows", "Windows"),
+    ("Linux", "Linux"),
+)
+
+
+def player_of(user_agent: str | None) -> str | None:
+    """ "Firefox · macOS": the browser (or the desktop app) and the system, as far as the
+    browser's own description says. None when it says neither."""
+    said = user_agent or ""
+    parts = [
+        next((name for mark, name in _BROWSERS if mark in said), None),
+        next((name for mark, name in _SYSTEMS if mark in said), None),
+    ]
+    return " · ".join(p for p in parts if p) or None
+
+
+def app_name(name: str | None) -> str | None:
+    """An app's own name for itself (the Subsonic API's `c`), kept short and plain."""
+    plain = re.sub(r"[^\w .+-]", "", name or "").strip()[:60]
+    return plain or None
+
+
+async def placed(
+    db: AsyncSession, settings: Settings, server_id: int, where: Where | None
+) -> dict[str, Any]:
+    """What a listen says about where it was heard, as a Plex play does: the player, the
+    address, home network or not, and the place (the server's own for home-network plays)."""
+    if where is None:
+        return {}
+    out: dict[str, Any] = {"client": where.client[:200] if where.client else None}
+    try:
+        ip = ipaddress.ip_address(where.address or "")
+    except ValueError:
+        return out
+    from humpback.history.geo import geo_lookup
+    from humpback.history.places import Placer
+
+    geo = geo_lookup(settings)
+    network = "wan" if ip.is_global else "lan"
+    place = await Placer(db, geo).place(server_id, str(ip), network)
+    return {
+        **out,
+        "address": str(ip)[:64],
+        "network": network,
+        "location": "Local network" if network == "lan" else geo.lookup(str(ip)),
+        "country_code": place.country_code if place else None,
+        "continent_code": place.continent_code if place else None,
+    }
 
 
 async def _states(
@@ -47,7 +127,13 @@ async def _states(
 
 
 async def _listen(
-    db: AsyncSession, server_id: int, user_id: int, key: int, started: dt.datetime, ref: str
+    db: AsyncSession,
+    server_id: int,
+    user_id: int,
+    key: int,
+    started: dt.datetime,
+    ref: str,
+    heard_at: dict[str, Any] | None = None,
 ) -> bool:
     """The play in the history, and on the track, its album and its artist."""
     row = (
@@ -89,6 +175,7 @@ async def _listen(
             server_id=server_id,
             rating_key=key,
             source_ref=ref,
+            **(heard_at or {}),
         )
         .on_conflict_do_nothing()
         .returning(Listen.id)
@@ -107,11 +194,18 @@ async def _listen(
 
 
 async def heard(
-    db: AsyncSession, server_id: int, user_id: int, key: int, started: dt.datetime, ref: str
+    db: AsyncSession,
+    server_id: int,
+    user_id: int,
+    key: int,
+    started: dt.datetime,
+    ref: str,
+    heard_at: dict[str, Any] | None = None,
 ) -> bool:
     """A play told whole, by an app that keeps count itself (the Subsonic API's scrobble):
-    in the history and on the track, as one the player here reported is."""
-    return await _listen(db, server_id, user_id, key, started, ref)
+    in the history and on the track, as one the player here reported is. `heard_at`: where
+    (`placed`)."""
+    return await _listen(db, server_id, user_id, key, started, ref, heard_at)
 
 
 async def told(
@@ -123,9 +217,11 @@ async def told(
     *,
     time_ms: int,
     duration_ms: int,
+    heard_at: dict[str, Any] | None = None,
 ) -> dt.datetime | None:
     """What the player says it's playing, and where in it. Returns when the play started,
-    the moment it becomes one (the caller commits, then has the history follow up)."""
+    the moment it becomes one (the caller commits, then has the history follow up).
+    `heard_at`: where it's playing (`placed`), kept with the play."""
     queue = await own_queues.queue_row(db, server_id, user_id, queue_id, change=True)
     key = next((int(k) for i, k in queue.items if int(i) == item_id), None)
     if key is None:
@@ -155,7 +251,7 @@ async def told(
         playing["counted"] = True
         started = dt.datetime.fromisoformat(playing["started"])
         ref = f"own:{queue_id}:{item_id}:{int(started.timestamp())}"
-        if await _listen(db, server_id, user_id, key, started, ref):
+        if await _listen(db, server_id, user_id, key, started, ref, heard_at):
             counted = started
     queue.playing = playing
     if queue.selected_item_id != item_id:

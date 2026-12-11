@@ -286,6 +286,7 @@ async def test_it_plays_rates_and_counts(
     assert [(p.source, p.track_name, int(p.listened_at.timestamp())) for p in plays] == [
         ("own", "Karma Police", at // 1000)
     ]
+    assert [(p.client, p.network) for p in plays] == [("tests", "lan")]  # (the app's name)
     assert (await rest.ok("getSong", id=karma))["song"]["playCount"] == 1
     recent = (await rest.ok("getAlbumList2", type="recent"))["albumList2"]["album"]
     assert [a["name"] for a in recent] == ["OK Computer"]

@@ -82,6 +82,8 @@ class OwnClient(PlexServerClient):
         super().__init__(settings, http, "", "")
         self._server_id = server_id
         self._user_id = user_id
+        # Where the person asking is playing (the timeline's route says): kept with a play.
+        self.where: own_plays.Where | None = None
 
     async def _request(self, path: str, **_: Any) -> httpx.Response:
         raise PlexError("This library isn't on a Plex server", 404)
@@ -232,6 +234,7 @@ class OwnClient(PlexServerClient):
                 item_id,
                 time_ms=int(params.get("time") or 0),
                 duration_ms=int(params.get("duration") or 0),
+                heard_at=await own_plays.placed(db, self._settings, self._server_id, self.where),
             )
             await db.commit()
             if started is None:
