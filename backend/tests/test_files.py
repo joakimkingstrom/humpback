@@ -87,6 +87,11 @@ def test_reading_tags(music: Path) -> None:
 
 
 @pytest.mark.db
+def _numbers(stats: dict[str, Any]) -> dict[str, Any]:
+    """A scan's numbers, without how long its steps took."""
+    return {k: v for k, v in stats.items() if not k.startswith("took_")}
+
+
 async def test_scan_and_compare(app: FastAPI, plex: FakePlex, music: Path) -> None:
     from humpback.worker import scan_music_files
 
@@ -116,7 +121,7 @@ async def test_scan_and_compare(app: FastAPI, plex: FakePlex, music: Path) -> No
     first = await scan()
     # 300, 301, the demo and the broken file; not the hidden file or the symlink.
     assert (first["files"], first["matched"], first["errors"]) == (4, 2, 1)
-    assert first["last"]["stats"] == {
+    assert _numbers(first["last"]["stats"]) == {
         "files": 4,
         "read": 4,
         "unchanged": 0,
@@ -959,7 +964,7 @@ async def test_identifying_files_by_sound(
     await identify_music_files.func(job_id=job["id"])
     status = (await owner.get(f"{base}/identify")).json()
     assert status["last"]["status"] == "succeeded", status
-    assert status["last"]["stats"] == {
+    assert _numbers(status["last"]["stats"]) == {
         "files": 1,
         "identified": 1,
         "no_match": 0,

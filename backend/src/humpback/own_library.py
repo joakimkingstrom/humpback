@@ -381,9 +381,46 @@ async def _genres(db: AsyncSession, server_id: int, tagged: dict[int, set[str]])
         )
 
 
+async def _store(
+    db: AsyncSession,
+    model: type[Artist] | type[Album] | type[Track],
+    sid: int,
+    rows: list[dict[str, Any]],
+    started: dt.datetime,
+) -> list[int]:
+    """Write the rows that aren't in the library already as they are here (a scan that found
+    nothing new writes nothing: a hundred thousand tracks are compared, not stored again).
+    Returns the keys of the folder's items that are no longer among them."""
+    columns = [c for c in (rows[0] if rows else {}) if c not in ("server_id", "last_seen_at")]
+    kept: dict[int, tuple[Any, ...]] = {}
+    if columns:
+        for row in await db.execute(
+            select(model.rating_key, *(getattr(model, c) for c in columns)).where(
+                model.server_id == sid, model.section_key == SECTION
+            )
+        ):
+            kept[row[0]] = tuple(row[1:])
+    else:
+        kept = dict.fromkeys(
+            await db.scalars(
+                select(model.rating_key).where(model.server_id == sid, model.section_key == SECTION)
+            ),
+            (),
+        )
+    changed = [
+        row | {"last_seen_at": started}
+        for row in rows
+        if kept.get(row["rating_key"]) != tuple(row[c] for c in columns)
+    ]
+    for start in range(0, len(changed), CHUNK):
+        await upsert_items(db, model, changed[start : start + CHUNK])
+    return sorted(kept.keys() - {row["rating_key"] for row in rows})
+
+
 async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
     """The library from the files the scan has read: new items added, changed ones updated,
-    and those whose files are gone taken out (with what hung on them). Returns the counts."""
+    and those whose files are gone taken out (with what hung on them). Only what differs is
+    written. Returns the counts."""
     assert server.kind == KIND
     started = dt.datetime.now(dt.UTC)
     # Every file by its whole path, the folders in their order: the same track in two
@@ -499,9 +536,10 @@ async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
         | {"thumb": t.row["thumb"] or found.albums[t.album].thumb}
         for t in found.tracks.values()
     ]
-    for model, rows in ((Artist, artists), (Album, albums), (Track, tracks)):
-        for start in range(0, len(rows), CHUNK):
-            await upsert_items(db, model, rows[start : start + CHUNK])
+    stale = {
+        model: await _store(db, model, sid, rows, started)
+        for model, rows in ((Artist, artists), (Album, albums), (Track, tracks))
+    }
     await _genres(
         db,
         sid,
@@ -510,10 +548,22 @@ async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
     )
 
     # Each file's track (the copies of a track that aren't the library's: none).
-    await db.execute(
-        text("UPDATE media_files SET rating_key = NULL WHERE server_id = :sid"), {"sid": sid}
+    # (Only the files whose track isn't the one they had.)
+    theirs = {t.file_id: track_keys[t.identity] for t in found.tracks.values()}
+    had = dict(
+        (
+            await db.execute(
+                select(MediaFile.id, MediaFile.rating_key).where(MediaFile.server_id == sid)
+            )
+        ).all()
     )
-    matched = [(t.file_id, track_keys[t.identity]) for t in found.tracks.values()]
+    none = [file_id for file_id, key in had.items() if key is not None and file_id not in theirs]
+    for start in range(0, len(none), CHUNK * 5):
+        await db.execute(
+            text("UPDATE media_files SET rating_key = NULL WHERE id = ANY(:ids)"),
+            {"ids": none[start : start + CHUNK * 5]},
+        )
+    matched = [(file_id, key) for file_id, key in theirs.items() if had.get(file_id) != key]
     for start in range(0, len(matched), CHUNK * 5):
         part = matched[start : start + CHUNK * 5]
         await db.execute(
@@ -531,28 +581,30 @@ async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
     for model in (Track, Album, Artist):
         # (Only what came from the music folder: what paired servers share is in a section
         # of its own, looked after by humpback.federation.shared.)
-        gone_now = (
-            model.server_id == sid,
-            model.section_key == SECTION,
-            model.last_seen_at < started,
-        )
-        stale = select(model.rating_key).where(*gone_now)
-        await db.execute(
-            delete(ItemTag).where(ItemTag.server_id == sid, ItemTag.rating_key.in_(stale))
-        )
-        # (What someone has on it stays: a rating and plays are kept nowhere else, and the
-        # item is the same item if its file comes back.)
-        await db.execute(
-            delete(UserItemState).where(
-                UserItemState.server_id == sid,
-                UserItemState.rating_key.in_(stale),
-                UserItemState.user_rating.is_(None),
-                UserItemState.view_count == 0,
-                UserItemState.skip_count == 0,
+        for start in range(0, len(stale[model]), CHUNK):
+            keys = stale[model][start : start + CHUNK]
+            await db.execute(
+                delete(ItemTag).where(ItemTag.server_id == sid, ItemTag.rating_key.in_(keys))
             )
-        )
-        gone = await db.execute(delete(model).where(*gone_now))
-        removed += int(getattr(gone, "rowcount", 0) or 0)
+            # (What someone has on it stays: a rating and plays are kept nowhere else, and
+            # the item is the same item if its file comes back.)
+            await db.execute(
+                delete(UserItemState).where(
+                    UserItemState.server_id == sid,
+                    UserItemState.rating_key.in_(keys),
+                    UserItemState.user_rating.is_(None),
+                    UserItemState.view_count == 0,
+                    UserItemState.skip_count == 0,
+                )
+            )
+            gone = await db.execute(
+                delete(model).where(
+                    model.server_id == sid,
+                    model.section_key == SECTION,
+                    model.rating_key.in_(keys),
+                )
+            )
+            removed += int(getattr(gone, "rowcount", 0) or 0)
     section = insert(LibrarySection).values(
         server_id=sid, section_key=SECTION, title=server.name, last_owner_full_sync_at=started
     )

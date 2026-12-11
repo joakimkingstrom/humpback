@@ -92,6 +92,9 @@ class MediaFile(Base):
     # to it too): word | synced | plain | instrumental, None: none (see tags/lyrics_kinds.py).
     embedded_lyrics: Mapped[str | None] = mapped_column(String(12))
     lyrics: Mapped[str | None] = mapped_column(String(12))
+    # The lyrics files next to it as the scan last read them: {path: [size, mtime, kind]}.
+    # One that hasn't changed isn't opened again.
+    lyrics_seen: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class NfoFile(Base):

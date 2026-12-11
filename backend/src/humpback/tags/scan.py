@@ -14,7 +14,8 @@ import hashlib
 import logging
 import os
 import shutil
-from collections.abc import Awaitable, Callable
+import time
+from collections.abc import Awaitable, Callable, Collection, Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -100,7 +101,7 @@ class Walked:
     audio: list[Found]
     nfos: list[Found]
     images: list[Found]
-    lyrics: set[str]
+    lyrics: dict[str, tuple[int, float]]  # each lyrics file's size and date, by its path
     videos: list[Found]
 
 
@@ -112,12 +113,17 @@ def walk_all(root: Path) -> Walked:
     nfos: list[Found] = []
     images: list[Found] = []
     videos: list[Found] = []
-    lyrics: set[str] = set()
+    lyrics: dict[str, tuple[int, float]] = {}
     for folder, dirs, files in os.walk(root, followlinks=False):
         dirs[:] = sorted(d for d in dirs if not d.startswith("."))
         for name in sorted(files):
             if not name.startswith(".") and _is_lyrics(name):
-                lyrics.add((Path(folder) / name).relative_to(root).as_posix())
+                try:
+                    st = (Path(folder) / name).lstat()
+                except OSError:
+                    continue
+                at = (Path(folder) / name).relative_to(root).as_posix()
+                lyrics[at] = (st.st_size, st.st_mtime)
                 continue
             is_nfo = kind_of(name) is not None
             is_image = image_kind(name) is not None
@@ -235,16 +241,45 @@ def _read(root: Path, item: Found, data_dir: Path) -> dict[str, Any]:
     return {**info, "cover": cover, "embedded_lyrics": lyrics, "error": None}
 
 
-def lyrics_beside(root: Path, songs: list[str], lyrics: set[str]) -> dict[str, Kind]:
+Seen = dict[str, list[Any]]  # a song's lyrics files: {path: [size, mtime, kind]}
+
+
+def lyrics_seen(
+    root: Path,
+    songs: list[str],
+    lyrics: Mapping[str, tuple[int, float]] | Collection[str],
+    before: Mapping[str, Seen | None] | None = None,
+) -> dict[str, Seen]:
+    """The lyrics files next to each song, with the kind of lyrics in each (songs without any
+    are left out). A file whose size and date are as they were `before` isn't opened: its
+    kind is the one read then."""
+    out: dict[str, Seen] = {}
+    stats = lyrics if isinstance(lyrics, Mapping) else None
+    for song in songs:
+        had = (before or {}).get(song) or {}
+        seen: Seen = {}
+        for suffix in SIDECARS:
+            at = sidecar_path(song, suffix)
+            if at not in lyrics:
+                continue
+            size, mtime = stats[at] if stats is not None else (-1, -1.0)
+            old = had.get(at)
+            if stats is not None and old and list(old[:2]) == [size, mtime]:
+                seen[at] = list(old)
+            else:
+                seen[at] = [size, mtime, of_sidecar(root / at)]
+        if seen:
+            out[song] = seen
+    return out
+
+
+def lyrics_beside(
+    root: Path, songs: list[str], lyrics: Mapping[str, tuple[int, float]] | Collection[str]
+) -> dict[str, Kind]:
     """The best kind of lyrics in files next to each song (songs without any are left out)."""
     out: dict[str, Kind] = {}
-    for song in songs:
-        found = [
-            of_sidecar(root / sidecar_path(song, suffix))
-            for suffix in SIDECARS
-            if sidecar_path(song, suffix) in lyrics
-        ]
-        if (kind := best(*found)) is not None:
+    for song, seen in lyrics_seen(root, songs, lyrics).items():
+        if (kind := best(*(one[2] for one in seen.values()))) is not None:
             out[song] = kind
     return out
 
@@ -436,27 +471,31 @@ async def _scan_lyrics(
     server: PlexServer,
     root: Path,
     songs: list[str],
-    lyrics: set[str],
+    lyrics: dict[str, tuple[int, float]],
     folder_id: int | None = None,
 ) -> int:
-    """Each song's kind of lyrics: the best of its tags' and the files next to it (read on
-    every scan: a .lrc added next to a song doesn't change the song). Returns how many have
-    lyrics."""
-    beside = await asyncio.to_thread(lyrics_beside, root, songs, lyrics)
+    """Each song's kind of lyrics: the best of its tags' and the files next to it (looked at
+    on every scan: a .lrc added next to a song doesn't change the song; but only a lyrics
+    file that's new or changed is opened). Returns how many have lyrics."""
     rows = (
         await db.execute(
-            select(MediaFile.id, MediaFile.path, MediaFile.embedded_lyrics, MediaFile.lyrics).where(
-                within(MediaFile, server.id, folder_id)
-            )
+            select(
+                MediaFile.id, MediaFile.path, MediaFile.embedded_lyrics, MediaFile.lyrics,
+                MediaFile.lyrics_seen,
+            ).where(within(MediaFile, server.id, folder_id))
         )
-    ).all()
+    ).all()  # fmt: skip
+    before = {path: seen for _, path, _, _, seen in rows}
+    beside = await asyncio.to_thread(lyrics_seen, root, songs, lyrics, before)
     changed = []
     with_lyrics = 0
-    for file_id, path, embedded, current in rows:
-        kind = best(beside.get(path), embedded)  # type: ignore[arg-type]
+    for file_id, path, embedded, current, seen_before in rows:
+        seen = beside.get(path)
+        found = [one[2] for one in (seen or {}).values()]
+        kind = best(*found, embedded)
         with_lyrics += kind is not None
-        if kind != current:
-            changed.append({"id": file_id, "lyrics": kind})
+        if kind != current or seen != seen_before:
+            changed.append({"id": file_id, "lyrics": kind, "lyrics_seen": seen})
     for start in range(0, len(changed), 1000):
         await db.execute(update(MediaFile), changed[start : start + 1000])
     await db.commit()
@@ -509,6 +548,20 @@ def _summed(all_stats: list[dict[str, int]]) -> dict[str, int]:
     return out
 
 
+class _Took:
+    """How long each step of a scan took, in whole seconds, kept with its numbers
+    (`took_walk`, `took_library`...): where a slow scan's time goes."""
+
+    def __init__(self) -> None:
+        self.at = time.monotonic()
+        self.steps: dict[str, int] = {}
+
+    def step(self, name: str) -> None:
+        now = time.monotonic()
+        self.steps[f"took_{name}"] = self.steps.get(f"took_{name}", 0) + round(now - self.at)
+        self.at = now
+
+
 async def run_scan(db: AsyncSession, scan_id: int) -> None:
     scan = await db.get(FileScan, scan_id)
     if scan is None or scan.status != "queued":
@@ -533,15 +586,20 @@ async def run_scan(db: AsyncSession, scan_id: int) -> None:
                 raise ScanError(f"{root} is empty in the worker container. {MOUNT_HINT}")
         stats = _summed([await _scan(db, scan, server, place) for place in todo])
         if server.kind == own_library.KIND:
+            took = _Took()
             # A library of our own: the files just read are the library.
             stats |= {f"library_{k}": v for k, v in (await own_library.build(db, server)).items()}
+            took.step("library")
             # (What's taken in from lookups and paired servers lies on top of the tags.)
             from humpback import take_in
 
             await take_in.settle(db, server)
+            took.step("metadata")
             stats["covers_kept"] = await own_library.keep_covers(
                 db, server, get_settings().data_dir
             )
+            took.step("covers")
+            stats |= took.steps
             if stats.get("library_removed"):
                 # A track that's gone from the folder may be one a paired server shares:
                 # their catalogues are gone through again, so it's played from there.
@@ -579,8 +637,10 @@ async def _scan(
     db: AsyncSession, scan: FileScan, server: PlexServer, place: Place
 ) -> dict[str, int]:
     folder_id = place.folder_id
+    took = _Took()
     root = await asyncio.to_thread(Path(place.root).resolve)
     walked = await asyncio.to_thread(walk_all, root)
+    took.step("walk")
     files, nfos, images, lyrics = walked.audio, walked.nfos, walked.images, walked.lyrics
     known = {
         path: (size, mtime, reader)
@@ -659,17 +719,20 @@ async def _scan(
             )
         )
     stats["removed"] = len(gone)
+    took.step("files")
     # The steps after the tags (on a first scan, the pictures can take a while).
     await _reporter(db, scan, STEPS["lyrics"])(0, 0)
     stats["lyrics"] = await _scan_lyrics(
         db, server, root, [f.path for f in files], lyrics, folder_id
     )
+    took.step("lyrics")
     stats["nfo"] = await _scan_nfos(
         db, server, root, nfos, _reporter(db, scan, STEPS["nfo"]), folder_id
     )
     stats["images"] = await _scan_images(
         db, server, root, images, _reporter(db, scan, STEPS["images"]), folder_id
     )
+    took.step("pictures")
     stats["videos"] = await scan_videos(db, server, root, walked.videos, folder_id)
     await _reporter(db, scan, STEPS["matching"])(0, 0)
     unmatched = (
@@ -695,4 +758,5 @@ async def _scan(
         )
         or 0
     )
-    return stats
+    took.step("matching")
+    return stats | took.steps

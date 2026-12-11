@@ -16,7 +16,7 @@ from mutagen.flac import FLAC
 from humpback.tags import embedded_lyrics, lrclib
 from humpback.tags import lyrics as lyrics_mod
 from humpback.tags import lyrics_kinds as kinds
-from humpback.tags.scan import lyrics_beside
+from humpback.tags.scan import lyrics_beside, lyrics_seen
 from tests.fakes import CSRF, FakePlex
 from tests.test_files import make_audio, music  # noqa: F401 - the music folder fixture
 from tests.test_sync import owner_with_library
@@ -67,6 +67,15 @@ def test_kinds_of_lyrics(tmp_path: Path) -> None:
         tmp_path, ["a.flac", "b.mp3", "c.flac"], {"a.lrc", "a.lyricsfile.yaml", "b.txt"}
     )
     assert found == {"a.flac": "word", "b.mp3": "plain"}
+    # With each file's size and date, one that's as it was isn't opened again: its kind is
+    # the one read then (here the file has gone, and nothing notices).
+    stats = {"a.lrc": (10, 1.5), "b.txt": (5, 2.5)}
+    seen = lyrics_seen(tmp_path, ["a.flac", "b.mp3"], stats)
+    assert seen == {"a.flac": {"a.lrc": [10, 1.5, "synced"]}, "b.mp3": {"b.txt": [5, 2.5, "plain"]}}
+    (tmp_path / "a.lrc").unlink()
+    (tmp_path / "b.txt").write_text("")
+    again = lyrics_seen(tmp_path, ["a.flac", "b.mp3"], stats | {"b.txt": (0, 3.5)}, seen)
+    assert again == {"a.flac": {"a.lrc": [10, 1.5, "synced"]}, "b.mp3": {"b.txt": [0, 3.5, None]}}
 
 
 @pytest.mark.db

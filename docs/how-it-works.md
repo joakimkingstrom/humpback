@@ -985,6 +985,14 @@ Every request this server sends a paired one is timed (`pairing.timed`: the sign
 
 Plex tells where its plays were heard; for a library of Humpback's own the play itself says (`own_plays.placed`). When the player's report makes a track a play, the listen gets the **player** ("Firefox · macOS", "Safari · iPhone", "Humpback · macOS" for the desktop app: read from what the browser says of itself, `own_plays.player_of`), the **address** the report came from, **home network or not** (an address that isn't a public one is the home network), and the **place** from the IP database, as a Plex play has, so History's player, place and map filters cover these plays too. A play told by a Subsonic app (`scrobble`) gets the app's own name (its `c`) and the address it asked from. Behind a reverse proxy the address is the proxy's unless `FORWARDED_ALLOW_IPS` trusts it (as for the rate limits), and then every play reads as the home network. A home-network play has a country only when the server's own public address is known. Plays from before this have no player or place.
 
+## Scans that do less (11 Dec)
+
+Measured on the test server (101,000 tracks, 289,000 files over NFS): looking at every file takes 12 to 25 seconds, yet a scan that found nothing new took 18 minutes. The time was in what came after the look.
+
+- **The library is compared, not stored again** (`own_library._store`). A build read every file's row and wrote every artist, album and track back, changed or not, and cleared and set every file's track. Now the rows are compared with what's there and only those that differ are written; what's gone is told by the keys that are no longer among them (not by `last_seen_at`, which now says when an item last changed). On a made-up library of 98,000 tracks an unchanged build went from 44 seconds to 5.
+- **A lyrics file is opened only when it's new or changed.** Every scan opened every `.lrc` and `.txt` beside a track (81,000 on the test server). The look now notes each one's size and date, and a track's row keeps them with the kind of lyrics read (`media_files.lyrics_seen`); the first scan after this fills them in.
+- **A scan says how long each step took** (`took_walk`, `took_files`, `took_lyrics`, `took_pictures`, `took_matching`, `took_library`, `took_metadata`, `took_covers` in its `stats`, in seconds), so the next slow one shows where.
+
 ## Music folders (10 Dec)
 
 The library of Humpback's own can have more than one music folder (`music_folders`, `humpback/music_folders.py`). They make one library: an artist with albums in two folders is one artist. The unknown-files list (Edit → Unknown files) goes by music folder too: with several, each row says which one it's in, so an "extra" in two of them is two rows (`music_folder` on `GET …/files/unknown`).
