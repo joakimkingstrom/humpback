@@ -1325,3 +1325,32 @@ async def test_this_server_passes_on_what_it_has_had_long_enough(
         "passed"
         not in (await away.ask("POST", "/federation/claims", {"keys": keys, "held": 7})).json()
     )
+
+
+def test_a_text_tidied_at_the_source_since_is_still_the_same() -> None:
+    close = metadata.close
+    assert close("Dont Stop Me Now", "Don't Stop Me Now")  # an apostrophe
+    assert close("Motorhead", "Motörhead") and close("Sigur Ros", "Sigur Rós")
+    assert close("OK Computer", "ok  computer") and close("!!!", "!!!")
+    assert close("Recieve the Signal", "Receive the Signal")  # a typo put right
+    assert not close("Up", "Us") and not close("Help!", "Yelp!")  # too short to be a typo
+    assert not close("OK Computer", "Kid A") and not close("Abbey Road", None)
+    assert not close("The Bends", "The Bends (Deluxe Edition)")
+    assert not close("!!!", "???")
+
+    key = f"release/{RELEASE}"
+    said = {
+        "title": "Dont Look Back", "artist": "Bjork", "type": "Album",
+        "first_released": "1997", "label": "One Little Indian",
+        "genres": ["Art Pop", "electronic"], "tracks": [[1, 1, "Joga"], [1, 2, "Hunter"]],
+    }  # fmt: skip
+    found = said | {
+        "title": "Don\u2019t Look Back", "artist": "Björk", "first_released": "1997-09-22",
+        "genres": ["art pop", "trip hop"], "tracks": [[1, 1, "Jóga"], [1, 2, "Hunter"]],
+    }  # fmt: skip
+    assert metadata.same(key, said, found)
+    assert not metadata.same(key, said, found | {"first_released": "1998-09-22"})
+    assert not metadata.same(key, said, found | {"type": "Single"})
+    assert not metadata.same(key, said, found | {"tracks": [[1, 1, "Jóga"]]})
+    assert not metadata.same(key, said, found | {"tracks": [[1, 1, "Jóga"], [1, 3, "Hunter"]]})
+    assert not metadata.same(key, said, found | {"artist": "Bjørn"})

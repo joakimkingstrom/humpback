@@ -44,6 +44,7 @@ import logging
 import math
 import random
 import time
+import unicodedata
 from dataclasses import dataclass
 from typing import Annotated, Any
 
@@ -500,8 +501,63 @@ def clean(key: str, value: dict[str, Any]) -> dict[str, Any]:
         raise ValueError(f"{key}: {exc.error_count()} things wrong") from exc
 
 
+CLOSE = 0.05  # how much of a text may differ and still be the same thing, tidied since
+CLOSE_FROM = 8  # the length from which one letter may differ
+
+
+def _folded(text: str) -> str:
+    """A text's letters and digits: no case, accents, punctuation or spaces."""
+    flat = unicodedata.normalize("NFKD", text.casefold())
+    return "".join(c for c in flat if c.isalnum())
+
+
+def _distance(a: str, b: str, most: int) -> int:
+    """How many letters to add, drop, change or swap with the next to get from one to the
+    other (anything over `most` is just "more")."""
+    if abs(len(a) - len(b)) > most:
+        return most + 1
+    before: list[int] = []
+    row = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        new = [i]
+        for j, y in enumerate(b, 1):
+            cost = min(row[j] + 1, new[j - 1] + 1, row[j - 1] + (x != y))
+            if i > 1 and j > 1 and x == b[j - 2] and a[i - 2] == y:
+                cost = min(cost, before[j - 2] + 1)
+            new.append(cost)
+        before, row = row, new
+    return row[-1]
+
+
+def close(said: object, found: object) -> bool:
+    """Whether two texts are the same thing: the same once case, accents, punctuation and
+    spaces are set aside (an apostrophe or an umlaut put right at the source since), or
+    within a letter of it for a text of some length, a twentieth for a long one."""
+    a, b = str(said or ""), str(found or "")
+    if a == b:
+        return True
+    if not a or not b:
+        return False
+    x, y = _folded(a), _folded(b)
+    if not x or not y:
+        return False  # (all punctuation, and not the same: nothing to go by)
+    if x == y:
+        return True
+    longer = max(len(x), len(y))
+    most = max(1 if longer >= CLOSE_FROM else 0, int(longer * CLOSE))
+    return most > 0 and _distance(x, y, most) <= most
+
+
+def _same_date(said: object, found: object) -> bool:
+    """The same date, or one saying more of it than the other (1997 and 1997-05-21)."""
+    a, b = str(said or ""), str(found or "")
+    return a == b or bool(a and b and (a.startswith(b) or b.startswith(a)))
+
+
 def same(key: str, said: dict[str, Any], found: dict[str, Any]) -> bool:
-    """Whether what a server said the source says is what the source says. Genres are
+    """Whether what a server said the source says is what the source says: what a careful
+    person would call the same, not letter for letter. Texts may differ as `close` allows,
+    since sources are tidied all the time; a date may have become more exact. Genres are
     votes, and drift: most of those given must still be there."""
     kind = key.split("/", 1)[0]
     if kind == COUNTRY:
@@ -522,13 +578,21 @@ def same(key: str, said: dict[str, Any], found: dict[str, Any]) -> bool:
         return not said.get("artist") or claims.named(found, mbid=said["artist"]) is not None
     if said.get("missing") or found.get("missing"):
         return bool(said.get("missing")) == bool(found.get("missing"))
-    for name in ("title", "artist", "type", "first_released", "label"):
-        if (said.get(name) or None) != (found.get(name) or None):
+    for name in ("title", "artist", "label"):
+        if not close(said.get(name), found.get(name)):
             return False
-    if [list(t) for t in said.get("tracks") or []] != [list(t) for t in found.get("tracks") or []]:
+    if (said.get("type") or None) != (found.get("type") or None):
         return False
-    theirs = {str(g) for g in said.get("genres") or []}
-    return len(theirs & {str(g) for g in found.get("genres") or []}) * 2 >= len(theirs)
+    if not _same_date(said.get("first_released"), found.get("first_released")):
+        return False
+    theirs_, ours = said.get("tracks") or [], found.get("tracks") or []
+    if len(theirs_) != len(ours):
+        return False
+    for a, b in zip(theirs_, ours, strict=True):
+        if list(a[:2]) != list(b[:2]) or not close(a[2], b[2]):
+            return False
+    theirs = {_folded(str(g)) for g in said.get("genres") or []}
+    return len(theirs & {_folded(str(g)) for g in found.get("genres") or []}) * 2 >= len(theirs)
 
 
 # --- taking --------------------------------------------------------------------------------

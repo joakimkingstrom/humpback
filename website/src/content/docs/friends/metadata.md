@@ -23,6 +23,7 @@ Your server doesn't take a friend's word blindly.
 
 - **Everything is read strictly**: only the kinds of answer it knows, in the shape and size they should have. One thing wrong and the whole batch is refused.
 - **About one answer in a hundred is asked of the source as well**, and a server's first answer always is. One that doesn't match may be an honest edit at the source since, so it's noted, and ten more of that server's answers are checked.
+- **Small differences aren't mismatches.** Sources are tidied all the time, so a title, artist or label counts as the same without regard to case, accents, punctuation or spaces (an apostrophe added, an umlaut put right), and within a letter for a text of some length (a typo fixed). A date that has become more exact (1997, then 1997-05-21) is the same too.
 - **When mismatches keep coming, the server is stopped**: nothing more is taken from it until an admin turns it on again. The page shows what it said beside what the source says, and you decide whether what it gave stays.
 - **Check everything** asks the source about all of a server's answers in the background, so nobody has to go through them by eye.
 
