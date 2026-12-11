@@ -42,10 +42,12 @@ from humpback.api.schemas import (
     PeerInviteOut,
     PeerOut,
     ServerNameIn,
+    SharedGigsOut,
 )
 from humpback.db.models import AgreedClaim, OpenServer, Peer, PeerGrant, PeerInvite
 from humpback.federation import (
     census,
+    gigs,
     keys,
     open_network,
     pairing,
@@ -428,6 +430,29 @@ async def census_change(body: CensusIn, db: DbDep, cipher: CipherDep, _: AdminDe
     await census.set_on(db, body.on)
     me = await keys.ours(db, cipher)
     out = CensusOut(**await census.overview(db, me))
+    await db.commit()
+    return out
+
+
+@router.get("/gigs", response_model=SharedGigsOut)
+async def shared_gigs(db: DbDep, cipher: CipherDep, _: AdminDep) -> SharedGigsOut:
+    """Gigs between servers: how many this server gives out for its people, and how many
+    it holds from servers with standing here."""
+    me = await keys.ours(db, cipher)
+    out = SharedGigsOut(**await gigs.overview(db, me))
+    await db.commit()
+    return out
+
+
+@router.put("/gigs", response_model=SharedGigsOut)
+async def shared_gigs_change(
+    body: CensusIn, db: DbDep, cipher: CipherDep, _: AdminDep
+) -> SharedGigsOut:
+    """Give out the gigs people here chose to share, or none: the admin's switch over
+    everybody's own choices."""
+    await gigs.set_on(db, body.on)
+    me = await keys.ours(db, cipher)
+    out = SharedGigsOut(**await gigs.overview(db, me))
     await db.commit()
     return out
 

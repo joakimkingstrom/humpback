@@ -22,7 +22,10 @@ from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.servers import get_user_server
 from humpback.api.schemas import (
+    GigSharingIn,
+    GigSharingOut,
     GigShowPlaylistOut,
+    GigSourceOut,
     LiveArtistCount,
     LiveArtistOut,
     LiveCalendarOut,
@@ -32,12 +35,14 @@ from humpback.api.schemas import (
     LiveListenedOut,
     LiveSettingsIn,
     LiveSettingsOut,
+    LiveSharedIn,
     LiveShowOut,
     LiveShowsOut,
     LiveStarIn,
     LiveTicketIn,
     LiveTicketOut,
     LiveVenueCount,
+    OwnGigIn,
     PlaceOut,
 )
 from humpback.config import Settings
@@ -52,12 +57,15 @@ from humpback.db.models import (
     LiveHidden,
     LiveSeen,
     LiveSettings,
+    LiveSharing,
     LiveShow,
     Playlist,
     User,
 )
+from humpback.federation import gigs as shared_gigs
+from humpback.federation import open_network
 from humpback.gigs.playlists import ShowPlaylistError, make_show_playlist, show_refs
-from humpback.live import feeds, geocode, ical
+from humpback.live import feeds, geocode, ical, sharing
 from humpback.live.merge import merge
 from humpback.live.refresh import (
     DATATHISTLE_KEEP,
@@ -205,7 +213,10 @@ async def put_live_settings(
 @router.delete("/settings", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_live_settings(db: DbDep, user: UserDep) -> Response:
     """Forget the place, the shows (starred too), the calendar links and address."""
-    await db.execute(delete(LiveShow).where(LiveShow.user_id == user.id))
+    # (Gigs they added themselves are theirs, not something found near the place.)
+    await db.execute(
+        delete(LiveShow).where(LiveShow.user_id == user.id, LiveShow.source != sharing.OWN)
+    )
     await db.execute(delete(LiveFeed).where(LiveFeed.user_id == user.id))
     await db.execute(delete(LiveSettings).where(LiveSettings.user_id == user.id))
     await db.commit()
@@ -330,9 +341,16 @@ async def _upcoming(
         )
     }
     hid = await hidden_keys(db, user_id)
+    chosen = await db.get(LiveSharing, user_id)
+    sources = list(chosen.sources or []) if chosen else []
     out = []
     for group in merge(list(await db.scalars(query))):
         show = _show(group, seen)
+        may = [r for r in group if r.source in sharing.MAY_SHARE]
+        show.own = any(r.source == sharing.OWN for r in group)
+        show.can_share = bool(may)
+        show.shared = any(sharing.is_shared(r, sources) for r in may)
+        show.shared_choice = next((r.shared for r in may if r.shared is not None), None)
         show.hidden = any(seen_key(r.source, r.source_id) in hid for r in group)
         if show.hidden and not hidden:
             continue
@@ -442,6 +460,8 @@ def _show(group: list[LiveShow], seen: dict[str, dt.datetime] | None = None) -> 
         region=row.region,
         country=row.country,
         distance_km=located.distance_km,
+        latitude=located.latitude,
+        longitude=located.longitude,
         ticket_url=row.ticket_url,
         seller=row.seller,
         page_url=row.page_url,
@@ -451,6 +471,143 @@ def _show(group: list[LiveShow], seen: dict[str, dt.datetime] | None = None) -> 
         artists=sorted(artists.values(), key=lambda a: not a.headliner),
         performers=[LiveArtistOut.model_validate(p) for p in performers],
     )
+
+
+def _own_gig(body: OwnGigIn) -> sharing.OwnGig:
+    if body.end_date is not None and body.end_date < body.start_date:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "It ends before it starts.")
+    if (body.latitude is None) != (body.longitude is None):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A place has two numbers.")
+    return sharing.OwnGig(
+        acts=[(act.name.strip(), act.mbid) for act in body.acts],
+        start_date=body.start_date,
+        start_time=body.start_time,
+        end_date=body.end_date,
+        name=(body.name or "").strip() or None,
+        festival=body.festival,
+        venue=(body.venue or "").strip() or None,
+        city=(body.city or "").strip() or None,
+        country=body.country,
+        latitude=body.latitude,
+        longitude=body.longitude,
+        url=body.url,
+    )
+
+
+async def _one(db: DbDep, user_id: int, show_id: int) -> LiveShowOut:
+    found = [s for s in await _upcoming(db, user_id, hidden=True) if show_id in s.ids]
+    if found:
+        return found[0]
+    row = await db.get(LiveShow, show_id)  # (a gig already past)
+    if row is None or row.user_id != user_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Gig not found")
+    return _show([row])
+
+
+@router.post("/shows", response_model=LiveShowOut, status_code=status.HTTP_201_CREATED)
+async def add_gig(body: OwnGigIn, db: DbDep, user: UserDep) -> LiveShowOut:
+    """Add a gig yourself: who plays (the first is the headliner), when and where. It's
+    shared with other servers only if you say so, here or for all the gigs you add."""
+    show = await sharing.add(db, user.id, _own_gig(body), dt.datetime.now(dt.UTC))
+    show.shared = body.shared
+    await shared_gigs.changed(db)
+    await db.commit()
+    return await _one(db, user.id, show.id)
+
+
+@router.put("/shows/{show_id}", response_model=LiveShowOut)
+async def change_gig(show_id: int, body: OwnGigIn, db: DbDep, user: UserDep) -> LiveShowOut:
+    """Change a gig you added yourself."""
+    try:
+        show = await sharing.change(db, user.id, show_id, _own_gig(body), dt.datetime.now(dt.UTC))
+    except sharing.NotTheirs as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Gig not found") from exc
+    show.shared = body.shared
+    await shared_gigs.changed(db)
+    await db.commit()
+    return await _one(db, user.id, show_id)
+
+
+@router.delete("/shows/{show_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_gig(show_id: int, db: DbDep, user: UserDep) -> Response:
+    """Remove a gig you added yourself. Other servers stop showing it as they next meet
+    this one."""
+    try:
+        await sharing.remove(db, user.id, show_id)
+    except sharing.NotTheirs as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Gig not found") from exc
+    await shared_gigs.changed(db)
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/shared", status_code=status.HTTP_204_NO_CONTENT)
+async def share_gig(body: LiveSharedIn, db: DbDep, user: UserDep) -> Response:
+    """Share one gig with other servers, don't, or (None) let it go by your choice for
+    its source. Only a gig you added or one from a calendar can be shared: a gig service's
+    listings may not be passed on."""
+    try:
+        await sharing.share(db, user.id, body.ids, body.shared)
+    except sharing.NotTheirs as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Gig not found") from exc
+    except sharing.MayNotShare as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    await shared_gigs.changed(db)
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+async def _sharing_out(db: DbDep, user_id: int) -> GigSharingOut:
+    chosen = await sharing.choices(db, user_id)
+    today = dt.datetime.now(dt.UTC).date()
+    counts = await sharing.counts(db, user_id, today)
+    return GigSharingOut(
+        server_on=await shared_gigs.is_on(db),
+        network_on=await open_network.is_on(db),
+        from_network=chosen.from_network,
+        sources=[
+            GigSourceOut(
+                source=source.name,
+                may_share=source.may_share,
+                why=source.why,
+                shared=source.name in (chosen.sources or []),
+                gigs=counts.get(source.name, 0),
+            )
+            for source in sharing.SOURCES
+        ],
+    )
+
+
+@router.get("/sharing", response_model=GigSharingOut)
+async def gig_sharing(db: DbDep, user: UserDep) -> GigSharingOut:
+    """What you share of your gigs with other servers, source by source, and whether
+    you're shown the gigs other servers' people shared."""
+    out = await _sharing_out(db, user.id)
+    await db.commit()
+    return out
+
+
+@router.put("/sharing", response_model=GigSharingOut)
+async def gig_sharing_change(body: GigSharingIn, db: DbDep, user: UserDep) -> GigSharingOut:
+    """Choose which sources' gigs you share (a gig's own choice still wins), and whether
+    to see other servers' gigs. Turning that off takes the ones you have away, starred
+    ones aside."""
+    try:
+        await sharing.choose(db, user.id, body.sources, body.from_network)
+    except sharing.MayNotShare as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    if not body.from_network:
+        await db.execute(
+            delete(LiveShow).where(
+                LiveShow.user_id == user.id,
+                LiveShow.source == sharing.NETWORK,
+                LiveShow.starred_at.is_(None),
+            )
+        )
+    await shared_gigs.changed(db)
+    out = await _sharing_out(db, user.id)
+    await db.commit()
+    return out
 
 
 @router.put("/stars", status_code=status.HTTP_204_NO_CONTENT)

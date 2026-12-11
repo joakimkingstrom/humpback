@@ -15,7 +15,7 @@ from humpback.live.geocode import distance_km
 from humpback.sync.parse import fold, normalise_artist
 
 # The source listed first when a show has several (JamBase's data is credited).
-PRIORITY = {"jambase": 0, "ticketmaster": 1, "calendar": 2}
+PRIORITY = {"own": -1, "jambase": 0, "ticketmaster": 1, "calendar": 2, "network": 8}
 NEARBY_KM = 1.5
 _WORD = re.compile(r"[a-z0-9]+")
 _FILLER = {"the", "at", "and", "of", "live", "venue"}

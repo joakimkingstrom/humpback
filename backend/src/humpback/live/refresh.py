@@ -48,6 +48,7 @@ from humpback.db.models import (
     LiveFeed,
     LiveSeen,
     LiveSettings,
+    LiveSharing,
     LiveShow,
     UserServer,
 )
@@ -316,6 +317,13 @@ async def refresh_user(
             else list(await db.scalars(select(LiveFeed.id).where(LiveFeed.user_id == user_id)))
         )
         use_dt = dt_tokens is not None and datathistle in ("yes", "only")
+        # Gigs other servers shared, unless this person would sooner not see them.
+        sharing = await db.get(LiveSharing, user_id)
+        shared_gigs = (
+            []
+            if only_dt or (sharing is not None and not sharing.from_network)
+            else await _shared_gigs(db, started)
+        )
         everyone = await listened_artists(db, user_id) if feed_ids or use_dt else []
 
     runs: dict[str, SourceRun] = {}
@@ -329,7 +337,11 @@ async def refresh_user(
     if use_dt and dt_tokens:
         runs["datathistle"] = await _run(partial(_datathistle, ctx, dt_tokens, everyone))
     errors = [run.error for run in runs.values() if run.error]
-    if not runs and not only_dt:
+    if not only_dt:
+        # (After the "nothing is set up" check below would be too late to count it; a run
+        # that found nothing still clears away what other servers no longer share.)
+        runs["network"] = await _run(partial(_network, ctx, shared_gigs))
+    if not only_dt and list(runs) == ["network"] and not runs["network"].found:
         errors = ["No source for gigs is set up: an admin can add a JamBase or Ticketmaster "
                   "key in Settings → Services, or add a calendar link."]  # fmt: skip
     complete = not errors
@@ -364,8 +376,8 @@ async def refresh_user(
             if not only_dt:
                 main = {k: r for k, r in runs.items() if k != "datathistle"}
                 main_errors = [r.error for r in main.values() if r.error]
-                if not runs:
-                    main_errors = errors
+                if not main_errors and errors and "datathistle" not in runs:
+                    main_errors = errors  # (no source is set up)
                 live.refresh_status = "failed" if main_errors else "done"
                 live.refresh_error = " ".join(e for e in main_errors if e) or None
                 # The JamBase requests a refresh takes (the daily schedule budgets with it).
@@ -626,6 +638,24 @@ async def _calendars(
                 if error is None:
                     feed.fetched_at, feed.show_count = ctx.now(), len(found)
                 await db.commit()
+
+
+async def _shared_gigs(db: AsyncSession, now: dt.datetime) -> list[Event]:
+    from humpback.federation import gigs  # (it builds on these modules)
+
+    return await gigs.events(db, now)
+
+
+async def _network(ctx: Context, shared: list[Event], run: SourceRun) -> None:
+    """Gigs other servers' people shared (humpback.federation.gigs): the ones by artists
+    this person follows, within their distance. Worked out here; nobody is asked."""
+    match = Matcher(ctx.artists, fuzzy=False)
+    for event in shared:
+        if event.latitude is None or event.longitude is None:
+            continue  # (no saying how far it is)
+        away = distance_km(ctx.latitude, ctx.longitude, event.latitude, event.longitude)
+        if away <= ctx.radius_km:
+            _collect(run.found, event, match)
 
 
 async def _datathistle(

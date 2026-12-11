@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
-import { useGotTicket, useHideShow, useMakeGigPlaylist, useStarShow, type LiveShow } from '../api/live'
+import { useGotTicket, useHideShow, useMakeGigPlaylist, useRemoveGig, useShareGig, useStarShow, type LiveShow } from '../api/live'
 import { formatCount, formatRelative } from '../format'
 import { formatPrice, localDate } from '../live'
 import { countryName } from '../places'
+import { useConfirm } from './Confirm'
 import { Dialog } from './Dialog'
+import { OwnGigDialog } from './OwnGigDialog'
 import { Tooltip } from './Tooltip'
 import { Badge, Button } from './ui'
 import { buttonClass } from './looks'
@@ -15,6 +17,8 @@ const SOURCE_NAMES: Record<string, string> = {
   ticketmaster: 'Ticketmaster',
   datathistle: 'Data Thistle',
   calendar: 'your calendar link',
+  own: 'your own gigs',
+  network: 'another server',
 }
 
 const CALENDAR_SITES: [RegExp, string][] = [
@@ -65,6 +69,12 @@ export function GigRow({
   const ticket = useGotTicket()
   const playlist = useMakeGigPlaylist()
   const [undoTicket, setUndoTicket] = useState(false)
+  const share = useShareGig()
+  const shared = share.isPending ? share.variables.shared === true : show.shared
+  const remove = useRemoveGig()
+  const [changing, setChanging] = useState(false)
+  const [ask, asking] = useConfirm()
+  const title = show.artists[0]?.name ?? show.name
   const gotTicket = starred && (ticket.isPending ? ticket.variables.gotTicket : show.got_ticket)
   return (
     // The buttons sit beside the name lines; the venue and the rest run on to the right edge
@@ -148,6 +158,9 @@ export function GigRow({
         </p>
         <p className="flex flex-wrap gap-x-3 text-xs text-muted">
           {show.distance_km != null && <span>{Math.round(show.distance_km)} km away</span>}
+          {show.own && <span>Added by you</span>}
+          {show.sources.includes('network') && <span>Shared by another server</span>}
+          {shared && <span className="text-accent">Shared with other servers</span>}
           {price && <span className="font-medium text-text">{price}</span>}
           {extra.map((t) => (
             <a key={t.url} href={t.url} target="_blank" rel="nofollow noopener noreferrer" className="underline hover:text-accent">
@@ -156,6 +169,8 @@ export function GigRow({
           ))}
         </p>
         {playlist.isError && <p className="text-xs text-danger">{errorMessage(playlist.error)}</p>}
+        {share.isError && <p className="text-xs text-danger">{errorMessage(share.error)}</p>}
+        {remove.isError && <p className="text-xs text-danger">{errorMessage(remove.error)}</p>}
         {playlist.isSuccess && (
           <p className="text-xs text-ok">
             {playlist.data.playlist_id
@@ -181,6 +196,55 @@ export function GigRow({
               <CalendarIcon />
             </a>
           </Tooltip>
+        )}
+        {show.can_share && !show.hidden && (
+          <Tooltip content={shared ? 'Shared with other servers: stop sharing it' : 'Share this gig with other servers'}>
+            <button
+              type="button"
+              aria-pressed={shared}
+              onClick={() => share.mutate({ ids: show.ids, shared: !shared })}
+              disabled={share.isPending}
+              aria-label={shared ? `Stop sharing ${title} with other servers` : `Share ${title} with other servers`}
+              className={`rounded-lg p-1.5 hover:bg-surface-2 ${shared ? 'text-accent' : 'text-muted hover:text-text'}`}
+            >
+              <ShareIcon />
+            </button>
+          </Tooltip>
+        )}
+        {show.own && !show.hidden && (
+          <>
+            <Tooltip content="Change this gig">
+              <button
+                type="button"
+                onClick={() => setChanging(true)}
+                aria-label={`Change ${title}`}
+                className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text"
+              >
+                <PencilIcon />
+              </button>
+            </Tooltip>
+            <Tooltip content="Remove this gig">
+              <button
+                type="button"
+                onClick={() =>
+                  ask({
+                    title: `Remove ${title}?`,
+                    body: shared
+                      ? 'It’s yours: it goes from here, and from other servers as they next hear from this one.'
+                      : 'It’s yours: it goes from here.',
+                    yes: 'Remove it',
+                    danger: true,
+                    then: () => remove.mutate(show.id),
+                  })
+                }
+                disabled={remove.isPending}
+                aria-label={`Remove ${title}`}
+                className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-danger"
+              >
+                <BinIcon />
+              </button>
+            </Tooltip>
+          </>
         )}
         {show.artists.length > 0 && !show.hidden && (
           <Tooltip
@@ -243,6 +307,8 @@ export function GigRow({
         )}
       </div>
       {hide.isError && <p className="col-span-3 mt-1 text-right text-xs text-danger">{errorMessage(hide.error)}</p>}
+      {changing && <OwnGigDialog show={show} onClose={() => setChanging(false)} />}
+      {asking}
       {undoTicket && (
         <Dialog title="No ticket after all?" onClose={() => setUndoTicket(false)}>
           <div className="space-y-4 text-sm">
@@ -266,6 +332,47 @@ export function GigRow({
         </Dialog>
       )}
     </li>
+  )
+}
+
+/** Three dots joined: one thing going out to others. */
+function ShareIcon() {
+  return (
+    <svg viewBox="0 0 16 16" className="size-[18px]" aria-hidden>
+      <path d="M5.6 7.1l4.8-2.6M5.6 8.9l4.8 2.6" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      <circle cx="4" cy="8" r="1.9" fill="none" stroke="currentColor" strokeWidth="1.4" />
+      <circle cx="12" cy="3.8" r="1.9" fill="none" stroke="currentColor" strokeWidth="1.4" />
+      <circle cx="12" cy="12.2" r="1.9" fill="none" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
+  )
+}
+
+function PencilIcon() {
+  return (
+    <svg viewBox="0 0 16 16" className="size-[18px]" aria-hidden>
+      <path
+        d="M2.8 13.2l.6-2.9 7.3-7.3a1.3 1.3 0 0 1 1.8 0l.5.5a1.3 1.3 0 0 1 0 1.8l-7.3 7.3z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+function BinIcon() {
+  return (
+    <svg viewBox="0 0 16 16" className="size-[18px]" aria-hidden>
+      <path
+        d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M6.8 7v3.8M9.2 7v3.8"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   )
 }
 

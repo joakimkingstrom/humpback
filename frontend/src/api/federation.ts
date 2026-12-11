@@ -143,3 +143,13 @@ export const useForgetOpenServers = () => useChange(() => unwrap(api.DELETE('/ap
 
 export const useAddOpenServer = () =>
   useChange((address: string) => unwrap(api.POST('/api/federation/open/servers', { body: { address } })))
+
+const gigsKey = ['federation', 'gigs'] as const
+
+/** Gigs between servers, as the admin sees it (while this server takes part). */
+export function useSharedGigs(enabled: boolean) {
+  return useQuery({ queryKey: gigsKey, queryFn: () => unwrap(api.GET('/api/federation/gigs')), enabled })
+}
+
+/** Give out the gigs people here chose to share, or none. */
+export const useSetSharedGigs = () => useChange((on: boolean) => unwrap(api.PUT('/api/federation/gigs', { body: { on } })))

@@ -269,3 +269,45 @@ export function useArtistsWithGigs(serverId: number | null) {
     staleTime: 5 * 60_000,
   })
 }
+
+export type OwnGigIn = Schemas['OwnGigIn']
+export type GigSharing = Schemas['GigSharingOut']
+
+const sharingKey = [...liveKeys.all, 'sharing'] as const
+
+function useGigChange<A, R>(run: (arg: A) => Promise<R>) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: run,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [...liveKeys.all, 'shows'] })
+      qc.invalidateQueries({ queryKey: sharingKey })
+    },
+  })
+}
+
+/** Add a gig yourself. */
+export const useAddGig = () => useGigChange((gig: OwnGigIn) => unwrap(api.POST('/api/live/shows', { body: gig })))
+
+/** Change a gig you added yourself. */
+export const useChangeGig = () =>
+  useGigChange(({ id, gig }: { id: number; gig: OwnGigIn }) =>
+    unwrap(api.PUT('/api/live/shows/{show_id}', { params: { path: { show_id: id } }, body: gig })),
+  )
+
+export const useRemoveGig = () =>
+  useGigChange((id: number) => unwrap(api.DELETE('/api/live/shows/{show_id}', { params: { path: { show_id: id } } })))
+
+/** Share one gig with other servers, don't, or (null) let it go by the choice for its source. */
+export const useShareGig = () =>
+  useGigChange(({ ids, shared }: { ids: number[]; shared: boolean | null }) =>
+    unwrap(api.PUT('/api/live/shared', { body: { ids, shared } })),
+  )
+
+/** What you share of your gigs with other servers, source by source. */
+export function useGigSharing() {
+  return useQuery({ queryKey: sharingKey, queryFn: () => unwrap(api.GET('/api/live/sharing')) })
+}
+
+export const useSetGigSharing = () =>
+  useGigChange((body: { sources: string[]; from_network: boolean }) => unwrap(api.PUT('/api/live/sharing', { body })))

@@ -5337,7 +5337,12 @@ export interface paths {
          */
         get: operations["shows_api_live_shows_get"];
         put?: never;
-        post?: never;
+        /**
+         * Add Gig
+         * @description Add a gig yourself: who plays (the first is the headliner), when and where. It's
+         *     shared with other servers only if you say so, here or for all the gigs you add.
+         */
+        post: operations["add_gig_api_live_shows_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5398,6 +5403,80 @@ export interface paths {
          */
         get: operations["artists_with_gigs_api_live_artists__server_id__get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/live/shows/{show_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Gig
+         * @description Change a gig you added yourself.
+         */
+        put: operations["change_gig_api_live_shows__show_id__put"];
+        post?: never;
+        /**
+         * Remove Gig
+         * @description Remove a gig you added yourself. Other servers stop showing it as they next meet
+         *     this one.
+         */
+        delete: operations["remove_gig_api_live_shows__show_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/live/shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Share Gig
+         * @description Share one gig with other servers, don't, or (None) let it go by your choice for
+         *     its source. Only a gig you added or one from a calendar can be shared: a gig service's
+         *     listings may not be passed on.
+         */
+        put: operations["share_gig_api_live_shared_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/live/sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Gig Sharing
+         * @description What you share of your gigs with other servers, source by source, and whether
+         *     you're shown the gigs other servers' people shared.
+         */
+        get: operations["gig_sharing_api_live_sharing_get"];
+        /**
+         * Gig Sharing Change
+         * @description Choose which sources' gigs you share (a gig's own choice still wins), and whether
+         *     to see other servers' gigs. Turning that off takes the ones you have away, starred
+         *     ones aside.
+         */
+        put: operations["gig_sharing_change_api_live_sharing_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -8319,6 +8398,32 @@ export interface paths {
          *     (counts and sketches, never what its library holds) to servers it meets.
          */
         put: operations["census_change_api_federation_census_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/federation/gigs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shared Gigs
+         * @description Gigs between servers: how many this server gives out for its people, and how many
+         *     it holds from servers with standing here.
+         */
+        get: operations["shared_gigs_api_federation_gigs_get"];
+        /**
+         * Shared Gigs Change
+         * @description Give out the gigs people here chose to share, or none: the admin's switch over
+         *     everybody's own choices.
+         */
+        put: operations["shared_gigs_change_api_federation_gigs_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -12160,6 +12265,39 @@ export interface components {
             /** Songs */
             songs: components["schemas"]["GigSong"][];
         };
+        /** GigSharingIn */
+        GigSharingIn: {
+            /** Sources */
+            sources: string[];
+            /**
+             * From Network
+             * @default true
+             */
+            from_network: boolean;
+        };
+        /**
+         * GigSharingOut
+         * @description What the user shares of their gigs with other servers, source by source.
+         */
+        GigSharingOut: {
+            /**
+             * Server On
+             * @description This server gives shared gigs out (the admin's).
+             */
+            server_on: boolean;
+            /**
+             * Network On
+             * @description This server takes part in the open network.
+             */
+            network_on: boolean;
+            /**
+             * From Network
+             * @description The user is shown gigs other servers shared.
+             */
+            from_network: boolean;
+            /** Sources */
+            sources: components["schemas"]["GigSourceOut"][];
+        };
         /** GigShowPlaylistOut */
         GigShowPlaylistOut: {
             /**
@@ -12190,6 +12328,31 @@ export interface components {
              * @default false
              */
             tape: boolean;
+        };
+        /** GigSourceOut */
+        GigSourceOut: {
+            /** Source */
+            source: string;
+            /**
+             * May Share
+             * @description Its gigs may be passed on to other servers.
+             */
+            may_share: boolean;
+            /**
+             * Why
+             * @description What sharing it means, or why it can't be.
+             */
+            why: string;
+            /**
+             * Shared
+             * @description The user shares this source's gigs.
+             */
+            shared: boolean;
+            /**
+             * Gigs
+             * @description The user's upcoming gigs from it.
+             */
+            gigs: number;
         };
         /** GigStatsOut */
         GigStatsOut: {
@@ -13584,6 +13747,16 @@ export interface components {
             /** Datathistle Error */
             datathistle_error: string | null;
         };
+        /** LiveSharedIn */
+        LiveSharedIn: {
+            /** Ids */
+            ids: number[];
+            /**
+             * Shared
+             * @description Share it, don't, or (None) as its source goes.
+             */
+            shared: boolean | null;
+        };
         /** LiveShowOut */
         LiveShowOut: {
             /**
@@ -13684,6 +13857,33 @@ export interface components {
              * @description Its before-the-gig playlist, when there is one.
              */
             playlist_id?: number | null;
+            /**
+             * Own
+             * @description Added by the user: theirs to change.
+             * @default false
+             */
+            own: boolean;
+            /**
+             * Can Share
+             * @description One of its sources may be passed on to other servers.
+             * @default false
+             */
+            can_share: boolean;
+            /**
+             * Shared
+             * @description It goes out to other servers.
+             * @default false
+             */
+            shared: boolean;
+            /**
+             * Shared Choice
+             * @description The user's choice for this gig (None: as its source).
+             */
+            shared_choice?: boolean | null;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
         };
         /** LiveShowsOut */
         LiveShowsOut: {
@@ -15417,6 +15617,54 @@ export interface components {
             stopped_at: string | null;
             /** Problem */
             problem: string | null;
+        };
+        /** OwnGigActIn */
+        OwnGigActIn: {
+            /** Name */
+            name: string;
+            /** Mbid */
+            mbid?: string | null;
+        };
+        /**
+         * OwnGigIn
+         * @description A gig the user adds themselves. The first act is the headliner.
+         */
+        OwnGigIn: {
+            /** Acts */
+            acts: components["schemas"]["OwnGigActIn"][];
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Start Time */
+            start_time?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Festival
+             * @default false
+             */
+            festival: boolean;
+            /** Venue */
+            venue?: string | null;
+            /** City */
+            city?: string | null;
+            /** Country */
+            country?: string | null;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /** Url */
+            url?: string | null;
+            /**
+             * Shared
+             * @description Share this gig, don't, or (None) as the user's own gigs go.
+             */
+            shared?: boolean | null;
         };
         /**
          * OwnImportIn
@@ -18654,6 +18902,42 @@ export interface components {
              * @description Per year in `years`: the share of matched listens.
              */
             shares: number[];
+        };
+        /**
+         * SharedGigsOut
+         * @description Gig sharing as this server's admin sees it.
+         */
+        SharedGigsOut: {
+            /**
+             * On
+             * @description This server gives out the gigs its people share.
+             */
+            on: boolean;
+            /**
+             * Given
+             * @description Gigs in this server's record now.
+             */
+            given: number;
+            /**
+             * People
+             * @description People here who share a source's gigs.
+             */
+            people: number;
+            /**
+             * Servers
+             * @description Servers with standing here whose gigs are shown.
+             */
+            servers: number;
+            /**
+             * Held
+             * @description Gigs those servers shared.
+             */
+            held: number;
+            /**
+             * Waiting
+             * @description Servers' records held without standing yet: not shown.
+             */
+            waiting: number;
         };
         /** SharedLibrariesOut */
         SharedLibrariesOut: {
@@ -30788,6 +31072,39 @@ export interface operations {
             };
         };
     };
+    add_gig_api_live_shows_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnGigIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveShowOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     make_playlist_api_live_shows__show_id__playlist_post: {
         parameters: {
             query?: never;
@@ -30869,6 +31186,154 @@ export interface operations {
                 };
                 content: {
                     "application/json": number[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_gig_api_live_shows__show_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                show_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnGigIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveShowOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_gig_api_live_shows__show_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                show_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    share_gig_api_live_shared_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveSharedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    gig_sharing_api_live_sharing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GigSharingOut"];
+                };
+            };
+        };
+    };
+    gig_sharing_change_api_live_sharing_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GigSharingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GigSharingOut"];
                 };
             };
             /** @description Validation Error */
@@ -36086,6 +36551,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CensusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shared_gigs_api_federation_gigs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedGigsOut"];
+                };
+            };
+        };
+    };
+    shared_gigs_change_api_federation_gigs_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CensusIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedGigsOut"];
                 };
             };
             /** @description Validation Error */

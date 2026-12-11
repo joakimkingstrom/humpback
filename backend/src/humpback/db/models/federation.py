@@ -23,6 +23,7 @@ from humpback.db.models.base import Base
 
 __all__ = [
     "CensusRecord",
+    "GigRecord",
     "MapRecord",
     "OpenClaim",
     "OpenServer",
@@ -216,6 +217,21 @@ class CensusRecord(Base):
     counts, and sketches of what its library holds (humpback.federation.census)."""
 
     __tablename__ = "census_records"
+
+    key_id: Mapped[str] = mapped_column(
+        ForeignKey("open_servers.key_id", ondelete="CASCADE"), primary_key=True
+    )
+    body: Mapped[str] = mapped_column(Text)
+    signature: Mapped[str] = mapped_column(Text)
+    made_at: Mapped[dt.datetime]
+    received_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class GigRecord(Base):
+    """The gigs the people of a server of the open network chose to share, as that server
+    signed them (humpback.federation.gigs)."""
+
+    __tablename__ = "gig_records"
 
     key_id: Mapped[str] = mapped_column(
         ForeignKey("open_servers.key_id", ondelete="CASCADE"), primary_key=True

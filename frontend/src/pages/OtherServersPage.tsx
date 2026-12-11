@@ -21,6 +21,7 @@ import { useConfirm } from '../components/Confirm'
 import { fieldClass, cardGrid } from '../components/looks'
 import { NetworkFiguresCard } from '../components/NetworkFiguresCard'
 import { NetworkMapCard } from '../components/NetworkMapCard'
+import { SharedGigsCard } from '../components/SharedGigsCard'
 import { OpenNetworkCard } from '../components/OpenNetworkCard'
 import { ToCopy } from '../components/ToCopy'
 import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
@@ -399,6 +400,7 @@ export function OtherServersPage() {
         <OpenNetworkCard className="lg:col-span-2" />
         <NetworkFiguresCard className="lg:col-span-2" />
         <NetworkMapCard className="lg:col-span-2" />
+        <SharedGigsCard className="lg:col-span-2" />
       </div>
     </div>
   )

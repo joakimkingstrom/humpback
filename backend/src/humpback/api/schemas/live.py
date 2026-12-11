@@ -101,6 +101,70 @@ class LiveShowOut(BaseModel):
     playlist_id: int | None = Field(
         default=None, description="Its before-the-gig playlist, when there is one."
     )
+    own: bool = Field(default=False, description="Added by the user: theirs to change.")
+    can_share: bool = Field(
+        default=False, description="One of its sources may be passed on to other servers."
+    )
+    shared: bool = Field(default=False, description="It goes out to other servers.")
+    shared_choice: bool | None = Field(
+        default=None, description="The user's choice for this gig (None: as its source)."
+    )
+    latitude: float | None = None
+    longitude: float | None = None
+
+
+class OwnGigActIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    mbid: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    )
+
+
+class OwnGigIn(BaseModel):
+    """A gig the user adds themselves. The first act is the headliner."""
+
+    acts: list[OwnGigActIn] = Field(min_length=1, max_length=30)
+    start_date: dt.date
+    start_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    end_date: dt.date | None = None
+    name: str | None = Field(default=None, max_length=300)
+    festival: bool = False
+    venue: str | None = Field(default=None, max_length=200)
+    city: str | None = Field(default=None, max_length=200)
+    country: str | None = Field(default=None, pattern=r"^[A-Za-z]{2}$")
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    url: str | None = Field(default=None, max_length=500, pattern=r"^https?://\S+$")
+    shared: bool | None = Field(
+        default=None, description="Share this gig, don't, or (None) as the user's own gigs go."
+    )
+
+
+class LiveSharedIn(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=20)
+    shared: bool | None = Field(description="Share it, don't, or (None) as its source goes.")
+
+
+class GigSourceOut(BaseModel):
+    source: str
+    may_share: bool = Field(description="Its gigs may be passed on to other servers.")
+    why: str = Field(description="What sharing it means, or why it can't be.")
+    shared: bool = Field(description="The user shares this source's gigs.")
+    gigs: int = Field(description="The user's upcoming gigs from it.")
+
+
+class GigSharingOut(BaseModel):
+    """What the user shares of their gigs with other servers, source by source."""
+
+    server_on: bool = Field(description="This server gives shared gigs out (the admin's).")
+    network_on: bool = Field(description="This server takes part in the open network.")
+    from_network: bool = Field(description="The user is shown gigs other servers shared.")
+    sources: list[GigSourceOut]
+
+
+class GigSharingIn(BaseModel):
+    sources: list[str] = Field(max_length=10)
+    from_network: bool = True
 
 
 class LiveArtistCount(BaseModel):

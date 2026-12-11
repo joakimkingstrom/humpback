@@ -1,0 +1,180 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, expect, it, vi } from 'vitest'
+import type { LiveShow } from '../api/live'
+import { GigRow } from './GigRow'
+import { GigSharingCard } from './GigSharingCard'
+import { SharedGigsCard } from './SharedGigsCard'
+
+const json = (body: unknown, status = 200) =>
+  new Response(body === null ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+
+const gig: LiveShow = {
+  id: 7,
+  ids: [7],
+  source: 'own',
+  sources: ['own'],
+  starred: false,
+  got_ticket: false,
+  is_new: false,
+  hidden: false,
+  tickets: [],
+  name: 'Radiohead, The Support',
+  festival: false,
+  start_date: '2027-03-04',
+  start_time: '20:00',
+  end_date: null,
+  status: 'scheduled',
+  venue: 'Debaser',
+  city: 'Stockholm',
+  region: null,
+  country: 'SE',
+  distance_km: 2,
+  ticket_url: null,
+  seller: null,
+  page_url: null,
+  artists: [{ name: 'Radiohead', headliner: true, server_id: 1, rating_key: 100 }],
+  performers: [
+    { name: 'Radiohead', headliner: true },
+    { name: 'The Support', headliner: false },
+  ],
+  own: true,
+  can_share: true,
+  shared: false,
+  shared_choice: null,
+  latitude: 59.317,
+  longitude: 18.074,
+}
+
+const sharing = () => ({
+  server_on: true,
+  network_on: true,
+  from_network: true,
+  sources: [
+    { source: 'own', may_share: true, why: 'Gigs you added yourself.', shared: false, gigs: 2 },
+    { source: 'calendar', may_share: true, why: 'Gigs from your calendar links.', shared: false, gigs: 0 },
+    { source: 'jambase', may_share: false, why: 'JamBase’s terms don’t allow passing its listings on.', shared: false, gigs: 5 },
+    { source: 'ticketmaster', may_share: false, why: 'Not allowed.', shared: false, gigs: 0 },
+    { source: 'network', may_share: false, why: 'Theirs to give.', shared: false, gigs: 1 },
+  ],
+})
+
+function serve(page: React.ReactNode, state = sharing()) {
+  const calls: { call: string; body?: unknown }[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: Request) => {
+      const call = `${input.method} ${new URL(input.url).pathname}`
+      const body = input.method === 'GET' || input.method === 'DELETE' ? undefined : await input.json().catch(() => undefined)
+      calls.push({ call, body })
+      if (call === 'PUT /api/live/sharing') {
+        state.from_network = body.from_network
+        for (const source of state.sources) source.shared = body.sources.includes(source.source)
+      }
+      if (call.endsWith('/api/live/sharing')) return json(state)
+      if (call === 'GET /api/live/places') return json([{ name: 'Stockholm, Sweden', latitude: 59.33, longitude: 18.07, country: 'SE' }])
+      if (call === 'POST /api/live/shows') return json(gig, 201)
+      if (call.endsWith('/api/federation/open'))
+        return json({ on: true, can: true, known: 3, servers: [], agreed: 0, established: 0, trial: false, mb_a_day: 100, used_mb: 0 })
+      if (call.endsWith('/api/federation/gigs'))
+        return json({ on: body?.on ?? true, given: 3, people: 1, servers: 2, held: 14, waiting: 1 })
+      return json(null, 204)
+    }),
+  )
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>{page}</MemoryRouter>
+    </QueryClientProvider>,
+  )
+  return calls
+}
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+it('lets each person choose which sources’ gigs they share, and says which never are', async () => {
+  const calls = serve(<GigSharingCard />)
+  const own = await screen.findByRole('switch', { name: 'Gigs you add yourself' })
+  expect(own.getAttribute('aria-checked')).toBe('false')
+  expect(screen.getByRole('switch', { name: 'Gigs from your calendar links' })).toBeTruthy()
+  // A gig service's listings have no switch: they can't be shared.
+  expect(screen.queryByRole('switch', { name: /JamBase/ })).toBeNull()
+  expect(screen.getByText(/Not shared, ever: gigs found by JamBase\./)).toBeTruthy()
+  fireEvent.click(own)
+  await waitFor(() => expect(calls.find((c) => c.call === 'PUT /api/live/sharing')?.body).toEqual({ sources: ['own'], from_network: true }))
+  await waitFor(() => expect(screen.getByRole('switch', { name: 'Gigs you add yourself' }).getAttribute('aria-checked')).toBe('true'))
+  fireEvent.click(screen.getByRole('switch', { name: 'Show gigs other servers shared' }))
+  await waitFor(() =>
+    expect(calls.filter((c) => c.call === 'PUT /api/live/sharing').at(-1)?.body).toEqual({ sources: ['own'], from_network: false }),
+  )
+})
+
+it('says when the admin has turned sharing off', async () => {
+  serve(<GigSharingCard />, { ...sharing(), server_on: false })
+  expect(await screen.findByText(/admin has turned sharing gigs off/)).toBeTruthy()
+})
+
+it('adds a gig: who, when, where, and whether it’s shared', async () => {
+  const calls = serve(<GigSharingCard />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Add a gig' }))
+  const dialog = within(await screen.findByRole('dialog'))
+  const add = dialog.getByRole('button', { name: 'Add the gig' }) as HTMLButtonElement
+  expect(add.disabled).toBe(true)
+  fireEvent.change(dialog.getByLabelText('Who’s playing'), { target: { value: 'Radiohead, The Support' } })
+  fireEvent.click(dialog.getByRole('button', { name: /^When/ }))
+  const grid = await screen.findByRole('grid')
+  fireEvent.keyDown(grid, { key: 'PageDown' }) // a month from today
+  fireEvent.keyDown(grid, { key: 'Enter' })
+  fireEvent.change(dialog.getByLabelText('Doors or start, if you know'), { target: { value: '20:00' } })
+  fireEvent.change(dialog.getByLabelText('Venue'), { target: { value: 'Debaser' } })
+  fireEvent.change(dialog.getByLabelText('Town or city'), { target: { value: 'Stockh' } })
+  fireEvent.click(await dialog.findByRole('button', { name: 'Stockholm, Sweden' }))
+  fireEvent.click(dialog.getByRole('switch', { name: 'Share it with other servers' }))
+  await waitFor(() => expect(add.disabled).toBe(false))
+  fireEvent.click(add)
+  await waitFor(() => expect(calls.some((c) => c.call === 'POST /api/live/shows')).toBe(true))
+  const sent = calls.find((c) => c.call === 'POST /api/live/shows')?.body as Record<string, unknown>
+  expect(sent.acts).toEqual([{ name: 'Radiohead' }, { name: 'The Support' }])
+  expect(String(sent.start_date)).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  expect([sent.start_time, sent.venue, sent.city, sent.country, sent.latitude]).toEqual(['20:00', 'Debaser', 'Stockholm', 'SE', 59.33])
+  // Shared, though the gigs they add aren't as a rule: this gig's own choice.
+  expect(sent.shared).toBe(true)
+})
+
+it('shares one gig from its row, and only a gig that may be', async () => {
+  const calls = serve(
+    <ul>
+      <GigRow show={gig} serverId={1} />
+      <GigRow
+        show={{ ...gig, id: 8, ids: [8], source: 'jambase', sources: ['jambase'], own: false, can_share: false, name: 'Listed' }}
+        serverId={1}
+      />
+      <GigRow
+        show={{ ...gig, id: 9, ids: [9], source: 'network', sources: ['network'], own: false, can_share: false, name: 'From afar' }}
+        serverId={1}
+      />
+    </ul>,
+  )
+  const buttons = screen.getAllByRole('button', { name: /with other servers/ })
+  expect(buttons).toHaveLength(1)
+  expect(screen.getByText('Added by you')).toBeTruthy()
+  expect(screen.getByText('Shared by another server')).toBeTruthy()
+  expect(screen.getAllByRole('button', { name: 'Change Radiohead' })).toHaveLength(1)
+  fireEvent.click(buttons[0]!)
+  await waitFor(() => expect(calls.find((c) => c.call === 'PUT /api/live/shared')?.body).toEqual({ ids: [7], shared: true }))
+  // Removing asks first.
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Radiohead' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove it' }))
+  await waitFor(() => expect(calls.some((c) => c.call === 'DELETE /api/live/shows/7')).toBe(true))
+})
+
+it('shows the admin what goes out and comes in, with a switch over it', async () => {
+  const calls = serve(<SharedGigsCard />)
+  expect(await screen.findByText(/3 gigs go out from here, chosen by 1 person/)).toBeTruthy()
+  expect(screen.getByText(/14 gigs held from 2 servers with standing here, and 1 more server’s not shown/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('switch', { name: 'Give out the gigs people here share' }))
+  await waitFor(() => expect(calls.find((c) => c.call === 'PUT /api/federation/gigs')?.body).toEqual({ on: false }))
+})

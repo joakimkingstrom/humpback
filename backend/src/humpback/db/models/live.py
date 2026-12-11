@@ -99,6 +99,24 @@ class LiveShow(Base):
     starred_at: Mapped[dt.datetime | None]
     # The user has a ticket (only for starred shows).
     ticket_at: Mapped[dt.datetime | None]
+    # Whether the user shares this gig with other servers: their choice for this one gig,
+    # or None to go by their choice for its source (humpback.live.sharing).
+    shared: Mapped[bool | None]
+
+
+class LiveSharing(Base):
+    """A person's choices about gigs and other servers: which sources' gigs they share,
+    and whether they're shown gigs other servers shared (humpback.live.sharing)."""
+
+    __tablename__ = "live_sharing"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    # The sources whose gigs are shared unless a gig says otherwise: ["own", "calendar"].
+    sources: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    from_network: Mapped[bool] = mapped_column(default=True, server_default="true")
+    updated_at: Mapped[dt.datetime] = mapped_column(server_default=func.now(), onupdate=utcnow)
 
 
 class LiveFeed(Base):

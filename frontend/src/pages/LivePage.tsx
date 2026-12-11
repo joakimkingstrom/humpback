@@ -28,6 +28,7 @@ import { buttonClass, fieldClass, fieldFrame } from '../components/looks'
 import { formatRelative } from '../format'
 import { describePeriod, followCount, localDate } from '../live'
 import { GigRow } from '../components/GigRow'
+import { GigSharingCard } from '../components/GigSharingCard'
 import { useConfirm } from '../components/Confirm'
 
 const DISTANCES = [25, 50, 100, 200, 500, 1000]
@@ -68,6 +69,7 @@ export function LivePage() {
           <Shows settings={settings.data} />
           <div className="order-first space-y-4 lg:order-none">
             <Summary settings={settings.data} onEdit={() => setEditing(true)} />
+            <GigSharingCard />
             <CalendarCard />
             <FeedsCard />
           </div>

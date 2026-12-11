@@ -192,6 +192,17 @@ class CensusIn(BaseModel):
     on: bool
 
 
+class SharedGigsOut(BaseModel):
+    """Gig sharing as this server's admin sees it."""
+
+    on: bool = Field(description="This server gives out the gigs its people share.")
+    given: int = Field(description="Gigs in this server's record now.")
+    people: int = Field(description="People here who share a source's gigs.")
+    servers: int = Field(description="Servers with standing here whose gigs are shown.")
+    held: int = Field(description="Gigs those servers shared.")
+    waiting: int = Field(description="Servers' records held without standing yet: not shown.")
+
+
 class MapGapOut(BaseModel):
     """A kind of music the network has well more of than this library."""
 
