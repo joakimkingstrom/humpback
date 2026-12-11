@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -154,6 +155,9 @@ class OpenServerOut(BaseModel):
     mismatches: int = Field(description="Those that didn't match.")
     near: int = Field(description="Those off by a spelling, an accent or a date's exactness.")
     standing: bool = Field(description="Enough matched, over long enough, to have standing.")
+    status: Literal["new", "checking", "standing", "long_standing", "doubted", "stopped"] = Field(
+        description="How far this server trusts it, in a word, from what it has seen of it."
+    )
     stopped_at: dt.datetime | None = Field(description="Too many didn't match: left out.")
     problem: str | None
 

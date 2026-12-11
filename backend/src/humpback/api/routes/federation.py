@@ -419,6 +419,7 @@ async def _open_out(db: DbDep, settings: SettingsDep) -> OpenNetworkOut:
                 mismatches=row.mismatches,
                 near=row.near,
                 standing=standing.has_standing(row),
+                status=standing.status(row),
                 stopped_at=row.stopped_at,
                 problem=row.problem,
             )

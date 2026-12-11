@@ -195,7 +195,7 @@ export function Badge({
   className = '',
 }: {
   children: ReactNode
-  tone?: 'muted' | 'accent' | 'ok' | 'warn'
+  tone?: 'muted' | 'accent' | 'ok' | 'warn' | 'danger'
   className?: string
 }) {
   const tones = {
@@ -203,6 +203,7 @@ export function Badge({
     accent: 'bg-accent/15 text-accent',
     ok: 'bg-ok/15 text-ok',
     warn: 'bg-warn/15 text-warn',
+    danger: 'bg-danger/15 text-danger',
   }
   return <span className={`pop-outline rounded-full px-2 py-0.5 text-xs font-medium ${tones[tone]} ${className}`}>{children}</span>
 }

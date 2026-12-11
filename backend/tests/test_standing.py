@@ -705,3 +705,28 @@ async def test_a_long_bucket_is_gone_on_with_at_the_next_meeting(
     assert isinstance((await _server(giver)).asked["7"], str)
     assert await meet() == 0 and len(giver.buckets) == 3
     assert (await _server(giver)).taken == 5
+
+
+def test_a_status_for_each_server() -> None:
+    now = utcnow()
+
+    def server(**said: Any) -> OpenServer:
+        return OpenServer(
+            key_id="a" * 32, public_key="", address="https://a.example", name="A",
+            **({"checked": 0, "mismatches": 0, "near": 0, "evidence": []} | said),
+        )  # fmt: skip
+
+    days = dt.timedelta
+    assert standing.status(server(), now) == "new"
+    assert standing.status(server(checked=4, ok_since=now), now) == "checking"
+    earned = {"checked": standing.EARN, "ok_since": now - days(days=standing.EARN_DAYS + 1)}
+    assert standing.status(server(**earned), now) == "standing"
+    long = earned | {"ok_since": now - days(days=standing.EARN_DAYS + standing.LONG_DAYS)}
+    assert standing.status(server(**long), now) == "long_standing"
+    # A mismatch lately is a doubt, whatever its record; an old one isn't.
+    lately = [{"key": "release/x", "at": (now - days(days=2)).isoformat()}]
+    assert standing.status(server(**long, mismatches=1, evidence=lately), now) == "doubted"
+    old = [{"key": "release/x", "at": (now - days(days=standing.RECENT_DAYS + 1)).isoformat()}]
+    more = long | {"checked": standing.EARN + 1}
+    assert standing.status(server(**more, mismatches=1, evidence=old), now) == "long_standing"
+    assert standing.status(server(**long, stopped_at=now), now) == "stopped"

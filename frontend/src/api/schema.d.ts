@@ -15622,6 +15622,12 @@ export interface components {
              */
             standing: boolean;
             /**
+             * Status
+             * @description How far this server trusts it, in a word, from what it has seen of it.
+             * @enum {string}
+             */
+            status: "new" | "checking" | "standing" | "long_standing" | "doubted" | "stopped";
+            /**
              * Stopped At
              * @description Too many didn't match: left out.
              */

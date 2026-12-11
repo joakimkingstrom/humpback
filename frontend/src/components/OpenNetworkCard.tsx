@@ -6,7 +6,27 @@ import { useConfirm } from './Confirm'
 import { Stepper } from './controls'
 import { fieldClass } from './looks'
 import { Switch } from './Switch'
-import { Button, Card, Notice, Spinner } from './ui'
+import { Tooltip } from './Tooltip'
+import { Badge, Button, Card, Notice, Spinner } from './ui'
+import type { Schemas } from '../api/client'
+
+/** How far this server trusts another, from what it has itself seen of it: its name, its
+ * look, and why. (This server's own view: the network has no rank for all.) */
+const STATUS: Record<
+  Schemas['OpenServerOut']['status'],
+  { name: string; tone: 'muted' | 'accent' | 'ok' | 'warn' | 'danger'; why: string }
+> = {
+  new: { name: 'New', tone: 'muted', why: 'None of its answers has been checked against the source yet.' },
+  checking: {
+    name: 'Being checked',
+    tone: 'accent',
+    why: 'Some of its answers have been checked. Standing takes fifty that matched, over three weeks.',
+  },
+  standing: { name: 'Has standing', tone: 'ok', why: 'Fifty of its answers matched the source, over three weeks or more.' },
+  long_standing: { name: 'Long-standing', tone: 'ok', why: 'It has had standing here for three months or more.' },
+  doubted: { name: 'Doubted', tone: 'warn', why: 'An answer of its didn’t match the source in the last two weeks.' },
+  stopped: { name: 'Stopped', tone: 'danger', why: 'Its answers kept being wrong. Nothing more is asked of it.' },
+}
 
 /**
  * Taking part in the open network: Humpback servers that find each other without their
@@ -120,8 +140,9 @@ export function OpenNetworkCard({ className = '' }: { className?: string }) {
                   <li key={s.key_id} className="py-2">
                     <span className="block font-medium">
                       {s.name}
-                      {s.stopped_at ? <span className="ml-2 text-xs font-normal text-danger">Stopped</span> : null}
-                      {s.standing ? <span className="ml-2 text-xs font-normal text-muted">Has standing</span> : null}
+                      <Tooltip content={STATUS[s.status].why} className="ml-2 inline-block align-middle">
+                        <Badge tone={STATUS[s.status].tone}>{STATUS[s.status].name}</Badge>
+                      </Tooltip>
                     </span>
                     <span className="block break-all text-xs text-muted">
                       {s.address}

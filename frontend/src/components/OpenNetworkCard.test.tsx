@@ -17,6 +17,7 @@ const other = {
   mismatches: 0,
   near: 2,
   standing: false,
+  status: 'checking',
   stopped_at: null as string | null,
   problem: null as string | null,
 }
@@ -28,6 +29,7 @@ const liar = {
   checked: 9,
   mismatches: 3,
   near: 0,
+  status: 'stopped',
   stopped_at: '2026-12-11T10:00:00Z',
   problem: '3 of the 9 answers checked weren’t what the source says.',
 }
@@ -108,6 +110,8 @@ it('is off until it’s turned on, and says what taking part makes known', async
     screen.getByText('12 of its answers checked against the source: none wrong · 2 slightly off (a spelling, an accent)'),
   ).toBeInTheDocument()
   expect(screen.getByText('3 of its 9 answers checked against the source didn’t match')).toBeInTheDocument()
+  // Each with its status: how far this server trusts it.
+  expect(screen.getByText('Being checked')).toBeInTheDocument()
   expect(screen.getByText('Stopped')).toBeInTheDocument()
   expect(screen.getByText(/weren’t what the source says\. Nothing more is asked of it/)).toBeInTheDocument()
 

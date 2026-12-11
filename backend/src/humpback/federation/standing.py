@@ -118,6 +118,7 @@ A_DAY = 3  # of one server's answers asked of the source a day
 CHECKS = 12  # a run
 EARN = 50  # answers that matched before a server has standing...
 EARN_DAYS = 21  # ...and the days since the first of them
+LONG_DAYS = 90  # standing held this long is "long-standing" (a name: it changes nothing)
 AGREE = 3  # servers with standing, on unrelated networks, that must give an answer alike
 ESTABLISH = 5  # ...and how many for it to be established,
 ESTABLISH_DAYS = 30  # each of their answers held here this long
@@ -144,6 +145,23 @@ def has_standing(server: OpenServer, now: dt.datetime | None = None) -> bool:
         and server.checked - server.mismatches - server.near >= EARN
         and now - server.ok_since >= dt.timedelta(days=EARN_DAYS)
     )
+
+
+def status(server: OpenServer, now: dt.datetime | None = None) -> str:
+    """How far this server trusts another, in a word, from what it has itself seen of it:
+    `stopped`; `doubted` (an answer of its didn't match lately, not enough to stop it);
+    `long_standing` (standing for `LONG_DAYS`); `standing`; `checking` (some of its answers
+    have been checked); `new`. It's this server's own view: there is no rank for all."""
+    now = now or utcnow()
+    if server.stopped_at is not None:
+        return "stopped"
+    since = (now - dt.timedelta(days=RECENT_DAYS)).isoformat()
+    if any(str(e.get("at") or "") >= since for e in server.evidence or [] if isinstance(e, dict)):
+        return "doubted"
+    if has_standing(server, now):
+        earned = (server.ok_since or now) + dt.timedelta(days=EARN_DAYS)
+        return "long_standing" if now - earned >= dt.timedelta(days=LONG_DAYS) else "standing"
+    return "checking" if server.checked > 0 else "new"
 
 
 # --- giving ---------------------------------------------------------------------------------
