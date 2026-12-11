@@ -18,7 +18,7 @@ import { Badge, Button, Notice, ProgressBar, Spinner } from './ui'
 /** Seconds an answer takes to check: MusicBrainz is asked once a second, with a pause. */
 const SECONDS_EACH = 2
 
-const KINDS = { release: 'Release', country: 'Country', members: 'Band members' } as const
+const KINDS = { release: 'Release', country: 'Country', members: 'Band members', cover: 'Cover' } as const
 
 type Release = {
   missing?: boolean
@@ -53,6 +53,16 @@ function differences(item: MetadataMismatch): { field: string; said: string; fou
       return members.length ? members.map((m) => (m.current ? m.name : `${m.name} (former)`)).join(', ') : 'Not a band'
     }
     return [{ field: 'Members', said: names(item.said), found: names(item.found) }]
+  }
+  if (item.kind === 'cover') {
+    const whose = (v: Record<string, unknown>) => {
+      if (v.cover == null) return 'Not known'
+      if (!v.cover) return 'Not a cover'
+      const by = ((v.by as { name: string }[] | undefined) ?? []).map((one) => one.name)
+      const who = (v.name as string | null) ?? (by.length ? `one of ${by.slice(0, 5).join(', ')}` : 'nobody named')
+      return `${who} · ${(v.title as string | null) ?? 'a track'}`
+    }
+    return [{ field: 'Cover of', said: whose(item.said), found: whose(item.found) }]
   }
   const said = item.said as Release
   const found = item.found as Release

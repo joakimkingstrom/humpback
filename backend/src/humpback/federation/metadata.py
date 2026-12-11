@@ -8,9 +8,10 @@ vouches for a claim is always the server that asked the source.
 
 **Taking** is a switch for each pairing, off until an admin turns it on. Before asking the
 source about a release, an artist's country or a band's members, a server looks in its
-friends' summaries and asks them (`take`). What comes in is read strictly (known keys, the
-source's own address, sizes), kept with the pack it came in, and then used by the owner's
-rules (humpback.take_in).
+friends' summaries and asks them (`take`); so too for whose song a cover is, about the
+library's recordings (by their MusicBrainz IDs) this server has no answer for. What comes
+in is read strictly (known keys, the source's own address, sizes), kept with the pack it
+came in, and then used by the owner's rules (humpback.take_in).
 
 **Spot checks.** About one claim in a hundred is asked of the source as well (`check`). One
 that doesn't match may be an honest edit at the source since, so it's only noted, and ten
@@ -40,12 +41,22 @@ import httpx
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
-from sqlalchemy import delete, func, literal_column, select, update
+from sqlalchemy import delete, func, literal_column, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import claims, musicbrainz, own_library
-from humpback.claims import ALBUM_FIELDS, COUNTRY, FRIENDS, IDENTITY, MEMBERS, NEVER, RELEASE
+from humpback.claims import (
+    ALBUM_FIELDS,
+    COUNTRY,
+    COVER,
+    FRIENDS,
+    IDENTITY,
+    MEMBERS,
+    NEVER,
+    ORIGINAL_ARTISTS,
+    RELEASE,
+)
 from humpback.db.models import (
     Album,
     Artist,
@@ -56,6 +67,7 @@ from humpback.db.models import (
     MetadataSuggestion,
     Peer,
     PeerMetadata,
+    Track,
 )
 from humpback.federation import pairing, signing
 from humpback.federation.keys import OurKey
@@ -185,13 +197,14 @@ async def _own(db: AsyncSession, keys: list[str]) -> list[dict[str, Any]]:
             }
         )
 
-    if mbids := by_kind.get(RELEASE):
-        for row in await db.scalars(
-            select(Claim).where(
-                Claim.key.in_([f"{RELEASE}/{m}" for m in mbids]), Claim.peer_id.is_(None)
-            )
-        ):
-            claim(row.key, row.value, row.fetched_at, row.raw_hash)
+    for kind in (RELEASE, COVER):
+        if mbids := by_kind.get(kind):
+            for row in await db.scalars(
+                select(Claim).where(
+                    Claim.key.in_([f"{kind}/{m}" for m in mbids]), Claim.peer_id.is_(None)
+                )
+            ):
+                claim(row.key, row.value, row.fetched_at, row.raw_hash)
     if mbids := by_kind.get(COUNTRY):
         for area in await db.scalars(
             select(ArtistArea).where(
@@ -268,6 +281,21 @@ class _Release(_Strict):
     tracks: list[tuple[int, int, _Title]] = Field(max_length=claims.MOST_TRACKS)
 
 
+class _By(_Strict):
+    mbid: _Mbid
+    name: Annotated[str, StringConstraints(max_length=200)]
+    count: int = Field(ge=1)
+
+
+class _Cover(_Strict):
+    cover: bool | None
+    work: _Mbid | None
+    title: _Title | None
+    artist: _Mbid | None
+    name: Annotated[str, StringConstraints(max_length=200)] | None
+    by: list[_By] = Field(max_length=claims.MOST_BY)
+
+
 class _Missing(_Strict):
     missing: bool
 
@@ -303,6 +331,14 @@ def clean(key: str, value: dict[str, Any]) -> dict[str, Any]:
             return _Country.model_validate(value).model_dump()
         if kind == MEMBERS:
             return _Members.model_validate(value).model_dump()
+        if kind == COVER:
+            out = _Cover.model_validate(value).model_dump()
+            # The artist named is one of those the claim itself says recorded the song.
+            if out["artist"] and claims.named(out, mbid=out["artist"]) is None:
+                raise ValueError(f"{key}: names an artist it doesn't list")
+            if bool(out["artist"]) != bool(out["name"]) or (out["artist"] and not out["cover"]):
+                raise ValueError(f"{key}: an artist without a name, or without a cover")
+            return out
         if value.get("missing") is True and len(value) == 1:
             return _Missing.model_validate(value).model_dump()
         out = _Release.model_validate_json(json.dumps(value)).model_dump()
@@ -326,6 +362,12 @@ def same(key: str, said: dict[str, Any], found: dict[str, Any]) -> bool:
             }
 
         return bool(said.get("group")) == bool(found.get("group")) and who(said) == who(found)
+    if kind == COVER:
+        # The song, and that the artist named has recorded it as their own: which of those
+        # who have is the original is the server's word (another source's), not checked.
+        if said.get("cover") != found.get("cover") or said.get("work") != found.get("work"):
+            return False
+        return not said.get("artist") or claims.named(found, mbid=said["artist"]) is not None
     if said.get("missing") or found.get("missing"):
         return bool(said.get("missing")) == bool(found.get("missing"))
     for name in ("title", "artist", "type", "first_released", "label"):
@@ -377,6 +419,25 @@ async def set_take(db: AsyncSession, peer_id: int, on: bool) -> PeerMetadata:
     return row
 
 
+# The library's recordings (the file's MusicBrainz ID first, then the library's) nothing says
+# whose song they are: no claim, and no answer of Cover songs' that settles it.
+_COVERS_WANTED = text(
+    """
+    SELECT DISTINCT coalesce(m.tags ->> 'musicbrainz_trackid', t.mbid) AS mbid
+    FROM tracks t
+    LEFT JOIN media_files m ON m.server_id = t.server_id AND m.rating_key = t.rating_key
+    LEFT JOIN song_covers c ON c.artist_key = t.artist_key AND c.title_norm = t.title_norm
+    WHERE t.server_id = :sid AND t.section_key = :section
+      AND coalesce(m.tags ->> 'musicbrainz_trackid', t.mbid) IS NOT NULL
+      AND (c.artist_key IS NULL OR c.status IN ('unknown', 'error')
+           OR (c.status = 'cover' AND c.original_artist IS NULL))
+      AND NOT EXISTS (
+          SELECT 1 FROM claims k
+          WHERE k.key = 'cover/' || coalesce(m.tags ->> 'musicbrainz_trackid', t.mbid))
+    """
+)
+
+
 async def wanted(db: AsyncSession) -> list[str]:
     """What this server would otherwise ask the source: the library's releases, artists'
     countries and bands' members it holds no answer for, for the fields friends' answers
@@ -426,6 +487,13 @@ async def wanted(db: AsyncSession) -> list[str]:
                 select(Artist.mbid)
                 .where(*mine, ~has.exists(), ~known.exists())
                 .group_by(Artist.mbid)
+            )
+        ]
+    if rules.of(FRIENDS, ORIGINAL_ARTISTS) != NEVER:
+        out += [
+            f"{COVER}/{mbid}"
+            for mbid in await db.scalars(
+                _COVERS_WANTED, {"sid": own.id, "section": own_library.SECTION}
             )
         ]
     return [key for key in out if claims.KEY.match(key)]
@@ -651,7 +719,7 @@ async def _mismatch(
     if claim.pack:
         await db.execute(update(ClaimPack).where(ClaimPack.hash == claim.pack).values(flagged=True))
     # What the source says is this server's own answer now, and its own always wins.
-    if kind == RELEASE:
+    if kind in (RELEASE, COVER):
         await claims.keep(db, claim.key, found, raw, now)
     elif kind == COUNTRY:
         stmt = insert(ArtistArea).values(
@@ -748,7 +816,7 @@ async def check_all(db: AsyncSession, peer_id: int) -> int:
 
 
 async def counts(db: AsyncSession, peer_id: int) -> dict[str, dict[str, int]]:
-    """A server's claims by kind (release, country, members), and how each has checked out:
+    """A server's claims by kind (release, country, members, cover), and how each has checked out:
     ok, mismatch, due (waiting to be checked) or unchecked."""
     out = {kind: {"ok": 0, "mismatch": 0, "due": 0, "unchecked": 0} for kind in claims.KINDS}
     kind_of = func.split_part(Claim.key, literal_column("'/'"), literal_column("1"))
@@ -783,6 +851,11 @@ async def mismatches(
     releases = [c.key.split("/", 1)[1] for c in rows if c.key.startswith(f"{RELEASE}/")]
     artists = [c.key.split("/", 1)[1] for c in rows if not c.key.startswith(f"{RELEASE}/")]
     names: dict[str, tuple[str | None, str | None]] = {}
+    if covers := [c.key.split("/", 1)[1] for c in rows if c.key.startswith(f"{COVER}/")]:
+        for mbid, title in await db.execute(
+            select(Track.mbid, Track.title).where(Track.mbid.in_(covers))
+        ):
+            names.setdefault(str(mbid), (title, None))
     if releases:
         for mbid, title, artist in await db.execute(
             select(Album.mbid, Album.title, Artist.title)

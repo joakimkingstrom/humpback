@@ -42,7 +42,7 @@ class MetadataServerOut(BaseModel):
     )
     problem: str | None
     answers: dict[str, dict[str, int]] = Field(
-        description="Its answers by kind (release, country, members) and how each checked "
+        description="Its answers by kind (release, country, members, cover) and how each checked "
         "out: ok, mismatch, due (waiting to be checked), unchecked."
     )
 
@@ -70,8 +70,8 @@ class MetadataMismatchOut(BaseModel):
     """An answer of a paired server's that wasn't what the source says."""
 
     key: str
-    kind: Literal["release", "country", "members"]
-    title: str | None = Field(description="The album or artist in the library it's about.")
+    kind: Literal["release", "country", "members", "cover"]
+    title: str | None = Field(description="The album, artist or track in the library it's about.")
     artist: str | None = Field(description="An album's artist.")
     said: dict[str, Any] = Field(description="What the server said.")
     found: dict[str, Any] = Field(description="What the source said when asked.")

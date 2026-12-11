@@ -233,10 +233,9 @@ it('shows each field’s rule by source, and changes one', async () => {
   expect(screen.getByRole('button', { name: 'Genres: this server’s lookups' })).toHaveTextContent('Fill blanks')
   expect(screen.getByRole('button', { name: 'Genres: paired servers' })).toHaveTextContent('Suggest')
   expect(screen.getByRole('button', { name: 'Titles: this server’s lookups' })).toHaveTextContent('Never')
-  // Whose track a cover is: this server's own lookups only, so far.
+  // Whose track a cover is: paired servers pass that on too.
   expect(screen.getByRole('button', { name: 'Original artist: this server’s lookups' })).toHaveTextContent('Fill blanks')
-  expect(screen.queryByRole('button', { name: 'Original artist: paired servers' })).not.toBeInTheDocument()
-  expect(screen.getByText('Not passed on yet')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Original artist: paired servers' })).toBeInTheDocument()
   expect(screen.getByText(/1,300 releases asked about on MusicBrainz, 250 to go/)).toBeInTheDocument()
   expect(screen.getByText('412')).toBeInTheDocument()
   expect(screen.getByText(/Your music files aren’t changed/)).toBeInTheDocument()

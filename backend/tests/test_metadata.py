@@ -14,7 +14,7 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from humpback import claims, musicbrainz, take_in
 from humpback.db import get_sessionmaker
@@ -107,6 +107,14 @@ class Source:
         self.asked: list[str] = []
         plex.router.get(url__startswith=f"{MB}/release/").mock(side_effect=self._release)
         plex.router.get(url__startswith=f"{MB}/artist/").mock(side_effect=self._artist)
+        self.others: dict[str, dict[str, Any]] = {}  # recordings and songs, by path
+        for kind in ("recording", "work"):
+            plex.router.get(url__startswith=f"{MB}/{kind}/").mock(side_effect=self._other)
+
+    def _other(self, request: httpx.Request) -> httpx.Response:
+        self.asked.append(request.url.path)
+        found = self.others.get(request.url.path.removeprefix("/ws/2"))
+        return httpx.Response(200 if found else 404, json=found or {"error": "Not Found"})
 
     def _release(self, request: httpx.Request) -> httpx.Response:
         self.asked.append(request.url.path)
@@ -827,6 +835,7 @@ async def test_everything_a_server_gave_can_be_checked_at_once(
         "release": {"ok": 0, "mismatch": 1, "due": 0, "unchecked": 0},
         "country": {"ok": 1, "mismatch": 0, "due": 0, "unchecked": 0},
         "members": {"ok": 1, "mismatch": 0, "due": 0, "unchecked": 0},
+        "cover": {"ok": 0, "mismatch": 0, "due": 0, "unchecked": 0},
     }
     assert len(source.asked) == 3
     # The one that differed is the only thing to look at, and it's put right already.
@@ -929,3 +938,141 @@ async def test_ending_a_pairing_takes_out_what_it_gave(
         assert await db.scalar(select(func.count()).select_from(Claim)) == 0
         assert await db.get(ArtistArea, f"mbid:{RADIOHEAD}") is None
     assert take_in.OPEN == "open"
+
+
+REC = "10000000-0000-4000-8000-000000000001"
+SONG = "30000000-0000-4000-8000-000000000001"
+SABBATH = "5182c1d9-c7d2-4dad-afa0-ccfeada921a8"
+PINK = "83d91898-7763-47d7-b03b-b92132375c47"
+
+
+def _a_cover(**changes: Any) -> dict[str, Any]:
+    return {
+        "cover": True, "work": SONG, "title": "Paranoid", "artist": SABBATH,
+        "name": "Black Sabbath", "by": [{"mbid": SABBATH, "name": "Black Sabbath", "count": 4}],
+    } | changes  # fmt: skip
+
+
+def test_a_cover_claim_names_one_of_those_who_recorded_the_song() -> None:
+    key = f"cover/{REC}"
+    assert metadata.clean(key, _a_cover()) == _a_cover()
+    assert metadata.clean(key, _a_cover(artist=None, name=None))["artist"] is None
+    for wrong in (
+        _a_cover(artist=PINK),  # not among those it lists
+        _a_cover(name=None),
+        _a_cover(cover=False),
+        _a_cover(artist="Black Sabbath"),  # a name where the ID goes
+        _a_cover(extra=1),
+    ):
+        with pytest.raises(ValueError, match="cover/"):
+            metadata.clean(key, wrong)
+    # What the source says: the same song, and the artist among those who recorded it as
+    # their own (which of them is the original is the server's word).
+    found = _a_cover(
+        artist=None, name=None,
+        by=[{"mbid": PINK, "name": "Pink", "count": 9}, *_a_cover()["by"]],
+    )  # fmt: skip
+    assert metadata.same(key, _a_cover(), found)
+    assert metadata.same(key, _a_cover(artist=PINK, name="Pink"), found)
+    assert not metadata.same(key, _a_cover(), found | {"by": found["by"][:1]})
+    assert not metadata.same(key, _a_cover(), found | {"work": RELEASE})
+    assert not metadata.same(key, _a_cover(), found | {"cover": False})
+    # MusicBrainz's own answers, read: covers of the song aren't its own recordings.
+    recording = {"relations": [
+        {"type": "performance", "attributes": ["cover"], "work": {"id": SONG, "title": "Paranoid"}}
+    ]}  # fmt: skip
+    theirs = [{"artist": {"id": SABBATH, "name": "Black Sabbath"}}]
+    work = {"relations": [
+        {"type": "performance", "attributes": [], "recording": {"artist-credit": theirs}},
+        {"type": "performance", "attributes": ["live"], "recording": {"artist-credit": theirs}},
+        {"type": "performance", "attributes": ["cover"], "recording": {
+            "artist-credit": [{"artist": {"id": PINK, "name": "Pink"}}]}},
+        {"type": "composer", "artist": {"id": PINK}},
+    ]}  # fmt: skip
+    value = claims.cover_value(recording, work)
+    assert value == _a_cover(
+        artist=None, name=None, by=[{"mbid": SABBATH, "name": "Black Sabbath", "count": 2}]
+    )
+    assert claims.named(value, name="black  sabbath") == SABBATH
+    assert claims.named(value, name="Pink") is None
+    assert claims.cover_value({"relations": []}, None)["cover"] is None
+
+
+async def test_whose_song_a_cover_is_goes_between_servers_by_id(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from mutagen.flac import FLAC
+
+    # The file says which recording it is; nothing here says whose song.
+    tagged = FLAC(folder / "Radiohead" / "OK Computer" / "02 Paranoid Android.flac")
+    tagged["musicbrainz_trackid"] = REC
+    tagged.save()
+    owner, mine, sid = await _library(app, plex, folder)
+    source = Source(plex, monkeypatch)
+    source.others = {
+        f"/recording/{REC}": {"relations": [
+            {"type": "performance", "attributes": ["cover"],
+             "work": {"id": SONG, "title": "Paranoid"}},
+        ]},
+        f"/work/{SONG}": {"relations": [
+            {"type": "performance", "attributes": [], "recording": {
+                "artist-credit": [{"artist": {"id": SABBATH, "name": "Black Sabbath"}}]}},
+        ]},
+    }  # fmt: skip
+    away, peer = await _pair(owner, plex)
+    friend = Friend(away, plex)
+    friend.values = {f"cover/{REC}": _a_cover()}
+    async with get_sessionmaker()() as db:
+        assert f"cover/{REC}" in await metadata.wanted(db)
+
+    # A friend's answer starts as a suggestion, with the artist's ID beside the name.
+    await _take(owner, peer)
+    await _taken()
+    assert friend.packs == 1 and (await _state(peer)).taken == 1
+    assert (await _cover_ofs(sid))["Paranoid Android"] == (None, None)
+    (offered,) = (
+        await owner.get(f"{API}/suggestions", params={"field": "original_artists"})
+    ).json()["items"]
+    assert (offered["title"], offered["by"]) == ("Paranoid Android", "Away")
+    assert offered["value"] == {"artist": "Black Sabbath", "mbid": SABBATH}
+    # (A server's first answer is checked against MusicBrainz: the song, and that the
+    # artist has recorded it as their own.)
+    assert f"/ws/2/work/{SONG}" in source.asked
+    state = await _state(peer)
+    assert (state.checked, state.mismatches) == (1, 0)
+    async with get_sessionmaker()() as db:
+        assert f"cover/{REC}" not in await metadata.wanted(db)
+
+    # Fill blanks: it's shown, as this server's own lookups would be.
+    await _rules(owner, friends={"original_artists": "fill"})
+    assert (await _cover_ofs(sid))["Paranoid Android"] == (None, "Black Sabbath")
+    listed = (
+        await owner.get(f"/api/servers/{mine}/library/tracks", params={"covers": "only"})
+    ).json()
+    assert [t["title"] for t in listed["items"]] == ["Paranoid Android"]
+
+    # This server's own answer comes first: that it's the artist's own song stands.
+    async with get_sessionmaker()() as db:
+        db.add(
+            SongCover(
+                artist_key="radiohead", title_norm="paranoid android", status="original",
+                source="secondhandsongs", tried="secondhandsongs", requests=0,
+                checked_at=dt.datetime.now(dt.UTC),
+            )
+        )  # fmt: skip
+        await db.commit()
+    await _retaken()
+    assert (await _cover_ofs(sid))["Paranoid Android"] == (None, None)
+
+    # Not taking the server's metadata takes its answers out.
+    async with get_sessionmaker()() as db:
+        await db.execute(delete(SongCover))
+        await db.commit()
+    await _retaken()
+    assert (await _cover_ofs(sid))["Paranoid Android"][1] == "Black Sabbath"
+    await _take(owner, peer, on=False)
+    await _retaken()
+    assert (await _cover_ofs(sid))["Paranoid Android"] == (None, None)

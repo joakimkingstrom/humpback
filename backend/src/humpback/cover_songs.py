@@ -17,9 +17,16 @@ takes about two requests per artist plus one per cover, not one or two per song.
 
 MusicBrainz, for songs it doesn't know, when the files (or Plex) have the recording's
 MusicBrainz ID: the recording's link to its song (the "work") says whether it's a cover (one
-request, at MusicBrainz's pace). It doesn't say whose recording is the original, so a
-MusicBrainz cover has the song's title but no original artist, until someone chooses one
-among the library's songs of that title.
+request, at MusicBrainz's pace; a second for a cover, for who recorded the song as their
+own). It doesn't say whose recording is the original, so a MusicBrainz cover has the song's
+title but no original artist, until someone chooses one among the library's songs of that
+title.
+
+A cover SecondHandSongs named the original artist of is asked of MusicBrainz too, when the
+recording's ID is known: the artist is then known by MusicBrainz ID as well (one of those
+who recorded the song as their own, by SecondHandSongs's name for them). MusicBrainz's
+answer is kept as a claim, "cover/<recording>" (humpback.claims), which is what paired
+servers pass on: whose song a cover is goes between servers by ID, never by name alone.
 
 A re-recording of the artist's own song counts as an original, not a cover.
 """
@@ -39,7 +46,7 @@ from sqlalchemy import ColumnElement, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import musicbrainz
+from humpback import claims, musicbrainz
 from humpback.config import Settings
 from humpback.db.instance import CoverSongsSettings, get_cover_songs
 from humpback.db.models import SongCover
@@ -91,6 +98,8 @@ class Found:
     error: str | None = None
     source: str = "secondhandsongs"
     work_url: str | None = None  # the song's page (API), from a cover's page; not kept
+    mbid: str | None = None  # the recording MusicBrainz was asked about
+    original_artist_mbid: str | None = None
 
 
 def site_url(uri: str | None) -> str | None:
@@ -269,40 +278,52 @@ def settle_versions(
 # --- MusicBrainz -----------------------------------------------------------------------------
 
 
-def _attributes(relation: dict[str, Any]) -> set[str]:
-    return {str(a) for a in relation.get("attributes") or []}
-
-
-async def look_up_musicbrainz(http: httpx.AsyncClient, mbid: str) -> Found:
-    """Whether the recording is a cover, by MusicBrainz's link to its song (one request). A
-    cover gets the song's title, but no original artist: MusicBrainz doesn't say which of a
-    song's recordings is the first, and guessing named the wrong one for songs with many
-    (someone can choose the original among the library's songs of that title). Raises
-    MusicBrainzError (not NotFound) when MusicBrainz is busy or unreachable."""
+def of_claim(mbid: str, value: dict[str, Any]) -> Found:
+    """A cover claim (humpback.claims.cover_value) as a song's answer."""
     page = f"{MB_SITE}/recording/{mbid}"
-    try:
-        recording = await musicbrainz.lookup(http, "recording", mbid, "work-rels")
-    except musicbrainz.NotFound:
-        return Found("unknown", 0, source="musicbrainz")
-    performances = [
-        r
-        for r in recording.get("relations") or []
-        if r.get("type") == "performance" and isinstance(r.get("work"), dict)
-    ]
-    if not performances:
-        return Found("unknown", 0, source="musicbrainz")
-    cover = next((r for r in performances if "cover" in _attributes(r)), None)
-    if cover is None:
-        return Found("original", 0, performance_url=page, source="musicbrainz")
-    work = cover["work"]
+    if value.get("cover") is None:
+        return Found("unknown", 0, source="musicbrainz", mbid=mbid)
+    if not value["cover"]:
+        return Found("original", 0, performance_url=page, source="musicbrainz", mbid=mbid)
     return Found(
         "cover",
         0,
-        original_title=str(work.get("title") or "") or None,
+        original_artist=value.get("name"),
+        original_title=value.get("title"),
         performance_url=page,
-        original_url=f"{MB_SITE}/work/{work.get('id')}",
+        original_url=f"{MB_SITE}/work/{value.get('work')}",
         source="musicbrainz",
+        mbid=mbid,
+        original_artist_mbid=value.get("artist"),
     )
+
+
+async def ask_musicbrainz(
+    db: AsyncSession, http: httpx.AsyncClient, mbid: str, hint: str | None = None
+) -> dict[str, Any]:
+    """MusicBrainz's answer about a recording, kept as this server's claim (a cover's: what
+    paired servers are given). `hint`: the original artist's name, from another source;
+    when MusicBrainz has an artist of that name among those who recorded the song as their
+    own, the claim names them. Raises MusicBrainzError when MusicBrainz is busy or
+    unreachable."""
+    key = f"{claims.COVER}/{mbid}"
+    value, raw = await claims.fetch(http, key)
+    if value.get("cover") and hint and (artist := claims.named(value, name=hint)):
+        name = next(one["name"] for one in value["by"] if one["mbid"] == artist)
+        value = value | {"artist": artist, "name": name}
+    if value.get("cover"):
+        await claims.keep(db, key, value, raw, dt.datetime.now(dt.UTC))
+    return value
+
+
+async def look_up_musicbrainz(http: httpx.AsyncClient, mbid: str) -> Found:
+    """Whether the recording is a cover, by MusicBrainz's link to its song. A cover gets the
+    song's title, but no original artist: MusicBrainz doesn't say which of a song's
+    recordings is the first, and guessing named the wrong one for songs with many (someone
+    can choose the original among the library's songs of that title). Raises
+    MusicBrainzError (not NotFound) when MusicBrainz is busy or unreachable."""
+    value, _ = await claims.fetch(http, f"{claims.COVER}/{mbid}")
+    return of_claim(mbid, value)
 
 
 # --- the worker's runs -----------------------------------------------------------------------
@@ -369,6 +390,21 @@ _ARTISTS = text(
 )
 
 # Covers found on SecondHandSongs whose original isn't known yet.
+# Covers SecondHandSongs named the original artist of, whose recording MusicBrainz hasn't
+# been asked about: for the artist's MusicBrainz ID.
+_MB_IDS = text(
+    _SONGS  # noqa: S608 - constant SQL fragments
+    + f"""
+    SELECT known.artist_key, known.title_norm, known.mbid, known.tried, c.original_artist
+    FROM known JOIN song_covers c USING (artist_key, title_norm)
+    WHERE known.mbid IS NOT NULL AND known.status = 'cover'
+      AND known.source = 'secondhandsongs' AND c.original_artist IS NOT NULL
+      AND c.mbid IS NULL AND known.tried NOT LIKE '%musicbrainz%'
+    ORDER BY {_FIRST}, artist_key, title_norm
+    LIMIT :limit
+    """  # noqa: S608 - constant SQL fragments
+)
+
 _PENDING = text(
     _SONGS  # noqa: S608 - constant SQL fragments
     + f"""
@@ -466,6 +502,8 @@ async def _save(
         "original_title_norm": title_of,
         "performance_url": found.performance_url,
         "original_url": found.original_url,
+        "mbid": found.mbid,
+        "original_artist_mbid": found.original_artist_mbid,
         "source": found.source,
         "tried": ",".join(tried),
         "requests": found.requests,
@@ -602,13 +640,36 @@ async def run(
         rows = (await db.execute(_MB_DUE, params | {"limit": MB_PER_RUN})).all()
         for row in rows:
             try:
-                found = await look_up_musicbrainz(http, row.mbid)
+                found = of_claim(row.mbid, await ask_musicbrainz(db, http, row.mbid))
             except musicbrainz.MusicBrainzError as exc:
                 log.info("cover songs on MusicBrainz paused: %s", exc)
                 break
             await _save(db, row.artist_key, row.title_norm, found,
                         _tried(row.tried, row.fresh, "musicbrainz"))  # fmt: skip
             done.add((row.artist_key, row.title_norm))
+        else:
+            # SecondHandSongs's covers, by MusicBrainz ID too (not counted: they're looked up).
+            left = MB_PER_RUN - len(rows)
+            for row in (await db.execute(_MB_IDS, params | {"limit": left})).all() if left else ():
+                try:
+                    value = await ask_musicbrainz(db, http, row.mbid, row.original_artist)
+                except musicbrainz.MusicBrainzError as exc:
+                    log.info("cover songs on MusicBrainz paused: %s", exc)
+                    break
+                await db.execute(
+                    update(SongCover)
+                    .where(
+                        SongCover.artist_key == row.artist_key,
+                        SongCover.title_norm == row.title_norm,
+                        SongCover.source == "secondhandsongs",
+                    )
+                    .values(
+                        mbid=row.mbid,
+                        original_artist_mbid=value.get("artist") if value.get("cover") else None,
+                        tried=",".join(_tried(row.tried, False, "musicbrainz")),
+                    )
+                )
+                await db.commit()
     return len(done)
 
 

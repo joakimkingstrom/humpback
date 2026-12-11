@@ -13875,10 +13875,10 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "release" | "country" | "members";
+            kind: "release" | "country" | "members" | "cover";
             /**
              * Title
-             * @description The album or artist in the library it's about.
+             * @description The album, artist or track in the library it's about.
              */
             title: string | null;
             /**
@@ -14055,7 +14055,7 @@ export interface components {
             problem: string | null;
             /**
              * Answers
-             * @description Its answers by kind (release, country, members) and how each checked out: ok, mismatch, due (waiting to be checked), unchecked.
+             * @description Its answers by kind (release, country, members, cover) and how each checked out: ok, mismatch, due (waiting to be checked), unchecked.
              */
             answers: {
                 [key: string]: {

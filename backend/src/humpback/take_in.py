@@ -29,7 +29,7 @@ import re
 import unicodedata
 from typing import Any, cast
 
-from sqlalchemy import Table, and_, bindparam, delete, or_, select, update
+from sqlalchemy import Table, and_, bindparam, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -37,6 +37,7 @@ from humpback import claims, cover_songs, own_library
 from humpback.claims import (
     ALBUM_FIELDS,
     COUNTRY,
+    COVER,
     FILL,
     FRIENDS,
     IDENTITY,
@@ -56,6 +57,7 @@ from humpback.db.models import (
     BandMembers,
     Claim,
     ItemTag,
+    MediaFile,
     MetadataSuggestion,
     PlexServer,
     SongCover,
@@ -536,9 +538,13 @@ async def settle_lookups(db: AsyncSession, server: PlexServer) -> dict[str, int]
 async def apply_covers(db: AsyncSession, server_id: int) -> int:
     """Whose song each cover is, as it's shown (`tracks.cover_of`): the file's "original
     artist" tag and what Cover songs found, by the rules. A cover marked by hand is the
-    owner's own word, and an accepted suggestion stays. Returns how many tracks have a
-    lookup's answer in place of what their tag says. Safe to run at any time."""
-    rule = (await claims.rules(db)).of(OWN, ORIGINAL_ARTISTS)
+    owner's own word, and an accepted suggestion stays. Where this server has no answer of
+    its own, a paired server's is used by the rule for friends: its claim about the same
+    recording (by MusicBrainz ID), naming the original artist by ID. Returns how many tracks
+    have a lookup's answer in place of what their tag says. Safe to run at any time."""
+    rules = await claims.rules(db)
+    rule, friends_rule = rules.of(OWN, ORIGINAL_ARTISTS), rules.of(FRIENDS, ORIGINAL_ARTISTS)
+    theirs = await _friends_covers(db, server_id) if friends_rule != NEVER else {}
     had = await _suggestions(db, server_id, "track")
     seen: set[tuple[int, str]] = set()
     accepted = [key for (key, _), row in had.items() if row.state == ACCEPTED]
@@ -551,7 +557,7 @@ async def apply_covers(db: AsyncSession, server_id: int) -> int:
     rows = await db.execute(
         select(
             Track.rating_key, Track.cover_of_tag, Track.cover_of,
-            SongCover.original_artist, SongCover.source,
+            SongCover.original_artist, SongCover.source, SongCover.original_artist_mbid,
         )
         .outerjoin(SongCover, found)
         .where(
@@ -560,13 +566,25 @@ async def apply_covers(db: AsyncSession, server_id: int) -> int:
                 SongCover.artist_key.is_not(None),
                 Track.cover_of.is_distinct_from(Track.cover_of_tag),
                 Track.rating_key.in_(accepted or [0]),
+                Track.rating_key.in_(_chunked(theirs)),
             ),
         )
     )  # fmt: skip
     used = 0
     changed: list[dict[str, Any]] = []
-    for key, tag, now, lookup, source in rows.all():
+
+    async def offer(key: int, tag: str | None, value: dict[str, Any], peer: int | None) -> None:
+        # (The artist's ID, found out later, doesn't offer again what was refused.)
         decided = had.get((key, ORIGINAL_ARTISTS))
+        if decided is not None and decided.value.get("artist") == value["artist"]:
+            value = decided.value if decided.state != OPEN else value
+        await _suggest(
+            db, had, seen, server_id, "track", key, ORIGINAL_ARTISTS, value, {"artist": tag}, peer
+        )
+
+    for key, tag, now, lookup, source, mbid in rows.all():
+        decided = had.get((key, ORIGINAL_ARTISTS))
+        friend = None if lookup else theirs.get(key)
         new = tag
         if lookup and source == cover_songs.MANUAL:
             new = lookup
@@ -575,10 +593,11 @@ async def apply_covers(db: AsyncSession, server_id: int) -> int:
         elif lookup and (rule == REPLACE or (rule == FILL and not tag)):
             new = lookup
         elif lookup and rule == SUGGEST and _plain(lookup) != _plain(tag):
-            await _suggest(
-                db, had, seen, server_id, "track", key, ORIGINAL_ARTISTS,
-                {"artist": lookup}, {"artist": tag}, None,
-            )  # fmt: skip
+            await offer(key, tag, {"artist": lookup} | ({"mbid": mbid} if mbid else {}), None)
+        elif friend and (friends_rule == REPLACE or (friends_rule == FILL and not tag)):
+            new = friend[0]
+        elif friend and friends_rule == SUGGEST and _plain(friend[0]) != _plain(tag):
+            await offer(key, tag, {"artist": friend[0], "mbid": friend[1]}, friend[2])
         if new and _plain(new) != _plain(tag):
             used += 1
         if new != now:
@@ -594,6 +613,47 @@ async def apply_covers(db: AsyncSession, server_id: int) -> int:
         )
     await db.commit()
     return used
+
+
+def _chunked(keys: dict[int, Any]) -> list[int]:
+    """Keys for an IN: never none (which would be an empty list), nor more than fit."""
+    return list(keys)[:30_000] or [0]
+
+
+async def _friends_covers(db: AsyncSession, server_id: int) -> dict[int, tuple[str, str, int]]:
+    """What paired servers whose metadata is in use say about the library's recordings that
+    are covers: the original artist's name and MusicBrainz ID, and the server, by track. The
+    recording's ID is the file's tag first, then the library's."""
+    peers = await claims.trusted(db)
+    if not peers:
+        return {}
+    recording = func.coalesce(MediaFile.tags["musicbrainz_trackid"].astext, Track.mbid)
+    rows = await db.execute(
+        select(Track.rating_key, Claim.value, Claim.peer_id)
+        .outerjoin(
+            MediaFile,
+            (MediaFile.server_id == Track.server_id) & (MediaFile.rating_key == Track.rating_key),
+        )
+        .join(Claim, Claim.key == func.concat(f"{COVER}/", recording))
+        .where(
+            Track.server_id == server_id,
+            Claim.peer_id.in_(peers),
+            # (This server's own answer that it's the artist's own song stands.)
+            ~select(SongCover.status)
+            .where(
+                SongCover.artist_key == Track.artist_key,
+                SongCover.title_norm == Track.title_norm,
+                SongCover.status == "original",
+            )
+            .exists(),
+        )
+        .order_by(Track.rating_key, Claim.peer_id)
+    )
+    out: dict[int, tuple[str, str, int]] = {}
+    for key, value, peer_id in rows:
+        if value.get("cover") and value.get("artist") and value.get("name"):
+            out.setdefault(key, (str(value["name"]), str(value["artist"]), int(peer_id)))
+    return out
 
 
 async def covers_everywhere(db: AsyncSession) -> None:

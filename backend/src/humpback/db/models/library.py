@@ -370,6 +370,11 @@ class SongCover(Base):
     # that are the original of a cover (Tracks → Covers → Only originals).
     original_artist_key: Mapped[str | None] = mapped_column(Text)
     original_title_norm: Mapped[str | None] = mapped_column(Text)
+    # By MusicBrainz ID: the recording MusicBrainz was asked about (the claim "cover/<mbid>"
+    # holds its answer), and the original artist, when MusicBrainz has them among those who
+    # recorded the song as their own. What paired servers pass on goes by these, not names.
+    mbid: Mapped[str | None] = mapped_column(String(36))
+    original_artist_mbid: Mapped[str | None] = mapped_column(String(36))
     # Pages on the source: this recording, and the original's.
     performance_url: Mapped[str | None] = mapped_column(Text)
     original_url: Mapped[str | None] = mapped_column(Text)

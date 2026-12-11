@@ -14,7 +14,7 @@ from sqlalchemy import select, update
 
 from humpback import cover_songs, take_in
 from humpback.db import get_sessionmaker
-from humpback.db.models import SongCover
+from humpback.db.models import Claim, SongCover
 from tests.fakes import CSRF, FakePlex, sign_in
 from tests.test_sync import owner_with_library
 
@@ -649,6 +649,8 @@ REC_LUCKY = "10000000-0000-4000-8000-000000000303"
 REC_PARANOID = "10000000-0000-4000-8000-000000000300"
 REC_ORIGINAL = "20000000-0000-4000-8000-000000000001"
 WORK = "30000000-0000-4000-8000-000000000001"
+PORTISHEAD = "8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11"
+HAYES = "40000000-0000-4000-8000-000000000001"
 
 
 def performs(work_title: str, *attributes: str) -> dict[str, Any]:
@@ -684,6 +686,8 @@ async def test_cover_songs_from_musicbrainz(
             return httpx.Response(200, json=recordings[path])
         if path == f"/work/{WORK}":
             rel = {"type": "performance", "target-type": "recording"}
+            theirs = [{"name": "Portishead", "artist": {"id": PORTISHEAD, "name": "Portishead"}}]
+            sampled = [{"name": "Isaac Hayes", "artist": {"id": HAYES, "name": "Isaac Hayes"}}]
             return httpx.Response(
                 200,
                 json={
@@ -692,12 +696,20 @@ async def test_cover_songs_from_musicbrainz(
                         {
                             **rel,
                             "attributes": ["live"],
-                            "recording": {"id": "x1", "title": "Glory Box"},
+                            "recording": {
+                                "id": "x1",
+                                "title": "Glory Box",
+                                "artist-credit": theirs,
+                            },
                         },
                         {
                             **rel,
                             "attributes": ["medley"],
-                            "recording": {"id": "x2", "title": "Box / Glory"},
+                            "recording": {
+                                "id": "x2",
+                                "title": "Box / Glory",
+                                "artist-credit": theirs,
+                            },
                         },
                         {
                             **rel,
@@ -707,7 +719,11 @@ async def test_cover_songs_from_musicbrainz(
                         {
                             **rel,
                             "attributes": [],
-                            "recording": {"id": REC_ORIGINAL, "title": "Glory Box"},
+                            "recording": {
+                                "id": REC_ORIGINAL,
+                                "title": "Glory Box",
+                                "artist-credit": sampled,
+                            },
                         },
                     ],
                 },
@@ -751,11 +767,28 @@ async def test_cover_songs_from_musicbrainz(
     }
     glory = found["glory box"]
     # The song's title, but no original artist: MusicBrainz doesn't say whose recording was
-    # first (one request a song: the recording and its link to the song).
+    # first (one request a song: the recording and its link to the song; a cover's song is
+    # asked about too, for who has recorded it as their own).
     assert (glory.original_artist, glory.original_title) == (None, "Glory Box")
+    assert (glory.mbid, glory.original_artist_mbid) == (REC_GLORY, None)
     assert glory.original_url == f"https://musicbrainz.org/work/{WORK}"
     assert glory.performance_url == f"https://musicbrainz.org/recording/{REC_GLORY}"
-    assert all(a.startswith("/ws/2/recording/") and a.endswith("work-rels") for a in asked)
+    assert sorted(asked) == sorted(
+        [f"/ws/2/recording/{rec} work-rels" for rec in (REC_GLORY, REC_LUCKY, REC_PARANOID)]
+        + [f"/ws/2/work/{WORK} recording-rels+artist-credits"]
+    )
+    # MusicBrainz's answer about the cover is kept as a claim: those who recorded the song
+    # as their own by MusicBrainz ID, with nobody named as the original.
+    async with get_sessionmaker()() as db:
+        (claim,) = await db.scalars(select(Claim))
+    assert claim.key == f"cover/{REC_GLORY}" and claim.peer_id is None
+    assert claim.value == {
+        "cover": True, "work": WORK, "title": "Glory Box", "artist": None, "name": None,
+        "by": [
+            {"mbid": PORTISHEAD, "name": "Portishead", "count": 2},
+            {"mbid": HAYES, "name": "Isaac Hayes", "count": 1},
+        ],
+    }  # fmt: skip
     album = (await owner.get(f"/api/servers/{sid}/library/albums/202")).json()
     cover_of = album["tracks"][0]["cover_of"]
     assert (cover_of["artist"], cover_of["title"], cover_of["source"]) == (
@@ -763,6 +796,28 @@ async def test_cover_songs_from_musicbrainz(
     )  # fmt: skip
 
     # Nothing more to ask; turned off, nothing at all.
+    asked.clear()
+    async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
+        assert await cover_songs.run(db, http, get_settings()) == 0
+    assert asked == []
+
+    # A cover SecondHandSongs named the original artist of is asked of MusicBrainz for the
+    # artist's ID: the one of that name among those who recorded the song as their own.
+    async with get_sessionmaker()() as db:
+        row = await db.scalar(select(SongCover).where(SongCover.title_norm == "glory box"))
+        assert row is not None
+        row.source, row.tried, row.mbid = "secondhandsongs", "secondhandsongs", None
+        row.original_artist = "ISAAC  HAYES"
+        await db.commit()
+    async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
+        assert await cover_songs.run(db, http, get_settings()) == 0
+        row = await db.scalar(select(SongCover).where(SongCover.title_norm == "glory box"))
+        assert row is not None
+        assert (row.mbid, row.original_artist_mbid) == (REC_GLORY, HAYES)
+        assert (row.original_artist, row.tried) == ("ISAAC  HAYES", "secondhandsongs,musicbrainz")
+        (claim,) = await db.scalars(select(Claim))
+        assert (claim.value["artist"], claim.value["name"]) == (HAYES, "Isaac Hayes")
+    assert len(asked) == 2
     asked.clear()
     async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
         assert await cover_songs.run(db, http, get_settings()) == 0

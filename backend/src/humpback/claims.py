@@ -9,7 +9,11 @@ with the address asked, when, and a hash of the answer. This server's own lookup
 - ``release/<mbid>``: the release's kind, first release date, label, genres, title and track
   titles (one MusicBrainz request an album);
 - ``country/<mbid>``: where an artist is from (kept in `artist_areas`, as before);
-- ``members/<mbid>``: a band's members (kept in `band_members`, as before).
+- ``members/<mbid>``: a band's members (kept in `band_members`, as before);
+- ``cover/<mbid>``: whether a recording is a cover, of which song (MusicBrainz's "work"), and
+  who has recorded that song as their own. Whose song it is goes by MusicBrainz ID, not by
+  name: MusicBrainz doesn't say which recording came first, so the artist is named only
+  when another source did (humpback.cover_songs), as one of those who recorded it.
 
 What happens to a claim is the owner's choice, field by field and by where it came from (this
 server's own lookups, or a friend's server): never, fill blanks, suggest or replace
@@ -41,9 +45,9 @@ from humpback.db.models import Album, Claim, PeerMetadata
 log = logging.getLogger(__name__)
 
 SOURCE = "musicbrainz"
-RELEASE, COUNTRY, MEMBERS = "release", "country", "members"
-KINDS = (RELEASE, COUNTRY, MEMBERS)
-KEY = re.compile(r"^(release|country|members)/([0-9a-f-]{36})$")
+RELEASE, COUNTRY, MEMBERS, COVER = "release", "country", "members", "cover"
+KINDS = (RELEASE, COUNTRY, MEMBERS, COVER)
+KEY = re.compile(r"^(release|country|members|cover)/([0-9a-f-]{36})$")
 
 NEVER, FILL, SUGGEST, REPLACE = "never", "fill", "suggest", "replace"
 # What comes from the files' tags, and can be added to or kept in step.
@@ -63,6 +67,7 @@ BATCH = 300  # albums a run (about ten minutes)
 PAUSE = 1.0  # seconds, on top of MusicBrainz's own one-a-second spacing
 MOST_GENRES = 6
 MOST_TRACKS = 2000
+MOST_BY = 25  # artists with their own recordings of a song, the ones with most first
 
 
 def allowed(source: str, name: str) -> tuple[str, ...]:
@@ -226,9 +231,82 @@ def members_value(raw: dict[str, Any]) -> dict[str, Any]:
     return {"group": True, "members": members_of(raw)}
 
 
+NOT_KNOWN: dict[str, Any] = {
+    "cover": None, "work": None, "title": None, "artist": None, "name": None, "by": [],
+}  # fmt: skip
+
+
+def cover_work(recording: dict[str, Any]) -> tuple[bool | None, dict[str, Any] | None]:
+    """Whether MusicBrainz has the recording as a cover (None: it doesn't link it to a
+    song), and the song it's a recording of."""
+    performances = [
+        r
+        for r in recording.get("relations") or []
+        if r.get("type") == "performance" and isinstance(r.get("work"), dict)
+    ]
+    if not performances:
+        return None, None
+    cover = next((r for r in performances if "cover" in (r.get("attributes") or [])), None)
+    if cover is None:
+        return False, performances[0]["work"]
+    return True, cover["work"]
+
+
+def cover_value(recording: dict[str, Any], work: dict[str, Any] | None) -> dict[str, Any]:
+    """What a cover claim holds, from MusicBrainz's answers: the recording's link to its song
+    and, for a cover, the song's recordings that aren't covers (`by`: whose they are, by
+    MusicBrainz ID, with how many each has). The artist is left open: see `named`."""
+    cover, song = cover_work(recording)
+    if cover is None or song is None:
+        return dict(NOT_KNOWN)
+    found = musicbrainz.MBID.fullmatch(str(song.get("id") or ""))
+    out = dict(NOT_KNOWN) | {
+        "cover": cover,
+        "work": str(song.get("id")) if found else None,
+        "title": str(song.get("title") or "")[:500] or None,
+    }
+    if not cover or work is None:
+        return out
+    counts: dict[str, int] = {}
+    names: dict[str, str] = {}
+    for relation in work.get("relations") or []:
+        theirs = relation.get("recording")
+        if relation.get("type") != "performance" or not isinstance(theirs, dict):
+            continue
+        if "cover" in (relation.get("attributes") or []):
+            continue
+        credit = theirs.get("artist-credit") or []
+        artist = credit[0].get("artist") if credit and isinstance(credit[0], dict) else None
+        mbid = str((artist or {}).get("id") or "")
+        if not musicbrainz.MBID.fullmatch(mbid):
+            continue
+        counts[mbid] = counts.get(mbid, 0) + 1
+        names.setdefault(mbid, str((artist or {}).get("name") or "")[:200])
+    first = sorted(counts, key=lambda mbid: (-counts[mbid], mbid))[:MOST_BY]
+    out["by"] = [{"mbid": m, "name": names[m], "count": counts[m]} for m in first]
+    return out
+
+
+def named(value: dict[str, Any], mbid: str | None = None, name: str | None = None) -> str | None:
+    """One of those who recorded a cover's song as their own (`by`), by MusicBrainz ID or by
+    name as `plain` reads it; None when it's none of them."""
+    for one in value.get("by") or []:
+        if mbid and one.get("mbid") == mbid:
+            return str(one["mbid"])
+        if name and _plain(one.get("name")) == _plain(name):
+            return str(one["mbid"])
+    return None
+
+
+def _plain(text: Any) -> str:
+    return " ".join(str(text or "").casefold().split())
+
+
 def asked(key: str) -> str:
     """The address a claim's source is asked at."""
     kind, mbid = key.split("/", 1)
+    if kind == COVER:
+        return f"{musicbrainz.URL}/recording/{mbid}?inc=work-rels"
     if kind == RELEASE:
         return f"{musicbrainz.URL}/release/{mbid}?inc={musicbrainz.RELEASE_DETAILS}"
     if kind == MEMBERS:
@@ -250,6 +328,21 @@ async def fetch(http: httpx.AsyncClient, key: str) -> tuple[dict[str, Any], str 
     if found is None:
         raise ValueError("not a claim's key")
     kind, mbid = found.groups()
+    if kind == COVER:
+        try:
+            recording = await musicbrainz.lookup(http, "recording", mbid, "work-rels", cache=False)
+        except musicbrainz.NotFound:
+            return dict(NOT_KNOWN), None
+        cover, song = cover_work(recording)
+        work = None
+        if cover and song is not None:
+            try:
+                work = await musicbrainz.lookup(
+                    http, "work", str(song.get("id")), "recording-rels+artist-credits", cache=False
+                )
+            except musicbrainz.NotFound:
+                work = None
+        return cover_value(recording, work), _hash([recording, work])
     try:
         if kind == RELEASE:
             raw = await musicbrainz.release_details(http, mbid)

@@ -121,7 +121,11 @@ async def _overview(db: DbDep) -> MetadataOut:
         applied={str(k): int(v) for k, v in (applied.get("counts") or {}).items()},
         applied_at=dt.datetime.fromisoformat(at) if isinstance(at, str) else None,
         open={name: count for name, count in opened},
-        held=await db.scalar(select(func.count()).select_from(Claim).where(Claim.peer_id.is_(None)))
+        held=await db.scalar(
+            select(func.count())
+            .select_from(Claim)
+            .where(Claim.peer_id.is_(None), Claim.key.like("release/%"))
+        )
         or 0,
         given=await db.scalar(
             select(func.count()).select_from(Claim).where(Claim.peer_id.is_not(None))
