@@ -41,6 +41,7 @@ class Other:
         self.met = 0
         self.doubts: list[dict[str, str]] = []
         self.census: dict[str, str] | None = None
+        self.map: dict[str, str] | None = None
 
     @property
     def id(self) -> str:
@@ -79,6 +80,7 @@ class Other:
                 "servers": self.tells,
                 "doubts": self.doubts,
                 "census": self.census,
+                "map": self.map,
             },
         )
 

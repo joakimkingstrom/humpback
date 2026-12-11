@@ -28,6 +28,7 @@ from humpback.api.schemas import (
     FederationOut,
     HelloOut,
     KeyChangeOut,
+    MapOut,
     OpenBudgetIn,
     OpenNetworkIn,
     OpenNetworkOut,
@@ -52,6 +53,7 @@ from humpback.federation import (
     shared,
     signing,
     standing,
+    world_map,
 )
 from humpback.federation.keys import OurKey
 from humpback.federation.pairing import PairingError
@@ -426,6 +428,30 @@ async def census_change(body: CensusIn, db: DbDep, cipher: CipherDep, _: AdminDe
     await census.set_on(db, body.on)
     me = await keys.ours(db, cipher)
     out = CensusOut(**await census.overview(db, me))
+    await db.commit()
+    return out
+
+
+@router.get("/map", response_model=MapOut)
+async def map_overview(db: DbDep, settings: SettingsDep, cipher: CipherDep, _: AdminDep) -> MapOut:
+    """The network's map as this server sees it: which kinds of music the servers with
+    standing here have well more of than this library. Worked out here; nothing of it is
+    sent anywhere."""
+    me = await keys.ours(db, cipher)
+    out = MapOut(**await world_map.overview(db, me, settings.data_dir))
+    await db.commit()
+    return out
+
+
+@router.put("/map", response_model=MapOut)
+async def map_change(
+    body: CensusIn, db: DbDep, settings: SettingsDep, cipher: CipherDep, _: AdminDep
+) -> MapOut:
+    """Give this library's shape to servers it meets, or not: what share of its albums
+    falls in each part of the map, never which albums."""
+    await world_map.set_on(db, body.on)
+    me = await keys.ours(db, cipher)
+    out = MapOut(**await world_map.overview(db, me, settings.data_dir))
     await db.commit()
     return out
 

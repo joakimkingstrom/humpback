@@ -192,6 +192,34 @@ class CensusIn(BaseModel):
     on: bool
 
 
+class MapGapOut(BaseModel):
+    """A kind of music the network has well more of than this library."""
+
+    cell: int
+    name: str = Field(description="The narrow genres found in the cell.")
+    region: str = Field(description="The wider part of the map the cell is in.")
+    x: float = Field(description="Where the cell sits on the map, 0 to 1 across.")
+    y: float = Field(description="...and 0 to 1 down.")
+    world: float = Field(description="The share of the network's albums there, in per cent.")
+    mine: float = Field(description="The share of this library's albums there, in per cent.")
+    near: bool = Field(description="Next to music this library has.")
+
+
+class MapOut(BaseModel):
+    """The network's map as this server sees it: its library's shape against the network's."""
+
+    shared: bool = Field(description="This server gives its library's shape to servers it meets.")
+    world: str = Field(description="Which world file the shapes are measured in.")
+    cells: int
+    tracks: int = Field(description="This library's tracks placed on the map.")
+    albums: int = Field(description="...and how many albums they are.")
+    enough_here: bool = Field(description="This library is large enough to have a shape.")
+    servers: int = Field(description="Servers with standing here whose shape is compared with.")
+    waiting: int = Field(description="Shapes held of servers without standing yet: not used.")
+    needed: int = Field(description="How many servers it takes before gaps are shown.")
+    gaps: list[MapGapOut]
+
+
 class OpenBudgetIn(BaseModel):
     mb_a_day: int = Field(ge=0, le=100_000)
 

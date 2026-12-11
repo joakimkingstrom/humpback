@@ -8326,6 +8326,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/federation/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Map Overview
+         * @description The network's map as this server sees it: which kinds of music the servers with
+         *     standing here have well more of than this library. Worked out here; nothing of it is
+         *     sent anywhere.
+         */
+        get: operations["map_overview_api_federation_map_get"];
+        /**
+         * Map Change
+         * @description Give this library's shape to servers it meets, or not: what share of its albums
+         *     falls in each part of the map, never which albums.
+         */
+        put: operations["map_change_api_federation_map_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/federation/open/budget": {
         parameters: {
             query?: never;
@@ -13975,6 +14002,99 @@ export interface components {
              * @default true
              */
             undo: boolean;
+        };
+        /**
+         * MapGapOut
+         * @description A kind of music the network has well more of than this library.
+         */
+        MapGapOut: {
+            /** Cell */
+            cell: number;
+            /**
+             * Name
+             * @description The narrow genres found in the cell.
+             */
+            name: string;
+            /**
+             * Region
+             * @description The wider part of the map the cell is in.
+             */
+            region: string;
+            /**
+             * X
+             * @description Where the cell sits on the map, 0 to 1 across.
+             */
+            x: number;
+            /**
+             * Y
+             * @description ...and 0 to 1 down.
+             */
+            y: number;
+            /**
+             * World
+             * @description The share of the network's albums there, in per cent.
+             */
+            world: number;
+            /**
+             * Mine
+             * @description The share of this library's albums there, in per cent.
+             */
+            mine: number;
+            /**
+             * Near
+             * @description Next to music this library has.
+             */
+            near: boolean;
+        };
+        /**
+         * MapOut
+         * @description The network's map as this server sees it: its library's shape against the network's.
+         */
+        MapOut: {
+            /**
+             * Shared
+             * @description This server gives its library's shape to servers it meets.
+             */
+            shared: boolean;
+            /**
+             * World
+             * @description Which world file the shapes are measured in.
+             */
+            world: string;
+            /** Cells */
+            cells: number;
+            /**
+             * Tracks
+             * @description This library's tracks placed on the map.
+             */
+            tracks: number;
+            /**
+             * Albums
+             * @description ...and how many albums they are.
+             */
+            albums: number;
+            /**
+             * Enough Here
+             * @description This library is large enough to have a shape.
+             */
+            enough_here: boolean;
+            /**
+             * Servers
+             * @description Servers with standing here whose shape is compared with.
+             */
+            servers: number;
+            /**
+             * Waiting
+             * @description Shapes held of servers without standing yet: not used.
+             */
+            waiting: number;
+            /**
+             * Needed
+             * @description How many servers it takes before gaps are shown.
+             */
+            needed: number;
+            /** Gaps */
+            gaps: components["schemas"]["MapGapOut"][];
         };
         /** MbApplyIn */
         MbApplyIn: {
@@ -35966,6 +36086,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CensusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    map_overview_api_federation_map_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapOut"];
+                };
+            };
+        };
+    };
+    map_change_api_federation_map_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CensusIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapOut"];
                 };
             };
             /** @description Validation Error */

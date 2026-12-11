@@ -124,6 +124,16 @@ export function useCensus(enabled: boolean) {
 /** Be counted in the network's figures, or not. */
 export const useSetCensus = () => useChange((on: boolean) => unwrap(api.PUT('/api/federation/census', { body: { on } })))
 
+const mapKey = ['federation', 'map'] as const
+
+/** The network's map as this server sees it: the gaps in its library (while it takes part). */
+export function useNetworkMap(enabled: boolean) {
+  return useQuery({ queryKey: mapKey, queryFn: () => unwrap(api.GET('/api/federation/map')), enabled })
+}
+
+/** Give this library's shape to servers it meets, or not. */
+export const useSetNetworkMap = () => useChange((on: boolean) => unwrap(api.PUT('/api/federation/map', { body: { on } })))
+
 /** How many megabytes a day this server gives servers of the open network. */
 export const useSetOpenBudget = () =>
   useChange((megabytes: number) => unwrap(api.PUT('/api/federation/open/budget', { body: { mb_a_day: megabytes } })))

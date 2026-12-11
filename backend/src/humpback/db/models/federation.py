@@ -23,6 +23,7 @@ from humpback.db.models.base import Base
 
 __all__ = [
     "CensusRecord",
+    "MapRecord",
     "OpenClaim",
     "OpenServer",
     "Peer",
@@ -222,6 +223,21 @@ class CensusRecord(Base):
     body: Mapped[str] = mapped_column(Text)
     signature: Mapped[str] = mapped_column(Text)
     made_at: Mapped[dt.datetime]
+    received_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class MapRecord(Base):
+    """The shape of a library, as a server of the open network signed it: what share of its
+    albums falls in each cell of the network's map (humpback.federation.world_map)."""
+
+    __tablename__ = "map_records"
+
+    key_id: Mapped[str] = mapped_column(
+        ForeignKey("open_servers.key_id", ondelete="CASCADE"), primary_key=True
+    )
+    body: Mapped[str] = mapped_column(Text)
+    signature: Mapped[str] = mapped_column(Text)
+    made_at: Mapped[dt.datetime] = mapped_column(index=True)
     received_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 
