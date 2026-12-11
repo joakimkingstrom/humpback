@@ -60,7 +60,14 @@ it('is a run of steps, each one skippable: an admin has them all', async () => {
   const steps = () => screen.getAllByRole('button', { name: /^\d\. / }).map((b) => b.textContent)
   expect(await screen.findByRole('dialog', { name: 'Get started' })).toBeTruthy()
   await waitFor(() =>
-    expect(steps()).toEqual(['1. Your music', '2. Bring it with you', '3. Your history', '4. The analysis', '5. Off you go']),
+    expect(steps()).toEqual([
+      '1. Your music',
+      '2. Bring it with you',
+      '3. Your history',
+      '4. The analysis',
+      '5. The network',
+      '6. Off you go',
+    ]),
   )
   expect(screen.getByRole('button', { name: '1. Your music' }).getAttribute('aria-current')).toBe('step')
   expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
@@ -73,7 +80,7 @@ it('is a run of steps, each one skippable: an admin has them all', async () => {
   expect(screen.getByRole('button', { name: '1. Your music' }).getAttribute('aria-current')).toBe('step')
 
   // Straight to the end, where Done closes it.
-  fireEvent.click(screen.getByRole('button', { name: '5. Off you go' }))
+  fireEvent.click(screen.getByRole('button', { name: '6. Off you go' }))
   expect(screen.getByText('Where things are')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))

@@ -139,3 +139,31 @@ class SharedLibraryOut(BaseModel):
 class SharedLibrariesOut(BaseModel):
     libraries: list[SharedLibraryOut]
     most: int = Field(description="The most libraries a person can accept.")
+
+
+class OpenServerOut(BaseModel):
+    """A server of the open network this one knows of."""
+
+    key_id: str
+    name: str
+    address: str
+    neighbour: bool = Field(description="One of the few this server compares notes with.")
+    last_reached_at: dt.datetime | None
+    silent: int = Field(description="Times in a row it hasn't answered.")
+
+
+class OpenNetworkOut(BaseModel):
+    """Taking part in the open network: servers finding each other without being paired."""
+
+    on: bool
+    can: bool = Field(description="This server's own address is https, as taking part needs.")
+    known: int = Field(description="Servers known of, the neighbours among them.")
+    servers: list[OpenServerOut] = Field(description="The neighbours.")
+
+
+class OpenNetworkIn(BaseModel):
+    on: bool
+
+
+class OpenServerIn(BaseModel):
+    address: str = Field(max_length=500)

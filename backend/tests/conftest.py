@@ -114,7 +114,7 @@ async def clean_db(migrated_db: None) -> AsyncIterator[None]:
             text(
                 "TRUNCATE users, sessions, plex_servers, user_servers, instance_settings,"
                 " procrastinate_jobs, release_groups, artist_release_checks, song_covers, peers,"
-                " peer_invites CASCADE"
+                " peer_invites, open_servers CASCADE"
             )
         )
         await db.commit()

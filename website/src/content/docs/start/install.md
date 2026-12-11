@@ -31,7 +31,7 @@ docker compose logs frontend
 
 Enter the code and choose a name and a password, or sign in with Plex if you have a Plex account. A new code is made each time the app starts until someone has claimed it. Everyone after you comes in by an invite link you make, or by signing in with Plex if you allow it: see [Accounts and who can sign in](/start/sign-in/).
 
-A **Get started** window then takes you through the first steps: your music, bringing things over from Plex, your listening history, and the sound analysis. Each can be skipped, and all of them are in Settings afterwards.
+A **Get started** window then takes you through the first steps: your music, bringing things over from Plex, your listening history, the sound analysis, and whether to take part in [the open network](/friends/pairing/#the-open-network) (off unless you say so). Each can be skipped, and all of them are in Settings afterwards.
 
 ## Your music folder
 

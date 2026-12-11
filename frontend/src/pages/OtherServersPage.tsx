@@ -17,6 +17,7 @@ import {
 } from '../api/federation'
 import { useConfirm } from '../components/Confirm'
 import { fieldClass, cardGrid } from '../components/looks'
+import { OpenNetworkCard } from '../components/OpenNetworkCard'
 import { ToCopy } from '../components/ToCopy'
 import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
 import { formatBytes, formatCount, formatRelative, formatTime } from '../format'
@@ -401,6 +402,7 @@ export function OtherServersPage() {
             </ul>
           )}
         </Card>
+        <OpenNetworkCard className="lg:col-span-2" />
       </div>
     </div>
   )

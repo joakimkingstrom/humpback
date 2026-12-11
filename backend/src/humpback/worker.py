@@ -413,6 +413,31 @@ async def look_up_release_claims(timestamp: int | None = None) -> None:
         await enqueue_retake_metadata()
 
 
+@app.periodic(cron="* * * * *", periodic_id="open-network-round")
+@app.task(queue="maintenance", queueing_lock="open-network-round")
+async def open_network_round(timestamp: int) -> None:
+    """The open network's round, when this server takes part: every fifth minute, at a
+    second of its own, two neighbours are asked to compare notes
+    (humpback.federation.open_network)."""
+    from humpback.federation import keys, open_network
+    from humpback.security.crypto import token_cipher
+
+    settings = get_settings()
+    async with get_sessionmaker()() as db:
+        if not await open_network.is_on(db):
+            return
+        me = await keys.ours(db, token_cipher(settings))
+        await db.commit()
+        mine, wait = open_network.turn(me.id, timestamp // 60)
+        if not mine:
+            return
+        await asyncio.sleep(wait)
+        async with open_network.client() as http:
+            did = await open_network.round_(db, http, settings, me)
+    if did["asked"]:
+        log.info("open network: %s", did)
+
+
 @app.periodic(cron="32 * * * *", periodic_id="take-metadata")
 @app.task(queue="maintenance", queueing_lock="take-metadata")
 async def take_metadata(timestamp: int | None = None) -> None:

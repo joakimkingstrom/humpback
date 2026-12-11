@@ -16,7 +16,7 @@ from typing import Annotated, Any
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from humpback import own_library
 from humpback.api.deps import AdminDep, CipherDep, DbDep, HttpDep, SettingsDep
@@ -26,6 +26,10 @@ from humpback.api.schemas import (
     FederationOut,
     HelloOut,
     KeyChangeOut,
+    OpenNetworkIn,
+    OpenNetworkOut,
+    OpenServerIn,
+    OpenServerOut,
     PairIn,
     PeerChange,
     PeerGrantIn,
@@ -35,8 +39,8 @@ from humpback.api.schemas import (
     PeerOut,
     ServerNameIn,
 )
-from humpback.db.models import Peer, PeerGrant, PeerInvite
-from humpback.federation import keys, pairing, serving, shared, signing
+from humpback.db.models import OpenServer, Peer, PeerGrant, PeerInvite
+from humpback.federation import keys, open_network, pairing, serving, shared, signing
 from humpback.federation.keys import OurKey
 from humpback.federation.pairing import PairingError
 from humpback.federation.signing import BadSignature
@@ -54,6 +58,8 @@ async def describe(db: DbDep, settings: SettingsDep, cipher: CipherDep) -> dict[
     """What this server says of itself to another: its name, where it is, and its public key
     (with the key before it, vouching for this one, when it's been changed)."""
     said = await pairing.described(db, settings, cipher)
+    if await open_network.is_on(db):
+        said["supports"] = [*said["supports"], open_network.OPEN]
     await db.commit()  # (the key is made the first time it's asked for)
     return said
 
@@ -168,6 +174,37 @@ async def pair(
     return {"name": await keys.name(db, settings), "key_id": me.id}
 
 
+@peers.post("/open/meet")
+async def open_meet(
+    request: Request, db: DbDep, settings: SettingsDep, cipher: CipherDep
+) -> dict[str, Any]:
+    """A server of the open network comparing notes with this one: signed with its own key,
+    which it sends. Answered only while this server takes part."""
+    if not await open_network.is_on(db):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in the open network")
+    body = await _body(request)
+    me = await keys.ours(db, cipher)
+    try:
+        return await open_network.meet(
+            db,
+            settings,
+            me,
+            method="POST",
+            path=request.url.path,
+            query=request.url.query,
+            body=body,
+            headers=_headers(request),
+        )
+    except BadSignature as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed as it should be") from exc
+    except open_network.Busy as exc:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Busy this round",
+            headers={"Retry-After": str(max(1, math.ceil(exc.again_in)))},
+        ) from exc
+
+
 @peers.get("/hello")
 async def hello(who: FromDep, db: DbDep, settings: SettingsDep) -> dict[str, Any]:
     """Whether this server still knows the one asking, and what the person it asks for may
@@ -261,6 +298,57 @@ async def overview(
     )
     await db.commit()
     return out
+
+
+async def _open_out(db: DbDep, settings: SettingsDep) -> OpenNetworkOut:
+    rows = await db.scalars(
+        select(OpenServer).where(OpenServer.neighbour.is_(True)).order_by(OpenServer.name)
+    )
+    return OpenNetworkOut(
+        on=await open_network.is_on(db),
+        can=settings.app_url.startswith("https://"),
+        known=await db.scalar(select(func.count()).select_from(OpenServer)) or 0,
+        servers=[OpenServerOut.model_validate(row, from_attributes=True) for row in rows],
+    )
+
+
+@router.get("/open", response_model=OpenNetworkOut)
+async def open_overview(db: DbDep, settings: SettingsDep, _: AdminDep) -> OpenNetworkOut:
+    """Whether this server takes part in the open network, and its neighbours there."""
+    return await _open_out(db, settings)
+
+
+@router.put("/open", response_model=OpenNetworkOut)
+async def open_change(
+    body: OpenNetworkIn, db: DbDep, settings: SettingsDep, _: AdminDep
+) -> OpenNetworkOut:
+    """Take part in the open network, or stop (the servers learnt of are forgotten). Taking
+    part makes this server's address known to servers nobody here has paired with."""
+    if body.on and not settings.app_url.startswith("https://"):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Taking part needs an https address for this server."
+        )
+    await open_network.set_on(db, body.on)
+    await db.commit()
+    return await _open_out(db, settings)
+
+
+@router.post("/open/servers", response_model=OpenNetworkOut)
+async def open_add(
+    body: OpenServerIn, db: DbDep, settings: SettingsDep, cipher: CipherDep, _: AdminDep
+) -> OpenNetworkOut:
+    """A way in: the address of a server that takes part."""
+    if not await open_network.is_on(db):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Turn the open network on first.")
+    me = await keys.ours(db, cipher)
+    try:
+        async with open_network.client() as guarded:
+            await open_network.add(db, guarded, me, body.address)
+    except PairingError as exc:
+        await db.rollback()
+        raise _failed(exc) from exc
+    await db.commit()
+    return await _open_out(db, settings)
 
 
 @router.put("/name", status_code=status.HTTP_204_NO_CONTENT)

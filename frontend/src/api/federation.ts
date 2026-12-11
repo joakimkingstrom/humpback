@@ -104,3 +104,15 @@ export const useSayHello = () =>
 
 /** A new key for this server; the paired servers are told. */
 export const useChangeKey = () => useChange(() => unwrap(api.POST('/api/federation/key')))
+
+/** The open network: servers finding each other without being paired (off until turned on). */
+const openKey = ['federation', 'open'] as const
+
+export function useOpenNetwork() {
+  return useQuery({ queryKey: openKey, queryFn: () => unwrap(api.GET('/api/federation/open')) })
+}
+
+export const useSetOpenNetwork = () => useChange((on: boolean) => unwrap(api.PUT('/api/federation/open', { body: { on } })))
+
+export const useAddOpenServer = () =>
+  useChange((address: string) => unwrap(api.POST('/api/federation/open/servers', { body: { address } })))

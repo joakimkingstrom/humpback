@@ -6,14 +6,15 @@ import { openImportWizard, useImportWizard } from '../importWizard'
 import { ServersPage } from '../pages/ServersPage'
 import { Dialog } from './Dialog'
 import { pillClass, cardGrid } from './looks'
+import { OpenNetworkCard } from './OpenNetworkCard'
 import { TourButtons } from './Tour'
 import { Button, Card, Notice, Spinner } from './ui'
 
 /**
  * Get started: a short run of steps for a new Humpback, each one skippable and all of them
  * in Settings afterwards. Where your music is; what to bring with you from Plex; your
- * listening history from Last.fm or ListenBrainz; how the sound is analysed; and where to go
- * from there. The order matters: the analysis starts with what's played most, so the history
+ * listening history from Last.fm or ListenBrainz; how the sound is analysed; whether to take
+ * part in the open network (asked, never assumed); and where to go from there. The order matters: the analysis starts with what's played most, so the history
  * comes before it.
  *
  * It opens by itself, once a visit, until there's a library (Later puts it off till the next
@@ -85,6 +86,13 @@ function steps(admin: boolean, ready: boolean, own: boolean): Step[] {
       about:
         'Humpback’s analyser listens to every track, for the DJs, the radios and what sounds alike. It’s a container of its own (started with the sonic profile), and takes its time: a quick pass first gets it useful soonest.',
       body: <Analyser />,
+    },
+    admin && {
+      id: 'network',
+      name: 'The network',
+      about:
+        'Humpback servers can help each other: what one has looked up, the others needn’t. Taking part is your choice, and can be changed in Settings → humpback.network.',
+      body: <OpenNetworkCard />,
     },
     {
       id: 'done',

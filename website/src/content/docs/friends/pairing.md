@@ -34,3 +34,15 @@ The page lists your pairings, with when each was last reached and how quickly it
 ## Changing your server's key
 
 If you ever need a new key, the old one vouches for it, and paired servers follow by themselves. A server that missed two changes in a row can't follow: pair again.
+
+## The open network
+
+Pairing is for servers whose admins know each other. The open network is for the rest: Humpback servers that find each other by themselves, so that what one has looked up the others needn't.
+
+It's **off until you turn it on**, under **The open network** on the same page, and Get started asks once.
+
+- **Your library is never shared this way.** That's only ever for people you name, at servers you've paired with.
+- **Nothing these servers say is believed without being checked.** For now they only learn that each other exists.
+- **Taking part makes your server's address and name known** to servers nobody you know runs. It needs an https address.
+- **Getting in:** a paired server that takes part is found by itself. Otherwise give the address of one server that does.
+- Turning it off forgets the servers yours learnt of.

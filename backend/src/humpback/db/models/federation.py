@@ -20,6 +20,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from humpback.db.models.base import Base
 
 __all__ = [
+    "OpenServer",
     "Peer",
     "PeerGrant",
     "PeerInvite",
@@ -164,3 +165,25 @@ class SharedItem(Base):
     remote_key: Mapped[int] = mapped_column(BigInteger)
     suffix: Mapped[str | None] = mapped_column(String(8))  # a track's kind of file: flac, mp3…
     seen_at: Mapped[dt.datetime]
+
+
+class OpenServer(Base):
+    """A server of the open network this one knows of: not paired with, never given a
+    library, and believed about nothing. Its key is what's known of it for certain; its
+    address is where it was last found with that key. `neighbour`: one of the few this
+    server compares notes with in its rounds (humpback.federation.open_network)."""
+
+    __tablename__ = "open_servers"
+
+    key_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    public_key: Mapped[str] = mapped_column(String(64))
+    address: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(String(120))
+    neighbour: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # The neighbour that told of it (its key id); None: an admin gave its address, or it's a
+    # paired server that takes part.
+    told_by: Mapped[str | None] = mapped_column(String(32))
+    added_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    last_reached_at: Mapped[dt.datetime | None]
+    silent: Mapped[int] = mapped_column(default=0, server_default="0")  # asks unanswered in a row
+    busy_until: Mapped[dt.datetime | None]

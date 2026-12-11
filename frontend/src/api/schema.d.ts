@@ -8216,6 +8216,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/federation/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open Overview
+         * @description Whether this server takes part in the open network, and its neighbours there.
+         */
+        get: operations["open_overview_api_federation_open_get"];
+        /**
+         * Open Change
+         * @description Take part in the open network, or stop (the servers learnt of are forgotten). Taking
+         *     part makes this server's address known to servers nobody here has paired with.
+         */
+        put: operations["open_change_api_federation_open_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/federation/open/servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Add
+         * @description A way in: the address of a server that takes part.
+         */
+        post: operations["open_add_api_federation_open_servers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/federation/name": {
         parameters: {
             query?: never;
@@ -14912,6 +14957,63 @@ export interface components {
              * @description Earlier years with listens or a gig on this date, the latest first.
              */
             years: components["schemas"]["DayYearOut"][];
+        };
+        /** OpenNetworkIn */
+        OpenNetworkIn: {
+            /** On */
+            on: boolean;
+        };
+        /**
+         * OpenNetworkOut
+         * @description Taking part in the open network: servers finding each other without being paired.
+         */
+        OpenNetworkOut: {
+            /** On */
+            on: boolean;
+            /**
+             * Can
+             * @description This server's own address is https, as taking part needs.
+             */
+            can: boolean;
+            /**
+             * Known
+             * @description Servers known of, the neighbours among them.
+             */
+            known: number;
+            /**
+             * Servers
+             * @description The neighbours.
+             */
+            servers: components["schemas"]["OpenServerOut"][];
+        };
+        /** OpenServerIn */
+        OpenServerIn: {
+            /** Address */
+            address: string;
+        };
+        /**
+         * OpenServerOut
+         * @description A server of the open network this one knows of.
+         */
+        OpenServerOut: {
+            /** Key Id */
+            key_id: string;
+            /** Name */
+            name: string;
+            /** Address */
+            address: string;
+            /**
+             * Neighbour
+             * @description One of the few this server compares notes with.
+             */
+            neighbour: boolean;
+            /** Last Reached At */
+            last_reached_at: string | null;
+            /**
+             * Silent
+             * @description Times in a row it hasn't answered.
+             */
+            silent: number;
         };
         /**
          * OwnImportIn
@@ -35265,6 +35367,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FederationOut"];
+                };
+            };
+        };
+    };
+    open_overview_api_federation_open_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenNetworkOut"];
+                };
+            };
+        };
+    };
+    open_change_api_federation_open_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenNetworkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenNetworkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_add_api_federation_open_servers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenServerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenNetworkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
