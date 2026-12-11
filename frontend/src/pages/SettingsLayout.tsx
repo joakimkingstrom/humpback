@@ -64,7 +64,7 @@ import {
 } from './ListeningSettingsPage'
 import { MetadataSettingsPage } from './MetadataSettingsPage'
 import { NewMusicCard } from './NewMusicSettingsPage'
-import { OtherServersPage } from './OtherServersPage'
+import { OtherServersPage, SharingPage } from './OtherServersPage'
 import { PlaylistImagesPage } from './PlaylistImagesPage'
 import { ProfilePage } from './ProfilePage'
 import { FoldersCard, PicturesCard } from './FoldersPage'
@@ -298,6 +298,7 @@ const VIEWS: Record<string, () => ReactNode> = {
   'common/users': () => <Users />,
   'common/network/general': () => <OtherServersPage />,
   'common/network/metadata': () => <MetadataSettingsPage />,
+  'common/network/sharing': () => <SharingPage />,
   'common/services/music': () => (
     <Stack>
       <Columns left={<MusicBrainzContactCard />} right={<AcoustIdKeyCard />} />

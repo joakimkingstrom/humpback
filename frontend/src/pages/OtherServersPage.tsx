@@ -36,7 +36,7 @@ function ThisServer({ name, address, keyId, reachable }: { name: string; address
   const [typed, setTyped] = useState<string | null>(null)
   const shown = typed ?? name
   return (
-    <Card title="This humpback">
+    <Card title="This humpback" className="lg:col-span-2">
       <div className="space-y-3 text-sm">
         <form
           className="flex flex-wrap items-end gap-2"
@@ -105,7 +105,7 @@ function Pair({ invites }: { invites: { id: number; note?: string | null; expire
   const [note, setNote] = useState('')
   const [link, setLink] = useState('')
   return (
-    <Card title="Pair with another humpback">
+    <Card title="Pair with another humpback" className="lg:col-span-2">
       <div className="space-y-4 text-sm">
         <p className="text-muted">
           Two Humpback servers know each other once their admins have paired them: one makes a link, the other uses it. A link works once,
@@ -372,16 +372,15 @@ function Paired({ peer, canShare, full }: { peer: Peer; canShare: boolean; full:
 function NetworkLogo() {
   return (
     <div>
-      <img src={networkLogoDark} alt="Humpback network" className="logo-on-dark h-10 w-auto" />
-      <img src={networkLogoLight} alt="Humpback network" className="logo-on-light h-10 w-auto" />
+      <img src={networkLogoDark} alt="Humpback network" className="logo-on-dark h-16 w-auto" />
+      <img src={networkLogoLight} alt="Humpback network" className="logo-on-light h-16 w-auto" />
     </div>
   )
 }
 
 /**
- * Settings → humpback.network (admins): the Humpback servers this one is paired with, and
- * which of their people this server's library is shared with. Pairing is also the
- * foundation for what servers do together later (passing metadata on).
+ * Settings → humpback.network → General (admins): this server as others see it, the open
+ * network and its figures.
  */
 export function OtherServersPage() {
   const found = useFederation()
@@ -392,8 +391,32 @@ export function OtherServersPage() {
     <div className="space-y-4">
       <NetworkLogo />
       <p className="text-sm text-muted">
-        Other Humpback servers this one knows. There’s no central service: two servers are paired by their admins, and everything one asks
-        of the other is signed. Pairing by itself shares nothing.
+        Humpback servers working together. There’s no central service, and everything one server asks of another is signed.
+      </p>
+      <div className={cardGrid}>
+        <ThisServer name={now.name} address={now.address} keyId={now.key_id} reachable={now.reachable} />
+        <OpenNetworkCard className="lg:col-span-2" />
+        <NetworkFiguresCard className="lg:col-span-2" />
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Settings → humpback.network → Sharing (admins): the Humpback servers this one is paired
+ * with, and which of their people this server's library is shared with. Pairing is also
+ * what passing metadata on goes by.
+ */
+export function SharingPage() {
+  const found = useFederation()
+  if (found.isPending) return <Spinner />
+  if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
+  const now = found.data
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted">
+        Servers whose admins know each other: two servers are paired by their admins, one making a link and the other using it. Pairing by
+        itself shares nothing.
       </p>
       {now.has_library && now.peers.length > 0 && (
         <Notice>
@@ -403,7 +426,6 @@ export function OtherServersPage() {
         </Notice>
       )}
       <div className={cardGrid}>
-        <ThisServer name={now.name} address={now.address} keyId={now.key_id} reachable={now.reachable} />
         <Pair invites={now.invites} />
         <Card title="Paired humpbacks" className="lg:col-span-2">
           {now.peers.length === 0 ? (
@@ -416,8 +438,6 @@ export function OtherServersPage() {
             </ul>
           )}
         </Card>
-        <OpenNetworkCard className="lg:col-span-2" />
-        <NetworkFiguresCard className="lg:col-span-2" />
       </div>
     </div>
   )

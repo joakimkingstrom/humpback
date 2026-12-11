@@ -134,9 +134,9 @@ function Rules({ now }: { now: Metadata }) {
           </li>
           <li>
             <b className="font-medium text-text">The open network</b> is what three servers with standing, on unrelated networks, say alike
-            (when this server takes part: Other servers). Fill blanks puts in only what’s established (five servers, each for a month); the
-            rest is suggested. It’s only for what an album’s tags hold, never replaces what’s there, and gives way to this server’s own
-            lookup as soon as there is one.
+            (when this server takes part: General). Fill blanks puts in only what’s established (five servers, each for a month); the rest
+            is suggested. It’s only for what an album’s tags hold, never replaces what’s there, and gives way to this server’s own lookup as
+            soon as there is one.
           </li>
           <li>Titles are never changed by themselves: the most any choice does is suggest a whole album’s titles at once.</li>
           <li>What’s ingested is kept in Humpback’s database. Your music files aren’t changed.</li>
@@ -174,8 +174,8 @@ export function MetadataSettingsPage() {
         {now.servers.length === 0 ? (
           <p className="text-sm text-muted">
             None yet. Pair with a friend’s server on{' '}
-            <Link to="/settings/common/network/general" className="underline">
-              Other servers
+            <Link to="/settings/common/network/sharing" className="underline">
+              Sharing
             </Link>
             .
           </p>

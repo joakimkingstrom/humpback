@@ -7,7 +7,7 @@ Once two servers are [paired](/friends/pairing/), a library can be shared with p
 
 ## Sharing yours
 
-In **Settings → Common → humpback.network**, on the pairing, name the person: the name they sign in with on their server. There's no "everyone at that server".
+In **Settings → Common → humpback.network → Sharing**, on the pairing, name the person: the name they sign in with on their server. There's no "everyone at that server".
 
 - A library is shared with **at most ten people** in all.
 - Only your server's own music is shared, never what others share with you.

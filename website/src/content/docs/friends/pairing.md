@@ -9,7 +9,7 @@ There is no central service: the two servers talk to each other and to nobody el
 
 ## Pairing
 
-In **Settings → Common → humpback.network** (admins):
+In **Settings → Common → humpback.network → Sharing** (admins):
 
 1. One admin makes a **pairing link**. It works once, and lasts a week.
 2. They send it to the other admin, however they like.
@@ -39,7 +39,7 @@ If you ever need a new key, the old one vouches for it, and paired servers follo
 
 Pairing is for servers whose admins know each other. The open network is for the rest: Humpback servers that find each other by themselves, so that what one has looked up the others needn't.
 
-It's **off until you turn it on**, under **The open network** on the same page, and Get started asks once.
+It's **off until you turn it on**, under **The open network** in **Settings → Common → humpback.network → General**, and Get started asks once.
 
 - **Your library is never shared this way.** That's only ever for people you name, at servers you've paired with.
 - **Nothing these servers say is believed without being checked.** What they've looked up is kept apart and used by nothing. A few of each server's answers a day are checked against the source; a server has *standing* once fifty have matched over three weeks, and is *stopped* when they keep being wrong. The card shows how each one's answers have checked out.

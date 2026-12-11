@@ -89,13 +89,19 @@ export const TABS: Tab[] = [
                 slug: 'general',
                 label: 'General',
                 keywords:
-                  'other servers pair pairing invite link federation friends another Humpback server key revoke signed requests limit share library shared sharing',
+                  'other servers open network take part figures counted this humpback name address key change the key federation signed requests budget',
               },
               {
                 slug: 'metadata',
                 label: 'Metadata',
                 keywords:
                   'MusicBrainz genres release dates labels release types countries band members titles tags fill blanks suggest replace never review suggestions paired servers friends take metadata spot checks ingest sharing',
+              },
+              {
+                slug: 'sharing',
+                label: 'Sharing',
+                keywords:
+                  'pair pairing paired humpbacks invite link friends another Humpback server revoke end pairing limit share library shared sharing people',
               },
             ],
           },
