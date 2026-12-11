@@ -558,6 +558,7 @@ async def apply_covers(db: AsyncSession, server_id: int) -> int:
         select(
             Track.rating_key, Track.cover_of_tag, Track.cover_of,
             SongCover.original_artist, SongCover.source, SongCover.original_artist_mbid,
+            Track.cover_of_tag_mbid, Track.cover_of_mbid,
         )
         .outerjoin(SongCover, found)
         .where(
@@ -565,6 +566,7 @@ async def apply_covers(db: AsyncSession, server_id: int) -> int:
             or_(
                 SongCover.artist_key.is_not(None),
                 Track.cover_of.is_distinct_from(Track.cover_of_tag),
+                Track.cover_of_mbid.is_distinct_from(Track.cover_of_tag_mbid),
                 Track.rating_key.in_(accepted or [0]),
                 Track.rating_key.in_(_chunked(theirs)),
             ),
@@ -582,33 +584,40 @@ async def apply_covers(db: AsyncSession, server_id: int) -> int:
             db, had, seen, server_id, "track", key, ORIGINAL_ARTISTS, value, {"artist": tag}, peer
         )
 
-    for key, tag, now, lookup, source, mbid in rows.all():
+    for key, tag, now, lookup, source, mbid, tag_mbid, now_mbid in rows.all():
         decided = had.get((key, ORIGINAL_ARTISTS))
         friend = None if lookup else theirs.get(key)
-        new = tag
+        # The name shown, and the same artist's MusicBrainz ID where whoever named them
+        # knows it (the file's own ID is its own name's).
+        new, new_mbid = tag, tag_mbid
         if lookup and source == cover_songs.MANUAL:
-            new = lookup
+            new, new_mbid = lookup, mbid
         elif decided is not None and decided.state == ACCEPTED:
-            new = str(decided.value.get("artist") or "") or tag
+            if accepted_name := str(decided.value.get("artist") or ""):
+                new, new_mbid = accepted_name, decided.value.get("mbid")
         elif lookup and (rule == REPLACE or (rule == FILL and not tag)):
-            new = lookup
+            new, new_mbid = lookup, mbid
         elif lookup and rule == SUGGEST and _plain(lookup) != _plain(tag):
             await offer(key, tag, {"artist": lookup} | ({"mbid": mbid} if mbid else {}), None)
         elif friend and (friends_rule == REPLACE or (friends_rule == FILL and not tag)):
-            new = friend[0]
+            new, new_mbid = friend[0], friend[1]
         elif friend and friends_rule == SUGGEST and _plain(friend[0]) != _plain(tag):
             await offer(key, tag, {"artist": friend[0], "mbid": friend[1]}, friend[2])
         if new and _plain(new) != _plain(tag):
             used += 1
-        if new != now:
-            changed.append({"key": key, "new": new})
+        if new and not new_mbid and _plain(new) == _plain(tag):
+            new_mbid = tag_mbid  # (the same artist as the file names)
+        if not new_mbid and lookup and mbid and _plain(new) == _plain(lookup):
+            new_mbid = mbid  # (the tag's name, which a lookup knows the ID of)
+        if new != now or new_mbid != now_mbid:
+            changed.append({"key": key, "new": new, "new_id": new_mbid if new else None})
     await _tidy(db, had, seen)
     if changed:
         tracks = cast(Table, Track.__table__)
         await db.execute(
             tracks.update()
             .where(tracks.c.server_id == server_id, tracks.c.rating_key == bindparam("key"))
-            .values(cover_of=bindparam("new")),
+            .values(cover_of=bindparam("new"), cover_of_mbid=bindparam("new_id")),
             changed,
         )
     await db.commit()

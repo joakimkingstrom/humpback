@@ -1049,6 +1049,13 @@ async def test_whose_song_a_cover_is_goes_between_servers_by_id(
     # Fill blanks: it's shown, as this server's own lookups would be.
     await _rules(owner, friends={"original_artists": "fill"})
     assert (await _cover_ofs(sid))["Paranoid Android"] == (None, "Black Sabbath")
+    async with get_sessionmaker()() as db:
+        ids = await db.execute(
+            select(Track.cover_of_mbid).where(
+                Track.server_id == sid, Track.title == "Paranoid Android"
+            )
+        )
+        assert [row[0] for row in ids] == [SABBATH]  # (the name and the ID, both)
     listed = (
         await owner.get(f"/api/servers/{mine}/library/tracks", params={"covers": "only"})
     ).json()

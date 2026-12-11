@@ -1,7 +1,8 @@
 """Easy-interface keys mutagen lacks, registered so every format reads and writes the same
 field names: Picard's MP4 freeform atoms for some MusicBrainz and release tags, the MP4
 composer atom, "label" in ID3 (the publisher frame, as Picard writes it), "originalartist"
-(ID3's TOPE frame: whose song a cover is), and "rating".
+(ID3's TOPE frame: whose song a cover is) with "musicbrainz_originalartistid" beside it (the
+same artist by MusicBrainz ID, named as Picard names its ID tags), and "rating".
 
 Ratings are kept as 0-100 (Plex's 0-10 times ten: 90 is 4½ stars). In FLAC, Ogg and M4A files
 that's a RATING tag as is; MP3s use POPM, with the byte values MusicBee and Windows Media
@@ -26,6 +27,7 @@ FREEFORM = {
     "catalognumber": "CATALOGNUMBER",
     "barcode": "BARCODE",
     "originalartist": "ORIGINALARTIST",
+    "musicbrainz_originalartistid": "MusicBrainz Original Artist Id",
 }
 POPM_EMAIL = "Windows Media Player 9 Series"
 # Plex's 0-10 (half stars) -> POPM's 0-255.
@@ -77,6 +79,8 @@ if "label" not in EasyID3.Get:
     EasyID3.RegisterTextKey("label", "TPUB")
 if "originalartist" not in EasyID3.Get:  # whose song a cover is: the "original artist" frame
     EasyID3.RegisterTextKey("originalartist", "TOPE")
+if "musicbrainz_originalartistid" not in EasyID3.Get:
+    EasyID3.RegisterTXXXKey("musicbrainz_originalartistid", "MusicBrainz Original Artist Id")
 if "rating" not in EasyID3.Get:
     EasyID3.RegisterKey("rating", _popm_get, _popm_set, _popm_delete)
 

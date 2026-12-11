@@ -38,6 +38,7 @@ EDITABLE: tuple[str, ...] = (
     "musicbrainz_releasegroupid",
     "rating",  # 0-100 (see keys.py)
     "originalartist",  # whose song a cover is (cover songs)
+    "musicbrainz_originalartistid",  # the same, by MusicBrainz ID
 )
 LIST_FIELDS = {"genre"}
 MAX_VALUE = 500

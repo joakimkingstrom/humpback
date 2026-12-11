@@ -57,6 +57,8 @@ Suggestions wait on the same page, by field, each saying whether it adds somethi
 
 A cover you've marked by hand is your own word, whatever the rule.
 
+The original artist is kept as a name and, where it's known, as their MusicBrainz ID too. Writing covers' original artists into your files (a choice of its own, under [Music files](/explore/music-files/)) writes both: the name in the "original artist" tag, and the ID beside it in a tag of its own, "MusicBrainz Original Artist Id". A file that has both is read the same way.
+
 ## Changing your mind
 
 Changing a rule puts the library together again from the tags with the new rules on top: nothing was written anywhere, so nothing has to be undone.

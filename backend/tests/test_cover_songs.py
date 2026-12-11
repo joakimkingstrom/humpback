@@ -14,7 +14,7 @@ from sqlalchemy import select, update
 
 from humpback import cover_songs, take_in
 from humpback.db import get_sessionmaker
-from humpback.db.models import Claim, SongCover
+from humpback.db.models import Claim, SongCover, Track
 from tests.fakes import CSRF, FakePlex, sign_in
 from tests.test_sync import owner_with_library
 
@@ -840,9 +840,13 @@ def test_original_artist_tag_in_every_format(tmp_path: Path) -> None:
         if audio.tags is None:
             audio.add_tags()
         audio["originalartist"] = "Isaac Hayes"
+        audio["musicbrainz_originalartistid"] = HAYES
         audio.save()
         assert keys.open_easy(path)["originalartist"] == ["Isaac Hayes"], fmt
+        assert keys.open_easy(path)["musicbrainz_originalartistid"] == [HAYES], fmt
     assert str(ID3(tmp_path / "a.mp3")["TOPE"]) == "Isaac Hayes"  # the "original artist" frame
+    # The artist's ID beside the name, named as Picard names its ID tags.
+    assert str(ID3(tmp_path / "a.mp3")["TXXX:MusicBrainz Original Artist Id"]) == HAYES
 
 
 async def test_writing_cover_tags(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
@@ -896,8 +900,31 @@ async def test_writing_cover_tags(app: FastAPI, plex: FakePlex, tmp_path: Path) 
     assert change_set["description"] == "Original artists of covers to 1 file"
     await apply_tag_changes.func(set_id=change_set["id"])
     assert FLAC(root / "304.flac")["originalartist"] == ["Isaac Hayes"]
-    # Done: nothing left to write. Undone: gone again.
+    assert "musicbrainz_originalartistid" not in FLAC(root / "304.flac")
+    # Done: nothing left to write.
     assert (await owner.post(f"{base}/cover-tags/preview", headers=CSRF)).json()["changes"] == 0
+
+    # Once the artist's MusicBrainz ID is known, it's written beside the name.
+    async with get_sessionmaker()() as db:
+        await db.execute(update(SongCover).values(original_artist_mbid=HAYES))
+        await db.commit()
+        await take_in.covers_everywhere(db)
+        shown = (await db.execute(select(Track.cover_of, Track.cover_of_mbid))).all()
+        assert ("Isaac Hayes", HAYES) in [tuple(row) for row in shown]
+    preview = (await owner.post(f"{base}/cover-tags/preview", headers=CSRF)).json()
+    assert (preview["files"], preview["by_field"]) == (1, {"musicbrainz_originalartistid": 1})
+    with_id = (await owner.post(f"{base}/cover-tags", headers=CSRF)).json()
+    await apply_tag_changes.func(set_id=with_id["id"])
+    assert FLAC(root / "304.flac")["musicbrainz_originalartistid"] == [HAYES]
+    assert FLAC(root / "304.flac")["originalartist"] == ["Isaac Hayes"]
+    # Read back at the next scan, the file's own name and ID are the track's.
+    scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
+    await scan_music_files.func(scan_id=scan["id"])
+    assert (await owner.post(f"{base}/cover-tags/preview", headers=CSRF)).json()["changes"] == 0
+    undo = await owner.post(f"{base}/undo", json={"set_id": with_id["id"]}, headers=CSRF)
+    await apply_tag_changes.func(set_id=undo.json()["id"])
+    assert "musicbrainz_originalartistid" not in FLAC(root / "304.flac")
+    # Undone: gone again.
     undo = await owner.post(f"{base}/undo", json={"set_id": change_set["id"]}, headers=CSRF)
     assert undo.status_code == 201, undo.text
     await apply_tag_changes.func(set_id=undo.json()["id"])

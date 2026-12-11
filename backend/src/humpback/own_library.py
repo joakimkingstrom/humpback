@@ -309,6 +309,7 @@ def read(
                 "title_core": core_title(name),
                 "artist_key": normalise_artist(track_artist),
                 "cover_of_tag": _one(tags.get("originalartist")),
+                "cover_of_tag_mbid": _mbid(tags.get("musicbrainz_originalartistid")),
                 "file_path": str(Path(root) / path),
                 "part_key": part_key(str(Path(root) / path), mtime),
                 "file_size": size,

@@ -28,6 +28,7 @@ export const FIELD_LABELS: Record<TagField, string> = {
 const MORE_LABELS: Record<string, string> = {
   originaldate: 'Original date',
   originalartist: 'Original artist',
+  musicbrainz_originalartistid: 'Original artist’s MusicBrainz ID',
   releasecountry: 'Release country',
   musicbrainz_trackid: 'MusicBrainz recording ID',
   musicbrainz_releasetrackid: 'MusicBrainz track ID',

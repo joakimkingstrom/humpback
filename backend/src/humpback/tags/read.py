@@ -40,11 +40,11 @@ TEXT_FIELDS = (
     "tracknumber", "discnumber", "musicbrainz_trackid", "musicbrainz_albumid",
     "musicbrainz_artistid", "musicbrainz_albumartistid", "musicbrainz_releasegroupid",
     "musicbrainz_releasetrackid", "releasecountry", "rating", "label", "catalognumber",
-    "barcode", "originalartist",
+    "barcode", "originalartist", "musicbrainz_originalartistid",
 )  # fmt: skip
 LIST_FIELDS = ("genre",)
 # Bumped when more fields are read: the next scan re-reads every file once.
-READER = 8
+READER = 9
 # The reader version that started describing embedded covers.
 COVERS_READER = 4
 # The fields each reader version added: a file read by an older reader may have them without
@@ -57,6 +57,7 @@ ADDED = {
     6: frozenset(),  # the kind of lyrics in the tags (not a tag field)
     7: frozenset({"originalartist"}),  # whose song a cover is
     8: frozenset(),  # how the sound is stored (not a tag field)
+    9: frozenset({"musicbrainz_originalartistid"}),  # the original artist by ID
 }
 # The reader version that started noting the kind of lyrics in the tags.
 LYRICS_READER = 6

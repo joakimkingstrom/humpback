@@ -168,6 +168,10 @@ class Track(_LibraryItem, Base):
     # (the tag and the cover lookups, by the owner's rules: humpback.take_in.apply_covers).
     cover_of_tag: Mapped[str | None] = mapped_column(Text)
     cover_of: Mapped[str | None] = mapped_column(Text)
+    # The same by MusicBrainz ID, beside the name: the file's "MusicBrainz Original Artist
+    # Id" tag, and the artist shown (when a lookup, a paired server or the tag knows the ID).
+    cover_of_tag_mbid: Mapped[str | None] = mapped_column(String(36))
+    cover_of_mbid: Mapped[str | None] = mapped_column(String(36))
     # Lower-cased title without "(2011 Remaster)"-style suffixes; groups duplicates.
     title_norm: Mapped[str] = mapped_column(Text)
     # The title without any bracketed or dashed suffix (live, demo, acoustic...): with the
