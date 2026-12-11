@@ -58,6 +58,8 @@ def _free_memory() -> int | None:
 # Beside the results file: what whoever runs the analyser as a service wants of it, read at
 # every look, so it can be changed while it runs (by hand, or by a program such as
 # Humpback). `{"jobs": 4, "level": "thorough", "quick_first": true}`, each one optional.
+# `"folders": ["/music2"]`: more music folders to analyse after the one it was started with,
+# into the same results (each as this program sees it).
 SETTINGS_FILE = "settings.json"
 # Beside it, optionally: the files to analyse before the rest, a path a line, the most wanted
 # first (Humpback writes the most played there). Read at every look.
@@ -75,6 +77,32 @@ def _settings(args: argparse.Namespace) -> dict[str, object]:
     except (OSError, ValueError):
         return {}
     return found if isinstance(found, dict) else {}
+
+
+def _folders(args: argparse.Namespace) -> list[Path]:
+    """The folders to analyse: the one asked for, then the settings file's others. One that
+    isn't there, or is empty, is left out with a word about it: most likely it isn't mounted,
+    and looking through it would forget everything analysed in it."""
+    main = Path(args.folder).resolve()
+    out = [main]
+    more = _settings(args).get("folders")
+    for given in more if isinstance(more, list) else []:
+        if not isinstance(given, str) or not given.startswith("/"):
+            continue
+        folder = Path(given).resolve()
+        if any(
+            folder == other or folder in other.parents or other in folder.parents for other in out
+        ):
+            continue  # (the same folder, or one inside another: its files would be read twice)
+        try:
+            there = folder.is_dir() and any(folder.iterdir())
+        except OSError:
+            there = False
+        if there:
+            out.append(folder)
+        elif not getattr(args, "only_news", False):
+            print(f"{folder} is empty or missing here: is that music folder mounted?", flush=True)
+    return out
 
 
 def _first(args: argparse.Namespace, folder: Path) -> list[str]:
@@ -147,6 +175,17 @@ def _analyse(args: argparse.Namespace) -> int:
     return _analyse_at(args, level, None)
 
 
+def _sum(a: Progress, b: Progress) -> Progress:
+    """Two folders' progress as one."""
+    return Progress(
+        found=a.found + b.found, known=a.known + b.known, moved=a.moved + b.moved,
+        analysed=a.analysed + b.analysed, failed=a.failed + b.failed,
+        not_audio=a.not_audio + b.not_audio, removed=a.removed + b.removed,
+        seconds=a.seconds + b.seconds, working=a.working + b.working,
+        stopped=a.stopped or b.stopped, interrupted=a.interrupted or b.interrupted,
+    )  # fmt: skip
+
+
 def _analyse_at(args: argparse.Namespace, level: str, most: int | None) -> int:
     folder = Path(args.folder).resolve()
     if not folder.is_dir():
@@ -161,25 +200,45 @@ def _analyse_at(args: argparse.Namespace, level: str, most: int | None) -> int:
         if not args.quiet:
             print(f"[{done}/{p.todo}, about {_time(left)} left] {what}", flush=True)
 
-    if not getattr(args, "only_news", False):
-        print(f"Looking through {folder}…", flush=True)
+    p = Progress()
     try:
-        p = analyse_folder(
-            folder,
-            store,
-            jobs=jobs,
-            models_folder=_models(args),
-            limit=limit,
-            retry_failed=args.retry_failed,
-            report=report,
-            level=level,
-            first=_first(args, folder),
-            # (Watching: a change to the settings or the list is taken up at once, not after a
-            # look that can take days.)
-            interrupt=(lambda: _stamp(args) != args.stamp)
-            if getattr(args, "rounds", False)
-            else None,
-        )
+        # (Every folder into the same results, one after the other: the first, then the
+        # settings file's others.)
+        for place in _folders(args):
+            if not getattr(args, "only_news", False):
+                print(f"Looking through {place}…", flush=True)
+            # (A round that's used up: the next folder is only counted, so what's left is known.)
+            done = p.analysed + p.failed + p.not_audio
+            left = None if limit is None else max(0, limit - done)
+            base = Progress(
+                found=p.found, known=p.known, moved=p.moved, analysed=p.analysed,
+                failed=p.failed, not_audio=p.not_audio, working=p.working,
+            )  # fmt: skip
+
+            def summed(now: Progress, what: str, base: Progress = base) -> None:
+                report(_sum(base, now), what)
+
+            p = _sum(
+                p,
+                analyse_folder(
+                    place,
+                    store,
+                    jobs=jobs,
+                    models_folder=_models(args),
+                    limit=left,
+                    retry_failed=args.retry_failed,
+                    report=summed,
+                    level=level,
+                    first=_first(args, folder),
+                    # (Watching: a change to the settings or the list is taken up at once,
+                    # not after a look that can take days.)
+                    interrupt=(lambda: _stamp(args) != args.stamp)
+                    if getattr(args, "rounds", False)
+                    else None,
+                ),
+            )
+            if p.stopped or p.interrupted:
+                break
     except WorkersKeepDying as stuck:
         # (What's analysed is kept. As a service, the next look tries again.)
         print(

@@ -625,3 +625,51 @@ def test_results_from_before_are_put_right_where_they_stand(tmp_path: Path) -> N
     assert list(s.failed_files(retry=True)) == ["/music/a/cover.mp4"]
     assert one("SELECT value FROM meta WHERE key = 'revision'") == [str(store.REVISION)]
     s.close()
+
+
+def test_more_folders_named_in_the_settings_are_analysed_too(
+    music: Path,
+    tmp_path: Path,
+    analyser: FakeAnalyser,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`"folders"` in the settings file: analysed after the folder asked for, into the same
+    results. One that isn't there is left alone: what was analysed in it is kept."""
+    db = tmp_path / "out" / "sonic.db"
+    db.parent.mkdir()
+    monkeypatch.setattr(
+        cli, "analyse_folder", lambda *a, **k: analyse_folder(*a, **k | {"analyser": analyser})
+    )
+    more = tmp_path / "more"
+    (more / "Other").mkdir(parents=True)
+    write_wav(more / "Other" / "01 G.wav", tone(784, 12, 44100), rate=44100)
+    inside = music / "Artist"  # (inside the first: not read a second time)
+    (db.parent / "settings.json").write_text(
+        json.dumps({"folders": [str(more), str(inside), "relative", str(tmp_path / "nowhere")]})
+    )
+    argv = ["--db", str(db), "analyse", str(music), "--quiet"]
+    assert cli.main(argv) == 0
+    said = capsys.readouterr().out
+    assert "3 files, 3 analysed" not in said and "4 files, 3 analysed" in said
+    assert f"{tmp_path / 'nowhere'} is empty or missing here" in said
+    s = store.Store(db, readonly=True)
+    assert s.audio_id_of(str(more / "Other" / "01 G.wav"))
+    assert s.audio_id_of(str(music / "Artist/Album/01 A.flac"))
+    s.close()
+
+    # The folder goes away (not mounted, say): nothing analysed in it is forgotten.
+    shutil.move(more, tmp_path / "away")
+    assert cli.main(argv) == 0
+    s = store.Store(db, readonly=True)
+    assert s.audio_id_of(str(more / "Other" / "01 G.wav"))
+    s.close()
+    # A file that goes from it while it's there is forgotten, as in the first folder.
+    shutil.move(tmp_path / "away", more)
+    write_wav(more / "Other" / "02 B.wav", tone(988, 12, 44100), rate=44100)
+    (more / "Other" / "01 G.wav").unlink()
+    assert cli.main(argv) == 0
+    s = store.Store(db, readonly=True)
+    assert not s.audio_id_of(str(more / "Other" / "01 G.wav"))
+    assert s.audio_id_of(str(more / "Other" / "02 B.wav"))
+    s.close()

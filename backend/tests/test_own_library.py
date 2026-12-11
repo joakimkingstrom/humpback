@@ -12,12 +12,20 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, select, text, update
 
 from humpback import own_import, own_library
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
-from humpback.db.models import Artist, FileScan, PlexServer, RadioStation, SimilarArtist
+from humpback.db.models import (
+    Artist,
+    FileScan,
+    PlexServer,
+    RadioStation,
+    SimilarArtist,
+    Track,
+    UserItemState,
+)
 from tests.fakes import CSRF, FakePlex
 from tests.test_files import OK_COMPUTER, make_audio, tag_flac
 from tests.test_sync import owner_with_library
@@ -1068,3 +1076,46 @@ async def test_new_albums_in_a_folder_get_the_actions_on_import(
     await owner.put(f"{URL}/folders/{two}", json={"new_music": True}, headers=CSRF)
     async with get_sessionmaker()() as db:
         assert await new_music.act(db, get_settings(), sid) == {}
+
+
+@pytest.mark.db
+async def test_the_analyser_is_told_the_other_folders(
+    app: FastAPI, plex: FakePlex, folder: Path, tmp_path: Path
+) -> None:
+    """The sound analyser reads the first folder by how it's started; the library's others
+    are written beside its results, for it to read too."""
+    import json
+
+    from humpback import sonic_settings
+
+    owner, _ = await owner_with_library(app, plex)
+    await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
+    await _scanned(owner)
+    sonic = tmp_path / "sonic"
+    sonic.mkdir()
+    async with get_sessionmaker()() as db:
+        await sonic_settings.write(db, sonic / "sonic.db")
+    assert not (sonic / "settings.json").exists()  # (one folder, nothing chosen: nothing to say)
+    more = tmp_path / "more"
+    make_audio(more / "Portishead" / "Third" / "01 Silence.flac")
+    tag_flac(more / "Portishead" / "Third" / "01 Silence.flac", title="Silence", **DUMMY)
+    await owner.post(f"{URL}/folders", json={"path": str(more)}, headers=CSRF)
+    await _scanned(owner)
+    async with get_sessionmaker()() as db:
+        await sonic_settings.write(db, sonic / "sonic.db")
+        # (What's played in the second folder is wanted first as the file it is there.)
+        played = await db.scalar(select(Track).where(Track.title == "Silence"))
+        assert played is not None
+        await db.execute(
+            update(UserItemState)
+            .where(
+                UserItemState.server_id == played.server_id,
+                UserItemState.rating_key == played.rating_key,
+            )
+            .values(view_count=3)
+        )
+        await db.commit()
+        wanted = await sonic_settings.first(db)
+        # (Then the artist's other tracks, in the first folder.)
+        assert wanted[0] == str(more / "Portishead/Third/01 Silence.flac") and len(wanted) == 3
+    assert json.loads((sonic / "settings.json").read_text()) == {"folders": [str(more)]}

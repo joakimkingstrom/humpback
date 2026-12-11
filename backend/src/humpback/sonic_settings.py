@@ -58,6 +58,20 @@ async def found(db: AsyncSession) -> dict[str, Any]:
     return await _get(db, FOUND) or {}
 
 
+async def more_folders(db: AsyncSession) -> list[str]:
+    """The music folders of the library of Humpback's own after its first, as the worker
+    sees them."""
+    rows = await db.execute(
+        text(
+            """
+            SELECT f.path FROM music_folders f JOIN plex_servers s ON s.id = f.server_id
+            WHERE s.kind = 'own' ORDER BY f.position, f.id OFFSET 1
+            """
+        )
+    )
+    return [path for (path,) in rows]
+
+
 async def first(db: AsyncSession) -> list[str]:
     """The files to analyse before the rest, as the analyser sees them: the tracks anyone has
     played, the most played first, then the other tracks by the artists played, the most
@@ -85,16 +99,20 @@ async def first(db: AsyncSession) -> list[str]:
         ),
         {"most": MOST_FIRST},
     )
-    prefixes = {
-        server_id: (plex, local)
-        for server_id, plex, local in await db.execute(
-            text("SELECT id, plex_path_prefix, local_path_prefix FROM plex_servers")
-        )
-        if plex and local
-    }
+    prefixes = {}
+    own = set()
+    for server_id, kind, plex, local in await db.execute(
+        text("SELECT id, kind, plex_path_prefix, local_path_prefix FROM plex_servers")
+    ):
+        if kind == "own":
+            own.add(server_id)
+        elif plex and local:
+            prefixes[server_id] = (plex, local)
     out: list[str] = []
     for server_id, file_path in rows:
-        if server_id in prefixes:
+        if server_id in own:
+            out.append(file_path)  # (already where the file is, whichever folder it's in)
+        elif server_id in prefixes:
             local = map_path(file_path, *prefixes[server_id])
             if local is not None:
                 out.append(str(local))
@@ -181,6 +199,10 @@ async def write(
         found_words = await asyncio.to_thread(_directions, sonic_db, dials)
         await asyncio.to_thread(sonic_words.keep, data_dir, found_words)
     picked = {k: v for k, v in (await chosen(db)).items() if v is not None}
+    # (The library's other music folders, for the analyser to read after the one it was
+    # started with: each has to be mounted there at the same path.)
+    if more := await more_folders(db):
+        picked["folders"] = more
     paths = await first(db)
     problem = None
     try:

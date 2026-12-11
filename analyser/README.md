@@ -93,6 +93,11 @@ those (the command line has it over both), so the service can be changed while i
 hand or by another program: `{"jobs": 4, "level": "thorough", "quick_first": true}`, each
 one optional.
 
+More music folders go in the same file: `{"folders": ["/music2", "/mnt/vinyl"]}`. Each is
+analysed after the folder the command was given, into the same results, and has to be there
+as this program sees it. One that's missing or empty is left alone (with a line saying so),
+so what was analysed in it is kept; one that's inside another isn't read a second time.
+
 A `first.txt` beside it, if there is one, lists the files to analyse before the rest: a path
 a line, as the analyser sees them, the most wanted first (the most played, say). Files not
 on the list follow in the folder's order. It's read at every look too.
