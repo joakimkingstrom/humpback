@@ -80,7 +80,7 @@ async def test_new_music_is_found_without_reading_the_whole_folder(
     plex: FakePlex,
     folder: Path,  # noqa: F811
 ) -> None:
-    owner, _, sid = await _library(app, plex, folder)
+    owner, mine, sid = await _library(app, plex, folder)
     before = await _titles(sid)
     # The full scan kept every folder's date: nothing has changed since.
     async with get_sessionmaker()() as db:
@@ -102,7 +102,7 @@ async def test_new_music_is_found_without_reading_the_whole_folder(
         1, 1, len(before) + 1,
     )  # fmt: skip
     assert await _titles(sid) == before | {"Silence"}
-    albums = (await owner.get(f"/api/servers/{sid}/library/albums")).json()
+    albums = (await owner.get(f"/api/servers/{mine}/library/albums")).json()
     assert "Third" in {a["title"] for a in albums["items"]}
 
     # Read once more at the next look (files may have been arriving still): nothing new,
