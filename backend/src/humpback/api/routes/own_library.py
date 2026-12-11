@@ -56,6 +56,7 @@ async def _out(db: AsyncSession, server: PlexServer | None) -> OwnLibraryOut:
                 files=files.get(f.id, 0),
                 tag_editing=f.tag_editing,
                 scan_auto=f.scan_auto,
+                new_music=f.new_music,
                 scanned_at=scanned.get(f.id),
             )
             for f in await music_folders.of(db, server.id)
@@ -183,13 +184,16 @@ async def folder_settings(
     folder_id: int, body: MusicFolderSettingsIn, db: DbDep, _: AdminDep
 ) -> OwnLibraryOut:
     """A folder's own settings: whether its files may be changed (tags, moves, pictures and
-    lyrics beside the music), and whether the scheduled scan reads it."""
+    lyrics beside the music), whether the scheduled scan reads it, and whether the actions
+    on import run for what's new in it."""
     server = await _library(db)
     try:
         if body.tag_editing is not None:
             await music_folders.allow_changes(db, server, folder_id, body.tag_editing)
         if body.scan_auto is not None:
             await music_folders.scan_automatically(db, server, folder_id, body.scan_auto)
+        if body.new_music is not None:
+            await music_folders.act_on_new(db, server, folder_id, body.new_music)
     except music_folders.NotAFolder as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
     await db.commit()

@@ -7,7 +7,12 @@ albums arrive in Plex (Settings → New music), done after each library sync.
   tag editing is on for the server).
 
 "New" is added to Plex after the last check: each run moves that mark on, and turning the
-first action on sets it to then, so the library already there isn't worked through. One
+first action on sets it to then, so the library already there isn't worked through.
+
+A library of Humpback's own gets them after each scan of its folders. There "new" is having
+come into the library since the last check (`first_seen_at`: a file's date says nothing
+about when it arrived), and only what has a file in a folder with "Actions on import" on
+counts (`music_folders.new_music`). One
 notification says what was found and what's being done (the jobs show on Settings → About → Jobs).
 """
 
@@ -18,7 +23,7 @@ import logging
 from typing import Any
 
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.config import Settings
@@ -28,7 +33,10 @@ from humpback.db.models import (
     Artist,
     ArtworkJob,
     FileScan,
+    MediaFile,
+    MusicFolder,
     PlexServer,
+    Track,
     User,
     UserServer,
 )
@@ -78,18 +86,31 @@ async def save(
     return value
 
 
-async def _new(db: AsyncSession, model: Any, us: UserServer, since: dt.datetime) -> list[Any]:
-    return list(
-        await db.scalars(
-            select(model)
-            .where(
-                model.server_id == us.server_id,
-                model.section_key.in_(us.music_section_keys),
-                model.added_at > since,
-            )
-            .order_by(model.added_at)
-        )
+async def _new(
+    db: AsyncSession, model: Any, us: UserServer, since: dt.datetime, own: bool = False
+) -> list[Any]:
+    when = model.first_seen_at if own else model.added_at
+    found = select(model).where(
+        model.server_id == us.server_id,
+        model.section_key.in_(us.music_section_keys),
+        when > since,
     )
+    if own:
+        # (Only what has a file in a folder whose "Actions on import" is on.)
+        parent = Track.album_rating_key if model is Album else Track.artist_rating_key
+        found = found.where(
+            exists()
+            .where(
+                Track.server_id == model.server_id,
+                parent == model.rating_key,
+                MediaFile.server_id == Track.server_id,
+                MediaFile.rating_key == Track.rating_key,
+                MediaFile.folder_id == MusicFolder.id,
+                MusicFolder.new_music,
+            )
+            .correlate(model)
+        )
+    return list(await db.scalars(found.order_by(when)))
 
 
 def _and(items: list[str]) -> str:
@@ -113,14 +134,25 @@ async def act(
     if not (choices.logos or choices.covers or choices.lyrics) or choices.since is None:
         return {}
     us = await db.scalar(
-        select(UserServer).where(UserServer.server_id == server_id, UserServer.is_owner)
+        select(UserServer)
+        .where(UserServer.server_id == server_id, UserServer.is_owner)
+        .order_by(UserServer.id)
+        .limit(1)
     )
     server = await db.get(PlexServer, server_id)
     if us is None or server is None or not us.music_section_keys:
         return {}
-    artists = await _new(db, Artist, us, choices.since)
-    albums = await _new(db, Album, us, choices.since)
-    newest = max((x.added_at for x in [*artists, *albums] if x.added_at), default=None)
+    own = server.kind == "own"
+    artists = await _new(db, Artist, us, choices.since, own)
+    albums = await _new(db, Album, us, choices.since, own)
+    if own:
+        # (Everything that came since is behind us now, whichever folder it's in.)
+        newest = await db.scalar(
+            select(func.max(Album.first_seen_at)).where(Album.server_id == server_id)
+        )
+        newest = max(newest, choices.since) if newest else None
+    else:
+        newest = max((x.added_at for x in [*artists, *albums] if x.added_at), default=None)
     if newest is not None:
         choices.since = newest
         await put_instance_value(db, _key(server_id), choices.model_dump(mode="json"))
@@ -210,7 +242,7 @@ async def act(
             key=f"new-music:{server_id}:{now.isoformat()}",
             user_id=us.user_id,
             level="info",
-            title=f"New in Plex: {what}",
+            title=f"New in {'your library' if own else 'Plex'}: {what}",
             detail=" ".join([f"{detail}. {action}.", *notes]),
             link="/settings/about/jobs",
         ),

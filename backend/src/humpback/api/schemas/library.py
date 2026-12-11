@@ -619,6 +619,9 @@ class MusicFolderOut(BaseModel):
     files: int = Field(description="Music files read from it.")
     tag_editing: bool = Field(default=False, description="Its files may be changed.")
     scan_auto: bool = Field(default=False, description="The scheduled scan reads it.")
+    new_music: bool = Field(
+        default=True, description="The actions on import run for what's new in it."
+    )
     scanned_at: dt.datetime | None = Field(
         default=None, description="When it was last scanned through."
     )
@@ -629,6 +632,7 @@ class MusicFolderSettingsIn(BaseModel):
 
     tag_editing: bool | None = None
     scan_auto: bool | None = None
+    new_music: bool | None = None
 
 
 class OwnScheduleIn(BaseModel):

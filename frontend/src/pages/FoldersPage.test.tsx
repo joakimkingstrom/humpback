@@ -60,7 +60,7 @@ beforeEach(() => {
         return json(library(), 201)
       }
       if (input.method === 'PUT' && url.pathname.includes('/folders/')) {
-        const given = (await input.json()) as { tag_editing?: boolean; scan_auto?: boolean }
+        const given = (await input.json()) as { tag_editing?: boolean; scan_auto?: boolean; new_music?: boolean }
         folders = folders.map((f) => (`${f.id}` === last ? { ...f, ...given } : f))
       }
       if (url.pathname === '/api/own-library/schedule') every = ((await input.json()) as { scan_every: number }).scan_every
@@ -146,6 +146,19 @@ it('scans a folder automatically once that’s on, as often as is chosen', async
   fireEvent.click(screen.getByRole('option', { name: 'Every 6 hours' }))
   await vi.waitFor(() => expect(screen.getByRole('button', { name: /^Scan automatically/ })).toHaveTextContent('Every 6 hours'))
   expect(asked).toEqual(['PUT /api/own-library/folders/1', 'PUT /api/own-library/schedule'])
+})
+
+it('turns the actions on import off for a folder', async () => {
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Settings for /music' }))
+  const settings = await screen.findByRole('dialog', { name: 'Settings for /music' })
+  const actions = within(settings).getByRole('switch', { name: /Actions on import/ })
+  expect(actions).toHaveAttribute('aria-checked', 'true')
+  fireEvent.click(actions)
+  await vi.waitFor(() =>
+    expect(within(settings).getByRole('switch', { name: /Actions on import/ })).toHaveAttribute('aria-checked', 'false'),
+  )
+  expect(asked).toEqual(['PUT /api/own-library/folders/1'])
 })
 
 it('asks for the first folder when there is none', async () => {

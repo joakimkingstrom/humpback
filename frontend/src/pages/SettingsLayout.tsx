@@ -128,7 +128,7 @@ function Folders() {
             {own && admin && <PicturesCard serverId={active.id} />}
           </>
         }
-        right={<NewMusicCard serverId={active.id} />}
+        right={<NewMusicCard serverId={active.id} own={own} />}
       />
     </Stack>
   )

@@ -160,6 +160,15 @@ async def scan_automatically(
     await db.flush()
 
 
+async def act_on_new(db: AsyncSession, server: PlexServer, folder_id: int, on: bool) -> None:
+    """Whether the actions on import (humpback.new_music) run for what's new in a folder."""
+    folder = next((f for f in await of(db, server.id) if f.id == folder_id), None)
+    if folder is None:
+        raise NotAFolder("No such folder.")
+    folder.new_music = on
+    await db.flush()
+
+
 async def last_scans(db: AsyncSession, server_id: int) -> dict[int, dt.datetime]:
     """When each folder was last scanned through (by a scan of it, or of them all)."""
     rows = (

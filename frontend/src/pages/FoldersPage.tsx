@@ -44,8 +44,8 @@ const EVERY: { value: 1 | 6 | 24; label: string }[] = [
   { value: 24, label: 'Every day' },
 ]
 
-/** One folder's own settings, in a dialog: whether it's scanned automatically, and whether
- * its files may be changed. */
+/** One folder's own settings, in a dialog: whether it's scanned automatically, whether the
+ * actions on import run for what's new in it, and whether its files may be changed. */
 function FolderDialog({ folder, onClose }: { folder: Folder; onClose: () => void }) {
   const change = useMusicFolder()
   return (
@@ -64,6 +64,21 @@ function FolderDialog({ folder, onClose }: { folder: Folder; onClose: () => void
             labelledBy="folder-scan-auto"
             disabled={change.isPending}
             onChange={(on) => change.mutate({ auto: folder.id, on })}
+          />
+        </div>
+        <div className="flex items-start justify-between gap-4">
+          <span id="folder-actions">
+            <span className="block font-medium">Actions on import</span>
+            <span className="block text-muted">
+              What you’ve chosen under Actions on import (logos, covers, lyrics) is done for artists and albums new in this folder, after
+              each scan. Off, what arrives here is only read.
+            </span>
+          </span>
+          <Switch
+            on={folder.new_music !== false}
+            labelledBy="folder-actions"
+            disabled={change.isPending}
+            onChange={(on) => change.mutate({ actions: folder.id, on })}
           />
         </div>
         <div className="flex items-start justify-between gap-4">

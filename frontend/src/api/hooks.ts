@@ -105,7 +105,7 @@ export function useReadOwnLibrary() {
 
 /** Add a music folder to the library ({path}), take one out ({remove}), read one again
  * ({scan}), say whether its files may be changed ({allow, on}) or whether the scheduled scan
- * reads it ({auto, on}), or how often that scan runs ({every}: hours). */
+ * reads it ({auto, on}) or the actions on import run for it ({actions, on}), or how often that scan runs ({every}: hours). */
 export function useMusicFolder() {
   const qc = useQueryClient()
   return useMutation({
@@ -116,6 +116,7 @@ export function useMusicFolder() {
         | { scan: number }
         | { allow: number; on: boolean }
         | { auto: number; on: boolean }
+        | { actions: number; on: boolean }
         | { every: 1 | 6 | 24 },
     ) =>
       unwrap(
@@ -123,16 +124,18 @@ export function useMusicFolder() {
           ? api.POST('/api/own-library/folders', { body: { path: to.path } })
           : 'every' in to
             ? api.PUT('/api/own-library/schedule', { body: { scan_every: to.every } })
-            : 'auto' in to
-              ? api.PUT('/api/own-library/folders/{folder_id}', { params: { path: { folder_id: to.auto } }, body: { scan_auto: to.on } })
-              : 'allow' in to
-                ? api.PUT('/api/own-library/folders/{folder_id}', {
-                    params: { path: { folder_id: to.allow } },
-                    body: { tag_editing: to.on },
-                  })
-                : 'remove' in to
-                  ? api.DELETE('/api/own-library/folders/{folder_id}', { params: { path: { folder_id: to.remove } } })
-                  : api.POST('/api/own-library/folders/{folder_id}/scan', { params: { path: { folder_id: to.scan } } }),
+            : 'actions' in to
+              ? api.PUT('/api/own-library/folders/{folder_id}', { params: { path: { folder_id: to.actions } }, body: { new_music: to.on } })
+              : 'auto' in to
+                ? api.PUT('/api/own-library/folders/{folder_id}', { params: { path: { folder_id: to.auto } }, body: { scan_auto: to.on } })
+                : 'allow' in to
+                  ? api.PUT('/api/own-library/folders/{folder_id}', {
+                      params: { path: { folder_id: to.allow } },
+                      body: { tag_editing: to.on },
+                    })
+                  : 'remove' in to
+                    ? api.DELETE('/api/own-library/folders/{folder_id}', { params: { path: { folder_id: to.remove } } })
+                    : api.POST('/api/own-library/folders/{folder_id}/scan', { params: { path: { folder_id: to.scan } } }),
       ),
     onSuccess: (data) => {
       qc.setQueryData(keys.ownLibrary, data)

@@ -4,6 +4,7 @@ Plex sync fills, with keys that don't depend on where the files are."""
 from __future__ import annotations
 
 import datetime as dt
+import os
 import shutil
 from pathlib import Path
 from typing import Any
@@ -994,3 +995,76 @@ async def test_folders_are_scanned_on_a_schedule(
     # With none scanned automatically, nothing ever is.
     await owner.put(f"{URL}/folders/{two}", json={"scan_auto": False}, headers=CSRF)
     assert await schedule_due_folder_scans(now + dt.timedelta(days=30)) is None
+
+
+@pytest.mark.db
+async def test_new_albums_in_a_folder_get_the_actions_on_import(
+    app: FastAPI, plex: FakePlex, folder: Path, tmp_path: Path
+) -> None:
+    """After a scan, what came into the library since the last look gets the actions, when
+    it has a file in a folder that allows them; a file's own date doesn't matter."""
+    from humpback import new_music
+    from humpback.db.models import ArtworkJob, Notification
+
+    owner, _ = await owner_with_library(app, plex)
+    await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
+    assert (await _scanned(owner))["tracks"] == 5
+    more = tmp_path / "more"
+    make_audio(more / "Portishead" / "Third" / "01 Silence.flac")
+    tag_flac(more / "Portishead" / "Third" / "01 Silence.flac", title="Silence", **DUMMY)
+    added = await owner.post(f"{URL}/folders", json={"path": str(more)}, headers=CSRF)
+    _, two = (f["id"] for f in added.json()["folders"])
+    assert [f["new_music"] for f in added.json()["folders"]] == [True, True]
+    await _scanned(owner)
+    async with get_sessionmaker()() as db:
+        own = await own_library.find(db)
+        assert own is not None
+        sid = own.id
+    mine = next(s["id"] for s in (await owner.get("/api/servers")).json() if s["kind"] == "own")
+    on = await owner.put(
+        f"/api/servers/{mine}/new-music",
+        json={"logos": False, "covers": True, "lyrics": False},
+        headers=CSRF,
+    )
+    assert on.status_code == 200, on.text
+    # What was there when it was turned on isn't new.
+    async with get_sessionmaker()() as db:
+        assert await new_music.act(db, get_settings(), sid) == {}
+
+    # An album arrives in each folder (old files: their dates are years back); the second
+    # folder's actions are off.
+    off = await owner.put(f"{URL}/folders/{two}", json={"new_music": False}, headers=CSRF)
+    assert [f["new_music"] for f in off.json()["folders"]] == [True, False]
+    bends = {
+        "artist": "Radiohead",
+        "album": "The Bends",
+        "date": "1995",
+        "musicbrainz_albumartistid": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+    }
+    for root, tags, name in (
+        (folder, bends, "Radiohead/The Bends/01 Planet Telex.flac"),
+        (more, DUMMY | {"album": "Roseland NYC Live"}, "Portishead/Roseland/01 Humming.flac"),
+    ):
+        make_audio(root / name)
+        tag_flac(root / name, title=name.split(" ", 1)[1][:-5], **tags)
+        os.utime(root / name, (1_000_000_000, 1_000_000_000))
+    await owner.post(f"{URL}/scan", headers=CSRF)
+    assert (await _scanned(owner))["tracks"] == 8
+    async with get_sessionmaker()() as db:
+        done = await new_music.act(db, get_settings(), sid)
+        assert done == {"artists": 0, "albums": 1, "covers": 1}
+        job = await db.scalar(select(ArtworkJob).where(ArtworkJob.server_id == sid))
+        assert job is not None
+        titles = await _rows(
+            "SELECT title FROM albums WHERE server_id = :s AND rating_key = ANY(:k)",
+            s=sid,
+            k=job.params["rating_keys"],
+        )
+        assert titles == [("The Bends",)]
+        note = await db.scalar(select(Notification).where(Notification.key.like("new-music:%")))
+        assert note is not None and note.title == "New in your library: 1 album"
+        # Done once; and the other folder's album isn't picked up later, once it's allowed.
+        assert await new_music.act(db, get_settings(), sid) == {}
+    await owner.put(f"{URL}/folders/{two}", json={"new_music": True}, headers=CSRF)
+    async with get_sessionmaker()() as db:
+        assert await new_music.act(db, get_settings(), sid) == {}

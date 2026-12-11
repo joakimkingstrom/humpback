@@ -991,6 +991,11 @@ async def enqueue_folder_check(server_id: int) -> None:
 async def scan_music_files(scan_id: int) -> None:
     async with get_sessionmaker()() as db:
         await run_file_scan(db, scan_id)
+        scan = await db.get(FileScan, scan_id, populate_existing=True)
+        server = await db.get(PlexServer, scan.server_id) if scan else None
+    if scan is not None and scan.status == "succeeded" and server and server.kind == "own":
+        # (A library of our own: what the scan found new gets the actions on import.)
+        await enqueue_new_music(server.id)
 
 
 async def enqueue_file_scan(scan: FileScan) -> None:

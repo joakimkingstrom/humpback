@@ -116,6 +116,9 @@ class Artist(_LibraryItem, Base):
     __table_args__ = (Index("ix_artists_server_section", "server_id", "section_key"),)
 
     country: Mapped[str | None] = mapped_column(String(128))
+    # When it came into the library (None: before this was kept). What "new" is for a
+    # library of Humpback's own: a file's date says nothing about when it arrived.
+    first_seen_at: Mapped[dt.datetime | None] = mapped_column(server_default=func.now())
     # Normalised name, to match listens (see humpback.sync.parse.normalise_artist).
     name_key: Mapped[str | None] = mapped_column(Text)
 
@@ -127,6 +130,8 @@ class Album(_LibraryItem, Base):
         Index("ix_albums_server_artist", "server_id", "artist_rating_key"),
     )
 
+    # When it came into the library (None: before this was kept): see Artist.
+    first_seen_at: Mapped[dt.datetime | None] = mapped_column(server_default=func.now())
     artist_rating_key: Mapped[int | None] = mapped_column(BigInteger)
     year: Mapped[int | None]
     released: Mapped[dt.date | None] = mapped_column(Date)

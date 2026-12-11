@@ -5770,7 +5770,8 @@ export interface paths {
         /**
          * Folder Settings
          * @description A folder's own settings: whether its files may be changed (tags, moves, pictures and
-         *     lyrics beside the music), and whether the scheduled scan reads it.
+         *     lyrics beside the music), whether the scheduled scan reads it, and whether the actions
+         *     on import run for what's new in it.
          */
         put: operations["folder_settings_api_own_library_folders__folder_id__put"];
         post?: never;
@@ -14389,6 +14390,12 @@ export interface components {
              */
             scan_auto: boolean;
             /**
+             * New Music
+             * @description The actions on import run for what's new in it.
+             * @default true
+             */
+            new_music: boolean;
+            /**
              * Scanned At
              * @description When it was last scanned through.
              */
@@ -14403,6 +14410,8 @@ export interface components {
             tag_editing?: boolean | null;
             /** Scan Auto */
             scan_auto?: boolean | null;
+            /** New Music */
+            new_music?: boolean | null;
         };
         /** MusicPermission */
         MusicPermission: {
