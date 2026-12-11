@@ -57,6 +57,7 @@ from humpback.db.models import (
     Artist,
     ArtistArea,
     BandMembers,
+    BroughtReleaseType,
     Claim,
     ItemTag,
     MediaFile,
@@ -146,13 +147,16 @@ def _offered(name: str, value: dict[str, Any], known: dict[str, str]) -> dict[st
 class _Now:
     """An album as it is: what its fields hold, and what they'll hold."""
 
-    def __init__(self, row: Any, genres: list[str]) -> None:
+    def __init__(self, row: Any, genres: list[str], brought: str | None = None) -> None:
         self.key: int = row.rating_key
         self.title: str = row.title
         self.year: int | None = row.year
         self.released: dt.date | None = row.released
         self.label: str | None = row.studio
-        self.kind = NO_KIND  # never in the tags: only ever from a claim
+        # Never in the tags: from a claim, or failing that what Plex had it down as
+        # (brought over). That counts as blank still, so a lookup's answer takes its place.
+        self.brought = brought
+        self.kind = brought or NO_KIND
         self.genres = sorted(genres)
         self.was = (row.title, row.year, row.released, row.studio, row.release_type)
         self.had_genres = list(self.genres)
@@ -169,7 +173,7 @@ class _Now:
 
     def blank(self, name: str) -> bool:
         if name == "release_types":
-            return self.kind == NO_KIND
+            return self.kind in (NO_KIND, self.brought)
         return not next(iter(self.value(name).values()))
 
     def differs(self, name: str, offered: dict[str, Any]) -> bool:
@@ -372,12 +376,21 @@ async def apply(db: AsyncSession, server: PlexServer) -> dict[str, int]:
         ):  # fmt: skip
             tracks.setdefault(t.album_rating_key, []).append(t)
 
+    kinds = dict(
+        (
+            await db.execute(
+                select(BroughtReleaseType.rating_key, BroughtReleaseType.release_type).where(
+                    BroughtReleaseType.server_id == sid
+                )
+            )
+        ).all()
+    )
     counts = dict.fromkeys((*ALBUM_FIELDS, IDENTITY), 0)
     changed: list[_Now] = []
     regenre: dict[int, set[str]] = {}
     retitle: list[dict[str, Any]] = []
     for row in rows:
-        album = _Now(row, genres.get(row.rating_key, []))
+        album = _Now(row, genres.get(row.rating_key, []), kinds.get(row.rating_key))
         value, peer_id = found.get(row.mbid, ({"missing": True}, None))
         source = _source(peer_id)
         if not value.get("missing"):
@@ -441,11 +454,30 @@ async def apply(db: AsyncSession, server: PlexServer) -> dict[str, int]:
                 for a in changed
             ],
         )  # fmt: skip
-    # A kind is only ever taken in: an album without a release ID is an album.
+    # A kind is only ever taken in: an album without a release ID is an album, or what
+    # Plex had it down as.
+    brought = select(BroughtReleaseType.rating_key).where(BroughtReleaseType.server_id == sid)
     await db.execute(
         update(Album)
-        .where(*mine, Album.mbid.is_(None), Album.release_type != NO_KIND)
+        .where(
+            *mine,
+            Album.mbid.is_(None),
+            Album.release_type != NO_KIND,
+            Album.rating_key.not_in(brought),
+        )
         .values(release_type=NO_KIND)
+        .execution_options(synchronize_session=None)
+    )
+    await db.execute(
+        update(Album)
+        .where(
+            *mine,
+            Album.mbid.is_(None),
+            BroughtReleaseType.server_id == sid,
+            BroughtReleaseType.rating_key == Album.rating_key,
+            Album.release_type != BroughtReleaseType.release_type,
+        )
+        .values(release_type=BroughtReleaseType.release_type)
         .execution_options(synchronize_session=None)
     )
     if regenre:

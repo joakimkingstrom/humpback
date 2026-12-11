@@ -14,15 +14,17 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import delete, select, text, update
 
-from humpback import own_import, own_library
+from humpback import own_import, own_library, take_in
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.models import (
     Artist,
     FileScan,
+    ItemTag,
     PlexServer,
     RadioStation,
     SimilarArtist,
+    Tag,
     Track,
     UserItemState,
 )
@@ -494,6 +496,18 @@ async def test_ratings_and_plays_come_over_from_plex(
             )
         )  # fmt: skip
         db.add(SimilarArtist(server_id=theirs, artist_rating_key=987654, position=0, name="Tricky"))
+        # (And what Plex knew about the music: a mood on that artist, and its album live.)
+        mood = Tag(server_id=theirs, kind="mood", name="Brooding")
+        db.add(mood)
+        await db.flush()
+        db.add(ItemTag(server_id=theirs, rating_key=artist, tag_id=mood.id))
+        await db.execute(
+            text(
+                "UPDATE albums SET release_type = 'Live' WHERE server_id = :s AND rating_key ="
+                " (SELECT album_rating_key FROM tracks WHERE server_id = :s AND rating_key = :t)"
+            ),
+            {"s": theirs, "t": plex_keys[one_here]},
+        )
         await db.commit()
 
     assert (await owner.post(f"{URL}/import/{ours}", headers=CSRF)).status_code == 404
@@ -503,6 +517,19 @@ async def test_ratings_and_plays_come_over_from_plex(
     assert found["stations"] == 1
     # (Every name Plex lists, in its order; and by the artist's name where no track pairs.)
     assert found["similar"] == 2
+    # The artist's mood and the album's kind came too, and reading the folder again keeps them.
+    assert found["about"] >= 2
+    about = (
+        "SELECT (SELECT count(*) FROM item_tags i JOIN tags t ON t.id = i.tag_id"
+        " WHERE i.server_id = :ours AND t.kind = 'mood' AND t.name = 'Brooding'),"
+        " (SELECT count(*) FROM albums WHERE server_id = :ours AND release_type = 'Live')"
+    )
+    assert await _rows(about, ours=ours) == [(1, 1)]
+    async with get_sessionmaker()() as db:
+        own = await db.get(PlexServer, ours)
+        assert own is not None
+        await take_in.retake(db, own)
+    assert await _rows(about, ours=ours) == [(1, 1)]
     assert await _rows(
         "SELECT s.name, a.title = :other FROM similar_artists s JOIN artists a"
         " ON a.server_id = s.server_id AND a.rating_key = s.artist_rating_key"
@@ -576,7 +603,9 @@ async def test_ratings_and_plays_come_over_from_plex(
     assert some.status_code == 200, some.text
     assert some.json()["parts"] == ["stations"]
     assert (some.json()["pictures"], some.json()["matched"] > 0) == (0, True)
-    assert again["parts"] == ["ratings", "plays", "playlists", "stations", "similar", "pictures"]
+    assert again["parts"] == [
+        "ratings", "plays", "playlists", "stations", "similar", "about", "pictures",
+    ]  # fmt: skip
     odd = await owner.post(f"{URL}/import/{theirs}", json={"parts": ["lyrics"]}, headers=CSRF)
     assert odd.status_code == 422
     assert again["stations"] == 0

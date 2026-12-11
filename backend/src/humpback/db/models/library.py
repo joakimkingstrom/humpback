@@ -95,6 +95,21 @@ class OwnItem(Base):
     identity: Mapped[str] = mapped_column(Text)
 
 
+class BroughtReleaseType(Base):
+    """What kind of release Plex had an album down as (Live, Compilation, EP…), brought over
+    to the library of Humpback's own (humpback.own_import). The tags don't hold a kind and
+    the library's rows are made again at every read, so it's kept here, by the album's key,
+    and put on by humpback.take_in.apply wherever no lookup has given one."""
+
+    __tablename__ = "brought_release_types"
+
+    server_id: Mapped[int] = mapped_column(
+        ForeignKey("plex_servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    rating_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    release_type: Mapped[str] = mapped_column(Text)
+
+
 class OwnArtistPicture(Base):
     """An artist's pictures brought over from Plex to the library of Humpback's own
     (humpback.own_import): their own picture and the large one behind their page, each as

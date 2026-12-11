@@ -647,9 +647,9 @@ class OwnScheduleIn(BaseModel):
     )
 
 
-ImportPart = Literal["ratings", "plays", "playlists", "stations", "similar", "pictures"]
+ImportPart = Literal["ratings", "plays", "playlists", "stations", "similar", "about", "pictures"]
 IMPORT_PARTS: tuple[ImportPart, ...] = (
-    "ratings", "plays", "playlists", "stations", "similar", "pictures",
+    "ratings", "plays", "playlists", "stations", "similar", "about", "pictures",
 )  # fmt: skip
 
 
@@ -675,6 +675,10 @@ class OwnImportOut(BaseModel):
     playlists: int = Field(description="Playlists made here from people's Plex playlists.")
     stations: int = Field(default=0, description="Radio stations people made, made here too.")
     similar: int = Field(default=0, description="Artists that got Plex's similar artists.")
+    about: int = Field(
+        default=0,
+        description="Albums and artists that got Plex's styles, moods or kind of release.",
+    )
     pictures: int = Field(
         default=0,
         description="Artists whose pictures Plex has and aren't here yet: being fetched now.",

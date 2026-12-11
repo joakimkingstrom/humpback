@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import artist_jpg, music_folders, own_import, own_library
+from humpback import artist_jpg, music_folders, own_import, own_library, take_in
 from humpback.api.deps import AdminDep, DbDep, HttpDep, SettingsDep
 from humpback.api.schemas import (
     MusicFolderIn,
@@ -246,7 +246,8 @@ async def import_from_plex(
 ) -> OwnImportOut:
     """Bring over everyone's ratings and play counts from a Plex server's library (as last
     synced) to the library of Humpback's own, their playlists (read from Plex now), the
-    radio stations they made, and each artist's similar artists. Artists' pictures follow,
+    radio stations they made, each artist's similar artists, and what Plex knew about the
+    music (styles, moods, kinds of release). Artists' pictures follow,
     fetched by the worker. Only the parts asked for, when some are named. Takes nothing
     away (an artist's similar artists are replaced by Plex's), so it can be run again."""
     parts = set((body or OwnImportIn()).parts)
@@ -270,6 +271,7 @@ async def import_from_plex(
     similar = (
         await own_import.similar_from_plex(db, own, plex, matched) if "similar" in parts else 0
     )
+    about = await own_import.about_from_plex(db, own, plex, matched) if "about" in parts else 0
     people = list(
         await db.scalars(select(UserServer.user_id).where(UserServer.server_id == own.id))
     )
@@ -279,11 +281,14 @@ async def import_from_plex(
         playlists=playlists,
         stations=stations,
         similar=similar,
+        about=about,
         pictures=pictures,
         parts=[p for p in IMPORT_PARTS if p in parts],
     )
     await own_import.remember(db, plex, came.model_dump())
     await db.commit()
+    if about:
+        await take_in.settle(db, own)  # (the kinds of release, put on the albums)
     from humpback.worker import enqueue_listen_counts, enqueue_plex_pictures
 
     await enqueue_listen_counts(people)

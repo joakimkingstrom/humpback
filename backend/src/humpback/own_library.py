@@ -348,12 +348,16 @@ async def _keys(
 
 
 async def _genres(db: AsyncSession, server_id: int, tagged: dict[int, set[str]]) -> None:
-    """The items' genres, from their files' tags (replacing what they had)."""
+    """The items' genres, from their files' tags (replacing what they had). Their styles
+    and moods stay: those aren't in the tags, they were brought over (humpback.own_import)."""
     keys = list(tagged)
+    genre = select(Tag.id).where(Tag.server_id == server_id, Tag.kind == "genre")
     for start in range(0, len(keys), CHUNK):
         await db.execute(
             delete(ItemTag).where(
-                ItemTag.server_id == server_id, ItemTag.rating_key.in_(keys[start : start + CHUNK])
+                ItemTag.server_id == server_id,
+                ItemTag.rating_key.in_(keys[start : start + CHUNK]),
+                ItemTag.tag_id.in_(genre),
             )
         )
     names = sorted({g.strip()[:255] for genres in tagged.values() for g in genres if g.strip()})

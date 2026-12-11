@@ -19,6 +19,7 @@ It's a window of its own, opened from the music folder's card in **Settings → 
 - **Play and skip counts**: the higher of the two.
 - **Playlists**: each person's Plex playlists, with their description, made from the tracks that are here too, in order. One with a name you already have here is left alone.
 - **Radio stations** people made for the Plex library, pointed at the same artists, albums and genres here.
+- **Styles, moods and release types**: what Plex knew about the music, for the albums and artists that are here too. Styles and moods are added to what they have. A release type (live, compilation, EP…) is used until a lookup at a source gives one, by your rules for taking metadata in.
 - **Artists' pictures**: each artist's picture and the large one behind their page. They're kept with Humpback's data, never written into your music folder. An `artist.jpg` in the folder comes first, unless you choose Plex's to (**Artists' pictures**, on the music folder's card).
 
 Your **listening history** needs nothing: it's one history for every source, and matches whichever library has the track.

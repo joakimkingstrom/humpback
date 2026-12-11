@@ -29,6 +29,12 @@ stations aren't copied: every library gets its own.
 Each artist's similar artists come over as Plex has them in the mirror (the names it
 lists), for the artists that are here too.
 
+What Plex knew about the music comes over too (`about_from_plex`): each album's and
+artist's styles and moods, and what kind of release an album is. The files' tags hold
+neither, so the styles and moods are added to the library's own and left alone when the
+folder is read again, and the kinds are kept in `brought_release_types` and put on wherever
+no lookup has given one (humpback.take_in).
+
 Artists' pictures come over too, afterwards (the worker's `bring_plex_pictures`, since it's a
 request or two to Plex for every artist): the artist's own picture and the large one behind
 their page. They're kept with Humpback's data, by their SHA-1 like every other picture, and
@@ -56,6 +62,8 @@ from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import (
     Album,
     Artist,
+    BroughtReleaseType,
+    ItemTag,
     OwnArtistPicture,
     OwnPlaylist,
     PlexServer,
@@ -430,6 +438,75 @@ async def similar_from_plex(
         for some in range(0, len(new), 5000):
             await db.execute(insert(SimilarArtist).values(new[some : some + 5000]))
     return len(keys)
+
+
+async def about_from_plex(
+    db: AsyncSession, own: PlexServer, plex: PlexServer, matched: dict[int, int]
+) -> int:
+    """What Plex knew about the music, for the albums and artists that are here too (the
+    last sync's, nothing is asked of Plex): their styles and moods, added to what they have
+    here, and what kind of release each album is (Live, Compilation, EP…), kept apart
+    (`brought_release_types`) and put on by humpback.take_in wherever no lookup has given a
+    kind. Returns how many albums and artists got something. The caller commits, and has
+    what's taken in applied again."""
+    mine: set[int] = set()
+    for model in (Album, Artist):
+        mine |= set(await db.scalars(select(model.rating_key).where(model.server_id == own.id)))
+    got: set[int] = set()
+    tags: dict[tuple[str, str], set[int]] = {}
+    rows = await db.execute(
+        select(ItemTag.rating_key, Tag.kind, Tag.name)
+        .join(Tag, Tag.id == ItemTag.tag_id)
+        .where(ItemTag.server_id == plex.id, Tag.kind.in_(("style", "mood")))
+    )
+    for theirs, kind, name in rows:
+        ours = matched.get(theirs)
+        if ours in mine:
+            tags.setdefault((kind, name), set()).add(ours)
+    ids: dict[tuple[str, str], int] = {}
+    named = sorted(tags)
+    for start in range(0, len(named), 5000):
+        values = insert(Tag).values(
+            [
+                {"server_id": own.id, "kind": kind, "name": name}
+                for kind, name in named[start : start + 5000]
+            ]
+        )
+        upsert = values.on_conflict_do_update(
+            index_elements=["server_id", "kind", "name"], set_={"name": values.excluded.name}
+        ).returning(Tag.kind, Tag.name, Tag.id)
+        ids.update({(kind, name): id_ for kind, name, id_ in await db.execute(upsert)})
+    links = [
+        {"server_id": own.id, "rating_key": key, "tag_id": ids[tag]}
+        for tag, keys in tags.items()
+        for key in sorted(keys)
+    ]
+    for start in range(0, len(links), 5000):
+        await db.execute(
+            insert(ItemTag).values(links[start : start + 5000]).on_conflict_do_nothing()
+        )
+    got |= {key for keys in tags.values() for key in keys}
+    kinds: list[dict[str, Any]] = [
+        {"server_id": own.id, "rating_key": matched[theirs], "release_type": kind}
+        for theirs, kind in await db.execute(
+            select(Album.rating_key, Album.release_type).where(
+                Album.server_id == plex.id, Album.release_type != "Album"
+            )
+        )
+        if matched.get(theirs) in mine
+    ]
+    # (Two of Plex's albums may be one here: one kind an album.)
+    kinds = list({row["rating_key"]: row for row in kinds}.values())
+    for start in range(0, len(kinds), 5000):
+        values = insert(BroughtReleaseType).values(kinds[start : start + 5000])
+        await db.execute(
+            values.on_conflict_do_update(
+                index_elements=["server_id", "rating_key"],
+                set_={"release_type": values.excluded.release_type},
+            )
+        )
+    got |= {int(row["rating_key"]) for row in kinds}
+    return len(got)
 
 
 async def _carried(db: AsyncSession, server_id: int) -> tuple[int, int]:
