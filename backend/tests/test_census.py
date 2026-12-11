@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import base64
+import datetime as dt
 import json
 import random
 import uuid
@@ -16,7 +17,7 @@ from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.models import CensusRecord, OpenServer
 from humpback.db.models.base import utcnow
-from humpback.federation import census, open_network, signing
+from humpback.federation import census, open_network, signing, standing
 from tests.fakes import CSRF, FakePlex
 from tests.test_federation import URL, _paired
 from tests.test_open_network import Other, _me, _net, _on
@@ -79,7 +80,16 @@ async def test_records_of_servers_met_are_added_up(app: FastAPI, plex: FakePlex)
             open_network.places = open_network.rounds.Places()
         kept = set(await db.scalars(select(CensusRecord.key_id)))
     assert kept == {one.id, two.id}
+    # Nobody has standing here yet: their word about themselves isn't counted.
     seen = (await owner.get(f"{URL}/census")).json()
+    assert (seen["servers"], seen["waiting"], seen["added_up"]["tracks"]) == (1, 2, 0)
+    async with get_sessionmaker()() as db:
+        for row in await db.scalars(select(OpenServer).where(OpenServer.key_id.in_(kept))):
+            row.checked = standing.EARN
+            row.ok_since = utcnow() - dt.timedelta(days=standing.EARN_DAYS + 1)
+        await db.commit()
+    seen = (await owner.get(f"{URL}/census")).json()
+    assert seen["waiting"] == 0
     assert seen["counted"] is True and seen["servers"] == 3 and seen["known"] == 4
     assert seen["added_up"]["tracks"] == 2000 and seen["answers"] == 80
     assert abs(seen["different"]["tracks"] - 1500) < 120  # (not two thousand)

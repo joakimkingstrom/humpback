@@ -10401,9 +10401,14 @@ export interface components {
             counted: boolean;
             /**
              * Servers
-             * @description Servers counted: this one, and those whose record it has.
+             * @description Servers counted: this one, and those with standing here.
              */
             servers: number;
+            /**
+             * Waiting
+             * @description Records held of servers without standing yet: not counted.
+             */
+            waiting: number;
             /**
              * Known
              * @description Servers known of, this one among them.

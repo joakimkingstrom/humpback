@@ -12,10 +12,12 @@ of the library's MusicBrainz IDs) can be merged with other servers' sketches to 
 many different things there are between them, to within a few per cent. It can't be turned
 back into a list, and nobody learns what's in anyone's library.
 
-**As seen from here.** A server adds up the records of servers it has itself met: found at
-their address, with their key. Nothing is passed on from servers it hasn't met, so servers
-that don't exist can't be counted. Two servers may show somewhat different totals, and a
-server that has just joined sees only a part.
+**As seen from here.** A server adds up its own record and those of servers that have
+earned standing with it (humpback.federation.standing): weeks of answers that checked out.
+A record is only a server's word about itself, so a burst of new servers, or one with a
+sketch made up to look like a million tracks, counts for nothing until then. Two servers
+may show somewhat different totals, and a server that has just joined sees only itself
+and how many records are waiting.
 
 Counts only: no names, no addresses, nothing of what a library holds.
 """
@@ -286,17 +288,23 @@ async def overview(db: AsyncSession, me: OurKey) -> dict[str, Any]:
     mine = read((await own(db, me, now))["record"])
     assert mine is not None
     records = [mine]
+    servers = list(await db.scalars(select(OpenServer)))
+    trusted = {s.key_id for s in servers if standing.has_standing(s, now)}
+    waiting = 0
     for row in await db.scalars(
         select(CensusRecord)
         .where(CensusRecord.made_at >= now - FRESH)
         .order_by(CensusRecord.key_id)
     ):
-        if (found := read(row.body)) is not None:
+        if (found := read(row.body)) is None:
+            continue
+        if row.key_id in trusted:
             records.append(found)
+        else:
+            waiting += 1  # (its word about itself counts once it has standing here)
     versions: dict[str, int] = {}
     for record, _, _ in records:
         versions[record.version] = versions.get(record.version, 0) + 1
-    servers = list(await db.scalars(select(OpenServer)))
     levels = dict(
         (
             await db.execute(select(AgreedClaim.level, func.count()).group_by(AgreedClaim.level))
@@ -305,6 +313,7 @@ async def overview(db: AsyncSession, me: OurKey) -> dict[str, Any]:
     return {
         "counted": await is_on(db),
         "servers": len(records),
+        "waiting": waiting,
         "known": len(servers) + 1,
         "versions": dict(sorted(versions.items(), key=lambda v: (-v[1], v[0]))),
         "different": {

@@ -18,7 +18,7 @@ function Figure({ label, value, note }: { label: string; value: number; note?: s
 
 /**
  * The open network's figures as this server can add them up: from its own record and the
- * records of servers it has met. There's no centre that counts, so another server may show
+ * records of servers with standing here. There's no centre that counts, so another server may show
  * somewhat different totals. Shown while this server takes part.
  */
 export function NetworkFiguresCard({ className = '' }: { className?: string }) {
@@ -36,8 +36,8 @@ export function NetworkFiguresCard({ className = '' }: { className?: string }) {
     <Card title="The network, as seen from here" className={className}>
       <div className="space-y-3 text-sm">
         <p className="text-muted">
-          Added up by this server from what the servers it has met say of themselves. Nobody counts for everyone, so another server may show
-          somewhat different figures, and a server that has just joined sees only a part.
+          Added up by this server from what servers with standing here say of themselves. Nobody counts for everyone, so another server may
+          show somewhat different figures.
         </p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Figure
@@ -53,6 +53,11 @@ export function NetworkFiguresCard({ className = '' }: { className?: string }) {
           <Figure label="different albums, about" value={now.different.albums ?? 0} />
           <Figure label="different artists, about" value={now.different.artists ?? 0} />
         </div>
+        {now.waiting > 0 && (
+          <p className="text-muted">
+            {`${formatCount(now.waiting)} more ${now.waiting === 1 ? 'server has' : 'servers have'} said what they hold, and ${now.waiting === 1 ? 'isn’t' : 'aren’t'} counted until ${now.waiting === 1 ? 'it has' : 'they have'} earned standing here: weeks of answers that checked out.`}
+          </p>
+        )}
         <p className="text-muted">
           {`${formatCount(now.answers)} answers looked up at sources between them.`}
           {versions.length > 0 && ` Versions: ${versions.map(([version, count]) => `${version} (${formatCount(count)})`).join(', ')}.`}

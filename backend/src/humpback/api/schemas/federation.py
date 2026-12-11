@@ -176,7 +176,8 @@ class CensusOut(BaseModel):
     """The network as this server sees it: itself and the servers it has met."""
 
     counted: bool = Field(description="This server gives its own record to servers it meets.")
-    servers: int = Field(description="Servers counted: this one, and those whose record it has.")
+    servers: int = Field(description="Servers counted: this one, and those with standing here.")
+    waiting: int = Field(description="Records held of servers without standing yet: not counted.")
     known: int = Field(description="Servers known of, this one among them.")
     versions: dict[str, int] = Field(description="How many run each version.")
     different: dict[str, int] = Field(

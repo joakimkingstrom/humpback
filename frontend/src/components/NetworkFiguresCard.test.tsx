@@ -9,6 +9,7 @@ function serve(on: boolean) {
   const census = {
     counted: true,
     servers: 12,
+    waiting: 5,
     known: 40,
     versions: { '1.4.0': 9, '1.3.2': 3 },
     different: { tracks: 310000, albums: 28000, artists: 9000 },
@@ -63,6 +64,9 @@ it('adds up what the servers met say of themselves, and says it’s this server�
   expect(screen.getByText('310,000')).toBeInTheDocument()
   expect(screen.getByText('900,000 added up')).toBeInTheDocument()
   expect(screen.getByText(/another server may show somewhat different figures/)).toBeInTheDocument()
+  expect(
+    screen.getByText(/5 more servers have said what they hold, and aren’t counted until they have earned standing here/),
+  ).toBeInTheDocument()
   expect(screen.getByText(/Versions: 1\.4\.0 \(9\), 1\.3\.2 \(3\)/)).toBeInTheDocument()
   expect(screen.getByText(/45 checked, 3 of them wrong\. 2 servers have standing here, 1 stopped/)).toBeInTheDocument()
 
