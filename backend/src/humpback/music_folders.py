@@ -10,6 +10,7 @@ and the worker's), and its files' rows have no folder.
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -17,7 +18,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, and_, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback.db.models import MediaFile, MusicFolder, PlexServer, TagChange
+from humpback.db.models import FileScan, MediaFile, MusicFolder, PlexServer, TagChange
 
 
 class NotAFolder(ValueError):
@@ -147,6 +148,73 @@ async def allow_changes(db: AsyncSession, server: PlexServer, folder_id: int, on
     folder.tag_editing = on
     await db.flush()
     await _any_allowed(db, server)
+
+
+async def scan_automatically(
+    db: AsyncSession, server: PlexServer, folder_id: int, on: bool
+) -> None:
+    folder = next((f for f in await of(db, server.id) if f.id == folder_id), None)
+    if folder is None:
+        raise NotAFolder("No such folder.")
+    folder.scan_auto = on
+    await db.flush()
+
+
+async def last_scans(db: AsyncSession, server_id: int) -> dict[int, dt.datetime]:
+    """When each folder was last scanned through (by a scan of it, or of them all)."""
+    rows = (
+        await db.execute(
+            select(FileScan.folder_id, func.max(FileScan.finished_at))
+            .where(
+                FileScan.server_id == server_id,
+                FileScan.kind == "scan",
+                FileScan.status == "succeeded",
+            )
+            .group_by(FileScan.folder_id)
+        )
+    ).all()
+    whole = next((at for folder_id, at in rows if folder_id is None), None)
+    out: dict[int, dt.datetime] = {}
+    for folder in await of(db, server_id):
+        own = next((at for folder_id, at in rows if folder_id == folder.id), None)
+        # (A folder added after the last scan of them all wasn't in it.)
+        if whole is not None and whole < folder.created_at:
+            whole_for = None
+        else:
+            whole_for = whole
+        latest = max((at for at in (own, whole_for) if at is not None), default=None)
+        if latest is not None:
+            out[folder.id] = latest
+    return out
+
+
+async def due(
+    db: AsyncSession, server: PlexServer, every: dt.timedelta, now: dt.datetime
+) -> tuple[list[int], bool]:
+    """The folders the scheduled scan should read now: those scanned automatically whose
+    last scan was asked for longer ago than `every` (so one that fails isn't tried again at
+    once). And whether that's every folder the library has."""
+    folders = await of(db, server.id)
+    rows = (
+        await db.execute(
+            select(FileScan.folder_id, func.max(FileScan.created_at))
+            .where(FileScan.server_id == server.id, FileScan.kind == "scan")
+            .group_by(FileScan.folder_id)
+        )
+    ).all()
+    asked = dict(rows)
+    whole = asked.get(None)
+    out = []
+    for folder in folders:
+        if not folder.scan_auto:
+            continue
+        times = [asked.get(folder.id)]
+        if whole is not None and whole >= folder.created_at:
+            times.append(whole)
+        latest = max((at for at in times if at is not None), default=None)
+        if latest is None or now - latest >= every:
+            out.append(folder.id)
+    return out, bool(out) and len(out) == len(folders)
 
 
 async def _any_allowed(db: AsyncSession, server: PlexServer) -> None:

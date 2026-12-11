@@ -18,6 +18,7 @@ from humpback.api.schemas import (
     OwnImportOut,
     OwnLibraryIn,
     OwnLibraryOut,
+    OwnScheduleIn,
 )
 from humpback.api.schemas.library import IMPORT_PARTS
 from humpback.db.models import FileScan, MediaFile, PlexServer, UserServer
@@ -44,6 +45,7 @@ async def _out(db: AsyncSession, server: PlexServer | None) -> OwnLibraryOut:
             )
         ).all()
     )
+    scanned = await music_folders.last_scans(db, server.id)
     return OwnLibraryOut(
         folder=server.local_path_prefix,
         folders=[
@@ -53,9 +55,12 @@ async def _out(db: AsyncSession, server: PlexServer | None) -> OwnLibraryOut:
                 path=f.path,
                 files=files.get(f.id, 0),
                 tag_editing=f.tag_editing,
+                scan_auto=f.scan_auto,
+                scanned_at=scanned.get(f.id),
             )
             for f in await music_folders.of(db, server.id)
         ],
+        scan_every=await own_library.scan_every(db),
         name=server.name,
         **await own_library.counts(db, server.id),
         cover_px=await own_library.cover_px(db),
@@ -177,13 +182,26 @@ async def scan_folder(folder_id: int, db: DbDep, _: AdminDep) -> OwnLibraryOut:
 async def folder_settings(
     folder_id: int, body: MusicFolderSettingsIn, db: DbDep, _: AdminDep
 ) -> OwnLibraryOut:
-    """Whether a folder's files may be changed (tags, moves, pictures and lyrics beside the
-    music). The library's own "Allow changing files" has to be on as well."""
+    """A folder's own settings: whether its files may be changed (tags, moves, pictures and
+    lyrics beside the music), and whether the scheduled scan reads it."""
     server = await _library(db)
     try:
-        await music_folders.allow_changes(db, server, folder_id, body.tag_editing)
+        if body.tag_editing is not None:
+            await music_folders.allow_changes(db, server, folder_id, body.tag_editing)
+        if body.scan_auto is not None:
+            await music_folders.scan_automatically(db, server, folder_id, body.scan_auto)
     except music_folders.NotAFolder as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    await db.commit()
+    return await _out(db, server)
+
+
+@router.put("/schedule", response_model=OwnLibraryOut)
+async def schedule(body: OwnScheduleIn, db: DbDep, _: AdminDep) -> OwnLibraryOut:
+    """How often the folders scanned automatically are scanned (the worker looks every five
+    minutes for the ones that are due)."""
+    server = await _library(db)
+    await own_library.set_scan_every(db, body.scan_every)
     await db.commit()
     return await _out(db, server)
 

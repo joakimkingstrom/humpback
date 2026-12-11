@@ -1002,6 +1002,54 @@ async def enqueue_file_scan(scan: FileScan) -> None:
         pass
 
 
+async def schedule_due_folder_scans(now: dt.datetime | None = None) -> int | None:
+    """Queue the scheduled scan of the library's own folders, when some are due: of them all
+    when they all are, else of the first that is (the next follows at the next look).
+    Nothing while a scan is waiting or under way. Returns the scan queued."""
+    from humpback import music_folders, own_library
+
+    now = now or dt.datetime.now(dt.UTC)
+    async with get_sessionmaker()() as db:
+        own = await own_library.find(db)
+        if own is None:
+            return None
+        busy = await db.scalar(
+            select(FileScan.id)
+            .where(
+                FileScan.server_id == own.id,
+                FileScan.kind == "scan",
+                FileScan.status.in_(("queued", "running")),
+            )
+            .limit(1)
+        )
+        if busy is not None:
+            return None
+        every = dt.timedelta(hours=await own_library.scan_every(db))
+        due, everything = await music_folders.due(db, own, every, now)
+        if not due:
+            return None
+        scan = FileScan(
+            server_id=own.id,
+            folder_id=None if everything else due[0],
+            status="queued",
+            params={"by": "schedule"},
+        )
+        db.add(scan)
+        await db.commit()
+        await db.refresh(scan)
+        await enqueue_file_scan(scan)
+        return scan.id
+
+
+@app.periodic(cron="3-59/5 * * * *", periodic_id="schedule-folder-scans")
+@app.task(queue="maintenance", queueing_lock="schedule-folder-scans")
+async def schedule_folder_scans(timestamp: int) -> None:
+    """Every 5 minutes: the scheduled scan of the music folders scanned automatically, when
+    it's due (how often is set on Settings → Library → Folders)."""
+    if (scan_id := await schedule_due_folder_scans()) is not None:
+        log.info("queued the scheduled folder scan %d", scan_id)
+
+
 @app.task(queue="files")
 async def identify_music_files(job_id: int) -> None:
     from humpback.tags.identify import run_identify

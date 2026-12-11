@@ -581,6 +581,23 @@ async def cover_px(db: AsyncSession) -> int:
     return found if found in COVER_SIZES else kept.COVER_PX
 
 
+SCAN_EVERY = (1, 6, 24)  # hours between the scheduled scans of a folder
+SCAN_EVERY_DEFAULT = 24
+
+
+async def scan_every(db: AsyncSession) -> int:
+    """How many hours lie between the scheduled scans (of the folders scanned automatically)."""
+    found = (await get_instance_value(db, SETTINGS) or {}).get("scan_every")
+    return found if found in SCAN_EVERY else SCAN_EVERY_DEFAULT
+
+
+async def set_scan_every(db: AsyncSession, hours: int) -> None:
+    assert hours in SCAN_EVERY
+    await put_instance_value(
+        db, SETTINGS, (await get_instance_value(db, SETTINGS) or {}) | {"scan_every": hours}
+    )
+
+
 async def plex_pictures_first(db: AsyncSession) -> bool:
     """Whether an artist's picture brought over from Plex (humpback.own_import) comes before
     an artist.jpg in the music folder, when there are both. (The folder's, unless chosen.)"""

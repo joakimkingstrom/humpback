@@ -38,12 +38,34 @@ const SETTINGS = 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 
 const MOUNT =
   'The folder has to be mounted in the worker (and in the media service, to play from it) at this path. In Docker, set MUSIC_MOUNT_2 or MUSIC_MOUNT_3 in .env: they’re mounted at /music2 and /music3.'
 
-/** One folder's own settings, in a dialog: whether its files may be changed. */
+const EVERY: { value: 1 | 6 | 24; label: string }[] = [
+  { value: 1, label: 'Every hour' },
+  { value: 6, label: 'Every 6 hours' },
+  { value: 24, label: 'Every day' },
+]
+
+/** One folder's own settings, in a dialog: whether it's scanned automatically, and whether
+ * its files may be changed. */
 function FolderDialog({ folder, onClose }: { folder: Folder; onClose: () => void }) {
   const change = useMusicFolder()
   return (
     <Dialog title={`Settings for ${folder.path}`} onClose={onClose} panelClassName="max-h-[90dvh] w-full max-w-lg">
-      <div className="space-y-3 text-sm">
+      <div className="space-y-4 text-sm">
+        <div className="flex items-start justify-between gap-4">
+          <span id="folder-scan-auto">
+            <span className="block font-medium">Scan automatically</span>
+            <span className="block text-muted">
+              Humpback reads this folder again by itself, as often as is set for the library, so new and changed files turn up without
+              asking. Off, it’s only read when you ask.
+            </span>
+          </span>
+          <Switch
+            on={Boolean(folder.scan_auto)}
+            labelledBy="folder-scan-auto"
+            disabled={change.isPending}
+            onChange={(on) => change.mutate({ auto: folder.id, on })}
+          />
+        </div>
         <div className="flex items-start justify-between gap-4">
           <span id="folder-allow-changes">
             <span className="block font-medium">Allow changing files (tags, names, and folders)</span>
@@ -107,6 +129,8 @@ export function FoldersCard({ serverId }: { serverId: number }) {
                         {formatCount(f.files)} {f.files === 1 ? 'file' : 'files'}
                         {i === 0 && folders.length > 1 ? ' · the first' : ''}
                         {f.tag_editing ? ' · files can be changed' : ' · read only'}
+                        {f.scan_auto ? ' · scanned automatically' : ''}
+                        {folders.length > 1 && f.scanned_at ? ` · read ${formatRelative(f.scanned_at)}` : ''}
                       </span>
                     </span>
                     <Tooltip content="This folder’s settings">
@@ -217,6 +241,26 @@ export function FoldersCard({ serverId }: { serverId: number }) {
                   </Button>
                 </div>
               )
+            )}
+            {folders.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span id="own-scan-every">
+                  <span className="block font-medium">Scan automatically</span>
+                  <span className="block text-muted">
+                    {folders.some((f) => f.scan_auto)
+                      ? 'How often the folders scanned automatically are read again.'
+                      : 'No folder is scanned automatically: turn it on in a folder’s settings.'}
+                  </span>
+                </span>
+                <Select
+                  value={(now?.scan_every ?? 24) as 1 | 6 | 24}
+                  options={EVERY}
+                  onChange={(every) => change.mutate({ every })}
+                  labelledBy="own-scan-every"
+                  size="sm"
+                  disabled={change.isPending || !folders.some((f) => f.scan_auto)}
+                />
+              </div>
             )}
             {now && now.tracks > 0 && (
               <CountTiles

@@ -617,14 +617,24 @@ class MusicFolderOut(BaseModel):
     name: str
     path: str
     files: int = Field(description="Music files read from it.")
-    tag_editing: bool = Field(
-        default=False,
-        description="Its files may be changed, when the library's own switch is on too.",
+    tag_editing: bool = Field(default=False, description="Its files may be changed.")
+    scan_auto: bool = Field(default=False, description="The scheduled scan reads it.")
+    scanned_at: dt.datetime | None = Field(
+        default=None, description="When it was last scanned through."
     )
 
 
 class MusicFolderSettingsIn(BaseModel):
-    tag_editing: bool
+    """A folder's settings: only what's given changes."""
+
+    tag_editing: bool | None = None
+    scan_auto: bool | None = None
+
+
+class OwnScheduleIn(BaseModel):
+    scan_every: Literal[1, 6, 24] = Field(
+        description="Hours between the scheduled scans of the folders scanned automatically."
+    )
 
 
 ImportPart = Literal["ratings", "plays", "playlists", "stations", "similar", "pictures"]
@@ -678,6 +688,7 @@ class OwnLibraryOut(BaseModel):
     """A library of Humpback's own (from the music folder's files, by their tags)."""
 
     folder: str | None = Field(default=None, description="The first folder. None: not set up.")
+    scan_every: int = Field(default=24, description="Hours between the scheduled scans.")
     folders: list[MusicFolderOut] = Field(
         default_factory=list,
         description="Every music folder, the first first: they make one library, and the "

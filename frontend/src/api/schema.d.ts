@@ -5769,8 +5769,8 @@ export interface paths {
         get?: never;
         /**
          * Folder Settings
-         * @description Whether a folder's files may be changed (tags, moves, pictures and lyrics beside the
-         *     music). The library's own "Allow changing files" has to be on as well.
+         * @description A folder's own settings: whether its files may be changed (tags, moves, pictures and
+         *     lyrics beside the music), and whether the scheduled scan reads it.
          */
         put: operations["folder_settings_api_own_library_folders__folder_id__put"];
         post?: never;
@@ -5780,6 +5780,27 @@ export interface paths {
          *     library (their ratings and play counts are kept, for when the folder comes back).
          */
         delete: operations["remove_folder_api_own_library_folders__folder_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/own-library/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Schedule
+         * @description How often the folders scanned automatically are scanned (the worker looks every five
+         *     minutes for the ones that are due).
+         */
+        put: operations["schedule_api_own_library_schedule_put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5798,8 +5819,9 @@ export interface paths {
          * Import From Plex
          * @description Bring over everyone's ratings and play counts from a Plex server's library (as last
          *     synced) to the library of Humpback's own, their playlists (read from Plex now), the
-         *     radio stations they made, and each artist's similar artists. Artists' pictures follow, fetched by the worker. Only the
-         *     parts asked for, when some are named. Takes nothing away, so it can be run again.
+         *     radio stations they made, and each artist's similar artists. Artists' pictures follow,
+         *     fetched by the worker. Only the parts asked for, when some are named. Takes nothing
+         *     away (an artist's similar artists are replaced by Plex's), so it can be run again.
          */
         post: operations["import_from_plex_api_own_library_import__server_id__post"];
         delete?: never;
@@ -14356,15 +14378,31 @@ export interface components {
             files: number;
             /**
              * Tag Editing
-             * @description Its files may be changed, when the library's own switch is on too.
+             * @description Its files may be changed.
              * @default false
              */
             tag_editing: boolean;
+            /**
+             * Scan Auto
+             * @description The scheduled scan reads it.
+             * @default false
+             */
+            scan_auto: boolean;
+            /**
+             * Scanned At
+             * @description When it was last scanned through.
+             */
+            scanned_at?: string | null;
         };
-        /** MusicFolderSettingsIn */
+        /**
+         * MusicFolderSettingsIn
+         * @description A folder's settings: only what's given changes.
+         */
         MusicFolderSettingsIn: {
             /** Tag Editing */
-            tag_editing: boolean;
+            tag_editing?: boolean | null;
+            /** Scan Auto */
+            scan_auto?: boolean | null;
         };
         /** MusicPermission */
         MusicPermission: {
@@ -14954,6 +14992,12 @@ export interface components {
              */
             folder?: string | null;
             /**
+             * Scan Every
+             * @description Hours between the scheduled scans.
+             * @default 24
+             */
+            scan_every: number;
+            /**
              * Folders
              * @description Every music folder, the first first: they make one library, and the same track in two is the earlier folder's file.
              */
@@ -15015,6 +15059,15 @@ export interface components {
         /** OwnPermissionIn */
         OwnPermissionIn: {
             own: components["schemas"]["MusicPermission"] | null;
+        };
+        /** OwnScheduleIn */
+        OwnScheduleIn: {
+            /**
+             * Scan Every
+             * @description Hours between the scheduled scans of the folders scanned automatically.
+             * @enum {integer}
+             */
+            scan_every: 1 | 6 | 24;
         };
         /** PairIn */
         PairIn: {
@@ -30610,6 +30663,39 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnLibraryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    schedule_api_own_library_schedule_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnScheduleIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

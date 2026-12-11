@@ -9,6 +9,7 @@ let status: string
 let asked: string[]
 let artistJpg: Record<string, unknown>
 let saving: boolean
+let every: number
 
 const library = () => ({
   folder: folders[0]?.path ?? null,
@@ -20,6 +21,7 @@ const library = () => ({
   cover_px: 1000,
   artist_jpg: artistJpg,
   scan_status: status,
+  scan_every: every,
 })
 const folder = () => ({ enabled: saving, plex_prefix: '/music', local_prefix: '/music', checking: false })
 
@@ -29,6 +31,7 @@ beforeEach(() => {
   asked = []
   artistJpg = {}
   saving = false
+  every = 24
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request) => {
@@ -57,9 +60,10 @@ beforeEach(() => {
         return json(library(), 201)
       }
       if (input.method === 'PUT' && url.pathname.includes('/folders/')) {
-        const { tag_editing } = (await input.json()) as { tag_editing: boolean }
-        folders = folders.map((f) => (`${f.id}` === last ? { ...f, tag_editing } : f))
+        const given = (await input.json()) as { tag_editing?: boolean; scan_auto?: boolean }
+        folders = folders.map((f) => (`${f.id}` === last ? { ...f, ...given } : f))
       }
+      if (url.pathname === '/api/own-library/schedule') every = ((await input.json()) as { scan_every: number }).scan_every
       if (input.method === 'DELETE') folders = folders.filter((f) => `${f.id}` !== last)
       return json(library())
     }),
@@ -124,6 +128,24 @@ it('allows changing a folder’s files from its settings', async () => {
   )
   expect(screen.getByText('6 files · files can be changed')).toBeTruthy()
   expect(asked).toEqual(['PUT /api/own-library/folders/1'])
+})
+
+it('scans a folder automatically once that’s on, as often as is chosen', async () => {
+  show()
+  // (With no folder scanned automatically there's nothing to choose.)
+  expect(await screen.findByText(/No folder is scanned automatically/)).toBeTruthy()
+  expect(screen.getByRole('button', { name: /^Scan automatically/ })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Settings for /music' }))
+  const settings = await screen.findByRole('dialog', { name: 'Settings for /music' })
+  fireEvent.click(within(settings).getByRole('switch', { name: /Scan automatically/ }))
+  expect(await screen.findByText('6 files · read only · scanned automatically')).toBeTruthy()
+  fireEvent.keyDown(settings, { key: 'Escape' })
+  const how = screen.getByRole('button', { name: /^Scan automatically/ })
+  expect(how).toHaveTextContent('Every day')
+  fireEvent.click(how)
+  fireEvent.click(screen.getByRole('option', { name: 'Every 6 hours' }))
+  await vi.waitFor(() => expect(screen.getByRole('button', { name: /^Scan automatically/ })).toHaveTextContent('Every 6 hours'))
+  expect(asked).toEqual(['PUT /api/own-library/folders/1', 'PUT /api/own-library/schedule'])
 })
 
 it('asks for the first folder when there is none', async () => {

@@ -933,3 +933,64 @@ async def test_artists_current_pictures_are_written_as_artist_jpg(
     last = (await owner.get(URL)).json()["artist_jpg"]
     assert (last["written"], last["same"], last["skipped"]) == (1, 1, 0)
     assert (folder / "Portishead" / "artist.jpg").read_bytes() == green
+
+
+@pytest.mark.db
+async def test_folders_are_scanned_on_a_schedule(
+    app: FastAPI, plex: FakePlex, folder: Path, tmp_path: Path
+) -> None:
+    """The scheduled scan reads the folders scanned automatically, as often as is set; a
+    folder with that off is only read when asked."""
+    from humpback.worker import schedule_due_folder_scans
+
+    owner, _ = await owner_with_library(app, plex)
+    await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
+    first = await _scanned(owner)
+    assert first["scan_every"] == 24
+    assert [(f["scan_auto"], f["scanned_at"] is not None) for f in first["folders"]] == [
+        (True, True)
+    ]
+    more = tmp_path / "more"
+    make_audio(more / "Portishead" / "Third" / "01 Silence.flac")
+    tag_flac(more / "Portishead" / "Third" / "01 Silence.flac", title="Silence", **DUMMY)
+    added = await owner.post(f"{URL}/folders", json={"path": str(more)}, headers=CSRF)
+    one, two = (f["id"] for f in added.json()["folders"])
+    assert (await _scanned(owner))["tracks"] == 6
+
+    async def scans() -> list[Any]:
+        return await _rows(
+            "SELECT folder_id, params->>'by' FROM file_scans WHERE kind = 'scan' ORDER BY id"
+        )
+
+    before = await scans()
+    now = dt.datetime.now(dt.UTC)
+    # Nothing is due yet; a day on, every folder is: one scan of them all.
+    assert await schedule_due_folder_scans(now + dt.timedelta(hours=23)) is None
+    assert await schedule_due_folder_scans(now + dt.timedelta(hours=25)) is not None
+    assert (await scans())[len(before) :] == [(None, "schedule")]
+    # (None is queued beside one that's waiting.)
+    assert await schedule_due_folder_scans(now + dt.timedelta(hours=25)) is None
+    await _scanned(owner)
+
+    # Every six hours, with the first folder left out: only the second is read.
+    often = await owner.put(f"{URL}/schedule", json={"scan_every": 6}, headers=CSRF)
+    assert often.status_code == 200 and often.json()["scan_every"] == 6
+    assert (
+        await owner.put(f"{URL}/schedule", json={"scan_every": 5}, headers=CSRF)
+    ).status_code == 422
+    off = await owner.put(f"{URL}/folders/{one}", json={"scan_auto": False}, headers=CSRF)
+    assert [(f["scan_auto"], f["tag_editing"]) for f in off.json()["folders"]] == [
+        (False, first["folders"][0]["tag_editing"]),
+        (True, False),
+    ]
+    make_audio(more / "Portishead" / "Third" / "02 Hunter.flac")
+    tag_flac(more / "Portishead" / "Third" / "02 Hunter.flac", title="Hunter", **DUMMY)
+    make_audio(folder / "Radiohead" / "OK Computer" / "01 Airbag.flac")
+    tag_flac(folder / "Radiohead" / "OK Computer" / "01 Airbag.flac", title="Airbag", **OK_COMPUTER)
+    assert await schedule_due_folder_scans(now + dt.timedelta(hours=5)) is None
+    assert await schedule_due_folder_scans(now + dt.timedelta(hours=7)) is not None
+    assert (await scans())[-1] == (two, "schedule")
+    assert (await _scanned(owner))["tracks"] == 7  # (Hunter, not Airbag)
+    # With none scanned automatically, nothing ever is.
+    await owner.put(f"{URL}/folders/{two}", json={"scan_auto": False}, headers=CSRF)
+    assert await schedule_due_folder_scans(now + dt.timedelta(days=30)) is None
