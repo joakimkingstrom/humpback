@@ -1,3 +1,5 @@
+import networkLogoDark from '../assets/network/humpback-network-oneline-dark.svg?url'
+import networkLogoLight from '../assets/network/humpback-network-oneline-light.svg?url'
 import { useState } from 'react'
 import { errorMessage } from '../api/client'
 import {
@@ -365,6 +367,16 @@ function Paired({ peer, canShare, full }: { peer: Peer; canShare: boolean; full:
   )
 }
 
+/** The network's own logo (three whales nose to tail), as its brand licence has it: unchanged. */
+function NetworkLogo() {
+  return (
+    <div>
+      <img src={networkLogoDark} alt="Humpback network" className="logo-on-dark h-10 w-auto" />
+      <img src={networkLogoLight} alt="Humpback network" className="logo-on-light h-10 w-auto" />
+    </div>
+  )
+}
+
 /**
  * Settings → humpback.network (admins): the Humpback servers this one is paired with, and
  * which of their people this server's library is shared with. Pairing is also the
@@ -377,6 +389,7 @@ export function OtherServersPage() {
   const now = found.data
   return (
     <div className="space-y-4">
+      <NetworkLogo />
       <p className="text-sm text-muted">
         Other Humpback servers this one knows. There’s no central service: two servers are paired by their admins, and everything one asks
         of the other is signed. Pairing by itself shares nothing.

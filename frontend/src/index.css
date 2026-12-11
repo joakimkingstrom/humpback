@@ -130,6 +130,15 @@ html {
   color-scheme: light;
 }
 
+/* A logo drawn twice, for dark and for light backgrounds: the one that fits is shown. */
+.logo-on-light,
+:root[data-theme='light'] .logo-on-dark {
+  display: none;
+}
+:root[data-theme='light'] .logo-on-light {
+  display: block;
+}
+
 /* Headings are in the logo's font (also where one asks for the display font by class). It
  * has one weight: where a heading asks for a bolder one it stays as drawn, since a browser's
  * made-up bold smears it. */

@@ -1,0 +1,71 @@
+Humpback Network Brand Licence
+
+Copyright (c) 2026 Joakim Kingstrom. All rights reserved.
+
+This licence covers the Humpback network logos, marks, icons, lockups,
+animations and their source files in this branding/ folder (together, "the
+Marks"). It does not cover the fonts in branding/fonts/, which are under their
+own SIL Open Font License (see the OFL-*.txt files there), and it does not
+change the licences of anything else in this repository.
+
+The Marks identify the Humpback network: its protocol, specification, website,
+documentation and the community around it. Unlike the rest of this repository,
+they are NOT under Creative Commons Attribution 4.0 or the MIT licence.
+
+1. What you may do
+
+   You may copy, display and distribute the Marks, without changes, for the
+   following purposes only:
+
+   a) to represent the Humpback network project itself, in its own
+      repositories, website, documentation, releases, presentations and
+      community spaces;
+
+   b) to refer to the Humpback network, for example in articles, talks,
+      tutorials or reviews, or in a link to the project; and
+
+   c) to show truthfully that your software or service implements or is
+      compatible with the Humpback network protocol, as long as it actually
+      does, and the Mark is shown next to, and clearly separate from, your own
+      name and logo.
+
+   You may scale the Marks and choose between the colour, light, navy and
+   white versions provided. You may pick an animated version or its still.
+
+2. What you may not do
+
+   Without written permission from the copyright holder, you may not:
+
+   a) use the Marks, or anything confusingly similar to them, as the name,
+      logo, icon or brand of any other product, project, service, company,
+      organisation, network or event;
+
+   b) change the Marks: no redrawing, recolouring outside the versions
+      provided, distorting, cropping, rearranging, combining them with other
+      marks or animating them differently. Regenerating them unchanged with
+      the scripts in this folder is fine;
+
+   c) use the Marks in a way that suggests that the Humpback network project,
+      or the copyright holder, endorses, sponsors or is affiliated with you,
+      your software or your service, unless that is true; or
+
+   d) use the Marks on merchandise, or in anything that is misleading,
+      unlawful, or that harms the reputation of the Humpback network.
+
+3. Scripts
+
+   generate.py and animate.py are provided so the Marks can be regenerated.
+   The same terms apply to them: they may be run and kept with the Marks,
+   but not used to make logos for anything other than the Humpback network.
+
+4. Permission, ending and warranty
+
+   For any use not allowed here, ask the copyright holder through the
+   repository at https://github.com/joakimkingstrom/humpback-network.
+
+   If you break these terms, your permission to use the Marks ends
+   automatically. All rights not expressly granted here are reserved.
+
+   THE MARKS ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. IN NO EVENT
+   SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY ARISING FROM THE USE OF THE MARKS.
