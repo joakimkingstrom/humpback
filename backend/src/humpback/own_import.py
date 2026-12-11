@@ -29,7 +29,8 @@ stations aren't copied: every library gets its own.
 Each artist's similar artists come over as Plex has them in the mirror (the names it
 lists), for the artists that are here too.
 
-What Plex knew about the music comes over too (`about_from_plex`): each album's and
+What Plex knew about the music comes over too (`about_from_plex`,
+`popularity_from_plex`): how popular each track is, each album's and
 artist's styles and moods, and what kind of release an album is. The files' tags hold
 neither, so the styles and moods are added to the library's own and left alone when the
 folder is read again, and the kinds are kept in `brought_release_types` and put on wherever
@@ -79,6 +80,7 @@ from humpback.plex.server import client_for
 from humpback.plex.tv import PlexError
 from humpback.security.crypto import DecryptionError
 from humpback.sync.parse import normalise_title
+from humpback.sync.popularity import recompute_popularity
 from humpback.tags.pictures import PictureError, keep_cover, prepare, thumbnail
 
 PLAYLIST_PX = 1000  # a playlist's picture, as it's brought over
@@ -507,6 +509,44 @@ async def about_from_plex(
         )
     got |= {int(row["rating_key"]) for row in kinds}
     return len(got)
+
+
+_POPULARITY = text(
+    """
+    UPDATE tracks o SET popularity = p.popularity
+    FROM unnest(CAST(:theirs AS bigint[]), CAST(:ours AS bigint[])) AS m(theirs, ours)
+    JOIN tracks p ON p.server_id = :plex AND p.rating_key = m.theirs
+    WHERE o.server_id = :own AND o.rating_key = m.ours
+      AND p.popularity IS NOT NULL AND o.popularity IS DISTINCT FROM p.popularity
+    """
+)
+
+
+async def popularity_from_plex(
+    db: AsyncSession, own: PlexServer, plex: PlexServer, tracks: dict[int, int]
+) -> int:
+    """How popular Plex says each track is (Last.fm's listeners, as the last sync had
+    them), for the tracks that are here too; the albums' and artists' are then worked out
+    from their tracks, as they are for a Plex library (humpback.sync.popularity). The
+    files hold no such number, so the library has none of its own, and reading the folder
+    again leaves these alone. Returns how many tracks got one. The caller commits."""
+    keys = list(tracks.items())
+    got = 0
+    for start in range(0, len(keys), CHUNK):
+        part = keys[start : start + CHUNK]
+        done = await db.execute(
+            _POPULARITY,
+            {
+                "theirs": [k for k, _ in part],
+                "ours": [k for _, k in part],
+                "plex": plex.id,
+                "own": own.id,
+            },
+        )
+        got += max(0, getattr(done, "rowcount", 0) or 0)
+    if got:
+        await recompute_popularity(db, own.id)
+    return got
 
 
 async def _carried(db: AsyncSession, server_id: int) -> tuple[int, int]:

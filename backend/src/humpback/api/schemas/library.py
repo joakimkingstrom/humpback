@@ -679,6 +679,7 @@ class OwnImportOut(BaseModel):
         default=0,
         description="Albums and artists that got Plex's styles, moods or kind of release.",
     )
+    popular: int = Field(default=0, description="Tracks that got Plex's popularity number.")
     pictures: int = Field(
         default=0,
         description="Artists whose pictures Plex has and aren't here yet: being fetched now.",

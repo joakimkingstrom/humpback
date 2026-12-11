@@ -272,6 +272,9 @@ async def import_from_plex(
         await own_import.similar_from_plex(db, own, plex, matched) if "similar" in parts else 0
     )
     about = await own_import.about_from_plex(db, own, plex, matched) if "about" in parts else 0
+    popular = (
+        await own_import.popularity_from_plex(db, own, plex, tracks) if "about" in parts else 0
+    )
     people = list(
         await db.scalars(select(UserServer.user_id).where(UserServer.server_id == own.id))
     )
@@ -282,6 +285,7 @@ async def import_from_plex(
         stations=stations,
         similar=similar,
         about=about,
+        popular=popular,
         pictures=pictures,
         parts=[p for p in IMPORT_PARTS if p in parts],
     )

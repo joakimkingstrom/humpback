@@ -15740,6 +15740,12 @@ export interface components {
              */
             about: number;
             /**
+             * Popular
+             * @description Tracks that got Plex's popularity number.
+             * @default 0
+             */
+            popular: number;
+            /**
              * Pictures
              * @description Artists whose pictures Plex has and aren't here yet: being fetched now.
              * @default 0
@@ -15820,6 +15826,12 @@ export interface components {
              * @default 0
              */
             about: number;
+            /**
+             * Popular
+             * @description Tracks that got Plex's popularity number.
+             * @default 0
+             */
+            popular: number;
             /**
              * Pictures
              * @description Artists whose pictures Plex has and aren't here yet: being fetched now.

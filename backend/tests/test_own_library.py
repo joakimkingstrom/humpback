@@ -497,6 +497,10 @@ async def test_ratings_and_plays_come_over_from_plex(
         )  # fmt: skip
         db.add(SimilarArtist(server_id=theirs, artist_rating_key=987654, position=0, name="Tricky"))
         # (And what Plex knew about the music: a mood on that artist, and its album live.)
+        await db.execute(
+            text("UPDATE tracks SET popularity = 5000 WHERE server_id = :s AND rating_key = :t"),
+            {"s": theirs, "t": plex_keys[one_here]},
+        )
         mood = Tag(server_id=theirs, kind="mood", name="Brooding")
         db.add(mood)
         await db.flush()
@@ -536,11 +540,20 @@ async def test_ratings_and_plays_come_over_from_plex(
         " (SELECT count(*) FROM albums WHERE server_id = :ours AND release_type = 'Live')"
     )
     assert await _rows(about, ours=ours) == [(1, 1)]
+    # ...and how popular Plex says the track is: its album and artist follow from it.
+    assert found["popular"] >= 1
+    popular = (
+        "SELECT (SELECT count(*) FROM tracks WHERE server_id = :ours AND popularity = 5000),"
+        " (SELECT count(*) FROM albums WHERE server_id = :ours AND popularity >= 5000),"
+        " (SELECT count(*) FROM artists WHERE server_id = :ours AND popularity >= 5000)"
+    )
+    assert await _rows(popular, ours=ours) == [(1, 1, 1)]
     async with get_sessionmaker()() as db:
         own = await db.get(PlexServer, ours)
         assert own is not None
         await take_in.retake(db, own)
     assert await _rows(about, ours=ours) == [(1, 1)]
+    assert await _rows(popular, ours=ours) == [(1, 1, 1)]
     assert await _rows(
         "SELECT s.name, a.title = :other FROM similar_artists s JOIN artists a"
         " ON a.server_id = s.server_id AND a.rating_key = s.artist_rating_key"
