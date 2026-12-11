@@ -517,6 +517,17 @@ async def test_ratings_and_plays_come_over_from_plex(
     assert found["stations"] == 1
     # (Every name Plex lists, in its order; and by the artist's name where no track pairs.)
     assert found["similar"] == 2
+    # A rating that came over is one rating, not one in each library.
+    here = (
+        await _rows(
+            "SELECT count(*) FILTER (WHERE item_type = 'track'), count(*) FROM user_item_state"
+            " WHERE server_id = :ours AND user_rating > 0",
+            ours=ours,
+        )
+    )[0]
+    both = (await _rows("SELECT count(*) FROM user_item_state WHERE user_rating > 0"))[0][0]
+    shown = (await owner.get("/api/auth/me/profile")).json()
+    assert (shown["rated_tracks"], shown["ratings"]) == tuple(here) and 0 < here[1] < both
     # The artist's mood and the album's kind came too, and reading the folder again keeps them.
     assert found["about"] >= 2
     about = (

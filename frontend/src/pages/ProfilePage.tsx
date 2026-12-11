@@ -72,6 +72,9 @@ export function ProfilePage() {
             </Link>
           ))}
         </div>
+        <p className="mt-2 text-xs text-muted">
+          {`Ratings: ${formatCount(p.rated_tracks ?? 0)} ${p.rated_tracks === 1 ? 'track' : 'tracks'}, ${formatCount(p.rated_albums ?? 0)} ${p.rated_albums === 1 ? 'album' : 'albums'} and ${formatCount(p.rated_artists ?? 0)} ${p.rated_artists === 1 ? 'artist' : 'artists'}.`}
+        </p>
         {p.first_listen_at && (
           <p className="mt-2 text-xs text-muted">Your listening history goes back to {formatDate(p.first_listen_at)}.</p>
         )}

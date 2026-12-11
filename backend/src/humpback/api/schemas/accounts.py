@@ -335,7 +335,10 @@ class ProfileOut(BaseModel):
     servers: list[ProfileServer]
     scrobbles: int
     first_listen_at: dt.datetime | None
-    ratings: int
+    ratings: int = Field(description="Everything rated: tracks, albums and artists together.")
+    rated_tracks: int = 0
+    rated_albums: int = 0
+    rated_artists: int = 0
     gigs: int
 
 

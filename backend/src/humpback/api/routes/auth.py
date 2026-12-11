@@ -9,7 +9,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from sqlalchemy import delete, func, select, text
 
-from humpback import origins
+from humpback import achievements, origins
 from humpback.api.deps import (
     CipherDep,
     DbDep,
@@ -53,7 +53,6 @@ from humpback.db.models import (
     PlexServer,
     Session,
     User,
-    UserItemState,
     UserServer,
 )
 from humpback.plex.tv import PlexAccount, PlexError, PlexTvClient
@@ -490,11 +489,7 @@ async def profile(db: DbDep, user: UserDep) -> ProfileOut:
             )
         )
     ).one()
-    ratings = await db.scalar(
-        select(func.count()).where(
-            UserItemState.user_id == user.id, UserItemState.user_rating.is_not(None)
-        )
-    )
+    rated = await achievements.rated(db, user.id)
     gigs = await db.scalar(select(func.count()).where(Gig.user_id == user.id))
     return ProfileOut(
         username=user.username,
@@ -505,7 +500,10 @@ async def profile(db: DbDep, user: UserDep) -> ProfileOut:
         servers=[ProfileServer(name=us.server.name, is_owner=us.is_owner) for us in servers],
         scrobbles=listens[0],
         first_listen_at=listens[1],
-        ratings=ratings or 0,
+        ratings=sum(rated.values()),
+        rated_tracks=rated.get("track", 0),
+        rated_albums=rated.get("album", 0),
+        rated_artists=rated.get("artist", 0),
         gigs=gigs or 0,
     )
 

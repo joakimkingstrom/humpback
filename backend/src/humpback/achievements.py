@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import dataclass
+from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import extract, func, select
+from sqlalchemy import and_, extract, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,9 +22,11 @@ from humpback.db.models import (
     Gig,
     Listen,
     ListenBrainzLink,
+    PlexServer,
     ScrobbleTarget,
     UserAchievement,
     UserItemState,
+    UserServer,
 )
 from humpback.history import heard, stats
 from humpback.kept import Kept
@@ -152,12 +155,40 @@ async def set_enabled_for_everyone(db: AsyncSession, enabled: bool) -> None:
 _numbers: Kept[dict[str, int]] = Kept(keep_for=3600.0)
 
 
+async def counted(db: AsyncSession, user_id: int) -> Any:
+    """Which of a person's items their numbers count. With a library of Humpback's own,
+    only that one: what came over from Plex is there too, and counting both libraries
+    counts every rating twice (it showed 17,000 ratings for 9,400 rated tracks)."""
+    own = await db.scalar(
+        select(UserServer.server_id)
+        .join(PlexServer, PlexServer.id == UserServer.server_id)
+        .where(UserServer.user_id == user_id, PlexServer.kind == "own")
+        .limit(1)
+    )
+    mine = UserItemState.user_id == user_id
+    return mine if own is None else and_(mine, UserItemState.server_id == own)
+
+
+async def rated(db: AsyncSession, user_id: int) -> dict[str, int]:
+    """How many tracks, albums and artists a person has rated (a rating of none isn't one)."""
+    rows = await db.execute(
+        select(UserItemState.item_type, func.count())
+        .where(await counted(db, user_id), UserItemState.user_rating > 0)
+        .group_by(UserItemState.item_type)
+    )
+    return {kind: count for kind, count in rows.all()}
+
+
 async def metrics(db: AsyncSession, user_id: int, tz: ZoneInfo | None = None) -> dict[str, int]:
     """The numbers achievements are about, for one person."""
     out: dict[str, int] = {}
     rows = await db.execute(
-        select(UserItemState.item_type, func.count(), func.count(UserItemState.user_rating))
-        .where(UserItemState.user_id == user_id)
+        select(
+            UserItemState.item_type,
+            func.count(),
+            func.count().filter(UserItemState.user_rating > 0),
+        )
+        .where(await counted(db, user_id))
         .group_by(UserItemState.item_type)
     )
     ratings = 0

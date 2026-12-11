@@ -16703,8 +16703,26 @@ export interface components {
             scrobbles: number;
             /** First Listen At */
             first_listen_at: string | null;
-            /** Ratings */
+            /**
+             * Ratings
+             * @description Everything rated: tracks, albums and artists together.
+             */
             ratings: number;
+            /**
+             * Rated Tracks
+             * @default 0
+             */
+            rated_tracks: number;
+            /**
+             * Rated Albums
+             * @default 0
+             */
+            rated_albums: number;
+            /**
+             * Rated Artists
+             * @default 0
+             */
+            rated_artists: number;
             /** Gigs */
             gigs: number;
         };
