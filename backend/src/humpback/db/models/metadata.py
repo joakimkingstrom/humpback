@@ -113,6 +113,8 @@ class AgreedClaim(Base):
     value: Mapped[dict[str, Any]] = mapped_column(JSONB)
     fetched_at: Mapped[dt.datetime]
     agreed_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    # agreed (three servers), or established (five, each held here a month, undoubted).
+    level: Mapped[str] = mapped_column(String(12), default="agreed", server_default="agreed")
     servers: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
 
 

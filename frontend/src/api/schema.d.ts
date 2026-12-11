@@ -15002,6 +15002,16 @@ export interface components {
              * @description The neighbours, and servers stopped.
              */
             servers: components["schemas"]["OpenServerOut"][];
+            /**
+             * Agreed
+             * @description Answers three servers with standing agree on.
+             */
+            agreed: number;
+            /**
+             * Established
+             * @description Of those, held widely and long enough to fill blanks.
+             */
+            established: number;
         };
         /** OpenServerIn */
         OpenServerIn: {

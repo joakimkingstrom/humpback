@@ -438,6 +438,7 @@ async def to_look_up(db: AsyncSession, limit: int = BATCH) -> list[str]:
     # So too what the open network agrees on, when that's put in as it is.
     agreed = select(AgreedClaim.key).where(
         AgreedClaim.key == func.concat(f"{RELEASE}/", Album.mbid),
+        AgreedClaim.level == "established",
         literal(now.any(NETWORK, ALBUM_FIELDS, FILL)),
     )
     found = await db.scalars(

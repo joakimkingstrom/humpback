@@ -226,4 +226,7 @@ class OpenClaim(Base):
     value: Mapped[dict[str, Any]] = mapped_column(JSONB)
     fetched_at: Mapped[dt.datetime]
     pack: Mapped[str] = mapped_column(String(64))
-    got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())  # this value, first
+    # A server with standing said its own check of this answer didn't match: it counts for
+    # nothing until this server has asked the source itself, which it does first.
+    doubted_at: Mapped[dt.datetime | None]

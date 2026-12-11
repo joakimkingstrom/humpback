@@ -39,6 +39,7 @@ class Other:
         self.tells: list[dict[str, str]] = []
         self.answer = 200
         self.met = 0
+        self.doubts: list[dict[str, str]] = []
 
     @property
     def id(self) -> str:
@@ -70,7 +71,13 @@ class Other:
         if self.answer != 200:
             return httpx.Response(self.answer, headers={"Retry-After": "120"})
         return httpx.Response(
-            200, json={"name": self.name, "key_id": self.id, "servers": self.tells}
+            200,
+            json={
+                "name": self.name,
+                "key_id": self.id,
+                "servers": self.tells,
+                "doubts": self.doubts,
+            },
         )
 
 
@@ -131,7 +138,9 @@ async def test_its_off_until_an_admin_turns_it_on(app: FastAPI, plex: FakePlex) 
     body, headers = _ask(other, said["key_id"])
     assert (await owner.post(MEET, content=body, headers=headers)).status_code == 404
     now = (await owner.get(f"{URL}/open")).json()
-    assert now == {"on": False, "can": False, "known": 0, "servers": []}
+    assert now == {
+        "on": False, "can": False, "known": 0, "servers": [], "agreed": 0, "established": 0,
+    }  # fmt: skip
     # Taking part needs an https address of this server's own (the tests' is http).
     refused = await owner.put(f"{URL}/open", json={"on": True}, headers=CSRF)
     assert refused.status_code == 409 and "https" in refused.json()["detail"]

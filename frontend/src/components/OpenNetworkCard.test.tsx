@@ -33,7 +33,7 @@ const liar = {
 }
 
 function serve(start: { on: boolean; can: boolean }) {
-  const state = { ...start, known: 0, servers: [] as (typeof other)[] }
+  const state = { ...start, known: 0, servers: [] as (typeof other)[], agreed: 0, established: 0 }
   const calls: { call: string; body?: unknown }[] = []
   vi.stubGlobal(
     'fetch',
@@ -50,6 +50,8 @@ function serve(start: { on: boolean; can: boolean }) {
         if (!body.address.startsWith('https://')) return json({ detail: 'A server of the open network has an https:// address.' }, 400)
         state.servers = [other, liar]
         state.known = 3
+        state.agreed = 40
+        state.established = 12
       }
       return json(state)
     }),
@@ -87,6 +89,7 @@ it('is off until it’s turned on, and says what taking part makes known', async
   expect(await screen.findByText('Other')).toBeInTheDocument()
   expect(screen.getByText(/3 servers known, 1 of them asked in turn/)).toBeInTheDocument()
   expect(screen.getAllByText(/not reached yet · hasn’t answered 2 times/)).toHaveLength(2)
+  expect(screen.getByText(/40 answers agreed on by three servers with standing, 12 of them established/)).toBeInTheDocument()
   // How each one's answers have checked out, and one that was stopped for them.
   expect(
     screen.getByText('12 of its answers checked against the source: none wrong · 2 slightly off (a spelling, an accent)'),

@@ -37,7 +37,23 @@ for review unless the owner says to fill blanks with it, and only ever for what 
 tags hold. It's still checked a few a day like any answer, and the source's own answer
 takes its place the moment this server has it.
 
-Not here yet: catching a server that tells different servers different things.
+**More servers, more time, more sure.** An answer that's agreed becomes **established**
+when five servers on unrelated networks give it alike and each of those answers has been
+held here for thirty days: time in which this server's checks, and everyone else's, could
+have found it wrong. Only servers that asked the source themselves count (a check is that
+too: what a server finds when checking is its own answer from then on, and it gives it to
+others like any other). A copy of someone's answer is nobody's evidence. The owner's "fill
+blanks" for the network puts in only what's established; what's merely agreed is offered.
+
+**Doubts.** A server whose own check found an answer wrong says so to those it meets: the
+key, and whose answer it was. A doubt from a server with standing isn't believed, only
+acted on: that server's answer to the key counts for nothing here until this server has
+asked the source itself, which it does before its other checks. A server tells only of
+mismatches its own checks found, so a doubt travels no faster than real lookups confirm
+it, and a made-up one costs a lookup and changes nothing.
+
+Not here yet: proving from two signed packs alone that a server told two servers
+different things (each server's own checks catch what it was told).
 """
 
 from __future__ import annotations
@@ -57,7 +73,7 @@ import httpx
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import case, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -84,12 +100,19 @@ CLAIMS = "/federation/open/claims"
 BUCKETS = 256
 PAGES = 2  # pages of a bucket asked for at one meeting
 AGAIN_DAYS = 7  # before a bucket is asked of the same server again
-MOST_A_KEY = 5  # servers whose answer to one key is kept
+MOST_A_KEY = 8  # servers whose answer to one key is kept
 A_DAY = 3  # of one server's answers asked of the source a day
 CHECKS = 12  # a run
 EARN = 50  # answers that matched before a server has standing...
 EARN_DAYS = 21  # ...and the days since the first of them
 AGREE = 3  # servers with standing, on unrelated networks, that must give an answer alike
+ESTABLISH = 5  # ...and how many for it to be established,
+ESTABLISH_DAYS = 30  # each of their answers held here this long
+AGREED, ESTABLISHED = "agreed", "established"
+DOUBTS = 20  # doubts told at a meeting, and taken from one
+DOUBT_DAYS = 14  # how long a mismatch found here is told of
+DOUBT_CHECKS = 5  # doubted answers asked of the source a run, before the others
+KEY_ID = open_network.KEY_ID
 KINDS = (claims.RELEASE, claims.COVER, claims.COUNTRY)  # (members are looked up when shown)
 PAUSE = 1.0
 
@@ -265,7 +288,17 @@ async def _keep(
     await db.execute(
         stmt.on_conflict_do_update(
             constraint="uq_open_claims",
-            set_={n: stmt.excluded[n] for n in ("value", "fetched_at", "pack", "got_at")},
+            set_={n: stmt.excluded[n] for n in ("value", "fetched_at", "pack")}
+            | {
+                # (How long this server has had *this* answer: not reset by getting it again.)
+                "got_at": case(
+                    (OpenClaim.value == stmt.excluded.value, OpenClaim.got_at),
+                    else_=stmt.excluded.got_at,
+                ),
+                "doubted_at": case(
+                    (OpenClaim.value == stmt.excluded.value, OpenClaim.doubted_at), else_=None
+                ),
+            },
         )
     )
     return len(rows)
@@ -479,7 +512,8 @@ async def network_of(address: str) -> str | None:
 
 async def agree(db: AsyncSession, now: dt.datetime | None = None) -> int:
     """Work out what servers with standing agree on: an answer three of them, on unrelated
-    networks, give alike. Returns how many answers became agreed or stopped being. The
+    networks, give alike; established when five do and each answer has been held here a
+    month. Doubted answers don't count. Returns how many answers' standing changed. The
     caller commits."""
     now = now or utcnow()
     servers = {
@@ -491,12 +525,13 @@ async def agree(db: AsyncSession, now: dt.datetime | None = None) -> int:
     if len(servers) >= AGREE:
         for claim in await db.scalars(
             select(OpenClaim)
-            .where(OpenClaim.server.in_(list(servers)))
+            .where(OpenClaim.server.in_(list(servers)), OpenClaim.doubted_at.is_(None))
             .order_by(OpenClaim.key, OpenClaim.server)
         ):
             by_key.setdefault(claim.key, []).append(claim)
     nets: dict[str, str | None] = {}
-    agreed: dict[str, tuple[OpenClaim, list[str]]] = {}
+    agreed: dict[str, tuple[OpenClaim, list[str], str]] = {}
+    long_ago = now - dt.timedelta(days=ESTABLISH_DAYS)
     for key, given in by_key.items():
         if len(given) < AGREE:
             continue
@@ -509,14 +544,16 @@ async def agree(db: AsyncSession, now: dt.datetime | None = None) -> int:
             ]
             if len(alike) < AGREE:
                 continue
-            apart: dict[str, str] = {}
-            for c in alike:
+            apart: dict[str, OpenClaim] = {}
+            for c in sorted(alike, key=lambda c: (c.got_at, c.server)):
                 if c.server not in nets:
                     nets[c.server] = await network_of(servers[c.server].address)
                 if (net := nets[c.server]) is not None:
-                    apart.setdefault(net, c.server)
+                    apart.setdefault(net, c)  # (a network's longest-held answer)
             if len(apart) >= AGREE:
-                agreed[key] = (one, sorted(apart.values()))
+                aged = sum(1 for c in apart.values() if c.got_at <= long_ago)
+                level = ESTABLISHED if aged >= ESTABLISH else AGREED
+                agreed[key] = (one, sorted(c.server for c in apart.values()), level)
                 break
     had = {row.key: row for row in await db.scalars(select(AgreedClaim))}
     changed = 0
@@ -524,21 +561,72 @@ async def agree(db: AsyncSession, now: dt.datetime | None = None) -> int:
         if key not in agreed:
             await db.delete(row)
             changed += 1
-    for key, (one, who) in agreed.items():
+    for key, (one, who, level) in agreed.items():
         row_ = had.get(key)
         if row_ is None:
             db.add(
                 AgreedClaim(
                     key=key, value=one.value, fetched_at=one.fetched_at, agreed_at=now,
-                    servers=who,
+                    servers=who, level=level,
                 )
             )  # fmt: skip
             changed += 1
-        elif row_.value != one.value or row_.servers != who:
+        elif row_.value != one.value or row_.servers != who or row_.level != level:
             row_.value, row_.fetched_at, row_.servers = one.value, one.fetched_at, who
+            row_.level = level
             changed += 1
     await db.flush()
     return changed
+
+
+# --- doubts --------------------------------------------------------------------------------
+
+
+class _Doubt(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    key: str = Field(pattern=claims.KEY.pattern)
+    maker: str = Field(pattern=KEY_ID.pattern)
+
+
+async def doubts_to_tell(db: AsyncSession, now: dt.datetime | None = None) -> list[dict[str, str]]:
+    """The mismatches this server's own checks found lately: the key, and whose answer it
+    was. The newest first. Only ever first-hand: a doubt heard isn't passed on."""
+    now = now or utcnow()
+    since = (now - dt.timedelta(days=DOUBT_DAYS)).isoformat()
+    found: list[tuple[str, str, str]] = []
+    for server in await db.scalars(select(OpenServer).where(OpenServer.mismatches > 0)):
+        for one in server.evidence or []:
+            at, key = str(one.get("at") or ""), str(one.get("key") or "")
+            if at >= since and claims.KEY.match(key):
+                found.append((at, key, server.key_id))
+    found.sort(reverse=True)
+    return [{"key": key, "maker": maker} for _, key, maker in found[:DOUBTS]]
+
+
+async def doubted(db: AsyncSession, teller: OpenServer, told: list[Any]) -> int:
+    """Doubts a server told of at a meeting. From one with standing they're acted on, not
+    believed: the answers named count for nothing until this server's own check, which
+    comes first. Returns how many answers that is. The caller commits."""
+    if not told or not has_standing(teller):
+        return 0
+    now = utcnow()
+    marked = 0
+    for said in told[:DOUBTS]:
+        try:
+            doubt = _Doubt.model_validate(said)
+        except ValidationError:
+            continue
+        row = await db.scalar(
+            select(OpenClaim).where(
+                OpenClaim.key == doubt.key,
+                OpenClaim.server == doubt.maker,
+                OpenClaim.doubted_at.is_(None),
+            )
+        )
+        if row is not None:
+            row.doubted_at = now
+            marked += 1
+    return marked
 
 
 async def check(
@@ -555,6 +643,28 @@ async def check(
     done = 0
     stopped = await settle(db)
     await db.commit()
+    # What another server cast doubt on comes first, and isn't part of anyone's few a day.
+    doubtful = list(
+        await db.scalars(
+            select(OpenClaim.key)
+            .where(OpenClaim.doubted_at.is_not(None))
+            .group_by(OpenClaim.key)
+            .order_by(func.min(OpenClaim.doubted_at))
+            .limit(min(DOUBT_CHECKS, limit))
+        )
+    )
+    for key in doubtful:
+        if done:
+            await asyncio.sleep(PAUSE)
+        try:
+            found, raw = await claims.fetch(http, key)
+        except musicbrainz.MusicBrainzError as exc:
+            log.info("Checking the open network's answers paused: %s", exc)
+            return done, stopped
+        await metadata.own_answer(db, key, found, raw, now)
+        done += 1
+        stopped += await judge(db, key, found, now)
+        await db.commit()
     with_answers = select(OpenClaim.server).distinct()
     ids = list(
         await db.scalars(

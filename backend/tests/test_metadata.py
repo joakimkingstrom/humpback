@@ -1407,9 +1407,20 @@ async def test_what_the_open_network_agrees_on_goes_by_its_own_rules(
     assert mine.json()["total"] == 1 and mine.json()["items"][0]["by"] == "The open network"
     assert (await owner.get(f"{API}/suggestions", params={"peer": 0})).json()["total"] == 0
 
-    # "Fill": put where the tags have nothing, and the source needn't be asked.
+    # "Fill" puts in only what's established: what's merely agreed is still only offered.
     put = await _rules(owner, network={"labels": "fill"})
     assert put["network"]["labels"] == "fill" and put["start"] == "custom"
+    assert (await _album(sid))["label"] == before["label"]
+    mine = await owner.get(f"{API}/suggestions", params={"peer": -1, "field": "labels"})
+    assert mine.json()["total"] == 1
+    async with get_sessionmaker()() as db:
+        assert await claims.to_look_up(db) == [RELEASE]
+        row = await db.get(AgreedClaim, f"release/{RELEASE}")
+        assert row is not None
+        row.level = "established"
+        await db.commit()
+    # Established: put where the tags have nothing, and the source needn't be asked.
+    await _retaken()
     assert (await _album(sid))["label"] == "Parlophone"
     async with get_sessionmaker()() as db:
         assert await claims.to_look_up(db) == []

@@ -400,3 +400,130 @@ async def test_which_network_an_address_is_on(monkeypatch: pytest.MonkeyPatch) -
     assert await standing.network_of("https://b.example/music") == "203.0.0.0/16"
     assert await standing.network_of("https://c.example") == "2001:db8::/32"
     assert await standing.network_of("https://nowhere.example") is None
+
+
+async def _stand(*givers: Giver) -> None:
+    async with get_sessionmaker()() as db:
+        for giver in givers:
+            row = await db.get(OpenServer, giver.id)
+            assert row is not None
+            row.checked = standing.EARN
+            row.ok_since = utcnow() - dt.timedelta(days=standing.EARN_DAYS + 1)
+        await db.commit()
+
+
+async def test_an_answer_held_widely_and_long_becomes_established(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    truth = dict.fromkeys(_keys(3), "SE")
+    Source(monkeypatch, truth)
+    givers = [Giver(f"G{n}", dict(truth)) for n in range(5)]
+    owner, me = await _start(app, plex, *givers)
+    assert await _take_all(me, *givers) == 15
+    nets = {g.address: f"10.{n}.0.0/16" for n, g in enumerate(givers)}
+
+    async def network_of(address: str) -> str | None:
+        return nets.get(address)
+
+    monkeypatch.setattr(standing, "network_of", network_of)
+    await _stand(*givers)
+    month = dt.timedelta(days=standing.ESTABLISH_DAYS + 1)
+    async with get_sessionmaker()() as db:
+        # Five networks alike, but only just heard: agreed, no more.
+        assert await standing.agree(db) == 3
+        await db.commit()
+        assert set(await db.scalars(select(AgreedClaim.level))) == {standing.AGREED}
+        # Four of the five answers held a month: still not enough.
+        rows = list(await db.scalars(select(OpenClaim).order_by(OpenClaim.id)))
+        for row in rows:
+            if row.server != givers[4].id:
+                row.got_at = utcnow() - month
+        await db.commit()
+        assert await standing.agree(db) == 0
+        for row in rows:
+            row.got_at = utcnow() - month
+        await db.commit()
+        assert await standing.agree(db) == 3
+        await db.commit()
+        assert set(await db.scalars(select(AgreedClaim.level))) == {standing.ESTABLISHED}
+    # Getting the same answers again doesn't start the month over.
+    async with get_sessionmaker()() as db:
+        for row in await db.scalars(select(OpenServer)):
+            row.asked = {}
+        await db.commit()
+    assert await _take_all(me, *givers) == 15
+    async with get_sessionmaker()() as db:
+        assert await standing.agree(db) == 0
+        newest = max(row.got_at for row in await db.scalars(select(OpenClaim)))
+        assert utcnow() - newest > dt.timedelta(days=standing.ESTABLISH_DAYS)
+    shown = (await owner.get(f"{URL}/open")).json()
+    assert (shown["agreed"], shown["established"]) == (3, 3)
+
+
+async def test_a_doubt_is_checked_first_and_believed_by_nobody(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    truth = dict.fromkeys(_keys(8), "SE")
+    source = Source(monkeypatch, truth)
+    wrong = sorted(truth)[3]
+    makers = [Giver(f"M{n}", dict(truth)) for n in range(3)]
+    for maker in makers:
+        maker.says[wrong] = "XX"  # (three that agree on something that isn't so)
+    teller, new = Giver("Teller", {}), Giver("New", {})
+    _, me = await _start(app, plex, *makers, teller, new)
+    assert await _take_all(me, *makers) == 24
+    nets = {g.address: f"10.{n}.0.0/16" for n, g in enumerate(makers)}
+
+    async def network_of(address: str) -> str | None:
+        return nets.get(address)
+
+    monkeypatch.setattr(standing, "network_of", network_of)
+    await _stand(*makers, teller)
+    doubt = [{"key": wrong, "maker": makers[0].id}, {"key": "nonsense", "maker": "x"}]
+    async with get_sessionmaker()() as db:
+        assert await standing.agree(db) == 8
+        # From a server without standing a doubt is nothing.
+        row = await db.get(OpenServer, new.id)
+        assert row is not None and await standing.doubted(db, row, doubt) == 0
+        row = await db.get(OpenServer, teller.id)
+        assert row is not None and await standing.doubted(db, row, doubt) == 1
+        await db.commit()
+        # That maker's answer counts for nothing now: two aren't enough to agree.
+        assert await standing.agree(db) == 1
+        assert wrong not in set(await db.scalars(select(AgreedClaim.key)))
+        await db.commit()
+        # And it's what this server asks the source about first.
+        done, stopped = await standing.check(db, httpx.AsyncClient(), limit=1)
+        assert done == 1 and stopped == [] and source.asked == [wrong]
+        # The lookup judged all three; each tells of it in turn, first-hand.
+        told = await standing.doubts_to_tell(db)
+        assert sorted(d["maker"] for d in told) == sorted(m.id for m in makers)
+        assert {d["key"] for d in told} == {wrong}
+        long_after = utcnow() + dt.timedelta(days=standing.DOUBT_DAYS + 1)
+        assert await standing.doubts_to_tell(db, long_after) == []
+    for maker in makers:
+        row = await _server(maker)
+        assert (row.checked, row.mismatches) == (standing.EARN + 1, 1) and row.stopped_at is None
+
+
+async def test_doubts_are_told_at_a_meeting(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    truth = dict.fromkeys(_keys(4), "SE")
+    Source(monkeypatch, truth)
+    maker, teller = Giver("Maker", dict(truth)), Giver("Teller", {})
+    _, me = await _start(app, plex, maker, teller)
+    assert await _take_all(me, maker) == 4
+    await _stand(teller)
+    key = sorted(truth)[0]
+    teller.doubts = [{"key": key, "maker": maker.id}]
+    async with get_sessionmaker()() as db, _net(maker, teller) as http:
+        row = await db.get(OpenServer, maker.id)
+        assert row is not None
+        row.busy_until = utcnow() + dt.timedelta(hours=1)  # (so it's the teller that's met)
+        await db.commit()
+        await open_network.round_(db, http, get_settings(), me, random.Random(1))  # noqa: S311
+        doubted = set(
+            await db.scalars(select(OpenClaim.key).where(OpenClaim.doubted_at.is_not(None)))
+        )
+    assert teller.met == 1 and doubted == {key}

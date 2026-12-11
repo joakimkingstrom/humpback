@@ -235,12 +235,16 @@ async def meet(
     if not places.take(signer, any(n.key_id == signer for n in mine), at):
         raise Busy(places.again_in(at))
     reached = [n for n in mine if n.last_reached_at is not None and n.key_id != signer]
+    from humpback.federation import standing  # (it builds on this module)
+
     return {
         "name": await keys.name(db, settings),
         "key_id": me.id,
         "servers": [
             {"address": n.address, "key_id": n.key_id} for n in rounds.pass_on(reached, rng)
         ],
+        # Answers this server's own checks found wrong lately: for the asker to check too.
+        "doubts": await standing.doubts_to_tell(db),
     }
 
 
@@ -257,6 +261,7 @@ class _Met(BaseModel):
     model_config = ConfigDict(extra="ignore")
     key_id: str = Field(pattern=KEY_ID.pattern)
     servers: list[_Told] = Field(default_factory=list, max_length=rounds.PASSED_ON)
+    doubts: list[Any] = Field(default_factory=list)  # (read one by one: standing.doubted)
 
 
 async def _ask(
@@ -266,8 +271,8 @@ async def _ask(
     me: OurKey,
     server: OpenServer,
     rng: random.Random,
-) -> list[_Told] | None:
-    """Compare notes with one neighbour: the servers it named, or None when it didn't
+) -> _Met | None:
+    """Compare notes with one neighbour: what it said, or None when it didn't
     answer as it should (noted on its row: left alone for a while, longer each time)."""
     now = utcnow()
     body = json.dumps(
@@ -303,7 +308,7 @@ async def _ask(
             server.neighbour = False
         return None
     server.silent, server.busy_until, server.last_reached_at = 0, None, now
-    return met.servers
+    return met
 
 
 async def _fill(db: AsyncSession, http: httpx.AsyncClient, me: OurKey, rng: random.Random) -> None:
@@ -362,10 +367,12 @@ async def round_(
     want = await standing.wanted(db)
     for key_id in rounds.pick(list(by_id), busy, now.timestamp(), rng):
         out["asked"] += 1
-        told = await _ask(http, settings, name, me, by_id[key_id], rng)
-        if told is None:
+        met = await _ask(http, settings, name, me, by_id[key_id], rng)
+        if met is None:
             continue
+        told = met.servers
         out["answered"] += 1
+        await standing.doubted(db, by_id[key_id], met.doubts)
         out["taken"] += await standing.take(db, http, settings, me, by_id[key_id], want, rng)
         current = [n.key_id for n in await _neighbours(db)]
         where = {one.key_id: one.address for one in told if one.key_id != me.id}

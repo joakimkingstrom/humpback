@@ -165,6 +165,8 @@ class OpenNetworkOut(BaseModel):
     can: bool = Field(description="This server's own address is https, as taking part needs.")
     known: int = Field(description="Servers known of, the neighbours among them.")
     servers: list[OpenServerOut] = Field(description="The neighbours, and servers stopped.")
+    agreed: int = Field(description="Answers three servers with standing agree on.")
+    established: int = Field(description="Of those, held widely and long enough to fill blanks.")
 
 
 class OpenNetworkIn(BaseModel):

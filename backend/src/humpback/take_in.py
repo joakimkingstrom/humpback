@@ -235,7 +235,7 @@ async def _suggest(
     has changed)."""
     seen.add((key, name))
     row = had.get((key, name))
-    network = peer_id == THE_NETWORK
+    network = peer_id is not None and peer_id < 0
     peer_id = None if network else peer_id
     if row is None:
         row = MetadataSuggestion(
@@ -272,14 +272,17 @@ async def _suggestions(
     return {(row.rating_key, row.field): row for row in rows}
 
 
-THE_NETWORK = -1  # in place of a paired server's id: what the open network agrees on
+# In place of a paired server's id: what the open network agrees on, and (ONLY_AGREED)
+# what it agrees on but hasn't had long or widely enough to be put in unasked.
+THE_NETWORK = -1
+ONLY_AGREED = -2
 
 
 def _source(peer_id: int | None) -> str:
     """Whose rules an answer goes by, from where it came."""
     if peer_id is None:
         return OWN
-    return NETWORK if peer_id == THE_NETWORK else FRIENDS
+    return NETWORK if peer_id < 0 else FRIENDS
 
 
 async def _release_claims(
@@ -302,10 +305,13 @@ async def _release_claims(
             out.setdefault(key.split("/", 1)[1], (value, peer_id))
         if network:
             agreed = await db.execute(
-                select(AgreedClaim.key, AgreedClaim.value).where(AgreedClaim.key.in_(keys))
+                select(AgreedClaim.key, AgreedClaim.value, AgreedClaim.level).where(
+                    AgreedClaim.key.in_(keys)
+                )
             )
-            for key, value in agreed:
-                out.setdefault(key.split("/", 1)[1], (value, THE_NETWORK))
+            for key, value, level in agreed:
+                whose = THE_NETWORK if level == "established" else ONLY_AGREED
+                out.setdefault(key.split("/", 1)[1], (value, whose))
     return out
 
 
@@ -385,6 +391,8 @@ async def apply(db: AsyncSession, server: PlexServer) -> dict[str, int]:
                 if offered is None:
                     continue
                 rule = rules.of(source, name)
+                if rule == FILL and peer_id == ONLY_AGREED:
+                    rule = SUGGEST  # (put in unasked only once it's established)
                 if rule == REPLACE or (rule == FILL and album.blank(name)):
                     album.put(name, offered)
                     counts[name] += 1

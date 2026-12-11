@@ -80,6 +80,15 @@ export function OpenNetworkCard({ className = '' }: { className?: string }) {
               source; a server has standing once fifty have matched over three weeks, and is stopped when they keep being wrong. One that’s
               only off by a spelling or an accent is put right and not held against it.
             </p>
+            {now.agreed > 0 && (
+              <p className="text-muted">
+                {`${formatCount(now.agreed)} ${now.agreed === 1 ? 'answer' : 'answers'} agreed on by three servers with standing`}
+                {now.established > 0
+                  ? `, ${formatCount(now.established)} of them established: five servers, each for a month.`
+                  : '. None established yet: that takes five servers, each for a month.'}{' '}
+                What’s done with them is under Metadata → Ingest.
+              </p>
+            )}
             {now.servers.length > 0 && (
               <ul className="divide-y divide-border">
                 {now.servers.map((s) => (

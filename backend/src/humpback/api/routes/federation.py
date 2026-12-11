@@ -39,7 +39,7 @@ from humpback.api.schemas import (
     PeerOut,
     ServerNameIn,
 )
-from humpback.db.models import OpenServer, Peer, PeerGrant, PeerInvite
+from humpback.db.models import AgreedClaim, OpenServer, Peer, PeerGrant, PeerInvite
 from humpback.federation import (
     keys,
     open_network,
@@ -347,7 +347,14 @@ async def _open_out(db: DbDep, settings: SettingsDep) -> OpenNetworkOut:
         .where(OpenServer.neighbour.is_(True) | OpenServer.stopped_at.is_not(None))
         .order_by(OpenServer.name)
     )
+    levels = dict(
+        (
+            await db.execute(select(AgreedClaim.level, func.count()).group_by(AgreedClaim.level))
+        ).all()
+    )
     return OpenNetworkOut(
+        agreed=sum(levels.values()),
+        established=levels.get(standing.ESTABLISHED, 0),
         on=await open_network.is_on(db),
         can=settings.app_url.startswith("https://"),
         known=await db.scalar(select(func.count()).select_from(OpenServer)) or 0,
