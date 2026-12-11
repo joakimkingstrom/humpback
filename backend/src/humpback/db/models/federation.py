@@ -201,7 +201,7 @@ class OpenServer(Base):
     ok_since: Mapped[dt.datetime | None]
     check_day: Mapped[dt.date | None]
     checks_that_day: Mapped[int] = mapped_column(default=0, server_default="0")
-    asked: Mapped[dict[str, str]] = mapped_column(JSONB, default=dict, server_default="{}")
+    asked: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
     # [{key, said, found, pack, at}]: its answers that didn't match the source (the latest).
     evidence: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list, server_default="[]")
     # Set when too many didn't match: no neighbour, asked nothing, answered nothing.

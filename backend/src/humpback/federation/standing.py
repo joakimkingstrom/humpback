@@ -4,8 +4,9 @@ A server nobody here paired with is believed about nothing. This is how one come
 **standing**, which is what later steps go by (using what several such servers agree on):
 
 **Answers, by the bucket.** Every key a claim can have falls in one of 256 buckets (the
-first byte of its SHA-256). At a round's meeting this server asks the neighbour for one
-bucket of what it fetched from the source itself: `POST /federation/open/claims`, signed
+first byte of its SHA-256). At a round's meeting this server asks the neighbour for a
+bucket or a few (two pages' worth of answers, four requests at most) of what it fetched
+from the source itself: `POST /federation/open/claims`, signed
 like the meeting, answered with a pack the neighbour signs. A bucket is asked for because
 this server wants something in it, but which thing isn't said: asking shows little of
 what's in the library. Only answers to what this server would otherwise ask the source
@@ -98,7 +99,8 @@ log = logging.getLogger(__name__)
 
 CLAIMS = "/federation/open/claims"
 BUCKETS = 256
-PAGES = 2  # pages of a bucket asked for at one meeting
+PAGES = 2  # pages' worth of answers taken at one meeting...
+FOLLOWS = 4  # ...in at most this many requests (several buckets, when they're small)
 AGAIN_DAYS = 7  # before a bucket is asked of the same server again
 MOST_A_KEY = 8  # servers whose answer to one key is kept
 A_DAY = 3  # of one server's answers asked of the source a day
@@ -178,7 +180,7 @@ async def give(
     at = now if now is not None else utcnow().timestamp()
     # Part of the exchange a meeting this round began, or an exchange of its own.
     places = open_network.places
-    if not places.follow(signer, PAGES, at) and not places.take(
+    if not places.follow(signer, FOLLOWS, at) and not places.take(
         signer, row is not None and row.neighbour, at
     ):
         raise open_network.Busy(places.again_in(at))
@@ -365,40 +367,67 @@ async def take(
     want: dict[int, set[str]],
     rng: random.Random,
 ) -> int:
-    """After meeting a neighbour: ask it for one bucket this server wants something from,
-    and hasn't asked it for lately. Returns how many answers were kept. The caller commits."""
+    """After meeting a neighbour: ask it for buckets this server wants something from and
+    hasn't asked it for lately, two pages' worth of answers in four requests at most. A
+    small giver's buckets are small, so several fit; a big giver's bucket is gone on with
+    at the next meeting. Returns how many answers were kept. The caller commits."""
     if server.stopped_at is not None or not want:
         return 0
     if await db.scalar(select(Peer.id).where(Peer.key_id == server.key_id)) is not None:
         return 0  # (a paired server is asked as one: humpback.federation.metadata)
     now = utcnow()
-    asked = dict(server.asked or {})
+    asked: dict[str, Any] = dict(server.asked or {})
     again = now - dt.timedelta(days=AGAIN_DAYS)
-    due = sorted(
-        b for b in want if str(b) not in asked or dt.datetime.fromisoformat(asked[str(b)]) < again
-    )
+
+    def state(b: int) -> tuple[int, str | None]:
+        """0: a bucket begun and not finished (where to go on after); 1: not asked for, or
+        not lately; 2: asked lately, nothing to do."""
+        had = asked.get(str(b))
+        if isinstance(had, dict):
+            return 0, str(had.get("after") or "") or None
+        if had is None or dt.datetime.fromisoformat(str(had)) < again:
+            return 1, None
+        return 2, None
+
+    # Unfinished buckets first, then the others in any order.
+    due = sorted((b for b in want if state(b)[0] < 2), key=lambda b: (state(b)[0], rng.random()))
     if not due:
         return 0
-    which = rng.choice(due)
     name = await keys.name(db, settings)
-    kept = 0
-    after: str | None = None
+    kept = got = asks = 0
     try:
-        for _ in range(PAGES):
-            answer = await _ask(http, settings, name, me, server, which, after, rng)
-            if answer is None:
-                return kept
-            body, signature, given, after = _read(server, answer, which, after)
-            mine = [claim for claim in given if claim.key in want[which]]
-            kept += await _keep(db, server, body, signature, mine, now)
-            if after is None:
+        for which in due:
+            after = state(which)[1]
+            while asks < FOLLOWS and got < PAGES * metadata.PAGE:
+                asks += 1
+                answer = await _ask(http, settings, name, me, server, which, after, rng)
+                if answer is None:
+                    raise _Enough
+                body, signature, given, after = _read(server, answer, which, after)
+                got += len(given)
+                mine = [claim for claim in given if claim.key in want[which]]
+                kept += await _keep(db, server, body, signature, mine, now)
+                if after is None:
+                    asked[str(which)] = now.isoformat()
+                    break
+                # More of this bucket than a meeting takes: gone on with at the next.
+                asked[str(which)] = {"at": now.isoformat(), "after": after}
+            else:
                 break
+    except _Enough:
+        pass
     except PairingError as exc:
+        # A page that isn't as it should be: nothing of it is kept, the bucket isn't asked
+        # for again for a while, and that's all for this meeting.
+        asked[str(which)] = now.isoformat()
         log.info("open network: %s", exc)
-    asked[str(which)] = now.isoformat()
     server.asked = asked
     server.taken += kept
     return kept
+
+
+class _Enough(Exception):
+    """The server gave no answer: that's all for this meeting."""
 
 
 # --- checking -------------------------------------------------------------------------------

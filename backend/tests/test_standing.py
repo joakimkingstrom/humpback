@@ -42,6 +42,7 @@ class Giver(Other):
         self.says = says
         self.buckets: list[int] = []
         self.stray: str | None = None  # a key it slips in whatever the bucket
+        self.page = 10_000  # answers a page
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         if request.url.path != CLAIMS:
@@ -55,8 +56,11 @@ class Giver(Other):
         self.buckets.append(said["bucket"])
         mine = sorted(
             k for k in self.says
-            if standing.bucket(k) == said["bucket"] or k == self.stray
+            if (standing.bucket(k) == said["bucket"] or k == self.stray)
+            and k > said.get("after", "")
         )  # fmt: skip
+        more = mine[self.page - 1] if len(mine) > self.page else None
+        mine = mine[: self.page]
         body = json.dumps(
             {
                 "from": self.id,
@@ -71,7 +75,7 @@ class Giver(Other):
             separators=(",", ":"),
         )  # fmt: skip
         signature = signing.b64(self.private.sign(metadata.SIGNS + body.encode()))
-        return httpx.Response(200, json={"pack": body, "signature": signature, "next": None})
+        return httpx.Response(200, json={"pack": body, "signature": signature, "next": more})
 
 
 class Source:
@@ -583,3 +587,40 @@ async def test_a_trial_lets_private_addresses_take_part(monkeypatch: pytest.Monk
     # (Its servers are all on one network: each address counts as its own.)
     assert await standing.network_of("http://127.0.0.1:8101") == "127.0.0.1:8101"
     assert await standing.network_of("http://127.0.0.1:8102") == "127.0.0.1:8102"
+
+
+async def test_a_long_bucket_is_gone_on_with_at_the_next_meeting(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    keys_: list[str] = []
+    n = 0
+    while len(keys_) < 5:  # (five keys of one bucket)
+        n += 1
+        key = f"country/{uuid.UUID(int=n)}"
+        if standing.bucket(key) == 7:
+            keys_.append(key)
+    truth = dict.fromkeys(keys_, "SE")
+    Source(monkeypatch, truth)
+    monkeypatch.setattr(standing, "FOLLOWS", 2)
+    giver = Giver("Giver", dict(truth))
+    giver.page = 2
+    _, me = await _start(app, plex, giver)
+    rng = random.Random(1)  # noqa: S311
+
+    async def meet() -> int:
+        async with get_sessionmaker()() as db, _net(giver) as http:
+            row = await db.get(OpenServer, giver.id)
+            assert row is not None
+            want = await standing.wanted(db)
+            kept = await standing.take(db, http, get_settings(), me, row, want, rng)
+            await db.commit()
+            return kept
+
+    # Two requests a meeting, two answers each: four now, where it stopped remembered.
+    assert await meet() == 4
+    row = await _server(giver)
+    assert row.asked["7"]["after"] == sorted(keys_)[3]
+    assert await meet() == 1
+    assert isinstance((await _server(giver)).asked["7"], str)
+    assert await meet() == 0 and len(giver.buckets) == 3
+    assert (await _server(giver)).taken == 5
