@@ -82,6 +82,12 @@ class PlaylistAddIn(BaseModel):
     rating_keys: list[int] = Field(min_length=1, max_length=500, description="Songs, in order.")
 
 
+class PlaylistTracksIn(BaseModel):
+    rating_keys: list[int] = Field(
+        min_length=1, max_length=2000, description="Every track it should have, in order."
+    )
+
+
 class PlaylistOut(BaseModel):
     id: int
     name: str
@@ -97,6 +103,11 @@ class PlaylistOut(BaseModel):
     next_run_at: dt.datetime | None
     created_at: dt.datetime
     exportable: bool = Field(description="Built at least once, so it can be exported as M3U.")
+    by_hand: bool = Field(
+        default=False,
+        description="Made by hand: just the tracks chosen, in their order, so they can be "
+        "moved and taken out one by one.",
+    )
     art: PlaylistArt = Field(default_factory=PlaylistArt)
 
 

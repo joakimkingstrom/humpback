@@ -31,11 +31,13 @@ from humpback.api.schemas import (
     PlaylistSong,
     PlaylistSongsOut,
     PlaylistSuggestionsOut,
+    PlaylistTracksIn,
     PlexPlaylistOut,
     SeedArtist,
     SeedTrack,
     SpotifyImportIn,
 )
+from humpback.config import Settings
 from humpback.db.instance import get_spotify_app, get_tidal_client
 from humpback.db.models import Album, Artist, Playlist, Track, UserServer
 from humpback.library.queries import visible
@@ -50,6 +52,9 @@ from humpback.playlists.service import (
     select_songs,
     summarise,
     utcnow,
+)
+from humpback.playlists.service import (
+    build as build_playlist,
 )
 from humpback.plex.tv import PlexError
 from humpback.worker import ACTIVE, enqueue_playlist_build
@@ -87,10 +92,41 @@ def _scope(us: UserServer) -> dict[str, Any]:
     }
 
 
+# What else a playlist can be made from than tracks chosen one by one.
+_RULED = (
+    "artists",
+    "forgotten",
+    "long_unheard",
+    "new_albums",
+    "title_words",
+    "all_covers",
+    "sound",
+    "whole_library",
+)
+
+
+def by_hand(p: Playlist) -> bool:
+    """Whether it's a playlist made by hand: just the tracks chosen, in their order (not one
+    made from rules, and not a gig's, which is kept in step with its setlists)."""
+    d = p.definition or {}
+    return (
+        d.get("order") == "listed"
+        and bool(d.get("tracks"))
+        and not any(d.get(name) for name in _RULED)
+        and p.schedule == "manual"
+        and "setlist" not in (p.display or {})
+    )
+
+
 def _out(p: Playlist) -> PlaylistOut:
     return PlaylistOut(
-        **{name: getattr(p, name) for name in PlaylistOut.model_fields if name != "exportable"},
+        **{
+            name: getattr(p, name)
+            for name in PlaylistOut.model_fields
+            if name not in ("exportable", "by_hand")
+        },
         exportable=bool(p.song_keys),
+        by_hand=by_hand(p),
     )
 
 
@@ -503,6 +539,9 @@ async def add_songs(
         return _out(playlist)
     definition.tracks = [*definition.tracks, *new]
     playlist.definition = definition.model_dump()
+    if by_hand(playlist):
+        # Made by hand: its tracks are the ones chosen, so it's simply written again.
+        return await _write_now(db, http, settings, playlist)
     if playlist.plex_playlist_key is None:
         # Not in Plex yet: build it (with them).
         return await _save_and_build(db, playlist)
@@ -519,6 +558,53 @@ async def add_songs(
     await db.commit()
     await db.refresh(playlist)
     return _out(playlist)
+
+
+async def _write_now(
+    db: DbDep, http: httpx.AsyncClient, settings: Settings, playlist: Playlist
+) -> PlaylistOut:
+    """Write a playlist made by hand again, here and now (nothing's picked, so it's quick)."""
+    await db.commit()
+    await build_playlist(db, http, settings, playlist.id)
+    await db.refresh(playlist)
+    return _out(playlist)
+
+
+@router.put("/{playlist_id}/songs", response_model=PlaylistOut)
+async def set_songs(
+    server_id: int,
+    playlist_id: int,
+    body: PlaylistTracksIn,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+) -> PlaylistOut:
+    """The tracks of a playlist made by hand, in their new order: how one is taken out or
+    moved. (A playlist made from rules is changed by its rules.)"""
+    us = await get_user_server(db, user, server_id)
+    playlist = await _get(db, us, playlist_id)
+    if playlist.status in ACTIVE:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This playlist is being built; try again.")
+    if not by_hand(playlist):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "This playlist is made from its rules: change those instead.",
+        )
+    wanted = list(dict.fromkeys(body.rating_keys))
+    state, cond, where = visible(Track, user.id, us)
+    seen = set(
+        await db.scalars(
+            select(Track.rating_key).join(state, cond).where(*where, Track.rating_key.in_(wanted))
+        )
+    )
+    keys = [k for k in wanted if k in seen]
+    if not keys:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Track not found")
+    definition = Definition.model_validate(playlist.definition)
+    definition.tracks = keys
+    playlist.definition = definition.model_dump()
+    return await _write_now(db, http, settings, playlist)
 
 
 @router.post("/{playlist_id}/build", response_model=PlaylistOut)

@@ -499,3 +499,50 @@ async def test_adding_songs_to_a_playlist(app: FastAPI, plex: FakePlex) -> None:
     assert missing.status_code == 404
     other = await owner.post(f"{base}/9999/songs", json={"rating_keys": [304]}, headers=CSRF)
     assert other.status_code == 404
+
+
+async def test_a_playlist_made_by_hand(app: FastAPI, plex: FakePlex) -> None:
+    """Just tracks, in their order: they can be moved and taken out one by one, and one
+    added goes on the end, all written at once. One made from rules can't be changed so."""
+    owner, sid = await owner_with_library(app, plex)
+    base = f"/api/servers/{sid}/playlists"
+    body = {
+        "name": "By hand",
+        "definition": {"tracks": [303, 300, 301], "order": "listed", "limit": None},
+        "schedule": "manual",
+    }
+    created = (await owner.post(base, json=body, headers=CSRF)).json()
+    assert created["by_hand"] is True
+    [built] = await run_queued_builds()
+    key = built.plex_playlist_key
+    assert plex.library.playlists[key]["items"] == [303, 300, 301]
+
+    songs = f"{base}/{created['id']}/songs"
+    # Moved, and one taken out (one twice counts once; one that isn't there is left out).
+    resp = await owner.put(songs, json={"rating_keys": [301, 303, 301, 999_999]}, headers=CSRF)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["definition"]["tracks"] == [301, 303]
+    assert resp.json()["status"] == "ok"
+    assert plex.library.playlists[key]["items"] == [301, 303]
+    listed = (await owner.get(songs)).json()["songs"]
+    assert [s["rating_key"] for s in listed] == [301, 303]
+    # One added from the menu: on the end, and listed at once.
+    added = await owner.post(songs, json={"rating_keys": [304]}, headers=CSRF)
+    assert added.status_code == 200, added.text
+    assert plex.library.playlists[key]["items"] == [301, 303, 304]
+    listed = (await owner.get(songs)).json()["songs"]
+    assert [s["rating_key"] for s in listed] == [301, 303, 304]
+    # None of them known: refused (a playlist isn't emptied this way).
+    assert (
+        await owner.put(songs, json={"rating_keys": [999_999]}, headers=CSRF)
+    ).status_code == 404
+
+    # One made from rules is changed by its rules.
+    ruled = {"name": "Rules", "definition": {"artists": [100], "order": "popular"}}
+    other = (await owner.post(base, json=ruled, headers=CSRF)).json()
+    assert other["by_hand"] is False
+    await run_queued_builds()
+    refused = await owner.put(
+        f"{base}/{other['id']}/songs", json={"rating_keys": [300]}, headers=CSRF
+    )
+    assert refused.status_code == 409

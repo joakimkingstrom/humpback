@@ -1045,8 +1045,10 @@ export interface paths {
         };
         /**
          * Sounds Like
-         * @description Artists in the library that sound like this one, by Plex's sonic analysis (Plex Pass),
-         *     closest first; none without it. (Similar artists, by listeners, are the artist's own.)
+         * @description Artists in the library that sound like this one, closest first: by our own analysis
+         *     for a library of Humpback's own (humpback.sonic_artists), by Plex's sonic analysis (Plex
+         *     Pass) for a Plex server; none without either. (Similar artists, by listeners, are the
+         *     artist's own.)
          */
         get: operations["sounds_like_api_servers__server_id__library_artists__rating_key__sounds_like_get"];
         put?: never;
@@ -2076,7 +2078,12 @@ export interface paths {
          * @description The songs of the last build, in the playlist's order (only those the person can see).
          */
         get: operations["playlist_songs_api_servers__server_id__playlists__playlist_id__songs_get"];
-        put?: never;
+        /**
+         * Set Songs
+         * @description The tracks of a playlist made by hand, in their new order: how one is taken out or
+         *     moved. (A playlist made from rules is changed by its rules.)
+         */
+        put: operations["set_songs_api_servers__server_id__playlists__playlist_id__songs_put"];
         /**
          * Add Songs
          * @description Add songs to a playlist (the menu's "Add to a playlist"): they go on the end of it in
@@ -15732,6 +15739,12 @@ export interface components {
              * @description Built at least once, so it can be exported as M3U.
              */
             exportable: boolean;
+            /**
+             * By Hand
+             * @description Made by hand: just the tracks chosen, in their order, so they can be moved and taken out one by one.
+             * @default false
+             */
+            by_hand: boolean;
             art?: components["schemas"]["PlaylistArt"];
             /** Seed Artists */
             seed_artists: components["schemas"]["SeedArtist"][];
@@ -15864,6 +15877,12 @@ export interface components {
              * @description Built at least once, so it can be exported as M3U.
              */
             exportable: boolean;
+            /**
+             * By Hand
+             * @description Made by hand: just the tracks chosen, in their order, so they can be moved and taken out one by one.
+             * @default false
+             */
+            by_hand: boolean;
             art?: components["schemas"]["PlaylistArt"];
         };
         /** PlaylistPreviewOut */
@@ -15942,6 +15961,14 @@ export interface components {
             sonic_artists: components["schemas"]["SeedArtist"][];
             /** Sonic Tracks */
             sonic_tracks: components["schemas"]["SeedTrack"][];
+        };
+        /** PlaylistTracksIn */
+        PlaylistTracksIn: {
+            /**
+             * Rating Keys
+             * @description Every track it should have, in order.
+             */
+            rating_keys: number[];
         };
         /** PlexCaptureOut */
         PlexCaptureOut: {
@@ -24112,6 +24139,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlaylistSongsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_songs_api_servers__server_id__playlists__playlist_id__songs_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                playlist_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaylistTracksIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistOut"];
                 };
             };
             /** @description Validation Error */

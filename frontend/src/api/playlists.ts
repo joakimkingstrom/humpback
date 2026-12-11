@@ -70,6 +70,8 @@ export function usePlaylist(serverId: number, id: number | null) {
 export function usePlaylistSongs(serverId: number, id: number, builtAt: string | null | undefined) {
   return useQuery({
     queryKey: [...playlistKeys.one(serverId, id), 'songs', builtAt ?? null] as const,
+    // (The last ones stay while it's asked again, so a track moved doesn't blink.)
+    placeholderData: (last) => last,
     queryFn: () =>
       unwrap(
         api.GET('/api/servers/{server_id}/playlists/{playlist_id}/songs', {
@@ -145,6 +147,21 @@ export function useSavePlaylist(serverId: number, id: number | null) {
               body,
             }),
           ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: playlistKeys.all(serverId) }),
+  })
+}
+
+/** The tracks of a playlist made by hand, in their new order (one moved or taken out). */
+export function useSetPlaylistTracks(serverId: number, id: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (ratingKeys: number[]) =>
+      unwrap(
+        api.PUT('/api/servers/{server_id}/playlists/{playlist_id}/songs', {
+          params: { path: { server_id: serverId, playlist_id: id } },
+          body: { rating_keys: ratingKeys },
+        }),
+      ),
     onSuccess: () => qc.invalidateQueries({ queryKey: playlistKeys.all(serverId) }),
   })
 }

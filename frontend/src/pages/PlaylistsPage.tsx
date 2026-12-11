@@ -21,6 +21,7 @@ import {
   usePreview,
   useRebuildPlaylist,
   useSavePlaylist,
+  useSetPlaylistTracks,
   useSuggestions,
   type Definition,
   type Playlist,
@@ -294,6 +295,8 @@ const ICONS = {
     </>
   ),
   delete: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />,
+  remove: <path d="M6 6l12 12M18 6 6 18" />,
+  grip: <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" strokeWidth="2.6" />,
   play: <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none" />,
   adopt: (
     <>
@@ -441,17 +444,20 @@ function PlaylistActions({
           <Icon name="edit" />
         </Link>
       </Tooltip>
-      <Tooltip content="Rebuild now">
-        <button
-          type="button"
-          aria-label={`Rebuild ${playlist.name} now`}
-          disabled={building || rebuild.isPending}
-          onClick={() => rebuild.mutate(playlist.id, { onError: (e) => onError(errorMessage(e)) })}
-          className={`${buttonClass} disabled:opacity-40`}
-        >
-          {rebuild.isPending ? <Spinner small /> : <Icon name="rebuild" />}
-        </button>
-      </Tooltip>
+      {/* (One made by hand has nothing to pick again.) */}
+      {!playlist.by_hand && (
+        <Tooltip content="Rebuild now">
+          <button
+            type="button"
+            aria-label={`Rebuild ${playlist.name} now`}
+            disabled={building || rebuild.isPending}
+            onClick={() => rebuild.mutate(playlist.id, { onError: (e) => onError(errorMessage(e)) })}
+            className={`${buttonClass} disabled:opacity-40`}
+          >
+            {rebuild.isPending ? <Spinner small /> : <Icon name="rebuild" />}
+          </button>
+        </Tooltip>
+      )}
       <Tooltip content="Delete">
         <button type="button" aria-label={`Delete ${playlist.name}`} onClick={onDelete} className={buttonClass}>
           <Icon name="delete" />
@@ -718,6 +724,11 @@ function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
   const playlists = usePlaylists(serverId)
   const playlist = playlists.data?.find((p) => p.id === id)
   const songs = usePlaylistSongs(serverId, id, playlist?.last_built_at)
+  const setTracks = useSetPlaylistTracks(serverId, id)
+  // A change just made (one moved or taken out), shown until the playlist's own list has it.
+  const [changed, setChanged] = useState<{ keys: number[]; of: unknown } | null>(null)
+  // The one being dragged, and where it would go (its place among the rest).
+  const [drag, setDrag] = useState<{ key: number; over: number } | null>(null)
   const [info, setInfo] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -727,6 +738,33 @@ function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
   if (!playlist) return <Navigate to="/library/playlists" replace />
   const result = playlist.last_result as Result
   const building = playlist.status === 'queued' || playlist.status === 'running'
+  const all = songs.data?.songs ?? []
+  const shown = changed && changed.of === songs.data ? changed.keys.flatMap((k) => all.find((s) => s.rating_key === k) ?? []) : all
+  const editable = playlist.by_hand && !building
+  const save = (keys: number[]) => {
+    setError(null)
+    setChanged({ keys, of: songs.data })
+    setTracks.mutate(keys, {
+      onError: (e) => {
+        setChanged(null)
+        setError(errorMessage(e))
+      },
+    })
+  }
+  /** Moves it to that place among the rest. */
+  const moveTo = (key: number, place: number) => {
+    const rest = shown.map((s) => s.rating_key).filter((k) => k !== key)
+    const at = Math.max(0, Math.min(place, rest.length))
+    const keys = [...rest.slice(0, at), key, ...rest.slice(at)]
+    if (keys.some((k, i) => k !== shown[i].rating_key)) save(keys)
+  }
+  const placeAt = (from: Element, y: number, key: number) => {
+    const others = [...(from.closest('ol')?.querySelectorAll<HTMLElement>('[data-track]') ?? [])].filter(
+      (r) => r.dataset.track !== String(key),
+    )
+    const i = others.findIndex((r) => y < r.getBoundingClientRect().top + r.getBoundingClientRect().height / 2)
+    return i === -1 ? others.length : i
+  }
   return (
     <div className="space-y-6">
       <Link to="/library/playlists" className="inline-flex items-center gap-1 text-sm text-muted hover:text-text">
@@ -750,7 +788,7 @@ function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
               <StatusBadge playlist={playlist} />
             )}
             {result.count !== undefined && <span>{songsAndLength(result)}</span>}
-            <span>{scheduleText(playlist.schedule)}</span>
+            <span>{playlist.by_hand ? 'Made by hand' : scheduleText(playlist.schedule)}</span>
           </p>
           <PlaylistActions
             serverId={serverId}
@@ -769,16 +807,17 @@ function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
           <Spinner />
         ) : songs.isError ? (
           <Notice tone="error">{errorMessage(songs.error)}</Notice>
-        ) : songs.data.songs.length === 0 ? (
+        ) : shown.length === 0 ? (
           <p className="text-sm text-muted">
             {songs.data.built ? 'No tracks in it: its rules match none right now.' : 'Not built yet: its tracks show here once it’s built.'}
           </p>
         ) : (
           <ol className="-my-2 divide-y divide-border" aria-label="Tracks">
-            {songs.data.songs.map((s, i) => (
+            {shown.map((s, i) => (
               <li
                 key={s.rating_key}
-                className="flex items-center gap-3 py-2 text-sm"
+                data-track={s.rating_key}
+                className={`relative flex items-center gap-3 py-2 text-sm ${drag?.key === s.rating_key ? 'opacity-40' : ''}`}
                 {...menuProps(() => ({
                   kind: 'song',
                   serverId,
@@ -789,9 +828,51 @@ function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
                   albumKey: s.album_key,
                   artistKey: s.artist_key,
                   thumb: s.thumb,
-                  songs: songs.data.songs.map((x) => x.rating_key),
+                  songs: shown.map((x) => x.rating_key),
                 }))}
               >
+                {/* (Where the one dragged would go: a line before this row, or after the last.) */}
+                {drag !== null &&
+                  drag.key !== s.rating_key &&
+                  drag.over === shown.filter((x) => x.rating_key !== drag.key).findIndex((x) => x.rating_key === s.rating_key) && (
+                    <span aria-hidden className="absolute inset-x-0 -top-px z-[1] h-0.5 rounded bg-accent" />
+                  )}
+                {drag !== null && drag.key !== s.rating_key && i === shown.length - 1 && drag.over >= shown.length - 1 && (
+                  <span aria-hidden className="absolute inset-x-0 -bottom-px z-[1] h-0.5 rounded bg-accent" />
+                )}
+                {editable && shown.length > 1 && (
+                  <Tooltip content="Drag it to move it, or the arrow keys here">
+                    <button
+                      type="button"
+                      aria-label={`Move ${s.title}`}
+                      className="-mx-1.5 grid size-7 shrink-0 cursor-grab touch-none place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-text active:cursor-grabbing"
+                      onPointerDown={(e) => {
+                        if (e.button !== 0) return
+                        e.preventDefault()
+                        e.currentTarget.setPointerCapture(e.pointerId)
+                        setDrag({ key: s.rating_key, over: i })
+                      }}
+                      onPointerMove={(e) => {
+                        if (drag?.key !== s.rating_key) return
+                        const over = placeAt(e.currentTarget, e.clientY, s.rating_key)
+                        if (over !== drag.over) setDrag({ key: s.rating_key, over })
+                      }}
+                      onPointerUp={() => {
+                        if (drag?.key !== s.rating_key) return
+                        setDrag(null)
+                        moveTo(s.rating_key, drag.over)
+                      }}
+                      onPointerCancel={() => setDrag(null)}
+                      onKeyDown={(e) => {
+                        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+                        e.preventDefault()
+                        moveTo(s.rating_key, i + (e.key === 'ArrowUp' ? -1 : 1))
+                      }}
+                    >
+                      <Icon name="grip" />
+                    </button>
+                  </Tooltip>
+                )}
                 <span className="w-7 shrink-0 text-right text-xs text-muted tabular-nums">{i + 1}</span>
                 <Artwork serverId={serverId} path={s.thumb} title={s.album ?? s.title} size={96} className="size-10 shrink-0 rounded-md!" />
                 <div className="min-w-0 flex-1">
@@ -838,6 +919,18 @@ function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
                   <RateStars serverId={serverId} ratingKey={s.rating_key} value={s.rating} label={`Rate ${s.title}`} size="size-3.5" />
                 </span>
                 <span className="w-10 shrink-0 text-right text-xs text-muted tabular-nums">{formatDuration(s.duration_ms)}</span>
+                {editable && shown.length > 1 && (
+                  <Tooltip content="Take it out of the playlist">
+                    <button
+                      type="button"
+                      aria-label={`Take ${s.title} out of the playlist`}
+                      onClick={() => save(shown.map((x) => x.rating_key).filter((k) => k !== s.rating_key))}
+                      className="-mr-1.5 grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-text"
+                    >
+                      <Icon name="remove" />
+                    </button>
+                  </Tooltip>
+                )}
               </li>
             ))}
           </ol>
