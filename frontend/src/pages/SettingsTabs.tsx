@@ -9,6 +9,7 @@ import { EqualiserCard } from '../components/EqualiserCard'
 import { ThemeOptions } from '../components/ThemeOptions'
 import { FontsCard } from '../components/FontsCard'
 import { Card, Columns } from '../components/ui'
+import { cardGrid } from '../components/looks'
 import { Stepper } from '../components/controls'
 import { useStyle, useTheme } from '../theme'
 import { LyricsIconsCard, TrackPreviewsCard } from './ProfilePage'
@@ -526,24 +527,26 @@ export function Radios() {
           </Card>
         }
       />
-      <Card title="MOAR!">
-        <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-          <span className="text-muted">
-            One more track, next: one like what's playing (also chosen from its own menu, in the bar). It's extra, so a station or DJ
-            carries on as it was: the DJ doesn't play off it.
-          </span>
-          <Segmented
-            label="What MOAR! adds"
-            value={settings.moar_mode}
-            options={[
-              ['artist', 'More by the artist'],
-              ['alike', 'Something that sounds like it'],
-            ]}
-            onChange={(moar_mode) => put({ moar_mode })}
-          />
-        </div>
-        <MoarPick settings={settings} put={put} />
-      </Card>
+      <div className={cardGrid}>
+        <Card title="MOAR!" className="lg:col-start-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <span className="text-muted">
+              One more track, next: one like what's playing (also chosen from its own menu, in the bar). It's extra, so a station or DJ
+              carries on as it was: the DJ doesn't play off it.
+            </span>
+            <Segmented
+              label="What MOAR! adds"
+              value={settings.moar_mode}
+              options={[
+                ['artist', 'More by the artist'],
+                ['alike', 'Something that sounds like it'],
+              ]}
+              onChange={(moar_mode) => put({ moar_mode })}
+            />
+          </div>
+          <MoarPick settings={settings} put={put} />
+        </Card>
+      </div>
     </div>
   )
 }
@@ -621,7 +624,7 @@ export function PlayLayout() {
               )}
               {row(
                 'Sound curve (beta)',
-                'The progress curve also shows how the track sounds along it: thin bars for soft, wide for heavy; blue for calm, through amber, to red for energetic. Only for tracks Humpback has analysed, and only once the dials have been taught; otherwise the loudness curve as it is.',
+                'The progress curve also shows how the track sounds along it: thin bars for soft, wide for heavy; blue for calm, through amber, to red for energetic. Only for tracks Humpback has analysed, and only once the dials have been taught. Non-analysed tracks use the standard loudness curve.',
                 <Switch on={settings.sound_curve ?? false} onChange={(sound_curve) => put({ sound_curve })} label="Sound curve (beta)" />,
               )}
             </div>
