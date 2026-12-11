@@ -9,6 +9,7 @@ from typing import Any
 from sqlalchemy import (
     ARRAY,
     BigInteger,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -46,6 +47,21 @@ class MusicFolder(Base):
     # Its files may be changed (tags, names, places, pictures beside them).
     tag_editing: Mapped[bool] = mapped_column(default=False, server_default="false")
     created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class MusicDir(Base):
+    """A folder inside a music folder ('' is the music folder itself), with its date as it
+    was when its files were last read and found as the library has them. A folder's date
+    changes when something is added to it, taken out or renamed, so a look at the folders
+    alone (humpback.tags.look) tells which to read."""
+
+    __tablename__ = "music_dirs"
+
+    folder_id: Mapped[int] = mapped_column(
+        ForeignKey("music_folders.id", ondelete="CASCADE"), primary_key=True
+    )
+    path: Mapped[str] = mapped_column(Text, primary_key=True)
+    mtime: Mapped[float] = mapped_column(Float)
 
 
 class MediaFile(Base):

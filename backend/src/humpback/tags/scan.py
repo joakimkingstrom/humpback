@@ -15,8 +15,8 @@ import logging
 import os
 import shutil
 import time
-from collections.abc import Awaitable, Callable, Collection, Mapping
-from dataclasses import dataclass
+from collections.abc import Awaitable, Callable, Collection, Iterator, Mapping
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -38,7 +38,7 @@ from humpback.db.models import (
 )
 from humpback.jobs import JobStopped, check_stop
 from humpback.music_folders import within
-from humpback.tags import embedded_lyrics
+from humpback.tags import embedded_lyrics, look
 from humpback.tags.lyrics_kinds import (
     LYRICSFILE,
     SIDECARS,
@@ -86,6 +86,32 @@ class Found:
     mtime: float
 
 
+@dataclass(frozen=True)
+class Scope:
+    """The part of a music folder a small scan reads: the folders whose own files are looked
+    at (`flat`), and those looked at with everything under them (`deep`; one that's gone
+    takes its files with it). Paths from the music folder, '' for the folder itself."""
+
+    flat: frozenset[str]
+    deep: frozenset[str] = frozenset()
+
+    def has(self, path: str) -> bool:
+        """Whether a file (by its path) is in it."""
+        parent = PurePosixPath(path).parent.as_posix()
+        parent = "" if parent == "." else parent
+        if parent in self.flat or "" in self.deep:
+            return True
+        while parent:
+            if parent in self.deep:
+                return True
+            parent = parent.rpartition("/")[0]
+        return False
+
+    @classmethod
+    def of(cls, params: dict[str, Any]) -> Scope:
+        return cls(frozenset(params.get("flat") or {}), frozenset(params.get("deep") or []))
+
+
 def walk(root: Path) -> list[Found]:
     """Every audio file under `root` (symlinks not followed)."""
     return walk_all(root).audio
@@ -103,19 +129,49 @@ class Walked:
     images: list[Found]
     lyrics: dict[str, tuple[int, float]]  # each lyrics file's size and date, by its path
     videos: list[Found]
+    dirs: dict[str, float] = field(default_factory=dict)  # each folder's date ('' the root's)
 
 
-def walk_all(root: Path) -> Walked:
+def _listed(root: Path, scope: Scope | None) -> Iterator[tuple[str, list[str]]]:
+    """The folders to look in, each with its files' names: all of them, or a scope's."""
+    if scope is None or "" in scope.deep:
+        for folder, dirs, files in os.walk(root, followlinks=False):
+            dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+            yield folder, files
+        return
+    for deep in sorted(scope.deep):
+        for folder, dirs, files in os.walk(root / deep, followlinks=False):
+            dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+            yield folder, files
+    for flat in sorted(scope.flat):
+        if any(flat == d or flat.startswith(d + "/") for d in scope.deep):
+            continue
+        try:
+            with os.scandir(root / flat) as entries:
+                names = [e.name for e in entries if e.is_file(follow_symlinks=False)]
+        except OSError:
+            continue
+        yield str(root / flat), names
+
+
+def walk_all(root: Path, scope: Scope | None = None) -> Walked:
     """Every audio file, artist.nfo / album.nfo, folder image (cover.jpg, artist.jpg...) and
     video cover (cover.mp4...) under `root` (no symlinks), and the paths of lyrics files
-    (.lrc, .txt, .lyricsfile.yaml). A video cover isn't a song, whatever its extension."""
+    (.lrc, .txt, .lyricsfile.yaml). A video cover isn't a song, whatever its extension. With
+    a `scope`, only what's in it."""
     audio: list[Found] = []
     nfos: list[Found] = []
     images: list[Found] = []
     videos: list[Found] = []
     lyrics: dict[str, tuple[int, float]] = {}
-    for folder, dirs, files in os.walk(root, followlinks=False):
-        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+    seen: dict[str, float] = {}
+    for folder, files in _listed(root, scope):
+        if scope is None:
+            try:
+                at = Path(folder).relative_to(root).as_posix()
+                seen["" if at == "." else at] = os.stat(folder).st_mtime
+            except OSError:
+                pass
         for name in sorted(files):
             if not name.startswith(".") and _is_lyrics(name):
                 try:
@@ -141,7 +197,7 @@ def walk_all(root: Path) -> Walked:
                 continue
             item = Found(full.relative_to(root).as_posix(), st.st_size, st.st_mtime)
             (nfos if is_nfo else images if is_image else videos if is_video else audio).append(item)
-    return Walked(audio, nfos, images, lyrics, videos)
+    return Walked(audio, nfos, images, lyrics, videos, seen)
 
 
 def _read_nfos(root: Path, items: list[Found]) -> list[dict[str, Any]]:
@@ -164,6 +220,8 @@ async def _scan_nfos(
     nfos: list[Found],
     report: Report = None,
     folder_id: int | None = None,
+    scope: Scope | None = None,
+    tally: dict[str, int] | None = None,
 ) -> int:
     """Read new and changed .nfo files; forget the ones that are gone."""
     known = {
@@ -175,6 +233,7 @@ async def _scan_nfos(
                 )
             )
         ).all()
+        if scope is None or scope.has(path)
     }
     changed = [f for f in nfos if known.get(f.path) != (f.size, f.mtime)]
     for start in range(0, len(changed), BATCH):
@@ -209,6 +268,7 @@ async def _scan_nfos(
         await db.commit()
     present = {f.path for f in nfos}
     gone = [path for path in known if path not in present]
+    _count(tally, len(changed) + len(gone))
     for start in range(0, len(gone), 1000):
         await db.execute(
             delete(NfoFile).where(
@@ -326,6 +386,8 @@ async def _scan_images(
     images: list[Found],
     report: Report = None,
     folder_id: int | None = None,
+    scope: Scope | None = None,
+    tally: dict[str, int] | None = None,
 ) -> int:
     """Describe new and changed folder images (cover.jpg, artist.jpg...); forget gone ones."""
     data_dir = get_settings().data_dir
@@ -338,6 +400,7 @@ async def _scan_images(
                 )
             )
         ).all()
+        if scope is None or scope.has(path)
     }
     changed = [f for f in images if known.get(f.path) != (f.size, f.mtime)]
     for start in range(0, len(changed), BATCH):
@@ -371,6 +434,7 @@ async def _scan_images(
         await db.commit()
     present = {f.path for f in images}
     gone = [path for path in known if path not in present]
+    _count(tally, len(changed) + len(gone))
     for start in range(0, len(gone), 1000):
         await db.execute(
             delete(FolderImage).where(
@@ -425,6 +489,8 @@ async def scan_videos(
     root: Path,
     videos: list[Found],
     folder_id: int | None = None,
+    scope: Scope | None = None,
+    tally: dict[str, int] | None = None,
 ) -> int:
     """Copy new and changed video covers to DATA_DIR (where the web app can stream them from);
     forget gone ones (and their copies)."""
@@ -434,6 +500,7 @@ async def scan_videos(
         for v in await db.scalars(
             select(FolderVideo).where(within(FolderVideo, server.id, folder_id))
         )
+        if scope is None or scope.has(v.path)
     }
     changed = [
         f
@@ -457,6 +524,7 @@ async def scan_videos(
             )
         )
     present = {f.path for f in videos}
+    _count(tally, len(changed) + sum(1 for path in known if path not in present))
     for path, video in known.items():
         if path not in present:
             if video.stored:
@@ -473,6 +541,8 @@ async def _scan_lyrics(
     songs: list[str],
     lyrics: dict[str, tuple[int, float]],
     folder_id: int | None = None,
+    scope: Scope | None = None,
+    tally: dict[str, int] | None = None,
 ) -> int:
     """Each song's kind of lyrics: the best of its tags' and the files next to it (looked at
     on every scan: a .lrc added next to a song doesn't change the song; but only a lyrics
@@ -485,6 +555,8 @@ async def _scan_lyrics(
             ).where(within(MediaFile, server.id, folder_id))
         )
     ).all()  # fmt: skip
+    if scope is not None:
+        rows = [row for row in rows if scope.has(row[1])]
     before = {path: seen for _, path, _, _, seen in rows}
     beside = await asyncio.to_thread(lyrics_seen, root, songs, lyrics, before)
     changed = []
@@ -499,7 +571,13 @@ async def _scan_lyrics(
     for start in range(0, len(changed), 1000):
         await db.execute(update(MediaFile), changed[start : start + 1000])
     await db.commit()
+    _count(tally, len(changed))
     return with_lyrics
+
+
+def _count(tally: dict[str, int] | None, more: int) -> None:
+    if tally is not None:
+        tally["changed"] = tally.get("changed", 0) + more
 
 
 def _reporter(db: AsyncSession, scan: FileScan, step: str) -> Callable[[int, int], Awaitable[None]]:
@@ -584,8 +662,9 @@ async def run_scan(db: AsyncSession, scan_id: int) -> None:
                 raise ScanError(f"{root} doesn't exist in the worker container. {MOUNT_HINT}")
             if await asyncio.to_thread(is_empty, root):
                 raise ScanError(f"{root} is empty in the worker container. {MOUNT_HINT}")
-        stats = _summed([await _scan(db, scan, server, place) for place in todo])
-        if server.kind == own_library.KIND:
+        scope = Scope.of(scan.params) if scan.kind == look.KIND else None
+        stats = _summed([await _scan(db, scan, server, place, scope) for place in todo])
+        if server.kind == own_library.KIND and (scope is None or stats.get("changed")):
             took = _Took()
             # A library of our own: the files just read are the library.
             stats |= {f"library_{k}": v for k, v in (await own_library.build(db, server)).items()}
@@ -634,12 +713,18 @@ async def run_scan(db: AsyncSession, scan_id: int) -> None:
 
 
 async def _scan(
-    db: AsyncSession, scan: FileScan, server: PlexServer, place: Place
+    db: AsyncSession,
+    scan: FileScan,
+    server: PlexServer,
+    place: Place,
+    scope: Scope | None = None,
 ) -> dict[str, int]:
+    """Read a folder's files: all of them, or a `scope`'s (what's outside it is left as it
+    is). `changed` in the numbers is how much was found new, changed or gone."""
     folder_id = place.folder_id
     took = _Took()
     root = await asyncio.to_thread(Path(place.root).resolve)
-    walked = await asyncio.to_thread(walk_all, root)
+    walked = await asyncio.to_thread(walk_all, root, scope)
     took.step("walk")
     files, nfos, images, lyrics = walked.audio, walked.nfos, walked.images, walked.lyrics
     known = {
@@ -651,6 +736,7 @@ async def _scan(
                 )
             )
         ).all()
+        if scope is None or scope.has(path)
     }
     # Plex's tracks by file path, to match files to them.
     tracks = {
@@ -719,21 +805,29 @@ async def _scan(
             )
         )
     stats["removed"] = len(gone)
+    tally = {"changed": stats["read"] + len(gone)}
     took.step("files")
     # The steps after the tags (on a first scan, the pictures can take a while).
     await _reporter(db, scan, STEPS["lyrics"])(0, 0)
     stats["lyrics"] = await _scan_lyrics(
-        db, server, root, [f.path for f in files], lyrics, folder_id
+        db, server, root, [f.path for f in files], lyrics, folder_id, scope, tally
     )
     took.step("lyrics")
     stats["nfo"] = await _scan_nfos(
-        db, server, root, nfos, _reporter(db, scan, STEPS["nfo"]), folder_id
+        db, server, root, nfos, _reporter(db, scan, STEPS["nfo"]), folder_id, scope, tally
     )
     stats["images"] = await _scan_images(
-        db, server, root, images, _reporter(db, scan, STEPS["images"]), folder_id
+        db, server, root, images, _reporter(db, scan, STEPS["images"]), folder_id, scope, tally
     )
     took.step("pictures")
-    stats["videos"] = await scan_videos(db, server, root, walked.videos, folder_id)
+    stats["videos"] = await scan_videos(db, server, root, walked.videos, folder_id, scope, tally)
+    if folder_id is not None:
+        if scope is None:
+            await look.keep(db, folder_id, walked.dirs)
+        elif not tally["changed"]:
+            # Read and found as the library has it: these folders are settled. (After a
+            # change they're read once more first, in case files were still arriving.)
+            await look.settle(db, folder_id, scan.params)
     await _reporter(db, scan, STEPS["matching"])(0, 0)
     unmatched = (
         await db.execute(
@@ -759,4 +853,4 @@ async def _scan(
         or 0
     )
     took.step("matching")
-    return stats | took.steps
+    return stats | took.steps | ({"changed": tally["changed"]} if scope is not None else {})

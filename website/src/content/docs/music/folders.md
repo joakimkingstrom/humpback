@@ -22,9 +22,11 @@ Music kept in several places (a NAS and a folder of vinyl rips, say) is still on
 
 ## Scans
 
-A scan reads only files that are new or have changed.
+New music shows up by itself, usually within a minute or two.
 
-- **Scan automatically** is each folder's own setting, and the library has how often: every hour, every six hours or once a day. It's a timer, not file watching, which doesn't work for folders on a network.
+- **Every minute, Humpback looks at the folders** inside your music folders: not at the files, only at which folders have changed since it last read them. Those are read at once, and nothing else. It works for music on a network share too, where a folder can't be watched for changes.
+- **A full scan** looks at every file, and reads those that are new or have changed. It's what finds a file changed where it is, such as tags written into it by another program, which doesn't show on its folder. The library has how often: every hour, every six hours or once a day.
+- **Scan automatically** is each folder's own setting, for both.
 - **Scan now** reads one folder, or all of them.
 - A folder that isn't there (a disk that didn't mount, say) stops the scan before it reads anything, so its tracks aren't taken out of the library by mistake.
 - A file that goes missing keeps what people have on it (rating, plays, skips), so it's all there if the file comes back.

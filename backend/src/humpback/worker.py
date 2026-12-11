@@ -1026,7 +1026,7 @@ async def schedule_due_folder_scans(now: dt.datetime | None = None) -> int | Non
             select(FileScan.id)
             .where(
                 FileScan.server_id == own.id,
-                FileScan.kind == "scan",
+                FileScan.kind.in_(("scan", "quick")),
                 FileScan.status.in_(("queued", "running")),
             )
             .limit(1)
@@ -1057,6 +1057,43 @@ async def schedule_folder_scans(timestamp: int) -> None:
     it's due (how often is set on Settings → Library → Folders)."""
     if (scan_id := await schedule_due_folder_scans()) is not None:
         log.info("queued the scheduled folder scan %d", scan_id)
+
+
+async def look_at_music_folders() -> list[int]:
+    """Look at the folders inside the library's own music folders (not at their files), and
+    queue a small scan of those that have changed (humpback.tags.look). Nothing while a scan
+    is waiting or under way. Returns the scans queued."""
+    from humpback import own_library
+    from humpback.tags import look
+
+    async with get_sessionmaker()() as db:
+        own = await own_library.find(db)
+        if own is None:
+            return []
+        busy = await db.scalar(
+            select(FileScan.id)
+            .where(
+                FileScan.server_id == own.id,
+                FileScan.kind.in_(("scan", look.KIND)),
+                FileScan.status.in_(("queued", "running")),
+            )
+            .limit(1)
+        )
+        if busy is not None:
+            return []
+        scans = await look.look(db, own)
+        for scan in scans:
+            await enqueue_file_scan(scan)
+        return [scan.id for scan in scans]
+
+
+@app.periodic(cron="* * * * *", periodic_id="look-at-music-folders")
+@app.task(queue="maintenance", queueing_lock="look-at-music-folders")
+async def look_at_folders(timestamp: int) -> None:
+    """Every minute: which folders in the music folders have changed, told from the folders
+    alone; those are read by a small scan."""
+    if scans := await look_at_music_folders():
+        log.info("queued a quick scan of what changed: %s", scans)
 
 
 @app.task(queue="files")
