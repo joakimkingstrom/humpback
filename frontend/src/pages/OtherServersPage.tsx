@@ -373,7 +373,7 @@ function Paired({ peer, canShare, full }: { peer: Peer; canShare: boolean; full:
 /** The network's own logo (three whales nose to tail), as its brand licence has it: unchanged. */
 function NetworkLogo() {
   return (
-    <div>
+    <div className="flex justify-center">
       <img src={networkLogoDark} alt="Humpback network" className="logo-on-dark h-16 w-auto" />
       <img src={networkLogoLight} alt="Humpback network" className="logo-on-light h-16 w-auto" />
     </div>
