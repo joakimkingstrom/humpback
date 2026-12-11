@@ -996,8 +996,24 @@ async def _mismatch(
     if claim.pack:
         await db.execute(update(ClaimPack).where(ClaimPack.hash == claim.pack).values(flagged=True))
     # What the source says is this server's own answer now, and its own always wins.
+    await own_answer(db, claim.key, found, raw, now)
+    if kind == MEMBERS:
+        # (The members are looked up here, with their biographies, when the band is shown.)
+        await db.execute(
+            delete(BandMembers).where(BandMembers.mbid == mbid, BandMembers.peer_id.is_not(None))
+        )
+    if row.stopped_at is None:
+        await _more(db, row.peer_id, MORE, claim.maker)
+
+
+async def own_answer(
+    db: AsyncSession, key: str, found: dict[str, Any], raw: str | None, now: dt.datetime
+) -> None:
+    """What the source said when asked to check another server's answer is this server's
+    own answer from then on (a band's members aside: those are looked up when shown)."""
+    kind, mbid = key.split("/", 1)
     if kind in (RELEASE, COVER):
-        await claims.keep(db, claim.key, found, raw, now)
+        await claims.keep(db, key, found, raw, now)
     elif kind == COUNTRY:
         stmt = insert(ArtistArea).values(
             key=f"mbid:{mbid}", country_code=found.get("code"), checked_at=now, peer_id=None
@@ -1012,13 +1028,6 @@ async def _mismatch(
                 },
             )
         )
-    else:
-        # (The members are looked up here, with their biographies, when the band is shown.)
-        await db.execute(
-            delete(BandMembers).where(BandMembers.mbid == mbid, BandMembers.peer_id.is_not(None))
-        )
-    if row.stopped_at is None:
-        await _more(db, row.peer_id, MORE, claim.maker)
 
 
 async def check(

@@ -13,6 +13,21 @@ const other = {
   neighbour: true,
   last_reached_at: null,
   silent: 2,
+  checked: 12,
+  mismatches: 0,
+  standing: false,
+  stopped_at: null as string | null,
+  problem: null as string | null,
+}
+const liar = {
+  ...other,
+  key_id: 'b'.repeat(32),
+  name: 'Liar',
+  neighbour: false,
+  checked: 9,
+  mismatches: 3,
+  stopped_at: '2026-12-11T10:00:00Z',
+  problem: '3 of the 9 answers checked weren’t what the source says.',
 }
 
 function serve(start: { on: boolean; can: boolean }) {
@@ -31,7 +46,7 @@ function serve(start: { on: boolean; can: boolean }) {
       }
       if (call === 'POST /api/federation/open/servers') {
         if (!body.address.startsWith('https://')) return json({ detail: 'A server of the open network has an https:// address.' }, 400)
-        state.servers = [other]
+        state.servers = [other, liar]
         state.known = 3
       }
       return json(state)
@@ -69,7 +84,12 @@ it('is off until it’s turned on, and says what taking part makes known', async
   fireEvent.click(screen.getByRole('button', { name: 'Add' }))
   expect(await screen.findByText('Other')).toBeInTheDocument()
   expect(screen.getByText(/3 servers known, 1 of them asked in turn/)).toBeInTheDocument()
-  expect(screen.getByText(/not reached yet · hasn’t answered 2 times/)).toBeInTheDocument()
+  expect(screen.getAllByText(/not reached yet · hasn’t answered 2 times/)).toHaveLength(2)
+  // How each one's answers have checked out, and one that was stopped for them.
+  expect(screen.getByText('12 of its answers checked against the source: all matched')).toBeInTheDocument()
+  expect(screen.getByText('3 of its 9 answers checked against the source didn’t match')).toBeInTheDocument()
+  expect(screen.getByText('Stopped')).toBeInTheDocument()
+  expect(screen.getByText(/weren’t what the source says\. Nothing more is asked of it/)).toBeInTheDocument()
 
   // Turning it off keeps them, for turning it on again; forgetting is asked for, and asked about.
   fireEvent.click(part)

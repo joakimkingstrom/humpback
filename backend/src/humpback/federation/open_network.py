@@ -25,6 +25,9 @@ can't point this one at the home network.
 **Getting in.** An admin gives the address of one server that takes part; a paired server
 that takes part counts too. (A published list to start from comes later.)
 
+**What they may give each other** is answers from the source, believed only as far as the
+giving server has earned: humpback.federation.standing.
+
 **Stopping.** Turning it off keeps the servers learnt of, for when it's turned on again
 (they're tried afresh then); nothing is asked of them and nothing answered meanwhile.
 Forgetting them is the admin's own choice (`forget`).
@@ -160,6 +163,8 @@ async def add(
     if found == me.id:
         raise PairingError("That's this server itself.")
     row = await db.get(OpenServer, found)
+    if row is not None and row.stopped_at is not None:
+        raise PairingError(f"{name} was stopped: {row.problem}")
     if row is None:
         row = OpenServer(key_id=found, public_key=signing.b64(public), told_by=told_by)
         db.add(row)
@@ -187,6 +192,25 @@ class Busy(Exception):
         self.again_in = again_in
 
 
+def asker(
+    me: OurKey, *, method: str, path: str, query: str, body: bytes, headers: dict[str, str]
+) -> tuple[str, dict[str, Any]]:
+    """Who asks, for a request a server of the open network signed with the key it sends
+    along: its key id, and what it said. BadSignature when it isn't signed as it should be."""
+    signed = signing.read(
+        method=method, path=path, query=query, body=body, headers=headers, me=me.id
+    )
+    try:
+        said = json.loads(body)
+        public = signing.unb64(str(said["key"]))
+    except (ValueError, KeyError, TypeError) as exc:
+        raise BadSignature("no key sent") from exc
+    if len(public) != 32 or signed.signer != signing.key_id(public) or public == me.public:
+        raise BadSignature("signed with another key than the one sent")
+    signed.check(public)
+    return signed.signer, said
+
+
 async def meet(
     db: AsyncSession,
     settings: Settings,
@@ -205,22 +229,12 @@ async def meet(
     nothing of it is kept. The answer: a few of this server's neighbours. BadSignature when
     it isn't signed as it should be; Busy when there's no place this round."""
     rng = rng or random.Random()  # noqa: S311 (which neighbours to name, not a secret)
-    signed = signing.read(
-        method=method, path=path, query=query, body=body, headers=headers, me=me.id
-    )
-    try:
-        said = json.loads(body)
-        public = signing.unb64(str(said["key"]))
-    except (ValueError, KeyError, TypeError) as exc:
-        raise BadSignature("no key sent") from exc
-    if len(public) != 32 or signed.signer != signing.key_id(public) or public == me.public:
-        raise BadSignature("signed with another key than the one sent")
-    signed.check(public)
+    signer, _ = asker(me, method=method, path=path, query=query, body=body, headers=headers)
     mine = await _neighbours(db)
     at = now if now is not None else utcnow().timestamp()
-    if not places.take(signed.signer, any(n.key_id == signed.signer for n in mine), at):
+    if not places.take(signer, any(n.key_id == signer for n in mine), at):
         raise Busy(places.again_in(at))
-    reached = [n for n in mine if n.last_reached_at is not None and n.key_id != signed.signer]
+    reached = [n for n in mine if n.last_reached_at is not None and n.key_id != signer]
     return {
         "name": await keys.name(db, settings),
         "key_id": me.id,
@@ -298,7 +312,9 @@ async def _fill(db: AsyncSession, http: httpx.AsyncClient, me: OurKey, rng: rand
     spare = list(
         await db.scalars(
             select(OpenServer).where(
-                OpenServer.neighbour.is_(False), OpenServer.silent < rounds.SILENT
+                OpenServer.neighbour.is_(False),
+                OpenServer.silent < rounds.SILENT,
+                OpenServer.stopped_at.is_(None),
             )
         )
     )
@@ -329,7 +345,7 @@ async def round_(
     """One round: compare notes with two neighbours, and take up what they told of by the
     rules. `http` is `client()` (or a test's). Commits. Counts, for the log."""
     rng = rng or random.Random()  # noqa: S311 (who to ask, not a secret)
-    out = {"asked": 0, "answered": 0, "new": 0}
+    out = {"asked": 0, "answered": 0, "new": 0, "taken": 0}
     if not await is_on(db):
         return out
     mine = await _neighbours(db)
@@ -341,12 +357,16 @@ async def round_(
     now = utcnow()
     busy = {n.key_id: n.busy_until.timestamp() for n in mine if n.busy_until is not None}
     name = await keys.name(db, settings)
+    from humpback.federation import standing  # (it builds on this module)
+
+    want = await standing.wanted(db)
     for key_id in rounds.pick(list(by_id), busy, now.timestamp(), rng):
         out["asked"] += 1
         told = await _ask(http, settings, name, me, by_id[key_id], rng)
         if told is None:
             continue
         out["answered"] += 1
+        out["taken"] += await standing.take(db, http, settings, me, by_id[key_id], want, rng)
         current = [n.key_id for n in await _neighbours(db)]
         where = {one.key_id: one.address for one in told if one.key_id != me.id}
         after = rounds.mix(current, list(where), me.id, rng)
@@ -367,7 +387,11 @@ async def round_(
     if count > MOST_KNOWN:
         old = (
             select(OpenServer.key_id)
-            .where(OpenServer.neighbour.is_(False))
+            .where(
+                OpenServer.neighbour.is_(False),
+                OpenServer.stopped_at.is_(None),  # (one stopped is remembered as that)
+                OpenServer.checked == 0,
+            )
             .order_by(OpenServer.added_at)
             .limit(count - MOST_KNOWN)
         )

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from typing import Any
 
 from sqlalchemy import (
     BigInteger,
@@ -15,11 +16,13 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from humpback.db.models.base import Base
 
 __all__ = [
+    "OpenClaim",
     "OpenServer",
     "Peer",
     "PeerGrant",
@@ -187,3 +190,39 @@ class OpenServer(Base):
     last_reached_at: Mapped[dt.datetime | None]
     silent: Mapped[int] = mapped_column(default=0, server_default="0")  # asks unanswered in a row
     busy_until: Mapped[dt.datetime | None]
+    # Earned trust (humpback.federation.standing). `taken`: its answers kept, ever.
+    # `checked` and `mismatches`: those judged by what the source said, and those that
+    # didn't match. `ok_since`: when the first matched. `asked`: {bucket: when it was last
+    # asked for}. `check_day`, `checks_that_day`: the source is asked about only a few a day.
+    taken: Mapped[int] = mapped_column(default=0, server_default="0")
+    checked: Mapped[int] = mapped_column(default=0, server_default="0")
+    mismatches: Mapped[int] = mapped_column(default=0, server_default="0")
+    ok_since: Mapped[dt.datetime | None]
+    check_day: Mapped[dt.date | None]
+    checks_that_day: Mapped[int] = mapped_column(default=0, server_default="0")
+    asked: Mapped[dict[str, str]] = mapped_column(JSONB, default=dict, server_default="{}")
+    # [{key, said, found, pack, at}]: its answers that didn't match the source (the latest).
+    evidence: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list, server_default="[]")
+    # Set when too many didn't match: no neighbour, asked nothing, answered nothing.
+    stopped_at: Mapped[dt.datetime | None]
+    problem: Mapped[str | None] = mapped_column(Text)
+
+
+class OpenClaim(Base):
+    """An answer of the source's as a server of the open network gave it, to something this
+    server would otherwise ask the source. Kept apart, used by nothing, until the source's
+    own answer judges it (humpback.federation.standing)."""
+
+    __tablename__ = "open_claims"
+    __table_args__ = (
+        UniqueConstraint("key", "server", name="uq_open_claims"),
+        Index("ix_open_claims_server", "server"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    key: Mapped[str] = mapped_column(String(60))
+    server: Mapped[str] = mapped_column(ForeignKey("open_servers.key_id", ondelete="CASCADE"))
+    value: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    fetched_at: Mapped[dt.datetime]
+    pack: Mapped[str] = mapped_column(String(64))
+    got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())

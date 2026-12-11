@@ -40,7 +40,15 @@ from humpback.api.schemas import (
     ServerNameIn,
 )
 from humpback.db.models import OpenServer, Peer, PeerGrant, PeerInvite
-from humpback.federation import keys, open_network, pairing, serving, shared, signing
+from humpback.federation import (
+    keys,
+    open_network,
+    pairing,
+    serving,
+    shared,
+    signing,
+    standing,
+)
 from humpback.federation.keys import OurKey
 from humpback.federation.pairing import PairingError
 from humpback.federation.signing import BadSignature
@@ -300,15 +308,65 @@ async def overview(
     return out
 
 
+@peers.post("/open/claims")
+async def open_claims(request: Request, db: DbDep, cipher: CipherDep) -> dict[str, Any]:
+    """A server of the open network asking for a bucket of what this one fetched from the
+    source itself: signed with its own key, which it sends. Answered with a signed pack,
+    only while this server takes part (humpback.federation.standing)."""
+    if not await open_network.is_on(db):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in the open network")
+    body = await _body(request)
+    me = await keys.ours(db, cipher)
+    try:
+        return await standing.give(
+            db,
+            me,
+            method="POST",
+            path=request.url.path,
+            query=request.url.query,
+            body=body,
+            headers=_headers(request),
+        )
+    except BadSignature as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed as it should be") from exc
+    except standing.Stopped as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not answered") from exc
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Not a bucket") from exc
+    except open_network.Busy as exc:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Busy this round",
+            headers={"Retry-After": str(max(1, math.ceil(exc.again_in)))},
+        ) from exc
+
+
 async def _open_out(db: DbDep, settings: SettingsDep) -> OpenNetworkOut:
     rows = await db.scalars(
-        select(OpenServer).where(OpenServer.neighbour.is_(True)).order_by(OpenServer.name)
+        select(OpenServer)
+        .where(OpenServer.neighbour.is_(True) | OpenServer.stopped_at.is_not(None))
+        .order_by(OpenServer.name)
     )
     return OpenNetworkOut(
         on=await open_network.is_on(db),
         can=settings.app_url.startswith("https://"),
         known=await db.scalar(select(func.count()).select_from(OpenServer)) or 0,
-        servers=[OpenServerOut.model_validate(row, from_attributes=True) for row in rows],
+        servers=[
+            OpenServerOut(
+                key_id=row.key_id,
+                name=row.name,
+                address=row.address,
+                neighbour=row.neighbour,
+                last_reached_at=row.last_reached_at,
+                silent=row.silent,
+                checked=row.checked,
+                mismatches=row.mismatches,
+                standing=standing.has_standing(row),
+                stopped_at=row.stopped_at,
+                problem=row.problem,
+            )
+            for row in rows
+        ],
     )
 
 

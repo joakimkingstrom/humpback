@@ -447,7 +447,7 @@ async def take_metadata(timestamp: int | None = None) -> None:
     (humpback.federation.metadata)."""
     from humpback import claims
     from humpback.db.models import Peer
-    from humpback.federation import keys, metadata
+    from humpback.federation import keys, metadata, open_network, standing
     from humpback.security.crypto import token_cipher
 
     taken = 0
@@ -462,6 +462,15 @@ async def take_metadata(timestamp: int | None = None) -> None:
             if peer is not None:
                 taken += await metadata.take(db, http, me, peer)
         checked, stopped = await metadata.check(db, http)
+        # The open network's answers: a few of each server's a day, to see what it's worth.
+        if await open_network.is_on(db):
+            judged, left_out = await standing.check(db, http)
+            if judged:
+                log.info(
+                    "open network: %d answers asked of MusicBrainz, %d servers stopped",
+                    judged, len(left_out),
+                )  # fmt: skip
+                await enqueue_retake_metadata()
     if taken or checked:
         log.info("Metadata from paired servers: %d answers taken, %d checked", taken, checked)
     if taken or stopped:

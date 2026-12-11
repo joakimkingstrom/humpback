@@ -150,6 +150,11 @@ class OpenServerOut(BaseModel):
     neighbour: bool = Field(description="One of the few this server compares notes with.")
     last_reached_at: dt.datetime | None
     silent: int = Field(description="Times in a row it hasn't answered.")
+    checked: int = Field(description="Its answers judged by what the source said.")
+    mismatches: int = Field(description="Those that didn't match.")
+    standing: bool = Field(description="Enough matched, over long enough, to have standing.")
+    stopped_at: dt.datetime | None = Field(description="Too many didn't match: left out.")
+    problem: str | None
 
 
 class OpenNetworkOut(BaseModel):
@@ -158,7 +163,7 @@ class OpenNetworkOut(BaseModel):
     on: bool
     can: bool = Field(description="This server's own address is https, as taking part needs.")
     known: int = Field(description="Servers known of, the neighbours among them.")
-    servers: list[OpenServerOut] = Field(description="The neighbours.")
+    servers: list[OpenServerOut] = Field(description="The neighbours, and servers stopped.")
 
 
 class OpenNetworkIn(BaseModel):

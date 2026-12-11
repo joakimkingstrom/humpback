@@ -252,7 +252,7 @@ async def test_a_round_takes_up_only_servers_found_where_they_were_said_to_be(
         await open_network.add(db, http, me, first.address)
         await db.commit()
         did = await open_network.round_(db, http, settings, me, rng)
-    assert did == {"asked": 1, "answered": 1, "new": 1}
+    assert did == {"asked": 1, "answered": 1, "new": 1, "taken": 0}
     known = await _known()
     assert set(known) == {"First", "Second"}
     assert known["Second"].neighbour and known["Second"].told_by == first.id

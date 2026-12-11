@@ -73,18 +73,36 @@ export function OpenNetworkCard({ className = '' }: { className?: string }) {
             <p className="text-muted">
               {now.known === 0
                 ? 'No servers known yet. A paired server that takes part is found by itself; or give the address of one that does.'
-                : `${formatCount(now.known)} ${now.known === 1 ? 'server' : 'servers'} known, ${formatCount(now.servers.length)} of them asked in turn every few minutes.`}
+                : `${formatCount(now.known)} ${now.known === 1 ? 'server' : 'servers'} known, ${formatCount(now.servers.filter((s) => s.neighbour).length)} of them asked in turn every few minutes.`}
+            </p>
+            <p className="text-muted">
+              What these servers have looked up is kept apart and used by nothing. A few of each one’s answers a day are checked against the
+              source; a server has standing once fifty have matched over three weeks, and is stopped when they keep being wrong.
             </p>
             {now.servers.length > 0 && (
               <ul className="divide-y divide-border">
                 {now.servers.map((s) => (
                   <li key={s.key_id} className="py-2">
-                    <span className="block font-medium">{s.name}</span>
+                    <span className="block font-medium">
+                      {s.name}
+                      {s.stopped_at ? <span className="ml-2 text-xs font-normal text-danger">Stopped</span> : null}
+                      {s.standing ? <span className="ml-2 text-xs font-normal text-muted">Has standing</span> : null}
+                    </span>
                     <span className="block break-all text-xs text-muted">
                       {s.address}
                       {s.last_reached_at ? ` · reached ${formatRelative(s.last_reached_at)}` : ' · not reached yet'}
                       {s.silent > 0 ? ` · hasn’t answered ${formatCount(s.silent)} ${s.silent === 1 ? 'time' : 'times'}` : ''}
                     </span>
+                    {s.checked > 0 && (
+                      <span className="block text-xs text-muted">
+                        {s.mismatches === 0
+                          ? `${formatCount(s.checked)} of its answers checked against the source: all matched`
+                          : `${formatCount(s.mismatches)} of its ${formatCount(s.checked)} answers checked against the source didn’t match`}
+                      </span>
+                    )}
+                    {s.stopped_at && s.problem && (
+                      <span className="block text-xs text-muted">{s.problem} Nothing more is asked of it.</span>
+                    )}
                   </li>
                 ))}
               </ul>

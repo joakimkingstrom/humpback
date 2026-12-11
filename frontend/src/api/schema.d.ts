@@ -14988,7 +14988,7 @@ export interface components {
             known: number;
             /**
              * Servers
-             * @description The neighbours.
+             * @description The neighbours, and servers stopped.
              */
             servers: components["schemas"]["OpenServerOut"][];
         };
@@ -15020,6 +15020,28 @@ export interface components {
              * @description Times in a row it hasn't answered.
              */
             silent: number;
+            /**
+             * Checked
+             * @description Its answers judged by what the source said.
+             */
+            checked: number;
+            /**
+             * Mismatches
+             * @description Those that didn't match.
+             */
+            mismatches: number;
+            /**
+             * Standing
+             * @description Enough matched, over long enough, to have standing.
+             */
+            standing: boolean;
+            /**
+             * Stopped At
+             * @description Too many didn't match: left out.
+             */
+            stopped_at: string | null;
+            /** Problem */
+            problem: string | null;
         };
         /**
          * OwnImportIn

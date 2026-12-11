@@ -90,12 +90,14 @@ class Places:
     began: float = 0.0
     answered: set[Hashable] = field(default_factory=set)
     others: int = 0
+    followed: dict[Hashable, int] = field(default_factory=dict)
 
     def _turn(self, now: float) -> None:
         if now - self.began >= ROUND:
             self.began = now - (now - self.began) % ROUND if self.began else now
             self.answered = set()
             self.others = 0
+            self.followed = {}
 
     def take(self, asker: Hashable, mine: bool, now: float) -> bool:
         """`mine`: the asker is one of this server's neighbours, or known to it."""
@@ -107,6 +109,15 @@ class Places:
                 return False
             self.others += 1
         self.answered.add(asker)
+        return True
+
+    def follow(self, asker: Hashable, most: int, now: float) -> bool:
+        """Whether a server answered this round may ask what follows from it (the pages of
+        what it came for), `most` times: that's part of the same exchange, not a new place."""
+        self._turn(now)
+        if asker not in self.answered or self.followed.get(asker, 0) >= most:
+            return False
+        self.followed[asker] = self.followed.get(asker, 0) + 1
         return True
 
     def again_in(self, now: float) -> float:

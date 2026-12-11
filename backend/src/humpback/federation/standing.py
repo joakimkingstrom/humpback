@@ -1,0 +1,461 @@
+"""Earned trust: what a server of the open network must do before anything it says counts.
+
+A server nobody here paired with is believed about nothing. This is how one comes to have
+**standing**, which is what later steps go by (using what several such servers agree on):
+
+**Answers, by the bucket.** Every key a claim can have falls in one of 256 buckets (the
+first byte of its SHA-256). At a round's meeting this server asks the neighbour for one
+bucket of what it fetched from the source itself: `POST /federation/open/claims`, signed
+like the meeting, answered with a pack the neighbour signs. A bucket is asked for because
+this server wants something in it, but which thing isn't said: asking shows little of
+what's in the library. Only answers to what this server would otherwise ask the source
+are kept, apart from everything else (`open_claims`), and nothing uses them.
+
+**Checks.** A few of each server's answers a day are asked of the source as well. What
+the source says is this server's own answer from then on (it was going to ask anyway),
+and every server's answer to that key is judged by it: matched, or not. Once judged, the
+answers are let go; the counts stay on the server.
+
+**Standing** is fifty answers that matched, the first of them at least three weeks ago,
+and not being stopped. It costs a newcomer weeks and real lookups; a thousand fresh
+servers have none.
+
+**Stopping.** When mismatches keep coming (three, and more than a tenth of what was
+checked: an honest edit at the source explains one, not a run), the server is stopped:
+what it gave is taken out, it's no neighbour, nothing more is asked of it or answered to
+it, and the signed packs with the mismatches are kept as evidence.
+
+Not here yet: using what servers with standing agree on, and catching a server that tells
+different servers different things.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import binascii
+import datetime as dt
+import hashlib
+import json
+import logging
+import random
+from typing import Any
+
+import httpx
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from humpback import claims, musicbrainz
+from humpback.config import Settings
+from humpback.db.models import Claim, ClaimPack, OpenClaim, OpenServer, Peer
+from humpback.db.models.base import utcnow
+from humpback.federation import keys, metadata, open_network, pairing, rounds, signing
+from humpback.federation.keys import OurKey
+from humpback.federation.pairing import PairingError
+
+log = logging.getLogger(__name__)
+
+CLAIMS = "/federation/open/claims"
+BUCKETS = 256
+PAGES = 2  # pages of a bucket asked for at one meeting
+AGAIN_DAYS = 7  # before a bucket is asked of the same server again
+MOST_A_KEY = 5  # servers whose answer to one key is kept
+A_DAY = 3  # of one server's answers asked of the source a day
+CHECKS = 12  # a run
+EARN = 50  # answers that matched before a server has standing...
+EARN_DAYS = 21  # ...and the days since the first of them
+KINDS = (claims.RELEASE, claims.COVER, claims.COUNTRY)  # (members are looked up when shown)
+PAUSE = 1.0
+
+
+def bucket(key: str) -> int:
+    """Which of the 256 buckets a claim's key is in."""
+    return hashlib.sha256(key.encode()).digest()[0]
+
+
+def has_standing(server: OpenServer, now: dt.datetime | None = None) -> bool:
+    """Whether a server of the open network has earned standing."""
+    now = now or utcnow()
+    return (
+        server.stopped_at is None
+        and server.ok_since is not None
+        and server.checked - server.mismatches >= EARN
+        and now - server.ok_since >= dt.timedelta(days=EARN_DAYS)
+    )
+
+
+# --- giving ---------------------------------------------------------------------------------
+
+
+class Stopped(Exception):
+    """The asking server was stopped here: it's answered nothing."""
+
+
+class _Wants(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    bucket: int = Field(ge=0, lt=BUCKETS)
+    after: str | None = Field(default=None, max_length=60)
+
+
+async def give(
+    db: AsyncSession,
+    me: OurKey,
+    *,
+    method: str,
+    path: str,
+    query: str,
+    body: bytes,
+    headers: dict[str, str],
+    now: float | None = None,
+) -> dict[str, Any]:
+    """A server of the open network asks for a bucket of what this one fetched from the
+    source itself: a signed pack of up to a page, and the key to go on after when there's
+    more. BadSignature, Busy (no place this round), Stopped, or ValueError (not a bucket)."""
+    signer, said = open_network.asker(
+        me, method=method, path=path, query=query, body=body, headers=headers
+    )
+    try:
+        wants = _Wants.model_validate(said)
+    except ValidationError as exc:
+        raise ValueError("not a bucket") from exc
+    row = await db.get(OpenServer, signer)
+    if row is not None and row.stopped_at is not None:
+        raise Stopped
+    at = now if now is not None else utcnow().timestamp()
+    # Part of the exchange a meeting this round began, or an exchange of its own.
+    places = open_network.places
+    if not places.follow(signer, PAGES, at) and not places.take(
+        signer, row is not None and row.neighbour, at
+    ):
+        raise open_network.Busy(places.again_in(at))
+    mine = sorted(
+        key
+        for key in await metadata.held(db)
+        if bucket(key) == wants.bucket and (wants.after is None or key > wants.after)
+    )
+    page = mine[: metadata.PAGE]
+    out = await metadata.pack(db, me, page)
+    out["next"] = page[-1] if len(mine) > len(page) else None
+    return out
+
+
+# --- taking ---------------------------------------------------------------------------------
+
+
+async def wanted(db: AsyncSession) -> dict[int, set[str]]:
+    """What this server would otherwise ask the source, by bucket."""
+    out: dict[int, set[str]] = {}
+    for key in await metadata.wanted(db):
+        if key.split("/", 1)[0] in KINDS:
+            out.setdefault(bucket(key), set()).add(key)
+    return out
+
+
+def _read(
+    server: OpenServer, answer: Any, which: int, after: str | None
+) -> tuple[str, str, list[metadata._ClaimIn], str | None]:
+    """A bucket's page as a server gave it: the pack's text, its signature, its claims and
+    the key to go on after. PairingError when it isn't signed by the server, or isn't what
+    was asked for."""
+    unreadable = PairingError(f"{server.name} gave answers that can't be read.")
+    if not isinstance(answer, dict):
+        raise unreadable
+    body, signature, more = answer.get("pack"), answer.get("signature"), answer.get("next")
+    if not isinstance(body, str) or not isinstance(signature, str) or len(body) > 8_000_000:
+        raise unreadable
+    try:
+        public = Ed25519PublicKey.from_public_bytes(signing.unb64(server.public_key))
+        public.verify(signing.unb64(signature), metadata.SIGNS + body.encode())
+    except (InvalidSignature, ValueError, binascii.Error) as exc:
+        raise PairingError(f"{server.name} gave answers it hadn't signed.") from exc
+    try:
+        read = metadata._PackIn.model_validate_json(body)
+    except ValidationError as exc:
+        raise unreadable from exc
+    if read.signer != server.key_id:
+        raise unreadable
+    last = after or ""
+    for claim in read.claims:
+        if bucket(claim.key) != which or claim.key <= last:
+            raise unreadable
+        if claim.asked != claims.asked(claim.key):
+            raise unreadable
+        last = claim.key
+    if more is not None and (
+        not isinstance(more, str) or not claims.KEY.match(more) or more < last
+    ):
+        raise unreadable
+    return body, signature, read.claims, more
+
+
+async def _keep(
+    db: AsyncSession,
+    server: OpenServer,
+    body: str,
+    signature: str,
+    given: list[metadata._ClaimIn],
+    now: dt.datetime,
+) -> int:
+    """Keep a server's answers to what this one wants, apart and unused. How many."""
+    unreadable = PairingError(f"{server.name} gave answers that can't be read.")
+    if not given:
+        return 0
+    full = set(
+        await db.scalars(
+            select(OpenClaim.key)
+            .where(OpenClaim.key.in_([c.key for c in given]), OpenClaim.server != server.key_id)
+            .group_by(OpenClaim.key)
+            .having(func.count() >= MOST_A_KEY)
+        )
+    )
+    named = hashlib.sha256(body.encode()).hexdigest()
+    rows = []
+    for claim in given:
+        if claim.key in full:
+            continue
+        try:
+            value = metadata.clean(claim.key, claim.value)
+            fetched = dt.datetime.fromisoformat(claim.fetched)
+        except ValueError as exc:
+            raise unreadable from exc
+        if fetched.tzinfo is None or fetched > now + dt.timedelta(minutes=5):
+            raise unreadable
+        rows.append(
+            {"key": claim.key, "server": server.key_id, "value": value, "fetched_at": fetched,
+             "pack": named, "got_at": now}
+        )  # fmt: skip
+    if not rows:
+        return 0
+    await db.execute(
+        insert(ClaimPack)
+        .values(
+            hash=named, peer_id=None, peer_name=server.name, key_id=server.key_id,
+            public_key=server.public_key, signature=signature, body=body, claims=len(rows),
+        )
+        .on_conflict_do_nothing()
+    )  # fmt: skip
+    stmt = insert(OpenClaim).values(rows)
+    await db.execute(
+        stmt.on_conflict_do_update(
+            constraint="uq_open_claims",
+            set_={n: stmt.excluded[n] for n in ("value", "fetched_at", "pack", "got_at")},
+        )
+    )
+    return len(rows)
+
+
+async def _ask(
+    http: httpx.AsyncClient,
+    settings: Settings,
+    name: str,
+    me: OurKey,
+    server: OpenServer,
+    which: int,
+    after: str | None,
+    rng: random.Random,
+) -> Any:
+    """One page of a bucket from a server: its answer, or None when it gave none (busy is
+    noted on its row, as at a meeting)."""
+    said: dict[str, Any] = {
+        "name": name, "address": settings.app_url, "key": signing.b64(me.public),
+        "bucket": which,
+    }  # fmt: skip
+    if after is not None:
+        said["after"] = after
+    body = json.dumps(said).encode()
+    headers = signing.sign(
+        me.private, me.id, method="POST", path=CLAIMS, body=body, to=server.key_id
+    )
+    try:
+        got = await http.post(
+            f"{server.address}{CLAIMS}",
+            content=body,
+            headers={**headers, "content-type": "application/json"},
+        )
+    except httpx.HTTPError:
+        return None
+    if got.status_code in (429, 503):
+        try:
+            asked = float(got.headers.get("retry-after", ""))
+        except ValueError:
+            asked = float(rounds.ROUND)
+        wait = rounds.wait(min(max(asked, 1.0), pairing.MOST_WAIT), rng)
+        server.busy_until = utcnow() + dt.timedelta(seconds=wait)
+        return None
+    if got.status_code != 200 or len(got.content) > 8_100_000:
+        return None
+    try:
+        return got.json()
+    except ValueError:
+        return None
+
+
+async def take(
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    settings: Settings,
+    me: OurKey,
+    server: OpenServer,
+    want: dict[int, set[str]],
+    rng: random.Random,
+) -> int:
+    """After meeting a neighbour: ask it for one bucket this server wants something from,
+    and hasn't asked it for lately. Returns how many answers were kept. The caller commits."""
+    if server.stopped_at is not None or not want:
+        return 0
+    if await db.scalar(select(Peer.id).where(Peer.key_id == server.key_id)) is not None:
+        return 0  # (a paired server is asked as one: humpback.federation.metadata)
+    now = utcnow()
+    asked = dict(server.asked or {})
+    again = now - dt.timedelta(days=AGAIN_DAYS)
+    due = sorted(
+        b for b in want if str(b) not in asked or dt.datetime.fromisoformat(asked[str(b)]) < again
+    )
+    if not due:
+        return 0
+    which = rng.choice(due)
+    name = await keys.name(db, settings)
+    kept = 0
+    after: str | None = None
+    try:
+        for _ in range(PAGES):
+            answer = await _ask(http, settings, name, me, server, which, after, rng)
+            if answer is None:
+                return kept
+            body, signature, given, after = _read(server, answer, which, after)
+            mine = [claim for claim in given if claim.key in want[which]]
+            kept += await _keep(db, server, body, signature, mine, now)
+            if after is None:
+                break
+    except PairingError as exc:
+        log.info("open network: %s", exc)
+    asked[str(which)] = now.isoformat()
+    server.asked = asked
+    server.taken += kept
+    return kept
+
+
+# --- checking -------------------------------------------------------------------------------
+
+
+async def stop(db: AsyncSession, server: OpenServer, now: dt.datetime) -> None:
+    """Too many of a server's answers didn't match the source: it's no neighbour, what it
+    gave is taken out, and nothing more is asked of it or answered to it."""
+    server.stopped_at = now
+    server.neighbour = False
+    server.problem = (
+        f"{server.mismatches} of the {server.checked} answers checked weren't what the source says."
+    )
+    await db.execute(delete(OpenClaim).where(OpenClaim.server == server.key_id))
+
+
+async def judge(db: AsyncSession, key: str, found: dict[str, Any], now: dt.datetime) -> list[str]:
+    """The source's answer to a key is known: every server's answer to it is judged by it,
+    and let go. Returns the servers stopped for it."""
+    stopped: list[str] = []
+    packs: set[str] = set()
+    for claim in list(await db.scalars(select(OpenClaim).where(OpenClaim.key == key))):
+        server = await db.get(OpenServer, claim.server)
+        packs.add(claim.pack)
+        await db.delete(claim)
+        if server is None or server.stopped_at is not None:
+            continue
+        server.checked += 1
+        if metadata.same(key, claim.value, found):
+            if server.ok_since is None:
+                server.ok_since = now
+            continue
+        server.mismatches += 1
+        server.evidence = [
+            {"key": key, "said": claim.value, "found": found, "pack": claim.pack,
+             "at": now.isoformat()},
+            *server.evidence,
+        ][: metadata.MOST_EVIDENCE]  # fmt: skip
+        await db.execute(update(ClaimPack).where(ClaimPack.hash == claim.pack).values(flagged=True))
+        if (
+            server.mismatches >= metadata.STOP_AT
+            and server.mismatches > server.checked * metadata.STOP_SHARE
+        ):
+            await db.flush()
+            await stop(db, server, now)
+            stopped.append(server.key_id)
+            log.warning("open network: %s stopped: %s", server.name, server.problem)
+    await db.flush()
+    # A pack nothing refers to any more, and that isn't evidence, has done its work.
+    if packs:
+        await db.execute(
+            delete(ClaimPack).where(
+                ClaimPack.hash.in_(packs),
+                ClaimPack.peer_id.is_(None),
+                ClaimPack.flagged.is_(False),
+                ClaimPack.hash.not_in(select(OpenClaim.pack)),
+                ClaimPack.hash.not_in(select(Claim.pack).where(Claim.pack.is_not(None))),
+            )
+        )
+    return stopped
+
+
+async def check(
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    limit: int = CHECKS,
+    rng: random.Random | None = None,
+) -> tuple[int, list[str]]:
+    """Ask the source about a few of each server's answers: how many were asked, and the
+    servers stopped. Stops early when MusicBrainz is busy (tried next run). Commits."""
+    rng = rng or random.Random()  # noqa: S311 (which answers to check, not a secret)
+    now = utcnow()
+    today = now.date()
+    done = 0
+    stopped: list[str] = []
+    with_answers = select(OpenClaim.server).distinct()
+    ids = list(
+        await db.scalars(
+            select(OpenServer.key_id)
+            .where(OpenServer.stopped_at.is_(None), OpenServer.key_id.in_(with_answers))
+            .order_by(OpenServer.key_id)
+        )
+    )
+    rng.shuffle(ids)
+    busy = False
+    while ids and done < limit and not busy:
+        # One of each server's at a time, in turn, so no server's checks crowd out another's.
+        again: list[str] = []
+        for key_id in ids:
+            if done >= limit:
+                break
+            server = await db.get(OpenServer, key_id)
+            if server is None or server.stopped_at is not None:
+                continue
+            if server.check_day != today:
+                server.check_day, server.checks_that_day = today, 0
+            if server.checks_that_day >= A_DAY:
+                continue
+            keys_ = list(
+                await db.scalars(
+                    select(OpenClaim.key).where(OpenClaim.server == key_id).order_by(OpenClaim.key)
+                )
+            )
+            if not keys_:
+                continue
+            key = rng.choice(keys_)
+            if done:
+                await asyncio.sleep(PAUSE)
+            try:
+                found, raw = await claims.fetch(http, key)
+            except musicbrainz.MusicBrainzError as exc:
+                log.info("Checking the open network's answers paused: %s", exc)
+                busy = True
+                break
+            await metadata.own_answer(db, key, found, raw, now)
+            server.checks_that_day += 1
+            done += 1
+            stopped += await judge(db, key, found, now)
+            await db.commit()
+            again.append(key_id)
+        ids = again
+    await db.commit()
+    return done, stopped
