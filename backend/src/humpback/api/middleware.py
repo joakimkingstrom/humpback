@@ -180,6 +180,11 @@ class RateLimiter:
         now = time.monotonic()
         return sum(1 for at in self._hits.get((bucket, key), ()) if now - at <= window) >= limit
 
+    def again_in(self, bucket: str, key: str, *, window: float) -> float:
+        """The seconds until the oldest hit counted leaves the window (0: nothing counted)."""
+        hits = self._hits.get((bucket, key))
+        return max(0.0, window - (time.monotonic() - hits[0])) if hits else 0.0
+
     def hit(self, bucket: str, key: str, *, limit: int, window: float) -> bool:
         """Records a hit; returns False if the limit is exceeded."""
         now = time.monotonic()

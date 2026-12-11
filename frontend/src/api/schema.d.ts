@@ -15293,6 +15293,11 @@ export interface components {
              * @description How quickly it answers this server's requests lately, in milliseconds.
              */
             reply_ms?: number | null;
+            /**
+             * Busy Until
+             * @description It said it was busy: this server leaves it alone until then, but for what someone is waiting for (playing a track, saying hello).
+             */
+            busy_until?: string | null;
         };
         /** PersonPermissionOut */
         PersonPermissionOut: {

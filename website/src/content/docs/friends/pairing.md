@@ -23,7 +23,7 @@ Each server has a key of its own, made the first time it's needed. A pairing is 
 
 - **Every request between the servers is signed** with the sender's key, for that receiver, with the time and a number used once. Anything else is refused.
 - **The link names the key** of the server that made it, so nobody in between can answer in its place.
-- **Each pairing has a limit** on requests an hour.
+- **Each pairing has a limit** on requests an hour. A server that reaches it is told when to come back, and leaves yours alone until then, apart from what someone is waiting for, such as a track to play.
 
 The page lists your pairings, with when each was last reached and how quickly it answers.
 

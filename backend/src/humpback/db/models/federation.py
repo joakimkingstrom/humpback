@@ -51,6 +51,9 @@ class Peer(Base):
     last_reached_at: Mapped[dt.datetime | None]  # a request of ours they answered
     # How quickly it answers our (small) requests: a running average, in milliseconds.
     reply_ms: Mapped[int | None]
+    # It said it was busy (or its limit for us was reached): not asked again before this,
+    # but for what someone here is waiting for.
+    busy_until: Mapped[dt.datetime | None]
 
 
 class PeerInvite(Base):

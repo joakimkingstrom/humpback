@@ -130,7 +130,11 @@ class _SharesIn(BaseModel):
 async def _get(
     http: httpx.AsyncClient, me: OurKey, peer: Peer, path: str, query: str = "", person: str = ""
 ) -> Any:
-    """A signed GET's JSON answer, or PairingError saying why there's none."""
+    """A signed GET's JSON answer, or PairingError saying why there's none. A server that
+    said it was busy isn't asked until its time is up: what's fetched this way (who shares
+    what, a catalogue, the analysis) can wait."""
+    if pairing.waiting(peer):
+        raise pairing.busy(peer)
     headers = signing.sign(
         me.private,
         me.id,
@@ -151,6 +155,8 @@ async def _get(
     except httpx.HTTPError as exc:
         raise PairingError(f"{peer.name} couldn't be reached.") from exc
     pairing.timed(peer, (time.monotonic() - began) * 1000, len(got.content))
+    if pairing.told_to_wait(peer, got):
+        raise pairing.busy(peer)
     if got.status_code != 200:
         raise PairingError(_said(got) or f"{peer.name} answered {got.status_code}.")
     peer.last_reached_at = utcnow()

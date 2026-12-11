@@ -25,6 +25,11 @@ class PeerOut(BaseModel):
         default=None,
         description="How quickly it answers this server's requests lately, in milliseconds.",
     )
+    busy_until: dt.datetime | None = Field(
+        default=None,
+        description="It said it was busy: this server leaves it alone until then, but for "
+        "what someone is waiting for (playing a track, saying hello).",
+    )
 
 
 class PeerInviteOut(BaseModel):

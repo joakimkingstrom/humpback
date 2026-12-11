@@ -19,7 +19,7 @@ import { useConfirm } from '../components/Confirm'
 import { fieldClass, cardGrid } from '../components/looks'
 import { ToCopy } from '../components/ToCopy'
 import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
-import { formatBytes, formatCount, formatRelative } from '../format'
+import { formatBytes, formatCount, formatRelative, formatTime } from '../format'
 
 /** A key's id in fours, to read out or compare by eye. */
 const inFours = (id: string) => id.match(/.{1,4}/g)?.join(' ') ?? id
@@ -307,6 +307,7 @@ function Paired({ peer, canShare, full }: { peer: Peer; canShare: boolean; full:
             {peer.last_heard_at ? ` · last heard from ${formatRelative(peer.last_heard_at)}` : ' · not heard from yet'}
             {peer.key_changed_at ? ` · its key changed ${formatRelative(peer.key_changed_at)}` : ''}
             {peer.reply_ms != null ? ` · answers in about ${formatCount(peer.reply_ms)} ms` : ''}
+            {peer.busy_until ? ` · busy: left alone until ${formatTime(peer.busy_until)}` : ''}
           </span>
         </span>
         <Button busy={hello.isPending} onClick={() => hello.mutate(peer.id)}>

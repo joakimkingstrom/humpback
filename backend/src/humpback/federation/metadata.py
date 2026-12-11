@@ -503,7 +503,11 @@ async def _ask(
     http: httpx.AsyncClient, me: OurKey, peer: Peer, path: str, *, query: str = "",
     body: bytes = b"",
 ) -> Any:  # fmt: skip
-    """A signed request's JSON answer (a POST when there's a body), or PairingError."""
+    """A signed request's JSON answer (a POST when there's a body), or PairingError. A
+    server that said it was busy isn't asked until its time is up: nobody is waiting for
+    this."""
+    if pairing.waiting(peer):
+        raise pairing.busy(peer)
     method = "POST" if body else "GET"
     headers = signing.sign(
         me.private, me.id, method=method, path=path, query=query, body=body, to=peer.key_id
@@ -523,6 +527,8 @@ async def _ask(
     except httpx.HTTPError as exc:
         raise PairingError(f"{peer.name} couldn't be reached.") from exc
     pairing.timed(peer, (time.monotonic() - began) * 1000, len(got.content))
+    if pairing.told_to_wait(peer, got):
+        raise pairing.busy(peer)
     if got.status_code != 200:
         raise PairingError(f"{peer.name} answered {got.status_code}.")
     peer.last_reached_at = utcnow()

@@ -18,6 +18,7 @@ import datetime as dt
 import hashlib
 import json
 import logging
+import random
 import re
 import secrets
 import time
@@ -33,7 +34,7 @@ from humpback import __version__
 from humpback.config import Settings
 from humpback.db.models import Peer, PeerGrant, PeerInvite, PeerNonce
 from humpback.db.models.base import utcnow
-from humpback.federation import keys, signing
+from humpback.federation import keys, rounds, signing
 from humpback.federation.keys import OurKey
 from humpback.federation.signing import BadSignature, b64, key_id, unb64
 from humpback.security.crypto import TokenCipher
@@ -251,7 +252,37 @@ async def ask(
         follow_redirects=False,
     )
     timed(peer, (time.monotonic() - began) * 1000, len(answer.content))
+    told_to_wait(peer, answer)
     return answer
+
+
+MOST_WAIT = 24 * 3600.0  # the longest a server is left alone because it said so
+
+
+def waiting(peer: Peer, now: dt.datetime | None = None) -> bool:
+    """Whether the peer asked to be left alone, and still is."""
+    return peer.busy_until is not None and peer.busy_until > (now or utcnow())
+
+
+def told_to_wait(peer: Peer, answer: httpx.Response) -> bool:
+    """Note a peer's "busy, try again later" (a 429 or a 503): it isn't asked again for as
+    long as it said (`Retry-After`, in seconds; a round when it didn't say) and a little
+    more, so the servers it turned away don't all come back at once. Whether it said so.
+    Saved with whatever the caller saves."""
+    if answer.status_code not in (429, 503):
+        return False
+    try:
+        asked = float(answer.headers.get("retry-after", ""))
+    except ValueError:
+        asked = float(rounds.ROUND)
+    asked = min(max(asked, 1.0), MOST_WAIT)
+    peer.busy_until = utcnow() + dt.timedelta(seconds=rounds.wait(asked, random.Random()))  # noqa: S311
+    return True
+
+
+def busy(peer: Peer) -> PairingError:
+    """What to say instead of asking a peer that's being left alone."""
+    return PairingError(f"{peer.name} is busy and asked to be left alone for a while.")
 
 
 def timed(peer: Peer, took_ms: float, size: int) -> None:

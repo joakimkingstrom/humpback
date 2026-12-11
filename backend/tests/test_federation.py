@@ -381,3 +381,85 @@ def test_a_signature_covers_the_body() -> None:
         signing.read(
             method="PUT", path="/federation/x", query="", body=body, headers=headers, me=me
         ).check(public)
+
+
+# --- busy, try later ------------------------------------------------------------------------
+
+
+async def test_a_refusal_says_when_to_come_back(app: FastAPI, plex: FakePlex) -> None:
+    owner, away, peer_id = await _paired(app, plex)
+    await owner.patch(f"{URL}/pairings/{peer_id}", json={"requests_per_hour": 1}, headers=CSRF)
+    assert (await away.ask("GET", "/federation/hello")).status_code == 200
+    refused = await away.ask("GET", "/federation/hello")
+    assert refused.status_code == 429
+    assert 1 <= int(refused.headers["retry-after"]) <= 3600
+    await owner.patch(f"{URL}/pairings/{peer_id}", json={"requests_per_hour": 0}, headers=CSRF)
+    assert (await away.ask("GET", "/federation/hello")).headers["retry-after"] == "3600"
+
+
+def test_a_busy_server_is_left_alone_for_as_long_as_it_said() -> None:
+    import datetime as dt
+
+    import httpx
+
+    from humpback.db.models import Peer
+    from humpback.db.models.base import utcnow
+    from humpback.federation import pairing, rounds
+
+    peer = Peer(name="Away", address="https://away.example", key_id="k", public_key="p")
+    assert not pairing.waiting(peer)
+    assert not pairing.told_to_wait(peer, httpx.Response(200))
+    assert not pairing.told_to_wait(peer, httpx.Response(404))
+    assert peer.busy_until is None
+
+    def left() -> float:
+        assert peer.busy_until is not None
+        return (peer.busy_until - utcnow()).total_seconds()
+
+    assert pairing.told_to_wait(peer, httpx.Response(429, headers={"Retry-After": "600"}))
+    assert pairing.waiting(peer) and 590 <= left() <= 901
+    # No time given, or one that can't be read: a round.
+    assert pairing.told_to_wait(peer, httpx.Response(503))
+    assert rounds.ROUND - 10 <= left() <= rounds.ROUND * 1.5 + 1
+    assert pairing.told_to_wait(peer, httpx.Response(429, headers={"Retry-After": "soon"}))
+    assert left() <= rounds.ROUND * 1.5 + 1
+    # Never longer than a day and a half, whatever it says.
+    assert pairing.told_to_wait(peer, httpx.Response(429, headers={"Retry-After": "99999999"}))
+    assert left() <= pairing.MOST_WAIT * 1.5 + 1
+    peer.busy_until = utcnow() - dt.timedelta(seconds=1)
+    assert not pairing.waiting(peer)
+
+
+async def test_what_can_wait_isnt_asked_of_a_busy_server() -> None:
+    import datetime as dt
+
+    import httpx
+
+    from humpback.db.models import Peer
+    from humpback.db.models.base import utcnow
+    from humpback.federation import metadata, shared
+    from humpback.federation.pairing import PairingError
+
+    asked: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.path)
+        return httpx.Response(429, headers={"Retry-After": "120"})
+
+    key = Ed25519PrivateKey.generate()
+    me = keys.OurKey(key, _public(key), None)
+    peer = Peer(name="Away", address="https://away.example", key_id="k" * 32, public_key="p")
+    async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as http:
+        with pytest.raises(PairingError, match="busy"):
+            await metadata._ask(http, me, peer, "/federation/claims/summary")
+        assert asked == ["/federation/claims/summary"] and peer.busy_until is not None
+        # Told once: neither the metadata nor the catalogue is asked for until its time is up.
+        with pytest.raises(PairingError, match="busy"):
+            await metadata._ask(http, me, peer, "/federation/claims/summary")
+        with pytest.raises(PairingError, match="busy"):
+            await shared._get(http, me, peer, "/federation/shares")
+        assert len(asked) == 1
+        peer.busy_until = utcnow() - dt.timedelta(seconds=1)
+        with pytest.raises(PairingError, match="busy"):
+            await shared._get(http, me, peer, "/federation/shares")
+        assert len(asked) == 2

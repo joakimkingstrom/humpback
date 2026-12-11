@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 from typing import Annotated, Any
 
 import httpx
@@ -113,7 +114,14 @@ async def _signed(request: Request, db: DbDep, cipher: CipherDep, *, light: bool
     bucket = "peer-light" if light else "peer"
     if allowed <= 0 or not limiter.hit(bucket, str(peer.id), limit=allowed, window=3600):
         await db.commit()
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "That's this hour's requests")
+        # When to come back: once the oldest request counted is an hour old (an hour, when
+        # nothing is answered at all). The asking server waits that long before it asks again.
+        wait = limiter.again_in(bucket, str(peer.id), window=3600) if allowed > 0 else 3600
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "That's this hour's requests",
+            headers={"Retry-After": str(max(1, math.ceil(wait)))},
+        )
     await db.commit()
     return From(peer, person, body, me)
 
@@ -208,7 +216,10 @@ async def ended(who: FromDep, db: DbDep) -> None:
 
 
 def _peer_out(peer: Peer) -> PeerOut:
-    return PeerOut.model_validate(peer, from_attributes=True)
+    out = PeerOut.model_validate(peer, from_attributes=True)
+    if not pairing.waiting(peer):
+        out.busy_until = None
+    return out
 
 
 def _invite_out(row: PeerInvite, link: str | None = None) -> PeerInviteOut:

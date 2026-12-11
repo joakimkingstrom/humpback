@@ -18,7 +18,9 @@ paired them, and everything one asks of the other is signed.
   against. Delete it, and nothing that server signs is believed.
 - **A key can be changed**: the new one is announced signed with the old, and published
   with that proof for a server that missed the announcement.
-- **A limit per pairing**: requests an hour.
+- **A limit per pairing**: requests an hour. Past it the answer is "busy" with when to
+  come back, and the asking server leaves this one alone until then (and a little longer),
+  but for what a person is waiting for (`pairing.told_to_wait`; the rules are in `rounds`).
 - **Grants**: "`name` at that server may do this here", kept per pairing: what sharing a
   library goes by (`serving`, the giving side; `shared`, the receiving side).
 
