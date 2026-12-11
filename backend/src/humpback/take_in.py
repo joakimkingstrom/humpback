@@ -42,6 +42,7 @@ from humpback.claims import (
     FRIENDS,
     IDENTITY,
     MEMBERS,
+    NETWORK,
     NEVER,
     ORIGINAL_ARTISTS,
     OWN,
@@ -51,6 +52,7 @@ from humpback.claims import (
 )
 from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import (
+    AgreedClaim,
     Album,
     Artist,
     ArtistArea,
@@ -233,16 +235,19 @@ async def _suggest(
     has changed)."""
     seen.add((key, name))
     row = had.get((key, name))
+    network = peer_id == THE_NETWORK
+    peer_id = None if network else peer_id
     if row is None:
         row = MetadataSuggestion(
             server_id=server_id, rating_key=key, kind=kind, field=name,
-            value=value, was=was, peer_id=peer_id, state=OPEN,
+            value=value, was=was, peer_id=peer_id, network=network, state=OPEN,
             change=kind_of_change(name, was, value),
         )  # fmt: skip
         db.add(row)
         had[(key, name)] = row
     elif row.state == OPEN or row.value != value:
         row.value, row.was, row.peer_id, row.state = value, was, peer_id, OPEN
+        row.network = network
         row.change = kind_of_change(name, was, value)
         row.decided_at = None
 
@@ -267,10 +272,21 @@ async def _suggestions(
     return {(row.rating_key, row.field): row for row in rows}
 
 
+THE_NETWORK = -1  # in place of a paired server's id: what the open network agrees on
+
+
+def _source(peer_id: int | None) -> str:
+    """Whose rules an answer goes by, from where it came."""
+    if peer_id is None:
+        return OWN
+    return NETWORK if peer_id == THE_NETWORK else FRIENDS
+
+
 async def _release_claims(
-    db: AsyncSession, mbids: list[str], peers: list[int]
+    db: AsyncSession, mbids: list[str], peers: list[int], network: bool = False
 ) -> dict[str, tuple[dict[str, Any], int | None]]:
-    """Each release's claim: this server's own, else a trusted server's (the first paired)."""
+    """Each release's claim: this server's own, else a trusted server's (the first paired),
+    else (with `network`) what servers of the open network agree on."""
     out: dict[str, tuple[dict[str, Any], int | None]] = {}
     whose: Any = Claim.peer_id.is_(None)
     if peers:
@@ -284,6 +300,12 @@ async def _release_claims(
         )
         for key, value, peer_id in rows:
             out.setdefault(key.split("/", 1)[1], (value, peer_id))
+        if network:
+            agreed = await db.execute(
+                select(AgreedClaim.key, AgreedClaim.value).where(AgreedClaim.key.in_(keys))
+            )
+            for key, value in agreed:
+                out.setdefault(key.split("/", 1)[1], (value, THE_NETWORK))
     return out
 
 
@@ -302,7 +324,12 @@ async def apply(db: AsyncSession, server: PlexServer) -> dict[str, int]:
             ).where(*mine, Album.mbid.is_not(None))
         )
     ).all()  # fmt: skip
-    found = await _release_claims(db, sorted({row.mbid for row in rows}), peers)
+    found = await _release_claims(
+        db,
+        sorted({row.mbid for row in rows}),
+        peers,
+        rules.any(NETWORK, ALBUM_FIELDS, FILL, SUGGEST),
+    )
     genres: dict[int, list[str]] = {}
     known: dict[str, str] = {}
     for key, name in await db.execute(
@@ -323,7 +350,7 @@ async def apply(db: AsyncSession, server: PlexServer) -> dict[str, int]:
         for row in rows
         if row.mbid in found
         and (
-            rules.of(OWN if found[row.mbid][1] is None else FRIENDS, IDENTITY) != NEVER
+            rules.of(_source(found[row.mbid][1]), IDENTITY) != NEVER
             or (row.rating_key, IDENTITY) in had
         )
     }
@@ -346,7 +373,7 @@ async def apply(db: AsyncSession, server: PlexServer) -> dict[str, int]:
     for row in rows:
         album = _Now(row, genres.get(row.rating_key, []))
         value, peer_id = found.get(row.mbid, ({"missing": True}, None))
-        source = OWN if peer_id is None else FRIENDS
+        source = _source(peer_id)
         if not value.get("missing"):
             for name in ALBUM_FIELDS:
                 offered = _offered(name, value, known)

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from humpback.db.models.base import Base
 
-__all__ = ["Claim", "ClaimPack", "MetadataSuggestion", "PeerMetadata"]
+__all__ = ["AgreedClaim", "Claim", "ClaimPack", "MetadataSuggestion", "PeerMetadata"]
 
 
 class Claim(Base):
@@ -102,6 +102,20 @@ class PeerMetadata(Base):
     problem: Mapped[str | None] = mapped_column(Text)
 
 
+class AgreedClaim(Base):
+    """An answer several servers of the open network with standing, on unrelated networks,
+    give alike (humpback.federation.standing.agree): usable by the owner's rules for "the
+    network" until this server has the source's own answer. `servers`: their key ids."""
+
+    __tablename__ = "agreed_claims"
+
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    value: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    fetched_at: Mapped[dt.datetime]
+    agreed_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    servers: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+
+
 class MetadataSuggestion(Base):
     """A change to one album or artist's metadata that's offered, not made: accepted or
     refused on the review page. An accepted one is applied after every scan. `peer_id`: the
@@ -125,6 +139,8 @@ class MetadataSuggestion(Base):
     # changes (humpback.take_in.kind_of_change).
     change: Mapped[str] = mapped_column(String(10), default="changes", server_default="changes")
     peer_id: Mapped[int | None] = mapped_column(ForeignKey("peers.id", ondelete="CASCADE"))
+    # From what servers of the open network agree on (then `peer_id` is None too).
+    network: Mapped[bool] = mapped_column(default=False, server_default="false")
     state: Mapped[str] = mapped_column(String(10), default="open")  # open | accepted | refused
     created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
     decided_at: Mapped[dt.datetime | None]

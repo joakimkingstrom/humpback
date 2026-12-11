@@ -465,10 +465,13 @@ async def take_metadata(timestamp: int | None = None) -> None:
         # The open network's answers: a few of each server's a day, to see what it's worth.
         if await open_network.is_on(db):
             judged, left_out = await standing.check(db, http)
-            if judged:
+            agreed = await standing.agree(db)
+            await db.commit()
+            if judged or agreed:
                 log.info(
-                    "open network: %d answers asked of MusicBrainz, %d servers stopped",
-                    judged, len(left_out),
+                    "open network: %d answers asked of the source, %d servers stopped, "
+                    "%d answers agreed or no longer",
+                    judged, len(left_out), agreed,
                 )  # fmt: skip
                 await enqueue_retake_metadata()
     if taken or checked:

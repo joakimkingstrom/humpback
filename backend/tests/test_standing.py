@@ -19,7 +19,7 @@ from sqlalchemy import func, select
 from humpback import claims
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
-from humpback.db.models import ArtistArea, ClaimPack, OpenClaim, OpenServer
+from humpback.db.models import AgreedClaim, ArtistArea, ClaimPack, OpenClaim, OpenServer
 from humpback.db.models.base import utcnow
 from humpback.federation import metadata, open_network, signing, standing
 from humpback.federation.pairing import PairingError
@@ -83,7 +83,7 @@ class Source:
         monkeypatch.setattr(standing, "PAUSE", 0.0)
         monkeypatch.setattr(claims, "fetch", self.fetch)
 
-        async def wanted(db: Any) -> list[str]:
+        async def wanted(db: Any, source: str = claims.FRIENDS) -> list[str]:
             have = set(await db.scalars(select(ArtistArea.key)))
             return [k for k in self.says if f"mbid:{k.split('/')[1]}" not in have]
 
@@ -309,3 +309,94 @@ async def test_an_answer_off_by_a_spelling_earns_nothing_and_stops_nobody(
     assert standing.has_standing(row)
     row.near = 13
     assert not standing.has_standing(row)
+
+
+async def test_three_servers_with_standing_on_unrelated_networks_make_an_answer_usable(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    truth = dict.fromkeys(_keys(6), "SE")
+    Source(monkeypatch, truth)
+    monkeypatch.setattr(standing, "A_DAY", 100)
+    odd = sorted(truth)[0]
+    givers = [Giver(name, dict(truth)) for name in ("One", "Two", "Three", "Four", "New")]
+    givers[3].says[odd] = "NO"  # (one of them says otherwise about one thing)
+    _, me = await _start(app, plex, *givers)
+    assert await _take_all(me, *givers) == 30
+    nets = {g.address: f"10.{n}.0.0/16" for n, g in enumerate(givers)}
+    nets[givers[1].address] = nets[givers[0].address]  # (Two is where One is)
+
+    async def network_of(address: str) -> str | None:
+        return nets.get(address)
+
+    monkeypatch.setattr(standing, "network_of", network_of)
+    async with get_sessionmaker()() as db:
+        # Nobody has standing: nothing is agreed, however many say the same.
+        assert await standing.agree(db) == 0
+        for giver in givers[:4]:
+            row = await db.get(OpenServer, giver.id)
+            assert row is not None
+            row.checked = standing.EARN
+            row.ok_since = utcnow() - dt.timedelta(days=standing.EARN_DAYS + 1)
+        await db.commit()
+        # One, Two (one network between them), Three and Four: three networks agree on all
+        # but the one Four says otherwise about; New has no standing and doesn't count.
+        assert await standing.agree(db) == 5
+        await db.commit()
+        agreed = {row.key: row for row in await db.scalars(select(AgreedClaim))}
+        assert set(agreed) == set(truth) - {odd}
+        one = next(iter(agreed.values()))
+        assert one.value == {"code": "SE"} and len(one.servers) == 3
+        assert givers[4].id not in one.servers
+        assert await standing.agree(db) == 0  # (nothing new)
+        # Three's standing goes: two networks aren't enough, and nothing stays agreed.
+        row = await db.get(OpenServer, givers[2].id)
+        assert row is not None
+        row.mismatches = 1
+        assert await standing.agree(db) == 5
+        row.mismatches = 0
+        assert await standing.agree(db) == 5
+        await db.commit()
+        # Checked like any answer; the source's own takes its place as it comes.
+        done, stopped = await standing.check(db, httpx.AsyncClient(), limit=2, rng=random.Random(4))  # noqa: S311
+        assert done == 2 and stopped == []
+        own = {f"country/{a.key[5:]}" for a in await db.scalars(select(ArtistArea))}
+        left = set(await db.scalars(select(AgreedClaim.key)))
+        assert len(own) == 2 and not own & left and left == set(truth) - {odd} - own
+
+
+async def test_what_this_server_looked_up_itself_judges_the_answers_for_free(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    truth = dict.fromkeys(_keys(4), "SE")
+    source = Source(monkeypatch, truth)
+    giver = Giver("Giver", dict(truth))
+    _, me = await _start(app, plex, giver)
+    assert await _take_all(me, giver) == 4
+    first = sorted(truth)[0]
+    async with get_sessionmaker()() as db:
+        db.add(ArtistArea(key=f"mbid:{first.split('/')[1]}", country_code="SE",
+                          checked_at=utcnow()))  # fmt: skip
+        await db.commit()
+        assert await standing.settle(db) == []
+        await db.commit()
+        assert first not in set(await db.scalars(select(OpenClaim.key)))
+    row = await _server(giver)
+    assert row.checked == 1 and row.ok_since is not None and source.asked == []
+
+
+async def test_which_network_an_address_is_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    from humpback.artwork import fetch
+
+    where = {"a.example": ["203.0.113.7"], "b.example": ["203.0.200.9"],
+             "c.example": ["2001:db8:1:2::3"]}  # fmt: skip
+
+    async def resolver(host: str) -> list[str]:
+        if host not in where:
+            raise OSError("no such host")
+        return where[host]
+
+    monkeypatch.setattr(fetch, "resolver", resolver)
+    assert await standing.network_of("https://a.example") == "203.0.0.0/16"
+    assert await standing.network_of("https://b.example/music") == "203.0.0.0/16"
+    assert await standing.network_of("https://c.example") == "2001:db8::/32"
+    assert await standing.network_of("https://nowhere.example") is None

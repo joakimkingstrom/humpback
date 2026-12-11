@@ -29,7 +29,7 @@ function useChange<A, R>(run: (arg: A) => Promise<R>) {
 
 /** Choose a starting point, or single fields' rules (the rest stay as they are). */
 export const useSetMetadataRules = () =>
-  useChange((body: { start?: Start; own?: Record<string, Rule>; friends?: Record<string, Rule> }) =>
+  useChange((body: { start?: Start; own?: Record<string, Rule>; friends?: Record<string, Rule>; network?: Record<string, Rule> }) =>
     unwrap(api.PUT('/api/metadata/rules', { body })),
   )
 

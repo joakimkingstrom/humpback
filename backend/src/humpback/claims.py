@@ -33,14 +33,14 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
-from sqlalchemy import func, select
+from sqlalchemy import func, literal, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import musicbrainz, own_library
 from humpback.band_members import GROUP_TYPES, members_of
 from humpback.db.instance import get_instance_value, put_instance_value
-from humpback.db.models import Album, Claim, PeerMetadata
+from humpback.db.models import AgreedClaim, Album, Claim, PeerMetadata
 
 log = logging.getLogger(__name__)
 
@@ -59,8 +59,10 @@ TRACK_FIELDS = (ORIGINAL_ARTISTS,)
 LOOKUP_FIELDS = ("countries", "band_members")
 IDENTITY = "identity"
 FIELDS = (*ALBUM_FIELDS, *TRACK_FIELDS, *LOOKUP_FIELDS, IDENTITY)
-OWN, FRIENDS = "own", "friends"
-SOURCES = (OWN, FRIENDS)
+# Where an answer comes from: this server's own lookups, a paired server, or what several
+# servers of the open network with standing agree on (humpback.federation.standing).
+OWN, FRIENDS, NETWORK = "own", "friends", "network"
+SOURCES = (OWN, FRIENDS, NETWORK)
 RULES_KEY = "metadata.rules"
 
 BATCH = 300  # albums a run (about ten minutes)
@@ -71,7 +73,10 @@ MOST_BY = 25  # artists with their own recordings of a song, the ones with most 
 
 
 def allowed(source: str, name: str) -> tuple[str, ...]:
-    """The rules a field can have from a source."""
+    """The rules a field can have from a source. The open network's word is only ever for
+    what an album's tags hold, and never replaces what's there."""
+    if source == NETWORK:
+        return (NEVER, SUGGEST, FILL) if name in ALBUM_FIELDS else (NEVER,)
     if name == IDENTITY:
         return (NEVER, SUGGEST)
     if name in LOOKUP_FIELDS:
@@ -85,6 +90,8 @@ def _fits(source: str, name: str, rule: str) -> str:
     can = allowed(source, name)
     if rule in can:
         return rule
+    if source == NETWORK:
+        return FILL if rule == REPLACE and FILL in can else NEVER
     if name == IDENTITY:
         return SUGGEST if rule == REPLACE else NEVER
     return FILL  # a lookup field: replace, or this server's own "suggest"
@@ -104,9 +111,12 @@ def _start(tags: str, identity: str) -> dict[str, dict[str, str]]:
     )
     friends = {name: cautious(rule) for name, rule in own.items()}
     # A friend's word on identity is one step behind this server's own, too.
+    # The open network's is offered, never put in, until the owner says otherwise.
+    network = dict.fromkeys(FIELDS, NEVER) | dict.fromkeys(ALBUM_FIELDS, SUGGEST)
     return {
         OWN: own | {IDENTITY: identity},
         FRIENDS: friends | {IDENTITY: NEVER if tags != REPLACE else identity},
+        NETWORK: network,
     }
 
 
@@ -124,9 +134,10 @@ DEFAULT = "add"
 class Rules:
     own: dict[str, str] = field(default_factory=lambda: dict(STARTS[DEFAULT][OWN]))
     friends: dict[str, str] = field(default_factory=lambda: dict(STARTS[DEFAULT][FRIENDS]))
+    network: dict[str, str] = field(default_factory=lambda: dict(STARTS[DEFAULT][NETWORK]))
 
     def of(self, source: str, name: str) -> str:
-        return (self.own if source == OWN else self.friends)[name]
+        return {OWN: self.own, FRIENDS: self.friends, NETWORK: self.network}[source][name]
 
     def any(self, source: str, names: tuple[str, ...], *rules: str) -> bool:
         return any(self.of(source, name) in rules for name in names)
@@ -134,7 +145,7 @@ class Rules:
     @property
     def start(self) -> str:
         """The starting point these are, or "custom"."""
-        mine = {OWN: self.own, FRIENDS: self.friends}
+        mine = {OWN: self.own, FRIENDS: self.friends, NETWORK: self.network}
         return next((name for name, rules in STARTS.items() if rules == mine), "custom")
 
 
@@ -157,12 +168,25 @@ def _read(kept: Any, source: str) -> dict[str, str]:
 
 async def rules(db: AsyncSession) -> Rules:
     kept = await get_instance_value(db, RULES_KEY)
-    return Rules(_read(kept, OWN), _read(kept, FRIENDS))
+    return Rules(_read(kept, OWN), _read(kept, FRIENDS), _read(kept, NETWORK))
 
 
-async def set_rules(db: AsyncSession, own: dict[str, str], friends: dict[str, str]) -> Rules:
-    new = Rules(_read({OWN: own}, OWN), _read({FRIENDS: friends}, FRIENDS))
-    await put_instance_value(db, RULES_KEY, {OWN: new.own, FRIENDS: new.friends})
+async def set_rules(
+    db: AsyncSession,
+    own: dict[str, str],
+    friends: dict[str, str],
+    network: dict[str, str] | None = None,
+) -> Rules:
+    if network is None:
+        network = (await rules(db)).network
+    new = Rules(
+        _read({OWN: own}, OWN),
+        _read({FRIENDS: friends}, FRIENDS),
+        _read({NETWORK: network}, NETWORK),
+    )
+    await put_instance_value(
+        db, RULES_KEY, {OWN: new.own, FRIENDS: new.friends, NETWORK: new.network}
+    )
     return new
 
 
@@ -411,6 +435,11 @@ async def to_look_up(db: AsyncSession, limit: int = BATCH) -> list[str]:
         held = held.where(Claim.peer_id.is_(None) | Claim.peer_id.in_(peers))
     else:
         held = held.where(Claim.peer_id.is_(None))
+    # So too what the open network agrees on, when that's put in as it is.
+    agreed = select(AgreedClaim.key).where(
+        AgreedClaim.key == func.concat(f"{RELEASE}/", Album.mbid),
+        literal(now.any(NETWORK, ALBUM_FIELDS, FILL)),
+    )
     found = await db.scalars(
         select(Album.mbid)
         .where(
@@ -418,6 +447,7 @@ async def to_look_up(db: AsyncSession, limit: int = BATCH) -> list[str]:
             Album.section_key == own_library.SECTION,
             Album.mbid.is_not(None),
             ~held.exists(),
+            ~agreed.exists(),
         )
         .group_by(Album.mbid)
         .order_by(Album.mbid)

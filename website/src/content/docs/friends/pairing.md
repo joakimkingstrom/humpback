@@ -43,6 +43,7 @@ It's **off until you turn it on**, under **The open network** on the same page, 
 
 - **Your library is never shared this way.** That's only ever for people you name, at servers you've paired with.
 - **Nothing these servers say is believed without being checked.** What they've looked up is kept apart and used by nothing. A few of each server's answers a day are checked against the source; a server has *standing* once fifty have matched over three weeks, and is *stopped* when they keep being wrong. The card shows how each one's answers have checked out.
+- **What three of them agree on can be used.** When three servers with standing, on unrelated networks, give the same answer about an album, it's offered to you as a suggestion from "The open network". Under **Metadata → Ingest** the open network has its own column: *never*, *suggest* (to start with) or *fill blanks*; it never replaces what's there and never touches titles. Your own server's lookup takes its place as soon as there is one.
 - **Taking part makes your server's address and name known** to servers nobody you know runs. It needs an https address.
 - **Getting in:** a paired server that takes part is found by itself. Otherwise give the address of one server that does.
 - **Turning it off keeps the servers yours learnt of**, so turning it on again later doesn't start from nothing. Nothing is asked of them while it's off. To clear them, choose **Forget them**, which shows while it's off.

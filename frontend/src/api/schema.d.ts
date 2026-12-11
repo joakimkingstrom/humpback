@@ -13933,7 +13933,7 @@ export interface components {
             change?: ("adds" | "more" | "changes") | null;
             /**
              * Peer
-             * @description A paired server's (0: this server's own lookups).
+             * @description A paired server's (0: this server's own lookups; -1: the open network's).
              */
             peer?: number | null;
         };
@@ -14015,8 +14015,15 @@ export interface components {
                 [key: string]: "never" | "fill" | "suggest" | "replace";
             };
             /**
+             * Network
+             * @description Each field's rule for what servers of the open network agree on.
+             */
+            network: {
+                [key: string]: "never" | "fill" | "suggest" | "replace";
+            };
+            /**
              * Choices
-             * @description The rules each field can have, by source (own, friends).
+             * @description The rules each field can have, by source (own, friends, network).
              */
             choices: {
                 [key: string]: {
@@ -14077,6 +14084,10 @@ export interface components {
             } | null;
             /** Friends */
             friends?: {
+                [key: string]: "never" | "fill" | "suggest" | "replace";
+            } | null;
+            /** Network */
+            network?: {
                 [key: string]: "never" | "fill" | "suggest" | "replace";
             } | null;
         };
@@ -14166,12 +14177,12 @@ export interface components {
             change: "adds" | "more" | "changes";
             /**
              * Peer
-             * @description The paired server they come from (0: this server's lookups).
+             * @description The paired server they come from (0: this server's lookups; -1: what the open network agrees on).
              */
             peer: number;
             /**
              * By
-             * @description That server's name (None: MusicBrainz).
+             * @description That server's name (None: this server's lookups).
              */
             by: string | null;
             /** Count */

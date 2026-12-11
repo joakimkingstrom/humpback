@@ -13,7 +13,7 @@ from typing import Annotated, Any, Literal, cast
 
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, Field, ValidationError
-from sqlalchemy import func, select, update
+from sqlalchemy import case, func, select, update
 
 from humpback import claims, own_library, take_in
 from humpback.api.deps import AdminDep, DbDep
@@ -126,6 +126,7 @@ async def _overview(db: DbDep) -> MetadataOut:
         start=rules.start,
         own=rules.own,
         friends=rules.friends,
+        network=rules.network,
         choices={
             source: {name: list(claims.allowed(source, name)) for name in claims.FIELDS}
             for source in claims.SOURCES
@@ -179,13 +180,15 @@ async def change_rules(body: MetadataRulesIn, db: DbDep, _: AdminDep) -> Metadat
     from humpback.worker import enqueue_retake_metadata
 
     now = await claims.rules(db)
-    own, friends = dict(now.own), dict(now.friends)
+    own, friends, network = dict(now.own), dict(now.friends), dict(now.network)
     if body.start is not None:
         own = dict(claims.STARTS[body.start][claims.OWN])
         friends = dict(claims.STARTS[body.start][claims.FRIENDS])
+        network = dict(claims.STARTS[body.start][claims.NETWORK])
     for given, into, source in (
         (body.own, own, claims.OWN),
         (body.friends, friends, claims.FRIENDS),
+        (body.network, network, claims.NETWORK),
     ):
         for name, rule in (given or {}).items():
             if name not in claims.FIELDS or rule not in claims.allowed(source, name):
@@ -193,7 +196,7 @@ async def change_rules(body: MetadataRulesIn, db: DbDep, _: AdminDep) -> Metadat
                     status.HTTP_422_UNPROCESSABLE_CONTENT, f"{name} can't be set to {rule}"
                 )
             into[name] = rule
-    await claims.set_rules(db, own, friends)
+    await claims.set_rules(db, own, friends, network)
     await db.commit()
     await enqueue_retake_metadata()
     return await _overview(db)
@@ -280,20 +283,32 @@ async def decide_server(
     return await _server_out(db, peer, row)
 
 
+NETWORK_PEER = -1  # in place of a paired server's id: what the open network agrees on
+NETWORK_NAME = "The open network"
+
+
+def _by(names: dict[int, str], peer_id: int | None, network: bool) -> str | None:
+    if network:
+        return NETWORK_NAME
+    return names.get(peer_id) if peer_id is not None else None
+
+
 def _which(field: str | None, change: str | None, peer: int | None) -> list[Any]:
     """The open suggestions of a field, a kind of change and a source (`peer` 0: this
-    server's own lookups); each left out: any."""
+    server's own lookups; -1: the open network's); each left out: any."""
     which: list[Any] = [MetadataSuggestion.state == take_in.OPEN]
     if field:
         which.append(MetadataSuggestion.field == field)
     if change:
         which.append(MetadataSuggestion.change == change)
     if peer is not None:
-        which.append(
-            MetadataSuggestion.peer_id.is_(None)
-            if peer == 0
-            else MetadataSuggestion.peer_id == peer
-        )
+        if peer > 0:
+            which.append(MetadataSuggestion.peer_id == peer)
+        else:
+            which += [
+                MetadataSuggestion.peer_id.is_(None),
+                MetadataSuggestion.network.is_(peer == NETWORK_PEER),
+            ]
     return which
 
 
@@ -349,7 +364,7 @@ async def _items(db: DbDep, rows: list[MetadataSuggestion]) -> list[MetadataSugg
                 thumb=item.thumb,
                 value=row.value,
                 was=row.was,
-                by=names.get(row.peer_id) if row.peer_id is not None else None,
+                by=_by(names, row.peer_id, row.network),
             )
         )
     return items
@@ -370,12 +385,15 @@ async def suggestion_groups(db: DbDep, _: AdminDep) -> list[MetadataSuggestionGr
             select(
                 MetadataSuggestion.field,
                 MetadataSuggestion.change,
-                MetadataSuggestion.peer_id,
+                case((MetadataSuggestion.network, NETWORK_PEER), else_=MetadataSuggestion.peer_id),
                 func.count(),
             )
             .where(MetadataSuggestion.state == take_in.OPEN)
             .group_by(
-                MetadataSuggestion.field, MetadataSuggestion.change, MetadataSuggestion.peer_id
+                MetadataSuggestion.field,
+                MetadataSuggestion.change,
+                MetadataSuggestion.peer_id,
+                MetadataSuggestion.network,
             )
         )
     ).all()
@@ -404,7 +422,7 @@ async def suggestion_groups(db: DbDep, _: AdminDep) -> list[MetadataSuggestionGr
                 field=field,
                 change=change,
                 peer=peer_id or 0,
-                by=names.get(peer_id) if peer_id is not None else None,
+                by=_by(names, peer_id, peer_id == NETWORK_PEER),
                 count=count,
                 examples=await _items(db, rows),
             )
@@ -418,7 +436,7 @@ async def suggestions(
     _: AdminDep,
     field: Annotated[str | None, Query(max_length=20)] = None,
     change: Annotated[str | None, Query(max_length=10)] = None,
-    peer: Annotated[int | None, Query(ge=0)] = None,
+    peer: Annotated[int | None, Query(ge=-1)] = None,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> MetadataSuggestionsOut:

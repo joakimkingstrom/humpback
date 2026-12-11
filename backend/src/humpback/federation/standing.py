@@ -29,8 +29,15 @@ checked: an honest edit at the source explains one, not a run), the server is st
 what it gave is taken out, it's no neighbour, nothing more is asked of it or answered to
 it, and the signed packs with the mismatches are kept as evidence.
 
-Not here yet: using what servers with standing agree on, and catching a server that tells
-different servers different things.
+**Agreement.** An answer is used without this server asking the source when three servers
+with standing give it alike (to the letter, genres aside) and sit on unrelated networks:
+address ranges, so a thousand servers at one hosting company count as one. What's agreed
+(`agreed_claims`) goes by the owner's rules for "the network" (humpback.claims): offered
+for review unless the owner says to fill blanks with it, and only ever for what an album's
+tags hold. It's still checked a few a day like any answer, and the source's own answer
+takes its place the moment this server has it.
+
+Not here yet: catching a server that tells different servers different things.
 """
 
 from __future__ import annotations
@@ -39,10 +46,12 @@ import asyncio
 import binascii
 import datetime as dt
 import hashlib
+import ipaddress
 import json
 import logging
 import random
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 from cryptography.exceptions import InvalidSignature
@@ -53,8 +62,17 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import claims, musicbrainz
+from humpback.artwork import fetch
 from humpback.config import Settings
-from humpback.db.models import Claim, ClaimPack, OpenClaim, OpenServer, Peer
+from humpback.db.models import (
+    AgreedClaim,
+    ArtistArea,
+    Claim,
+    ClaimPack,
+    OpenClaim,
+    OpenServer,
+    Peer,
+)
 from humpback.db.models.base import utcnow
 from humpback.federation import keys, metadata, open_network, pairing, rounds, signing
 from humpback.federation.keys import OurKey
@@ -71,6 +89,7 @@ A_DAY = 3  # of one server's answers asked of the source a day
 CHECKS = 12  # a run
 EARN = 50  # answers that matched before a server has standing...
 EARN_DAYS = 21  # ...and the days since the first of them
+AGREE = 3  # servers with standing, on unrelated networks, that must give an answer alike
 KINDS = (claims.RELEASE, claims.COVER, claims.COUNTRY)  # (members are looked up when shown)
 PAUSE = 1.0
 
@@ -150,9 +169,10 @@ async def give(
 
 
 async def wanted(db: AsyncSession) -> dict[int, set[str]]:
-    """What this server would otherwise ask the source, by bucket."""
+    """What this server would otherwise ask the source and the owner's rules have a use for
+    from the open network, by bucket."""
     out: dict[int, set[str]] = {}
-    for key in await metadata.wanted(db):
+    for key in await metadata.wanted(db, claims.NETWORK):
         if key.split("/", 1)[0] in KINDS:
             out.setdefault(bucket(key), set()).add(key)
     return out
@@ -361,6 +381,8 @@ async def judge(db: AsyncSession, key: str, found: dict[str, Any], now: dt.datet
     and let go. Returns the servers stopped for it."""
     stopped: list[str] = []
     packs: set[str] = set()
+    # (Whatever was agreed about it: this server has the source's own answer now.)
+    await db.execute(delete(AgreedClaim).where(AgreedClaim.key == key))
     for claim in list(await db.scalars(select(OpenClaim).where(OpenClaim.key == key))):
         server = await db.get(OpenServer, claim.server)
         packs.add(claim.pack)
@@ -408,6 +430,117 @@ async def judge(db: AsyncSession, key: str, found: dict[str, Any], now: dt.datet
     return stopped
 
 
+async def settle(db: AsyncSession) -> list[str]:
+    """Answers to what this server has meanwhile asked the source itself (its own lookups
+    got there first): judged by that, at no cost. Returns the servers stopped."""
+    now = utcnow()
+    stopped: list[str] = []
+    own = await db.execute(
+        select(Claim.key, Claim.value)
+        .where(Claim.peer_id.is_(None), Claim.key.in_(select(OpenClaim.key)))
+        .order_by(Claim.key)
+    )
+    for key, value in own.all():
+        stopped += await judge(db, key, value, now)
+    areas = await db.execute(
+        select(ArtistArea.key, ArtistArea.country_code)
+        .where(
+            ArtistArea.peer_id.is_(None),
+            func.concat(f"{claims.COUNTRY}/", func.substr(ArtistArea.key, 6)).in_(
+                select(OpenClaim.key)
+            ),
+        )
+        .order_by(ArtistArea.key)
+    )
+    for key, code in areas.all():
+        stopped += await judge(db, f"{claims.COUNTRY}/{key[5:]}", {"code": code}, now)
+    return stopped
+
+
+async def network_of(address: str) -> str | None:
+    """The network a server's address is on: the range its host's first address is in (a
+    /16, or a /32 for IPv6). None when the host can't be found."""
+    host = urlsplit(address).hostname
+    if not host:
+        return None
+    try:
+        found = sorted(await fetch.resolver(host))
+    except OSError, UnicodeError:
+        return None
+    for one in found:
+        try:
+            ip = ipaddress.ip_address(one.split("%")[0])
+        except ValueError:
+            continue
+        size = 16 if ip.version == 4 else 32
+        return str(ipaddress.ip_network(f"{ip}/{size}", strict=False))
+    return None
+
+
+async def agree(db: AsyncSession, now: dt.datetime | None = None) -> int:
+    """Work out what servers with standing agree on: an answer three of them, on unrelated
+    networks, give alike. Returns how many answers became agreed or stopped being. The
+    caller commits."""
+    now = now or utcnow()
+    servers = {
+        s.key_id: s
+        for s in await db.scalars(select(OpenServer).where(OpenServer.stopped_at.is_(None)))
+        if has_standing(s, now)
+    }
+    by_key: dict[str, list[OpenClaim]] = {}
+    if len(servers) >= AGREE:
+        for claim in await db.scalars(
+            select(OpenClaim)
+            .where(OpenClaim.server.in_(list(servers)))
+            .order_by(OpenClaim.key, OpenClaim.server)
+        ):
+            by_key.setdefault(claim.key, []).append(claim)
+    nets: dict[str, str | None] = {}
+    agreed: dict[str, tuple[OpenClaim, list[str]]] = {}
+    for key, given in by_key.items():
+        if len(given) < AGREE:
+            continue
+        for one in given:
+            alike = [
+                c
+                for c in given
+                if metadata.compare(key, c.value, one.value) == metadata.SAME
+                and metadata.compare(key, one.value, c.value) == metadata.SAME
+            ]
+            if len(alike) < AGREE:
+                continue
+            apart: dict[str, str] = {}
+            for c in alike:
+                if c.server not in nets:
+                    nets[c.server] = await network_of(servers[c.server].address)
+                if (net := nets[c.server]) is not None:
+                    apart.setdefault(net, c.server)
+            if len(apart) >= AGREE:
+                agreed[key] = (one, sorted(apart.values()))
+                break
+    had = {row.key: row for row in await db.scalars(select(AgreedClaim))}
+    changed = 0
+    for key, row in had.items():
+        if key not in agreed:
+            await db.delete(row)
+            changed += 1
+    for key, (one, who) in agreed.items():
+        row_ = had.get(key)
+        if row_ is None:
+            db.add(
+                AgreedClaim(
+                    key=key, value=one.value, fetched_at=one.fetched_at, agreed_at=now,
+                    servers=who,
+                )
+            )  # fmt: skip
+            changed += 1
+        elif row_.value != one.value or row_.servers != who:
+            row_.value, row_.fetched_at, row_.servers = one.value, one.fetched_at, who
+            changed += 1
+    await db.flush()
+    return changed
+
+
 async def check(
     db: AsyncSession,
     http: httpx.AsyncClient,
@@ -420,7 +553,8 @@ async def check(
     now = utcnow()
     today = now.date()
     done = 0
-    stopped: list[str] = []
+    stopped = await settle(db)
+    await db.commit()
     with_answers = select(OpenClaim.server).distinct()
     ids = list(
         await db.scalars(

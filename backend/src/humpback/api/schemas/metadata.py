@@ -60,8 +60,11 @@ class MetadataOut(BaseModel):
     start: str = Field(description="add, leave or keep (the starting points), or custom.")
     own: dict[str, Rule] = Field(description="Each field's rule for this server's own lookups.")
     friends: dict[str, Rule] = Field(description="Each field's rule for paired servers.")
+    network: dict[str, Rule] = Field(
+        description="Each field's rule for what servers of the open network agree on."
+    )
     choices: dict[str, dict[str, list[Rule]]] = Field(
-        description="The rules each field can have, by source (own, friends)."
+        description="The rules each field can have, by source (own, friends, network)."
     )
     applied: dict[str, int] = Field(description="Albums (artists, tracks) with something taken in.")
     applied_at: dt.datetime | None
@@ -104,6 +107,7 @@ class MetadataRulesIn(BaseModel):
     start: Literal["add", "leave", "keep"] | None = None
     own: dict[str, Rule] | None = None
     friends: dict[str, Rule] | None = None
+    network: dict[str, Rule] | None = None
 
 
 class MetadataServerIn(BaseModel):
@@ -137,8 +141,11 @@ class MetadataSuggestionGroupOut(BaseModel):
 
     field: str
     change: Change
-    peer: int = Field(description="The paired server they come from (0: this server's lookups).")
-    by: str | None = Field(description="That server's name (None: MusicBrainz).")
+    peer: int = Field(
+        description="The paired server they come from (0: this server's lookups; -1: what "
+        "the open network agrees on)."
+    )
+    by: str | None = Field(description="That server's name (None: this server's lookups).")
     count: int
     examples: list[MetadataSuggestionOut] = Field(description="The first few of them.")
 
@@ -157,5 +164,7 @@ class MetadataDecideIn(BaseModel):
     field: str | None = Field(default=None, max_length=20)
     change: Change | None = None
     peer: int | None = Field(
-        default=None, ge=0, description="A paired server's (0: this server's own lookups)."
+        default=None,
+        ge=-1,
+        description="A paired server's (0: this server's own lookups; -1: the open network's).",
     )

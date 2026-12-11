@@ -1365,3 +1365,56 @@ def test_a_text_tidied_at_the_source_since_is_still_the_same() -> None:
     assert not metadata.same(key, said, found | {"tracks": [[1, 1, "Jóga"]]})
     assert not metadata.same(key, said, found | {"tracks": [[1, 1, "Jóga"], [1, 3, "Hunter"]]})
     assert not metadata.same(key, said, found | {"artist": "Bjørn"})
+
+
+async def test_what_the_open_network_agrees_on_goes_by_its_own_rules(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from humpback.db.models import AgreedClaim
+
+    owner, _, sid = await _library(app, plex, folder)
+    Source(plex, monkeypatch)
+    before = await _album(sid)
+    now = (await owner.get(API)).json()
+    # Offered, never put in, to start with; and only ever for what an album's tags hold.
+    assert now["network"]["labels"] == "suggest" and now["network"]["identity"] == "never"
+    assert now["choices"]["network"]["labels"] == ["never", "suggest", "fill"]
+    assert now["choices"]["network"]["countries"] == ["never"]
+    for bad in ({"labels": "replace"}, {"identity": "suggest"}, {"countries": "fill"}):
+        refused = await owner.put(f"{API}/rules", json={"network": bad}, headers=CSRF)
+        assert refused.status_code == 422
+    async with get_sessionmaker()() as db:
+        db.add(
+            AgreedClaim(
+                key=f"release/{RELEASE}", value=claims.release_value(_release()),
+                fetched_at=dt.datetime.now(dt.UTC), servers=["a" * 32, "b" * 32, "c" * 32],
+            )
+        )  # fmt: skip
+        await db.commit()
+        # (Only offered: this server still asks the source itself.)
+        assert await claims.to_look_up(db) == [RELEASE]
+    await _retaken()
+    assert await _album(sid) == before
+    groups = (await owner.get(f"{API}/suggestions/groups")).json()
+    assert {(g["field"], g["peer"], g["by"]) for g in groups} >= {
+        ("labels", -1, "The open network")
+    }
+    assert all(g["peer"] == -1 for g in groups) and "identity" not in {g["field"] for g in groups}
+    mine = await owner.get(f"{API}/suggestions", params={"peer": -1, "field": "labels"})
+    assert mine.json()["total"] == 1 and mine.json()["items"][0]["by"] == "The open network"
+    assert (await owner.get(f"{API}/suggestions", params={"peer": 0})).json()["total"] == 0
+
+    # "Fill": put where the tags have nothing, and the source needn't be asked.
+    put = await _rules(owner, network={"labels": "fill"})
+    assert put["network"]["labels"] == "fill" and put["start"] == "custom"
+    assert (await _album(sid))["label"] == "Parlophone"
+    async with get_sessionmaker()() as db:
+        assert await claims.to_look_up(db) == []
+    # The source's own answer takes its place once this server has it.
+    put = await _rules(owner, network={"labels": "never", "genres": "never",
+                                       "dates": "never", "release_types": "never"})  # fmt: skip
+    assert (await _album(sid))["label"] == before["label"]
+    assert (await owner.get(f"{API}/suggestions")).json()["total"] == 0

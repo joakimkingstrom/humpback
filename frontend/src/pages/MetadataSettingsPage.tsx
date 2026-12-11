@@ -62,16 +62,22 @@ function Rules({ now }: { now: Metadata }) {
   const set = useSetMetadataRules()
   const startLabel = useId()
   const starts = STARTS.filter((s) => s.value !== 'custom' || now.start === 'custom')
-  const pick = (source: 'own' | 'friends', field: string, label: string) => (
-    <Select<Rule>
-      size="sm"
-      className="w-36"
-      label={`${label}: ${source === 'own' ? 'this server’s lookups' : 'paired servers'}`}
-      value={now[source][field]}
-      options={(now.choices[source]?.[field] ?? []).map((rule) => ({ value: rule, label: RULES[rule] }))}
-      onChange={(rule) => set.mutate({ [source]: { [field]: rule } })}
-    />
-  )
+  const WHOSE = { own: 'this server’s lookups', friends: 'paired servers', network: 'the open network' }
+  const pick = (source: 'own' | 'friends' | 'network', field: string, label: string) => {
+    const choices = now.choices[source]?.[field] ?? []
+    // (A source that has no say about a field: nothing to choose.)
+    if (choices.length < 2) return <span className="text-muted">–</span>
+    return (
+      <Select<Rule>
+        size="sm"
+        className="w-36"
+        label={`${label}: ${WHOSE[source]}`}
+        value={now[source][field]}
+        options={choices.map((rule) => ({ value: rule, label: RULES[rule] }))}
+        onChange={(rule) => set.mutate({ [source]: { [field]: rule } })}
+      />
+    )
+  }
   return (
     <Card title="Ingest">
       <div className="space-y-4 text-sm">
@@ -95,6 +101,7 @@ function Rules({ now }: { now: Metadata }) {
                 <th className="py-1 pr-3 font-normal">Field</th>
                 <th className="py-1 pr-3 font-normal">This server’s lookups</th>
                 <th className="py-1 pr-3 font-normal">Paired servers</th>
+                <th className="py-1 pr-3 font-normal">The open network</th>
                 <th className="py-1 font-normal">Ingested</th>
               </tr>
             </thead>
@@ -107,6 +114,7 @@ function Rules({ now }: { now: Metadata }) {
                   </td>
                   <td className="py-2 pr-3">{pick('own', f.id, f.label)}</td>
                   <td className="py-2 pr-3">{pick('friends', f.id, f.label)}</td>
+                  <td className="py-2 pr-3">{pick('network', f.id, f.label)}</td>
                   <td className="py-2 text-muted">{now.applied[f.id] ? formatCount(now.applied[f.id]) : '–'}</td>
                 </tr>
               ))}
@@ -123,6 +131,11 @@ function Rules({ now }: { now: Metadata }) {
           <li>
             The original artist of a cover comes from Cover songs (SecondHandSongs and MusicBrainz), beside your files’ “original artist”
             tag. A cover you mark by hand always counts.
+          </li>
+          <li>
+            <b className="font-medium text-text">The open network</b> is what three servers with standing, on unrelated networks, say alike
+            (when this server takes part: Other servers). It’s only for what an album’s tags hold, never replaces what’s there, and gives
+            way to this server’s own lookup as soon as there is one.
           </li>
           <li>Titles are never changed by themselves: the most any choice does is suggest a whole album’s titles at once.</li>
           <li>What’s ingested is kept in Humpback’s database. Your music files aren’t changed.</li>

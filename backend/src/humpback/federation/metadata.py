@@ -674,16 +674,16 @@ _COVERS_WANTED = text(
 )
 
 
-async def wanted(db: AsyncSession) -> list[str]:
+async def wanted(db: AsyncSession, source: str = FRIENDS) -> list[str]:
     """What this server would otherwise ask the source: the library's releases, artists'
-    countries and bands' members it holds no answer for, for the fields friends' answers
-    are used or offered for."""
+    countries and bands' members it holds no answer for, for the fields answers from
+    `source` (friends, or the open network) are used or offered for."""
     own = await own_library.find(db)
     if own is None:
         return []
     rules = await claims.rules(db)
     out: list[str] = []
-    if rules.any(FRIENDS, (*ALBUM_FIELDS, IDENTITY), "fill", "suggest", "replace"):
+    if rules.any(source, (*ALBUM_FIELDS, IDENTITY), "fill", "suggest", "replace"):
         has = select(Claim.id).where(Claim.key == func.concat(f"{RELEASE}/", Album.mbid))
         out += [
             f"{RELEASE}/{mbid}"
@@ -703,7 +703,7 @@ async def wanted(db: AsyncSession) -> list[str]:
         Artist.section_key == own_library.SECTION,
         Artist.mbid.is_not(None),
     )
-    if rules.of(FRIENDS, "countries") != NEVER:
+    if rules.of(source, "countries") != NEVER:
         has = select(Claim.id).where(Claim.key == func.concat(f"{COUNTRY}/", Artist.mbid))
         known = select(ArtistArea.key).where(ArtistArea.key == func.concat("mbid:", Artist.mbid))
         out += [
@@ -714,7 +714,7 @@ async def wanted(db: AsyncSession) -> list[str]:
                 .group_by(Artist.mbid)
             )
         ]
-    if rules.of(FRIENDS, "band_members") != NEVER:
+    if rules.of(source, "band_members") != NEVER:
         has = select(Claim.id).where(Claim.key == func.concat(f"{MEMBERS}/", Artist.mbid))
         known = select(BandMembers.mbid).where(BandMembers.mbid == Artist.mbid)
         out += [
@@ -725,7 +725,7 @@ async def wanted(db: AsyncSession) -> list[str]:
                 .group_by(Artist.mbid)
             )
         ]
-    if rules.of(FRIENDS, ORIGINAL_ARTISTS) != NEVER:
+    if rules.of(source, ORIGINAL_ARTISTS) != NEVER:
         out += [
             f"{COVER}/{mbid}"
             for mbid in await db.scalars(

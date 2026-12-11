@@ -29,6 +29,16 @@ const choices = {
     band_members: ['never', 'suggest', 'fill'],
     identity: ['never', 'suggest'],
   },
+  network: {
+    genres: ['never', 'suggest', 'fill'],
+    dates: ['never', 'suggest', 'fill'],
+    labels: ['never', 'suggest', 'fill'],
+    release_types: ['never', 'suggest', 'fill'],
+    original_artists: ['never'],
+    countries: ['never'],
+    band_members: ['never'],
+    identity: ['never'],
+  },
 }
 const fill = {
   genres: 'fill',
@@ -40,6 +50,7 @@ const fill = {
   band_members: 'fill',
 }
 const suggest = Object.fromEntries(Object.keys(fill).map((name) => [name, 'suggest']))
+const never = Object.fromEntries([...Object.keys(fill), 'identity'].map((name) => [name, 'never']))
 
 const away = {
   peer_id: 7,
@@ -101,6 +112,7 @@ function serve(server = away, suggestions = [label, titles, label2, day]) {
     start: 'add',
     own: { ...fill, identity: 'never' } as Record<string, string>,
     friends: { ...suggest, identity: 'never' } as Record<string, string>,
+    network: { ...never, genres: 'suggest', dates: 'suggest', labels: 'suggest', release_types: 'suggest' } as Record<string, string>,
     choices,
     applied: { labels: 412, release_types: 1300 },
     applied_at: new Date().toISOString(),
@@ -122,6 +134,10 @@ function serve(server = away, suggestions = [label, titles, label2, day]) {
       calls.push({ call, body })
       if (call === 'PUT /api/metadata/rules') {
         if (body.start === 'keep') state.start = 'keep'
+        if (body.network) {
+          state.network = { ...state.network, ...body.network }
+          state.start = 'custom'
+        }
         if (body.friends) {
           state.friends = { ...state.friends, ...body.friends }
           state.start = 'custom'
@@ -254,6 +270,18 @@ it('shows each field’s rule by source, and changes one', async () => {
   fireEvent.click(screen.getByRole('option', { name: 'Fill blanks' }))
   await waitFor(() => expect(screen.getByRole('button', { name: /^Starting point/ })).toHaveTextContent('My own choices'))
   expect(calls.find((c) => c.call === 'PUT /api/metadata/rules')?.body).toEqual({ friends: { labels: 'fill' } })
+
+  // The open network: only what an album's tags hold, and never "replace".
+  expect(screen.queryByRole('button', { name: 'Titles: the open network' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Countries: the open network' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Labels: the open network' }))
+  const lists = screen.getAllByRole('listbox').map((list) => within(list).getAllByRole('option'))
+  const mine = lists.find((options) => options.length === 3)!
+  expect(mine.map((o) => o.textContent?.replace('✓', ''))).toEqual(['Never', 'Suggest', 'Fill blanks'])
+  fireEvent.click(mine[2])
+  await waitFor(() =>
+    expect(calls.filter((c) => c.call === 'PUT /api/metadata/rules').at(-1)?.body).toEqual({ network: { labels: 'fill' } }),
+  )
 })
 
 it('takes a paired server’s metadata only once it’s turned on', async () => {
