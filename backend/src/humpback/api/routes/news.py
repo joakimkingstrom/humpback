@@ -83,7 +83,9 @@ async def stories(
     if not await enabled(db):
         return NewsOut(enabled=False, stories=[])
     us = await get_user_server(db, user, server_id)
-    left_out = Preferences.model_validate(user.preferences or {}).news_left_out
+    preferences = Preferences.model_validate(user.preferences or {})
+    left_out = preferences.news_left_out
+    unwanted = {normalise_artist(name) for name in preferences.news_no_artists}
     rows = await db.execute(
         select(NewsItem, NewsFeed.title, NewsFeed.url)
         .join(NewsFeed, NewsFeed.id == NewsItem.feed_id)
@@ -114,6 +116,9 @@ async def stories(
         seen.add(item.link)
         found = artists_in(item.title, names)
         if about == "artists" and not found:
+            continue
+        # (About an artist you want no news about: left out of both widgets.)
+        if unwanted and any(normalise_artist(name) in unwanted for _, name in found):
             continue
         out.append(
             NewsStoryOut(

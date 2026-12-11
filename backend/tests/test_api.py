@@ -277,6 +277,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "play_home_sizes": {},
         "play_home_boxes": {},
         "news_left_out": [],
+        "news_no_artists": [],
         "today_charts": ["billboard", "uk", "se"],
         "tour_offered": False,
     }
@@ -361,6 +362,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "play_home_sizes": {},
         "play_home_boxes": {},
         "news_left_out": [],
+        "news_no_artists": [],
         "today_charts": ["billboard", "uk", "se"],
         "tour_offered": None,
     }

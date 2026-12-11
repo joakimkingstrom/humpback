@@ -82,6 +82,13 @@ it('lists the stories, the ones about your artists marked, each opening on its s
   expect(link.querySelector('img')?.getAttribute('src')).toBe('/api/news/stories/1/picture')
 })
 
+it('has a cross on a story about your artists: no more news about them', async () => {
+  show(<NewsList serverId={1} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'No more news about Radiohead' }))
+  await waitFor(() => expect(sent.at(-1)).toMatchObject(['/api/auth/me/preferences', { news_no_artists: ['Radiohead'] }]))
+  expect(screen.queryByRole('button', { name: /No more news about $/ })).toBeNull()
+})
+
 it('says when news is off', async () => {
   on = false
   show(<NewsList serverId={1} />)

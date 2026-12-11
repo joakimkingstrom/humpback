@@ -101,6 +101,15 @@ async def test_news(app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatc
     assert len(got["stories"]) == 3
     only = (await owner.get("/api/news", params={"server_id": sid, "about": "artists"})).json()
     assert [s["title"] for s in only["stories"]] == ["Radiohead's new album is out"]
+    # No news about an artist (a story's cross): stories naming them are gone, until undone.
+    await owner.put(
+        "/api/auth/me/preferences", json={"news_no_artists": ["radiohead"]}, headers=CSRF
+    )
+    fewer = (await owner.get("/api/news", params={"server_id": sid})).json()["stories"]
+    assert len(fewer) == 2 and all("Radiohead" not in s["title"] for s in fewer)
+    only = (await owner.get("/api/news", params={"server_id": sid, "about": "artists"})).json()
+    assert only["stories"] == []
+    await owner.put("/api/auth/me/preferences", json={"news_no_artists": []}, headers=CSRF)
     # A source left out (a news widget's cog): none of its stories, until it's back.
     got_sources = (await owner.get("/api/news/sources")).json()
     assert [(f["name"], f["yours"], f["left_out"]) for f in got_sources] == [

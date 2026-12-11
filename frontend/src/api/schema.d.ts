@@ -16257,6 +16257,11 @@ export interface components {
              */
             news_left_out?: number[];
             /**
+             * News No Artists
+             * @description Play's news widgets: artists (by name) you want no news about. Stories naming one of them are left out.
+             */
+            news_no_artists?: string[];
+            /**
              * Today Charts
              * @description Play's Today in music: the charts whose number ones it shows (Billboard Hot 100, the UK singles chart, Sverigetopplistan).
              */

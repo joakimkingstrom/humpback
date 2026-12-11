@@ -14,6 +14,7 @@ import {
   useSwitchSuggested,
 } from '../api/news'
 import { formatRelative } from '../format'
+import { Removable } from './Removable'
 import { Switch } from './Switch'
 import { Tooltip } from './Tooltip'
 import { Button, Card, Notice, Spinner } from './ui'
@@ -24,10 +25,23 @@ type Feed = Schemas['NewsFeedOut']
 /**
  * Music news: the latest stories from the feeds (the server's, an admin's choice, and your
  * own), the ones about artists in your library first and marked; a click opens the story on
- * its site. `artists`: only those.
+ * its site. `artists`: only those. A story about your artists has a cross: no more news about
+ * them (kept on your account, undone in the widget's cog).
  */
 export function NewsList({ serverId, artists = false }: { serverId: number; artists?: boolean }) {
   const found = useNews(serverId, artists ? 'artists' : 'all')
+  const me = useMe()
+  const save = useSetPreferences()
+  const qc = useQueryClient()
+  /** No more news about a story's artists (undone in the widget's cog). */
+  const noMore = (names: string[]) => {
+    const now = me.data?.preferences?.news_no_artists ?? []
+    const have = new Set(now.map((n) => n.toLowerCase()))
+    save.mutate(
+      { news_no_artists: [...now, ...names.filter((n) => !have.has(n.toLowerCase()))].slice(-500) },
+      { onSuccess: () => qc.invalidateQueries({ queryKey: ['news'] }) },
+    )
+  }
   if (found.isPending) return <Spinner small />
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
   if (!found.data.enabled)
@@ -45,8 +59,13 @@ export function NewsList({ serverId, artists = false }: { serverId: number; arti
     <div className="h-full overflow-y-auto overscroll-y-contain">
       <ul className="space-y-1" aria-label={artists ? 'News feed' : 'Music news'}>
         {stories.map((s) => (
-          <li key={s.id}>
-            <a href={s.link} target="_blank" rel="noopener noreferrer" className="group flex gap-3 rounded-lg p-1.5 hover:bg-surface-2">
+          <li key={s.id} className="group relative">
+            <a
+              href={s.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`flex gap-3 rounded-lg p-1.5 hover:bg-surface-2 ${s.artists.length ? 'pr-9' : ''}`}
+            >
               {s.picture ? (
                 <img
                   src={`/api/news/stories/${s.id}/picture`}
@@ -83,6 +102,31 @@ export function NewsList({ serverId, artists = false }: { serverId: number; arti
                 </span>
               </span>
             </a>
+            {s.artists.length > 0 && (
+              <span className="absolute right-1 top-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+                <Tooltip content={`No more news about ${listed(s.artists.map((a) => a.name))}`}>
+                  <button
+                    type="button"
+                    aria-label={`No more news about ${listed(s.artists.map((a) => a.name))}`}
+                    disabled={save.isPending}
+                    onClick={() => noMore(s.artists.map((a) => a.name))}
+                    className="grid size-7 place-items-center rounded-md text-muted hover:bg-border hover:text-text"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="size-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={2}
+                      strokeLinecap="round"
+                      aria-hidden
+                    >
+                      <path d="M6 6l12 12M18 6 6 18" />
+                    </svg>
+                  </button>
+                </Tooltip>
+              </span>
+            )}
           </li>
         ))}
       </ul>
@@ -90,8 +134,13 @@ export function NewsList({ serverId, artists = false }: { serverId: number; arti
   )
 }
 
-/** A news widget's cog: the sources your news comes from, each on or off (for both news
- * widgets; kept on your account). */
+/** "Blur", "Blur and Pulp", "Blur, Pulp and Suede". */
+function listed(names: string[]) {
+  return names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+}
+
+/** A news widget's cog: the sources your news comes from, each on or off, and the
+ * artists you want no news about (for both news widgets; kept on your account). */
 export function NewsSources() {
   const found = useNewsSources()
   const me = useMe()
@@ -103,6 +152,7 @@ export function NewsSources() {
   const known = new Set(sources.map((f) => f.id))
   // (from the account, which changes as soon as a switch is turned)
   const out = (me.data?.preferences?.news_left_out ?? sources.filter((f) => f.left_out).map((f) => f.id)).filter((id) => known.has(id))
+  const unwanted = me.data?.preferences?.news_no_artists ?? []
   const turn = (id: number, on: boolean) =>
     save.mutate(
       { news_left_out: on ? out.filter((x) => x !== id) : [...out, id] },
@@ -125,6 +175,27 @@ export function NewsSources() {
             </li>
           ))}
         </ul>
+      )}
+      {unwanted.length > 0 && (
+        <>
+          <p className="mb-2 mt-4 text-sm font-semibold">No news about</p>
+          <ul className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto" aria-label="Artists you want no news about">
+            {unwanted.map((name) => (
+              <Removable
+                key={name}
+                label={`News about ${name} again`}
+                onRemove={() =>
+                  save.mutate(
+                    { news_no_artists: unwanted.filter((n) => n !== name) },
+                    { onSuccess: () => qc.invalidateQueries({ queryKey: ['news'] }) },
+                  )
+                }
+              >
+                {name}
+              </Removable>
+            ))}
+          </ul>
+        </>
       )}
       <p className="mt-3 text-xs text-muted">
         For both news widgets. Feeds of your own:{' '}
