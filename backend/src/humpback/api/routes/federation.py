@@ -51,6 +51,7 @@ from humpback.federation import (
     keys,
     open_network,
     pairing,
+    records,
     serving,
     shared,
     signing,
@@ -316,6 +317,41 @@ async def overview(
     return out
 
 
+@peers.post("/open/records")
+async def open_records(request: Request, db: DbDep, cipher: CipherDep) -> dict[str, Any]:
+    """A server of the open network asking what signed records this one holds (its own, and
+    those it passes on), or for some of them: signed with its own key, which it sends.
+    Answered only while this server takes part (humpback.federation.records)."""
+    if not await open_network.is_on(db):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in the open network")
+    body = await _body(request)
+    me = await keys.ours(db, cipher)
+    try:
+        out = await records.give(
+            db,
+            me,
+            method="POST",
+            path=request.url.path,
+            query=request.url.query,
+            body=body,
+            headers=_headers(request),
+        )
+        await db.commit()  # (what was given, against the day's budget)
+        return out
+    except BadSignature as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed as it should be") from exc
+    except standing.Stopped as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not answered") from exc
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Not a request for records") from exc
+    except open_network.Busy as exc:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Busy this round",
+            headers={"Retry-After": str(max(1, math.ceil(exc.again_in)))},
+        ) from exc
+
+
 @peers.post("/open/claims")
 async def open_claims(request: Request, db: DbDep, cipher: CipherDep) -> dict[str, Any]:
     """A server of the open network asking for a bucket of what this one fetched from the
@@ -451,6 +487,7 @@ async def shared_gigs_change(
     """Give out the gigs people here chose to share, or none: the admin's switch over
     everybody's own choices."""
     await gigs.set_on(db, body.on)
+    await gigs.changed(db)  # (off: a record with no gigs takes the last one's place)
     me = await keys.ours(db, cipher)
     out = SharedGigsOut(**await gigs.overview(db, me))
     await db.commit()

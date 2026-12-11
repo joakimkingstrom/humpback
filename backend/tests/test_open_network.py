@@ -19,7 +19,7 @@ from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.models import OpenServer
 from humpback.db.models.base import utcnow
-from humpback.federation import keys, open_network, rounds, signing
+from humpback.federation import keys, open_network, records, rounds, signing
 from humpback.federation.pairing import PairingError
 from humpback.security.crypto import token_cipher
 from tests.fakes import CSRF, FakePlex
@@ -43,6 +43,9 @@ class Other:
         self.census: dict[str, str] | None = None
         self.map: dict[str, str] | None = None
         self.gigs: dict[str, str] | None = None
+        # Other servers' records it passes on: (kind, record), and what it was asked for.
+        self.passes: list[tuple[str, dict[str, str]]] = []
+        self.wanted: list[list[str]] = []
 
     @property
     def id(self) -> str:
@@ -63,13 +66,15 @@ class Other:
                     "supports": ["pairing", *(["open"] if self.takes_part else [])],
                 },
             )
-        assert request.url.path == MEET
+        assert request.url.path in (MEET, records.PATH)
         said = json.loads(request.content)
         signed = signing.read(
-            method="POST", path=MEET, query="", body=request.content,
+            method="POST", path=request.url.path, query="", body=request.content,
             headers={k.lower(): v for k, v in request.headers.items()}, me=self.id,
         )  # fmt: skip
         signed.check(signing.unb64(said["key"]))
+        if request.url.path == records.PATH:
+            return self.records(said)
         self.met += 1
         if self.answer != 200:
             return httpx.Response(self.answer, headers={"Retry-After": "120"})
@@ -80,9 +85,31 @@ class Other:
                 "key_id": self.id,
                 "servers": self.tells,
                 "doubts": self.doubts,
-                "census": self.census,
-                "map": self.map,
-                "gigs": self.gigs,
+            },
+        )
+
+    def records(self, said: dict[str, Any]) -> httpx.Response:
+        """Its own records (listed as its own, whatever they say), and those it passes on."""
+        held: dict[tuple[str, str], dict[str, str]] = {}
+        for kind, own in (("census", self.census), ("map", self.map), ("gigs", self.gigs)):
+            if own is not None:
+                held[(kind, self.id)] = own
+        for kind, passed in self.passes:
+            held[(kind, json.loads(passed["record"])["from"])] = passed
+        if "want" not in said:
+            listed: dict[str, list[list[str]]] = {"census": [], "map": [], "gigs": []}
+            for (kind, whose), one in held.items():
+                listed[kind].append([whose, json.loads(one["record"])["made"]])
+            return httpx.Response(200, json={"held": listed})
+        self.wanted += said["want"]
+        return httpx.Response(
+            200,
+            json={
+                "records": [
+                    {"kind": kind, "from": whose, **held[(kind, whose)]}
+                    for kind, whose in said["want"]
+                    if (kind, whose) in held
+                ]
             },
         )
 
@@ -268,7 +295,7 @@ async def test_a_round_takes_up_only_servers_found_where_they_were_said_to_be(
         await open_network.add(db, http, me, first.address)
         await db.commit()
         did = await open_network.round_(db, http, settings, me, rng)
-    assert did == {"asked": 1, "answered": 1, "new": 1, "taken": 0}
+    assert did == {"asked": 1, "answered": 1, "new": 1, "taken": 0, "records": 0}
     known = await _known()
     assert set(known) == {"First", "Second"}
     assert known["Second"].neighbour and known["Second"].told_by == first.id

@@ -8,8 +8,12 @@ upcoming gigs into one record, each gig once, and signs it. The record says what
 where: not who shared it, and nothing of where anyone here lives or listens.
 
 **How it travels.** As the network's figures do: a server that takes part in the open
-network gives its record at a meeting. A server whose admin has turned sharing off gives
-none, and what was held of it is let go.
+network gives its record to servers that meet it, and they pass it on as it was signed
+(humpback.federation.records), so it reaches the network in a few rounds and not one
+meeting at a time. A record is signed again only when what's shared has changed, or once
+a day, so there's nothing new to pass on meanwhile. A server whose admin has turned
+sharing off signs a record with no gigs in it: that takes the place of the last one
+wherever it had got to.
 
 **What's believed.** A gig somebody typed in can't be checked against a source, so it is
 only ever a server's word. Gigs are shown from servers that have earned standing here
@@ -47,7 +51,8 @@ log = logging.getLogger(__name__)
 SIGNS = b"humpback-gigs:"  # what a record's signature is over, before the record
 ON_KEY = "gigs.on"
 OWN_KEY = "gigs.own"
-EVERY = dt.timedelta(hours=1)  # how often a server makes its record again
+EVERY = dt.timedelta(hours=1)  # how often a server looks at what its record should say
+SIGNED_AGAIN = dt.timedelta(days=1)  # ...and signs it again though nothing changed
 FRESH = dt.timedelta(days=7)  # a record older than this isn't shown from
 MOST = 200  # gigs in a record, the soonest
 BODY_AT_MOST = 150_000
@@ -151,7 +156,20 @@ async def shared(db: AsyncSession, today: dt.date) -> list[dict[str, Any]]:
 async def make(db: AsyncSession, me: OurKey, now: dt.datetime | None = None) -> dict[str, Any]:
     """Make this server's record, sign it and keep it. The caller commits."""
     now = now or utcnow()
-    gigs = await shared(db, now.date())
+    gigs = await shared(db, now.date()) if await is_on(db) else []
+    # The same as the one kept, and that one made lately: it stands (other servers hold
+    # it already, and would only be given it again).
+    had = await get_instance_value(db, OWN_KEY)
+    if isinstance(had, dict) and had.get("from") == me.id and isinstance(had.get("record"), str):
+        try:
+            same = json.loads(had["record"]).get("gigs") == gigs
+            recent = now - dt.datetime.fromisoformat(str(had.get("made"))) < SIGNED_AGAIN
+        except ValueError:
+            same = recent = False
+        if same and recent:
+            had = {**had, "looked": now.isoformat()}
+            await put_instance_value(db, OWN_KEY, had)
+            return had
     body = json.dumps(
         {"from": me.id, "made": now.isoformat(), "gigs": gigs},
         sort_keys=True,
@@ -162,6 +180,7 @@ async def make(db: AsyncSession, me: OurKey, now: dt.datetime | None = None) -> 
         "record": body,
         "signature": signing.b64(me.private.sign(SIGNS + body.encode())),
         "made": now.isoformat(),
+        "looked": now.isoformat(),
         "from": me.id,
         "gigs": len(gigs),
     }
@@ -170,13 +189,14 @@ async def make(db: AsyncSession, me: OurKey, now: dt.datetime | None = None) -> 
 
 
 async def own(db: AsyncSession, me: OurKey, now: dt.datetime | None = None) -> dict[str, Any]:
-    """This server's record: the one kept, made again when it's an hour old, was made
-    with another key, or somebody changed what they share (`changed`)."""
+    """This server's record: the one kept, looked at again when that was an hour ago, it
+    was made with another key, or somebody changed what they share (`changed`)."""
     now = now or utcnow()
     kept = await get_instance_value(db, OWN_KEY)
     if isinstance(kept, dict) and kept.get("from") == me.id and isinstance(kept.get("record"), str):
         try:
-            if now - dt.datetime.fromisoformat(str(kept.get("made"))) < EVERY:
+            looked = dt.datetime.fromisoformat(str(kept.get("looked", kept.get("made"))))
+            if now - looked < EVERY:
                 return kept
         except ValueError:
             pass
@@ -184,15 +204,15 @@ async def own(db: AsyncSession, me: OurKey, now: dt.datetime | None = None) -> d
 
 
 async def changed(db: AsyncSession) -> None:
-    """Somebody here changed what they share: the record is made again at the next round."""
-    await put_instance_value(db, OWN_KEY, {})
+    """Somebody here changed what they share (or the admin, whether anything is): the
+    record is looked at again at the next round."""
+    kept = await get_instance_value(db, OWN_KEY)
+    await put_instance_value(db, OWN_KEY, {**kept, "looked": ""} if isinstance(kept, dict) else {})
 
 
 async def to_give(db: AsyncSession, me: OurKey) -> dict[str, str] | None:
     """What a server that meets this one is given: the record as last made (the worker
-    makes it, each round: `own`), unless the admin turned sharing off."""
-    if not await is_on(db):
-        return None
+    makes it, each round: `own`). With sharing turned off that's a record with no gigs."""
     kept = await get_instance_value(db, OWN_KEY)
     if not isinstance(kept, dict) or kept.get("from") != me.id:
         return None
@@ -251,14 +271,9 @@ def read(body: str) -> tuple[_Record, dt.datetime] | None:
 
 
 async def take(db: AsyncSession, server: OpenServer, given: Any) -> bool:
-    """Keep the record a server gave at a meeting, when it's signed with its key and
-    reads as one. A server that gives none shares nothing: what was held goes. The
-    caller commits."""
+    """Keep a server's record, given by it or passed on by another, when it's signed with
+    its key and reads as one. The caller commits."""
     row = await db.get(GigRecord, server.key_id)
-    if given is None:
-        if row is not None:
-            await db.delete(row)
-        return False
     if not isinstance(given, dict):
         return False
     body, signature = given.get("record"), given.get("signature")

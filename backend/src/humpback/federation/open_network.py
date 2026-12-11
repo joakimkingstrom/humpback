@@ -28,6 +28,10 @@ that takes part counts too. (A published list to start from comes later.)
 **What they may give each other** is answers from the source, believed only as far as the
 giving server has earned: humpback.federation.standing.
 
+**Records passed on.** After a meeting the asking server also asks for signed records: the
+other server's own (its figures, its library's shape, the gigs its people share) and those
+it holds of servers with standing: humpback.federation.records.
+
 **Stopping.** Turning it off keeps the servers learnt of, for when it's turned on again
 (they're tried afresh then); nothing is asked of them and nothing answered meanwhile.
 Forgetting them is the admin's own choice (`forget`).
@@ -308,17 +312,12 @@ async def meet(
     if not places.take(signer, any(n.key_id == signer for n in mine), at):
         raise Busy(places.again_in(at))
     reached = [n for n in mine if n.last_reached_at is not None and n.key_id != signer]
-    from humpback.federation import census, gigs, standing, world_map  # (built on this)
+    from humpback.federation import standing  # (built on this)
 
+    # (Its records, and those it passes on, are asked for after: humpback.federation.records.)
     return {
         "name": await keys.name(db, settings),
         "key_id": me.id,
-        # What this server says of itself, for the network's figures (unless it's not counted).
-        "census": await census.to_give(db, me),
-        # ...and the shape of its library, for the network's map (unless its admin said no).
-        "map": await world_map.to_give(db, me),
-        # ...and the gigs its people chose to share (unless its admin turned that off).
-        "gigs": await gigs.to_give(db, me),
         "servers": [
             {"address": n.address, "key_id": n.key_id} for n in rounds.pass_on(reached, rng)
         ],
@@ -341,9 +340,6 @@ class _Met(BaseModel):
     key_id: str = Field(pattern=KEY_ID.pattern)
     servers: list[_Told] = Field(default_factory=list, max_length=rounds.PASSED_ON)
     doubts: list[Any] = Field(default_factory=list)  # (read one by one: standing.doubted)
-    census: Any = None  # (read strictly: census.take)
-    map: Any = None  # (read strictly: world_map.take)
-    gigs: Any = None  # (read strictly: gigs.take)
 
 
 async def _ask(
@@ -432,7 +428,7 @@ async def round_(
     """One round: compare notes with two neighbours, and take up what they told of by the
     rules. `http` is `client()` (or a test's). Commits. Counts, for the log."""
     rng = rng or random.Random()  # noqa: S311 (who to ask, not a secret)
-    out = {"asked": 0, "answered": 0, "new": 0, "taken": 0}
+    out = {"asked": 0, "answered": 0, "new": 0, "taken": 0, "records": 0}
     if not await is_on(db):
         return out
     mine = await _neighbours(db)
@@ -444,7 +440,7 @@ async def round_(
     now = utcnow()
     busy = {n.key_id: n.busy_until.timestamp() for n in mine if n.busy_until is not None}
     name = await keys.name(db, settings)
-    from humpback.federation import census, gigs, standing, world_map  # (built on this)
+    from humpback.federation import census, gigs, records, standing, world_map  # (built on this)
 
     want = await standing.wanted(db)
     await census.own(db, me)  # (this server's record of itself, made again when an hour old)
@@ -458,9 +454,8 @@ async def round_(
         told = met.servers
         out["answered"] += 1
         await standing.doubted(db, by_id[key_id], met.doubts)
-        await census.take(db, by_id[key_id], met.census)
-        await world_map.take(db, by_id[key_id], met.map)
-        await gigs.take(db, by_id[key_id], met.gigs)
+        # Its records and the ones it passes on: the figures, the map, the gigs.
+        out["records"] += await records.exchange(db, http, settings, me, by_id[key_id])
         out["taken"] += await standing.take(db, http, settings, me, by_id[key_id], want, rng)
         current = [n.key_id for n in await _neighbours(db)]
         where = {one.key_id: one.address for one in told if one.key_id != me.id}

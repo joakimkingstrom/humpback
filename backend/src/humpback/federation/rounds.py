@@ -90,7 +90,7 @@ class Places:
     began: float = 0.0
     answered: set[Hashable] = field(default_factory=set)
     others: int = 0
-    followed: dict[Hashable, int] = field(default_factory=dict)
+    followed: dict[tuple[Hashable, str], int] = field(default_factory=dict)
 
     def _turn(self, now: float) -> None:
         if now - self.began >= ROUND:
@@ -111,13 +111,14 @@ class Places:
         self.answered.add(asker)
         return True
 
-    def follow(self, asker: Hashable, most: int, now: float) -> bool:
+    def follow(self, asker: Hashable, most: int, now: float, what: str = "") -> bool:
         """Whether a server answered this round may ask what follows from it (the pages of
-        what it came for), `most` times: that's part of the same exchange, not a new place."""
+        what it came for), `most` times for each kind of thing (`what`): that's part of the
+        same exchange, not a new place."""
         self._turn(now)
-        if asker not in self.answered or self.followed.get(asker, 0) >= most:
+        if asker not in self.answered or self.followed.get((asker, what), 0) >= most:
             return False
-        self.followed[asker] = self.followed.get(asker, 0) + 1
+        self.followed[(asker, what)] = self.followed.get((asker, what), 0) + 1
         return True
 
     def again_in(self, now: float) -> float:
