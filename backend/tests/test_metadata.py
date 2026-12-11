@@ -1130,7 +1130,7 @@ class Passing(Friend):
         now = dt.datetime.now(dt.UTC)
         self.since = now - had_for
         self.body, self.signature = _made_by(
-            self.maker, {self.key: {"code": "GB"}}, now - dt.timedelta(days=30)
+            self.maker, {self.key: {"code": "GB"}}, now - dt.timedelta(days=90)
         )
         self.asked_held: list[Any] = []
         self.spoil = ""
@@ -1173,7 +1173,7 @@ async def test_what_a_friend_has_had_a_while_from_another_server_counts_as_its_o
     owner, _, _ = await _library(app, plex, folder)
     Source(plex, monkeypatch)
     away, peer = await _pair(owner, plex)
-    friend = Passing(away, plex, dt.timedelta(days=8))
+    friend = Passing(away, plex, dt.timedelta(days=31))
     await _take(owner, peer)
     await _taken()
     assert friend.asked_held and set(friend.asked_held) == {metadata.PASSED_DAYS}
@@ -1207,7 +1207,7 @@ async def test_whats_passed_on_is_read_strictly(
     owner, _, _ = await _library(app, plex, folder)
     Source(plex, monkeypatch)
     away, peer = await _pair(owner, plex)
-    friend = Passing(away, plex, dt.timedelta(days=2 if spoil == "too new" else 8))
+    friend = Passing(away, plex, dt.timedelta(days=8 if spoil == "too new" else 31))
     friend.spoil = spoil
     await _take(owner, peer)
     await _taken()
@@ -1226,7 +1226,7 @@ async def test_passing_on_can_be_turned_off(
     owner, _, _ = await _library(app, plex, folder)
     Source(plex, monkeypatch)
     away, peer = await _pair(owner, plex)
-    friend = Passing(away, plex, dt.timedelta(days=8))
+    friend = Passing(away, plex, dt.timedelta(days=31))
     assert (await owner.get(API)).json()["passed_days"] == metadata.PASSED_DAYS
     put = await owner.put(f"{API}/passed", json={"days": 0}, headers=CSRF)
     assert put.status_code == 200 and put.json()["passed_days"] == 0

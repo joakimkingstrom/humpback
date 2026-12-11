@@ -108,7 +108,7 @@ function serve(server = away, suggestions = [label, titles, label2, day]) {
     held: 1300,
     given: 40,
     waiting: 250,
-    passed_days: 7,
+    passed_days: 30,
     servers: [server],
   }
   let waiting = suggestions
@@ -376,9 +376,9 @@ it('says so when nothing is waiting', async () => {
 it('sets how long a paired server must have had what it passes on', async () => {
   const calls = serve()
   const days = await screen.findByRole('spinbutton', { name: 'Days a paired server must have had what it passes on' })
-  expect(days).toHaveValue(7)
+  expect(days).toHaveValue(30)
   expect(screen.getByText(/still signed by the server that looked it up/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Increase Days a paired server must have had what it passes on' }))
-  await waitFor(() => expect(calls.find((c) => c.call === 'PUT /api/metadata/passed')?.body).toEqual({ days: 8 }))
-  await waitFor(() => expect(days).toHaveValue(8))
+  await waitFor(() => expect(calls.find((c) => c.call === 'PUT /api/metadata/passed')?.body).toEqual({ days: 31 }))
+  await waitFor(() => expect(days).toHaveValue(31))
 })

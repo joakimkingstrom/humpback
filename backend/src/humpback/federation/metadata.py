@@ -20,7 +20,7 @@ stopped: everything it gave is taken out, the signed packs with the mismatches a
 evidence, and nothing more is taken until an admin turns it on again.
 
 **Passing on.** A server also gives what it took from others, once it has had it for as
-many days as the asking server wants (`passed_days`, a week unless changed; 0: never). The
+many days as the asking server wants (`passed_days`, thirty unless changed; 0: never). The
 pack goes on exactly as its maker signed it, with the maker's key: a key's id is made from
 the key, so the pack proves who made it to a server that has never heard of its maker. The
 giving server signs for since when it has had each pack (`VOUCHES`). Those days are the
@@ -89,7 +89,9 @@ log = logging.getLogger(__name__)
 SIGNS = b"humpback-pack:"  # what a pack's signature is over, before the pack
 VOUCHES = b"humpback-vouch:"  # and what a server signs for the packs it passes on
 PASSED_KEY = "metadata_passed_days"
-PASSED_DAYS = 7  # how long a paired server must have had what it passes on
+# How long a paired server must have had what it passes on: long enough for its checks, and
+# its people, to have noticed something off.
+PASSED_DAYS = 30
 MOST_DAYS = 365
 MOST_PASSED = 20  # packs passed on in one answer
 HASHES = 7

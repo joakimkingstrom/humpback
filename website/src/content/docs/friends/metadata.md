@@ -28,7 +28,7 @@ Every batch is signed by the server that looked it up, and the ones with mismatc
 
 ## From a friend's friends
 
-A paired server also gives what it took from servers you aren't paired with, once it has had it for a while: seven days, unless you change it under **Sharing**. Those days are the time its own checks had to catch a wrong answer.
+A paired server also gives what it took from servers you aren't paired with, once it has had it for a while: thirty days, unless you change it under **Sharing**. Those days are the time its own checks had to catch a wrong answer.
 
 - The batch is still signed by the server that asked MusicBrainz, so who vouches for an answer is never in doubt, however many servers it passed through.
 - Your friend's server signs for how long it has had it.
