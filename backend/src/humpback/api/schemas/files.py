@@ -437,6 +437,12 @@ class UnknownFileOut(BaseModel):
 class UnknownFolder(BaseModel):
     folder: str = Field(description="Relative to the music folder; '' for files right in it.")
     files: int
+    music_folder: int | None = Field(
+        default=None, description="Which music folder it's in (None: a Plex server's one)."
+    )
+    music_folder_name: str | None = Field(
+        default=None, description="That music folder's name, where the library has several."
+    )
 
 
 class UnknownFilesOut(BaseModel):

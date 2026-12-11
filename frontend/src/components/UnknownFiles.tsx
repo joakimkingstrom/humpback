@@ -64,6 +64,7 @@ export function UnknownFiles({ serverId, canWrite, isAdmin }: { serverId: number
   const status = useIdentifyStatus(serverId)
   const start = useStartIdentify(serverId)
   // The folder whose files are shown (one at a time: an album's folder is fixed in one go).
+  // (By its music folder too: two of them can each have an "extra".)
   const [open, setOpen] = useState<string | null>(null)
 
   const active = status.data?.active
@@ -158,14 +159,15 @@ export function UnknownFiles({ serverId, canWrite, isAdmin }: { serverId: number
             {last?.status === 'succeeded' && !active && <LastRun stats={last.stats} />}
 
             <ul className="divide-y divide-border rounded-lg border border-border" aria-label="Folders">
-              {folders.map(({ folder, files: n }) => {
-                const shown = open === folder
+              {folders.map(({ folder, files: n, music_folder: root = null, music_folder_name: rootName }) => {
+                const id = `${root ?? ''}:${folder}`
+                const shown = open === id
                 return (
-                  <li key={folder}>
+                  <li key={id}>
                     <button
                       type="button"
                       aria-expanded={shown}
-                      onClick={() => setOpen(shown ? null : folder)}
+                      onClick={() => setOpen(shown ? null : id)}
                       className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-surface-2/60"
                     >
                       <svg
@@ -180,12 +182,15 @@ export function UnknownFiles({ serverId, canWrite, isAdmin }: { serverId: number
                       >
                         <path d="M9 6l6 6-6 6" />
                       </svg>
-                      <span className="min-w-0 flex-1 truncate">{folder || 'The music folder itself'}</span>
+                      <span className="min-w-0 flex-1 truncate">
+                        {rootName && <span className="text-muted">{rootName} · </span>}
+                        {folder || 'The music folder itself'}
+                      </span>
                       <span className="shrink-0 text-xs text-muted tabular-nums">
                         {formatCount(n)} {n === 1 ? 'file' : 'files'}
                       </span>
                     </button>
-                    {shown && <FolderFiles serverId={serverId} kind={kind} folder={folder} canWrite={canWrite} />}
+                    {shown && <FolderFiles serverId={serverId} kind={kind} folder={folder} musicFolder={root} canWrite={canWrite} />}
                   </li>
                 )
               })}
@@ -199,8 +204,20 @@ export function UnknownFiles({ serverId, canWrite, isAdmin }: { serverId: number
 
 /** One folder's unknown files: the matches found for each, picked (the suggestion to start
  * with), checked, and written. */
-function FolderFiles({ serverId, kind, folder, canWrite }: { serverId: number; kind: UnknownKind; folder: string; canWrite: boolean }) {
-  const files = useUnknownFiles(serverId, kind, folder)
+function FolderFiles({
+  serverId,
+  kind,
+  folder,
+  musicFolder,
+  canWrite,
+}: {
+  serverId: number
+  kind: UnknownKind
+  folder: string
+  musicFolder: number | null
+  canWrite: boolean
+}) {
+  const files = useUnknownFiles(serverId, kind, folder, musicFolder)
   // Picked matches per file (file id -> "recording|track"); "" leaves the file alone.
   const [picked, setPicked] = useState<Record<number, string>>({})
   const [reviewing, setReviewing] = useState<IdentityChoice[] | null>(null)
@@ -224,7 +241,8 @@ function FolderFiles({ serverId, kind, folder, canWrite }: { serverId: number; k
     const [recording_id, track_id] = value.split('|')
     return [{ file_id: f.file_id, recording_id, track_id: track_id || null }]
   })
-  const inFolder = (files.data.folders ?? []).find((f) => f.folder === folder)?.files ?? list.length
+  const inFolder =
+    (files.data.folders ?? []).find((f) => f.folder === folder && (f.music_folder ?? null) === musicFolder)?.files ?? list.length
   return (
     <div className="space-y-3 border-t border-border bg-surface-2/30 px-3 py-3">
       {choices.length > 0 &&

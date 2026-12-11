@@ -238,15 +238,15 @@ export function useStartIdentify(serverId: number) {
 }
 
 /** Unknown files of a kind: how many, and the folders they're in; with `folder`, the files
- * in that folder ('' for the music folder itself). */
-export function useUnknownFiles(serverId: number, kind: UnknownKind, folder: string | null = null) {
+ * in that folder ('' for the music folder itself; `musicFolder`: which, where there are several). */
+export function useUnknownFiles(serverId: number, kind: UnknownKind, folder: string | null = null, musicFolder: number | null = null) {
   return useQuery({
-    queryKey: [...identifyKeys.unknown(serverId, kind), folder],
+    queryKey: [...identifyKeys.unknown(serverId, kind), folder, musicFolder],
     placeholderData: keepPreviousData,
     queryFn: () =>
       unwrap(
         api.GET('/api/servers/{server_id}/files/unknown', {
-          params: { path: { server_id: serverId }, query: { kind, folder: folder ?? undefined } },
+          params: { path: { server_id: serverId }, query: { kind, folder: folder ?? undefined, music_folder: musicFolder ?? undefined } },
         }),
       ),
   })

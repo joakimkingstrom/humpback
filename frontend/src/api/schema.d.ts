@@ -3940,7 +3940,8 @@ export interface paths {
          * Unknown Files
          * @description Files missing tags, not in Plex, or without a MusicBrainz ID, by the folders they're
          *     in, with what identifying them by sound found: the files of one folder, when asked for
-         *     (`folder`), else none.
+         *     (`folder`, in the music folder `music_folder` where the library has several), else
+         *     none.
          */
         get: operations["unknown_files_api_servers__server_id__files_unknown_get"];
         put?: never;
@@ -20357,6 +20358,16 @@ export interface components {
             folder: string;
             /** Files */
             files: number;
+            /**
+             * Music Folder
+             * @description Which music folder it's in (None: a Plex server's one).
+             */
+            music_folder?: number | null;
+            /**
+             * Music Folder Name
+             * @description That music folder's name, where the library has several.
+             */
+            music_folder_name?: string | null;
         };
         /**
          * UnsplashChoice
@@ -27521,6 +27532,7 @@ export interface operations {
             query?: {
                 kind?: "missing" | "unmatched" | "no_mbid";
                 folder?: string | null;
+                music_folder?: number | null;
             };
             header?: never;
             path: {

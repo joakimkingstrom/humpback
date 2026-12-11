@@ -941,7 +941,9 @@ async def test_identifying_files_by_sound(
     unknown = (await owner.get(f"{base}/unknown", params={"kind": "missing"})).json()
     assert unknown["total"] == 1
     # By folder: the folders with how many, and a folder's files when it's asked for.
-    assert unknown["folders"] == [{"folder": "extra", "files": 1}]
+    assert unknown["folders"] == [
+        {"folder": "extra", "files": 1, "music_folder": None, "music_folder_name": None}
+    ]
     assert unknown["files"] == []
     other = {"kind": "missing", "folder": "Radiohead"}
     assert (await owner.get(f"{base}/unknown", params=other)).json()["files"] == []
@@ -1695,10 +1697,10 @@ async def test_unknown_files_by_folder(app: FastAPI, plex: FakePlex) -> None:
     base = f"/api/servers/{sid}/files/unknown"
     found = (await owner.get(base, params={"kind": "missing"})).json()
     assert found["total"] == 4
-    assert found["folders"] == [
-        {"folder": "", "files": 1},
-        {"folder": "A", "files": 2},
-        {"folder": "A/B", "files": 1},
+    assert [(f["folder"], f["files"]) for f in found["folders"]] == [
+        ("", 1),
+        ("A", 2),
+        ("A/B", 1),
     ]
 
     async def paths(folder: str) -> list[str]:
@@ -1708,3 +1710,46 @@ async def test_unknown_files_by_folder(app: FastAPI, plex: FakePlex) -> None:
     assert await paths("A") == ["A/one.mp3", "A/two.mp3"]  # not A/B's
     assert await paths("A/B") == ["A/B/three.mp3"]
     assert await paths("") == ["loose.mp3"]
+
+
+@pytest.mark.db
+async def test_unknown_files_by_music_folder(app: FastAPI, plex: FakePlex) -> None:
+    """With several music folders, same-named folders in two of them are listed apart, each
+    with its music folder's name, and opened one at a time."""
+    from sqlalchemy import select
+
+    from humpback.db import get_sessionmaker
+    from humpback.db.models import MediaFile, MusicFolder, User, UserServer
+
+    owner, sid = await owner_with_library(app, plex)
+    async with get_sessionmaker()() as db:
+        user_id = await db.scalar(select(User.id).where(User.username == "owner"))
+        us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))
+        assert us is not None
+        first = MusicFolder(server_id=us.server_id, path="/music", name="Music", position=0)
+        more = MusicFolder(server_id=us.server_id, path="/more", name="More", position=1)
+        db.add_all([first, more])
+        await db.flush()
+        for folder, path in ((first, "A/one.mp3"), (more, "A/two.mp3"), (more, "A/three.mp3")):
+            db.add(
+                MediaFile(
+                    server_id=us.server_id,
+                    folder_id=folder.id,
+                    path=path,
+                    size=1,
+                    mtime=1.0,
+                    tags={},
+                )
+            )
+        await db.commit()
+        ids = (first.id, more.id)
+    base = f"/api/servers/{sid}/files/unknown"
+    found = (await owner.get(base, params={"kind": "missing"})).json()
+    assert found["folders"] == [
+        {"folder": "A", "files": 1, "music_folder": ids[0], "music_folder_name": "Music"},
+        {"folder": "A", "files": 2, "music_folder": ids[1], "music_folder_name": "More"},
+    ]
+    opened = (
+        await owner.get(base, params={"kind": "missing", "folder": "A", "music_folder": ids[1]})
+    ).json()
+    assert [f["path"] for f in opened["files"]] == ["A/three.mp3", "A/two.mp3"]

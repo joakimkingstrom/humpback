@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.sql.elements import ColumnElement
 
+from humpback import music_folders
 from humpback.api.deps import DbDep, SettingsDep, UserDep
 from humpback.api.routes.artwork import owner_server
 from humpback.api.routes.files import ACTIVE, _editable, _queue, _scan_out
@@ -103,22 +104,28 @@ async def unknown_files(
     user: UserDep,
     kind: Annotated[UnknownKind, Query()] = "missing",
     folder: Annotated[str | None, Query(max_length=2000)] = None,
+    music_folder: int | None = None,
 ) -> UnknownFilesOut:
     """Files missing tags, not in Plex, or without a MusicBrainz ID, by the folders they're
     in, with what identifying them by sound found: the files of one folder, when asked for
-    (`folder`), else none."""
+    (`folder`, in the music folder `music_folder` where the library has several), else
+    none."""
     us = await owner_server(db, user, server_id)
+    # (Named only where there are several: with one, a folder's path says it all.)
+    named = {f.id: f.name for f in await music_folders.of(db, us.server_id)}
+    if len(named) < 2:
+        named = {}
     conditions = _unknown(us.server_id, kind)
     total = await db.scalar(select(func.count()).select_from(MediaFile).where(*conditions)) or 0
     in_folder = _folder()
     folders = [
-        UnknownFolder(folder=name, files=n)
-        for name, n in (
+        UnknownFolder(folder=name, files=n, music_folder=root, music_folder_name=named.get(root))
+        for root, name, n in (
             await db.execute(
-                select(in_folder, func.count())
+                select(MediaFile.folder_id, in_folder, func.count())
                 .where(*conditions)
-                .group_by(in_folder)
-                .order_by(in_folder)
+                .group_by(MediaFile.folder_id, in_folder)
+                .order_by(in_folder, MediaFile.folder_id)
             )
         ).all()
     ]
@@ -126,7 +133,11 @@ async def unknown_files(
         list(
             await db.scalars(
                 select(MediaFile)
-                .where(*conditions, in_folder == folder)
+                .where(
+                    *conditions,
+                    in_folder == folder,
+                    MediaFile.folder_id.is_not_distinct_from(music_folder),
+                )
                 .order_by(MediaFile.path)
                 .limit(LISTED)
             )

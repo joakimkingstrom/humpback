@@ -975,7 +975,7 @@ Humpback keeps every user's plays in its own `listens` table. Stats, the ratings
 
 ## Music folders (10 Dec)
 
-The library of Humpback's own can have more than one music folder (`music_folders`, `humpback/music_folders.py`). They make one library: an artist with albums in two folders is one artist.
+The library of Humpback's own can have more than one music folder (`music_folders`, `humpback/music_folders.py`). They make one library: an artist with albums in two folders is one artist. The unknown-files list (Edit → Unknown files) goes by music folder too: with several, each row says which one it's in, so an "extra" in two of them is two rows (`music_folder` on `GET …/files/unknown`).
 
 - **A file's row says which folder it's in** (`folder_id` on `media_files`, `nfo_files`, `folder_images` and `folder_videos`), and its path is under that folder. The same path can be in two folders. A Plex server has no folder rows: its files' `folder_id` is empty, and its one folder is still the mapping on its own row.
 - **The first folder is also on the server's row** (`local_path_prefix`), for everything that only asks whether there's a folder at all.
