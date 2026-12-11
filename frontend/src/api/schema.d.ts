@@ -14144,7 +14144,7 @@ export interface components {
             problem: string | null;
             /**
              * Answers
-             * @description Its answers by kind (release, country, members, cover) and how each checked out: ok, mismatch, due (waiting to be checked), unchecked.
+             * @description Its answers by kind (release, country, members, cover) and how each checked out: ok, near (off by a spelling or an accent), mismatch, due (waiting to be checked), unchecked.
              */
             answers: {
                 [key: string]: {
@@ -15030,6 +15030,11 @@ export interface components {
              * @description Those that didn't match.
              */
             mismatches: number;
+            /**
+             * Near
+             * @description Those off by a spelling, an accent or a date's exactness.
+             */
+            near: number;
             /**
              * Standing
              * @description Enough matched, over long enough, to have standing.

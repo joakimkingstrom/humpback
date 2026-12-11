@@ -554,11 +554,28 @@ def _same_date(said: object, found: object) -> bool:
     return a == b or bool(a and b and (a.startswith(b) or b.startswith(a)))
 
 
-def same(key: str, said: dict[str, Any], found: dict[str, Any]) -> bool:
-    """Whether what a server said the source says is what the source says: what a careful
-    person would call the same, not letter for letter. Texts may differ as `close` allows,
-    since sources are tidied all the time; a date may have become more exact. Genres are
-    votes, and drift: most of those given must still be there."""
+SAME, NEAR, DIFFERENT = "same", "near", "different"
+
+
+def compare(key: str, said: dict[str, Any], found: dict[str, Any]) -> str:
+    """What a server said the source says, beside what the source says: SAME; NEAR, which
+    is off by a spelling, an accent or how exact a date is (not right, so the source's own
+    answer is used, but nothing a server is stopped for: sources are tidied all the time);
+    or DIFFERENT."""
+    if same(key, said, found, exact=True):
+        return SAME
+    return NEAR if same(key, said, found) else DIFFERENT
+
+
+def same(key: str, said: dict[str, Any], found: dict[str, Any], *, exact: bool = False) -> bool:
+    """Whether what a server said the source says is what the source says. `exact`: to the
+    letter. Otherwise what a careful person would call the same: texts may differ as
+    `close` allows, and a date may have become more exact. Either way genres are votes, and
+    drift: most of those given must still be there."""
+
+    def text(a: object, b: object) -> bool:
+        return (a or None) == (b or None) if exact else close(a, b)
+
     kind = key.split("/", 1)[0]
     if kind == COUNTRY:
         return said.get("code") == found.get("code")
@@ -579,17 +596,20 @@ def same(key: str, said: dict[str, Any], found: dict[str, Any]) -> bool:
     if said.get("missing") or found.get("missing"):
         return bool(said.get("missing")) == bool(found.get("missing"))
     for name in ("title", "artist", "label"):
-        if not close(said.get(name), found.get(name)):
+        if not text(said.get(name), found.get(name)):
             return False
     if (said.get("type") or None) != (found.get("type") or None):
         return False
-    if not _same_date(said.get("first_released"), found.get("first_released")):
+    if exact:
+        if (said.get("first_released") or None) != (found.get("first_released") or None):
+            return False
+    elif not _same_date(said.get("first_released"), found.get("first_released")):
         return False
     theirs_, ours = said.get("tracks") or [], found.get("tracks") or []
     if len(theirs_) != len(ours):
         return False
     for a, b in zip(theirs_, ours, strict=True):
-        if list(a[:2]) != list(b[:2]) or not close(a[2], b[2]):
+        if list(a[:2]) != list(b[:2]) or not text(a[2], b[2]):
             return False
     theirs = {_folded(str(g)) for g in said.get("genres") or []}
     return len(theirs & {_folded(str(g)) for g in found.get("genres") or []}) * 2 >= len(theirs)
@@ -1049,7 +1069,6 @@ async def _mismatch(
     db: AsyncSession, row: PeerMetadata, claim: Claim, found: dict[str, Any], raw: str | None
 ) -> None:
     now = utcnow()
-    kind, mbid = claim.key.split("/", 1)
     row.mismatches += 1
     row.evidence = [
         {"key": claim.key, "said": claim.value, "found": found, "pack": claim.pack,
@@ -1061,13 +1080,19 @@ async def _mismatch(
         await db.execute(update(ClaimPack).where(ClaimPack.hash == claim.pack).values(flagged=True))
     # What the source says is this server's own answer now, and its own always wins.
     await own_answer(db, claim.key, found, raw, now)
+    await _drop_members(db, claim.key)
+    if row.stopped_at is None:
+        await _more(db, row.peer_id, MORE, claim.maker)
+
+
+async def _drop_members(db: AsyncSession, key: str) -> None:
+    """A band's members as other servers gave them, when they weren't right: they're looked
+    up here, with their biographies, when the band is shown."""
+    kind, mbid = key.split("/", 1)
     if kind == MEMBERS:
-        # (The members are looked up here, with their biographies, when the band is shown.)
         await db.execute(
             delete(BandMembers).where(BandMembers.mbid == mbid, BandMembers.peer_id.is_not(None))
         )
-    if row.stopped_at is None:
-        await _more(db, row.peer_id, MORE, claim.maker)
 
 
 async def own_answer(
@@ -1126,8 +1151,14 @@ async def check(
         row = await state(db, claim.peer_id)
         row.checked += 1
         done += 1
-        if same(claim.key, claim.value, found):
+        how = compare(claim.key, claim.value, found)
+        if how == SAME:
             claim.spot, claim.spot_at = "ok", utcnow()
+        elif how == NEAR:
+            # Off by a spelling or an accent: the source's answer is used, nothing more.
+            claim.spot, claim.spot_at, claim.found = "near", utcnow(), found
+            await own_answer(db, claim.key, found, raw, utcnow())
+            await _drop_members(db, claim.key)
         else:
             await _mismatch(db, row, claim, found, raw)
             if (
@@ -1167,8 +1198,11 @@ async def check_all(db: AsyncSession, peer_id: int) -> int:
 
 async def counts(db: AsyncSession, peer_id: int) -> dict[str, dict[str, int]]:
     """A server's claims by kind (release, country, members, cover), and how each has checked out:
-    ok, mismatch, due (waiting to be checked) or unchecked."""
-    out = {kind: {"ok": 0, "mismatch": 0, "due": 0, "unchecked": 0} for kind in claims.KINDS}
+    ok, near (off by a spelling or an accent), mismatch, due (waiting to be checked) or
+    unchecked."""
+    out = {
+        kind: {"ok": 0, "near": 0, "mismatch": 0, "due": 0, "unchecked": 0} for kind in claims.KINDS
+    }
     kind_of = func.split_part(Claim.key, literal_column("'/'"), literal_column("1"))
     rows = await db.execute(
         select(kind_of, Claim.spot, func.count())

@@ -15,6 +15,7 @@ const other = {
   silent: 2,
   checked: 12,
   mismatches: 0,
+  near: 2,
   standing: false,
   stopped_at: null as string | null,
   problem: null as string | null,
@@ -26,6 +27,7 @@ const liar = {
   neighbour: false,
   checked: 9,
   mismatches: 3,
+  near: 0,
   stopped_at: '2026-12-11T10:00:00Z',
   problem: '3 of the 9 answers checked weren’t what the source says.',
 }
@@ -86,7 +88,9 @@ it('is off until it’s turned on, and says what taking part makes known', async
   expect(screen.getByText(/3 servers known, 1 of them asked in turn/)).toBeInTheDocument()
   expect(screen.getAllByText(/not reached yet · hasn’t answered 2 times/)).toHaveLength(2)
   // How each one's answers have checked out, and one that was stopped for them.
-  expect(screen.getByText('12 of its answers checked against the source: all matched')).toBeInTheDocument()
+  expect(
+    screen.getByText('12 of its answers checked against the source: none wrong · 2 slightly off (a spelling, an accent)'),
+  ).toBeInTheDocument()
   expect(screen.getByText('3 of its 9 answers checked against the source didn’t match')).toBeInTheDocument()
   expect(screen.getByText('Stopped')).toBeInTheDocument()
   expect(screen.getByText(/weren’t what the source says\. Nothing more is asked of it/)).toBeInTheDocument()

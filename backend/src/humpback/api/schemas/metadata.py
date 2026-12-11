@@ -48,7 +48,8 @@ class MetadataServerOut(BaseModel):
     problem: str | None
     answers: dict[str, dict[str, int]] = Field(
         description="Its answers by kind (release, country, members, cover) and how each checked "
-        "out: ok, mismatch, due (waiting to be checked), unchecked."
+        "out: ok, near (off by a spelling or an accent), mismatch, due (waiting to be checked), "
+        "unchecked."
     )
 
 

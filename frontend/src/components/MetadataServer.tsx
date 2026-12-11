@@ -165,10 +165,10 @@ export function MetadataServer({ server }: { server: Server }) {
   const decide = useDecideMetadataFrom()
   const [ask, asking] = useConfirm()
   const label = useId()
-  const sum = (what: 'ok' | 'mismatch' | 'due' | 'unchecked') =>
+  const sum = (what: 'ok' | 'near' | 'mismatch' | 'due' | 'unchecked') =>
     Object.values(server.answers).reduce((total, kind) => total + (kind[what] ?? 0), 0)
-  const [ok, mismatch, due, unchecked] = [sum('ok'), sum('mismatch'), sum('due'), sum('unchecked')]
-  const held = ok + mismatch + due + unchecked
+  const [ok, near, mismatch, due, unchecked] = [sum('ok'), sum('near'), sum('mismatch'), sum('due'), sum('unchecked')]
+  const held = ok + near + mismatch + due + unchecked
   const stopped = Boolean(server.stopped_at)
   const remove = () =>
     ask({
@@ -212,9 +212,16 @@ export function MetadataServer({ server }: { server: Server }) {
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <Tile label="Answers" value={held} />
             <Tile label="Match MusicBrainz" value={ok} />
+            {near > 0 && <Tile label="Slightly off" value={near} />}
             <Tile label="Didn’t match" value={mismatch} tone="bad" />
             <Tile label="Not checked" value={unchecked + due} />
           </div>
+          {near > 0 && (
+            <p className="text-xs text-muted">
+              Slightly off: a spelling, an accent, or a date that’s less exact. The source’s own answer is used for those, and they don’t
+              count against the server.
+            </p>
+          )}
           {due > 0 && (
             <div className="space-y-1">
               <p className="text-xs text-muted">

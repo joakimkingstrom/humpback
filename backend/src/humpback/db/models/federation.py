@@ -197,6 +197,7 @@ class OpenServer(Base):
     taken: Mapped[int] = mapped_column(default=0, server_default="0")
     checked: Mapped[int] = mapped_column(default=0, server_default="0")
     mismatches: Mapped[int] = mapped_column(default=0, server_default="0")
+    near: Mapped[int] = mapped_column(default=0, server_default="0")  # off by a spelling
     ok_since: Mapped[dt.datetime | None]
     check_day: Mapped[dt.date | None]
     checks_that_day: Mapped[int] = mapped_column(default=0, server_default="0")

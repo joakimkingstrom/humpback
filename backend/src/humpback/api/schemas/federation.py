@@ -152,6 +152,7 @@ class OpenServerOut(BaseModel):
     silent: int = Field(description="Times in a row it hasn't answered.")
     checked: int = Field(description="Its answers judged by what the source said.")
     mismatches: int = Field(description="Those that didn't match.")
+    near: int = Field(description="Those off by a spelling, an accent or a date's exactness.")
     standing: bool = Field(description="Enough matched, over long enough, to have standing.")
     stopped_at: dt.datetime | None = Field(description="Too many didn't match: left out.")
     problem: str | None

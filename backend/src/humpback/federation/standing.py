@@ -16,6 +16,10 @@ the source says is this server's own answer from then on (it was going to ask an
 and every server's answer to that key is judged by it: matched, or not. Once judged, the
 answers are let go; the counts stay on the server.
 
+**Slightly off.** An answer that differs from the source's by a spelling, an accent or how
+exact a date is (humpback.federation.metadata.compare) isn't right, and earns nothing; but
+sources are tidied all the time, so it isn't held against the server either.
+
 **Standing** is fifty answers that matched, the first of them at least three weeks ago,
 and not being stopped. It costs a newcomer weeks and real lookups; a thousand fresh
 servers have none.
@@ -82,7 +86,7 @@ def has_standing(server: OpenServer, now: dt.datetime | None = None) -> bool:
     return (
         server.stopped_at is None
         and server.ok_since is not None
-        and server.checked - server.mismatches >= EARN
+        and server.checked - server.mismatches - server.near >= EARN
         and now - server.ok_since >= dt.timedelta(days=EARN_DAYS)
     )
 
@@ -364,9 +368,15 @@ async def judge(db: AsyncSession, key: str, found: dict[str, Any], now: dt.datet
         if server is None or server.stopped_at is not None:
             continue
         server.checked += 1
-        if metadata.same(key, claim.value, found):
+        how = metadata.compare(key, claim.value, found)
+        if how == metadata.SAME:
             if server.ok_since is None:
                 server.ok_since = now
+            continue
+        if how == metadata.NEAR:
+            # Off by a spelling or an accent: not right, so it earns nothing, but nothing
+            # a server is stopped for.
+            server.near += 1
             continue
         server.mismatches += 1
         server.evidence = [

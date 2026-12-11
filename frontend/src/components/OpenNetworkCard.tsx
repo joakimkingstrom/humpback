@@ -77,7 +77,8 @@ export function OpenNetworkCard({ className = '' }: { className?: string }) {
             </p>
             <p className="text-muted">
               What these servers have looked up is kept apart and used by nothing. A few of each one’s answers a day are checked against the
-              source; a server has standing once fifty have matched over three weeks, and is stopped when they keep being wrong.
+              source; a server has standing once fifty have matched over three weeks, and is stopped when they keep being wrong. One that’s
+              only off by a spelling or an accent is put right and not held against it.
             </p>
             {now.servers.length > 0 && (
               <ul className="divide-y divide-border">
@@ -96,8 +97,9 @@ export function OpenNetworkCard({ className = '' }: { className?: string }) {
                     {s.checked > 0 && (
                       <span className="block text-xs text-muted">
                         {s.mismatches === 0
-                          ? `${formatCount(s.checked)} of its answers checked against the source: all matched`
+                          ? `${formatCount(s.checked)} of its answers checked against the source: ${s.near === 0 ? 'all matched' : 'none wrong'}`
                           : `${formatCount(s.mismatches)} of its ${formatCount(s.checked)} answers checked against the source didn’t match`}
+                        {s.near > 0 ? ` · ${formatCount(s.near)} slightly off (a spelling, an accent)` : ''}
                       </span>
                     )}
                     {s.stopped_at && s.problem && (

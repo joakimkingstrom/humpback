@@ -758,7 +758,13 @@ async def test_a_server_that_alters_what_the_source_says_is_caught(
     assert (await _album(sid))["label"] == "Parlophone"
     (server,) = (await owner.get(API)).json()["servers"]
     assert server["stopped_at"] and server["mismatches"] == 3 and server["taken"] == 3
-    assert server["answers"]["release"] == {"ok": 0, "mismatch": 1, "due": 0, "unchecked": 0}
+    assert server["answers"]["release"] == {
+        "ok": 0,
+        "near": 0,
+        "mismatch": 1,
+        "due": 0,
+        "unchecked": 0,
+    }
     packs = friend.packs
     await take_metadata.func()
     assert friend.packs == packs
@@ -833,10 +839,10 @@ async def test_everything_a_server_gave_can_be_checked_at_once(
     (server,) = (await owner.get(API)).json()["servers"]
     assert (server["checked"], server["mismatches"], server["stopped_at"]) == (3, 1, None)
     assert server["answers"] == {
-        "release": {"ok": 0, "mismatch": 1, "due": 0, "unchecked": 0},
-        "country": {"ok": 1, "mismatch": 0, "due": 0, "unchecked": 0},
-        "members": {"ok": 1, "mismatch": 0, "due": 0, "unchecked": 0},
-        "cover": {"ok": 0, "mismatch": 0, "due": 0, "unchecked": 0},
+        "release": {"ok": 0, "near": 0, "mismatch": 1, "due": 0, "unchecked": 0},
+        "country": {"ok": 1, "near": 0, "mismatch": 0, "due": 0, "unchecked": 0},
+        "members": {"ok": 1, "near": 0, "mismatch": 0, "due": 0, "unchecked": 0},
+        "cover": {"ok": 0, "near": 0, "mismatch": 0, "due": 0, "unchecked": 0},
     }
     assert len(source.asked) == 3
     # The one that differed is the only thing to look at, and it's put right already.
@@ -1349,6 +1355,11 @@ def test_a_text_tidied_at_the_source_since_is_still_the_same() -> None:
         "genres": ["art pop", "trip hop"], "tracks": [[1, 1, "Jóga"], [1, 2, "Hunter"]],
     }  # fmt: skip
     assert metadata.same(key, said, found)
+    # Close, but not right: it's "near", which nobody is stopped for.
+    assert metadata.compare(key, said, found) == metadata.NEAR
+    assert metadata.compare(key, said, dict(said)) == metadata.SAME
+    assert metadata.compare(key, said, said | {"genres": ["Art Pop", "trip hop"]}) == metadata.SAME
+    assert metadata.compare(key, said, said | {"title": "Homogenic"}) == metadata.DIFFERENT
     assert not metadata.same(key, said, found | {"first_released": "1998-09-22"})
     assert not metadata.same(key, said, found | {"type": "Single"})
     assert not metadata.same(key, said, found | {"tracks": [[1, 1, "Jóga"]]})

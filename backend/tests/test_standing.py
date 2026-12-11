@@ -282,3 +282,30 @@ async def test_a_page_with_something_from_another_bucket_isnt_kept(
     assert held == {k for k in truth if standing.bucket(k) == standing.bucket(sly.stray)}
     assert kept == len(held)
     assert hashlib.sha256(b"").hexdigest()  # (keeps the import honest)
+
+
+async def test_an_answer_off_by_a_spelling_earns_nothing_and_stops_nobody(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    truth = dict.fromkeys(_keys(12), "SE")
+    Source(monkeypatch, truth)
+    monkeypatch.setattr(standing, "A_DAY", 100)
+    # (A country is right or wrong; so "near" is said here by the comparison itself.)
+    monkeypatch.setattr(metadata, "compare", lambda key, said, found: metadata.NEAR)
+    sloppy = Giver("Sloppy", dict(truth))
+    _, me = await _start(app, plex, sloppy)
+    assert await _take_all(me, sloppy) == 12
+    async with get_sessionmaker()() as db:
+        done, stopped = await standing.check(db, httpx.AsyncClient(), rng=random.Random(3))  # noqa: S311
+        assert done == 12 and stopped == []
+        # The source's own answer is what's kept, every time.
+        assert await db.scalar(select(func.count()).select_from(ArtistArea)) == 12
+        assert await db.scalar(select(func.count()).select_from(OpenClaim)) == 0
+    row = await _server(sloppy)
+    assert (row.checked, row.near, row.mismatches) == (12, 12, 0)
+    assert row.stopped_at is None and row.ok_since is None and row.evidence == []
+    row.checked, row.near = standing.EARN + 12, 12
+    row.ok_since = utcnow() - dt.timedelta(days=standing.EARN_DAYS + 1)
+    assert standing.has_standing(row)
+    row.near = 13
+    assert not standing.has_standing(row)
