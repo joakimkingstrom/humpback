@@ -1,0 +1,36 @@
+---
+title: Pairing with another server
+description: Two Humpback servers that know each other, with no central service in between.
+---
+
+Two Humpback servers can be paired: yours and a friend's, say. Pairing is the foundation for [sharing a library](/friends/sharing/) and for [passing metadata on](/friends/metadata/). **By itself it shares nothing.**
+
+There is no central service: the two servers talk to each other and to nobody else.
+
+## Pairing
+
+In **Settings → Common → humpback.network** (admins):
+
+1. One admin makes a **pairing link**. It works once, and lasts a week.
+2. They send it to the other admin, however they like.
+3. The other admin pastes it in on the same page of their server.
+
+The server making the link has to be reachable from the other at its address. The other way round isn't needed for pairing, so a server at home with no address of its own can pair with one that has. Sharing a library, though, needs the server that has the music to be reachable by the people listening.
+
+## What a pairing is
+
+Each server has a key of its own, made the first time it's needed. A pairing is each server knowing the other's key, name and address.
+
+- **Every request between the servers is signed** with the sender's key, for that receiver, with the time and a number used once. Anything else is refused.
+- **The link names the key** of the server that made it, so nobody in between can answer in its place.
+- **Each pairing has a limit** on requests an hour.
+
+The page lists your pairings, with when each was last reached and how quickly it answers.
+
+## Ending a pairing
+
+**End pairing** stops everything at once: nothing that server signs is accepted any more. The other side is told if it can be reached. What it shared with people here leaves their libraries, and the metadata it gave is taken out.
+
+## Changing your server's key
+
+If you ever need a new key, the old one vouches for it, and paired servers follow by themselves. A server that missed two changes in a row can't follow: pair again.

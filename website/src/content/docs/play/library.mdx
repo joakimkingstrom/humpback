@@ -1,0 +1,63 @@
+---
+title: 'Library: artists, albums, tracks'
+description: Browsing your library in Play mode.
+---
+
+import ThemeShot from '../../../components/ThemeShot.astro';
+
+**Library** in the header opens **Artists**, **Albums** and **Tracks**.
+
+Play's pages use the whole width of the window (Settings stays at the left, as wide as is easy to read).
+
+<ThemeShot name="album" alt="An album's page: its cover, rating, play and shuffle, its tracks with a play button each, and your listens by year." />
+
+
+## Albums
+
+Albums three ways (the icons beside the sort):
+
+- **Tiles**: a grid of covers.
+- **The Stage**: covers standing in a row on a glossy floor, the one in front facing you, the others turned to either side. A button in its corner widens it to the window.
+- **The crate**: records leaning in a row, as in a record shop's crate, the ones behind showing their top edges. Scrolling down (or swiping) tips the one in front towards you onto a pile, showing the back of its sleeve with its tracks. Albums show how much you've played them: well-loved ones are faded, ring-worn and frayed at the corners, and ones you've never played are still sealed in their plastic.
+
+On the Stage and in the crate, flip through with the wheel or a swipe, the arrow keys, or the slider. A click brings an album to the front; a click on the front one opens it, and a double click (or **F**) turns it round to its back, its record sliding out (coloured vinyl for about half the albums from the last couple of decades, the odd older one, and every special edition); click a track on the back to play it, or anywhere else on it (or **F** or **Esc**) to turn it back. A–Z under the slider jumps to a letter; big letters split into narrower jumps ("Ma", "Mo"…). Coming back to the list, you're where you left off.
+
+Sorted by artist, title, year, when added, rating, plays or popularity, and filtered by genre, style or mood.
+
+## Artists and their pages
+
+An artist's page has a picture across the top (Plex's when it has one, else fanart.tv's), their logo, play and shuffle, their albums (as tiles or a crate), their most popular tracks, **Sounds like** (artists Plex says are similar), and gigs you've been to.
+
+The button at the picture's top right shows more of it: half as tall again (when the picture is that tall), then the whole picture, then back. The size you pick is remembered on your account, so artist pages start there; it's also **Settings → Play → Layout → Artist pictures**: **Standard**, **1½ times** or **Whole** (or the nearest size a picture allows).
+
+## Album pages
+
+The cover (in its colours), the tracks with a play button on each, where a compilation's tracks first came from, reviews, and your rating.
+
+## Tracks
+
+Every track in the library as a table, like Plex's, each song once:
+
+- **Each song once**: a song with several versions (live, demo, remastered, on a compilation…) is listed once: from an album if it's on one, else the artist's own compilation, an EP, a single, a compilation of various artists, and a live recording last; the oldest of those. A song that's only on compilations is listed as itself. The count and arrow by its title open it to show the other versions under it, each with all its columns; double-click one to play it.
+
+- **Columns you choose** (the columns button): title, artist, album, year, length, plays and rating to start with; add track number, last 30 days (your plays in that time), last played, added, popularity, genre, format, size, lyrics and cover (whose song it is, when cover songs are on); drag a column's header sideways to move it (or the handles in the columns menu); **Reset**.
+- **Widths**: drag a column's edge (or the arrow keys on it); double-click puts it back.
+- **The filters** are remembered in this browser: Tracks opens as you left it. Come back to it (from an album, with Back, or from the header) and it's where you were in the list.
+- **Sort** by clicking a header (again: the other way). **Shift-click** another header to sort further by it, for whatever the first sort ties on: by year, then by plays, then by title, say (up to three; each has its own arrow, numbered, and shift-click turns one round). A plain click sorts by that column alone again.
+- **By artist** goes by the album's artist, then the albums by year, each in its own order, so an album stays together whoever is featured on it. On a compilation of various artists, each track goes by its own artist.
+- **The count** at the top is of the songs listed: hover over it (or its ⓘ) for how many tracks that is with every version.
+- **Filters**: a search, genre/style/mood, decade, rating, played or not, added lately, file type, lyrics (with lyrics, synced, word-synced, or without), and covers (only covers, no covers, or the originals of your covers: the tracks a cover in your library is a cover of; needs cover songs on). They're kept in the address, so Back keeps them.
+- Only the rows on screen are drawn, so even a very large library is fine.
+
+Your columns, widths and sort are kept on your account.
+
+## Marking a cover by hand
+
+Cover songs (when an admin has turned them on) find which tracks are covers. When they get one wrong, or don't know it, an admin can say so: **Mark as a cover…** in a track's menu. It lists the library's tracks with the same title by other artists:
+
+- **This is the original** on one of them: the track is a cover of it.
+- **A cover, of none of these**: a cover, its original not in the library.
+- **Not a cover**: the artist's own song, whatever the sources say.
+- **Forget it: let Cover songs say**: what you marked goes, and the track is looked up again.
+
+What you mark is for everyone on this Humpback, for every release of the song, and Cover songs leave it be.

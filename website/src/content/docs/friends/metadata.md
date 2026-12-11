@@ -1,0 +1,37 @@
+---
+title: Metadata between servers
+description: What one server looked up, the other needn't. With checks, and a way to take it all out again.
+---
+
+Paired servers can pass on what they've looked up on MusicBrainz, so each thing is asked once between you: a release's kind, date, label, genres and titles, an artist's country, a band's members, and whose track a cover is.
+
+## Giving
+
+A paired server can always ask yours for what yours looked up itself. Yours only ever passes on what it fetched from the source, never what another server gave it: whoever vouches for an answer is always the server that asked.
+
+## Taking
+
+Taking is a switch for each pairing, **off until an admin turns it on**: **Settings → Common → humpback.network → Metadata**.
+
+With it on, your server asks that friend first for what it would otherwise ask MusicBrainz. What comes is used by [your rules](/music/metadata/) for friends' servers, which start one step more careful than for your own lookups: mostly as suggestions.
+
+## Checks
+
+Your server doesn't take a friend's word blindly.
+
+- **Everything is read strictly**: only the kinds of answer it knows, in the shape and size they should have. One thing wrong and the whole batch is refused.
+- **About one answer in a hundred is asked of MusicBrainz as well**, and a server's first answer always is. One that doesn't match may be an honest edit at MusicBrainz since, so it's noted, and ten more of that server's answers are checked.
+- **When mismatches keep coming, the server is stopped**: nothing more is taken from it until an admin turns it on again. The page shows what it said beside what MusicBrainz says, and you decide whether what it gave stays.
+- **Check everything** asks MusicBrainz about all of a server's answers in the background, so nobody has to go through them by eye.
+
+Every batch is signed by the server that gave it, and the ones with mismatches are kept as evidence.
+
+## Whose track a cover is
+
+Between servers this goes by MusicBrainz ID, never by name alone: the answer is about one recording, and names the original artist by ID. A check asks MusicBrainz whether that recording is a cover of that song, and whether the artist named has recorded the song as their own. Your server asks friends about the recordings in your library it has no answer for, which needs the recording's MusicBrainz ID in the file's tags (Picard writes it).
+
+A friend's answer is only used where your server has none of its own.
+
+## Taking it all out
+
+Every answer is kept with the server it came from. Turning taking off for a pairing, or ending the pairing, takes out everything that server gave; your server then asks MusicBrainz itself.
