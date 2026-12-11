@@ -161,6 +161,9 @@ class Settings(BaseSettings):
     # Docker): servers at http addresses and private ones may take part. Never on a real
     # server: it lets any server of the network point this one at the home network.
     open_network_trial: bool = False
+    # In a trial only: a round's length in seconds (five minutes otherwise), so that hours
+    # of the network's life fit in a minute.
+    open_network_trial_round: int | None = Field(default=None, ge=1, le=300)
 
     tailscale_config_dir: Path = Path("/tailscale-config")
     tailscale_proxy: str = "http://frontend:8080"

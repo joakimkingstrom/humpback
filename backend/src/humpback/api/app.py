@@ -79,6 +79,7 @@ from humpback.auth import setup
 from humpback.config import Settings, get_settings
 from humpback.db import get_engine, get_sessionmaker, limit_statements, share_pool
 from humpback.db.instance import get_tailscale_url
+from humpback.federation import open_network
 from humpback.logs import setup_logging
 from humpback.worker import app as jobs
 
@@ -122,6 +123,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     setup_logging(settings.log_level)
     limit_statements(settings.db_statement_timeout)
     share_pool(settings.web_workers)
+    open_network.trial_pace(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

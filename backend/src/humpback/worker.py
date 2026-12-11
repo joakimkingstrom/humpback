@@ -423,6 +423,7 @@ async def open_network_round(timestamp: int) -> None:
     from humpback.security.crypto import token_cipher
 
     settings = get_settings()
+    open_network.trial_pace(settings)
     async with get_sessionmaker()() as db:
         if not await open_network.is_on(db):
             return

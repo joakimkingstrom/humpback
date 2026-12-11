@@ -83,6 +83,13 @@ def trial() -> bool:
     return get_settings().open_network_trial
 
 
+def trial_pace(settings: Settings) -> None:
+    """In a trial, rounds as short as the trial asks for (each process calls this once)."""
+    if settings.open_network_trial and settings.open_network_trial_round:
+        rounds.ROUND = settings.open_network_trial_round
+        log.warning("open network: a trial, with rounds of %d seconds", rounds.ROUND)
+
+
 def can(settings: Settings) -> bool:
     """Whether this server may take part: its own address is https (or it's a trial)."""
     return settings.app_url.startswith("https://") or settings.open_network_trial
@@ -478,4 +485,5 @@ def turn(key_id: str, minute: int) -> tuple[bool, float]:
     minute, at a place in the five minutes that follows from its key, so the network's
     servers don't all ask at the same moment."""
     place = int(key_id[:8], 16) % rounds.ROUND
-    return minute % (rounds.ROUND // 60) == place // 60, float(place % 60)
+    # (A trial's rounds can be shorter than a minute: then every minute is its turn.)
+    return minute % max(1, rounds.ROUND // 60) == place // 60, float(place % 60)
