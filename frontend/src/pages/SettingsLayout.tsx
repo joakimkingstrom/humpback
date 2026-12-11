@@ -124,7 +124,8 @@ function Folders() {
           <>
             {/* (A Plex server's folder is scanned, and its files allowed to change, here.) */}
             {!own && <ScanCard serverId={active.id} />}
-            {admin && <LibrarySettings part="schedule" />}
+            {/* (How often Plex is synced: a library of our own has its scan schedule above.) */}
+            {admin && !own && <LibrarySettings part="schedule" />}
             {own && admin && <PicturesCard serverId={active.id} />}
           </>
         }

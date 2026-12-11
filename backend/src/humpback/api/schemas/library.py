@@ -633,6 +633,12 @@ class MusicFolderSettingsIn(BaseModel):
     tag_editing: bool | None = None
     scan_auto: bool | None = None
     new_music: bool | None = None
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    first: Literal[True] | None = Field(
+        default=None,
+        description="Put it before the others (its file is the one kept when two folders "
+        "have the same track); the library is read again.",
+    )
 
 
 class OwnScheduleIn(BaseModel):

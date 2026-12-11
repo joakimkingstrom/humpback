@@ -49,6 +49,10 @@ class TrackFileOut(BaseModel):
 
 class AlbumFilesOut(BaseModel):
     scanned: bool = Field(description="The music folder has been scanned.")
+    read_only: bool = Field(
+        default=False,
+        description="Some of its files are in a music folder whose files aren't to be changed.",
+    )
     tracks: list[TrackFileOut]
 
 

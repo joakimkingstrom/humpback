@@ -281,6 +281,32 @@ async def remove(db: AsyncSession, server: PlexServer, folder_id: int) -> None:
     await _any_allowed(db, server)
 
 
+async def rename(db: AsyncSession, server: PlexServer, folder_id: int, name: str) -> None:
+    folder = next((f for f in await of(db, server.id) if f.id == folder_id), None)
+    if folder is None:
+        raise NotAFolder("No such folder.")
+    folder.name = name.strip()[:255] or name_of(folder.path)
+    await db.flush()
+
+
+async def make_first(db: AsyncSession, server: PlexServer, folder_id: int) -> bool:
+    """Put a folder before the others: when two have the same track of the same release, the
+    first folder's file is the one kept (so the library is built again after this). Returns
+    whether anything changed."""
+    folders = await of(db, server.id)
+    chosen = next((f for f in folders if f.id == folder_id), None)
+    if chosen is None:
+        raise NotAFolder("No such folder.")
+    if folders[0].id == folder_id:
+        return False
+    for position, folder in enumerate([chosen, *(f for f in folders if f.id != folder_id)]):
+        folder.position = position
+    # (The server's own row names the first folder.)
+    server.plex_path_prefix = server.local_path_prefix = chosen.path
+    await db.flush()
+    return True
+
+
 def name_of(path: str) -> str:
     return PurePosixPath(path).name or "Music"
 

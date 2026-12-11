@@ -60,8 +60,15 @@ beforeEach(() => {
         return json(library(), 201)
       }
       if (input.method === 'PUT' && url.pathname.includes('/folders/')) {
-        const given = (await input.json()) as { tag_editing?: boolean; scan_auto?: boolean; new_music?: boolean }
+        const { first, ...given } = (await input.json()) as {
+          tag_editing?: boolean
+          scan_auto?: boolean
+          new_music?: boolean
+          name?: string
+          first?: boolean
+        }
         folders = folders.map((f) => (`${f.id}` === last ? { ...f, ...given } : f))
+        if (first) folders = [...folders.filter((f) => `${f.id}` === last), ...folders.filter((f) => `${f.id}` !== last)]
       }
       if (url.pathname === '/api/own-library/schedule') every = ((await input.json()) as { scan_every: number }).scan_every
       if (input.method === 'DELETE') folders = folders.filter((f) => `${f.id}` !== last)
@@ -159,6 +166,23 @@ it('turns the actions on import off for a folder', async () => {
     expect(within(settings).getByRole('switch', { name: /Actions on import/ })).toHaveAttribute('aria-checked', 'false'),
   )
   expect(asked).toEqual(['PUT /api/own-library/folders/1'])
+})
+
+it('names a folder and puts it first', async () => {
+  folders = [...folders, { id: 2, name: 'more', path: '/music2', files: 3, tag_editing: false }]
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Settings for /music2' }))
+  let settings = await screen.findByRole('dialog', { name: 'Settings for /music2' })
+  fireEvent.change(within(settings).getByRole('textbox', { name: 'Name' }), { target: { value: 'Vinyl rips' } })
+  fireEvent.click(within(settings).getByRole('button', { name: 'Save' }))
+  expect(await screen.findByText('Vinyl rips')).toBeTruthy()
+  settings = await screen.findByRole('dialog', { name: 'Settings for /music2' })
+  fireEvent.click(within(settings).getByRole('button', { name: 'Put first' }))
+  await vi.waitFor(() => expect(asked).toEqual(['PUT /api/own-library/folders/2', 'PUT /api/own-library/folders/2']))
+  // (Now the first: there's nothing to put it before.)
+  await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Put first' })).toBeNull())
+  // (The first folder's own settings never offer it.)
+  fireEvent.keyDown(settings, { key: 'Escape' })
 })
 
 it('asks for the first folder when there is none', async () => {

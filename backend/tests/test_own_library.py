@@ -815,11 +815,14 @@ async def test_changing_files_in_a_second_folder(
     shut = await owner.post(f"{base}/edits", json=title, headers=CSRF)
     assert shut.status_code == 403 and str(more) in shut.json()["detail"], shut.text
     assert await _rows("SELECT count(*) FROM tag_change_sets") == [(0,)]
+    # (The album's page is told, so it offers no editing.)
+    assert (await owner.get(f"{base}/albums/{album}")).json()["read_only"] is True
     assert (
         await owner.put(f"{URL}/folders/0", json={"tag_editing": True}, headers=CSRF)
     ).status_code == 404
     allowed = await owner.put(f"{URL}/folders/{second}", json={"tag_editing": True}, headers=CSRF)
     assert [f["tag_editing"] for f in allowed.json()["folders"]] == [True, True]
+    assert (await owner.get(f"{base}/albums/{album}")).json()["read_only"] is False
     # (Shut after an edit was queued: the edit fails, and the file is as it was.)
     waiting = await owner.post(f"{base}/edits", json=title, headers=CSRF)
     await owner.put(f"{URL}/folders/{second}", json={"tag_editing": False}, headers=CSRF)
@@ -1119,3 +1122,31 @@ async def test_the_analyser_is_told_the_other_folders(
         # (Then the artist's other tracks, in the first folder.)
         assert wanted[0] == str(more / "Portishead/Third/01 Silence.flac") and len(wanted) == 3
     assert json.loads((sonic / "settings.json").read_text()) == {"folders": [str(more)]}
+
+
+@pytest.mark.db
+async def test_a_folder_is_renamed_and_put_first(
+    app: FastAPI, plex: FakePlex, folder: Path, tmp_path: Path
+) -> None:
+    owner, _ = await owner_with_library(app, plex)
+    await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
+    await _scanned(owner)
+    more = tmp_path / "more"
+    make_audio(more / "Portishead" / "Third" / "01 Silence.flac")
+    tag_flac(more / "Portishead" / "Third" / "01 Silence.flac", title="Silence", **DUMMY)
+    added = await owner.post(f"{URL}/folders", json={"path": str(more)}, headers=CSRF)
+    one, two = (f["id"] for f in added.json()["folders"])
+    # (Not while it's being read.)
+    busy = await owner.put(f"{URL}/folders/{two}", json={"first": True}, headers=CSRF)
+    assert busy.status_code == 409
+    await _scanned(owner)
+    named = await owner.put(f"{URL}/folders/{two}", json={"name": " Vinyl rips "}, headers=CSRF)
+    assert [f["name"] for f in named.json()["folders"]] == ["music", "Vinyl rips"]
+    first = await owner.put(f"{URL}/folders/{two}", json={"first": True}, headers=CSRF)
+    assert first.status_code == 200, first.text
+    assert [f["id"] for f in first.json()["folders"]] == [two, one]
+    assert first.json()["folder"] == str(more) and first.json()["scan_status"] == "queued"
+    assert (await _scanned(owner))["tracks"] == 6
+    # (Already the first: nothing to read again.)
+    again = await owner.put(f"{URL}/folders/{two}", json={"first": True}, headers=CSRF)
+    assert again.json()["scan_status"] == "succeeded"

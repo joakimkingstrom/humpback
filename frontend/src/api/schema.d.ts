@@ -9067,6 +9067,12 @@ export interface components {
              * @description The music folder has been scanned.
              */
             scanned: boolean;
+            /**
+             * Read Only
+             * @description Some of its files are in a music folder whose files aren't to be changed.
+             * @default false
+             */
+            read_only: boolean;
             /** Tracks */
             tracks: components["schemas"]["TrackFileOut"][];
         };
@@ -14412,6 +14418,13 @@ export interface components {
             scan_auto?: boolean | null;
             /** New Music */
             new_music?: boolean | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * First
+             * @description Put it before the others (its file is the one kept when two folders have the same track); the library is read again.
+             */
+            first?: true | null;
         };
         /** MusicPermission */
         MusicPermission: {

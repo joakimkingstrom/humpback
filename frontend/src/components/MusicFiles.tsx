@@ -152,20 +152,16 @@ export function AlbumFiles({ serverId, albumKey }: { serverId: number; albumKey:
   if (files.isPending) return null
   if (files.isError) return null // not the owner (403), or nothing to show
   const { tracks, scanned } = files.data
+  // (Its own folder has to allow it too: Settings → Library → Folders.)
+  const allowed = Boolean(summary.data?.tag_editing) && !files.data.read_only
   const different = tracks.filter((t) => t.differences.length > 0).length
   const withFiles = tracks.filter((t) => t.file_id && !t.error)
-  const canEdit = Boolean(summary.data?.tag_editing) && withFiles.length > 0
+  const canEdit = allowed && withFiles.length > 0
   const differ = different ? `${different} of ${tracks.length} tracks differ from the library` : 'Same as the library'
   return (
     <div className="space-y-4">
       {renaming && (
-        <RenameFiles
-          serverId={serverId}
-          scope="album"
-          scopeKey={albumKey}
-          canWrite={Boolean(summary.data?.tag_editing)}
-          onClose={() => setRenaming(false)}
-        />
+        <RenameFiles serverId={serverId} scope="album" scopeKey={albumKey} canWrite={allowed} onClose={() => setRenaming(false)} />
       )}
       {lookup && (
         <MusicBrainzLookup
@@ -174,7 +170,7 @@ export function AlbumFiles({ serverId, albumKey }: { serverId: number; albumKey:
           album={String(tracks[0]?.plex.album ?? '')}
           artist={String(tracks[0]?.plex.albumartist ?? '')}
           fileCount={withFiles.length}
-          canWrite={Boolean(summary.data?.tag_editing)}
+          canWrite={allowed}
           onClose={() => setLookup(false)}
           releaseId={lookup.releaseId}
         />
@@ -274,10 +270,12 @@ export function AlbumFiles({ serverId, albumKey }: { serverId: number; albumKey:
             </table>
             <p className="mt-2 text-xs text-muted">
               Highlighted: different from the library (hover for the library's value).
-              {!summary.data?.tag_editing && (
+              {!allowed && (
                 <>
                   {' '}
-                  To edit tags, allow it in{' '}
+                  {files.data.read_only
+                    ? 'This album’s music folder is read only. To edit tags, allow it in'
+                    : 'To edit tags, allow it in'}{' '}
                   <Link to="/settings/common/library/folders" className="underline">
                     Settings → Library → Folders
                   </Link>
@@ -288,7 +286,7 @@ export function AlbumFiles({ serverId, albumKey }: { serverId: number; albumKey:
           </div>
         )}
       </Card>
-      <AlbumArtworkCard serverId={serverId} albumKey={albumKey} canWrite={Boolean(summary.data?.tag_editing)} />
+      <AlbumArtworkCard serverId={serverId} albumKey={albumKey} canWrite={allowed} />
       <AlbumNfo serverId={serverId} albumKey={albumKey} onApplyRelease={(releaseId) => setLookup({ releaseId })} />
       <TagHistory serverId={serverId} album={albumKey} collapsible="album-tag-history" />
     </div>

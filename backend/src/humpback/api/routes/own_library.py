@@ -187,7 +187,14 @@ async def folder_settings(
     lyrics beside the music), whether the scheduled scan reads it, and whether the actions
     on import run for what's new in it."""
     server = await _library(db)
+    if body.first and await _scanning(db, server):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Wait for the scan to finish first.")
+    moved = False
     try:
+        if body.name is not None:
+            await music_folders.rename(db, server, folder_id, body.name)
+        if body.first:
+            moved = await music_folders.make_first(db, server, folder_id)
         if body.tag_editing is not None:
             await music_folders.allow_changes(db, server, folder_id, body.tag_editing)
         if body.scan_auto is not None:
@@ -197,6 +204,8 @@ async def folder_settings(
     except music_folders.NotAFolder as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
     await db.commit()
+    if moved:
+        await _scan(db, server)
     return await _out(db, server)
 
 

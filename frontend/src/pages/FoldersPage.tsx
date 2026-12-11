@@ -46,11 +46,28 @@ const EVERY: { value: 1 | 6 | 24; label: string }[] = [
 
 /** One folder's own settings, in a dialog: whether it's scanned automatically, whether the
  * actions on import run for what's new in it, and whether its files may be changed. */
-function FolderDialog({ folder, onClose }: { folder: Folder; onClose: () => void }) {
+function FolderDialog({ folder, isFirst, busy, onClose }: { folder: Folder; isFirst: boolean; busy: boolean; onClose: () => void }) {
   const change = useMusicFolder()
+  const [name, setName] = useState(folder.name)
+  const typed = name.trim()
   return (
     <Dialog title={`Settings for ${folder.path}`} onClose={onClose} panelClassName="max-h-[90dvh] w-full max-w-lg">
       <div className="space-y-4 text-sm">
+        <form
+          className="flex items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (typed && typed !== folder.name) change.mutate({ rename: folder.id, name: typed })
+          }}
+        >
+          <label className="min-w-0 flex-1">
+            <span className="mb-1 block font-medium">Name</span>
+            <input type="text" value={name} maxLength={255} onChange={(e) => setName(e.target.value)} className={`w-full ${fieldClass}`} />
+          </label>
+          <Button type="submit" disabled={!typed || typed === folder.name} busy={change.isPending}>
+            Save
+          </Button>
+        </form>
         <div className="flex items-start justify-between gap-4">
           <span id="folder-scan-auto">
             <span className="block font-medium">Scan automatically</span>
@@ -97,6 +114,20 @@ function FolderDialog({ folder, onClose }: { folder: Folder; onClose: () => void
             onChange={(on) => change.mutate({ allow: folder.id, on })}
           />
         </div>
+        {!isFirst && (
+          <div className="flex items-start justify-between gap-4">
+            <span>
+              <span className="block font-medium">Put this folder first</span>
+              <span className="block text-muted">
+                When two folders have the same track of the same release, the first folder’s file is the one played. The library is read
+                again afterwards.
+              </span>
+            </span>
+            <Button disabled={busy || change.isPending} onClick={() => change.mutate({ first: folder.id })}>
+              Put first
+            </Button>
+          </div>
+        )}
         {change.isError && <Notice tone="error">{errorMessage(change.error)}</Notice>}
       </div>
     </Dialog>
@@ -139,7 +170,9 @@ export function FoldersCard({ serverId }: { serverId: number }) {
                 {folders.map((f, i) => (
                   <li key={f.id} className="flex items-center gap-2 py-2">
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-mono">{f.path}</span>
+                      <span className="block truncate">
+                        <span className="font-medium">{f.name}</span> <span className="font-mono text-muted">{f.path}</span>
+                      </span>
                       <span className="block text-muted">
                         {formatCount(f.files)} {f.files === 1 ? 'file' : 'files'}
                         {i === 0 && folders.length > 1 ? ' · the first' : ''}
@@ -291,7 +324,15 @@ export function FoldersCard({ serverId }: { serverId: number }) {
           </>
         )}
       </div>
-      {settings && <FolderDialog folder={settings} onClose={() => setOpen(null)} />}
+      {settings && (
+        <FolderDialog
+          key={`${settings.id}-${settings.name}`}
+          folder={settings}
+          isFirst={folders[0]?.id === settings.id}
+          busy={busy}
+          onClose={() => setOpen(null)}
+        />
+      )}
       {confirm}
     </Card>
   )

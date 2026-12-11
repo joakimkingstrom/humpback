@@ -9,7 +9,7 @@ from pathlib import PurePosixPath
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
-from sqlalchemy import func, insert, or_, select
+from sqlalchemy import ColumnElement, func, insert, or_, select
 
 from humpback import music_folders, musicbrainz
 from humpback.api.deps import DbDep, HttpDep, SettingsDep, UserDep
@@ -244,7 +244,10 @@ async def album_files(server_id: int, album_key: int, db: DbDep, user: UserDep) 
             select(func.count()).where(FileScan.server_id == us.server_id, FileScan.kind == "scan")
         )
     )
-    return AlbumFilesOut(scanned=scanned, tracks=tracks)
+    server = await db.get(PlexServer, us.server_id)
+    shut = await music_folders.locked(db, server) if server else frozenset()
+    read_only = any(media is not None and media.folder_id in shut for _, _, media in rows)
+    return AlbumFilesOut(scanned=scanned, read_only=read_only, tracks=tracks)
 
 
 # --- editing tags ---------------------------------------------------------------------------
@@ -783,6 +786,7 @@ async def _album_files(db: DbDep, server_id: int, album_key: int) -> list[AlbumF
             m.duration_ms,
             _recordings(m),
             unread_fields(m.reader),
+            m.folder_id,
         )
         for m in rows
     ]
@@ -929,10 +933,17 @@ def _folders(paths: list[str]) -> set[str]:
     return {str(PurePosixPath(p).parent) for p in paths}
 
 
-async def _nfo(db: DbDep, server_id: int, kind: str, folders: list[str]) -> NfoFile | None:
-    """The .nfo of this kind in the first of these folders that has one."""
+async def _nfo(
+    db: DbDep, server_id: int, kind: str, folders: list[str], within: set[int | None]
+) -> NfoFile | None:
+    """The .nfo of this kind in the first of these folders that has one, in the music
+    folders the files are in (`within`: the same path in another is someone else's)."""
     if not folders:
         return None
+    ids = [i for i in within if i is not None]
+    whose: ColumnElement[bool] = NfoFile.folder_id.in_(ids) if ids else NfoFile.folder_id.is_(None)
+    if ids and None in within:
+        whose = or_(whose, NfoFile.folder_id.is_(None))
     name = f"{kind}.nfo"
     wanted = [str(PurePosixPath(f) / name).lower() for f in folders]
     found = {
@@ -942,6 +953,7 @@ async def _nfo(db: DbDep, server_id: int, kind: str, folders: list[str]) -> NfoF
                 NfoFile.server_id == server_id,
                 NfoFile.kind == kind,
                 func.lower(NfoFile.path).in_(wanted),
+                whose,
             )
         )
     }
@@ -955,7 +967,7 @@ async def album_nfo(server_id: int, album_key: int, db: DbDep, user: UserDep) ->
     files = await _album_files(db, us.server_id, album_key)
     folders = sorted(_folders([f.path for f in files]))
     parents = sorted({str(PurePosixPath(f).parent) for f in folders} - {"."} - set(folders))
-    nfo = await _nfo(db, us.server_id, "album", folders + parents)
+    nfo = await _nfo(db, us.server_id, "album", folders + parents, {f.folder_id for f in files})
     if nfo is None:
         return None
     releases = sorted(
@@ -978,9 +990,9 @@ async def artist_nfo(server_id: int, artist_key: int, db: DbDep, user: UserDep) 
     artist = await db.get(Artist, (us.server_id, artist_key))
     if artist is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Artist not found")
-    paths = list(
-        await db.scalars(
-            select(MediaFile.path)
+    rows = (
+        await db.execute(
+            select(MediaFile.path, MediaFile.folder_id)
             .join(
                 Track,
                 (Track.server_id == MediaFile.server_id)
@@ -996,7 +1008,8 @@ async def artist_nfo(server_id: int, artist_key: int, db: DbDep, user: UserDep) 
             )
             .limit(2000)
         )
-    )
+    ).all()
+    paths = [path for path, _ in rows]
     counts: dict[str, int] = {}
     for path in paths:
         for parent in PurePosixPath(path).parents:
@@ -1004,7 +1017,7 @@ async def artist_nfo(server_id: int, artist_key: int, db: DbDep, user: UserDep) 
                 counts[str(parent)] = counts.get(str(parent), 0) + 1
     # Most files first, then the deepest (the artist's own folder, not a genre folder).
     folders = sorted(counts, key=lambda f: (-counts[f], -len(PurePosixPath(f).parts)))
-    nfo = await _nfo(db, us.server_id, "artist", folders)
+    nfo = await _nfo(db, us.server_id, "artist", folders, {folder_id for _, folder_id in rows})
     if nfo is None:
         return None
     return NfoOut(

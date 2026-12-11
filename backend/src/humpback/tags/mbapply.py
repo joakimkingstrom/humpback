@@ -39,6 +39,7 @@ class AlbumFile:
     duration_ms: int | None
     recordings: frozenset[str] = frozenset()  # identified by sound (MusicBrainz recordings)
     unknown: frozenset[str] = frozenset()  # fields its scan couldn't read yet (old reader)
+    folder_id: int | None = None  # the music folder it's in
 
 
 def _norm(text: Any) -> str:
