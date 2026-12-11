@@ -33,6 +33,7 @@ import json
 import logging
 import math
 import random
+import time
 from typing import Annotated, Any
 
 import httpx
@@ -441,6 +442,7 @@ async def _ask(
     )
     if body:
         headers["content-type"] = "application/json"
+    began = time.monotonic()
     try:
         got = await http.request(
             method,
@@ -452,6 +454,7 @@ async def _ask(
         )
     except httpx.HTTPError as exc:
         raise PairingError(f"{peer.name} couldn't be reached.") from exc
+    pairing.timed(peer, (time.monotonic() - began) * 1000, len(got.content))
     if got.status_code != 200:
         raise PairingError(f"{peer.name} answered {got.status_code}.")
     peer.last_reached_at = utcnow()

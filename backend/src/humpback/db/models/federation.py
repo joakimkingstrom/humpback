@@ -49,6 +49,8 @@ class Peer(Base):
     key_changed_at: Mapped[dt.datetime | None]
     last_heard_at: Mapped[dt.datetime | None]  # a signed request of theirs
     last_reached_at: Mapped[dt.datetime | None]  # a request of ours they answered
+    # How quickly it answers our (small) requests: a running average, in milliseconds.
+    reply_ms: Mapped[int | None]
 
 
 class PeerInvite(Base):

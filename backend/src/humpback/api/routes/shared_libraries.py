@@ -29,7 +29,7 @@ from humpback.api.routes.federation import FromDep, LightDep
 from humpback.api.schemas import SharedLibrariesOut, SharedLibraryOut
 from humpback.db import get_sessionmaker, release
 from humpback.db.models import Peer, PeerGrant, PeerLibrary, PeerShare, Track, User
-from humpback.federation import analysis, keys, serving, shared
+from humpback.federation import analysis, keys, pairing, serving, shared
 from humpback.federation.pairing import PairingError
 from humpback.own_client import FULL, OwnClient
 from humpback.player import transcode
@@ -314,6 +314,7 @@ async def _listed(db: AsyncSession, user: User) -> SharedLibrariesOut:
                 problem=library.problem if library else None,
                 analysed=library.analysed if library else 0,
                 analysis_note=library.analysis_note if library else None,
+                slow=share.accepted_at is not None and pairing.slow(peer),
             )
             for share, peer, library in rows
         ],

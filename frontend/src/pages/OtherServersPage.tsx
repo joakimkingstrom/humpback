@@ -306,6 +306,7 @@ function Paired({ peer, canShare, full }: { peer: Peer; canShare: boolean; full:
             Paired {new Date(peer.created_at).toLocaleDateString()}
             {peer.last_heard_at ? ` · last heard from ${formatRelative(peer.last_heard_at)}` : ' · not heard from yet'}
             {peer.key_changed_at ? ` · its key changed ${formatRelative(peer.key_changed_at)}` : ''}
+            {peer.reply_ms != null ? ` · answers in about ${formatCount(peer.reply_ms)} ms` : ''}
           </span>
         </span>
         <Button busy={hello.isPending} onClick={() => hello.mutate(peer.id)}>

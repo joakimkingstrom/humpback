@@ -20,6 +20,7 @@ import json
 import logging
 import re
 import secrets
+import time
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -45,6 +46,9 @@ LINK = re.compile(
     r"^(https?://[^\s/?#]+(?:/[^\s?#]*?)?)/pair/([A-Za-z0-9_-]{20,80})\.([0-9a-f]{32})$"
 )
 TIMEOUT = 15.0
+# A peer whose small answers take this long, on average lately, is slow to reach.
+SLOW_MS = 1500
+SMALL_ANSWER = 20_000  # bytes: answers up to this size are timed
 SUPPORTS = ["pairing", "hello", "key-change"]
 
 
@@ -237,7 +241,8 @@ async def ask(
     )
     if body:
         headers["content-type"] = "application/json"
-    return await http.request(
+    began = time.monotonic()
+    answer = await http.request(
         method,
         f"{peer.address}{path}",
         content=body or None,
@@ -245,6 +250,23 @@ async def ask(
         timeout=TIMEOUT,
         follow_redirects=False,
     )
+    timed(peer, (time.monotonic() - began) * 1000, len(answer.content))
+    return answer
+
+
+def timed(peer: Peer, took_ms: float, size: int) -> None:
+    """Note how quickly a peer answered: a running average that leans on the latest few, and
+    only of small answers (a big one's time says how much there was, not how far it is).
+    Saved with whatever the caller saves."""
+    if size > SMALL_ANSWER:
+        return
+    before = peer.reply_ms
+    peer.reply_ms = round(took_ms if before is None else before * 0.7 + took_ms * 0.3)
+
+
+def slow(peer: Peer) -> bool:
+    """Whether the peer has been slow to answer lately."""
+    return peer.reply_ms is not None and peer.reply_ms >= SLOW_MS
 
 
 async def heard(

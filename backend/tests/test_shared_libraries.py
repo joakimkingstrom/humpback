@@ -323,6 +323,19 @@ async def test_a_friends_library_becomes_part_of_ones_own(
     (has,) = (await owner.get(MINE)).json()["libraries"]
     assert (has["accepted"], has["artists"], has["albums"], has["tracks"]) == (True, 2, 3, 4)
     assert has["doubles"] == 1 and has["synced_at"] and has["problem"] is None
+    # How quickly Away answers is kept; when that's been slow lately, the library says so.
+    assert has["slow"] is False
+    async with get_sessionmaker()() as db:
+        there = await db.get(Peer, peer)
+        assert there is not None and there.reply_ms is not None
+        quick, there.reply_ms = there.reply_ms, 4000
+        await db.commit()
+    assert (await owner.get(MINE)).json()["libraries"][0]["slow"] is True
+    async with get_sessionmaker()() as db:
+        there = await db.get(Peer, peer)
+        assert there is not None
+        there.reply_ms = quick
+        await db.commit()
     assert await _titles(owner, mine, "artists") == sorted([*before, "Björk"])
     albums = await _titles(owner, mine, "albums")
     assert {"Kid A", "Debut", "OK Computer", "Dummy"} <= set(albums)

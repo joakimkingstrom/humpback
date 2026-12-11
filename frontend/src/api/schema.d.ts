@@ -15288,6 +15288,11 @@ export interface components {
              * @description Our last request it answered.
              */
             last_reached_at: string | null;
+            /**
+             * Reply Ms
+             * @description How quickly it answers this server's requests lately, in milliseconds.
+             */
+            reply_ms?: number | null;
         };
         /** PersonPermissionOut */
         PersonPermissionOut: {
@@ -18131,6 +18136,12 @@ export interface components {
              * @description Why none of its analysis is here, if so.
              */
             analysis_note: string | null;
+            /**
+             * Slow
+             * @description Its server has been slow to answer lately: its tracks may take a while to start.
+             * @default false
+             */
+            slow: boolean;
         };
         /** SharingAddress */
         SharingAddress: {

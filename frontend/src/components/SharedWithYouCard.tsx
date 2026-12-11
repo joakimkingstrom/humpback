@@ -58,6 +58,11 @@ export function SharedWithYouCard() {
                 {about(library)}
               </span>
               {library.accepted && sound(library) && <span className="block text-xs text-muted">{sound(library)}</span>}
+              {library.slow && (
+                <span className="block text-xs text-warn">
+                  Slow to reach lately: its tracks may take a while to start. Browsing isn’t affected (that’s from the copy kept here).
+                </span>
+              )}
             </span>
             {library.accepted ? (
               <Button

@@ -140,6 +140,7 @@ async def _get(
         to=peer.key_id,
         person=person or None,
     )
+    began = time.monotonic()
     try:
         got = await http.get(
             f"{peer.address}{path}{'?' + query if query else ''}",
@@ -149,6 +150,7 @@ async def _get(
         )
     except httpx.HTTPError as exc:
         raise PairingError(f"{peer.name} couldn't be reached.") from exc
+    pairing.timed(peer, (time.monotonic() - began) * 1000, len(got.content))
     if got.status_code != 200:
         raise PairingError(_said(got) or f"{peer.name} answered {got.status_code}.")
     peer.last_reached_at = utcnow()

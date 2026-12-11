@@ -21,6 +21,10 @@ class PeerOut(BaseModel):
     key_changed_at: dt.datetime | None
     last_heard_at: dt.datetime | None = Field(description="Its last signed request here.")
     last_reached_at: dt.datetime | None = Field(description="Our last request it answered.")
+    reply_ms: int | None = Field(
+        default=None,
+        description="How quickly it answers this server's requests lately, in milliseconds.",
+    )
 
 
 class PeerInviteOut(BaseModel):
@@ -120,6 +124,11 @@ class SharedLibraryOut(BaseModel):
     problem: str | None = Field(description="Why the last look at it failed, if it did.")
     analysed: int = Field(description="Its tracks whose sound analysis is here too.")
     analysis_note: str | None = Field(description="Why none of its analysis is here, if so.")
+    slow: bool = Field(
+        default=False,
+        description="Its server has been slow to answer lately: its tracks may take a while "
+        "to start.",
+    )
 
 
 class SharedLibrariesOut(BaseModel):
