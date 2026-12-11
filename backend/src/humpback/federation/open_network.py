@@ -50,7 +50,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import __version__
 from humpback.artwork import fetch
-from humpback.config import Settings
+from humpback.config import Settings, get_settings
 from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import OpenServer, Peer
 from humpback.db.models.base import utcnow
@@ -69,6 +69,65 @@ KEY_ID = re.compile(r"^[0-9a-f]{32}$")
 
 # The exchanges answered this round, by this process.
 places = rounds.Places()
+
+
+BUDGET_KEY = "open_network.budget"
+USED_KEY = "open_network.used"
+MB_A_DAY = 100  # what this server gives servers of the open network a day, unless changed
+MOST_MB = 100_000
+
+
+def trial() -> bool:
+    """A trial on one machine or a private network (OPEN_NETWORK_TRIAL): http and private
+    addresses may take part. Never on a real server."""
+    return get_settings().open_network_trial
+
+
+def can(settings: Settings) -> bool:
+    """Whether this server may take part: its own address is https (or it's a trial)."""
+    return settings.app_url.startswith("https://") or settings.open_network_trial
+
+
+async def mb_a_day(db: AsyncSession) -> int:
+    kept = await get_instance_value(db, BUDGET_KEY)
+    try:
+        return min(max(int(kept["mb_a_day"]), 0), MOST_MB) if isinstance(kept, dict) else MB_A_DAY
+    except KeyError, TypeError, ValueError:
+        return MB_A_DAY
+
+
+async def set_mb_a_day(db: AsyncSession, megabytes: int) -> int:
+    megabytes = min(max(int(megabytes), 0), MOST_MB)
+    await put_instance_value(db, BUDGET_KEY, {"mb_a_day": megabytes})
+    return megabytes
+
+
+async def used_today(db: AsyncSession, now: dt.datetime | None = None) -> int:
+    """Bytes given to servers of the open network so far today (UTC)."""
+    kept = await get_instance_value(db, USED_KEY)
+    today = (now or utcnow()).date().isoformat()
+    if isinstance(kept, dict) and kept.get("day") == today:
+        try:
+            return int(kept.get("bytes") or 0)
+        except TypeError, ValueError:
+            return 0
+    return 0
+
+
+async def spend(db: AsyncSession, size: int, now: dt.datetime | None = None) -> None:
+    """Count what was just given against today's budget. (Counted loosely when several
+    answers go out at once: it's a budget, not a meter.)"""
+    now = now or utcnow()
+    used = await used_today(db, now)
+    await put_instance_value(db, USED_KEY, {"day": now.date().isoformat(), "bytes": used + size})
+
+
+async def left_today(db: AsyncSession, now: dt.datetime | None = None) -> tuple[bool, float]:
+    """Whether there's budget left today, and the seconds until tomorrow's."""
+    now = now or utcnow()
+    tomorrow = dt.datetime.combine(now.date() + dt.timedelta(days=1), dt.time(), now.tzinfo)
+    most = await mb_a_day(db) * 1_000_000
+    return await used_today(db, now) < most, (tomorrow - now).total_seconds()
 
 
 async def is_on(db: AsyncSession) -> bool:
@@ -95,7 +154,7 @@ def good_address(value: str) -> str:
     """An address of a server of the open network: https, a host, tidied. PairingError
     otherwise."""
     where = pairing.address(value)
-    if urlsplit(where).scheme != "https":
+    if urlsplit(where).scheme != "https" and not trial():
         raise PairingError("A server of the open network has an https:// address.")
     return where
 
@@ -114,6 +173,13 @@ async def _public_host(host: str) -> str:
 def client() -> httpx.AsyncClient:
     """For requests to servers this one only knows from others: every host is checked to be
     on the public internet and connected to as checked. Close it after use."""
+    if trial():
+        log.warning("open network: a trial (OPEN_NETWORK_TRIAL): private addresses are asked")
+        return httpx.AsyncClient(
+            headers={"User-Agent": f"Humpback/{__version__}"},
+            timeout=pairing.TIMEOUT,
+            follow_redirects=False,
+        )
     return httpx.AsyncClient(
         transport=fetch.GuardedTransport(_public_host),
         headers={"User-Agent": f"Humpback/{__version__}"},
@@ -330,7 +396,7 @@ async def _fill(db: AsyncSession, http: httpx.AsyncClient, me: OurKey, rng: rand
     friends = [
         peer
         for peer in await db.scalars(select(Peer).order_by(Peer.id))
-        if peer.key_id not in known and peer.address.startswith("https://")
+        if peer.key_id not in known and (peer.address.startswith("https://") or trial())
     ]
     if friends:
         friend = rng.choice(friends)

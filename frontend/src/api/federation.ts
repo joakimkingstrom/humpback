@@ -114,6 +114,10 @@ export function useOpenNetwork() {
 
 export const useSetOpenNetwork = () => useChange((on: boolean) => unwrap(api.PUT('/api/federation/open', { body: { on } })))
 
+/** How many megabytes a day this server gives servers of the open network. */
+export const useSetOpenBudget = () =>
+  useChange((megabytes: number) => unwrap(api.PUT('/api/federation/open/budget', { body: { mb_a_day: megabytes } })))
+
 /** Forget the servers of the open network this one learnt of (only while it's off). */
 export const useForgetOpenServers = () => useChange(() => unwrap(api.DELETE('/api/federation/open/servers')))
 

@@ -33,7 +33,16 @@ const liar = {
 }
 
 function serve(start: { on: boolean; can: boolean }) {
-  const state = { ...start, known: 0, servers: [] as (typeof other)[], agreed: 0, established: 0 }
+  const state = {
+    ...start,
+    known: 0,
+    servers: [] as (typeof other)[],
+    agreed: 0,
+    established: 0,
+    trial: false,
+    mb_a_day: 100,
+    used_mb: 3.4,
+  }
   const calls: { call: string; body?: unknown }[] = []
   vi.stubGlobal(
     'fetch',
@@ -42,6 +51,7 @@ function serve(start: { on: boolean; can: boolean }) {
       const body = input.method === 'GET' ? undefined : await input.json().catch(() => undefined)
       calls.push({ call, body })
       if (call === 'PUT /api/federation/open') state.on = body.on
+      if (call === 'PUT /api/federation/open/budget') state.mb_a_day = body.mb_a_day
       if (call === 'DELETE /api/federation/open/servers') {
         state.servers = []
         state.known = 0
@@ -90,6 +100,9 @@ it('is off until it’s turned on, and says what taking part makes known', async
   expect(screen.getByText(/3 servers known, 1 of them asked in turn/)).toBeInTheDocument()
   expect(screen.getAllByText(/not reached yet · hasn’t answered 2 times/)).toHaveLength(2)
   expect(screen.getByText(/40 answers agreed on by three servers with standing, 12 of them established/)).toBeInTheDocument()
+  // The day's budget for these servers.
+  expect(screen.getByText(/3 so far today/)).toBeInTheDocument()
+  expect(screen.getByLabelText('Megabytes a day given to the open network')).toBeInTheDocument()
   // How each one's answers have checked out, and one that was stopped for them.
   expect(
     screen.getByText('12 of its answers checked against the source: none wrong · 2 slightly off (a spelling, an accent)'),

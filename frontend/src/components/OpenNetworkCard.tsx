@@ -1,8 +1,9 @@
 import { useId, useState } from 'react'
 import { errorMessage } from '../api/client'
-import { useAddOpenServer, useForgetOpenServers, useOpenNetwork, useSetOpenNetwork } from '../api/federation'
+import { useAddOpenServer, useForgetOpenServers, useOpenNetwork, useSetOpenBudget, useSetOpenNetwork } from '../api/federation'
 import { formatCount, formatRelative } from '../format'
 import { useConfirm } from './Confirm'
+import { Stepper } from './controls'
 import { fieldClass } from './looks'
 import { Switch } from './Switch'
 import { Button, Card, Notice, Spinner } from './ui'
@@ -19,6 +20,7 @@ export function OpenNetworkCard({ className = '' }: { className?: string }) {
   const set = useSetOpenNetwork()
   const add = useAddOpenServer()
   const forget = useForgetOpenServers()
+  const budget = useSetOpenBudget()
   const [ask, asking] = useConfirm()
   const label = useId()
   const [address, setAddress] = useState('')
@@ -44,6 +46,12 @@ export function OpenNetworkCard({ className = '' }: { className?: string }) {
           Taking part makes this server’s address and name known to servers nobody here has paired with. Turning it off keeps the servers it
           learnt of, for when it’s turned on again.
         </p>
+        {now.trial && (
+          <Notice tone="warn">
+            This is a trial (OPEN_NETWORK_TRIAL is set): servers at private and http addresses may take part. Never leave it set on a real
+            server.
+          </Notice>
+        )}
         {!now.can && !now.on && <Notice>Taking part needs an https address for this server (APP_URL).</Notice>}
         {set.isError && <Notice tone="error">{errorMessage(set.error)}</Notice>}
         {!now.on && now.known > 0 && (
@@ -80,6 +88,23 @@ export function OpenNetworkCard({ className = '' }: { className?: string }) {
               source; a server has standing once fifty have matched over three weeks, and is stopped when they keep being wrong. One that’s
               only off by a spelling or an accent is put right and not held against it.
             </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <span>Give these servers at most</span>
+              <Stepper
+                label="Megabytes a day given to the open network"
+                value={now.mb_a_day}
+                min={0}
+                max={100000}
+                onChange={(value) => Number.isFinite(value) && value !== now.mb_a_day && budget.mutate(Math.round(value))}
+              />
+              <span className="min-w-0 flex-1">
+                MB a day{' '}
+                <span className="text-muted">
+                  ({formatCount(Math.round(now.used_mb))} so far today). Past it they’re asked to try later.
+                </span>
+              </span>
+            </div>
+            {budget.isError && <Notice tone="error">{errorMessage(budget.error)}</Notice>}
             {now.agreed > 0 && (
               <p className="text-muted">
                 {`${formatCount(now.agreed)} ${now.agreed === 1 ? 'answer' : 'answers'} agreed on by three servers with standing`}

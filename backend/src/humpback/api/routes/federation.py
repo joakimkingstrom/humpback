@@ -26,6 +26,7 @@ from humpback.api.schemas import (
     FederationOut,
     HelloOut,
     KeyChangeOut,
+    OpenBudgetIn,
     OpenNetworkIn,
     OpenNetworkOut,
     OpenServerIn,
@@ -318,7 +319,7 @@ async def open_claims(request: Request, db: DbDep, cipher: CipherDep) -> dict[st
     body = await _body(request)
     me = await keys.ours(db, cipher)
     try:
-        return await standing.give(
+        out = await standing.give(
             db,
             me,
             method="POST",
@@ -327,6 +328,8 @@ async def open_claims(request: Request, db: DbDep, cipher: CipherDep) -> dict[st
             body=body,
             headers=_headers(request),
         )
+        await db.commit()  # (what was given, against the day's budget)
+        return out
     except BadSignature as exc:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed as it should be") from exc
     except standing.Stopped as exc:
@@ -356,7 +359,10 @@ async def _open_out(db: DbDep, settings: SettingsDep) -> OpenNetworkOut:
         agreed=sum(levels.values()),
         established=levels.get(standing.ESTABLISHED, 0),
         on=await open_network.is_on(db),
-        can=settings.app_url.startswith("https://"),
+        can=open_network.can(settings),
+        trial=settings.open_network_trial,
+        mb_a_day=await open_network.mb_a_day(db),
+        used_mb=round(await open_network.used_today(db) / 1_000_000, 1),
         known=await db.scalar(select(func.count()).select_from(OpenServer)) or 0,
         servers=[
             OpenServerOut(
@@ -391,11 +397,22 @@ async def open_change(
     """Take part in the open network, or stop. Stopping keeps the servers learnt of, for
     when it's turned on again. Taking part makes this server's address known to servers
     nobody here has paired with."""
-    if body.on and not settings.app_url.startswith("https://"):
+    if body.on and not open_network.can(settings):
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Taking part needs an https address for this server."
         )
     await open_network.set_on(db, body.on)
+    await db.commit()
+    return await _open_out(db, settings)
+
+
+@router.put("/open/budget", response_model=OpenNetworkOut)
+async def open_budget(
+    body: OpenBudgetIn, db: DbDep, settings: SettingsDep, _: AdminDep
+) -> OpenNetworkOut:
+    """How much this server gives servers of the open network a day, in megabytes. Past it
+    they're told to try later, until the next day (UTC). 0: it gives nothing."""
+    await open_network.set_mb_a_day(db, body.mb_a_day)
     await db.commit()
     return await _open_out(db, settings)
 

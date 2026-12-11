@@ -167,6 +167,13 @@ class OpenNetworkOut(BaseModel):
     servers: list[OpenServerOut] = Field(description="The neighbours, and servers stopped.")
     agreed: int = Field(description="Answers three servers with standing agree on.")
     established: int = Field(description="Of those, held widely and long enough to fill blanks.")
+    trial: bool = Field(description="OPEN_NETWORK_TRIAL is set: private addresses take part.")
+    mb_a_day: int = Field(description="Megabytes given to the open network's servers a day.")
+    used_mb: float = Field(description="Of those, given so far today (UTC).")
+
+
+class OpenBudgetIn(BaseModel):
+    mb_a_day: int = Field(ge=0, le=100_000)
 
 
 class OpenNetworkIn(BaseModel):

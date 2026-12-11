@@ -157,6 +157,11 @@ class Settings(BaseSettings):
     # Tailscale (the `tailscale` compose profile): its LocalAPI socket, and the folder its
     # serve config is in (both shared with the web app), and what Serve passes requests to.
     tailscale_socket: Path = Path("/var/run/tailscale/tailscaled.sock")
+    # For trying the open network out on one machine or a private network (the crowd in
+    # Docker): servers at http addresses and private ones may take part. Never on a real
+    # server: it lets any server of the network point this one at the home network.
+    open_network_trial: bool = False
+
     tailscale_config_dir: Path = Path("/tailscale-config")
     tailscale_proxy: str = "http://frontend:8080"
 

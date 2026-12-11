@@ -170,6 +170,11 @@ async def give(
     row = await db.get(OpenServer, signer)
     if row is not None and row.stopped_at is not None:
         raise Stopped
+    # The day's budget for the open network is spent: tomorrow (the asker waits less long
+    # than that at a time, and asks someone else meanwhile).
+    room, until = await open_network.left_today(db)
+    if not room:
+        raise open_network.Busy(until)
     at = now if now is not None else utcnow().timestamp()
     # Part of the exchange a meeting this round began, or an exchange of its own.
     places = open_network.places
@@ -185,6 +190,7 @@ async def give(
     page = mine[: metadata.PAGE]
     out = await metadata.pack(db, me, page)
     out["next"] = page[-1] if len(mine) > len(page) else None
+    await open_network.spend(db, len(out["pack"]) + len(out["signature"]))
     return out
 
 
@@ -496,6 +502,8 @@ async def network_of(address: str) -> str | None:
     host = urlsplit(address).hostname
     if not host:
         return None
+    if open_network.trial():
+        return urlsplit(address).netloc  # (a trial's servers are all on one network)
     try:
         found = sorted(await fetch.resolver(host))
     except OSError, UnicodeError:

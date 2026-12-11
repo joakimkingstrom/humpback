@@ -527,3 +527,59 @@ async def test_doubts_are_told_at_a_meeting(
             await db.scalars(select(OpenClaim.key).where(OpenClaim.doubted_at.is_not(None)))
         )
     assert teller.met == 1 and doubted == {key}
+
+
+async def test_the_days_budget_for_the_open_network(app: FastAPI, plex: FakePlex) -> None:
+    owner, _, _ = await _paired(app, plex)
+    said = (await owner.get("/.well-known/humpback")).json()
+    await _on()
+    async with get_sessionmaker()() as db:
+        for key in _keys(40):
+            db.add(ArtistArea(key=f"mbid:{key.split('/')[1]}", country_code="SE",
+                              checked_at=utcnow()))  # fmt: skip
+        await db.commit()
+    other = Other("Other")
+
+    async def ask() -> httpx.Response:
+        open_network.places = open_network.rounds.Places()  # (a new round each time)
+        body = json.dumps(
+            {"name": "Other", "address": other.address,
+             "key": signing.b64(_public(other.private)), "bucket": standing.bucket(_keys(1)[0])}
+        ).encode()  # fmt: skip
+        headers = signing.sign(
+            other.private, other.id, method="POST", path=CLAIMS, body=body, to=said["key_id"]
+        )
+        return await owner.post(
+            CLAIMS, content=body, headers={**headers, "content-type": "application/json"}
+        )
+
+    assert (await ask()).status_code == 200
+    now = (await owner.get(f"{URL}/open")).json()
+    assert now["mb_a_day"] == open_network.MB_A_DAY
+    async with get_sessionmaker()() as db:
+        assert await open_network.used_today(db) > 100
+        # Yesterday's doesn't count today.
+        tomorrow = utcnow() + dt.timedelta(days=1)
+        assert await open_network.used_today(db, tomorrow) == 0
+    # Nothing a day: asked to try later, until tomorrow.
+    put = await owner.put(f"{URL}/open/budget", json={"mb_a_day": 0}, headers=CSRF)
+    assert put.status_code == 200 and put.json()["mb_a_day"] == 0
+    busy = await ask()
+    assert busy.status_code == 429 and 1 <= int(busy.headers["retry-after"]) <= 86_400
+    bad = await owner.put(f"{URL}/open/budget", json={"mb_a_day": -1}, headers=CSRF)
+    assert bad.status_code == 422
+    put = await owner.put(f"{URL}/open/budget", json={"mb_a_day": 5}, headers=CSRF)
+    assert put.json()["mb_a_day"] == 5 and (await ask()).status_code == 200
+
+
+async def test_a_trial_lets_private_addresses_take_part(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = get_settings()
+    assert not open_network.trial() and not open_network.can(settings)
+    with pytest.raises(PairingError, match="https"):
+        open_network.good_address("http://127.0.0.1:8101")
+    monkeypatch.setattr(settings, "open_network_trial", True)
+    assert open_network.trial() and open_network.can(settings)
+    assert open_network.good_address("http://127.0.0.1:8101") == "http://127.0.0.1:8101"
+    # (Its servers are all on one network: each address counts as its own.)
+    assert await standing.network_of("http://127.0.0.1:8101") == "127.0.0.1:8101"
+    assert await standing.network_of("http://127.0.0.1:8102") == "127.0.0.1:8102"

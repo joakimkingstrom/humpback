@@ -140,6 +140,7 @@ async def test_its_off_until_an_admin_turns_it_on(app: FastAPI, plex: FakePlex) 
     now = (await owner.get(f"{URL}/open")).json()
     assert now == {
         "on": False, "can": False, "known": 0, "servers": [], "agreed": 0, "established": 0,
+        "trial": False, "mb_a_day": open_network.MB_A_DAY, "used_mb": 0.0,
     }  # fmt: skip
     # Taking part needs an https address of this server's own (the tests' is http).
     refused = await owner.put(f"{URL}/open", json={"on": True}, headers=CSRF)
