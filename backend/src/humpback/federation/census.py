@@ -102,6 +102,19 @@ def estimate(registers: bytes) -> int:
     return round(raw)
 
 
+def about(estimated: int, added_up: int, servers: int) -> int:
+    """A figure fit to show. One server's own count is exact: there's nothing to estimate.
+    Between several, a sketch is a few per cent out, so only its first two digits mean
+    anything (310,000, not 307,848), and it's never more than the servers' counts added up."""
+    if servers <= 1:
+        return added_up
+    least = min(estimated, added_up)
+    if least < 100:
+        return least
+    step = int(10 ** (len(str(least)) - 2))
+    return min(added_up, round(least / step) * step)
+
+
 # --- this server's own record -----------------------------------------------------------------
 
 
@@ -310,6 +323,9 @@ async def overview(db: AsyncSession, me: OurKey) -> dict[str, Any]:
             await db.execute(select(AgreedClaim.level, func.count()).group_by(AgreedClaim.level))
         ).all()
     )
+    added_up = {
+        kind: sum(getattr(record.counts, kind) for record, _, _ in records) for kind in KINDS
+    }
     return {
         "counted": await is_on(db),
         "servers": len(records),
@@ -317,11 +333,14 @@ async def overview(db: AsyncSession, me: OurKey) -> dict[str, Any]:
         "known": len(servers) + 1,
         "versions": dict(sorted(versions.items(), key=lambda v: (-v[1], v[0]))),
         "different": {
-            kind: estimate(merge(sketches[kind] for _, sketches, _ in records)) for kind in KINDS
+            kind: about(
+                estimate(merge(sketches[kind] for _, sketches, _ in records)),
+                added_up[kind],
+                len(records),
+            )
+            for kind in KINDS
         },
-        "added_up": {
-            kind: sum(getattr(record.counts, kind) for record, _, _ in records) for kind in KINDS
-        },
+        "added_up": added_up,
         "answers": sum(record.counts.answers for record, _, _ in records),
         "mine": {
             "tracks": mine[0].counts.tracks,

@@ -29,6 +29,16 @@ def _ids(start: int, count: int) -> list[str]:
     return [str(uuid.UUID(int=n)) for n in range(start, start + count)]
 
 
+def test_a_figure_fit_to_show() -> None:
+    # One server: its own count, exactly, whatever the sketch makes of it.
+    assert census.about(107_848, 101_222, 1) == 101_222
+    # Several: two digits, and never more than their counts added up.
+    assert census.about(307_848, 900_000, 12) == 310_000
+    assert census.about(104_900, 101_300, 2) == 100_000
+    assert census.about(9_960, 9_970, 2) == 9_970
+    assert census.about(42, 60, 3) == 42
+
+
 def test_sketches_count_different_things_without_listing_them() -> None:
     assert census.estimate(census.sketch([])) == 0
     assert census.estimate(census.sketch(_ids(1, 10))) == 10
@@ -93,6 +103,7 @@ async def test_records_of_servers_met_are_added_up(app: FastAPI, plex: FakePlex)
     assert seen["counted"] is True and seen["servers"] == 3 and seen["known"] == 4
     assert seen["added_up"]["tracks"] == 2000 and seen["answers"] == 80
     assert abs(seen["different"]["tracks"] - 1500) < 120  # (not two thousand)
+    assert seen["different"]["tracks"] % 100 == 0  # (two digits: the rest would be noise)
     assert seen["versions"]["9.9.9"] == 2 and sum(seen["versions"].values()) == 3
     assert seen["mine"]["tracks"] == 0 and seen["mine"]["stopped"] == 0
 

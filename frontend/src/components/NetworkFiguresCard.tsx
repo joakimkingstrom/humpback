@@ -31,6 +31,7 @@ export function NetworkFiguresCard({ className = '' }: { className?: string }) {
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
   const now = found.data
   const mine = now.mine
+  const alone = now.servers === 1
   const versions = Object.entries(now.versions)
   return (
     <Card title="The network, as seen from here" className={className}>
@@ -45,13 +46,14 @@ export function NetworkFiguresCard({ className = '' }: { className?: string }) {
             value={now.servers}
             note={`of ${formatCount(now.known)} known`}
           />
+          {/* (One server's counts are its own, exactly; between several they're estimates.) */}
           <Figure
-            label="different tracks, about"
+            label={alone ? 'tracks' : 'different tracks, about'}
             value={now.different.tracks ?? 0}
-            note={`${formatCount(now.added_up.tracks ?? 0)} added up`}
+            note={alone ? undefined : `${formatCount(now.added_up.tracks ?? 0)} added up`}
           />
-          <Figure label="different albums, about" value={now.different.albums ?? 0} />
-          <Figure label="different artists, about" value={now.different.artists ?? 0} />
+          <Figure label={alone ? 'albums' : 'different albums, about'} value={now.different.albums ?? 0} />
+          <Figure label={alone ? 'artists' : 'different artists, about'} value={now.different.artists ?? 0} />
         </div>
         {now.waiting > 0 && (
           <p className="text-muted">
