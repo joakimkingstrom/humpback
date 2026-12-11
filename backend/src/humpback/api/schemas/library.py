@@ -1040,6 +1040,10 @@ class ArtistCoversOut(BaseModel):
 class ArtistFanartOut(BaseModel):
     background: bool
     logo: bool
+    background_chosen: bool = Field(
+        default=False,
+        description="The owner chose the header picture: it comes before the library's own.",
+    )
 
 
 class ArtistDetail(ArtistSummary):

@@ -248,6 +248,12 @@ export const TABS: Tab[] = [
             label: 'Layout',
             keywords: 'sidebar mini player size cover side track list flip play mode now playing lyrics icons track previews play button',
           },
+          {
+            slug: 'logos',
+            label: 'Artists’ headers',
+            who: 'owner',
+            keywords: 'artist logo header picture fanart.tv upload see-through transparent choose',
+          },
           { slug: 'casting', label: 'Casting', keywords: 'cast chromecast airplay tv receiver' },
           { slug: 'links', label: 'Public links', keywords: 'share sharing public links bandwidth expiry mix tape cd' },
           { slug: 'shortcuts', label: 'Keyboard shortcuts', keywords: 'keyboard keys shortcuts hotkeys space' },

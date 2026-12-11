@@ -1,24 +1,45 @@
-"""An artist's fanart.tv background and logo (Play mode's artist pages)."""
+"""An artist's fanart.tv background and logo (Play mode's artist pages), and the ones the
+server's owner chooses for them (the pencil on their page; Settings → Play → Artists' headers)."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, status
+import hashlib
+
+from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import Response as RawResponse
+from pydantic import BaseModel, Field
 
 from humpback import artist_art, discover_art
 from humpback.api.deps import DbDep, HttpDep, SettingsDep, UserDep
-from humpback.api.routes.artwork import get_artist
+from humpback.api.routes.artwork import MAX_UPLOAD, get_artist, owner_server
 from humpback.api.routes.servers import get_user_server
 
 router = APIRouter(prefix="/api/servers/{server_id}/library/artists", tags=["library"])
 
 
-@router.get(
-    "/{rating_key}/fanart/{kind}",
-    response_class=RawResponse,
-    responses={200: {"content": {"image/jpeg": {}, "image/png": {}}}, 404: {}},
-)
-async def artist_fanart(
+class ChoiceOut(BaseModel):
+    id: str = Field(description="fanart.tv's number for it.")
+    likes: int
+
+
+class ChoicesOut(BaseModel):
+    """An artist's header pictures or logos to choose from (logos: only ones with a
+    see-through background)."""
+
+    choices: list[ChoiceOut]
+    chosen: str | None = Field(
+        description="The one chosen: its id, 'upload' for an uploaded one, or null: the most "
+        "liked, by itself."
+    )
+    note: str | None = Field(default=None, description="Why there are none to choose from.")
+
+
+class ChoiceIn(BaseModel):
+    id: str = Field(pattern=artist_art.PICTURE_ID.pattern)
+
+
+@router.get("/{rating_key}/fanart/{kind}/choices", response_model=ChoicesOut)
+async def artist_fanart_choices(
     server_id: int,
     rating_key: int,
     kind: artist_art.Kind,
@@ -26,16 +47,142 @@ async def artist_fanart(
     user: UserDep,
     settings: SettingsDep,
     http: HttpDep,
-) -> RawResponse:
-    """The artist's most liked fanart.tv background, or its HD logo (404: none, or fanart.tv
-    isn't set up)."""
-    us = await get_user_server(db, user, server_id)
+) -> ChoicesOut:
+    """The header pictures (`background`) or logos fanart.tv has for the artist, the most
+    liked first, and which is chosen. Logos only with a see-through background. The server's
+    owner only."""
+    us = await owner_server(db, user, server_id)
     artist = await get_artist(db, user, us, rating_key)
-    body = await artist_art.picture(db, http, settings, artist, kind)
+    try:
+        found, chosen = await artist_art.choices(db, http, settings, artist, kind)
+    except artist_art.NoChoice as exc:
+        return ChoicesOut(choices=[], chosen=None, note=str(exc))
+    return ChoicesOut(choices=[ChoiceOut(**one) for one in found], chosen=chosen)
+
+
+@router.get(
+    "/{rating_key}/fanart/{kind}/choices/{picture_id}",
+    response_class=RawResponse,
+    responses={200: {"content": {"image/jpeg": {}, "image/png": {}}}, 404: {}},
+)
+async def artist_fanart_choice(
+    server_id: int,
+    rating_key: int,
+    kind: artist_art.Kind,
+    picture_id: str,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+) -> RawResponse:
+    """A small copy of one of the pictures listed."""
+    us = await owner_server(db, user, server_id)
+    artist = await get_artist(db, user, us, rating_key)
+    body = await artist_art.preview(db, http, settings, artist, kind, picture_id)
     if body is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No picture")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such picture")
     return RawResponse(
         body,
         media_type=discover_art.media_type(body),
         headers={"Cache-Control": "private, max-age=86400"},
     )
+
+
+@router.put("/{rating_key}/fanart/{kind}", status_code=status.HTTP_204_NO_CONTENT)
+async def choose_artist_fanart(
+    server_id: int,
+    rating_key: int,
+    kind: artist_art.Kind,
+    body: ChoiceIn,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+) -> None:
+    """Make one of fanart.tv's pictures the artist's header picture or logo, in place of the
+    most liked. The server's owner only."""
+    us = await owner_server(db, user, server_id)
+    artist = await get_artist(db, user, us, rating_key)
+    try:
+        await artist_art.choose(db, http, settings, artist, kind, body.id)
+    except artist_art.NoChoice as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+
+@router.post(
+    "/{rating_key}/fanart/{kind}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    openapi_extra={"requestBody": {"content": {"application/octet-stream": {}}, "required": True}},
+)
+async def upload_artist_fanart(
+    server_id: int,
+    rating_key: int,
+    kind: artist_art.Kind,
+    request: Request,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+) -> None:
+    """Upload a header picture or a logo for the artist (the raw bytes as the request body);
+    a logo needs a see-through background. The server's owner only."""
+    us = await owner_server(db, user, server_id)
+    artist = await get_artist(db, user, us, rating_key)
+    raw = bytearray()
+    async for chunk in request.stream():
+        raw.extend(chunk)
+        if len(raw) > MAX_UPLOAD:
+            raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Images can be up to 15 MB.")
+    try:
+        await artist_art.upload(db, http, settings, artist, kind, bytes(raw))
+    except artist_art.NoChoice as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+
+@router.delete("/{rating_key}/fanart/{kind}", status_code=status.HTTP_204_NO_CONTENT)
+async def unchoose_artist_fanart(
+    server_id: int,
+    rating_key: int,
+    kind: artist_art.Kind,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+) -> None:
+    """Back to fanart.tv's most liked. The server's owner only."""
+    us = await owner_server(db, user, server_id)
+    artist = await get_artist(db, user, us, rating_key)
+    try:
+        await artist_art.unchoose(db, http, settings, artist, kind)
+    except artist_art.NoChoice as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+
+@router.get(
+    "/{rating_key}/fanart/{kind}",
+    response_class=RawResponse,
+    responses={200: {"content": {"image/jpeg": {}, "image/png": {}}}, 304: {}, 404: {}},
+)
+async def artist_fanart(
+    server_id: int,
+    rating_key: int,
+    kind: artist_art.Kind,
+    request: Request,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+) -> RawResponse:
+    """The artist's header picture or logo: the one the owner chose for it, else fanart.tv's
+    the most liked (404: none, or fanart.tv isn't set up). Checked with the server each time
+    it's shown, since the owner can change it."""
+    us = await get_user_server(db, user, server_id)
+    artist = await get_artist(db, user, us, rating_key)
+    body = await artist_art.picture(db, http, settings, artist, kind)
+    if body is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No picture")
+    tag = f'"{hashlib.sha256(body).hexdigest()[:32]}"'
+    headers = {"Cache-Control": "private, no-cache", "ETag": tag}
+    if request.headers.get("if-none-match") == tag:
+        return RawResponse(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
+    return RawResponse(body, media_type=discover_art.media_type(body), headers=headers)

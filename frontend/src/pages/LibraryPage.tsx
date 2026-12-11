@@ -21,6 +21,7 @@ import { AlbumFlow, AlbumViewSwitch } from '../components/AlbumFlow'
 import { savedIndex } from '../flowSpots'
 import { ALBUM_VIEWS, ARTIST_VIEWS, PLAY_VIEWS, useStageWide, type AlbumView as AlbumsShownAs, type FlowMode } from '../albumViews'
 import { ListensDialog } from '../components/listens'
+import { ArtistHeaderButton } from './ArtistLogosPage'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router'
@@ -33,6 +34,7 @@ import {
   useArtistAppearsOn,
   useArtistNeighbours,
   useAlbumIndex,
+  useActiveServer,
   useAlbumWindow,
   useArtists,
   useLibraryAlbums,
@@ -1017,6 +1019,7 @@ type HeroArtist = { rating_key: number; title: string; art: string | null; fanar
  * header doesn't come and go): Plex's (the server owner's choice) when it has one, else
  * fanart.tv's background; none, no header. */
 function heroPicture(a: HeroArtist): 'fanart' | 'plex' | null {
+  if (a.fanart?.background && a.fanart.background_chosen) return 'fanart' // (the owner chose it: before the library's own)
   return a.art ? 'plex' : a.fanart?.background ? 'fanart' : null
 }
 
@@ -1040,6 +1043,7 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
   const playerSettings = usePlayerSettings()
   const savePreferences = useSetPreferences()
   const start = playerSettings.artist_hero
+  const owner = useActiveServer().active?.is_owner === true
   // (An element in state: it's there only once there's a picture.)
   const [box, setBox] = useState<HTMLDivElement | null>(null)
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null)
@@ -1088,6 +1092,16 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
         className={`absolute inset-0 size-full object-cover object-[50%_30%] transition-opacity duration-700 ${shown ? 'opacity-100' : 'opacity-0'}`}
       />
       <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+      {owner && (
+        <span className={`absolute top-3 ${sizing ? 'right-14' : 'right-3'}`}>
+          <ArtistHeaderButton
+            serverId={serverId}
+            artist={a.rating_key}
+            title={a.title}
+            className="flex size-9 items-center justify-center rounded-full bg-black/35 text-white shadow-lg backdrop-blur transition-transform hover:scale-105"
+          />
+        </span>
+      )}
       {sizing && (
         <Tooltip content={HERO_SIZING[sizing].label} className="absolute right-3 top-3">
           <button
@@ -1284,6 +1298,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
   const gigs = useArtistGigs(serverId, artistKey)
   const play = usePlayMode()
   const hidePicture = usePlayerSettings().hide_artist_picture
+  const owner = useActiveServer().active?.is_owner === true
   if (artist.isPending) return <Spinner />
   if (artist.isError) return <Notice tone="error">{errorMessage(artist.error)}</Notice>
   const a = artist.data
@@ -1331,6 +1346,15 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
               <MoreButton
                 target={{ kind: 'artist', serverId, key: a.rating_key, title: a.title, thumb: a.thumb }}
                 className="hidden md:flex"
+              />
+            )}
+            {/* (Explore: the picture and logo that Play's header shows are chosen from here too.) */}
+            {!play && owner && (
+              <ArtistHeaderButton
+                serverId={serverId}
+                artist={a.rating_key}
+                title={a.title}
+                className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
               />
             )}
           </div>

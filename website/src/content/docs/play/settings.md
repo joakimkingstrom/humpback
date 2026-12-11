@@ -11,6 +11,7 @@ description: Settings → Play → Player.
   - **Sound**: the **quality**, **loudness levelling** and the **equaliser** (below).
 - **Fades and skipping**: fades between tracks (and gapless albums), and what **Next** does: a click skips (or fades), a long press fades (or skips), and how long a fade is. When a skip fades, the track playing fades out over that long and the next one comes in as a sweet fade brings it in.
 - **Radios and MOAR!**: what MOAR! adds (a track that sounds like this one, or another by the artist) and, for one by the artist, how it picks: from deep cuts to favourites. MOAR! never changes the DJ: its tracks are extra.
+- **Artists' headers** (the server's owner): the picture and the logo at the top of an artist's page. Each is the most liked one on fanart.tv unless you choose another: any of fanart.tv's, or one you upload. A logo needs a see-through background. The pencil on an artist's page opens the same chooser.
 - **Layout**: the sidebar, how much of an artist's picture their page shows at first, whether the round picture is left off when the header has the artist's logo, the mini player's size, which side now playing's cover is on, the track list.
 - **Casting**: Chromecast and AirPlay.
 - **Public links**: links to albums, tracks and mix tapes (admins turn them on), with the most a link sends (its quality) and how much a day.

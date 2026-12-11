@@ -615,7 +615,13 @@ async def get_artist(
             found = await db.get(ArtistArtwork, (artist.server_id, artist.rating_key))
             mbid = found.mbid if found else None
         seen = artist_art.known(settings, mbid)
-        fanart = ArtistFanartOut(**seen) if seen is not None else None
+        fanart = (
+            ArtistFanartOut(
+                **seen, background_chosen=artist_art.chosen(settings, mbid, "background")
+            )
+            if seen is not None
+            else None
+        )
     return ArtistDetail(
         **summary.model_dump(),
         summary=artist.summary,

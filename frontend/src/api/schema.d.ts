@@ -4770,6 +4770,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/library/artists/{rating_key}/fanart/{kind}/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Artist Fanart Choices
+         * @description The header pictures (`background`) or logos fanart.tv has for the artist, the most
+         *     liked first, and which is chosen. Logos only with a see-through background. The server's
+         *     owner only.
+         */
+        get: operations["artist_fanart_choices_api_servers__server_id__library_artists__rating_key__fanart__kind__choices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/library/artists/{rating_key}/fanart/{kind}/choices/{picture_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Artist Fanart Choice
+         * @description A small copy of one of the pictures listed.
+         */
+        get: operations["artist_fanart_choice_api_servers__server_id__library_artists__rating_key__fanart__kind__choices__picture_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/library/artists/{rating_key}/fanart/{kind}": {
         parameters: {
             query?: never;
@@ -4779,13 +4821,28 @@ export interface paths {
         };
         /**
          * Artist Fanart
-         * @description The artist's most liked fanart.tv background, or its HD logo (404: none, or fanart.tv
-         *     isn't set up).
+         * @description The artist's header picture or logo: the one the owner chose for it, else fanart.tv's
+         *     the most liked (404: none, or fanart.tv isn't set up). Checked with the server each time
+         *     it's shown, since the owner can change it.
          */
         get: operations["artist_fanart_api_servers__server_id__library_artists__rating_key__fanart__kind__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
+        /**
+         * Choose Artist Fanart
+         * @description Make one of fanart.tv's pictures the artist's header picture or logo, in place of the
+         *     most liked. The server's owner only.
+         */
+        put: operations["choose_artist_fanart_api_servers__server_id__library_artists__rating_key__fanart__kind__put"];
+        /**
+         * Upload Artist Fanart
+         * @description Upload a header picture or a logo for the artist (the raw bytes as the request body);
+         *     a logo needs a see-through background. The server's owner only.
+         */
+        post: operations["upload_artist_fanart_api_servers__server_id__library_artists__rating_key__fanart__kind__post"];
+        /**
+         * Unchoose Artist Fanart
+         * @description Back to fanart.tv's most liked. The server's owner only.
+         */
+        delete: operations["unchoose_artist_fanart_api_servers__server_id__library_artists__rating_key__fanart__kind__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -9829,6 +9886,12 @@ export interface components {
             background: boolean;
             /** Logo */
             logo: boolean;
+            /**
+             * Background Chosen
+             * @description The owner chose the header picture: it comes before the library's own.
+             * @default false
+             */
+            background_chosen: boolean;
         };
         /**
          * ArtistLinksOut
@@ -10448,6 +10511,40 @@ export interface components {
             mine: {
                 [key: string]: number;
             };
+        };
+        /** ChoiceIn */
+        ChoiceIn: {
+            /** Id */
+            id: string;
+        };
+        /** ChoiceOut */
+        ChoiceOut: {
+            /**
+             * Id
+             * @description fanart.tv's number for it.
+             */
+            id: string;
+            /** Likes */
+            likes: number;
+        };
+        /**
+         * ChoicesOut
+         * @description An artist's header pictures or logos to choose from (logos: only ones with a
+         *     see-through background).
+         */
+        ChoicesOut: {
+            /** Choices */
+            choices: components["schemas"]["ChoiceOut"][];
+            /**
+             * Chosen
+             * @description The one chosen: its id, 'upload' for an uploaded one, or null: the most liked, by itself.
+             */
+            chosen: string | null;
+            /**
+             * Note
+             * @description Why there are none to choose from.
+             */
+            note?: string | null;
         };
         /** CityListensOut */
         CityListensOut: {
@@ -29446,6 +29543,81 @@ export interface operations {
             };
         };
     };
+    artist_fanart_choices_api_servers__server_id__library_artists__rating_key__fanart__kind__choices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+                kind: "background" | "logo";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChoicesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    artist_fanart_choice_api_servers__server_id__library_artists__rating_key__fanart__kind__choices__picture_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+                kind: "background" | "logo";
+                picture_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                    "image/png": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     artist_fanart_api_servers__server_id__library_artists__rating_key__fanart__kind__get: {
         parameters: {
             query?: never;
@@ -29469,8 +29641,116 @@ export interface operations {
                     "image/png": unknown;
                 };
             };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_artist_fanart_api_servers__server_id__library_artists__rating_key__fanart__kind__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+                kind: "background" | "logo";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChoiceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_artist_fanart_api_servers__server_id__library_artists__rating_key__fanart__kind__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+                kind: "background" | "logo";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": unknown;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unchoose_artist_fanart_api_servers__server_id__library_artists__rating_key__fanart__kind__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+                kind: "background" | "logo";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -505,6 +505,44 @@ describe('Artist page', () => {
     localStorage.removeItem('humpback-play-mode')
   })
 
+  it('the owner’s pencil for the header, in Play and in Explore; a chosen picture comes before the library’s own', async () => {
+    const base = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const path = new URL((input as Request).url).pathname
+      const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
+      if (path === '/api/servers/1/library/artists/100')
+        return json({
+          ...artist(100, 'Portishead'),
+          art: '/library/metadata/100/art/1',
+          fanart: { background: true, logo: false, background_chosen: true },
+        })
+      if (path === '/api/servers/1/library/artists/100/fanart/background/choices')
+        return json({ choices: [], chosen: 'upload', note: null })
+      return base(input)
+    })
+    owner = true
+    // Explore: by the name.
+    renderArtist()
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose Portishead’s header' }))
+    expect(await screen.findByText('One you uploaded.')).toBeInTheDocument()
+    cleanup()
+    // Play: in the header, which shows the chosen picture, not the library's.
+    localStorage.setItem('humpback-play-mode', '1')
+    renderArtist()
+    const hero = await screen.findByText('Portishead', { selector: 'span' })
+    expect(hero.closest('div')!.parentElement!.querySelector('img')!.getAttribute('src')).toBe(
+      '/api/servers/1/library/artists/100/fanart/background',
+    )
+    expect(await screen.findByRole('button', { name: 'Choose Portishead’s header' })).toBeInTheDocument()
+    cleanup()
+    // Not the owner: no pencil.
+    owner = false
+    renderArtist()
+    await screen.findByText('Portishead', { selector: 'span' })
+    expect(screen.queryByRole('button', { name: 'Choose Portishead’s header' })).toBeNull()
+    localStorage.removeItem('humpback-play-mode')
+  })
+
   it('in Play: no round picture under a header with the logo, when that’s chosen', async () => {
     localStorage.setItem('humpback-play-mode', '1')
     const base = vi.mocked(fetch).getMockImplementation()!
