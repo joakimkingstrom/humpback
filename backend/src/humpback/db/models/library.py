@@ -384,8 +384,9 @@ class SongCover(Base):
 
 
 class SonicNeighbour(Base):
-    """An artist Plex's sonic analysis says sounds like another, on a server (scanned weekly by
-    humpback.sonic, for Play's Islands and Hubs)."""
+    """An artist that sounds like another, on a server: by Plex's sonic analysis (scanned
+    weekly by humpback.sonic), or for a library of our own by our own (humpback.sonic_artists).
+    For the artist page's "Sounds like" and Play's Islands and Hubs."""
 
     __tablename__ = "sonic_neighbours"
     __table_args__ = (
@@ -395,6 +396,8 @@ class SonicNeighbour(Base):
     server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
     artist_rating_key: Mapped[int] = mapped_column(BigInteger)
     neighbour_rating_key: Mapped[int] = mapped_column(BigInteger)
+    # How near, among the artist's neighbours: 0 the nearest (None: Plex's, kept unordered).
+    rank: Mapped[int | None] = mapped_column(SmallInteger)
 
 
 class SonicScan(Base):

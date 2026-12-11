@@ -239,6 +239,7 @@ async def read_sonic_file(timestamp: int | None = None) -> None:
     from sqlalchemy import select
 
     from humpback import (
+        sonic_artists,
         sonic_dials,
         sonic_file,
         sonic_instruments,
@@ -266,6 +267,9 @@ async def read_sonic_file(timestamp: int | None = None) -> None:
             heard = await sonic_instruments.hear(db, settings.sonic_db, server_id)
             if heard is not None:
                 log.info("server %s: instruments heard in tracks %s times", server_id, heard)
+        # (Which artists sound like which, for a library of our own: Plex isn't asked.)
+        for server_id, links in (await sonic_artists.scan_due(db, settings.data_dir)).items():
+            log.info("server %s: %s sonic neighbour links from our own analysis", server_id, links)
     # (For "sounds like these artists": worked out here so nobody waits for it.)
     await asyncio.to_thread(sonic_file.surroundings, settings.data_dir, sonic_region.KIND)
 
