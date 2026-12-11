@@ -19,6 +19,15 @@ more of that server's claims are checked. When mismatches keep coming, the serve
 stopped: everything it gave is taken out, the signed packs with the mismatches are kept as
 evidence, and nothing more is taken until an admin turns it on again.
 
+**Passing on.** A server also gives what it took from others, once it has had it for as
+many days as the asking server wants (`passed_days`, a week unless changed; 0: never). The
+pack goes on exactly as its maker signed it, with the maker's key: a key's id is made from
+the key, so the pack proves who made it to a server that has never heard of its maker. The
+giving server signs for since when it has had each pack (`VOUCHES`). Those days are the
+point: they're the time the giving server's own spot checks had to catch it. What comes
+this way counts as the giving server's from then on: it's used by the same rules, checked
+at the same rate, and a mismatch counts against the server that passed it on.
+
 **Purging.** Every claim keeps its server and its pack, so what one server gave can be taken
 out whole (`purge`); this server then asks the source itself.
 """
@@ -35,6 +44,7 @@ import logging
 import math
 import random
 import time
+from dataclasses import dataclass
 from typing import Annotated, Any
 
 import httpx
@@ -57,6 +67,7 @@ from humpback.claims import (
     ORIGINAL_ARTISTS,
     RELEASE,
 )
+from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import (
     Album,
     Artist,
@@ -76,6 +87,11 @@ from humpback.federation.pairing import PairingError
 log = logging.getLogger(__name__)
 
 SIGNS = b"humpback-pack:"  # what a pack's signature is over, before the pack
+VOUCHES = b"humpback-vouch:"  # and what a server signs for the packs it passes on
+PASSED_KEY = "metadata_passed_days"
+PASSED_DAYS = 7  # how long a paired server must have had what it passes on
+MOST_DAYS = 365
+MOST_PASSED = 20  # packs passed on in one answer
 HASHES = 7
 BITS_A_KEY = 10  # about one wrong "maybe" in a hundred
 MOST_SUMMARY = 4 * 1024 * 1024
@@ -126,9 +142,66 @@ def may_hold(summary: bytes, hashes: int, key: str) -> bool:
 _MEMBER = ("mbid", "name", "instruments", "begin", "end", "current", "founder")
 
 
-async def held(db: AsyncSession) -> list[str]:
-    """The keys of what this server fetched from the source itself."""
+async def passed_days(db: AsyncSession) -> int:
+    """How many days a paired server must have had what it passes on from another server
+    before it's taken here (0: what's passed on is never taken)."""
+    kept = await get_instance_value(db, PASSED_KEY)
+    days = kept.get("days") if isinstance(kept, dict) else None
+    return days if isinstance(days, int) and 0 <= days <= MOST_DAYS else PASSED_DAYS
+
+
+async def set_passed_days(db: AsyncSession, days: int) -> int:
+    days = max(0, min(int(days), MOST_DAYS))
+    await put_instance_value(db, PASSED_KEY, {"days": days})
+    return days
+
+
+async def drop_passed(db: AsyncSession, days: int) -> int:
+    """Take out what was passed on and no longer would be: all of it when `days` is 0, else
+    what the paired server hadn't had for that long when it gave it. How many claims went.
+    (What they were put in for goes at the next going-through: humpback.take_in.)"""
+    stale: Any = Claim.maker.is_not(None)
+    if days > 0:
+        # (When it came isn't kept on the claim: the pack's arrival here stands for it.)
+        came = select(ClaimPack.received_at).where(ClaimPack.hash == Claim.pack).scalar_subquery()
+        stale = stale & (Claim.held_since > came - dt.timedelta(days=days))
+    gone = await db.execute(delete(Claim).where(stale))
+    return int(getattr(gone, "rowcount", 0) or 0)
+
+
+def _passable(me: str, asker: Peer, days: int) -> Any:
+    """What this server may pass on to `asker`: claims it took from a server it still takes
+    from, in a pack nothing was wrong with, that it has had for `days` days; not what the
+    asker made or gave itself. To be joined: Claim, ClaimPack."""
+    return (
+        Claim.pack == ClaimPack.hash,
+        Claim.peer_id.is_not(None),
+        Claim.peer_id != asker.id,
+        func.coalesce(Claim.spot, "") != "mismatch",
+        ClaimPack.flagged.is_(False),
+        ClaimPack.public_key.is_not(None),
+        ClaimPack.key_id.not_in([me, asker.key_id]),
+        ClaimPack.received_at <= utcnow() - dt.timedelta(days=days),
+        Claim.peer_id.in_(
+            select(PeerMetadata.peer_id).where(
+                PeerMetadata.take.is_(True), PeerMetadata.stopped_at.is_(None)
+            )
+        ),
+    )
+
+
+async def held(
+    db: AsyncSession, me: str = "", asker: Peer | None = None, days: int = 0
+) -> list[str]:
+    """The keys of what this server fetched from the source itself, and (for `asker`, when
+    it wants them: `days`) of what it can pass on."""
     out = list(await db.scalars(select(Claim.key).where(Claim.peer_id.is_(None))))
+    if asker is not None and days > 0:
+        mine = set(out)
+        passed = await db.scalars(
+            select(Claim.key).select_from(Claim, ClaimPack).where(*_passable(me, asker, days))
+        )
+        out += sorted({key for key in passed if key not in mine})
     out += [
         f"{COUNTRY}/{key[5:]}"
         for key in await db.scalars(
@@ -148,9 +221,18 @@ async def held(db: AsyncSession) -> list[str]:
     return out
 
 
-async def version(db: AsyncSession) -> str:
-    """What changes when what this server holds does."""
+async def version(db: AsyncSession, me: str = "", asker: Peer | None = None, days: int = 0) -> str:
+    """What changes when what this server holds (and can pass on to `asker`) does."""
     parts: list[Any] = []
+    if asker is not None and days > 0:
+        count, latest = (
+            await db.execute(
+                select(func.count(), func.max(ClaimPack.received_at))
+                .select_from(Claim, ClaimPack)
+                .where(*_passable(me, asker, days))
+            )
+        ).one()
+        parts += [days, count, latest.isoformat() if latest else ""]
     for model, when, mine in (
         (Claim, Claim.fetched_at, Claim.peer_id.is_(None)),
         (ArtistArea, ArtistArea.checked_at, ArtistArea.peer_id.is_(None)),
@@ -163,12 +245,19 @@ async def version(db: AsyncSession) -> str:
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 
-async def summary(db: AsyncSession, known: str | None) -> dict[str, Any]:
-    """This server's summary for a paired server (`known`: the version it has already)."""
-    now = await version(db)
+async def summary(
+    db: AsyncSession,
+    known: str | None,
+    me: str = "",
+    asker: Peer | None = None,
+    days: int = 0,
+) -> dict[str, Any]:
+    """This server's summary for a paired server (`known`: the version it has already;
+    `days`: it also wants what this server has had from others for that long)."""
+    now = await version(db, me, asker, days)
     if known == now:
         return {"version": now, "same": True}
-    keys = await held(db)
+    keys = await held(db, me, asker, days)
     return {
         "version": now,
         "same": False,
@@ -230,14 +319,66 @@ async def _own(db: AsyncSession, keys: list[str]) -> list[dict[str, Any]]:
     return out
 
 
-async def pack(db: AsyncSession, me: OurKey, keys: list[str]) -> dict[str, str]:
-    """A pack of this server's claims for the keys: the text, and its signature."""
-    body = json.dumps(
-        {"from": me.id, "made": utcnow().isoformat(), "claims": await _own(db, keys[:PAGE])},
+async def _passed(
+    db: AsyncSession, me: OurKey, asker: Peer, keys: list[str], days: int
+) -> dict[str, Any]:
+    """Other servers' packs holding any of the keys, as their makers signed them, and this
+    server's word for since when it has had each: the packs that answer the most keys."""
+    rows = await db.execute(
+        select(Claim.pack, func.count())
+        .select_from(Claim, ClaimPack)
+        .where(Claim.key.in_(keys), *_passable(me.id, asker, days))
+        .group_by(Claim.pack)
+        .order_by(func.count().desc(), Claim.pack)
+        .limit(MOST_PASSED)
+    )
+    hashes = [named for named, _ in rows]
+    if not hashes:
+        return {}
+    packs = list(await db.scalars(select(ClaimPack).where(ClaimPack.hash.in_(hashes))))
+    vouch = json.dumps(
+        {
+            "from": me.id,
+            "made": utcnow().isoformat(),
+            "held": {one.hash: one.received_at.isoformat() for one in packs},
+        },
         sort_keys=True,
         separators=(",", ":"),
     )
-    return {"pack": body, "signature": signing.b64(me.private.sign(SIGNS + body.encode()))}
+    return {
+        "passed": [
+            {"pack": one.body, "signature": one.signature, "key": one.public_key} for one in packs
+        ],
+        "vouch": vouch,
+        "vouch_signature": signing.b64(me.private.sign(VOUCHES + vouch.encode())),
+    }
+
+
+async def pack(
+    db: AsyncSession,
+    me: OurKey,
+    keys: list[str],
+    asker: Peer | None = None,
+    days: int = 0,
+) -> dict[str, Any]:
+    """A pack of this server's claims for the keys: the text, and its signature. With
+    `days`, also other servers' packs for the keys it has no claim of its own for."""
+    keys = keys[:PAGE]
+    own = await _own(db, keys)
+    body = json.dumps(
+        {"from": me.id, "made": utcnow().isoformat(), "claims": own},
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    out: dict[str, Any] = {
+        "pack": body,
+        "signature": signing.b64(me.private.sign(SIGNS + body.encode())),
+    }
+    answered = {claim["key"] for claim in own}
+    rest = [key for key in keys if key not in answered and claims.KEY.match(key)]
+    if asker is not None and days > 0 and rest:
+        out |= await _passed(db, me, asker, rest, days)
+    return out
 
 
 # --- reading what another server says: strictly ---------------------------------------------
@@ -313,6 +454,15 @@ class _PackIn(_Strict):
     signer: Annotated[str, StringConstraints(max_length=32)] = Field(alias="from")
     made: str
     claims: list[_ClaimIn] = Field(max_length=PAGE)
+
+
+class _VouchIn(_Strict):
+    model_config = ConfigDict(extra="forbid", strict=True, populate_by_name=True)
+    signer: Annotated[str, StringConstraints(max_length=32)] = Field(alias="from")
+    made: str
+    held: dict[Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")], str] = Field(
+        max_length=MOST_PASSED
+    )
 
 
 class _SummaryIn(BaseModel):
@@ -565,11 +715,93 @@ def _read_pack(peer: Peer, answer: Any, asked: set[str]) -> tuple[str, str, list
     return body, signature, read.claims
 
 
+@dataclass(frozen=True)
+class _Passed:
+    """A pack a paired server passed on: checked as its maker's, with the claims wanted."""
+
+    hash: str
+    body: str
+    signature: str
+    public_key: str
+    maker: str
+    since: dt.datetime
+    claims: list[_ClaimIn]
+
+
+def _read_passed(
+    peer: Peer, answer: Any, asked: set[str], me: str, days: int, now: dt.datetime
+) -> list[_Passed]:
+    """The packs a paired server passed on, each once it's certain that: the server signed
+    for having had it, for at least `days` days; its maker signed it, with the key its id
+    is made from; and it reads as a pack should. Of its claims, those asked for. Raises
+    PairingError otherwise: a server that passes on something unreadable gave nothing."""
+    unreadable = PairingError(f"{peer.name} passed on metadata that can't be read.")
+    passed = answer.get("passed") if isinstance(answer, dict) else None
+    if passed is None:
+        return []
+    vouch, vouched = answer.get("vouch"), answer.get("vouch_signature")
+    if not isinstance(passed, list) or len(passed) > MOST_PASSED:
+        raise unreadable
+    if not isinstance(vouch, str) or not isinstance(vouched, str) or len(vouch) > 100_000:
+        raise unreadable
+    try:
+        Ed25519PublicKey.from_public_bytes(signing.unb64(peer.public_key)).verify(
+            signing.unb64(vouched), VOUCHES + vouch.encode()
+        )
+        held = _VouchIn.model_validate_json(vouch)
+    except (InvalidSignature, ValueError, binascii.Error) as exc:
+        raise PairingError(f"{peer.name} passed on metadata it hadn't signed for.") from exc
+    if held.signer != peer.key_id:
+        raise unreadable
+    out: list[_Passed] = []
+    for one in passed:
+        if not isinstance(one, dict):
+            raise unreadable
+        body, signature, public = one.get("pack"), one.get("signature"), one.get("key")
+        if not (isinstance(body, str) and isinstance(signature, str) and isinstance(public, str)):
+            raise unreadable
+        if len(body) > 8_000_000 or len(public) > 64:
+            raise unreadable
+        named = hashlib.sha256(body.encode()).hexdigest()
+        try:
+            key = signing.unb64(public)
+            Ed25519PublicKey.from_public_bytes(key).verify(
+                signing.unb64(signature), SIGNS + body.encode()
+            )
+            read = _PackIn.model_validate_json(body)
+            since = dt.datetime.fromisoformat(held.held[named])
+            made = dt.datetime.fromisoformat(read.made)
+        except (InvalidSignature, ValueError, KeyError, binascii.Error) as exc:
+            raise unreadable from exc
+        if read.signer != signing.key_id(key) or since.tzinfo is None or made.tzinfo is None:
+            raise unreadable
+        # It can't have had the pack before it was made, nor for less time than was asked.
+        if since < made - dt.timedelta(minutes=5) or since > now - dt.timedelta(days=days):
+            raise unreadable
+        if read.signer in (me, peer.key_id):
+            continue  # our own come back, or its own: asked of it directly
+        wanted_here = [
+            claim
+            for claim in read.claims
+            if claim.key in asked and claim.asked == claims.asked(claim.key)
+        ]
+        if wanted_here:
+            out.append(_Passed(named, body, signature, public, read.signer, since, wanted_here))
+    return out
+
+
 async def _summary(
-    db: AsyncSession, http: httpx.AsyncClient, me: OurKey, peer: Peer, row: PeerMetadata
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    me: OurKey,
+    peer: Peer,
+    row: PeerMetadata,
+    days: int = 0,
 ) -> None:
     """The paired server's summary, fetched again when it has changed."""
     query = f"known={row.summary_version}" if row.summary_version and row.summary else ""
+    if days > 0:
+        query = f"{query}&held={days}" if query else f"held={days}"
     try:
         got = _SummaryIn.model_validate(
             await _ask(http, me, peer, "/federation/claims/summary", query=query)
@@ -582,6 +814,66 @@ async def _summary(
     if not bits or len(bits) > MOST_SUMMARY:
         raise PairingError(f"{peer.name} gave a summary that can't be read.")
     row.summary, row.summary_hashes, row.summary_version = bits, got.hashes, got.version
+
+
+async def _keep(
+    db: AsyncSession,
+    peer: Peer,
+    named: str,
+    body: str,
+    signature: str,
+    public_key: str,
+    given: list[_ClaimIn],
+    now: dt.datetime,
+    rng: random.Random,
+    one_in: int,
+    *,
+    maker: str | None = None,
+    since: dt.datetime | None = None,
+) -> int:
+    """Keep a pack's claims as the paired server's (with who made the pack, when it wasn't
+    that server). How many. Raises PairingError when one can't be read."""
+    unreadable = PairingError(f"{peer.name} gave metadata that can't be read.")
+    rows = []
+    for claim in given:
+        try:
+            value = clean(claim.key, claim.value)
+            fetched = dt.datetime.fromisoformat(claim.fetched)
+        except ValueError as exc:
+            raise unreadable from exc
+        if fetched.tzinfo is None or fetched > now + dt.timedelta(minutes=5):
+            raise unreadable
+        rows.append((claim, value, fetched))
+    if not rows:
+        return 0
+    await db.execute(
+        insert(ClaimPack)
+        .values(
+            hash=named, peer_id=peer.id, peer_name=peer.name, key_id=maker or peer.key_id,
+            public_key=public_key, signature=signature, body=body, claims=len(rows),
+        )
+        .on_conflict_do_nothing()
+    )  # fmt: skip
+    stmt = insert(Claim).values(
+        [
+            {
+                "key": claim.key, "value": value, "source": claims.SOURCE,
+                "asked": claim.asked, "fetched_at": fetched, "raw_hash": claim.raw,
+                "peer_id": peer.id, "pack": named, "maker": maker, "held_since": since,
+                "spot": "due" if rng.randrange(one_in) == 0 else None,
+            }
+            for claim, value, fetched in rows
+        ]
+    )  # fmt: skip
+    kept = ("value", "asked", "fetched_at", "raw_hash", "pack", "maker", "held_since", "spot")
+    await db.execute(
+        stmt.on_conflict_do_update(
+            index_elements=["key", "peer_id"],
+            index_where=Claim.peer_id.is_not(None),
+            set_={name: stmt.excluded[name] for name in kept},
+        )
+    )
+    return len(rows)
 
 
 async def take(
@@ -601,60 +893,36 @@ async def take(
         return 0
     peer_id, name = peer.id, peer.name
     taken = 0
+    days = await passed_days(db)
     try:
-        await _summary(db, http, me, peer, row)
+        await _summary(db, http, me, peer, row, days)
         assert row.summary is not None
         keys = [k for k in await wanted(db) if may_hold(row.summary, row.summary_hashes, k)]
         for start in range(0, len(keys), PAGE):
             batch = keys[start : start + PAGE]
+            asking: dict[str, Any] = {"keys": batch}
+            if days > 0:
+                asking["held"] = days
             answer = await _ask(
-                http, me, peer, "/federation/claims", body=json.dumps({"keys": batch}).encode()
+                http, me, peer, "/federation/claims", body=json.dumps(asking).encode()
             )
             body, signature, given = _read_pack(peer, answer, set(batch))
             now = utcnow()
-            rows = []
-            for claim in given:
-                try:
-                    value = clean(claim.key, claim.value)
-                    fetched = dt.datetime.fromisoformat(claim.fetched)
-                except ValueError as exc:
-                    raise PairingError(f"{name} gave metadata that can't be read.") from exc
-                if fetched.tzinfo is None or fetched > now + dt.timedelta(minutes=5):
-                    raise PairingError(f"{name} gave metadata that can't be read.")
-                rows.append((claim, value, fetched))
-            if not rows:
-                continue
+            passed = _read_passed(peer, answer, set(batch), me.id, days, now) if days else []
             named = hashlib.sha256(body.encode()).hexdigest()
-            await db.execute(
-                insert(ClaimPack)
-                .values(
-                    hash=named, peer_id=peer_id, peer_name=name, key_id=peer.key_id,
-                    signature=signature, body=body, claims=len(rows),
-                )
-                .on_conflict_do_nothing()
-            )  # fmt: skip
-            stmt = insert(Claim).values(
-                [
-                    {
-                        "key": claim.key, "value": value, "source": claims.SOURCE,
-                        "asked": claim.asked, "fetched_at": fetched, "raw_hash": claim.raw,
-                        "peer_id": peer_id, "pack": named,
-                        "spot": "due" if rng.randrange(one_in) == 0 else None,
-                    }
-                    for claim, value, fetched in rows
-                ]
-            )  # fmt: skip
-            await db.execute(
-                stmt.on_conflict_do_update(
-                    index_elements=["key", "peer_id"],
-                    index_where=Claim.peer_id.is_not(None),
-                    set_={
-                        name_: stmt.excluded[name_]
-                        for name_ in ("value", "asked", "fetched_at", "raw_hash", "pack", "spot")
-                    },
-                )
+            came = await _keep(
+                db, peer, named, body, signature, peer.public_key, given, now, rng, one_in
             )
-            taken += len(rows)
+            got = {claim.key for claim in given}
+            for one in passed:
+                # Its own answer to a key comes first; then the first pack that has it.
+                fresh = [claim for claim in one.claims if claim.key not in got]
+                got |= {claim.key for claim in fresh}
+                came += await _keep(
+                    db, peer, one.hash, one.body, one.signature, one.public_key, fresh, now,
+                    rng, one_in, maker=one.maker, since=one.since,
+                )  # fmt: skip
+            taken += came
             await db.commit()
         row = await state(db, peer_id)
         if taken:
@@ -681,12 +949,13 @@ async def take(
 # --- spot checks ---------------------------------------------------------------------------
 
 
-async def _more(db: AsyncSession, peer_id: int, count: int) -> None:
-    """Pick more of a server's claims to check."""
+async def _more(db: AsyncSession, peer_id: int, count: int, maker: str | None = None) -> None:
+    """Pick more of a server's claims to check: with `maker`, first those it passed on from
+    that server."""
     picked = (
         select(Claim.id)
         .where(Claim.peer_id == peer_id, Claim.spot.is_(None))
-        .order_by(func.random())
+        .order_by((func.coalesce(Claim.maker, "") != (maker or "")), func.random())
         .limit(count)
     )
     await db.execute(
@@ -718,7 +987,7 @@ async def _mismatch(
     row.mismatches += 1
     row.evidence = [
         {"key": claim.key, "said": claim.value, "found": found, "pack": claim.pack,
-         "at": now.isoformat()},
+         "maker": claim.maker, "at": now.isoformat()},
         *row.evidence,
     ][:MOST_EVIDENCE]  # fmt: skip
     claim.spot, claim.spot_at, claim.found = "mismatch", now, found
@@ -747,7 +1016,7 @@ async def _mismatch(
             delete(BandMembers).where(BandMembers.mbid == mbid, BandMembers.peer_id.is_not(None))
         )
     if row.stopped_at is None:
-        await _more(db, row.peer_id, MORE)
+        await _more(db, row.peer_id, MORE, claim.maker)
 
 
 async def check(

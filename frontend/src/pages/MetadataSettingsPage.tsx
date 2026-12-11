@@ -1,7 +1,8 @@
 import { useId } from 'react'
 import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
-import { useMetadata, useSetMetadataRules, type Metadata, type Rule, type Start } from '../api/metadata'
+import { useMetadata, useSetMetadataPassed, useSetMetadataRules, type Metadata, type Rule, type Start } from '../api/metadata'
+import { Stepper } from '../components/controls'
 import { MetadataReview } from '../components/MetadataReview'
 import { MetadataServer } from '../components/MetadataServer'
 import { Select } from '../components/Select'
@@ -28,6 +29,33 @@ const STARTS: { value: Start | 'custom'; label: string }[] = [
   { value: 'keep', label: 'Keep everything up to date' },
   { value: 'custom', label: 'My own choices' },
 ]
+
+/** What a paired server passes on from servers this one isn't paired with: after how long. */
+function PassedOn({ now }: { now: Metadata }) {
+  const set = useSetMetadataPassed()
+  const days = now.passed_days
+  return (
+    <div className="space-y-2 border-t border-border pt-3">
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <span>From other servers, through a paired one: taken once the paired server has had it for</span>
+        <Stepper
+          label="Days a paired server must have had what it passes on"
+          value={days}
+          min={0}
+          max={365}
+          onChange={(value) => Number.isFinite(value) && value !== days && set.mutate(Math.round(value))}
+        />
+        <span>{days === 1 ? 'day' : 'days'}</span>
+      </div>
+      <p className="text-sm text-muted">
+        {days === 0
+          ? 'Nothing a paired server passes on from other servers is taken: only what it looked up itself.'
+          : 'A paired server also gives what it took from servers you aren’t paired with, still signed by the server that looked it up. The days are the time its own checks had to catch a wrong answer. After that it counts as the paired server’s own: the same rules, the same checks, and a wrong answer counts against the server that passed it on. Set to 0 to take only what a paired server looked up itself.'}
+      </p>
+      {set.error && <Notice tone="error">{errorMessage(set.error)}</Notice>}
+    </div>
+  )
+}
 
 /** The rules, field by field: what this server's own lookups and paired servers may do. */
 function Rules({ now }: { now: Metadata }) {
@@ -149,6 +177,7 @@ export function MetadataSettingsPage() {
                 <MetadataServer key={server.peer_id} server={server} />
               ))}
             </ul>
+            <PassedOn now={now} />
           </div>
         )}
       </Card>

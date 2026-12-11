@@ -23,6 +23,7 @@ from humpback.api.schemas import (
     MetadataMismatchesOut,
     MetadataMismatchOut,
     MetadataOut,
+    MetadataPassedIn,
     MetadataRulesIn,
     MetadataServerDecideIn,
     MetadataServerIn,
@@ -55,23 +56,28 @@ async def summary(
     who: FromDep,
     db: DbDep,
     known: Annotated[str | None, Query(pattern=r"^[0-9a-f]{64}$")] = None,
+    held: Annotated[int, Query(ge=0, le=metadata.MOST_DAYS)] = 0,
 ) -> dict[str, Any]:
-    """What this server holds, as a summary a paired server looks in before asking."""
-    return await metadata.summary(db, known)
+    """What this server holds, as a summary a paired server looks in before asking. `held`:
+    it also wants what this server has had from other servers for that many days."""
+    return await metadata.summary(db, known, who.me.id, who.peer, held)
 
 
 class _Keys(BaseModel):
     keys: list[str] = Field(max_length=metadata.PAGE)
+    held: int = Field(default=0, ge=0, le=metadata.MOST_DAYS)
 
 
 @serve.post("/claims")
-async def pack(who: FromDep, db: DbDep) -> dict[str, str]:
-    """A signed pack of this server's own claims for the keys asked for (those it has)."""
+async def pack(who: FromDep, db: DbDep) -> dict[str, Any]:
+    """A signed pack of this server's own claims for the keys asked for (those it has). With
+    `held`, also the packs of other servers it has had for that many days, as they signed
+    them, for the keys it has no answer of its own to."""
     try:
         asked = _Keys.model_validate_json(who.body)
     except ValidationError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Not a list of keys") from exc
-    return await metadata.pack(db, who.me, asked.keys)
+    return await metadata.pack(db, who.me, asked.keys, who.peer, asked.held)
 
 
 # --- the admin's side -------------------------------------------------------------------
@@ -83,6 +89,12 @@ async def _server_out(db: DbDep, peer: Peer, row: PeerMetadata | None) -> Metada
         name=peer.name,
         take=bool(row and row.take),
         taken=row.taken if row else 0,
+        passed=await db.scalar(
+            select(func.count())
+            .select_from(Claim)
+            .where(Claim.peer_id == peer.id, Claim.maker.is_not(None))
+        )
+        or 0,
         taken_at=row.taken_at if row else None,
         checked=row.checked if row else 0,
         mismatches=row.mismatches if row else 0,
@@ -132,6 +144,7 @@ async def _overview(db: DbDep) -> MetadataOut:
         )
         or 0,
         waiting=len(await claims.to_look_up(db, limit=100_000)),
+        passed_days=await metadata.passed_days(db),
         servers=[await _server_out(db, peer, row) for peer, row in servers],
     )
 
@@ -139,6 +152,23 @@ async def _overview(db: DbDep) -> MetadataOut:
 @router.get("", response_model=MetadataOut)
 async def overview(db: DbDep, _: AdminDep) -> MetadataOut:
     """The rules, what's been taken in, what's waiting for review, and each paired server."""
+    return await _overview(db)
+
+
+@router.put("/passed", response_model=MetadataOut)
+async def change_passed(body: MetadataPassedIn, db: DbDep, _: AdminDep) -> MetadataOut:
+    """How many days a paired server must have had what it passes on from other servers
+    before it's taken here, as that server's own. 0: nothing passed on is taken, and what
+    was is taken out."""
+    from humpback.worker import enqueue_retake_metadata, enqueue_take_metadata
+
+    days = await metadata.set_passed_days(db, body.days)
+    gone = await metadata.drop_passed(db, days)
+    await db.commit()
+    if gone:
+        await enqueue_retake_metadata()
+    if days:
+        await enqueue_take_metadata()
     return await _overview(db)
 
 

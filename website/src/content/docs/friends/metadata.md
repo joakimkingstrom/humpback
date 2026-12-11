@@ -24,7 +24,16 @@ Your server doesn't take a friend's word blindly.
 - **When mismatches keep coming, the server is stopped**: nothing more is taken from it until an admin turns it on again. The page shows what it said beside what MusicBrainz says, and you decide whether what it gave stays.
 - **Check everything** asks MusicBrainz about all of a server's answers in the background, so nobody has to go through them by eye.
 
-Every batch is signed by the server that gave it, and the ones with mismatches are kept as evidence.
+Every batch is signed by the server that looked it up, and the ones with mismatches are kept as evidence.
+
+## From a friend's friends
+
+A paired server also gives what it took from servers you aren't paired with, once it has had it for a while: seven days, unless you change it under **Sharing**. Those days are the time its own checks had to catch a wrong answer.
+
+- The batch is still signed by the server that asked MusicBrainz, so who vouches for an answer is never in doubt, however many servers it passed through.
+- Your friend's server signs for how long it has had it.
+- From then on it counts as your friend's own: the same rules, the same checks, and a wrong answer counts against the server that passed it on.
+- Set the days to 0 to take only what a paired server looked up itself. What was passed on is then taken out.
 
 ## Whose track a cover is
 

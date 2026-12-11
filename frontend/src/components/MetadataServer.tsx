@@ -185,7 +185,7 @@ export function MetadataServer({ server }: { server: Server }) {
   let status: ReactNode = 'Its metadata isn’t taken.'
   if (stopped) status = `Stopped ${formatRelative(server.stopped_at!)}: nothing more is taken from it.`
   else if (server.take)
-    status = `${formatCount(server.taken)} answers taken${server.taken_at ? `, the last ${formatRelative(server.taken_at)}` : ''}`
+    status = `${formatCount(server.taken)} answers taken${server.passed ? ` (${formatCount(server.passed)} passed on from other servers)` : ''}${server.taken_at ? `, the last ${formatRelative(server.taken_at)}` : ''}`
   const busy = take.isPending || check.isPending || decide.isPending
   const failed = take.error ?? check.error ?? decide.error
   return (

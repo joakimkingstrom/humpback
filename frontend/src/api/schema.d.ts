@@ -8534,6 +8534,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/metadata/passed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Passed
+         * @description How many days a paired server must have had what it passes on from other servers
+         *     before it's taken here, as that server's own. 0: nothing passed on is taken, and what
+         *     was is taken out.
+         */
+        put: operations["change_passed_api_metadata_passed_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/metadata/rules": {
         parameters: {
             query?: never;
@@ -13981,8 +14003,18 @@ export interface components {
              * @description Releases still to ask about.
              */
             waiting: number;
+            /**
+             * Passed Days
+             * @description What a paired server passes on from other servers is taken once it has had it this many days, and then counts as its own (0: never taken).
+             */
+            passed_days: number;
             /** Servers */
             servers: components["schemas"]["MetadataServerOut"][];
+        };
+        /** MetadataPassedIn */
+        MetadataPassedIn: {
+            /** Days */
+            days: number;
         };
         /** MetadataRulesIn */
         MetadataRulesIn: {
@@ -14029,6 +14061,12 @@ export interface components {
              * @description Answers of its held here.
              */
             taken: number;
+            /**
+             * Passed
+             * @description Of those, the ones another server made and this one passed on.
+             * @default 0
+             */
+            passed: number;
             /** Taken At */
             taken_at: string | null;
             /**
@@ -35708,6 +35746,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MetadataOut"];
+                };
+            };
+        };
+    };
+    change_passed_api_metadata_passed_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetadataPassedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

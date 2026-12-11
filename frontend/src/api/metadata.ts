@@ -33,6 +33,10 @@ export const useSetMetadataRules = () =>
     unwrap(api.PUT('/api/metadata/rules', { body })),
   )
 
+/** How many days a paired server must have had what it passes on from other servers before
+ * it's taken here (0: never). */
+export const useSetMetadataPassed = () => useChange((days: number) => unwrap(api.PUT('/api/metadata/passed', { body: { days } })))
+
 /** Take a paired server's metadata, or stop (what it gave is taken out). */
 export const useTakeMetadataFrom = () =>
   useChange(({ peerId, take }: { peerId: number; take: boolean }) =>

@@ -44,6 +44,10 @@ class Claim(Base):
     raw_hash: Mapped[str | None] = mapped_column(String(64))  # SHA-256 of the source's answer
     peer_id: Mapped[int | None] = mapped_column(ForeignKey("peers.id", ondelete="CASCADE"))
     pack: Mapped[str | None] = mapped_column(String(64))
+    # Passed on: the paired server didn't ask the source itself. `maker` is the key id of the
+    # server that did and signed the pack; `held_since` is when the paired server got it.
+    maker: Mapped[str | None] = mapped_column(String(32))
+    held_since: Mapped[dt.datetime | None]
     # A peer's claim picked to be checked against the source: due, ok or mismatch.
     spot: Mapped[str | None] = mapped_column(String(10))
     spot_at: Mapped[dt.datetime | None]
@@ -61,7 +65,8 @@ class ClaimPack(Base):
     hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     peer_id: Mapped[int | None] = mapped_column(ForeignKey("peers.id", ondelete="SET NULL"))
     peer_name: Mapped[str] = mapped_column(String(120))
-    key_id: Mapped[str] = mapped_column(String(32))
+    key_id: Mapped[str] = mapped_column(String(32))  # of the server that made and signed it
+    public_key: Mapped[str | None] = mapped_column(String(64))  # that server's key (base64)
     signature: Mapped[str] = mapped_column(Text)
     body: Mapped[str] = mapped_column(Text)
     claims: Mapped[int] = mapped_column(default=0)

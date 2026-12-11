@@ -10,6 +10,7 @@ __all__ = [
     "MetadataMismatchOut",
     "MetadataMismatchesOut",
     "MetadataOut",
+    "MetadataPassedIn",
     "MetadataRulesIn",
     "MetadataServerDecideIn",
     "MetadataServerIn",
@@ -30,6 +31,10 @@ class MetadataServerOut(BaseModel):
     name: str
     take: bool = Field(description="Its metadata is taken (off until an admin turns it on).")
     taken: int = Field(description="Answers of its held here.")
+    passed: int = Field(
+        default=0,
+        description="Of those, the ones another server made and this one passed on.",
+    )
     taken_at: dt.datetime | None
     checked: int = Field(description="Answers of its checked against the source.")
     mismatches: int = Field(description="Those that weren't what the source says.")
@@ -63,6 +68,10 @@ class MetadataOut(BaseModel):
     held: int = Field(description="Releases this server asked MusicBrainz about itself.")
     given: int = Field(description="Answers held from paired servers.")
     waiting: int = Field(description="Releases still to ask about.")
+    passed_days: int = Field(
+        description="What a paired server passes on from other servers is taken once it has "
+        "had it this many days, and then counts as its own (0: never taken)."
+    )
     servers: list[MetadataServerOut]
 
 
@@ -98,6 +107,10 @@ class MetadataRulesIn(BaseModel):
 
 class MetadataServerIn(BaseModel):
     take: bool
+
+
+class MetadataPassedIn(BaseModel):
+    days: int = Field(ge=0, le=365)
 
 
 class MetadataSuggestionOut(BaseModel):

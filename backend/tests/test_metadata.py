@@ -27,6 +27,7 @@ from humpback.db.models import (
     ItemTag,
     MediaFile,
     MetadataSuggestion,
+    Peer,
     PeerMetadata,
     SongCover,
     Tag,
@@ -1083,3 +1084,244 @@ async def test_whose_song_a_cover_is_goes_between_servers_by_id(
     await _take(owner, peer, on=False)
     await _retaken()
     assert (await _cover_ofs(sid))["Paranoid Android"] == (None, None)
+
+
+# --- passing on -----------------------------------------------------------------------------
+
+
+def _made_by(private: Any, values: dict[str, dict[str, Any]], made: dt.datetime) -> tuple[str, str]:
+    """A pack of `values` as the server with that key made and signed it."""
+    from cryptography.hazmat.primitives import serialization
+
+    public = private.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    body = json.dumps(
+        {
+            "from": signing.key_id(public),
+            "made": made.isoformat(),
+            "claims": [
+                {"key": key, "value": value, "asked": claims.asked(key),
+                 "fetched": "2026-12-01T10:00:00+00:00", "raw": None}
+                for key, value in values.items()
+            ],
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )  # fmt: skip
+    return body, signing.b64(private.sign(metadata.SIGNS + body.encode()))
+
+
+class Passing(Friend):
+    """Away with nothing of its own on Radiohead's country: it passes on what a third
+    server made, saying since when it has had it."""
+
+    def __init__(self, away: Away, plex: FakePlex, had_for: dt.timedelta) -> None:
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+        super().__init__(away, plex)
+        self.key = f"country/{RADIOHEAD}"
+        self.own = {k: v for k, v in self.values.items() if k != self.key}
+        self.maker = Ed25519PrivateKey.generate()
+        self.public = self.maker.public_key().public_bytes(
+            serialization.Encoding.Raw, serialization.PublicFormat.Raw
+        )
+        now = dt.datetime.now(dt.UTC)
+        self.since = now - had_for
+        self.body, self.signature = _made_by(
+            self.maker, {self.key: {"code": "GB"}}, now - dt.timedelta(days=30)
+        )
+        self.asked_held: list[Any] = []
+        self.spoil = ""
+
+    def _pack(self, request: httpx.Request) -> httpx.Response:
+        asked = json.loads(request.content)
+        self.asked_held.append(asked.get("held"))
+        self.values = self.own
+        answer = super()._pack(request)
+        self.values = self.own | {self.key: {"code": "GB"}}  # (the summary has it)
+        if not asked.get("held") or self.key not in asked["keys"]:
+            return answer
+        out = answer.json()
+        named = metadata.hashlib.sha256(self.body.encode()).hexdigest()
+        signer = self.maker if self.spoil == "vouch" else self.away.private
+        vouch = json.dumps(
+            {"from": self.away.id, "made": dt.datetime.now(dt.UTC).isoformat(),
+             "held": {named: self.since.isoformat()}},
+            sort_keys=True, separators=(",", ":"),
+        )  # fmt: skip
+        signature = self.signature
+        if self.spoil == "maker":  # signed by someone other than the key it comes with
+            signature = signing.b64(self.away.private.sign(metadata.SIGNS + self.body.encode()))
+        out |= {
+            "passed": [
+                {"pack": self.body, "signature": signature, "key": signing.b64(self.public)}
+            ],
+            "vouch": vouch,
+            "vouch_signature": signing.b64(signer.sign(metadata.VOUCHES + vouch.encode())),
+        }
+        return httpx.Response(200, json=out)
+
+
+async def test_what_a_friend_has_had_a_while_from_another_server_counts_as_its_own(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    owner, _, _ = await _library(app, plex, folder)
+    Source(plex, monkeypatch)
+    away, peer = await _pair(owner, plex)
+    friend = Passing(away, plex, dt.timedelta(days=8))
+    await _take(owner, peer)
+    await _taken()
+    assert friend.asked_held and set(friend.asked_held) == {metadata.PASSED_DAYS}
+    state = await _state(peer)
+    assert state.problem is None, state.problem
+    async with get_sessionmaker()() as db:
+        claim = await db.scalar(select(Claim).where(Claim.key == friend.key))
+        assert claim is not None and claim.peer_id == peer
+        assert claim.maker == signing.key_id(friend.public) and claim.held_since == friend.since
+        pack = await db.get(ClaimPack, claim.pack)
+        assert pack is not None and pack.key_id == claim.maker and pack.peer_id == peer
+        assert pack.public_key == signing.b64(friend.public) and pack.body == friend.body
+        # Its own answers came as before, in its own pack.
+        own = await db.scalar(select(Claim).where(Claim.key == f"release/{RELEASE}"))
+        assert own is not None and own.maker is None and own.held_since is None
+    # It's used as the friend's own answers are: offered, in the friend's name.
+    listed = (await owner.get(f"{API}/suggestions")).json()["items"]
+    assert ("countries", "Away") in {(item["field"], item["by"]) for item in listed}
+    (server,) = (await owner.get(API)).json()["servers"]
+    assert server["passed"] == 1 and server["taken"] == 3
+
+
+@pytest.mark.parametrize("spoil", ["too new", "vouch", "maker"])
+async def test_whats_passed_on_is_read_strictly(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    spoil: str,
+) -> None:
+    owner, _, _ = await _library(app, plex, folder)
+    Source(plex, monkeypatch)
+    away, peer = await _pair(owner, plex)
+    friend = Passing(away, plex, dt.timedelta(days=2 if spoil == "too new" else 8))
+    friend.spoil = spoil
+    await _take(owner, peer)
+    await _taken()
+    state = await _state(peer)
+    assert state.taken == 0 and state.problem and "Away passed on metadata" in state.problem
+    async with get_sessionmaker()() as db:
+        assert await db.scalar(select(func.count()).select_from(Claim)) == 0
+
+
+async def test_passing_on_can_be_turned_off(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    owner, _, _ = await _library(app, plex, folder)
+    Source(plex, monkeypatch)
+    away, peer = await _pair(owner, plex)
+    friend = Passing(away, plex, dt.timedelta(days=8))
+    assert (await owner.get(API)).json()["passed_days"] == metadata.PASSED_DAYS
+    put = await owner.put(f"{API}/passed", json={"days": 0}, headers=CSRF)
+    assert put.status_code == 200 and put.json()["passed_days"] == 0
+    await _take(owner, peer)
+    await _taken()
+    assert friend.asked_held and set(friend.asked_held) == {None}
+    async with get_sessionmaker()() as db:
+        assert await db.scalar(select(Claim).where(Claim.key == friend.key)) is None
+        assert await db.scalar(select(func.count()).select_from(Claim)) == 2
+
+
+async def test_this_server_passes_on_what_it_has_had_long_enough(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+        Ed25519PrivateKey,
+        Ed25519PublicKey,
+    )
+
+    owner, _, _ = await _library(app, plex, folder)
+    Source(plex, monkeypatch)
+    away, _ = await _pair(owner, plex)
+    maker = Ed25519PrivateKey.generate()
+    public = maker.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    now = dt.datetime.now(dt.UTC)
+    old, new = "99999999-9999-4999-8999-999999999999", "88888888-8888-4888-8888-888888888888"
+    packs = {}
+    for mbid, days in ((old, 10), (new, 1)):
+        body, signature = _made_by(
+            maker, {f"country/{mbid}": {"code": "SE"}}, now - dt.timedelta(days=30)
+        )
+        packs[mbid] = (metadata.hashlib.sha256(body.encode()).hexdigest(), body, signature, days)
+    async with get_sessionmaker()() as db:
+        third = Peer(name="Third", address="https://third.example", key_id=signing.key_id(public),
+                     public_key=signing.b64(public))  # fmt: skip
+        db.add(third)
+        await db.flush()
+        db.add(PeerMetadata(peer_id=third.id, take=True))
+        for mbid, (named, body, signature, days) in packs.items():
+            db.add(ClaimPack(hash=named, peer_id=third.id, peer_name="Third", key_id=third.key_id,
+                             public_key=third.public_key, signature=signature, body=body, claims=1,
+                             received_at=now - dt.timedelta(days=days)))  # fmt: skip
+            key = f"country/{mbid}"
+            db.add(Claim(key=key, value={"code": "SE"}, asked=claims.asked(key),
+                         fetched_at=now, peer_id=third.id, pack=named))  # fmt: skip
+        await db.commit()
+        third_id = third.id
+    keys = [f"country/{old}", f"country/{new}"]
+
+    # Not unless it's asked for; then only what has been here that long.
+    plain = (await away.ask("POST", "/federation/claims", {"keys": keys})).json()
+    assert "passed" not in plain and json.loads(plain["pack"])["claims"] == []
+    summary = (await away.ask("GET", "/federation/claims/summary")).json()
+    assert summary["count"] == 0
+    got = (await away.ask("POST", "/federation/claims", {"keys": keys, "held": 7})).json()
+    (passed,) = got["passed"]
+    assert passed["pack"] == packs[old][1] and passed["key"] == signing.b64(public)
+    Ed25519PublicKey.from_public_bytes(public).verify(
+        signing.unb64(passed["signature"]), metadata.SIGNS + passed["pack"].encode()
+    )
+    assert away.home is not None
+    Ed25519PublicKey.from_public_bytes(away.home).verify(
+        signing.unb64(got["vouch_signature"]), metadata.VOUCHES + got["vouch"].encode()
+    )
+    held = json.loads(got["vouch"])["held"]
+    assert list(held) == [packs[old][0]]
+    assert abs(
+        dt.datetime.fromisoformat(held[packs[old][0]]) - (now - dt.timedelta(days=10))
+    ) < dt.timedelta(seconds=1)
+    assert (
+        len(
+            (await away.ask("POST", "/federation/claims", {"keys": keys, "held": 1})).json()[
+                "passed"
+            ]
+        )
+        == 2
+    )
+    assert (
+        "passed"
+        not in (await away.ask("POST", "/federation/claims", {"keys": keys, "held": 30})).json()
+    )
+
+    # Not from a server this one has stopped taking from, nor a pack something was wrong in.
+    async with get_sessionmaker()() as db:
+        row = await db.get(PeerMetadata, third_id)
+        assert row is not None
+        row.stopped_at = now
+        await db.commit()
+    assert (
+        "passed"
+        not in (await away.ask("POST", "/federation/claims", {"keys": keys, "held": 7})).json()
+    )
