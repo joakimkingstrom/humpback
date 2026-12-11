@@ -172,6 +172,25 @@ class OpenNetworkOut(BaseModel):
     used_mb: float = Field(description="Of those, given so far today (UTC).")
 
 
+class CensusOut(BaseModel):
+    """The network as this server sees it: itself and the servers it has met."""
+
+    counted: bool = Field(description="This server gives its own record to servers it meets.")
+    servers: int = Field(description="Servers counted: this one, and those whose record it has.")
+    known: int = Field(description="Servers known of, this one among them.")
+    versions: dict[str, int] = Field(description="How many run each version.")
+    different: dict[str, int] = Field(
+        description="About how many different tracks, albums and artists they hold between them."
+    )
+    added_up: dict[str, int] = Field(description="Their own counts added up.")
+    answers: int = Field(description="Answers they have looked up at a source, added up.")
+    mine: dict[str, float] = Field(description="This server's own part.")
+
+
+class CensusIn(BaseModel):
+    on: bool
+
+
 class OpenBudgetIn(BaseModel):
     mb_a_day: int = Field(ge=0, le=100_000)
 

@@ -22,6 +22,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from humpback.db.models.base import Base
 
 __all__ = [
+    "CensusRecord",
     "OpenClaim",
     "OpenServer",
     "Peer",
@@ -207,6 +208,21 @@ class OpenServer(Base):
     # Set when too many didn't match: no neighbour, asked nothing, answered nothing.
     stopped_at: Mapped[dt.datetime | None]
     problem: Mapped[str | None] = mapped_column(Text)
+
+
+class CensusRecord(Base):
+    """What a server of the open network this one has met says of itself, as it signed it:
+    counts, and sketches of what its library holds (humpback.federation.census)."""
+
+    __tablename__ = "census_records"
+
+    key_id: Mapped[str] = mapped_column(
+        ForeignKey("open_servers.key_id", ondelete="CASCADE"), primary_key=True
+    )
+    body: Mapped[str] = mapped_column(Text)
+    signature: Mapped[str] = mapped_column(Text)
+    made_at: Mapped[dt.datetime]
+    received_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 
 class OpenClaim(Base):

@@ -23,6 +23,8 @@ from humpback.api.deps import AdminDep, CipherDep, DbDep, HttpDep, SettingsDep
 from humpback.api.middleware import RateLimiter
 from humpback.api.ratelimit import rate_limit
 from humpback.api.schemas import (
+    CensusIn,
+    CensusOut,
     FederationOut,
     HelloOut,
     KeyChangeOut,
@@ -42,6 +44,7 @@ from humpback.api.schemas import (
 )
 from humpback.db.models import AgreedClaim, OpenServer, Peer, PeerGrant, PeerInvite
 from humpback.federation import (
+    census,
     keys,
     open_network,
     pairing,
@@ -404,6 +407,27 @@ async def open_change(
     await open_network.set_on(db, body.on)
     await db.commit()
     return await _open_out(db, settings)
+
+
+@router.get("/census", response_model=CensusOut)
+async def census_overview(db: DbDep, cipher: CipherDep, _: AdminDep) -> CensusOut:
+    """The network's figures as this server can add them up: from its own record and the
+    records of servers it has met."""
+    me = await keys.ours(db, cipher)
+    out = CensusOut(**await census.overview(db, me))
+    await db.commit()
+    return out
+
+
+@router.put("/census", response_model=CensusOut)
+async def census_change(body: CensusIn, db: DbDep, cipher: CipherDep, _: AdminDep) -> CensusOut:
+    """Be counted in the network's figures, or not: whether this server gives its record
+    (counts and sketches, never what its library holds) to servers it meets."""
+    await census.set_on(db, body.on)
+    me = await keys.ours(db, cipher)
+    out = CensusOut(**await census.overview(db, me))
+    await db.commit()
+    return out
 
 
 @router.put("/open/budget", response_model=OpenNetworkOut)

@@ -308,11 +308,13 @@ async def meet(
     if not places.take(signer, any(n.key_id == signer for n in mine), at):
         raise Busy(places.again_in(at))
     reached = [n for n in mine if n.last_reached_at is not None and n.key_id != signer]
-    from humpback.federation import standing  # (it builds on this module)
+    from humpback.federation import census, standing  # (they build on this module)
 
     return {
         "name": await keys.name(db, settings),
         "key_id": me.id,
+        # What this server says of itself, for the network's figures (unless it's not counted).
+        "census": await census.to_give(db, me),
         "servers": [
             {"address": n.address, "key_id": n.key_id} for n in rounds.pass_on(reached, rng)
         ],
@@ -335,6 +337,7 @@ class _Met(BaseModel):
     key_id: str = Field(pattern=KEY_ID.pattern)
     servers: list[_Told] = Field(default_factory=list, max_length=rounds.PASSED_ON)
     doubts: list[Any] = Field(default_factory=list)  # (read one by one: standing.doubted)
+    census: Any = None  # (read strictly: census.take)
 
 
 async def _ask(
@@ -435,9 +438,10 @@ async def round_(
     now = utcnow()
     busy = {n.key_id: n.busy_until.timestamp() for n in mine if n.busy_until is not None}
     name = await keys.name(db, settings)
-    from humpback.federation import standing  # (it builds on this module)
+    from humpback.federation import census, standing  # (they build on this module)
 
     want = await standing.wanted(db)
+    await census.own(db, me)  # (this server's record of itself, made again when an hour old)
     for key_id in rounds.pick(list(by_id), busy, now.timestamp(), rng):
         out["asked"] += 1
         met = await _ask(http, settings, name, me, by_id[key_id], rng)
@@ -446,6 +450,7 @@ async def round_(
         told = met.servers
         out["answered"] += 1
         await standing.doubted(db, by_id[key_id], met.doubts)
+        await census.take(db, by_id[key_id], met.census)
         out["taken"] += await standing.take(db, http, settings, me, by_id[key_id], want, rng)
         current = [n.key_id for n in await _neighbours(db)]
         where = {one.key_id: one.address for one in told if one.key_id != me.id}

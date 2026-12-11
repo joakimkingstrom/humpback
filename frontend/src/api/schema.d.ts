@@ -8242,6 +8242,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/federation/census": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Census Overview
+         * @description The network's figures as this server can add them up: from its own record and the
+         *     records of servers it has met.
+         */
+        get: operations["census_overview_api_federation_census_get"];
+        /**
+         * Census Change
+         * @description Be counted in the network's figures, or not: whether this server gives its record
+         *     (counts and sketches, never what its library holds) to servers it meets.
+         */
+        put: operations["census_change_api_federation_census_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/federation/open/budget": {
         parameters: {
             query?: never;
@@ -10357,6 +10383,65 @@ export interface components {
              * @description False when Google Fonts couldn't be reached.
              */
             available: boolean;
+        };
+        /** CensusIn */
+        CensusIn: {
+            /** On */
+            on: boolean;
+        };
+        /**
+         * CensusOut
+         * @description The network as this server sees it: itself and the servers it has met.
+         */
+        CensusOut: {
+            /**
+             * Counted
+             * @description This server gives its own record to servers it meets.
+             */
+            counted: boolean;
+            /**
+             * Servers
+             * @description Servers counted: this one, and those whose record it has.
+             */
+            servers: number;
+            /**
+             * Known
+             * @description Servers known of, this one among them.
+             */
+            known: number;
+            /**
+             * Versions
+             * @description How many run each version.
+             */
+            versions: {
+                [key: string]: number;
+            };
+            /**
+             * Different
+             * @description About how many different tracks, albums and artists they hold between them.
+             */
+            different: {
+                [key: string]: number;
+            };
+            /**
+             * Added Up
+             * @description Their own counts added up.
+             */
+            added_up: {
+                [key: string]: number;
+            };
+            /**
+             * Answers
+             * @description Answers they have looked up at a source, added up.
+             */
+            answers: number;
+            /**
+             * Mine
+             * @description This server's own part.
+             */
+            mine: {
+                [key: string]: number;
+            };
         };
         /** CityListensOut */
         CityListensOut: {
@@ -35506,6 +35591,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpenNetworkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    census_overview_api_federation_census_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CensusOut"];
+                };
+            };
+        };
+    };
+    census_change_api_federation_census_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CensusIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CensusOut"];
                 };
             };
             /** @description Validation Error */

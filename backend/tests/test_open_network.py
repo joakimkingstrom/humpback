@@ -40,6 +40,7 @@ class Other:
         self.answer = 200
         self.met = 0
         self.doubts: list[dict[str, str]] = []
+        self.census: dict[str, str] | None = None
 
     @property
     def id(self) -> str:
@@ -77,6 +78,7 @@ class Other:
                 "key_id": self.id,
                 "servers": self.tells,
                 "doubts": self.doubts,
+                "census": self.census,
             },
         )
 

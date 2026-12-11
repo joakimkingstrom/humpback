@@ -114,6 +114,16 @@ export function useOpenNetwork() {
 
 export const useSetOpenNetwork = () => useChange((on: boolean) => unwrap(api.PUT('/api/federation/open', { body: { on } })))
 
+const censusKey = ['federation', 'census'] as const
+
+/** The network's figures as this server adds them up (while it takes part). */
+export function useCensus(enabled: boolean) {
+  return useQuery({ queryKey: censusKey, queryFn: () => unwrap(api.GET('/api/federation/census')), enabled })
+}
+
+/** Be counted in the network's figures, or not. */
+export const useSetCensus = () => useChange((on: boolean) => unwrap(api.PUT('/api/federation/census', { body: { on } })))
+
 /** How many megabytes a day this server gives servers of the open network. */
 export const useSetOpenBudget = () =>
   useChange((megabytes: number) => unwrap(api.PUT('/api/federation/open/budget', { body: { mb_a_day: megabytes } })))
