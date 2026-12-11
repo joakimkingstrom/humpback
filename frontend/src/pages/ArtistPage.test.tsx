@@ -543,6 +543,31 @@ describe('Artist page', () => {
     localStorage.removeItem('humpback-play-mode')
   })
 
+  it('Play: an artist with no header picture has the owner’s pencil by the name', async () => {
+    const base = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const path = new URL((input as Request).url).pathname
+      if (path === '/api/servers/1/library/artists/100')
+        return new Response(
+          JSON.stringify({ ...artist(100, 'Portishead'), art: null, fanart: { background: false, logo: false, background_chosen: false } }),
+          { headers: { 'content-type': 'application/json' } },
+        )
+      return base(input)
+    })
+    owner = true
+    localStorage.setItem('humpback-play-mode', '1')
+    renderArtist()
+    const name = await screen.findByRole('heading', { level: 1, name: 'Portishead' })
+    expect(within(name.parentElement!).getByRole('button', { name: 'Choose Portishead’s header' })).toBeInTheDocument()
+    cleanup()
+    // Not the owner: none.
+    owner = false
+    renderArtist()
+    await screen.findByRole('heading', { level: 1, name: 'Portishead' })
+    expect(screen.queryByRole('button', { name: 'Choose Portishead’s header' })).toBeNull()
+    localStorage.removeItem('humpback-play-mode')
+  })
+
   it('in Play: no round picture under a header with the logo, when that’s chosen', async () => {
     localStorage.setItem('humpback-play-mode', '1')
     const base = vi.mocked(fetch).getMockImplementation()!

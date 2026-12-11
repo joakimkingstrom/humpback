@@ -106,8 +106,8 @@ export function ArtistHeaderChooser({ serverId, artist, title }: { serverId: num
   )
 }
 
-/** On an artist's page, for the server's owner (Play: in the header, beside its size button;
- * Explore: by the name): opens the chooser of the header's picture and logo for that artist. */
+/** On an artist's page, for the server's owner (Play: in the header, beside its size button,
+ * or by the name when the artist has no header picture; Explore: by the name): opens the chooser of the header's picture and logo for that artist. */
 export function ArtistHeaderButton({
   serverId,
   artist,

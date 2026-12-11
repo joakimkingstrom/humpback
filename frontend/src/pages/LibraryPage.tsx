@@ -1348,8 +1348,9 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
                 className="hidden md:flex"
               />
             )}
-            {/* (Explore: the picture and logo that Play's header shows are chosen from here too.) */}
-            {!play && owner && (
+            {/* (Explore: the picture and logo that Play's header shows are chosen from here too.
+                Play: here when there's no picture header to hold the pencil.) */}
+            {(!play || !heroPicture(a)) && owner && (
               <ArtistHeaderButton
                 serverId={serverId}
                 artist={a.rating_key}
