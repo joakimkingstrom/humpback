@@ -332,7 +332,26 @@ async def test_a_friends_library_becomes_part_of_ones_own(
     assert tracks.count("Karma Police") == 1
     servers = {s["id"]: s for s in (await owner.get("/api/servers")).json()}
     assert servers[mine]["music_section_keys"] == ["1", "shared"]
+    assert servers[mine]["shared"] == "all"
+    # "Only mine": Away's music is left out (still accepted, and kept so when the catalogue
+    # is read again), until it's switched back.
+    only = await owner.put(f"/api/servers/{mine}/shared", json={"shown": False}, headers=CSRF)
+    assert only.status_code == 200, only.text
+    assert only.json()["shared"] == "mine" and only.json()["music_section_keys"] == ["1"]
+    assert await _titles(owner, mine, "artists") == before
+    await _job(peer, always=True)
+    assert await _titles(owner, mine, "artists") == before
+    assert (await owner.get(MINE)).json()["libraries"][0]["accepted"] is True
+    back = await owner.put(f"/api/servers/{mine}/shared", json={"shown": True}, headers=CSRF)
+    assert back.json()["shared"] == "all"
+    assert await _titles(owner, mine, "artists") == sorted([*before, "Björk"])
     # Not the friend's: it wasn't shared with them.
+    nothing = await friend.put(f"/api/servers/{theirs}/shared", json={"shown": False}, headers=CSRF)
+    assert nothing.status_code == 409
+    assert (
+        next(s for s in (await friend.get("/api/servers")).json() if s["id"] == theirs)["shared"]
+        == "none"
+    )
     assert await _titles(friend, theirs, "artists") == before
     assert "Airbag" not in await _titles(friend, theirs, "tracks")
 
@@ -395,7 +414,7 @@ async def test_a_friends_library_becomes_part_of_ones_own(
     tracks = await _titles(owner, mine, "tracks")
     assert "Airbag" not in tracks and "Karma Police" in tracks
     servers = {s["id"]: s for s in (await owner.get("/api/servers")).json()}
-    assert servers[mine]["music_section_keys"] == ["1"]
+    assert servers[mine]["music_section_keys"] == ["1"] and servers[mine]["shared"] == "none"
     gone = await owner.get(stream.format(keys["Airbag"]), params={"player": PLAYER})
     assert gone.status_code == 404
 

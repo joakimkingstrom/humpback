@@ -151,6 +151,8 @@ class UserServer(TimestampMixin, Base):
     connection_uri: Mapped[str] = mapped_column(Text)
     connection_kind: Mapped[str] = mapped_column(String(16))  # local | remote | relay
     music_section_keys: Mapped[list[str]] = mapped_column(default=list)
+    # "Only mine": libraries shared with them are left out of what they see (still accepted).
+    without_shared: Mapped[bool] = mapped_column(default=False, server_default="false")
     last_connected_at: Mapped[dt.datetime | None]
     # When the ready-made radio stations were given out (once: deleting one keeps it gone).
     stations_seeded_at: Mapped[dt.datetime | None]

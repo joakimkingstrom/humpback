@@ -1,32 +1,38 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GigsLayout, LibraryLayout, PlaylistRedirect } from './Sections'
 
 let owner = true
+let shared: 'none' | 'all' | 'mine' = 'none'
+let asked: unknown[] = []
 
 beforeEach(() => {
   owner = true
+  shared = 'none'
+  asked = []
   vi.stubGlobal(
     'fetch',
-    vi.fn(
-      async () =>
-        new Response(
-          JSON.stringify([
-            {
-              id: 1,
-              machine_identifier: 'm',
-              name: 'Home',
-              is_owner: owner,
-              approved: true,
-              connection_kind: 'local',
-              music_section_keys: ['3'],
-            },
-          ]),
-          { headers: { 'content-type': 'application/json' } },
-        ),
-    ),
+    vi.fn(async (input: Request) => {
+      const server = {
+        id: 1,
+        machine_identifier: 'm',
+        name: 'Home',
+        is_owner: owner,
+        approved: true,
+        connection_kind: 'local',
+        music_section_keys: ['3'],
+        shared,
+      }
+      if (input.method === 'PUT' && new URL(input.url).pathname === '/api/servers/1/shared') {
+        const body = (await input.json()) as { shown: boolean }
+        asked.push(body)
+        shared = body.shown ? 'all' : 'mine'
+        return new Response(JSON.stringify({ ...server, shared }), { headers: { 'content-type': 'application/json' } })
+      }
+      return new Response(JSON.stringify([server]), { headers: { 'content-type': 'application/json' } })
+    }),
   )
 })
 
@@ -71,6 +77,20 @@ describe('Library and Gigs', () => {
     expect([...pages.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Artists', 'Albums', 'Playlists', 'Stats', 'Rate'])
     expect(within(pages).getByRole('link', { name: 'Playlists' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('heading', { level: 1, name: 'Playlists' })).toHaveClass('sr-only')
+  })
+
+  it('offers everything or only your own music, once a library is shared with you', async () => {
+    renderAt('/library/artists')
+    await screen.findByRole('link', { name: 'Edit' })
+    expect(screen.queryByRole('group', { name: 'Whose music' })).toBeNull()
+    cleanup()
+    shared = 'all'
+    renderAt('/library/artists')
+    const choice = await screen.findByRole('group', { name: 'Whose music' })
+    expect(within(choice).getByRole('button', { name: 'Everything' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(choice).getByRole('button', { name: 'Only mine' }))
+    await waitFor(() => expect(asked).toEqual([{ shown: false }]))
+    await waitFor(() => expect(within(choice).getByRole('button', { name: 'Only mine' })).toHaveAttribute('aria-pressed', 'true'))
   })
 
   it('opens Explore’s pages on its own address', async () => {

@@ -239,6 +239,26 @@ async def leave(db: AsyncSession, share: PeerShare) -> None:
     await settle(db)
 
 
+def view(us: UserServer) -> str:
+    """What someone sees of the libraries shared with them: "all" (theirs and the shared
+    ones, as one library), "mine" (only their own server's), or "none" (nothing's shared)."""
+    if SECTION in us.music_section_keys:
+        return "all"
+    return "mine" if us.without_shared else "none"
+
+
+async def show(db: AsyncSession, us: UserServer, on: bool) -> bool:
+    """Everything, or only one's own server's music: the shared libraries stay accepted
+    either way. False when nothing is shared with them. The caller commits."""
+    if view(us) == "none":
+        return False
+    us.without_shared = not on
+    keys = [key for key in us.music_section_keys if key != SECTION]
+    us.music_section_keys = [*keys, SECTION] if on else keys
+    await db.flush()
+    return True
+
+
 async def settle(db: AsyncSession) -> None:
     """Make what people see match what's shared with them: the friend's items shown to
     those who've accepted them, taken from those who no longer have them, the section in
@@ -328,8 +348,10 @@ async def settle(db: AsyncSession) -> None:
         await db.scalars(select(PeerShare.user_id).where(PeerShare.accepted_at.is_not(None)))
     )
     for us in await db.scalars(select(UserServer).where(UserServer.server_id == sid)):
+        if us.user_id not in having:
+            us.without_shared = False  # (nothing to leave out: the next one shared shows)
         keys = [key for key in us.music_section_keys if key != SECTION]
-        if us.user_id in having:
+        if us.user_id in having and not us.without_shared:
             keys.append(SECTION)
         if keys != list(us.music_section_keys):
             us.music_section_keys = keys

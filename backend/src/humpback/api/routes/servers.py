@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+from typing import Literal, cast
 from urllib.parse import urlsplit
 
 import httpx
@@ -21,10 +22,12 @@ from humpback.api.schemas import (
     SectionOut,
     SelectSectionsIn,
     ServerOut,
+    ServerSharedIn,
 )
 from humpback.config import AccessMode
 from humpback.db.instance import get_access_settings
 from humpback.db.models import PlexServer, SyncRun, User, UserItemState, UserServer
+from humpback.federation import shared as shared_libraries
 from humpback.plex.server import PlexServerClient, choose_connection, client_for
 from humpback.plex.tv import PlexAuthError, PlexError
 from humpback.security.crypto import DecryptionError, TokenCipher
@@ -45,6 +48,7 @@ def server_out(us: UserServer) -> ServerOut:
         kind=us.server.kind,
         music_section_keys=us.music_section_keys,
         last_connected_at=us.last_connected_at,
+        shared=cast('Literal["none", "all", "mine"]', shared_libraries.view(us)),
     )
 
 
@@ -274,6 +278,18 @@ async def select_sections(
     if us.music_section_keys and set(us.music_section_keys) != previous:
         # New libraries need a full sync before they show up.
         await enqueue_sync(db, us, "full", "setup")
+    return server_out(us)
+
+
+@router.put("/{server_id}/shared", response_model=ServerOut)
+async def show_shared(server_id: int, body: ServerSharedIn, db: DbDep, user: UserDep) -> ServerOut:
+    """Everything (your own music and the libraries shared with you, as one library) or
+    only your own: the library's "Everything / Only mine". Nothing is given up: the shared
+    libraries stay yours to switch back to."""
+    us = await get_user_server(db, user, server_id)
+    if not await shared_libraries.show(db, us, body.shown):
+        raise HTTPException(status.HTTP_409_CONFLICT, "No library is shared with you.")
+    await db.commit()
     return server_out(us)
 
 

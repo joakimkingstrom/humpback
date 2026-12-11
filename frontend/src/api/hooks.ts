@@ -57,6 +57,17 @@ export function useServers() {
   })
 }
 
+/** Everything (your music and the libraries shared with you, as one) or only your own. All
+ * that's been asked of the library is asked again: it's another library now. */
+export function useShowShared(serverId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (shown: boolean) =>
+      unwrap(api.PUT('/api/servers/{server_id}/shared', { params: { path: { server_id: serverId } }, body: { shown } })),
+    onSuccess: () => qc.invalidateQueries(),
+  })
+}
+
 const writing = (d?: Schemas['OwnLibraryOut']) => Boolean(d?.artist_jpg?.requested_at && !d.artist_jpg.at)
 const reading = (data: Schemas['OwnLibraryOut'] | undefined) => data?.scan_status === 'queued' || data?.scan_status === 'running'
 

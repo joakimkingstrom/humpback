@@ -1,6 +1,8 @@
 import { Link, Navigate, NavLink, Outlet, useLocation, useParams } from 'react-router'
 import { usePlayMode } from '../player/mode'
 import { useActiveServer } from '../api/library'
+import { useShowShared } from '../api/hooks'
+import { Segmented } from '../components/Segmented'
 import { TabNav } from '../components/TabNav'
 import { NewButton } from '../components/NewButton'
 import { PageTitle } from '../components/ui'
@@ -57,6 +59,34 @@ function ServerPicker({
 }) {
   if (servers.length < 2) return null
   return <Select label="Server" value={active.id} onChange={choose} options={servers.map((s) => ({ value: s.id, label: s.name }))} />
+}
+
+const SHARED_VIEWS: ['all' | 'mine', string][] = [
+  ['all', 'Everything'],
+  ['mine', 'Only mine'],
+]
+
+/** With libraries shared with you: everything as one library, or only your own music. */
+function SharedView({ server }: { server: Schemas['ServerOut'] }) {
+  const show = useShowShared(server.id)
+  if (!server.shared || server.shared === 'none') return null
+  // (The choice shows at once; the answer settles it.)
+  const value = show.isPending ? (show.variables ? 'all' : 'mine') : server.shared
+  return (
+    <Segmented
+      label="Whose music"
+      size="sm"
+      value={value}
+      options={SHARED_VIEWS}
+      tips={{
+        all: 'Your music and the libraries shared with you, as one library',
+        mine: 'Only your own server’s music: the shared libraries stay yours to switch back to',
+      }}
+      onChange={(v) => {
+        if (v !== value) show.mutate(v === 'all')
+      }}
+    />
+  )
 }
 
 /** Library: three main tabs (Library, Edit, Explore) with the server picker at the end of their
@@ -117,7 +147,8 @@ export function LibraryLayout() {
             })}
           </nav>
           {active && (
-            <div className="mb-1.5 shrink-0">
+            <div className="mb-1.5 flex shrink-0 items-center gap-2">
+              <SharedView server={active} />
               <ServerPicker servers={servers.data ?? []} active={active} choose={choose} />
             </div>
           )}

@@ -378,6 +378,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Show Shared
+         * @description Everything (your own music and the libraries shared with you, as one library) or
+         *     only your own: the library's "Everything / Only mine". Nothing is given up: the shared
+         *     libraries stay yours to switch back to.
+         */
+        put: operations["show_shared_api_servers__server_id__shared_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}": {
         parameters: {
             query?: never;
@@ -17796,6 +17818,21 @@ export interface components {
             music_section_keys: string[];
             /** Last Connected At */
             last_connected_at: string | null;
+            /**
+             * Shared
+             * @description Libraries shared with you by other servers: none are, or they're shown with your own as one library ("all"), or left out for now ("mine").
+             * @default none
+             * @enum {string}
+             */
+            shared: "none" | "all" | "mine";
+        };
+        /** ServerSharedIn */
+        ServerSharedIn: {
+            /**
+             * Shown
+             * @description True: everything. False: only your own server's music.
+             */
+            shown: boolean;
         };
         /** ServiceEnabledIn */
         ServiceEnabledIn: {
@@ -21077,6 +21114,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SelectSectionsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    show_shared_api_servers__server_id__shared_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerSharedIn"];
             };
         };
         responses: {

@@ -163,6 +163,15 @@ class ServerOut(BaseModel):
     )
     music_section_keys: list[str]
     last_connected_at: dt.datetime | None
+    shared: Literal["none", "all", "mine"] = Field(
+        default="none",
+        description="Libraries shared with you by other servers: none are, or they're shown "
+        'with your own as one library ("all"), or left out for now ("mine").',
+    )
+
+
+class ServerSharedIn(BaseModel):
+    shown: bool = Field(description="True: everything. False: only your own server's music.")
 
 
 class AvailableServerOut(BaseModel):
