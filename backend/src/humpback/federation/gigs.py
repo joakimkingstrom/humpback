@@ -1,9 +1,9 @@
 """Gigs shared between servers: what the people of a server chose to share, given to the
 servers it meets, with nobody's name on it.
 
-**What goes out.** Each person decides which of their gigs are shared (humpback.live.sharing):
-the ones they added themselves, or from a calendar that's theirs to share; never a gig
-service's listings, whose terms don't allow it. The server gathers everyone's shared,
+**What goes out.** Each person decides which of their gigs are shared (humpback.live.sharing),
+whatever found them: the ones they added themselves, from a calendar, or from a gig
+service (whose terms they're told of where they choose). The server gathers everyone's shared,
 upcoming gigs into one record, each gig once, and signs it. The record says what, when and
 where: not who shared it, and nothing of where anyone here lives or listens.
 
@@ -31,7 +31,7 @@ from typing import Any
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.db.instance import get_instance_value, put_instance_value
@@ -99,7 +99,7 @@ def _told(show: LiveShow) -> dict[str, Any]:
         "country": show.country,
         "lat": round(show.latitude, 4) if show.latitude is not None else None,
         "lon": round(show.longitude, 4) if show.longitude is not None else None,
-        "url": show.page_url[:500] if show.page_url else None,
+        "url": link[:500] if (link := show.page_url or show.ticket_url) else None,
     }
     return told | {name: value for name, value in optional.items() if value is not None}
 
@@ -120,10 +120,17 @@ async def shared(db: AsyncSession, today: dt.date) -> list[dict[str, Any]]:
             await db.execute(select(LiveSharing.user_id, LiveSharing.sources))
         ).all()
     }
+    from humpback.live.refresh import DATATHISTLE_KEEP
+
     rows = await db.scalars(
         select(LiveShow)
         .where(
             LiveShow.source.in_(sharing.MAY_SHARE),
+            # (A Data Thistle listing this server no longer shows isn't given out either.)
+            or_(
+                LiveShow.source != "datathistle",
+                LiveShow.fetched_at >= utcnow() - DATATHISTLE_KEEP,
+            ),
             func.coalesce(LiveShow.end_date, LiveShow.start_date) >= today,
             LiveShow.status != "cancelled",
         )

@@ -544,8 +544,8 @@ async def remove_gig(show_id: int, db: DbDep, user: UserDep) -> Response:
 @router.put("/shared", status_code=status.HTTP_204_NO_CONTENT)
 async def share_gig(body: LiveSharedIn, db: DbDep, user: UserDep) -> Response:
     """Share one gig with other servers, don't, or (None) let it go by your choice for
-    its source. Only a gig you added or one from a calendar can be shared: a gig service's
-    listings may not be passed on."""
+    its source. Any gig of yours can be shared, whatever found it; only one that came from
+    another server can't (it's on the network already)."""
     try:
         await sharing.share(db, user.id, body.ids, body.shared)
     except sharing.NotTheirs as exc:
@@ -570,6 +570,7 @@ async def _sharing_out(db: DbDep, user_id: int) -> GigSharingOut:
                 source=source.name,
                 may_share=source.may_share,
                 why=source.why,
+                caution=source.caution,
                 shared=source.name in (chosen.sources or []),
                 gigs=counts.get(source.name, 0),
             )

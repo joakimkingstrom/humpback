@@ -41,7 +41,8 @@ export function SharedGigsCard({ className = '' }: { className?: string }) {
             </span>
             <span className="block text-muted">
               Servers that meet this one are given them, signed by this server: who plays, when and where, never who shared it. Off, nothing
-              goes out whatever each person has chosen. Gig services’ listings are never among them: their terms don’t allow it.
+              goes out whatever each person has chosen. What each person shares is theirs to choose, gigs a gig service found among them;
+              they’re told where its terms don’t allow passing listings on.
             </span>
           </span>
         </div>

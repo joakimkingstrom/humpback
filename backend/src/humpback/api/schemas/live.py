@@ -103,7 +103,8 @@ class LiveShowOut(BaseModel):
     )
     own: bool = Field(default=False, description="Added by the user: theirs to change.")
     can_share: bool = Field(
-        default=False, description="One of its sources may be passed on to other servers."
+        default=False,
+        description="It can be shared with other servers (all but another server's gigs).",
     )
     shared: bool = Field(default=False, description="It goes out to other servers.")
     shared_choice: bool | None = Field(
@@ -147,8 +148,9 @@ class LiveSharedIn(BaseModel):
 
 class GigSourceOut(BaseModel):
     source: str
-    may_share: bool = Field(description="Its gigs may be passed on to other servers.")
-    why: str = Field(description="What sharing it means, or why it can't be.")
+    may_share: bool = Field(description="Its gigs can be shared with other servers.")
+    why: str = Field(description="What the source is, and what its terms say of sharing.")
+    caution: bool = Field(description="Sharing it goes against the source's terms.")
     shared: bool = Field(description="The user shares this source's gigs.")
     gigs: int = Field(description="The user's upcoming gigs from it.")
 

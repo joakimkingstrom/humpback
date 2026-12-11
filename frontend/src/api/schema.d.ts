@@ -5446,8 +5446,8 @@ export interface paths {
         /**
          * Share Gig
          * @description Share one gig with other servers, don't, or (None) let it go by your choice for
-         *     its source. Only a gig you added or one from a calendar can be shared: a gig service's
-         *     listings may not be passed on.
+         *     its source. Any gig of yours can be shared, whatever found it; only one that came from
+         *     another server can't (it's on the network already).
          */
         put: operations["share_gig_api_live_shared_put"];
         post?: never;
@@ -12335,14 +12335,19 @@ export interface components {
             source: string;
             /**
              * May Share
-             * @description Its gigs may be passed on to other servers.
+             * @description Its gigs can be shared with other servers.
              */
             may_share: boolean;
             /**
              * Why
-             * @description What sharing it means, or why it can't be.
+             * @description What the source is, and what its terms say of sharing.
              */
             why: string;
+            /**
+             * Caution
+             * @description Sharing it goes against the source's terms.
+             */
+            caution: boolean;
             /**
              * Shared
              * @description The user shares this source's gigs.
@@ -13865,7 +13870,7 @@ export interface components {
             own: boolean;
             /**
              * Can Share
-             * @description One of its sources may be passed on to other servers.
+             * @description It can be shared with other servers (all but another server's gigs).
              * @default false
              */
             can_share: boolean;

@@ -108,7 +108,7 @@ async def test_each_person_chooses_what_they_share(app: FastAPI, plex: FakePlex)
             headers=CSRF,
         )
     ).json()
-    # A gig from a gig service is in the list too: it can never be shared.
+    # A gig a gig service found is in the list too.
     async with get_sessionmaker()() as db:
         db.add(
             LiveShow(
@@ -132,7 +132,10 @@ async def test_each_person_chooses_what_they_share(app: FastAPI, plex: FakePlex)
     assert seen["from_network"] is True and seen["server_on"] is True
     own = by_source["own"]
     assert (own["may_share"], own["shared"], own["gigs"]) == (True, False, 2)
-    assert by_source["jambase"]["may_share"] is False and "terms" in by_source["jambase"]["why"]
+    # A gig service's listings can be shared too: its terms are told, and it's their call.
+    jambase = by_source["jambase"]
+    assert (jambase["may_share"], jambase["caution"], own["caution"]) == (True, True, False)
+    assert "terms" in jambase["why"]
     assert by_source["network"]["may_share"] is False
     assert await given() == []
 
@@ -142,17 +145,23 @@ async def test_each_person_chooses_what_they_share(app: FastAPI, plex: FakePlex)
     )
     assert put.status_code == 204
     assert await given() == ["Radiohead, The Support"]
-    # A gig service's listing: refused, as a gig and as a source.
-    refused = await owner.put(
-        "/api/live/shared", json={"ids": [listed], "shared": True}, headers=CSRF
+    # A gig a service found, by itself and then by its source: whatever found it, it's theirs
+    # to share.
+    await owner.put("/api/live/shared", json={"ids": [listed], "shared": True}, headers=CSRF)
+    assert await given() == ["Radiohead, The Support", "Listed by JamBase"]
+    await owner.put("/api/live/shared", json={"ids": [listed], "shared": None}, headers=CSRF)
+    assert await given() == ["Radiohead, The Support"]
+    by_service = await owner.put(
+        "/api/live/sharing", json={"sources": ["jambase"], "from_network": True}, headers=CSRF
     )
-    assert refused.status_code == 409 and "JamBase" in refused.json()["detail"]
-    refused = await owner.put(
-        "/api/live/sharing",
-        json={"sources": ["own", "jambase"], "from_network": True},
-        headers=CSRF,
-    )
-    assert refused.status_code == 409
+    assert by_service.status_code == 200
+    assert await given() == ["Radiohead, The Support", "Listed by JamBase"]
+    # Only what other servers shared, or no source at all, is refused.
+    for name in ("network", "nonsense"):
+        refused = await owner.put(
+            "/api/live/sharing", json={"sources": [name], "from_network": True}, headers=CSRF
+        )
+        assert refused.status_code == 409
 
     # Everything they add themselves; and one of those, not.
     chosen = await owner.put(
@@ -167,7 +176,7 @@ async def test_each_person_chooses_what_they_share(app: FastAPI, plex: FakePlex)
     assert (shows["Portishead"]["shared"], shows["Portishead"]["shared_choice"]) == (False, False)
     assert shows["Radiohead, The Support"]["shared"] is True
     assert (shows["Listed by JamBase"]["can_share"], shows["Listed by JamBase"]["shared"]) == (
-        False, False,
+        True, False,
     )  # fmt: skip
     # ...back to going by the source.
     await owner.put("/api/live/shared", json={"ids": [two["id"]], "shared": None}, headers=CSRF)

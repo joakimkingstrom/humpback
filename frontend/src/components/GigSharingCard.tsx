@@ -8,14 +8,15 @@ import { Button, Card, Notice, Spinner } from './ui'
 const NAMES: Record<string, string> = {
   own: 'Gigs you add yourself',
   calendar: 'Gigs from your calendar links',
-  jambase: 'JamBase',
-  ticketmaster: 'Ticketmaster',
-  datathistle: 'Data Thistle',
+  jambase: 'Gigs from JamBase',
+  ticketmaster: 'Gigs from Ticketmaster',
+  datathistle: 'Gigs from Data Thistle',
 }
 
 /**
  * Your own gigs and what you share: add a gig, choose which sources' gigs go to other
- * servers (a gig's own share button still wins), and whether you see what theirs shared.
+ * servers (any of them: a gig service's terms are told, and it's your call; a gig's own share
+ * button still wins), and whether you see what theirs shared.
  */
 export function GigSharingCard() {
   const sharing = useGigSharing()
@@ -24,8 +25,8 @@ export function GigSharingCard() {
   const label = useId()
   const now = sharing.data
   const chosen = (now?.sources ?? []).filter((s) => s.shared).map((s) => s.source)
-  const may = (now?.sources ?? []).filter((s) => s.may_share)
-  const mayNot = (now?.sources ?? []).filter((s) => !s.may_share && s.source !== 'network' && s.gigs > 0)
+  // Your own and your calendars' always; a gig service's once it has found you something.
+  const may = (now?.sources ?? []).filter((s) => s.may_share && (!s.caution || s.gigs > 0 || s.shared))
   return (
     <Card title="Your gigs and sharing">
       <div className="space-y-3 text-sm">
@@ -56,7 +57,7 @@ export function GigSharingCard() {
                     <span id={`${label}-${source.source}`} className="block font-medium">
                       {NAMES[source.source] ?? source.source}
                     </span>
-                    <span className="block text-xs text-muted">
+                    <span className={`block text-xs ${source.caution ? 'text-warn' : 'text-muted'}`}>
                       {source.why} {source.gigs === 1 ? '1 upcoming.' : `${source.gigs} upcoming.`}
                     </span>
                   </span>
@@ -66,11 +67,6 @@ export function GigSharingCard() {
                 The share button on a gig decides for that gig, whatever is chosen here. What goes out is who plays, when and where: nothing
                 about you.
               </p>
-              {mayNot.length > 0 && (
-                <p className="text-xs text-muted">
-                  {`Not shared, ever: gigs found by ${mayNot.map((s) => NAMES[s.source] ?? s.source).join(', ')}. Their terms don’t allow passing listings on.`}
-                </p>
-              )}
               {!now.server_on && <Notice tone="warn">This server’s admin has turned sharing gigs off: nothing goes out for now.</Notice>}
               {now.server_on && !now.network_on && (
                 <p className="text-xs text-muted">

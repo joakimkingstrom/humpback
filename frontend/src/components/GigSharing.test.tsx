@@ -52,11 +52,18 @@ const sharing = () => ({
   network_on: true,
   from_network: true,
   sources: [
-    { source: 'own', may_share: true, why: 'Gigs you added yourself.', shared: false, gigs: 2 },
-    { source: 'calendar', may_share: true, why: 'Gigs from your calendar links.', shared: false, gigs: 0 },
-    { source: 'jambase', may_share: false, why: 'JamBase’s terms don’t allow passing its listings on.', shared: false, gigs: 5 },
-    { source: 'ticketmaster', may_share: false, why: 'Not allowed.', shared: false, gigs: 0 },
-    { source: 'network', may_share: false, why: 'Theirs to give.', shared: false, gigs: 1 },
+    { source: 'own', may_share: true, caution: false, why: 'Gigs you added yourself.', shared: false, gigs: 2 },
+    { source: 'calendar', may_share: true, caution: false, why: 'Gigs from your calendar links.', shared: false, gigs: 0 },
+    {
+      source: 'jambase',
+      may_share: true,
+      caution: true,
+      why: 'Gigs found by JamBase. Its terms don’t allow passing listings on.',
+      shared: false,
+      gigs: 5,
+    },
+    { source: 'ticketmaster', may_share: true, caution: true, why: 'Gigs found by Ticketmaster.', shared: false, gigs: 0 },
+    { source: 'network', may_share: false, caution: false, why: 'Not passed on.', shared: false, gigs: 1 },
   ],
 })
 
@@ -95,20 +102,36 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('lets each person choose which sources’ gigs they share, and says which never are', async () => {
+it('lets each person choose which sources’ gigs they share, whatever found them', async () => {
   const calls = serve(<GigSharingCard />)
   const own = await screen.findByRole('switch', { name: 'Gigs you add yourself' })
   expect(own.getAttribute('aria-checked')).toBe('false')
   expect(screen.getByRole('switch', { name: 'Gigs from your calendar links' })).toBeTruthy()
-  // A gig service's listings have no switch: they can't be shared.
-  expect(screen.queryByRole('switch', { name: /JamBase/ })).toBeNull()
-  expect(screen.getByText(/Not shared, ever: gigs found by JamBase\./)).toBeTruthy()
+  // A gig service that has found them something can be shared too, its terms said beside it;
+  // one that hasn't, and what other servers shared, have no switch.
+  const jambase = screen.getByRole('switch', { name: 'Gigs from JamBase' })
+  expect(screen.getByText(/Its terms don’t allow passing listings on\. 5 upcoming\./)).toBeTruthy()
+  expect(screen.queryByRole('switch', { name: 'Gigs from Ticketmaster' })).toBeNull()
+  expect(screen.getAllByRole('switch')).toHaveLength(4)
+  fireEvent.click(jambase)
+  await waitFor(() =>
+    expect(calls.find((c) => c.call === 'PUT /api/live/sharing')?.body).toEqual({ sources: ['jambase'], from_network: true }),
+  )
+  await waitFor(() => expect(screen.getByRole('switch', { name: 'Gigs from JamBase' }).getAttribute('aria-checked')).toBe('true'))
   fireEvent.click(own)
-  await waitFor(() => expect(calls.find((c) => c.call === 'PUT /api/live/sharing')?.body).toEqual({ sources: ['own'], from_network: true }))
+  await waitFor(() =>
+    expect(calls.filter((c) => c.call === 'PUT /api/live/sharing').at(-1)?.body).toEqual({
+      sources: ['jambase', 'own'],
+      from_network: true,
+    }),
+  )
   await waitFor(() => expect(screen.getByRole('switch', { name: 'Gigs you add yourself' }).getAttribute('aria-checked')).toBe('true'))
   fireEvent.click(screen.getByRole('switch', { name: 'Show gigs other servers shared' }))
   await waitFor(() =>
-    expect(calls.filter((c) => c.call === 'PUT /api/live/sharing').at(-1)?.body).toEqual({ sources: ['own'], from_network: false }),
+    expect(calls.filter((c) => c.call === 'PUT /api/live/sharing').at(-1)?.body).toEqual({
+      sources: ['own', 'jambase'],
+      from_network: false,
+    }),
   )
 })
 
@@ -149,7 +172,17 @@ it('shares one gig from its row, and only a gig that may be', async () => {
     <ul>
       <GigRow show={gig} serverId={1} />
       <GigRow
-        show={{ ...gig, id: 8, ids: [8], source: 'jambase', sources: ['jambase'], own: false, can_share: false, name: 'Listed' }}
+        show={{
+          ...gig,
+          id: 8,
+          ids: [8],
+          source: 'jambase',
+          sources: ['jambase'],
+          own: false,
+          can_share: true,
+          name: 'Listed',
+          artists: [{ name: 'Portishead', headliner: true }],
+        }}
         serverId={1}
       />
       <GigRow
@@ -159,7 +192,7 @@ it('shares one gig from its row, and only a gig that may be', async () => {
     </ul>,
   )
   const buttons = screen.getAllByRole('button', { name: /with other servers/ })
-  expect(buttons).toHaveLength(1)
+  expect(buttons).toHaveLength(2) // their own gig and the listed one; not another server's
   expect(screen.getByText('Added by you')).toBeTruthy()
   expect(screen.getByText('Shared by another server')).toBeTruthy()
   expect(screen.getAllByRole('button', { name: 'Change Radiohead' })).toHaveLength(1)

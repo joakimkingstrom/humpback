@@ -9,10 +9,11 @@ myself") and gig by gig, which wins. Nothing is shared until they say so. What's
 goes out in this server's signed record (humpback.federation.gigs), with nothing of who
 shared it.
 
-**Not every source may be shared.** A gig service's listings come under its terms, and
-none of the three Humpback asks allows passing them on (read 11 December 2026), so those
-can't be chosen, by source or gig by gig. What other servers shared isn't passed on
-either: it's theirs to give.
+**Any source can be shared: it's the person's call.** A gig service's listings come under
+that service's terms, and none of the three Humpback asks allows passing them on (read 11
+December 2026). A person is told so where they choose (`Source.caution`), and may share
+them all the same. The one thing never shared is what other servers shared: it's on the
+network already, under the name of the server that gave it.
 """
 
 from __future__ import annotations
@@ -39,19 +40,29 @@ class Source:
     name: str
     may_share: bool
     why: str  # what a person is told about sharing it
+    caution: bool = False  # sharing it goes against the source's terms: said, not stopped
 
 
 SOURCES: tuple[Source, ...] = (
     Source(OWN, True, "Gigs you added yourself."),
+    Source(CALENDAR, True, "Gigs from your calendar links."),
     Source(
-        CALENDAR,
-        True,
-        "Gigs from your calendar links. Share them only if the calendar is yours to share.",
+        "jambase", True, "Gigs found by JamBase. Its terms don't allow passing listings on.", True
     ),
-    Source("jambase", False, "JamBase's terms don't allow passing its listings on."),
-    Source("ticketmaster", False, "Ticketmaster's terms don't allow passing its listings on."),
-    Source("datathistle", False, "Data Thistle's terms don't allow passing its listings on."),
-    Source(NETWORK, False, "Shared by other servers: theirs to give, not passed on."),
+    Source(
+        "ticketmaster",
+        True,
+        "Gigs found by Ticketmaster. Its terms don't allow passing listings on.",
+        True,
+    ),
+    Source(
+        "datathistle",
+        True,
+        "Gigs found by Data Thistle. Its terms don't allow passing listings on, or keeping"
+        " them more than a day.",
+        True,
+    ),
+    Source(NETWORK, False, "Shared by other servers: on the network already, not passed on."),
 )
 BY_NAME = {source.name: source for source in SOURCES}
 MAY_SHARE = frozenset(source.name for source in SOURCES if source.may_share)
@@ -62,7 +73,7 @@ class NotTheirs(Exception):
 
 
 class MayNotShare(Exception):
-    """The gig's source doesn't allow passing it on."""
+    """It came from another server (or from no source there is): not passed on."""
 
 
 async def choices(db: AsyncSession, user_id: int) -> LiveSharing:
@@ -89,8 +100,8 @@ async def choose(
 
 
 def is_shared(show: LiveShow, sources: list[str]) -> bool:
-    """Whether a gig goes out: the person's choice for it, else for its source; never when
-    its source may not be passed on."""
+    """Whether a gig goes out: the person's choice for it, else for its source; never one
+    that came from another server."""
     if show.source not in MAY_SHARE:
         return False
     return show.shared if show.shared is not None else show.source in sources
