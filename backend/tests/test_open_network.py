@@ -103,6 +103,12 @@ async def _on() -> None:
         await db.commit()
 
 
+async def _off() -> None:
+    async with get_sessionmaker()() as db:
+        await open_network.set_on(db, False)
+        await db.commit()
+
+
 async def _known() -> dict[str, OpenServer]:
     async with get_sessionmaker()() as db:
         return {row.name: row for row in await db.scalars(select(OpenServer))}
@@ -135,6 +141,42 @@ async def test_its_off_until_an_admin_turns_it_on(app: FastAPI, plex: FakePlex) 
     await _on()
     assert "open" in (await owner.get("/.well-known/humpback")).json()["supports"]
     assert (await owner.get(f"{URL}/open")).json()["on"] is True
+
+
+async def test_turning_it_off_keeps_the_servers_until_theyre_forgotten(
+    app: FastAPI, plex: FakePlex
+) -> None:
+    owner, _, _ = await _paired(app, plex)
+    await _on()
+    me = await _me()
+    other = Other("Other")
+    async with get_sessionmaker()() as db, _net(other) as http:
+        await open_network.add(db, http, me, other.address)
+        row = await db.get(OpenServer, other.id)
+        assert row is not None
+        row.silent, row.busy_until = 2, utcnow() + dt.timedelta(hours=1)
+        await db.commit()
+    # Forgetting is for a server that's stopped: one taking part needs its neighbours.
+    refused = await owner.delete(f"{URL}/open/servers", headers=CSRF)
+    assert refused.status_code == 409 and "off first" in refused.json()["detail"]
+
+    off = await owner.put(f"{URL}/open", json={"on": False}, headers=CSRF)
+    assert off.status_code == 200
+    assert off.json()["on"] is False and off.json()["known"] == 1
+    assert [s["name"] for s in off.json()["servers"]] == ["Other"]
+    # Off, nothing is asked of them...
+    async with get_sessionmaker()() as db, _net(other) as http:
+        await open_network.round_(db, http, get_settings(), me, random.Random(1))  # noqa: S311
+    assert other.met == 0
+    # ...and on again, they're there, each tried afresh.
+    await _on()
+    again = (await _known())["Other"]
+    assert again.neighbour and again.silent == 0 and again.busy_until is None
+
+    await _off()
+    gone = await owner.delete(f"{URL}/open/servers", headers=CSRF)
+    assert gone.status_code == 200 and gone.json()["known"] == 0 and gone.json()["servers"] == []
+    assert await _known() == {}
 
 
 async def test_a_server_never_met_is_answered_by_its_key_alone(

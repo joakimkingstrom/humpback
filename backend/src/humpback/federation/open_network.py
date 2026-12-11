@@ -24,6 +24,10 @@ can't point this one at the home network.
 
 **Getting in.** An admin gives the address of one server that takes part; a paired server
 that takes part counts too. (A published list to start from comes later.)
+
+**Stopping.** Turning it off keeps the servers learnt of, for when it's turned on again
+(they're tried afresh then); nothing is asked of them and nothing answered meanwhile.
+Forgetting them is the admin's own choice (`forget`).
 """
 
 from __future__ import annotations
@@ -38,7 +42,7 @@ from urllib.parse import urlsplit
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import __version__
@@ -70,10 +74,18 @@ async def is_on(db: AsyncSession) -> bool:
 
 
 async def set_on(db: AsyncSession, on: bool) -> None:
-    """Take part, or stop. Stopping forgets every server learnt of."""
+    """Take part, or stop. Stopping keeps the servers learnt of (`forget` is separate);
+    starting again tries each of them afresh, whatever it did before."""
+    was = await is_on(db)
     await put_instance_value(db, ON_KEY, {"on": bool(on)})
-    if not on:
-        await db.execute(delete(OpenServer))
+    if on and not was:
+        await db.execute(update(OpenServer).values(silent=0, busy_until=None))
+
+
+async def forget(db: AsyncSession) -> int:
+    """Forget every server learnt of: how many there were."""
+    found = await db.execute(delete(OpenServer).returning(OpenServer.key_id))
+    return len(found.all())
 
 
 def good_address(value: str) -> str:

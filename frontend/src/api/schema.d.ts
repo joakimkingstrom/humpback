@@ -8230,8 +8230,9 @@ export interface paths {
         get: operations["open_overview_api_federation_open_get"];
         /**
          * Open Change
-         * @description Take part in the open network, or stop (the servers learnt of are forgotten). Taking
-         *     part makes this server's address known to servers nobody here has paired with.
+         * @description Take part in the open network, or stop. Stopping keeps the servers learnt of, for
+         *     when it's turned on again. Taking part makes this server's address known to servers
+         *     nobody here has paired with.
          */
         put: operations["open_change_api_federation_open_put"];
         post?: never;
@@ -8255,7 +8256,12 @@ export interface paths {
          * @description A way in: the address of a server that takes part.
          */
         post: operations["open_add_api_federation_open_servers_post"];
-        delete?: never;
+        /**
+         * Open Forget
+         * @description Forget every server of the open network this one learnt of. Only while it's off:
+         *     a server taking part can't do without its neighbours.
+         */
+        delete: operations["open_forget_api_federation_open_servers_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -35453,6 +35459,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_forget_api_federation_open_servers_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenNetworkOut"];
                 };
             };
         };

@@ -114,5 +114,8 @@ export function useOpenNetwork() {
 
 export const useSetOpenNetwork = () => useChange((on: boolean) => unwrap(api.PUT('/api/federation/open', { body: { on } })))
 
+/** Forget the servers of the open network this one learnt of (only while it's off). */
+export const useForgetOpenServers = () => useChange(() => unwrap(api.DELETE('/api/federation/open/servers')))
+
 export const useAddOpenServer = () =>
   useChange((address: string) => unwrap(api.POST('/api/federation/open/servers', { body: { address } })))

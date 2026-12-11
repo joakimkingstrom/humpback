@@ -25,6 +25,10 @@ function serve(start: { on: boolean; can: boolean }) {
       const body = input.method === 'GET' ? undefined : await input.json().catch(() => undefined)
       calls.push({ call, body })
       if (call === 'PUT /api/federation/open') state.on = body.on
+      if (call === 'DELETE /api/federation/open/servers') {
+        state.servers = []
+        state.known = 0
+      }
       if (call === 'POST /api/federation/open/servers') {
         if (!body.address.startsWith('https://')) return json({ detail: 'A server of the open network has an https:// address.' }, 400)
         state.servers = [other]
@@ -66,6 +70,16 @@ it('is off until it’s turned on, and says what taking part makes known', async
   expect(await screen.findByText('Other')).toBeInTheDocument()
   expect(screen.getByText(/3 servers known, 1 of them asked in turn/)).toBeInTheDocument()
   expect(screen.getByText(/not reached yet · hasn’t answered 2 times/)).toBeInTheDocument()
+
+  // Turning it off keeps them, for turning it on again; forgetting is asked for, and asked about.
+  fireEvent.click(part)
+  expect(await screen.findByText(/3 servers remembered from when this was on/)).toBeInTheDocument()
+  expect(calls.some((c) => c.call === 'DELETE /api/federation/open/servers')).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: 'Forget them' }))
+  expect(screen.getByText('Forget the 3 servers?')).toBeInTheDocument()
+  fireEvent.click(screen.getAllByRole('button', { name: 'Forget them' }).at(-1)!)
+  await waitFor(() => expect(screen.queryByText(/remembered from when this was on/)).not.toBeInTheDocument())
+  expect(calls.some((c) => c.call === 'DELETE /api/federation/open/servers')).toBe(true)
 })
 
 it('can’t be turned on without an https address of the server’s own', async () => {

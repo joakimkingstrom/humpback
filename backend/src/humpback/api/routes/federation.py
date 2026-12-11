@@ -322,13 +322,25 @@ async def open_overview(db: DbDep, settings: SettingsDep, _: AdminDep) -> OpenNe
 async def open_change(
     body: OpenNetworkIn, db: DbDep, settings: SettingsDep, _: AdminDep
 ) -> OpenNetworkOut:
-    """Take part in the open network, or stop (the servers learnt of are forgotten). Taking
-    part makes this server's address known to servers nobody here has paired with."""
+    """Take part in the open network, or stop. Stopping keeps the servers learnt of, for
+    when it's turned on again. Taking part makes this server's address known to servers
+    nobody here has paired with."""
     if body.on and not settings.app_url.startswith("https://"):
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Taking part needs an https address for this server."
         )
     await open_network.set_on(db, body.on)
+    await db.commit()
+    return await _open_out(db, settings)
+
+
+@router.delete("/open/servers", response_model=OpenNetworkOut)
+async def open_forget(db: DbDep, settings: SettingsDep, _: AdminDep) -> OpenNetworkOut:
+    """Forget every server of the open network this one learnt of. Only while it's off:
+    a server taking part can't do without its neighbours."""
+    if await open_network.is_on(db):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Turn the open network off first.")
+    await open_network.forget(db)
     await db.commit()
     return await _open_out(db, settings)
 

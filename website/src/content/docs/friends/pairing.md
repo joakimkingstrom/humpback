@@ -45,4 +45,4 @@ It's **off until you turn it on**, under **The open network** on the same page, 
 - **Nothing these servers say is believed without being checked.** For now they only learn that each other exists.
 - **Taking part makes your server's address and name known** to servers nobody you know runs. It needs an https address.
 - **Getting in:** a paired server that takes part is found by itself. Otherwise give the address of one server that does.
-- Turning it off forgets the servers yours learnt of.
+- **Turning it off keeps the servers yours learnt of**, so turning it on again later doesn't start from nothing. Nothing is asked of them while it's off. To clear them, choose **Forget them**, which shows while it's off.

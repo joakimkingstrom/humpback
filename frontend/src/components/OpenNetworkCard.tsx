@@ -1,7 +1,8 @@
 import { useId, useState } from 'react'
 import { errorMessage } from '../api/client'
-import { useAddOpenServer, useOpenNetwork, useSetOpenNetwork } from '../api/federation'
+import { useAddOpenServer, useForgetOpenServers, useOpenNetwork, useSetOpenNetwork } from '../api/federation'
 import { formatCount, formatRelative } from '../format'
+import { useConfirm } from './Confirm'
 import { fieldClass } from './looks'
 import { Switch } from './Switch'
 import { Button, Card, Notice, Spinner } from './ui'
@@ -10,12 +11,15 @@ import { Button, Card, Notice, Spinner } from './ui'
  * Taking part in the open network: Humpback servers that find each other without their
  * admins pairing them. Off until an admin turns it on (here, or when Get started asks). So
  * far it's only who is there: nothing is shared with these servers and nothing they say is
- * believed.
+ * believed. Turning it off keeps the servers it learnt of, for turning it on again;
+ * forgetting them is a button of its own.
  */
 export function OpenNetworkCard({ className = '' }: { className?: string }) {
   const found = useOpenNetwork()
   const set = useSetOpenNetwork()
   const add = useAddOpenServer()
+  const forget = useForgetOpenServers()
+  const [ask, asking] = useConfirm()
   const label = useId()
   const [address, setAddress] = useState('')
   if (found.isPending) return <Spinner />
@@ -37,11 +41,33 @@ export function OpenNetworkCard({ className = '' }: { className?: string }) {
           </span>
         </div>
         <p className="text-muted">
-          Taking part makes this server’s address and name known to servers nobody here has paired with. Turning it off forgets the servers
-          it learnt of.
+          Taking part makes this server’s address and name known to servers nobody here has paired with. Turning it off keeps the servers it
+          learnt of, for when it’s turned on again.
         </p>
         {!now.can && !now.on && <Notice>Taking part needs an https address for this server (APP_URL).</Notice>}
         {set.isError && <Notice tone="error">{errorMessage(set.error)}</Notice>}
+        {!now.on && now.known > 0 && (
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="min-w-0 flex-1 text-muted">
+              {`${formatCount(now.known)} ${now.known === 1 ? 'server' : 'servers'} remembered from when this was on. Nothing is asked of them while it’s off.`}
+            </p>
+            <Button
+              busy={forget.isPending}
+              onClick={() =>
+                ask({
+                  title: now.known === 1 ? 'Forget the server?' : `Forget the ${formatCount(now.known)} servers?`,
+                  body: 'Taking part again then starts from nothing: from a paired server that takes part, or an address you give.',
+                  yes: 'Forget them',
+                  danger: true,
+                  then: () => forget.mutate(undefined),
+                })
+              }
+            >
+              Forget them
+            </Button>
+          </div>
+        )}
+        {forget.isError && <Notice tone="error">{errorMessage(forget.error)}</Notice>}
         {now.on && (
           <>
             <p className="text-muted">
@@ -88,6 +114,7 @@ export function OpenNetworkCard({ className = '' }: { className?: string }) {
           </>
         )}
       </div>
+      {asking}
     </Card>
   )
 }
