@@ -731,6 +731,26 @@ class OwnLibraryOut(BaseModel):
     )
 
 
+class SonicModelOut(BaseModel):
+    model: str
+    tracks: int = Field(description="How many tracks have numbers by this model.")
+
+
+class SonicKindModelsOut(BaseModel):
+    """The models a kind of numbers is held by. Numbers of different models can't be
+    compared, so the app goes by one; the others' numbers are kept."""
+
+    kind: str
+    going_by: str | None = Field(description="The model the app goes by now.")
+    chosen: str | None = Field(description="The model an admin chose; None: the commonest.")
+    models: list[SonicModelOut]
+
+
+class SonicModelIn(BaseModel):
+    kind: Literal["effnet_track", "effnet", "clap"]
+    model: str | None = Field(default=None, max_length=200)
+
+
 class SonicAnalyserIn(BaseModel):
     """What's asked of the analyser. None: not chosen here (it goes by how it was started)."""
 

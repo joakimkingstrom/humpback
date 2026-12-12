@@ -3,6 +3,8 @@ a library is analysed, what's known about a track, and the tracks that sound mos
 
 from __future__ import annotations
 
+import asyncio
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
@@ -42,6 +44,9 @@ from humpback.api.schemas import (
     SonicHeavierRoundOut,
     SonicInstrumentOut,
     SonicInstrumentTrackOut,
+    SonicKindModelsOut,
+    SonicModelIn,
+    SonicModelOut,
     SonicOddPickOut,
     SonicOwnDialIn,
     SonicOwnDialNameOut,
@@ -75,6 +80,50 @@ router = APIRouter(prefix="/api/servers/{server_id}/sonic", tags=["sonic"])
 analyser = APIRouter(prefix="/api/sonic/analyser", tags=["sonic"])
 
 Kind = Literal["effnet_track", "effnet", "clap"]
+
+
+async def _models_out(db: AsyncSession, data_dir: Path) -> list[SonicKindModelsOut]:
+    found = await asyncio.to_thread(sonic_file.models, data_dir)
+    chosen = await sonic_file.chosen_models(db)
+    return [
+        SonicKindModelsOut(
+            kind=kind,
+            going_by=found["models"].get(kind),
+            chosen=chosen.get(kind),
+            models=[
+                SonicModelOut(model=model, tracks=tracks)
+                for model, tracks in sorted(
+                    (found["held"].get(kind) or {}).items(), key=lambda item: (-item[1], item[0])
+                )
+            ],
+        )
+        for kind in sonic_file.KINDS
+    ]
+
+
+@analyser.get("/models", response_model=list[SonicKindModelsOut])
+async def sonic_models(db: DbDep, _: AdminDep, settings: SettingsDep) -> list[SonicKindModelsOut]:
+    """The models each kind of numbers is held by (from this server's analyser, and from
+    the open network), how many tracks each has, and which the app goes by."""
+    return await _models_out(db, settings.data_dir)
+
+
+@analyser.put("/models", response_model=list[SonicKindModelsOut])
+async def choose_sonic_model(
+    body: SonicModelIn, db: DbDep, _: AdminDep, settings: SettingsDep
+) -> list[SonicKindModelsOut]:
+    """Go by another model for a kind (None: the one most tracks have). Nothing is thrown
+    away: the worker copies that model's numbers out, and places the tracks on the dials
+    again. 404: no track has numbers by that model."""
+    from humpback.worker import enqueue_sonic_file
+
+    held = (await asyncio.to_thread(sonic_file.models, settings.data_dir))["held"]
+    if body.model is not None and body.model not in (held.get(body.kind) or {}):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No track has numbers by that model")
+    await sonic_file.choose_model(db, body.kind, body.model)
+    await db.commit()
+    await enqueue_sonic_file()
+    return await _models_out(db, settings.data_dir)
 
 
 async def _analyser_out(db: AsyncSession) -> SonicAnalyserOut:

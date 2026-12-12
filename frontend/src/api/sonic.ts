@@ -81,6 +81,22 @@ export function useChooseAnalyser() {
   })
 }
 
+/** The models each kind of numbers is held by, and which the app goes by (admins). */
+export function useSonicModels() {
+  return useQuery({
+    queryKey: ['sonic', 'models'],
+    queryFn: () => unwrap(api.GET('/api/sonic/analyser/models')),
+  })
+}
+
+export function useChooseSonicModel() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Schemas['SonicModelIn']) => unwrap(api.PUT('/api/sonic/analyser/models', { body })),
+    onSuccess: (data) => qc.setQueryData(['sonic', 'models'], data),
+  })
+}
+
 /** The dials the server's owner has made up. */
 export function useOwnDials(serverId: number) {
   return useQuery({

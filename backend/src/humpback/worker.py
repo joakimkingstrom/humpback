@@ -274,6 +274,14 @@ async def read_sonic_file(timestamp: int | None = None) -> None:
     await asyncio.to_thread(sonic_file.surroundings, settings.data_dir, sonic_region.KIND)
 
 
+async def enqueue_sonic_file() -> None:
+    """The hourly look, now (the model to go by was changed)."""
+    try:
+        await read_sonic_file.defer_async()
+    except AlreadyEnqueued:
+        pass
+
+
 @app.task(queue="maintenance", queueing_lock="sonic-settings", lock="sonic-settings")
 async def write_sonic_settings() -> None:
     """What's asked of the analyser, written beside its results file where it looks

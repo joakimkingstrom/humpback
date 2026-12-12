@@ -23,6 +23,8 @@ import {
   useSonicCompare,
   useAnalyser,
   useChooseAnalyser,
+  useChooseSonicModel,
+  useSonicModels,
   useSonicStatus,
   useSoundCurves,
   useStartOver,
@@ -168,6 +170,58 @@ export function Analyser() {
           {now.looked_at && `Counted ${formatRelative(now.looked_at)}. `}A change reaches the analyser within a minute or two: it finishes
           the tracks in hand and starts again.
         </p>
+        {choose.isError && <Notice tone="error">{errorMessage(choose.error)}</Notice>}
+      </div>
+    </Card>
+  )
+}
+
+/** What each kind of numbers is for, in words. */
+const MODEL_KINDS: Record<string, string> = {
+  effnet_track: 'What sounds alike',
+  effnet: 'What kind of music it is',
+  clap: 'The dials and the map',
+}
+
+/** The models the numbers are by (admins). Numbers of different models can't be compared, so
+ * the app goes by one for each kind; the others' numbers are kept, and going by another is
+ * a choice here, with nothing analysed again. Not shown until there's a choice to make. */
+export function AnalyserModels() {
+  const found = useSonicModels()
+  const choose = useChooseSonicModel()
+  const kinds = (found.data ?? []).filter((kind) => kind.models.length > 1)
+  if (kinds.length === 0) return null
+  return (
+    <Card title="Models">
+      <div className="space-y-4 text-sm">
+        <p className="text-muted">
+          Tracks here have numbers by more than one model (from a newer analyser, or from other servers). The app goes by one at a time; the
+          others are kept, so you can change back.
+        </p>
+        {kinds.map((kind) => (
+          <div key={kind.kind} className="flex flex-wrap items-center justify-between gap-3">
+            <span>
+              <span id={`sonic-model-${kind.kind}`} className="block font-medium">
+                {MODEL_KINDS[kind.kind] ?? kind.kind}
+              </span>
+              <span className="block text-muted">
+                {kind.going_by && kind.chosen && kind.going_by !== kind.chosen
+                  ? 'Changing: the numbers are being read again.'
+                  : `Going by ${kind.going_by ?? 'none yet'}.`}
+              </span>
+            </span>
+            <Select
+              value={kind.chosen ?? ''}
+              options={[
+                { value: '', label: 'The one most tracks have' },
+                ...kind.models.map((m) => ({ value: m.model, label: `${m.model} (${formatCount(m.tracks)} tracks)` })),
+              ]}
+              onChange={(model) => choose.mutate({ kind: kind.kind as 'effnet_track' | 'effnet' | 'clap', model: model || null })}
+              labelledBy={`sonic-model-${kind.kind}`}
+              size="sm"
+            />
+          </div>
+        ))}
         {choose.isError && <Notice tone="error">{errorMessage(choose.error)}</Notice>}
       </div>
     </Card>
@@ -372,6 +426,7 @@ export function SonicPart({ part }: { part: SonicPartName }) {
           )}
         </p>
         {me.data?.is_admin && <Analyser />}
+        {me.data?.is_admin && <AnalyserModels />}
         <Card title="Analysis">
           {found.problem ? (
             <Notice tone="warn">{PROBLEMS[found.problem] ?? found.problem}</Notice>

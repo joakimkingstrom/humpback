@@ -38,8 +38,9 @@ log = logging.getLogger(__name__)
 KINDS = ("effnet_track", "effnet", "clap")
 STYLES_KEPT = 5
 CHUNK = 500
-# The results file's layout this can read (its `meta.format`).
-FORMAT = 1
+# The results file's layout this can read (its `meta.format`). 2: a track may have several
+# models' numbers of a kind (the model is in the key); 1, with one model each, reads the same.
+FORMAT = 2
 # The library section of what paired servers share (humpback.federation.shared.SECTION).
 SHARED_SECTION = "shared"
 
@@ -99,6 +100,124 @@ CREATE TABLE IF NOT EXISTS vectors (audio_id TEXT NOT NULL, kind TEXT NOT NULL,
     model TEXT NOT NULL, dims INTEGER NOT NULL, rows INTEGER NOT NULL, data BLOB NOT NULL,
     PRIMARY KEY (audio_id, kind));
 """
+
+
+# --- numbers servers of the open network gave (humpback.federation.open_analysis) ---------
+#
+# One file, DATA_DIR/sonic/network.db, laid out as the results file's `vectors` is (format
+# 2: a row for each track, kind and model), with each row's model named: only the model
+# the app goes by is copied out.
+
+NETWORK_SCHEMA = """
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS vectors (audio_id TEXT NOT NULL, kind TEXT NOT NULL,
+    model TEXT NOT NULL, dims INTEGER NOT NULL, rows INTEGER NOT NULL, data BLOB NOT NULL,
+    PRIMARY KEY (audio_id, kind, model));
+"""
+
+
+def network_file(data_dir: Path) -> Path:
+    return _folder(data_dir) / "network.db"
+
+
+def network_write(path: Path, rows: list[tuple[str, str, str, bytes]]) -> None:
+    """Add tracks' numbers (audio id, kind, model, 16-bit floats) to the open network's file,
+    made if it isn't there."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(path, timeout=30)
+    try:
+        db.executescript(NETWORK_SCHEMA)
+        db.execute("INSERT OR REPLACE INTO meta VALUES ('format', ?)", (str(FORMAT),))
+        db.executemany(
+            "INSERT OR REPLACE INTO vectors VALUES (?, ?, ?, ?, 1, ?)",
+            [(audio, kind, model, len(data) // 2, data) for audio, kind, model, data in rows],
+        )
+        db.commit()
+    finally:
+        db.close()
+
+
+def network_drop(path: Path, audio_ids: list[str]) -> None:
+    """Take tracks' numbers out of the open network's file."""
+    if not audio_ids or not path.exists():
+        return
+    db = sqlite3.connect(path, timeout=30)
+    try:
+        for start in range(0, len(audio_ids), 500):
+            part = audio_ids[start : start + 500]
+            db.execute(
+                f"DELETE FROM vectors WHERE audio_id IN ({','.join('?' * len(part))})",  # noqa: S608
+                part,
+            )
+        db.commit()
+    finally:
+        db.close()
+
+
+def network_numbers(path: Path, kind: str, audio_ids: list[str]) -> dict[str, tuple[str, Any]]:
+    """What the open network's file has of one kind for these tracks: audio id → (model, its
+    numbers)."""
+    out: dict[str, tuple[str, Any]] = {}
+    if not audio_ids or not path.exists():
+        return out
+    try:
+        db = _open(path)
+    except Unreadable:
+        return out
+    try:
+        for start in range(0, len(audio_ids), 500):
+            part = audio_ids[start : start + 500]
+            for audio_id, model, data in db.execute(
+                "SELECT audio_id, model, data FROM vectors WHERE kind = ? AND audio_id IN"  # noqa: S608
+                f" ({','.join('?' * len(part))})",
+                [kind, *part],
+            ):
+                out[audio_id] = (model, np.frombuffer(data, dtype="<f2").astype(np.float32))
+    except sqlite3.Error:
+        pass
+    finally:
+        db.close()
+    return out
+
+
+def held(path: Path) -> dict[str, dict[str, int]]:
+    """Which models a file has numbers by: kind → {model: how many tracks}."""
+    out: dict[str, dict[str, int]] = {}
+    try:
+        db = _open(path)
+    except Unreadable:
+        return out
+    try:
+        for kind, model, count in db.execute(
+            "SELECT kind, model, count(*) FROM vectors GROUP BY kind, model"
+        ):
+            out.setdefault(kind, {})[model] = count
+    except sqlite3.Error:
+        pass
+    finally:
+        db.close()
+    return out
+
+
+def pick(choice: dict[str, str], kind: str, *held_by: dict[str, dict[str, int]]) -> str | None:
+    """The model whose numbers of a kind the app goes by: the one chosen (Settings), if any
+    of the files has it; else the one most tracks have in the first file that has any (our
+    own results come first). None: no file has this kind."""
+    wanted = choice.get(kind)
+    if wanted and any(wanted in file.get(kind, {}) for file in held_by):
+        return wanted
+    for file in held_by:
+        models = file.get(kind) or {}
+        if models:
+            return max(models, key=lambda name: (models[name], name))
+    return None
+
+
+def models(data_dir: Path) -> dict[str, Any]:
+    """What was last copied out: {"models": {kind: the model gone by}, "held": {kind:
+    {model: tracks}}} (empty before the first time)."""
+    current = _current(data_dir) or {}
+    return {"models": current.get("models") or {}, "held": current.get("held") or {}}
 
 
 def peer_file(data_dir: Path, peer_id: int) -> Path:
@@ -202,32 +321,52 @@ def raw(data_dir: Path, kind: str, audio_ids: list[str]) -> dict[str, bytes]:
     }
 
 
-def export_vectors(path: Path, data_dir: Path) -> dict[str, int]:
-    """Copy each kind's numbers out of the results file, and out of what paired servers gave
-    for the tracks they share, one row a track, unless it's been done since any of them last
-    changed. Returns how many tracks each kind has."""
+def export_vectors(
+    path: Path, data_dir: Path, choice: dict[str, str] | None = None
+) -> dict[str, int]:
+    """Copy each kind's numbers out of the results file, out of what the open network's
+    servers gave, and out of what paired servers gave for the tracks they share, one row a
+    track, unless it's been done since any of them last changed. Of one model a kind
+    (`pick`: numbers of different models can't be compared); the other models' numbers
+    stay where they are. Returns how many tracks each kind has."""
+    choice = {k: v for k, v in (choice or {}).items() if k in KINDS}
     own = changed(path)
+    network = network_file(data_dir)
+    given = changed(network)
     peers = peer_files(data_dir)
     current = _current(data_dir)
-    if own is None and not peers:
+    if own is None and given is None and not peers:
         return {}
-    # (With nothing from paired servers, exactly as it was before there could be.)
+    # (With nothing from other servers and no model chosen, exactly as it was before.)
     stamp: Any = own if not peers else [own, [[file.name, changed(file)] for file in peers]]
+    if given is not None or choice:
+        stamp = [stamp, given, sorted(choice.items())]
     if current and current.get("stamp") == stamp:
         return dict(current["kinds"])
     folder = _folder(data_dir)
     folder.mkdir(parents=True, exist_ok=True)
-    if peers or own is None:
+    if peers or own is None or given is not None or choice:
         name = hashlib.sha256(json.dumps(stamp).encode()).hexdigest()[:16]
     else:
         name = f"{int(own * 1000)}"
-    sources = ([path] if own is not None else []) + peers
+    named = ([path] if own is not None else []) + ([network] if given is not None else [])
+    sources = named + peers
+    held_by = [held(file) for file in named]
+    all_held: dict[str, dict[str, int]] = {}
+    for file in held_by:
+        for kind, counts in file.items():
+            for model, count in counts.items():
+                all_held.setdefault(kind, {})[model] = all_held.get(kind, {}).get(model, 0) + count
+    picked: dict[str, str] = {}
     kinds: dict[str, int] = {}
     for kind in KINDS:
+        going_by = pick(choice, kind, *held_by)
+        if going_by is not None:
+            picked[kind] = going_by
         # Which tracks each file brings: ours first, and a track once.
         dims: int | None = None
         seen: set[str] = set()
-        brings: list[tuple[Path, set[str]]] = []
+        brings: list[tuple[Path, set[str], str | None]] = []
         for source in sources:
             try:
                 db = _open(source)
@@ -237,17 +376,23 @@ def export_vectors(path: Path, data_dir: Path) -> dict[str, int]:
                 continue  # (a paired server's numbers that can't be read are left out)
             try:
                 # (Each statement on its own: the file is never held for long.)
+                # (Our own and the network's rows name their model: only the one gone by.
+                # A paired server's are all of the version it was taken for.)
+                only = going_by if source in named else None
                 if dims is None:
                     (dims,) = db.execute(
-                        "SELECT max(dims) FROM vectors WHERE kind = ? AND rows = 1", (kind,)
+                        "SELECT max(dims) FROM vectors WHERE kind = ? AND rows = 1"
+                        " AND (? IS NULL OR model = ?)",
+                        (kind, only, only),
                     ).fetchone()
                 if dims is None:
                     continue
                 ids = {
                     audio_id
                     for (audio_id,) in db.execute(
-                        "SELECT audio_id FROM vectors WHERE kind = ? AND rows = 1 AND dims = ?",
-                        (kind, dims),
+                        "SELECT audio_id FROM vectors WHERE kind = ? AND rows = 1 AND dims = ?"
+                        " AND (? IS NULL OR model = ?)",
+                        (kind, dims, only, only),
                     )
                 } - seen
             except sqlite3.Error as exc:
@@ -257,7 +402,7 @@ def export_vectors(path: Path, data_dir: Path) -> dict[str, int]:
             finally:
                 db.close()
             seen |= ids
-            brings.append((source, ids))
+            brings.append((source, ids, only))
         if not seen or dims is None:
             continue
         matrix = np.lib.format.open_memmap(
@@ -265,15 +410,16 @@ def export_vectors(path: Path, data_dir: Path) -> dict[str, int]:
         )
         ids_out: list[str] = []
         try:
-            for source, wanted in brings:
+            for source, wanted, only in brings:
                 db = _open(source)
                 try:
                     after = ""
                     while True:
                         rows = db.execute(
                             "SELECT audio_id, data FROM vectors WHERE kind = ? AND rows = 1"
-                            " AND dims = ? AND audio_id > ? ORDER BY audio_id LIMIT 2000",
-                            (kind, dims, after),
+                            " AND dims = ? AND audio_id > ? AND (? IS NULL OR model = ?)"
+                            " ORDER BY audio_id LIMIT 2000",
+                            (kind, dims, after, only, only),
                         ).fetchall()
                         if not rows:
                             break
@@ -291,7 +437,11 @@ def export_vectors(path: Path, data_dir: Path) -> dict[str, int]:
         (folder / f"{kind}-{name}.json").write_text(json.dumps(ids_out))
         kinds[kind] = len(ids_out)
     pointer = folder / "current.json.new"
-    pointer.write_text(json.dumps({"stamp": stamp, "name": name, "kinds": kinds}))
+    pointer.write_text(
+        json.dumps(
+            {"stamp": stamp, "name": name, "kinds": kinds, "models": picked, "held": all_held}
+        )
+    )
     pointer.replace(folder / "current.json")
     for old in folder.iterdir():  # (a reader that has one open keeps it until it's done)
         if (
@@ -358,15 +508,25 @@ def vectors(data_dir: Path, kind: str, audio_ids: list[str]) -> dict[str, Any]:
     return out
 
 
-def windows(path: Path, after: str, count: int) -> list[tuple[str, Any]]:
+@functools.lru_cache(maxsize=4)
+def _windows_model(path: str, stamp: float | None) -> str | None:
+    """The model most tracks' ten-second numbers are by (looked for once a change of the
+    file: it reads through the table)."""
+    found = held(Path(path)).get("clap_windows") or {}
+    return max(found, key=lambda name: (found[name], name)) if found else None
+
+
+def windows(path: Path, after: str, count: int, model: str | None = None) -> list[tuple[str, Any]]:
     """CLAP's numbers for every ten seconds of the next `count` tracks after this audio id
-    (in the ids' order), straight from the results file: (audio id, one row a stretch)."""
+    (in the ids' order), straight from the results file: (audio id, one row a stretch). One
+    model's: the one named, else the one most tracks have."""
+    model = model or _windows_model(str(path), changed(path))
     db = _open(path)
     try:
         rows = db.execute(
             "SELECT audio_id, dims, rows, data FROM vectors WHERE kind = 'clap_windows'"
-            " AND audio_id > ? ORDER BY audio_id LIMIT ?",
-            (after, count),
+            " AND audio_id > ? AND (? IS NULL OR model = ?) ORDER BY audio_id LIMIT ?",
+            (after, model, model, count),
         ).fetchall()
     except sqlite3.Error as exc:
         raise Unreadable("unreadable") from exc
@@ -748,14 +908,42 @@ async def import_server(db: AsyncSession, path: Path, server: PlexServer) -> int
     return len(wanted)
 
 
+MODELS_KEY = "sonic.models"
+
+
+async def chosen_models(db: AsyncSession) -> dict[str, str]:
+    """The model an admin chose to go by, for the kinds one was chosen for (Settings)."""
+    from humpback.db.instance import get_instance_value
+
+    found = await get_instance_value(db, MODELS_KEY)
+    if not isinstance(found, dict):
+        return {}
+    return {k: v for k, v in found.items() if k in KINDS and isinstance(v, str)}
+
+
+async def choose_model(db: AsyncSession, kind: str, model: str | None) -> dict[str, str]:
+    """Go by this model for a kind (None: back to the one most tracks have). Nothing is
+    thrown away: the numbers are copied out again at the worker's next look."""
+    from humpback.db.instance import put_instance_value
+
+    chosen = await chosen_models(db)
+    if model is None:
+        chosen.pop(kind, None)
+    else:
+        chosen[kind] = model
+    await put_instance_value(db, MODELS_KEY, chosen)
+    return chosen
+
+
 async def read(db: AsyncSession, path: Path, data_dir: Path) -> dict[int, int]:
     """The worker's hourly look: the comparing numbers out to DATA_DIR, then each server's
     tracks. Returns how many tracks each server has analysed. Nothing without a results file
     (but what paired servers gave for the tracks they share is still copied out)."""
-    if changed(path) is None and not peer_files(data_dir):
+    nothing_given = changed(network_file(data_dir)) is None and not peer_files(data_dir)
+    if changed(path) is None and nothing_given:
         return {}
     try:
-        await asyncio.to_thread(export_vectors, path, data_dir)
+        await asyncio.to_thread(export_vectors, path, data_dir, await chosen_models(db))
     except Unreadable:
         log.warning("sonic: %s can't be read", path)
     done: dict[int, int] = {}

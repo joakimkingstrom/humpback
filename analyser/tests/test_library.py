@@ -63,7 +63,7 @@ def test_the_file_can_be_read_with_nothing_but_sqlite(
     db = tmp_path / "sonic.db"
     run(music, db, analyser)
     con = sqlite3.connect(db)
-    assert con.execute("SELECT value FROM meta WHERE key = 'format'").fetchone() == ("1",)
+    assert con.execute("SELECT value FROM meta WHERE key = 'format'").fetchone() == ("2",)
     rows = con.execute(
         "SELECT f.path, m.value FROM files f JOIN measures m USING (audio_id) "
         "WHERE m.name = 'loudness_lufs' ORDER BY f.path"

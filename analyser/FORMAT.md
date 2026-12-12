@@ -1,6 +1,6 @@
 # The results file
 
-One SQLite database (format **1**). Read it with anything that reads SQLite; humpback-sonic only
+One SQLite database (format **2**). Read it with anything that reads SQLite; humpback-sonic only
 ever adds to this layout within a format number, so a reader can ignore tables, measures and
 vector kinds it doesn't know.
 
@@ -92,7 +92,11 @@ it hears it in (modern chart pop, in any language).
 | `clap` | 512 | 1 | CLAP for the whole track (the windows' mean, length 1). |
 | `clap_windows` | 512 | one per 10 s | Not at the `quick` level; at `good`, every other row repeats the one before it. CLAP for each ten seconds, each of length 1. Compare with a phrase's text embedding from the same CLAP model (`laion/clap-htsat-unfused`) to ask what's in each part of the track. |
 
-Only compare vectors whose `model` is the same.
+Only compare vectors whose `model` is the same. A track has one row for each kind **and
+model** (format 2: the key is `audio_id`, `kind`, `model`): when the analyser moves to a
+newer model, the older model's numbers stay beside the new ones, so a reader can go by
+either. A format 1 file is brought up to this the first time humpback-sonic opens it for
+writing (the table is copied once).
 
 ### `words`: what the windows can be asked
 

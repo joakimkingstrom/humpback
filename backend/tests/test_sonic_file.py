@@ -14,7 +14,7 @@ from sqlalchemy import text
 from humpback import sonic_file
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
-from tests.fakes import FakePlex
+from tests.fakes import CSRF, FakePlex
 from tests.test_sync import connect, owner_with_library, run_queued_syncs, sign_in
 
 # The file's layout, as analyser/FORMAT.md has it.
@@ -310,3 +310,70 @@ async def test_the_way_between_two(app: FastAPI, plex: FakePlex, tmp_path: Path)
     assert sonic_file.between(data, "effnet_track", audio(300), audio(301)) == []
     assert sonic_file.between(data, "effnet_track", audio(300), audio(999)) is None
     assert sonic_file.between(data, "nothing", audio(300), audio(303)) is None
+
+
+async def test_one_model_is_gone_by_and_the_others_are_kept(
+    app: FastAPI, plex: FakePlex, tmp_path: Path
+) -> None:
+    """A track may have several models' numbers of a kind (the results file's format 2). The
+    app goes by one: the commonest, or the one an admin chose; the rest stay in the file."""
+    owner, sid = await owner_with_library(app, plex)
+    await _folder()
+    path = tmp_path / "sonic.db"
+    results_file(path, SOUNDS)
+    db = sqlite3.connect(path)
+    db.executescript(
+        """
+        ALTER TABLE vectors RENAME TO was;
+        CREATE TABLE vectors (audio_id TEXT NOT NULL, kind TEXT NOT NULL, model TEXT NOT NULL,
+            dims INTEGER NOT NULL, rows INTEGER NOT NULL, data BLOB NOT NULL,
+            PRIMARY KEY (audio_id, kind, model));
+        INSERT INTO vectors SELECT * FROM was;
+        DROP TABLE was;
+        UPDATE meta SET value = '2' WHERE key = 'format';
+        """
+    )
+    # A newer model has analysed two of the tracks so far, and hears them the other way
+    # round: by it, Paranoid Android (300) is like Lucky (303) and nothing else.
+    for key, numbers in ((300, [0, 0, 0, 1]), (303, [0, 0, 0.1, 1])):
+        db.execute(
+            "INSERT INTO vectors VALUES (?, 'effnet_track', 'newer', 4, 1, ?)",
+            (f"flac-md5:{key:032x}", np.asarray(numbers, dtype="<f2").tobytes()),
+        )
+    db.commit()
+    db.close()
+    await _read(path)
+    url = f"/api/servers/{sid}/sonic/tracks/300/sounds-like"
+    before = [n["rating_key"] for n in (await owner.get(url)).json()]
+    assert len(before) == 3
+
+    models = (await owner.get("/api/sonic/analyser/models")).json()
+    track = next(m for m in models if m["kind"] == "effnet_track")
+    assert (track["going_by"], track["chosen"]) == ("m", None)
+    assert track["models"] == [{"model": "m", "tracks": 4}, {"model": "newer", "tracks": 2}]
+
+    # Choosing the newer one: its numbers are gone by, for the tracks that have them.
+    put = await owner.put(
+        "/api/sonic/analyser/models",
+        json={"kind": "effnet_track", "model": "newer"},
+        headers=CSRF,
+    )
+    assert put.status_code == 200, put.text
+    await _read(path)
+    assert [n["rating_key"] for n in (await owner.get(url)).json()] == [303]
+    models = (await owner.get("/api/sonic/analyser/models")).json()
+    track = next(m for m in models if m["kind"] == "effnet_track")
+    assert (track["going_by"], track["chosen"]) == ("newer", "newer")
+    # One nobody has numbers by can't be chosen.
+    none = await owner.put(
+        "/api/sonic/analyser/models", json={"kind": "clap", "model": "nope"}, headers=CSRF
+    )
+    assert none.status_code == 404
+
+    # And back: nothing was thrown away.
+    back = await owner.put(
+        "/api/sonic/analyser/models", json={"kind": "effnet_track", "model": None}, headers=CSRF
+    )
+    assert back.status_code == 200
+    await _read(path)
+    assert [n["rating_key"] for n in (await owner.get(url)).json()] == before

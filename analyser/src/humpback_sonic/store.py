@@ -15,7 +15,9 @@ import numpy as np
 
 from humpback_sonic.mel import Floats
 
-FORMAT = 1
+# 2: `vectors` holds a set of numbers for every model a track was analysed by (its key takes
+# in the model), so a newer model's numbers don't replace an older one's.
+FORMAT = 2
 # Raised whenever the numbers an analysis gives would change (a model, a measurement): tracks
 # analysed with an older one are analysed again.
 ANALYSIS_VERSION = 1
@@ -87,7 +89,7 @@ CREATE TABLE IF NOT EXISTS vectors (
     dims INTEGER NOT NULL,
     rows INTEGER NOT NULL,
     data BLOB NOT NULL,
-    PRIMARY KEY (audio_id, kind)
+    PRIMARY KEY (audio_id, kind, model)
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS words (
     name TEXT PRIMARY KEY,
@@ -163,6 +165,7 @@ class Store:
                 "INSERT OR IGNORE INTO meta VALUES ('format', ?), ('made_by', 'humpback-sonic')",
                 (str(FORMAT),),
             )
+            self._several_models()
             self._tidy()
             self.db.commit()
         self.db.execute("PRAGMA foreign_keys = ON")
@@ -171,6 +174,35 @@ class Store:
             raise RuntimeError(
                 f"{path}: made by a newer humpback-sonic (format {found and found[0]})"
             )
+
+    def _several_models(self) -> None:
+        """A file from before a track could have several models' numbers (format 1): the
+        table is made again with the model in its key. Every row is copied as it is, once;
+        it needs about the table's size in free space while it's done."""
+        found = self.db.execute("SELECT value FROM meta WHERE key = 'format'").fetchone()
+        if found is None or int(found[0]) >= 2:
+            return
+        keyed = {row[1] for row in self.db.execute("PRAGMA table_info(vectors)") if row[5]}
+        if "model" not in keyed:
+            self.db.executescript(
+                """
+                BEGIN;
+                CREATE TABLE vectors_2 (
+                    audio_id TEXT NOT NULL REFERENCES tracks (audio_id) ON DELETE CASCADE,
+                    kind TEXT NOT NULL,
+                    model TEXT NOT NULL,
+                    dims INTEGER NOT NULL,
+                    rows INTEGER NOT NULL,
+                    data BLOB NOT NULL,
+                    PRIMARY KEY (audio_id, kind, model)
+                ) WITHOUT ROWID;
+                INSERT INTO vectors_2 SELECT audio_id, kind, model, dims, rows, data FROM vectors;
+                DROP TABLE vectors;
+                ALTER TABLE vectors_2 RENAME TO vectors;
+                COMMIT;
+                """
+            )
+        self.db.execute("INSERT OR REPLACE INTO meta VALUES ('format', '2')")
 
     def _tidy(self) -> None:
         """Put right, where they stand, results an earlier humpback-sonic got wrong, so nothing
@@ -289,8 +321,12 @@ class Store:
                 a.level,
             ),
         )
-        for table in ("measures", "styles", "vectors"):
+        for table in ("measures", "styles"):
             db.execute(f"DELETE FROM {table} WHERE audio_id = ?", (a.audio_id,))  # noqa: S608
+        # The numbers of the models this analysis used are replaced (all their kinds: a
+        # lower level has fewer). Another model's numbers for the track stay where they are.
+        for model in {model for model, _ in a.vectors.values()}:
+            db.execute("DELETE FROM vectors WHERE audio_id = ? AND model = ?", (a.audio_id, model))
         db.executemany(
             "INSERT INTO measures VALUES (?, ?, ?, ?)",
             [
@@ -370,13 +406,27 @@ class Store:
             )
         )
 
-    def vectors(self, kind: str) -> tuple[list[str], list[Floats]]:
-        """Every track's vectors of one kind: the ids, and for each its (rows, dims) array."""
+    def models(self) -> dict[str, dict[str, int]]:
+        """kind → {model: how many tracks have its numbers}."""
+        out: dict[str, dict[str, int]] = {}
+        for kind, model, count in self.db.execute(
+            "SELECT kind, model, count(*) FROM vectors GROUP BY kind, model"
+        ):
+            out.setdefault(kind, {})[model] = count
+        return out
+
+    def vectors(self, kind: str, model: str | None = None) -> tuple[list[str], list[Floats]]:
+        """Every track's vectors of one kind: the ids, and for each its (rows, dims) array.
+        One model's (they're only comparable within a model): the one named, else the one
+        most tracks have."""
+        if model is None:
+            held = self.models().get(kind, {})
+            model = max(held, key=lambda name: (held[name], name)) if held else ""
         ids, arrays = [], []
         for audio_id, dims, data in self.db.execute(
             "SELECT v.audio_id, v.dims, v.data FROM vectors v JOIN tracks t USING (audio_id) "
-            "WHERE v.kind = ? AND t.analysis_version = ?",
-            (kind, ANALYSIS_VERSION),
+            "WHERE v.kind = ? AND v.model = ? AND t.analysis_version = ?",
+            (kind, model, ANALYSIS_VERSION),
         ):
             ids.append(audio_id)
             arrays.append(unpack(data, dims))

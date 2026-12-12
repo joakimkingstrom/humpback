@@ -2618,8 +2618,9 @@ export interface paths {
         };
         /**
          * Levels
-         * @description A song's loudness along it, from Plex's analysis (what Plexamp draws its progress curve
-         *     with): none when it hasn't been analysed.
+         * @description A song's loudness along it: from Plex's analysis for a Plex library (none when it
+         *     hasn't been analysed), read from the file itself for Humpback's own (the first time it's
+         *     asked for, then kept).
          */
         get: operations["levels_api_servers__server_id__player_tracks__rating_key__levels_get"];
         put?: never;
@@ -7468,6 +7469,33 @@ export interface paths {
          */
         get: operations["discover_artwork_api_discover_art__mbid___kind__get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sonic/analyser/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sonic Models
+         * @description The models each kind of numbers is held by (from this server's analyser, and from
+         *     the open network), how many tracks each has, and which the app goes by.
+         */
+        get: operations["sonic_models_api_sonic_analyser_models_get"];
+        /**
+         * Choose Sonic Model
+         * @description Go by another model for a kind (None: the one most tracks have). Nothing is thrown
+         *     away: the worker copies that model's numbers out, and places the tracks on the dials
+         *     again. 404: no track has numbers by that model.
+         */
+        put: operations["choose_sonic_model_api_sonic_analyser_models_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -19707,6 +19735,47 @@ export interface components {
             share: number;
             /** Along */
             along: string;
+        };
+        /**
+         * SonicKindModelsOut
+         * @description The models a kind of numbers is held by. Numbers of different models can't be
+         *     compared, so the app goes by one; the others' numbers are kept.
+         */
+        SonicKindModelsOut: {
+            /** Kind */
+            kind: string;
+            /**
+             * Going By
+             * @description The model the app goes by now.
+             */
+            going_by: string | null;
+            /**
+             * Chosen
+             * @description The model an admin chose; None: the commonest.
+             */
+            chosen: string | null;
+            /** Models */
+            models: components["schemas"]["SonicModelOut"][];
+        };
+        /** SonicModelIn */
+        SonicModelIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "effnet_track" | "effnet" | "clap";
+            /** Model */
+            model?: string | null;
+        };
+        /** SonicModelOut */
+        SonicModelOut: {
+            /** Model */
+            model: string;
+            /**
+             * Tracks
+             * @description How many tracks have numbers by this model.
+             */
+            tracks: number;
         };
         /**
          * SonicOddPickOut
@@ -35128,6 +35197,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sonic_models_api_sonic_analyser_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SonicKindModelsOut"][];
+                };
+            };
+        };
+    };
+    choose_sonic_model_api_sonic_analyser_models_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SonicModelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SonicKindModelsOut"][];
+                };
             };
             /** @description Validation Error */
             422: {
