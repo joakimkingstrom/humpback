@@ -422,22 +422,25 @@ it('cuts straight over when skip fades are off', async () => {
   expect(elements().filter((x) => !x.paused)).toEqual([first])
 })
 
-it('autoplays a radio of the last song when an album ends, roaming as far as set', async () => {
+it('autoplays a radio of the last track when an album ends: a station of our own, from that track', async () => {
   served = queue(songs([300, 301]))
   const e = await engine()
   e.setPlayerOptions({ autoplay: true, albums: 'radio', degrees: 4 })
   await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
   await flush()
-  answers.set('/player/radio/301', { title: 'Radio', station: '/library/sections/3/stations/3/301/abc', thumb: null })
+  answers.set('/radio/next', { songs: [{ rating_key: 320, title: 'Exit Music', artist: 'Radiohead', bridge: false }] })
   const play = HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>
   for (let i = 0; i < 2; i++) {
     ;(play.mock.contexts.at(-1) as HTMLMediaElement).dispatchEvent(new Event('ended'))
     await flush()
     await flush()
   }
-  const made = requests.filter((r) => r.method === 'POST' && r.path.endsWith('/player/queues')).map((r) => r.body)
-  expect(made.at(-1)).toEqual({ kind: 'station', station: '/library/sections/3/stations/3/301/abc', max_degrees: 4, shuffle: false })
+  const asked = requests
+    .filter((r) => r.path.endsWith('/radio/next'))
+    .map((r) => (r.body as { station: { source: unknown } }).station.source)
+  expect(asked[0]).toEqual({ kind: 'song', ref: 301 })
   expect(e.getPlayerState().label).toBe('Song 301 radio')
+  expect(e.getPlayerState().autoplayed).toBe(true)
 })
 
 it("autoplays the artist's next album when an album ends, and marks it as autoplay's", async () => {

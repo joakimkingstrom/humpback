@@ -1,9 +1,19 @@
 import { useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { api, ApiError, errorMessage, unwrap } from '../api/client'
-import { fetchItemRadio } from '../api/player'
+import { api, errorMessage, unwrap } from '../api/client'
 import { usePlayerSettings } from '../api/hooks'
 import type { RadioStation } from '../api/radio'
-import { canEditQueue, getPlayerState, moveQueueItem, queueSongs, removeWithUndo, showError, showNote, start, startStation } from './engine'
+import {
+  canEditQueue,
+  getPlayerState,
+  moveQueueItem,
+  queueSongs,
+  removeWithUndo,
+  showError,
+  showNote,
+  start,
+  startItemRadio,
+  startStation,
+} from './engine'
 
 /**
  * The quick-actions menu (as in the Play mockup): what you can do with an album, a song, an
@@ -296,17 +306,6 @@ export function useMenuOpeners(target: MenuTarget) {
 /** `out`: it opens another site (an icon at the row's end says so). */
 export type MenuItem = { id: string; label: string; icon: string; action: () => void | Promise<void>; more?: boolean; out?: boolean }
 
-/** A song's, an album's or an artist's radio: the station Plex keeps for it (as Plexamp
- * starts one). */
-async function radio(serverId: number, key: number, title: string) {
-  try {
-    const station = await fetchItemRadio(serverId, key)
-    await start(serverId, { kind: 'station', station: station.station }, `${title} radio`)
-  } catch (error) {
-    showError(error instanceof ApiError && error.status === 404 ? `There's no radio for ${title}.` : errorMessage(error))
-  }
-}
-
 export async function albumSongs(serverId: number, key: number): Promise<number[]> {
   const album = await unwrap(
     api.GET('/api/servers/{server_id}/library/albums/{rating_key}', { params: { path: { server_id: serverId, rating_key: key } } }),
@@ -409,7 +408,7 @@ export function menuItems(
       add('next', 'Play next', ICONS.next, async () => queueSongs(t.serverId, await albumSongs(t.serverId, t.key), 'next', t.title))
       add('queue', 'Add to the queue', ICONS.queue, async () => queueSongs(t.serverId, await albumSongs(t.serverId, t.key), 'end', t.title))
     }
-    add('radio', 'Album radio', ICONS.radio, () => radio(t.serverId, t.key, t.title))
+    add('radio', 'Album radio', ICONS.radio, () => startItemRadio(t.serverId, 'album', t.key, t.title))
     addTo()
     if (t.artistKey && ctx.path !== `/library/artists/${t.artistKey}`)
       add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.artistKey}`))
@@ -421,7 +420,7 @@ export function menuItems(
   if (t.kind === 'artist') {
     add('play', 'Play', ICONS.play, () => start(t.serverId, { kind: 'artist', key: t.key }, t.title))
     add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.serverId, { kind: 'artist', key: t.key, shuffle: true }, t.title))
-    add('radio', 'Artist radio', ICONS.radio, () => radio(t.serverId, t.key, t.title))
+    add('radio', 'Artist radio', ICONS.radio, () => startItemRadio(t.serverId, 'artist', t.key, t.title))
     if (ctx.path !== `/library/artists/${t.key}`) add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.key}`))
     if (ctx.merge) add('merge', 'Merge with…', ICONS.merge, ctx.merge)
     return pin()
@@ -446,7 +445,7 @@ export function menuItems(
     add('next', 'Play next', ICONS.next, () => queueSongs(t.serverId, [t.key], 'next'))
     add('queue', 'Add to the queue', ICONS.queue, () => queueSongs(t.serverId, [t.key], 'end'))
   }
-  add('radio', 'Track radio', ICONS.radio, () => radio(t.serverId, t.key, t.title))
+  add('radio', 'Track radio', ICONS.radio, () => startItemRadio(t.serverId, 'song', t.key, t.title))
   if (ctx.preview)
     add('preview', ctx.previewing ? 'Stop the preview' : 'Play a preview', ctx.previewing ? ICONS.stop : ICONS.note, ctx.preview)
   if (ctx.versions) add('versions', 'Show versions', ICONS.versions, ctx.showVersions)

@@ -5,7 +5,6 @@ import {
   addToQueue,
   createQueue,
   fetchAlbumNeighbour,
-  fetchItemRadio,
   fetchMoar,
   fetchQueue,
   moveInQueue,
@@ -23,6 +22,7 @@ import { fadeIn, fadeOut, fadePlan, skipFade, type FadeOptions, type Press } fro
 import { isLossless, targetFor, type Target } from './quality'
 import { BANDS, boost, currentEqualiser, watchEqualiser, type Equaliser } from './equaliser'
 import { asAlbum, gainOf, NO_LEVELLING, trackDb, type Levelling } from './loudness'
+import { NO_DIALS } from '../dials'
 import { fetchGuestDj, fetchRadioNext, specOf, type GuestDj, type StationRules, type StationSpec } from '../api/radio'
 
 /**
@@ -891,16 +891,8 @@ async function autoplay(): Promise<boolean> {
       return true
     }
   }
-  try {
-    const radio = await fetchItemRadio(serverId, item.rating_key)
-    autoStarting = true
-    await start(serverId, { kind: 'station', station: radio.station }, `${item.title} radio`)
-    return true
-  } catch {
-    return false // (no radio for it: it just ends)
-  } finally {
-    autoStarting = false
-  }
+  await startItemRadio(serverId, 'song', item.rating_key, item.title, true)
+  return state.station !== null // (nothing for it to play: it just ends)
 }
 
 // The next start() is autoplay's.
@@ -1109,6 +1101,7 @@ export async function goBack(): Promise<void> {
 export async function startStation(
   serverId: number,
   station: { id: number | null; name: string; spec: StationSpec; rules: StationRules },
+  autoplayed = false,
 ): Promise<void> {
   keepBefore()
   if (state.status !== 'idle' && current()) timeline('stopped')
@@ -1126,7 +1119,7 @@ export async function startStation(
     repeat: radioRepeat(true),
     dj: [],
     close: [],
-    autoplayed: false,
+    autoplayed,
   })
   try {
     const songs = await fetchRadioNext(serverId, playing.spec, [], AHEAD, 0)
@@ -1144,9 +1137,37 @@ export async function startStation(
       status: state.items.length ? 'paused' : 'idle',
       station: null,
       radio: false,
-      error: error instanceof ApiError ? errorMessage(error) : error instanceof Error ? error.message : errorMessage(error),
+      // (Autoplay with nothing to go on to just ends.)
+      error: autoplayed
+        ? null
+        : error instanceof ApiError
+          ? errorMessage(error)
+          : error instanceof Error
+            ? error.message
+            : errorMessage(error),
     })
   }
+}
+
+/** An artist's, an album's or a track's radio: a station that starts there and goes on to
+ * what sounds like it. It isn't kept: its dials can be turned while it plays. */
+export function startItemRadio(
+  serverId: number,
+  kind: 'artist' | 'album' | 'song',
+  key: number,
+  title: string,
+  autoplayed = false,
+): Promise<void> {
+  const spec: StationSpec = {
+    source: { kind, ref: key },
+    dj: 'bridge',
+    left_out: [],
+    dials: { ...NO_DIALS },
+    own_dials: {},
+    instrument: null,
+    without: [],
+  }
+  return startStation(serverId, { id: null, name: `${title} radio`, spec, rules: { queue: 'shown', skip: true, back: true } }, autoplayed)
 }
 
 let topping: Promise<void> | null = null

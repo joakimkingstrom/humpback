@@ -95,7 +95,6 @@ export function fetchStations(serverId: number): Promise<Station[]> {
   return unwrap(api.GET('/api/servers/{server_id}/player/stations', { params: { path: { server_id: serverId } } }))
 }
 
-/** An artist's, an album's or a song's radio: the station Plex keeps for it. */
 /** The artist's album after (or before) this one, by release date (null: none). */
 export async function fetchAlbumNeighbour(
   serverId: number,
@@ -107,12 +106,6 @@ export async function fetchAlbumNeighbour(
     params: { path: { server_id: serverId, rating_key: ratingKey }, query: { direction, wrap } },
   })
   return data ?? null
-}
-
-export function fetchItemRadio(serverId: number, ratingKey: number): Promise<Station> {
-  return unwrap(
-    api.GET('/api/servers/{server_id}/player/radio/{rating_key}', { params: { path: { server_id: serverId, rating_key: ratingKey } } }),
-  )
 }
 
 export type Lyrics = Schemas['LyricsOut']
