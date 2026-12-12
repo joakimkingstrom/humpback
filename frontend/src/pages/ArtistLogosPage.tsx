@@ -185,75 +185,97 @@ function HeaderPreview({
   const scaled = (px: number) => `${((px / page) * 100).toFixed(3)}cqw`
   return (
     <div className="space-y-3">
-      <div
-        data-testid="header-preview"
-        className={`relative w-full touch-none select-none overflow-hidden rounded-xl bg-neutral-800 transition-[aspect-ratio] duration-300 motion-reduce:transition-none ${movable || view.zoom > 1 ? (drag ? 'cursor-grabbing' : 'cursor-grab') : ''}`}
-        style={{ containerType: 'inline-size', aspectRatio: `${page} / ${height}` }}
-        onPointerDown={(e) => {
-          if (!seen || (!movable && view.zoom <= 1)) return
-          e.currentTarget.setPointerCapture?.(e.pointerId)
-          setDrag({ x: e.clientX, y: e.clientY, view, spot: view.spot ?? usual })
-        }}
-        onPointerMove={(e) => {
-          if (!drag || !seen || !cut) return
-          // (A pixel of the preview is this much of the picture.)
-          const each = cut.width / e.currentTarget.clientWidth
-          const half = cut.width / seen.w / 2
-          onView({
-            zoom: drag.view.zoom,
-            // (From where the picture really stands: at an edge, the middle is half a width in.)
-            across:
-              drag.view.zoom > 1
-                ? clamp(clamp(drag.view.across, half, 1 - half) - ((e.clientX - drag.x) * each) / seen.w, half, 1 - half)
-                : drag.view.across,
-            spot: movable ? clamp(drag.spot - ((e.clientY - drag.y) * each) / seen.h) : drag.view.spot,
-          })
-        }}
-        onPointerUp={() => setDrag(null)}
-        onPointerCancel={() => setDrag(null)}
-      >
-        {there && (
-          <img
-            key={src}
-            src={src}
-            alt={`${title}’s header picture`}
-            draggable={false}
-            onLoad={(e) => {
-              const { naturalWidth: w, naturalHeight: h } = e.currentTarget
-              if (w && h) setNatural({ src, w, h })
-            }}
-            onError={() => setGone((g) => ({ ...g, picture: src }))}
-            className={seen && cut ? 'absolute max-w-none' : 'absolute inset-0 size-full object-cover'}
-            style={
-              seen && cut
-                ? {
-                    width: `${(seen.w / cut.width) * 100}%`,
-                    left: `${(-cut.left / cut.width) * 100}%`,
-                    top: `${((-band(height) / cut.width) * 100).toFixed(3)}cqw`,
-                  }
-                : undefined
-            }
-          />
+      <div className="flex items-stretch gap-3">
+        {seen && most > 1 && (
+          <Tooltip content={view.zoom <= 1 ? 'Zoom: the whole width' : `Zoom: ${Math.min(view.zoom, most).toFixed(2)}×`}>
+            {/* (As tall as the preview: the slider is laid on its side, as wide as that.) */}
+            <div className="relative w-5 shrink-0 self-stretch" style={{ containerType: 'size' }}>
+              <input
+                type="range"
+                min={1}
+                max={most}
+                step={0.01}
+                value={Math.min(view.zoom, most)}
+                aria-label="Zoom"
+                aria-orientation="vertical"
+                aria-valuetext={view.zoom <= 1 ? 'The whole width' : `${Math.min(view.zoom, most).toFixed(2)}×`}
+                onChange={(e) => onView({ ...view, zoom: Number(e.target.value) })}
+                className="absolute left-1/2 top-1/2 w-[100cqh] -translate-x-1/2 -translate-y-1/2 -rotate-90 touch-none"
+                style={{ ['--fill' as string]: `${((Math.min(view.zoom, most) - 1) / (most - 1)) * 100}%` }}
+              />
+            </div>
+          </Tooltip>
         )}
-        <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
         <div
-          className="pointer-events-none absolute flex items-end"
-          style={{ left: scaled(INSET), right: scaled(INSET), bottom: scaled(INSET) }}
+          data-testid="header-preview"
+          className={`relative min-w-0 flex-1 touch-none select-none overflow-hidden rounded-xl bg-neutral-800 transition-[aspect-ratio] duration-300 motion-reduce:transition-none ${movable || view.zoom > 1 ? (drag ? 'cursor-grabbing' : 'cursor-grab') : ''}`}
+          style={{ containerType: 'inline-size', aspectRatio: `${page} / ${height}` }}
+          onPointerDown={(e) => {
+            if (!seen || (!movable && view.zoom <= 1)) return
+            e.currentTarget.setPointerCapture?.(e.pointerId)
+            setDrag({ x: e.clientX, y: e.clientY, view, spot: view.spot ?? usual })
+          }}
+          onPointerMove={(e) => {
+            if (!drag || !seen || !cut) return
+            // (A pixel of the preview is this much of the picture.)
+            const each = cut.width / e.currentTarget.clientWidth
+            const half = cut.width / seen.w / 2
+            onView({
+              zoom: drag.view.zoom,
+              // (From where the picture really stands: at an edge, the middle is half a width in.)
+              across:
+                drag.view.zoom > 1
+                  ? clamp(clamp(drag.view.across, half, 1 - half) - ((e.clientX - drag.x) * each) / seen.w, half, 1 - half)
+                  : drag.view.across,
+              spot: movable ? clamp(drag.spot - ((e.clientY - drag.y) * each) / seen.h) : drag.view.spot,
+            })
+          }}
+          onPointerUp={() => setDrag(null)}
+          onPointerCancel={() => setDrag(null)}
         >
-          {logo && gone.logo !== logo ? (
+          {there && (
             <img
-              key={logo}
-              src={logo}
-              alt={`${title}’s logo`}
-              onError={() => setGone((g) => ({ ...g, logo }))}
-              className="min-w-0 max-w-[60%] object-contain object-left drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]"
-              style={{ maxHeight: scaled(HERO_LOGO[player.artist_logo ?? 'standard']) }}
+              key={src}
+              src={src}
+              alt={`${title}’s header picture`}
+              draggable={false}
+              onLoad={(e) => {
+                const { naturalWidth: w, naturalHeight: h } = e.currentTarget
+                if (w && h) setNatural({ src, w, h })
+              }}
+              onError={() => setGone((g) => ({ ...g, picture: src }))}
+              className={seen && cut ? 'absolute max-w-none' : 'absolute inset-0 size-full object-cover'}
+              style={
+                seen && cut
+                  ? {
+                      width: `${(seen.w / cut.width) * 100}%`,
+                      left: `${(-cut.left / cut.width) * 100}%`,
+                      top: `${((-band(height) / cut.width) * 100).toFixed(3)}cqw`,
+                    }
+                  : undefined
+              }
             />
-          ) : (
-            <span className="min-w-0 truncate font-display font-bold text-white" style={{ fontSize: scaled(36) }}>
-              {title}
-            </span>
           )}
+          <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+          <div
+            className="pointer-events-none absolute flex items-end"
+            style={{ left: scaled(INSET), right: scaled(INSET), bottom: scaled(INSET) }}
+          >
+            {logo && gone.logo !== logo ? (
+              <img
+                key={logo}
+                src={logo}
+                alt={`${title}’s logo`}
+                onError={() => setGone((g) => ({ ...g, logo }))}
+                className="min-w-0 max-w-[60%] object-contain object-left drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]"
+                style={{ maxHeight: scaled(HERO_LOGO[player.artist_logo ?? 'standard']) }}
+              />
+            ) : (
+              <span className="min-w-0 truncate font-display font-bold text-white" style={{ fontSize: scaled(36) }}>
+                {title}
+              </span>
+            )}
+          </div>
         </div>
       </div>
       <Segmented
@@ -268,17 +290,6 @@ function HeaderPreview({
       />
       {seen && (movable || most > 1) && (
         <div className="space-y-2 text-sm">
-          {most > 1 && (
-            <Slider
-              label="Zoom"
-              value={Math.min(view.zoom, most)}
-              min={1}
-              max={most}
-              step={0.01}
-              format={(v) => (v <= 1 ? 'The whole width' : `${v.toFixed(2)}×`)}
-              onChange={(zoom) => onView({ ...view, zoom })}
-            />
-          )}
           {view.zoom > 1 && (
             <Slider
               label="Left to right"
@@ -290,20 +301,9 @@ function HeaderPreview({
               onChange={(v) => onView({ ...view, across: v / 100 })}
             />
           )}
-          {movable && (
-            <Slider
-              label="Which part of the picture shows"
-              value={Math.round((view.spot ?? usual) * 100)}
-              min={0}
-              max={100}
-              step={1}
-              format={(v) => (view.spot === null ? 'As it is by itself' : v <= 0 ? 'The top' : v >= 100 ? 'The bottom' : `${v}% down`)}
-              onChange={(v) => onView({ ...view, spot: v / 100 })}
-            />
-          )}
           <p className="text-xs text-muted">
-            Drag the picture, or use the sliders. The part is chosen for the standard size: the taller sizes grow from there, equally up and
-            down, and past an edge of the picture only the other way.
+            Drag the picture to choose the part that shows. It’s chosen for the standard size: the taller sizes grow from there, equally up
+            and down, and past an edge of the picture only the other way.
           </p>
           {(view.spot !== null || view.zoom > 1) && (
             <Button size="sm" onClick={() => onView({ spot: null, zoom: 1, across: 0.5 })}>
@@ -452,33 +452,38 @@ export function ArtistHeaderChooser({
       ? AS_IT_IS
       : { spot: background.data.spot ?? null, zoom: background.data.zoom ?? 1, across: background.data.across ?? 0.5 }
   const changed = logo !== undefined || picture !== undefined || view !== undefined
+  // (In a dialog the buttons stay under what scrolls; on a page they stick to its foot.)
   return (
-    <div className="space-y-4">
-      <HeaderPreview title={title} src={src} logo={logoSrc} view={view ?? kept} onView={setView} />
-      <Segmented
-        label="Which picture"
-        value={kind}
-        options={[
-          ['logo', 'Logo'],
-          ['background', 'Header picture'],
-        ]}
-        onChange={setKind}
-      />
-      <Choices
-        key={kind}
-        serverId={serverId}
-        artist={artist}
-        kind={kind}
-        title={title}
-        picked={kind === 'logo' ? logo : picture}
-        onPick={(choice) => {
-          if (kind === 'logo') return setLogo(choice)
-          setPicture(choice)
-          setView(undefined)
-        }}
-      />
-      {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
-      <div className="sticky bottom-0 -mx-1 flex items-center justify-end gap-2 border-t border-border bg-surface px-1 pt-3">
+    <div className={onDone ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4'}>
+      <div className={onDone ? '-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 pb-4' : 'contents'}>
+        <HeaderPreview title={title} src={src} logo={logoSrc} view={view ?? kept} onView={setView} />
+        <Segmented
+          label="Which picture"
+          value={kind}
+          options={[
+            ['logo', 'Logo'],
+            ['background', 'Header picture'],
+          ]}
+          onChange={setKind}
+        />
+        <Choices
+          key={kind}
+          serverId={serverId}
+          artist={artist}
+          kind={kind}
+          title={title}
+          picked={kind === 'logo' ? logo : picture}
+          onPick={(choice) => {
+            if (kind === 'logo') return setLogo(choice)
+            setPicture(choice)
+            setView(undefined)
+          }}
+        />
+        {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
+      </div>
+      <div
+        className={`-mx-1 flex shrink-0 items-center justify-end gap-2 border-t border-border bg-surface px-1 pt-3 ${onDone ? '' : 'sticky bottom-0 pb-3'}`}
+      >
         {changed && !save.isPending && <span className="mr-auto text-sm text-muted">Not saved yet.</span>}
         {(onDone || changed) && (
           <Button
@@ -558,6 +563,8 @@ export function ArtistHeaderButton({
           title={`${title}’s header`}
           subtitle="The picture and the logo at the top of their page in Play, for everyone on this server."
           onClose={() => setOpen(false)}
+          panelClassName="max-h-[94dvh] w-full max-w-4xl"
+          fill
         >
           <ArtistHeaderChooser
             serverId={serverId}
