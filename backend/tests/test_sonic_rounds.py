@@ -26,6 +26,7 @@ from humpback import (
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from tests.fakes import CSRF, FakePlex
+from tests.own import owner_with_own_library
 from tests.test_sonic_file import SOUNDS, _folder, results_file
 from tests.test_sync import connect, owner_with_library, run_queued_syncs, sign_in
 
@@ -148,7 +149,7 @@ async def test_rounds_lean_towards_known_tracks(
 
 
 async def test_no_round_when_they_agree(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     # Plex's first pick by another artist is Secret Song, and so is ours; the second place
     # has Glory Box for ours and nothing for Plex.
     await _analysed(plex, tmp_path, {300: [305]})
@@ -172,7 +173,7 @@ async def test_only_the_owner(app: FastAPI, plex: FakePlex, tmp_path: Path) -> N
 
 
 async def test_which_is_heavier(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     url = f"/api/servers/{sid}/sonic/heavier"
     assert (await post(owner, f"{url}/next")).json() is None  # nothing analysed yet
     await _analysed(plex, tmp_path, {})
@@ -223,7 +224,7 @@ async def test_tracks_get_their_place_on_a_dial(
 ) -> None:
     """Once a dial is good enough, every analysed track has a place on it from -1 to 1 by
     rank; a dial that isn't has none."""
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     server_id = await _analysed(plex, tmp_path, {})
 
     class Taught(sonic_rounds.Dial):
@@ -271,7 +272,7 @@ async def test_the_dials_are_drawn_along_each_track(
 ) -> None:
     """When CLAP's numbers alone are good enough for a dial, every analysed track gets the
     dial along it, a digit for every ten seconds; when they aren't, it's taken away."""
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     server_id = await _analysed(plex, tmp_path, {})
     path = tmp_path / "sonic.db"
     # (The results file has three stretches a track, all zeros: give two tracks some shape.)
@@ -410,7 +411,7 @@ def test_the_dial_learns_from_answers() -> None:
 async def test_a_dial_of_your_own(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
     """The owner makes a dial up: two ends with names, and artists that stand for each. It
     has a first guess at once, rounds of its own, and every track gets its place on it."""
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     server_id = await _analysed(plex, tmp_path, {})
     url = f"/api/servers/{sid}/sonic"
     assert (await owner.get(f"{url}/dials")).json() == []

@@ -17,7 +17,7 @@ from humpback.db import get_sessionmaker
 from tests.fakes import FakePlex
 from tests.own import owner_with_own_library
 from tests.test_sonic_file import SOUNDS, _folder, results_file
-from tests.test_sync import CSRF, owner_with_library
+from tests.test_sync import CSRF
 
 URL = "/api/sonic/analyser"
 
@@ -112,7 +112,7 @@ async def test_the_choices_reach_the_analyser(app: FastAPI, plex: FakePlex, tmp_
 
 
 async def test_the_most_played_first(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     await _folder()
     # Lucky the most, then Glory Box (Portishead's only one played).
     await _played({303: 9, 304: 4, 300: 1})
@@ -150,7 +150,7 @@ async def test_a_dials_first_guess_from_the_words_at_its_ends(
 ) -> None:
     """The worker asks the analyser for the words at each dial's ends, reads their numbers
     back, and the dial has its places from them before anyone has answered."""
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     server_id = await _folder()
     path = tmp_path / "sonic.db"
     data_dir = get_settings().data_dir

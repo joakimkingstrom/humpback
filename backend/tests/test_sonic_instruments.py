@@ -13,8 +13,9 @@ from humpback import sonic_file, sonic_instruments
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from tests.fakes import CSRF, FakePlex
+from tests.own import connection, owner_with_own_library, signed_in
 from tests.test_sonic_file import _folder, results_file
-from tests.test_sync import connect, owner_with_library, run_queued_syncs, sign_in
+from tests.test_sync import run_queued_syncs
 
 WORDS = """
 CREATE TABLE words (name TEXT PRIMARY KEY, kind TEXT NOT NULL, phrase TEXT NOT NULL,
@@ -39,9 +40,9 @@ def word(file: sqlite3.Connection, name: str, numbers: list[float]) -> None:
 async def test_instruments_are_heard_where_they_stand_out(
     app: FastAPI, plex: FakePlex, tmp_path: Path
 ) -> None:
-    owner, sid = await owner_with_library(app, plex)
-    friend, _ = await sign_in(app, plex, "friend-token")
-    friend_sid = await connect(friend)
+    owner, sid = await owner_with_own_library(app)
+    friend = await signed_in(app, "friend", admin=owner)
+    friend_sid = await connection(friend)
     await run_queued_syncs()
     server_id = await _folder()
     path = tmp_path / "sonic.db"

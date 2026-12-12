@@ -14,9 +14,9 @@ from humpback import sonic_file, sonic_region
 from humpback.config import get_settings
 from humpback.playlists.definition import Definition
 from tests.fakes import FakePlex
+from tests.own import owner_with_own_library
 from tests.test_playlists import keys, preview
 from tests.test_sonic_file import _folder, _read, results_file
-from tests.test_sync import owner_with_library
 
 
 def numbers(data_dir: Path, rows: dict[str, Any]) -> None:
@@ -87,7 +87,7 @@ async def test_a_playlist_of_a_sound(
 ) -> None:
     """Portishead, and what sounds like them: found by the tracks' audio, the artists it
     mustn't sound like passed on, and the playlist's rules still applying."""
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     server_id = await _folder()
     path = tmp_path / "sonic.db"
     results_file(path, {k: [1, 0, 0, 0] for k in (300, 301, 303, 304, 305)})

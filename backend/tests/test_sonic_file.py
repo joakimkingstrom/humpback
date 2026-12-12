@@ -15,6 +15,7 @@ from humpback import sonic_file
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from tests.fakes import CSRF, FakePlex
+from tests.own import owner_with_own_library
 from tests.test_sync import connect, owner_with_library, run_queued_syncs, sign_in
 
 # The file's layout, as analyser/FORMAT.md has it.
@@ -75,7 +76,21 @@ def results_file(path: Path, sounds: dict[int, list[float]], *, version: int = 1
 
 
 async def _folder(prefix: str | None = "/m") -> int:
+    """The music folder is where the analyser read the files: /music. (A Plex server's
+    folder is mapped there; a library of our own has its folder there.)"""
     async with get_sessionmaker()() as db:
+        own = await db.scalar(text("SELECT id FROM plex_servers WHERE kind = 'own'"))
+        if own is not None:
+            for statement in (
+                "UPDATE plex_servers SET plex_path_prefix = '/music', local_path_prefix = '/music'",
+                "UPDATE music_folders SET path = '/music'",
+                "UPDATE tracks SET file_path = replace(file_path, '/m/', '/music/'),"
+                " part_key = replace(part_key, '/m/', '/music/')",
+            ):
+                await db.execute(text(statement))
+            await db.commit()
+            assert isinstance(own, int)
+            return own
         await db.execute(
             text("UPDATE plex_servers SET plex_path_prefix = :p, local_path_prefix = '/music'"),
             {"p": prefix},
@@ -145,7 +160,7 @@ async def test_the_file_is_matched_to_the_library(
 
 
 async def test_changes_in_the_file_follow(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     server_id = await _folder()
     path = tmp_path / "sonic.db"
     url = f"/api/servers/{sid}/sonic"
@@ -179,7 +194,7 @@ async def test_changes_in_the_file_follow(app: FastAPI, plex: FakePlex, tmp_path
 async def test_results_put_right_in_the_file_are_read_again(
     app: FastAPI, plex: FakePlex, tmp_path: Path
 ) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     server_id = await _folder()
     path = tmp_path / "sonic.db"
     url = f"/api/servers/{sid}/sonic"
@@ -288,7 +303,7 @@ ON_THE_WAY = {
 
 async def test_the_way_between_two(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
     """Our own sonic path: the tracks between two, in order, without what's like neither."""
-    await owner_with_library(app, plex)
+    await owner_with_own_library(app)
     server_id = await _folder()
     path = tmp_path / "sonic.db"
     results_file(path, ON_THE_WAY)
@@ -317,7 +332,7 @@ async def test_one_model_is_gone_by_and_the_others_are_kept(
 ) -> None:
     """A track may have several models' numbers of a kind (the results file's format 2). The
     app goes by one: the commonest, or the one an admin chose; the rest stay in the file."""
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     await _folder()
     path = tmp_path / "sonic.db"
     results_file(path, SOUNDS)
