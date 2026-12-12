@@ -13,7 +13,7 @@ export type BackgroundSettings = Schemas['BackgroundSettings']
 /** How long each cover stays, by speed (seconds); the next one fades in over FADE. */
 const SECONDS: Record<NonNullable<BackgroundSettings['speed']>, number> = { slow: 30, normal: 22, fast: 14 }
 const FADE = 2.5
-const SIZE = 1000 // px: the Plex image proxy's size for a full-window cover
+const SIZE = 1000 // px: the picture's size for a full-window cover
 
 /** Where a cover's slow pan starts and ends (percent), and whether it zooms in or out (about
  * half of them each way), different for each one shown. */

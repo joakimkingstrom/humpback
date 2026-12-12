@@ -1,6 +1,6 @@
 /**
- * The progress curve (as Plexamp draws it): a song's loudness along it, from Plex's analysis,
- * shaped for drawing. Plex gives one level per point (dB); now playing draws the curve mirrored
+ * The progress curve: a track's loudness along it, as measured,
+ * shaped for drawing. There's one level per point (dB); now playing draws the curve mirrored
  * above and below the line, the bar's rises from its top edge; loud parts tall, quiet ones
  * low, the quietest still a sliver.
  */

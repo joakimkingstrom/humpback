@@ -97,7 +97,7 @@ function Stats({ libraryId }: { libraryId: number }) {
 
 /**
  * The library's count of artists, albums or tracks, filled (from the left) as far as you've
- * heard them: played, by Plex or your history (scrobbles included); an artist or album when
+ * heard them: played, by the play count or your history (scrobbles included); an artist or album when
  * any of its tracks was, a track once whatever its versions. Hovered (or focused), the share
  * instead, and how many; the tracks one opens Tracks showing those never played.
  */

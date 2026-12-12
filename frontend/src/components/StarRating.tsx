@@ -15,7 +15,7 @@ function Star({ fill, size }: { fill: number; size: string }) {
 }
 
 /**
- * Interactive 5-star rating with half stars, on Plex's 0-10 scale. Click the left or right
+ * Interactive 5-star rating with half stars, on a 0-10 scale. Click the left or right
  * half of a star; clicking the current rating clears it. Keyboard: arrows step by half a
  * star, 1-5 set whole stars (Shift for the half below), 0 / Delete clears.
  */

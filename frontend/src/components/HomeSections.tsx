@@ -165,7 +165,7 @@ export function TopThisMonth({ libraryId }: { libraryId: number | null }) {
   )
 }
 
-/** Albums or artists most recently added to Plex. */
+/** Albums or artists most recently added. */
 export function RecentlyAdded({ libraryId }: { libraryId: number }) {
   const [kind, setKind] = useState<'album' | 'artist'>('album')
   const recent = useQuery({

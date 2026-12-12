@@ -31,7 +31,7 @@ export function usePlaylists(libraryId: number) {
   })
 }
 
-/** Your playlists in Plex that Humpback didn't make (made in Plex or Plexamp, or imported). */
+/** Your playlists that Humpback doesn't build (made by hand, brought over, or imported). */
 export function usePlexPlaylists(libraryId: number) {
   return useQuery({
     queryKey: playlistKeys.plex(libraryId),
@@ -40,7 +40,7 @@ export function usePlexPlaylists(libraryId: number) {
   })
 }
 
-/** Bring a regular Plex playlist into Humpback (the same playlist, to edit here). */
+/** Make an ordinary playlist one Humpback builds (the same playlist, to edit here). */
 export function useAdoptPlexPlaylist(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
@@ -211,7 +211,7 @@ export function useCreatePlaylistImport(libraryId: number) {
   return useMutation({
     mutationFn: (body: Schemas['PlaylistImportIn']) =>
       unwrap(api.POST('/api/libraries/{library_id}/playlists/import', { params: { path: { library_id: libraryId } }, body })),
-    // (It's one of your Plex playlists now: Play lists it.)
+    // (It's one of your playlists now: Play lists it.)
     onSuccess: () => void qc.invalidateQueries({ queryKey: playlistKeys.plex(libraryId) }),
   })
 }

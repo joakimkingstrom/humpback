@@ -9,7 +9,7 @@ type TimelineState = Schemas['TimelineIn']['state']
 
 const PLAYER_KEY = 'humpback-player-id'
 
-/** This browser's player id: Plex sees each browser as a player of its own. */
+/** This browser's player id: each browser is a player of its own. */
 function playerId(): string {
   let id = localStorage.getItem(PLAYER_KEY)
   if (!id || !/^[A-Za-z0-9-]{8,64}$/.test(id)) {
@@ -103,7 +103,7 @@ export async function fetchAlbumNeighbour(
 
 export type Lyrics = Schemas['LyricsOut']
 
-/** A song's loudness along it (dB), from Plex's analysis; empty when it has none. */
+/** A song's loudness along it (dB), as measured; empty when it hasn't been. */
 function fetchLevels(libraryId: number, itemKey: number): Promise<number[]> {
   return unwrap(
     api.GET('/api/libraries/{library_id}/player/tracks/{item_key}/levels', {
@@ -112,7 +112,7 @@ function fetchLevels(libraryId: number, itemKey: number): Promise<number[]> {
   ).then((r) => r.levels)
 }
 
-/** A song's loudness curve, for the progress lines (none while it loads, or when Plex has
+/** A song's loudness curve, for the progress lines (none while it loads, or when the track has
  * none). */
 export function useLevels(libraryId: number | null, itemKey: number | undefined) {
   return useQuery({

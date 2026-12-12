@@ -236,7 +236,7 @@ function Menu({
     }
   }, [])
 
-  // Its picture: a station's own, a playlist's image (already an address of ours), or Plex's.
+  // Its picture: a station's own, a playlist's image (already an address of ours), or the library's.
   const thumb =
     t.kind === 'radio'
       ? stationPicture(t.libraryId, t.station, 96)

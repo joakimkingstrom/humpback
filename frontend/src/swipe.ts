@@ -1,6 +1,6 @@
 /**
  * Swipe-to-rate: right for 2.5-5 stars, left for 2-0.5 stars (the further, the higher or
- * lower), down to skip. Ratings are on Plex's 0-10 scale (half stars = 1).
+ * lower), down to skip. Ratings are on a 0-10 scale (half stars = 1).
  */
 export type SwipeResult = { kind: 'rate'; rating: number } | { kind: 'skip' } | { kind: 'none' }
 

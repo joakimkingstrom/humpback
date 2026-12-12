@@ -19,7 +19,7 @@ type Album = {
 /**
  * An album's cover that opens larger when clicked, in a card: its video cover when it has
  * one. Server owners can look for a better cover from there (the sources, now and new side
- * by side, Save to Plex), without leaving the album.
+ * by side, Save), without leaving the album.
  */
 export function AlbumCoverView({
   libraryId,

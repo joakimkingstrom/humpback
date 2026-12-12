@@ -224,7 +224,7 @@ function imageHasName(p: Playlist) {
   return Boolean(art?.applied) && (art?.kind === 'preset' || (art?.kind === 'upload' && art.name_on_upload))
 }
 
-/** The playlist's image: the one uploaded to Plex, else a few of its album covers. */
+/** The playlist's image: the one made for it, else a few of its album covers. */
 function PlaylistPicture({ libraryId, playlist, className = '' }: { libraryId: number; playlist: Playlist; className?: string }) {
   const covers = (playlist.last_result as Result).covers ?? []
   const applied = playlist.art?.applied
@@ -335,7 +335,7 @@ function Icon({ name, className = 'size-4' }: { name: keyof typeof ICONS; classN
   )
 }
 
-/** Your other playlists in Plex (made in Plex or Plexamp, or imported from a file or a link):
+/** Your other playlists (made by hand, brought over, or imported from a file or a link):
  * to play, and (not in Play) a regular one brought into Humpback to edit. */
 function PlexPlaylists({ libraryId }: { libraryId: number }) {
   const found = usePlexPlaylists(libraryId)
@@ -712,7 +712,7 @@ function DeleteDialog({ libraryId, playlist, onClose }: { libraryId: number; pla
 // --- builder ---------------------------------------------------------------------------------
 
 /** Library → Playlists → a playlist: its image and details, and every song in it as last
- * built into Plex, in its order. */
+ * built, in its order. */
 export function PlaylistSongsPage() {
   const { active, blocker } = useLibraryServer()
   const id = Number(useParams().id)
@@ -1009,7 +1009,7 @@ type Draft = {
   lyrics: LyricsRule
   /** Only tracks the analysis hears this instrument in. */
   instrument: Instrument | null
-  /** Its image in Plex. */
+  /** Its image. */
   art: PlaylistArt
 }
 

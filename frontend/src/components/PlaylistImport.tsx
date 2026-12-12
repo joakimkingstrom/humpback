@@ -6,7 +6,7 @@ import { FilePicker } from './controls'
 import { Button, Card, Notice } from './ui'
 import { fieldFrame } from './looks'
 
-/** Bring a playlist in from Spotify, Apple Music, Tidal… (their exports) as a Plex playlist. */
+/** Bring a playlist in from Spotify, Apple Music, Tidal… (their exports) as a playlist. */
 export function PlaylistImport({ libraryId, extra }: { libraryId: number; extra?: ReactNode }) {
   const preview = usePreviewPlaylistImport(libraryId)
   const fromLink = usePreviewLinkImport(libraryId)

@@ -45,7 +45,7 @@ export function useWords(libraryId: number, kind: WordKind) {
   })
 }
 
-/** Artists per country (Plex's country, else MusicBrainz's). */
+/** Artists per country (the library's country, else MusicBrainz's). */
 export function useArtistCountries(libraryId: number) {
   return useQuery({
     queryKey: [...keys.all(libraryId), 'countries'],

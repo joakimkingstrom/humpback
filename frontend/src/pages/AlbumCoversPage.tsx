@@ -281,7 +281,7 @@ export function AlbumCovers({ libraryId }: { libraryId: number }) {
   )
 }
 
-/** One album's cover: now and a new one side by side, the sources below, and Save to Plex.
+/** One album's cover: now and a new one side by side, the sources below, and Save.
  * On this page, and from an album's own page (`back` names where Back goes, always shown). */
 export function CoverEditor({
   libraryId,

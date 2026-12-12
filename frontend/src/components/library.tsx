@@ -7,7 +7,7 @@ import { formatCount, formatRelative } from '../format'
 import { statTile } from './looks'
 import { Button, Notice, Spinner } from './ui'
 
-/** Square artwork from Plex, with a lettered placeholder when there's none (or it fails). */
+/** Square artwork, with a lettered placeholder when there's none (or it fails). */
 export function Artwork({
   libraryId,
   path,
@@ -53,7 +53,7 @@ export function Artwork({
   )
 }
 
-/** Read-only rating on Plex's 0-10 scale, shown as 5 stars with halves. */
+/** Read-only rating on a 0-10 scale, shown as 5 stars with halves. */
 export function Stars({ rating, className = '' }: { rating: number | null | undefined; className?: string }) {
   if (rating === null || rating === undefined) {
     return <span className={`text-xs text-muted ${className}`}>Unrated</span>

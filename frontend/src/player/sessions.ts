@@ -3,9 +3,9 @@ import { NO_DIALS } from '../dials'
 import { current, getPlayerState, playingSource, playingStation, resumeSession, stop, type StationSnapshot } from './engine'
 
 /**
- * Sessions (Play): "Save this session" keeps what's playing for later (a week): Plex's queue,
+ * Sessions (Play): "Save this session" keeps what's playing for later (a week): the queue,
  * the song and the place in it, and the songs from there on. The music stops. Resuming carries
- * on Plex's queue if Plex still has it (a radio goes on), or plays the saved songs; a station of
+ * on the queue if it's still there (a radio goes on), or plays the saved songs; a station of
  * Humpback's goes on from where it was.
  */
 

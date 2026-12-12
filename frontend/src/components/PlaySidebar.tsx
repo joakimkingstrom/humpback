@@ -244,7 +244,7 @@ function Sidebar({
       menu: { kind: 'playlist', libraryId, id, plexKey, title, thumb: thumb ?? pic },
     }
   }
-  // One of the person's other playlists in Plex (made in Plex or Plexamp, or imported).
+  // One of the person's other playlists (made by hand, brought over, or imported).
   const plexPlaylist = (key: number, title: string, thumb: string | null): Entry => {
     const p = plexOnes.find((x) => x.key === key)
     const play = () => void start(libraryId, { kind: 'playlist', key }, title)
@@ -501,13 +501,13 @@ function SidebarEditor({
   )
 }
 
-/** A pin's picture: Plex's (an album, an artist) or one of ours (a playlist's image). */
+/** A pin's picture: the library's (an album, an artist) or one of ours (a playlist's image). */
 function picture(libraryId: number, thumb: string | null | undefined): string | null {
   if (!thumb) return null
   return thumb.startsWith('/api/') ? thumb : imageUrl(libraryId, thumb, 80)
 }
 
-/** A playlist's picture: its own image, else its first album cover (as Plex has it). */
+/** A playlist's picture: its own image, else its first album cover (as the library has it). */
 function playlistPicture(libraryId: number, p: Playlist): string | null {
   if (p.art?.applied) return `/api/libraries/${libraryId}/playlists/${p.id}/image?v=${p.art.applied}`
   const covers = (p.last_result as { covers?: string[] }).covers ?? []
@@ -624,7 +624,7 @@ function Item({
     setDx(0)
   }
   // (The click that ends a swipe isn't one.)
-  // What a click on it does, for the pointer: a playlist or a Plex radio plays (it has no
+  // What a click on it does, for the pointer: a playlist or a radio plays (it has no
   // page of its own here); an album, an artist or your station opens its page.
   const clicks = e.open === e.play ? 'play' : 'open'
   const click = (ev: ReactMouseEvent, then: () => void) => {

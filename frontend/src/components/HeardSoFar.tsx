@@ -5,7 +5,7 @@ import { formatCount } from '../format'
 import { Notice, Spinner } from './ui'
 
 /**
- * Heard so far: the share of the library's songs you've played (Plex's plays or your history's,
+ * Heard so far: the share of the library's songs you've played (the play count or your history's,
  * scrobbles included; each song once, whatever its versions), as a ring. A click opens Tracks
  * showing the ones never played.
  */

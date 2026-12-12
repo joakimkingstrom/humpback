@@ -35,7 +35,7 @@ export function useActiveServer() {
   return { servers, active }
 }
 
-/** Plex artwork through the backend's image proxy (which adds the user's own token). */
+/** The library's pictures, through the backend. */
 export function imageUrl(libraryId: number, path: string | null | undefined, size = 256) {
   if (!path) return null
   const params = new URLSearchParams({ path, size: String(size) })

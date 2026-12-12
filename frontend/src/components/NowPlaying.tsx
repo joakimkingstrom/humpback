@@ -1158,7 +1158,7 @@ function clock(seconds: number): string {
 }
 
 /** The song's progress: press or drag anywhere on it; arrow keys. Drawn as the song's curve
- * (its loudness along it, mirrored, as Plexamp does) when Plex has analysed it, else a line. */
+ * (its loudness along it, mirrored) when it's been measured, else a line. */
 function Progress({ player }: { player: PlayerState }) {
   // A station that can't be skipped can't be jumped ahead in either: the curve only shows.
   const locked = Boolean(player.station && !player.station.rules.skip)

@@ -223,7 +223,7 @@ export function About({ libraryId, item }: { libraryId: number; item: QueueItem 
   )
 }
 
-/** The artist's picture: Plex's when it has one, else fanart.tv's background; nothing when
+/** The artist's picture: the library's when it has one, else fanart.tv's background; nothing when
  * neither has one. */
 function ArtistPicture({ libraryId, artistKey, plex }: { libraryId: number; artistKey: number; plex: string | null }) {
   const fanart = `/api/libraries/${libraryId}/library/artists/${artistKey}/fanart/background`

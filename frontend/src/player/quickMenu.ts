@@ -47,8 +47,8 @@ export type MenuTarget =
       queueItem?: number
     }
   | { kind: 'artist'; libraryId: number; key: number; title: string; thumb?: string | null }
-  /** One of Humpback's playlists (`id`), played as the playlist it is in Plex (`plexKey`). */
-  // (id: ours; null: one of the person's other playlists in Plex, by its Plex key.)
+  /** One of Humpback's playlists (`id`), played as the playlist it's built into (`plexKey`). */
+  // (id: ours; null: one of the person's other playlists, by its key.)
   | { kind: 'playlist'; libraryId: number; id: number | null; plexKey: number | null; title: string; thumb?: string | null }
   /** One of your stations (Humpback's own radio). */
   | { kind: 'radio'; libraryId: number; station: RadioStation; title: string }

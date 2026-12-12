@@ -245,7 +245,7 @@ function ArtworkEditor({ libraryId, isAdmin }: { libraryId: number; isAdmin: boo
   )
 }
 
-/** One artist's picture: now and a new one side by side, the sources below, and Save to Plex.
+/** One artist's picture: now and a new one side by side, the sources below, and Save.
  * On this page, and from an artist's own page (`back` names where Back goes, always shown). */
 export function ArtistEditor({
   libraryId,

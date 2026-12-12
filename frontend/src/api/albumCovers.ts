@@ -142,7 +142,7 @@ export function useApplyCover(libraryId: number) {
 export type BestOutcome = Schemas['AlbumBestOut']
 export type BestSource = NonNullable<Schemas['BestCoversJobIn']['sources']>[number]
 
-/** The best match (this very album, at least 1000 × 1000) found and saved to Plex. */
+/** The best match (this very album, at least 1000 × 1000) found and saved. */
 export function useApplyBest(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({

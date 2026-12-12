@@ -62,7 +62,7 @@ export function checkGuess(libraryId: number, mode: GameMode, target: number, gu
   )
 }
 
-/** Add the card's artist's five most popular songs to the game playlist in Plex. */
+/** Add the card's artist's five most popular songs to the game playlist. */
 export function useAddToGamePlaylist(libraryId: number) {
   return useMutation({
     mutationFn: (body: { mode: GameMode; target: number }) =>

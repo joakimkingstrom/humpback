@@ -36,7 +36,7 @@ const OPTIONS: ['before' | 'after', string, string][] = [
   ],
 ]
 
-/** Playlists made for gigs (in Plex, from setlist.fm's setlists), if you want them. */
+/** Playlists made for gigs (from setlist.fm's setlists), if you want them. */
 export function GigPlaylistsCard() {
   const me = useMe()
   const save = useSetPreferences()
@@ -125,7 +125,7 @@ export function GigPlaylistsCard() {
 
 type GigPlaylistItem = Schemas['GigPlaylistOut']
 
-/** The gigs' playlists: those in Plex, then (folded away until opened) those deleted or never
+/** The gigs' playlists: those there are, then (folded away until opened) those deleted or never
  * made. */
 function GigPlaylistList({ items }: { items: GigPlaylistItem[] }) {
   const [open, setOpen] = useState(false)

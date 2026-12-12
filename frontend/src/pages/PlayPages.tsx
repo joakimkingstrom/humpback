@@ -8,7 +8,7 @@ import { MoreButton } from '../components/QuickMenu'
 import { YourStations } from '../components/RadioStations'
 import { NewButton } from '../components/NewButton'
 
-/** Play mode's radios: the stations Plex offers for the library. */
+/** Play mode's radios: the stations for the library. */
 export function PlayRadiosPage() {
   const { active, blocker } = useLibraryServer()
   if (blocker) return blocker

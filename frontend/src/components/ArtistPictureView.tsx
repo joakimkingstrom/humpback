@@ -12,7 +12,7 @@ type Artist = { item_key: number; title: string; thumb: string | null | undefine
 
 /**
  * An artist's picture that opens larger when clicked. Server owners can find a better one
- * from there (the sources, now and new side by side, Save to Plex), without leaving the
+ * from there (the sources, now and new side by side, Save), without leaving the
  * artist, as with an album's cover. With no picture yet, a click goes straight to finding one
  * (for the owner; for anyone else there's nothing to open).
  */

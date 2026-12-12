@@ -4,8 +4,8 @@ import { useRate } from '../api/ratings'
 import { StarRating } from './StarRating'
 
 /**
- * Stars that save the rating to Plex when clicked (anywhere in the library). The change
- * shows straight away and is undone if Plex refuses it.
+ * Stars that save the rating when clicked (anywhere in the library). The change
+ * shows straight away and is undone if it isn't saved.
  */
 export function RateStars({
   libraryId,

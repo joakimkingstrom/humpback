@@ -153,7 +153,7 @@ function PresetTile({
   )
 }
 
-/** "3. Save to Plex" → Image: one of the server's presets (its colours changed for this
+/** "3. Save" → Image: one of the server's presets (its colours changed for this
  * playlist if wanted, and for an artist photo, a photo chosen or random), an upload, or none. */
 export function PlaylistImagePicker({
   libraryId,

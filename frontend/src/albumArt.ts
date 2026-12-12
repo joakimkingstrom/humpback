@@ -84,7 +84,7 @@ function fit(g: CanvasRenderingContext2D, text: string, width: number): string {
   return t + '…'
 }
 
-/** The line by the barcode: the record label (as Plex has it: no ℗, it may be wrong) and the
+/** The line by the barcode: the record label (as the library has it: no ℗, it may be wrong) and the
  * year; without a label, a made-up catalogue number. */
 export function backLine(seed: number, studio: string | null | undefined, year: number | null | undefined): string {
   return [studio?.trim() ? studio.trim().toUpperCase() : `PLX-${seed}`, year].filter(Boolean).join('  ·  ')
@@ -92,7 +92,7 @@ export function backLine(seed: number, studio: string | null | undefined, year: 
 
 /**
  * The back of a sleeve: the cover's main colour, a pattern, the track list in two sides,
- * the record label (Plex's, else a made-up catalogue number) and the year, and a barcode. Mirrored left to right: seen from behind
+ * the record label (the library's, else a made-up catalogue number) and the year, and a barcode. Mirrored left to right: seen from behind
  * as the record lies it's flipped top to bottom too, which together reads upside down, as a
  * fallen record's back would.
  */

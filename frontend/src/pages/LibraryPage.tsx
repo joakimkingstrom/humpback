@@ -158,7 +158,7 @@ const ALBUM_SORTS: { value: AlbumSort; label: string }[] = [
 ]
 const ALBUM_SORT_KEYS = ALBUM_SORTS.map((s) => s.value)
 
-/** Release types as the type filter names them (others as Plex has them). */
+/** Release types as the type filter names them (others as the library has them). */
 const TYPE_NAMES: Record<string, string> = {
   Album: 'Albums',
   EP: 'EPs',
@@ -1269,7 +1269,7 @@ const HERO_SIZING = {
   collapse: { label: 'Back to the usual size', icon: 'M7 4l5 5 5-5M7 20l5-5 5 5' },
 }
 
-/** Play mode's artist header: the artist's picture from Plex (else fanart.tv's background), the
+/** Play mode's artist header: the artist's picture (else fanart.tv's background), the
  * logo (else the name), and play and shuffle. Nothing to show: no header. */
 function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist: HeroArtist }) {
   const fanart = `/api/libraries/${libraryId}/library/artists/${a.item_key}/fanart`

@@ -30,10 +30,10 @@ import { fetchGuestDj, fetchRadioNext, specOf, type GuestDj, type StationRules, 
  * or switching modes never touches the music. React reads it through `usePlayer()`.
  *
  * Two audio elements ("decks"): one plays while the other has the next song loaded, and they
- * hand over when a song ends, so there's next to no gap. The queue is Plex's (it keeps it, as
- * it does Plexamp's); the engine holds the part around the playing song and reads more as it
- * goes. Plex is told what's playing (timelines, as Plexamp sends them), and the queue and the
- * place in it are remembered, so a reload comes back where it was (paused).
+ * hand over when a song ends, so there's next to no gap. The queue is the server's (it keeps
+ * it); the engine holds the part around the playing song and reads more as it goes. The
+ * server is told what's playing (timelines, which is where plays are counted), and the queue
+ * and the place in it are remembered, so a reload comes back where it was (paused).
  */
 
 export type Repeat = 'off' | 'all' | 'one'
@@ -450,7 +450,7 @@ function levelOf(d: Deck): number {
 }
 
 /** The gain loudness levelling plays a track at (dB), or null when it isn't levelled (it's
- * off, or Plex has no loudness for the track): for the signal path. */
+ * off, or there's no loudness for the track): for the signal path. */
 export function levelOfTrack(item: QueueItem): number | null {
   if (!levelling.on || item.gain == null) return null
   const at = state.items.findIndex((x) => x.item_id === item.item_id)
@@ -828,7 +828,7 @@ async function songEnded(): Promise<void> {
   return advance(1)
 }
 
-// Songs that failed in a row: a few and it stops (the server or Plex is likely down), rather
+// Songs that failed in a row: a few and it stops (the server is likely down), rather
 // than racing through the whole queue.
 let failures = 0
 const MAX_FAILURES = 3
@@ -1017,7 +1017,7 @@ export type Resumable = {
   station?: StationSnapshot | null
 }
 
-/** Carry on a saved session: Plex's queue if Plex still has it (a radio goes on), at the same
+/** Carry on a saved session: the queue if it's still there (a radio goes on), at the same
  * song and the same place in it; if it's gone, the saved songs, from the one that was playing.
  * A station of Humpback's goes on from where it was, keeping a few songs ahead again. */
 export async function resumeSession(libraryId: number, s: Resumable): Promise<void> {
@@ -1432,7 +1432,7 @@ export async function removeQueueItem(itemId: number): Promise<{ itemKey: number
   if (libraryId === null || queueId === null || !item || i < 0 || itemId === item.item_id || !canEditQueue()) return null
   const gone = state.items[i]
   const after = i > 0 ? state.items[i - 1].item_id : null
-  // (Gone at once; put back if Plex says no.)
+  // (Gone at once; put back if the server says no.)
   const was = state.items
   set({
     items: state.items.filter((x) => x.item_id !== itemId),
@@ -1487,7 +1487,7 @@ export async function moveQueueItem(itemId: number, after: number | null): Promi
   if (libraryId === null || queueId === null || !item || itemId === item.item_id || itemId === after || !canEditQueue()) return
   const from = state.items.findIndex((x) => x.item_id === itemId)
   if (from < 0) return
-  // (In its place at once; as Plex has it after.)
+  // (In its place at once; as the server has it after.)
   const rest = state.items.filter((x) => x.item_id !== itemId)
   const to = after === null ? 0 : rest.findIndex((x) => x.item_id === after) + 1
   const items = [...rest.slice(0, to), state.items[from], ...rest.slice(to)]
@@ -1629,7 +1629,7 @@ export async function restore(): Promise<void> {
     mediaSession(item)
     if (carry) await playIndex(state.index, { at: s.position ?? 0 })
   } catch {
-    stop() // (the queue's gone: Plex keeps them only so long)
+    stop() // (the queue's gone: they're kept only so long)
   }
 }
 
@@ -1664,7 +1664,7 @@ function carriesOn(): boolean {
   }
 }
 
-// --- remembering, and telling Plex and the system ------------------------------------------
+// --- remembering, and telling the server and the system ------------------------------------------
 
 let lastSaved = 0
 function remember() {
@@ -1703,7 +1703,7 @@ function timeline(kind: 'playing' | 'paused' | 'stopped' | 'buffering', at?: num
   }).catch(() => undefined)
 }
 
-// While playing: Plex hears every 15 seconds, and the place is remembered.
+// While playing: the server hears every 15 seconds, and the place is remembered.
 setInterval(() => {
   if (state.status !== 'playing') return
   if (Date.now() - lastTimeline >= TIMELINE_EVERY_MS) timeline('playing')

@@ -387,7 +387,7 @@ function Record({ libraryId, item, onTop }: { libraryId: number | null; item: It
         {src ? (
           <img src={src} alt="" draggable={false} className="size-full select-none object-cover" />
         ) : (
-          // No cover in Plex: a plain sleeve in the album's colour.
+          // No cover: a plain sleeve in the album's colour.
           <div className="size-full" style={{ background: item.colour ?? '#3a3a40' }} />
         )}
         <div className="absolute inset-0" style={{ background: SHEEN }} />
