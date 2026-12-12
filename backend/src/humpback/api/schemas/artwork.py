@@ -31,7 +31,7 @@ class ArtworkArtistOut(BaseModel):
     folder_queued: bool = Field(
         default=False, description="Apply: artist.jpg is being written by the worker."
     )
-    added_at: dt.datetime | None = Field(default=None, description="Added to Plex.")
+    added_at: dt.datetime | None = Field(default=None, description="Added to the library.")
 
 
 class ArtworkArtistPage(BaseModel):
@@ -156,7 +156,7 @@ AlbumCoverState = Literal["missing", "low", "ok", "unchecked"]
 AlbumCoverFilter = Literal["needs", "missing", "low", "ok", "all"]
 # Under how many pixels (on its shorter side) a cover counts as low resolution.
 LOW_RESOLUTIONS = (600, 1000, 1500)
-# name: by artist then album; added: newest in Plex first; changed: the covers changed here
+# name: by artist then album; added: newest first; changed: the covers changed here
 # most recently first; smallest: no cover first, then the smallest covers (the default,
 # except for "all", which is by name).
 AlbumCoverSort = Literal["name", "added", "changed", "smallest"]
@@ -168,7 +168,7 @@ class AlbumCoverOut(BaseModel):
     artist: str | None
     year: int | None
     thumb: str | None
-    width: int | None = Field(description="The cover's size in Plex, once measured.")
+    width: int | None = Field(description="The cover's size, once measured.")
     height: int | None
     state: AlbumCoverState = Field(
         description="missing: no cover (or one that can't be read); low: under low_px (600 by "
@@ -178,7 +178,7 @@ class AlbumCoverOut(BaseModel):
     kept: bool = Field(description="Marked as fine as it is: left out of the lists to improve.")
     source: str | None
     applied_at: dt.datetime | None
-    added_at: dt.datetime | None = Field(default=None, description="Added to Plex.")
+    added_at: dt.datetime | None = Field(default=None, description="Added to the library.")
 
 
 class AlbumCoverPage(BaseModel):
@@ -191,8 +191,8 @@ class AlbumCoverPage(BaseModel):
 
 class AlbumBestOut(BaseModel):
     outcome: Literal["applied", "not_found", "already"] = Field(
-        description="applied: saved to Plex; not_found: no cover of this album at least "
-        "1000 x 1000 (and square); already: Plex's cover is at least as big."
+        description="applied: saved; not_found: no cover of this album at least "
+        "1000 x 1000 (and square); already: the cover there is at least as big."
     )
     cover: AlbumCoverOut | None = Field(description="The album now (applied, already).")
     source: str | None = Field(description="Where the best match is from.")

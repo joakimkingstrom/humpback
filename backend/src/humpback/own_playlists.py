@@ -111,7 +111,7 @@ async def pictured(db: AsyncSession, library_id: int, user_id: int, key: int) ->
 
 
 async def listed(db: AsyncSession, library_id: int, user_id: int) -> list[dict[str, Any]]:
-    """The person's playlists, as Plex lists them."""
+    """The person's playlists."""
     rows = await db.scalars(
         select(OwnPlaylist)
         .where(OwnPlaylist.library_id == library_id, OwnPlaylist.user_id == user_id)

@@ -75,7 +75,7 @@ async def more_folders(db: AsyncSession) -> list[str]:
 async def first(db: AsyncSession) -> list[str]:
     """The files to analyse before the rest, as the analyser sees them: the tracks anyone has
     played, the most played first, then the other tracks by the artists played, the most
-    played artist's first. (Plays are Plex's counts or the listens, scrobbles included,
+    played artist's first. (Plays are the play counts or the listens, scrobbles included,
     whichever is more.)"""
     rows = await db.execute(
         text(

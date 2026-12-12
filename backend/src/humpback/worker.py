@@ -896,7 +896,7 @@ async def build_playlist(playlist_id: int) -> None:
 
 
 async def enqueue_playlist_build(playlist: Playlist) -> None:
-    """Queue a rebuild. One build per user's server at a time, so Plex isn't flooded."""
+    """Queue a rebuild. One build per user's server at a time, so the library isn't flooded."""
     try:
         await build_playlist.configure(
             lock=f"playlists-us-{playlist.connection_id}",
@@ -1330,7 +1330,7 @@ async def place_gigs_sweep(timestamp: int) -> None:
 @app.periodic(cron="25 * * * *", periodic_id="artist-countries")
 @app.task(queue="maintenance", queueing_lock="artist-countries")
 async def find_artist_countries(timestamp: int) -> None:
-    """Hourly: where artists without a country in Plex are from, on MusicBrainz (Library →
+    """Hourly: where artists without a country in the library are from, on MusicBrainz (Library →
     Stats map). A few hundred an hour; a big library is done over a day or two."""
     async with (
         get_sessionmaker()() as db,
@@ -1623,7 +1623,7 @@ async def _gig_playlists(user_id: int) -> None:
 @app.periodic(cron="30 4 * * *", periodic_id="delete-old-gig-playlists")
 @app.task(queue="maintenance", queueing_lock="old-gig-playlists", lock="gig-playlists")
 async def delete_old_gig_playlists_periodically(timestamp: int) -> None:
-    """Daily: gig playlists deleted (in Plex and here) for people who want them gone some
+    """Daily: gig playlists deleted for people who want them gone some
     time after the gig."""
     from sqlalchemy import text as sql
 

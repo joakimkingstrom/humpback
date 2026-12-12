@@ -113,7 +113,7 @@ class AlbumSummary(BaseModel):
     )
     release_type: str = Field(
         default="Album",
-        description="Album, EP, Single, Compilation, Live, Soundtrack… (from Plex's tags).",
+        description="Album, EP, Single, Compilation, Live, Soundtrack… (from the library's tags).",
     )
     video: str | None = Field(
         default=None,
@@ -214,7 +214,7 @@ class TrackOut(BaseModel):
     album_title: str | None
     album_thumb: str | None
     artist_item_key: int | None = Field(
-        default=None, description="The album's artist (Plex's grandparent), for the song's menu."
+        default=None, description="The album's artist, for the track's menu."
     )
     listens: int = Field(default=0, description="Your listens of this song (all sources).")
     seen_live: int = Field(default=0, description="Gigs you've been to where it was played.")
@@ -251,11 +251,11 @@ class TrackRow(BaseModel):
     recent_plays: int = Field(
         default=0, description="Listens in the last 30 days (your history, Plex plays and imports)."
     )
-    last_played: dt.datetime | None = Field(description="In Plex, or in your listens.")
-    user_rating: float | None = Field(description="0-10, as Plex has it.")
+    last_played: dt.datetime | None = Field(description="By the play count, or in your listens.")
+    user_rating: float | None = Field(description="0-10.")
     added_at: dt.datetime | None
     popularity: int | None = Field(
-        description="Popularity: Last.fm listeners, as Plex has them (Plex's popularity)."
+        description="Popularity: a count of listeners (Last.fm's, where it came over from Plex)."
     )
     genres: list[str] = Field(description="Its album's genres, else its artist's (at most 3).")
     format: str | None = Field(description="Its file's type (flac, mp3...), from its name.")
@@ -874,7 +874,7 @@ class HeardSoFarOut(BaseModel):
 
 class ArtistLinksOut(BaseModel):
     """An artist in the library, and how many of the library's other artists are similar to
-    it (by Plex's similar lists, either way: they list it, or it lists them)."""
+    it (by the similar-artist lists, either way: they list it, or it lists them)."""
 
     item_key: int
     title: str
@@ -990,7 +990,7 @@ class SongListens(BaseModel):
 
 class ItemListensOut(BaseModel):
     """The user's own listening history for an artist or album (from Humpback's
-    history, incl. imported Last.fm scrobbles; not Plex's play count)."""
+    history, incl. imported Last.fm scrobbles; not the item's play count)."""
 
     listens: int
     first_at: dt.datetime | None
@@ -1094,7 +1094,7 @@ class ArtistDetail(ArtistSummary):
     art: str | None
     country: str | None = Field(
         default=None,
-        description="Where they're from: an ISO 3166 code (Plex's, else MusicBrainz's).",
+        description="Where they're from: an ISO 3166 code (the library's, else MusicBrainz's).",
     )
     tags: list[TagOut]
     fanart: ArtistFanartOut | None = Field(
@@ -1163,7 +1163,7 @@ class AlbumDetail(AlbumSummary):
 
 
 class RecentItem(BaseModel):
-    """An album or artist recently added to Plex."""
+    """An album or artist recently added."""
 
     item_key: int
     title: str
@@ -1216,7 +1216,7 @@ class TracklistTrack(BaseModel):
 
 class AlbumTracklist(BaseModel):
     item_key: int
-    studio: str | None = Field(default=None, description="The record label, as Plex has it.")
+    studio: str | None = Field(default=None, description="The record label, as the library has it.")
     tracks: list[TracklistTrack]
 
 

@@ -1,12 +1,9 @@
 """Putting back what an artwork job changed, when it's cancelled.
 
-Before a job replaces an album's cover or an artist's picture in Plex, it notes the poster
-Plex had selected (Plex keeps every poster an item has had, so it can be selected again)
-and Humpback's record of it. Cancelling selects those posters again and restores the
-records. An artist.jpg already saved into an artist's folder stays.
-
-In a library of Humpback's own there's no Plex: the picture chosen before (or none) and the
-one the item was shown with are noted, and put back (humpback.own_pictures).
+Before a job replaces an album's cover or an artist's picture, the picture chosen before (or
+none) and the one the item was shown with are noted, with Humpback's record of it. Cancelling
+puts them back (humpback.own_pictures). An artist.jpg already saved into an artist's folder
+stays.
 """
 
 from __future__ import annotations

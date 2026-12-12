@@ -30,7 +30,7 @@ FREEFORM = {
     "musicbrainz_originalartistid": "MusicBrainz Original Artist Id",
 }
 POPM_EMAIL = "Windows Media Player 9 Series"
-# Plex's 0-10 (half stars) -> POPM's 0-255.
+# The 0-10 rating (half stars) -> POPM's 0-255.
 TO_POPM = {1: 13, 2: 1, 3: 54, 4: 64, 5: 118, 6: 128, 7: 186, 8: 196, 9: 242, 10: 255}
 FROM_POPM = {v: k for k, v in TO_POPM.items()}
 

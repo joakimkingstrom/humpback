@@ -4,7 +4,7 @@
   Unsplash" and links to the photographer and Unsplash (with utm parameters).
 - Choosing a photo tells Unsplash (its `download_location`), which counts the download.
 - The image Humpback makes from it (the playlist's name on it) is a new image, so it's
-  uploaded to Plex like any other; the credit stays in Humpback (the playlist's details).
+  saved like any other; the credit stays in Humpback (the playlist's details).
 
 The admin's access key (an Unsplash app's, in demo mode: 50 searches an hour) is sent only to
 Unsplash, in the Authorization header.

@@ -99,7 +99,7 @@ async def suggestions(
     for key, count in listens.all():
         found[key].listens = int(count)
     for key, suggestion in found.items():
-        # The spelling Plex uses most (capitalised over not, when as common); the best-loved
+        # The spelling used most (capitalised over not, when as common); the best-loved
         # sources first.
         suggestion.name = max(
             spellings[key].items(), key=lambda x: (x[1], not x[0].islower(), x[0])

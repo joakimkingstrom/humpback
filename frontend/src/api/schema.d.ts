@@ -9420,7 +9420,7 @@ export interface components {
         AlbumBestOut: {
             /**
              * Outcome
-             * @description applied: saved to Plex; not_found: no cover of this album at least 1000 x 1000 (and square); already: Plex's cover is at least as big.
+             * @description applied: saved; not_found: no cover of this album at least 1000 x 1000 (and square); already: the cover there is at least as big.
              * @enum {string}
              */
             outcome: "applied" | "not_found" | "already";
@@ -9473,7 +9473,7 @@ export interface components {
             thumb: string | null;
             /**
              * Width
-             * @description The cover's size in Plex, once measured.
+             * @description The cover's size, once measured.
              */
             width: number | null;
             /** Height */
@@ -9495,7 +9495,7 @@ export interface components {
             applied_at: string | null;
             /**
              * Added At
-             * @description Added to Plex.
+             * @description Added to the library.
              */
             added_at?: string | null;
         };
@@ -9540,7 +9540,7 @@ export interface components {
             play_rank?: number | null;
             /**
              * Release Type
-             * @description Album, EP, Single, Compilation, Live, Soundtrack… (from Plex's tags).
+             * @description Album, EP, Single, Compilation, Live, Soundtrack… (from the library's tags).
              * @default Album
              */
             release_type: string;
@@ -9833,7 +9833,7 @@ export interface components {
             play_rank?: number | null;
             /**
              * Release Type
-             * @description Album, EP, Single, Compilation, Live, Soundtrack… (from Plex's tags).
+             * @description Album, EP, Single, Compilation, Live, Soundtrack… (from the library's tags).
              * @default Album
              */
             release_type: string;
@@ -9851,7 +9851,7 @@ export interface components {
             item_key: number;
             /**
              * Studio
-             * @description The record label, as Plex has it.
+             * @description The record label, as the library has it.
              */
             studio?: string | null;
             /** Tracks */
@@ -9962,7 +9962,7 @@ export interface components {
             play_rank?: number | null;
             /**
              * Release Type
-             * @description Album, EP, Single, Compilation, Live, Soundtrack… (from Plex's tags).
+             * @description Album, EP, Single, Compilation, Live, Soundtrack… (from the library's tags).
              * @default Album
              */
             release_type: string;
@@ -10241,7 +10241,7 @@ export interface components {
             art: string | null;
             /**
              * Country
-             * @description Where they're from: an ISO 3166 code (Plex's, else MusicBrainz's).
+             * @description Where they're from: an ISO 3166 code (the library's, else MusicBrainz's).
              */
             country?: string | null;
             /** Tags */
@@ -10283,7 +10283,7 @@ export interface components {
         /**
          * ArtistLinksOut
          * @description An artist in the library, and how many of the library's other artists are similar to
-         *     it (by Plex's similar lists, either way: they list it, or it lists them).
+         *     it (by the similar-artist lists, either way: they list it, or it lists them).
          */
         ArtistLinksOut: {
             /** Item Key */
@@ -10344,7 +10344,7 @@ export interface components {
             name: string;
             /**
              * Similar To
-             * @description Library artists Plex names it as similar to.
+             * @description Library artists it's named as similar to.
              */
             similar_to: number;
             /**
@@ -10436,7 +10436,7 @@ export interface components {
             folder_queued: boolean;
             /**
              * Added At
-             * @description Added to Plex.
+             * @description Added to the library.
              */
             added_at?: string | null;
         };
@@ -11612,7 +11612,7 @@ export interface components {
             sound?: components["schemas"]["Sound"] | null;
             /**
              * Whole Library
-             * @description Every song in the library, like Plex's Library Radio (best with the dials and a size; the rules still apply).
+             * @description Every track in the library, like a library radio (best with the dials and a size; the rules still apply).
              * @default false
              */
             whole_library: boolean;
@@ -11927,7 +11927,7 @@ export interface components {
             bytes: number;
             /**
              * Sized
-             * @description Songs whose file size is known (Plex's, or the scan's).
+             * @description Tracks whose file size is known.
              */
             sized: number;
         };
@@ -12220,7 +12220,7 @@ export interface components {
             artist_feedback: boolean;
             /**
              * Playlist
-             * @description The Plex playlist songs are added to (created when missing).
+             * @description The playlist tracks are added to (created when missing).
              * @default Guess the intro
              */
             playlist: string;
@@ -12440,7 +12440,7 @@ export interface components {
         };
         /**
          * GigPlaylistSettings
-         * @description Playlists made for gigs (in Plex), per account.
+         * @description Playlists made for gigs, per account.
          */
         GigPlaylistSettings: {
             /**
@@ -13087,7 +13087,7 @@ export interface components {
         /**
          * ItemListensOut
          * @description The user's own listening history for an artist or album (from Humpback's
-         *     history, incl. imported Last.fm scrobbles; not Plex's play count).
+         *     history, incl. imported Last.fm scrobbles; not the item's play count).
          */
         ItemListensOut: {
             /** Listens */
@@ -13365,7 +13365,7 @@ export interface components {
         /**
          * LevelsOut
          * @description A song's loudness along it (for the progress curve): dB, evenly spaced from its start to
-         *     its end; empty when Plex hasn't analysed it.
+         *     its end; empty when it hasn't been measured.
          */
         LevelsOut: {
             /** Levels */
@@ -13421,7 +13421,7 @@ export interface components {
             tracks: number;
             /**
              * Growth
-             * @description Running totals at the end of each month, by when items were added to Plex.
+             * @description Running totals at the end of each month, by when items were added.
              */
             growth: components["schemas"]["GrowthPoint"][];
             /** Decades */
@@ -15494,7 +15494,7 @@ export interface components {
             lyrics_write?: components["schemas"]["NewMusicLyricsWrite"] | null;
             /**
              * Since
-             * @description Added to Plex after this counts as new.
+             * @description Added after this counts as new.
              */
             since: string | null;
             /**
@@ -15562,7 +15562,7 @@ export interface components {
             following: number;
             /**
              * Following With Mbid
-             * @description Of those, the ones Plex has a MusicBrainz ID for (only they can be read).
+             * @description Of those, the ones with a MusicBrainz ID (only they can be read).
              */
             following_with_mbid: number;
             /**
@@ -16588,7 +16588,7 @@ export interface components {
             kind: "album" | "artist" | "playlist" | "station";
             /**
              * Key
-             * @description The album's, artist's or Plex playlist's rating key, or a station's key.
+             * @description The album's, artist's or playlist's key, or a station's key.
              */
             key: string;
             /** Title */
@@ -16747,7 +16747,7 @@ export interface components {
             hide_artist_picture: boolean;
             /**
              * Fades
-             * @description Sweet fades: each song fades into the next, overlapping its quiet ending with the next one's quiet intro (from Plex's loudness ramps); an album's songs stay gapless.
+             * @description Sweet fades: each song fades into the next, overlapping its quiet ending with the next one's quiet intro (from the tracks' loudness ramps); an album's songs stay gapless.
              * @default true
              */
             fades: boolean;
@@ -16790,7 +16790,7 @@ export interface components {
             autoplay_albums: "next" | "previous" | "radio";
             /**
              * History
-             * @description What plays here goes into Plex's history (and from there into Humpback's and any scrobbling). Off: nothing played here is recorded, for trying things out (a staging build) or listening privately.
+             * @description What plays here goes into the listening history (and from there to any scrobbling). Off: nothing played here is recorded, for trying things out (a staging build) or listening privately.
              * @default true
              */
             history: boolean;
@@ -16829,7 +16829,7 @@ export interface components {
             quality_mobile: "original" | "cd" | "320" | "256" | "192" | "128" | "96";
             /**
              * Loudness
-             * @description Loudness levelling: each track played at the same loudness (Plex's analysis: its gain to ReplayGain's -18 LUFS; an album's tracks together keep the album's).
+             * @description Loudness levelling: each track played at the same loudness (the analysis: its gain to ReplayGain's -18 LUFS; an album's tracks together keep the album's).
              * @default false
              */
             loudness: boolean;
@@ -16894,7 +16894,7 @@ export interface components {
          * PlaylistArt
          * @description A playlist's image: a preset (the server's default, or the gigs' one, unless one is
          *     chosen), an uploaded image, a photo from Unsplash (always with the name on it, so it's a
-         *     new image), or none (Plex's own mosaic of album covers).
+         *     new image), or none (a mosaic of album covers).
          */
         PlaylistArt: {
             /**
@@ -16950,7 +16950,7 @@ export interface components {
             unsplash?: components["schemas"]["UnsplashChoice"] | null;
             /**
              * Applied
-             * @description What's in Plex (a digest).
+             * @description What's saved (a digest).
              */
             applied?: string | null;
         };
@@ -17113,7 +17113,7 @@ export interface components {
              * @enum {string}
              */
             schedule: "manual" | "daily" | "weekly" | "monthly";
-            /** @description Its image in Plex: the server's default preset unless said otherwise. */
+            /** @description Its image: the server's default preset unless said otherwise. */
             art?: components["schemas"]["PlaylistArt"];
         };
         /** PlaylistOut */
@@ -17223,7 +17223,7 @@ export interface components {
         };
         /**
          * PlaylistSongsOut
-         * @description A saved playlist's songs, as last built into Plex, in its order.
+         * @description A saved playlist's songs, as last built, in its order.
          */
         PlaylistSongsOut: {
             /** Songs */
@@ -17238,12 +17238,12 @@ export interface components {
         PlaylistSuggestionsOut: {
             /**
              * Similar
-             * @description Plex's similar artists, in your library.
+             * @description Similar artists, in your library.
              */
             similar: components["schemas"]["SeedArtist"][];
             /**
              * Sonic Artists
-             * @description Sonically similar (Plex Pass analysis).
+             * @description Sonically similar (the sonic analysis).
              */
             sonic_artists: components["schemas"]["SeedArtist"][];
             /** Sonic Tracks */
@@ -17285,7 +17285,7 @@ export interface components {
         };
         /**
          * PlexPlaylistOut
-         * @description One of your playlists in Plex that Humpback didn't make (made in Plex, Plexamp, or
+         * @description One of your playlists that Humpback doesn't build (made by hand, brought over, or
          *     imported from a file or a link).
          */
         PlexPlaylistOut: {
@@ -17297,7 +17297,7 @@ export interface components {
             summary?: string | null;
             /**
              * Smart
-             * @description A smart playlist: Plex keeps it up to date.
+             * @description A smart playlist: it keeps itself up to date.
              */
             smart: boolean;
             /** Tracks */
@@ -17306,7 +17306,7 @@ export interface components {
             duration_ms?: number | null;
             /**
              * Picture
-             * @description Its image's path in Plex.
+             * @description Its image's path.
              */
             picture?: string | null;
         };
@@ -17747,7 +17747,7 @@ export interface components {
             thumb: string | null;
             /**
              * User Rating
-             * @description 0-10, as Plex has it.
+             * @description 0-10.
              */
             user_rating?: number | null;
             /** Codec */
@@ -17777,12 +17777,12 @@ export interface components {
             peak: number | null;
             /**
              * Album Gain
-             * @description Its album's gain to the reference level, dB (Plex's).
+             * @description Its album's gain to the reference level, dB.
              */
             album_gain?: number | null;
             /**
              * Album Peak
-             * @description Its album's peak (Plex's).
+             * @description Its album's peak.
              */
             album_peak?: number | null;
             /**
@@ -18025,7 +18025,7 @@ export interface components {
             user_rating: number | null;
             /**
              * Plays
-             * @description Plex plays or listens in your history, whichever is more.
+             * @description The play count or the listens in your history, whichever is more.
              */
             plays: number;
         };
@@ -18083,7 +18083,7 @@ export interface components {
             user_rating: number;
             /**
              * Rated At
-             * @description When it was last rated (Plex or here).
+             * @description When it was last rated.
              */
             rated_at: string | null;
             /**
@@ -18098,7 +18098,7 @@ export interface components {
             undo_to?: number | null;
             /**
              * Undoable
-             * @description Rated here, and not changed since (ratings set in Plex have no undo).
+             * @description Rated here, and not changed since (ones brought over from Plex have none).
              * @default false
              */
             undoable: boolean;
@@ -18134,7 +18134,7 @@ export interface components {
         };
         /**
          * RecentItem
-         * @description An album or artist recently added to Plex.
+         * @description An album or artist recently added.
          */
         RecentItem: {
             /** Item Key */
@@ -18238,7 +18238,7 @@ export interface components {
             artists: number;
             /**
              * With Mbid
-             * @description Those Plex has a MusicBrainz ID for.
+             * @description Those with a MusicBrainz ID.
              */
             with_mbid: number;
             /**
@@ -18705,7 +18705,7 @@ export interface components {
         /**
          * SavedSessionIn
          * @description What's playing, saved for later: the queue and the place in it, and the songs from the
-         *     playing one on (what plays if Plex no longer has the queue); a station of Humpback's,
+         *     playing one on (what plays if the queue is gone); a station of Humpback's,
          *     to carry on.
          */
         SavedSessionIn: {
@@ -20577,7 +20577,7 @@ export interface components {
             play_rank?: number | null;
             /**
              * Release Type
-             * @description Album, EP, Single, Compilation, Live, Soundtrack… (from Plex's tags).
+             * @description Album, EP, Single, Compilation, Live, Soundtrack… (from the library's tags).
              * @default Album
              */
             release_type: string;
@@ -21120,7 +21120,7 @@ export interface components {
         };
         /**
          * TimelineIn
-         * @description What the player is doing, for Plex (Now Playing, and counting the play).
+         * @description What the player is doing (for counting the play).
          */
         TimelineIn: {
             /** Queue Id */
@@ -21401,7 +21401,7 @@ export interface components {
             album_thumb: string | null;
             /**
              * Artist Item Key
-             * @description The album's artist (Plex's grandparent), for the song's menu.
+             * @description The album's artist, for the track's menu.
              */
             artist_item_key?: number | null;
             /**
@@ -21470,19 +21470,19 @@ export interface components {
             recent_plays: number;
             /**
              * Last Played
-             * @description In Plex, or in your listens.
+             * @description By the play count, or in your listens.
              */
             last_played: string | null;
             /**
              * User Rating
-             * @description 0-10, as Plex has it.
+             * @description 0-10.
              */
             user_rating: number | null;
             /** Added At */
             added_at: string | null;
             /**
              * Popularity
-             * @description Popularity: Last.fm listeners, as Plex has them (Plex's popularity).
+             * @description Popularity: a count of listeners (Last.fm's, where it came over from Plex).
              */
             popularity: number | null;
             /**

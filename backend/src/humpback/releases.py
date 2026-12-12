@@ -232,11 +232,11 @@ class ArtistReleases:
 @dataclass
 class Coverage:
     artists: int  # library artists you can see (not "Various Artists")
-    with_mbid: int  # ... that Plex has a MusicBrainz ID for
+    with_mbid: int  # ... that have a MusicBrainz ID
     checked: int  # ... whose releases have been read
 
 
-# A server's albums, by MusicBrainz release group (Plex's, or the one Library -> Artwork
+# A server's albums, by MusicBrainz release group (the library's, or the one Library -> Artwork
 # found by name) and by artist and normalised title.
 _LIBRARY = """
     lib AS (
@@ -461,7 +461,7 @@ _FOLLOWING = text(
 @dataclass
 class Following:
     artists: int  # the user's artists on this server that count as followed
-    with_mbid: int  # ... that Plex has a MusicBrainz ID for (only those can be looked up)
+    with_mbid: int  # ... that have a MusicBrainz ID (only those can be looked up)
     read: int  # ... whose releases have been read from MusicBrainz
 
 

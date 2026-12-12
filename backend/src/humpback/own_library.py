@@ -94,7 +94,7 @@ async def ensure(db: AsyncSession, folder: str, name: str | None = None) -> Libr
         db.add(server)
     elif name:
         server.name = name
-    # (The files are where they are: no Plex in between to call them something else.)
+    # (The files are where they are.)
     # (The server's own row names the first folder too, for what only asks whether there's one.)
     server.plex_path_prefix = server.local_path_prefix = path
     await db.flush()

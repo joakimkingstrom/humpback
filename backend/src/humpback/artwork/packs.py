@@ -68,7 +68,7 @@ async def run_export(
     job: ArtworkJob,
     us: LibraryConnection,
 ) -> None:
-    """Zip the current Plex image of every artist marked done or custom."""
+    """Zip the current picture of every artist marked done or custom."""
     from humpback.artwork.jobs import utcnow
     from humpback.plex.server import client_for
 

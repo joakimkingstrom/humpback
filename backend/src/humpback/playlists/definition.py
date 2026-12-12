@@ -152,7 +152,7 @@ class Definition(BaseModel):
     )
     whole_library: bool = Field(
         default=False,
-        description="Every song in the library, like Plex's Library Radio (best with the dials "
+        description="Every track in the library, like a library radio (best with the dials "
         "and a size; the rules still apply).",
     )
     dials: Dials = Field(

@@ -136,7 +136,7 @@ async def _run_piped(
     make: Command = _command,
     limit_s: float = FFMPEG_TIMEOUT,
 ) -> tuple[int, str]:
-    """ffmpeg reading the file from a pipe while it streams from Plex."""
+    """ffmpeg reading the file from a pipe while it streams from the media service."""
     proc = await asyncio.create_subprocess_exec(
         *make(exe, "pipe:0", target),
         stdin=asyncio.subprocess.PIPE,

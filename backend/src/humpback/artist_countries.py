@@ -47,7 +47,7 @@ class ArtistKey:
 
 
 async def plex_countries(db: AsyncSession, library_id: int) -> dict[int, str]:
-    """Artists' countries from Plex's country tags (the first one Humpback knows)."""
+    """Artists' countries from the library's country tags (the first one Humpback knows)."""
     rows = await db.execute(
         select(ItemTag.item_key, Tag.name)
         .join(Tag, Tag.id == ItemTag.tag_id)
@@ -62,7 +62,7 @@ async def plex_countries(db: AsyncSession, library_id: int) -> dict[int, str]:
 
 
 async def artist_country(db: AsyncSession, library_id: int, artist: ArtistKey) -> str | None:
-    """One artist's country (ISO code): Plex's, else MusicBrainz's (None: not known yet)."""
+    """One artist's country (ISO code): the library's, else MusicBrainz's (None: not known yet)."""
     names = await db.scalars(
         select(Tag.name)
         .join(ItemTag, ItemTag.tag_id == Tag.id)
@@ -87,7 +87,7 @@ async def artist_country(db: AsyncSession, library_id: int, artist: ArtistKey) -
 async def countries_for(
     db: AsyncSession, library_id: int, artists: Iterable[ArtistKey]
 ) -> tuple[dict[int, str], int]:
-    """Each artist's country (Plex's, else MusicBrainz's), and how many are still waiting
+    """Each artist's country (the library's, else MusicBrainz's), and how many are still waiting
     for a MusicBrainz lookup."""
     artists = list(artists)
     plex = await plex_countries(db, library_id)
@@ -114,7 +114,7 @@ async def countries_for(
 
 
 async def to_look_up(db: AsyncSession, now: dt.datetime, limit: int = BATCH) -> list[ArtistKey]:
-    """Artists (on any server) with no country from Plex, not looked up yet (or not found
+    """Artists (on any server) with no country in the library, not looked up yet (or not found
     a while ago); those with a MusicBrainz ID first."""
     has_country = (
         select(ItemTag.item_key)

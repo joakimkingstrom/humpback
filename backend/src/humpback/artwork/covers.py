@@ -57,7 +57,7 @@ class CoverError(Exception):
 class AlbumRef:
     title: str
     artist: str | None
-    mbid: str | None  # Plex's (a release or a release group)
+    mbid: str | None  # the library's (a release or a release group)
 
 
 # --- measuring the covers -------------------------------------------------------------------
@@ -222,7 +222,7 @@ async def release_group(
     cover: AlbumCover,
     album: AlbumRef,
 ) -> str | None:
-    """The album's MusicBrainz release group: found by name when Plex has no MBID (kept)."""
+    """The album's MusicBrainz release group: found by name when the library has no MBID (kept)."""
     if cover.mbid:
         return cover.mbid
     if not album.artist:
@@ -677,7 +677,7 @@ async def cover_row(db: AsyncSession, album: Album) -> AlbumCover:
 
 @dataclass
 class BestOutcome:
-    # applied | not_found (nothing this album and big enough) | already (Plex's is as big)
+    # applied | not_found (nothing this album and big enough) | already (the one there is as big)
     outcome: Literal["applied", "not_found", "already"]
     match: BestMatch | None = None
     cover: AlbumCover | None = None
@@ -695,7 +695,7 @@ async def apply_best(
     user_id: int,
     use: Sequence[str] = BEST_SOURCES,
 ) -> BestOutcome:
-    """Find the best match (see best_match) and save it to Plex, unless the cover there is
+    """Find the best match (see best_match) and save it, unless the cover there is
     already at least as big."""
     row = await cover_row(db, album)
     match, problems = await best_match(
@@ -718,7 +718,7 @@ BEST_PACE = 3.5  # seconds an album at least, in a job: iTunes allows ~20 search
 async def run_best_covers(
     db: AsyncSession, http: httpx.AsyncClient, settings: Settings, job: Any, us: LibraryConnection
 ) -> None:
-    """An artwork job: the best match for each of the albums listed, saved to Plex."""
+    """An artwork job: the best match for each of the albums listed, saved."""
     from humpback.artwork import undo
     from humpback.db.instance import get_tidal_client
     from humpback.db.models import Artist, ArtworkJob

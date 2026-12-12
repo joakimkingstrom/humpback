@@ -37,7 +37,7 @@ class QueueItemOut(BaseModel):
     artist_item_key: int | None
     duration_ms: int | None
     thumb: str | None
-    user_rating: float | None = Field(default=None, description="0-10, as Plex has it.")
+    user_rating: float | None = Field(default=None, description="0-10.")
     codec: str | None
     container: str | None
     bitrate: int | None = Field(description="kbps.")
@@ -47,9 +47,9 @@ class QueueItemOut(BaseModel):
     gain: float | None = Field(description="The gain to the reference level, dB.")
     peak: float | None
     album_gain: float | None = Field(
-        default=None, description="Its album's gain to the reference level, dB (Plex's)."
+        default=None, description="Its album's gain to the reference level, dB."
     )
-    album_peak: float | None = Field(default=None, description="Its album's peak (Plex's).")
+    album_peak: float | None = Field(default=None, description="Its album's peak.")
     start_ramp: list[list[float]] = Field(
         description="The intro's level rising: (dB, seconds from the start) pairs."
     )
@@ -92,7 +92,7 @@ class LyricLineOut(BaseModel):
 
 class LevelsOut(BaseModel):
     """A song's loudness along it (for the progress curve): dB, evenly spaced from its start to
-    its end; empty when Plex hasn't analysed it."""
+    its end; empty when it hasn't been measured."""
 
     levels: list[float]
 
@@ -154,7 +154,7 @@ class SavedStation(BaseModel):
 
 class SavedSessionIn(BaseModel):
     """What's playing, saved for later: the queue and the place in it, and the songs from the
-    playing one on (what plays if Plex no longer has the queue); a station of Humpback's,
+    playing one on (what plays if the queue is gone); a station of Humpback's,
     to carry on."""
 
     label: str | None = Field(default=None, max_length=500)
@@ -177,7 +177,7 @@ class QueueMove(BaseModel):
 
 
 class TimelineIn(BaseModel):
-    """What the player is doing, for Plex (Now Playing, and counting the play)."""
+    """What the player is doing (for counting the play)."""
 
     queue_id: int
     item_id: int

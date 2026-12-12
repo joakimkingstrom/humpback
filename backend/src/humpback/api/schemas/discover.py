@@ -21,7 +21,7 @@ class SuggestionArtOut(BaseModel):
 class ArtistSuggestionOut(BaseModel):
     key: str
     name: str
-    similar_to: int = Field(description="Library artists Plex names it as similar to.")
+    similar_to: int = Field(description="Library artists it's named as similar to.")
     sources: list[SuggestionSourceOut] = Field(description="Some of them, most played first.")
     listens: int = Field(description="Your listens to it (scrobbles count too).")
     art: SuggestionArtOut | None = Field(

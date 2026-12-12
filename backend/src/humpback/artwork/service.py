@@ -81,7 +81,7 @@ def unsign_ref(settings: Settings, token: str) -> str:
 async def artist_mbid(
     db: AsyncSession, http: httpx.AsyncClient, settings: Settings, artist: Artist
 ) -> str | None:
-    """Plex's MusicBrainz ID for the artist, else one found on MusicBrainz by name."""
+    """The library's MusicBrainz ID for the artist, else one found on MusicBrainz by name."""
     if artist.mbid:
         return artist.mbid
     row = await db.get(ArtistArtwork, (artist.library_id, artist.item_key))
@@ -155,7 +155,7 @@ async def cached_search(
 async def ref_bytes(
     http: httpx.AsyncClient, client: AnyClient, ref: str, size: int = 1000
 ) -> bytes:
-    """The image behind a signed reference: a public URL, or a Plex poster."""
+    """The image behind a signed reference: a public URL, or a picture the library keeps."""
     try:
         if ref.startswith("plex:"):
             data, _ = await client.photo(ref.removeprefix("plex:"), size)
@@ -285,7 +285,7 @@ async def apply(
     *,
     in_worker: bool = True,
 ) -> Applied:
-    """Render the image and make it the artist's poster in Plex (and, if set up, save it
+    """Render the image and make it the artist's picture (and, if set up, save it
     as artist.jpg in the artist's folder). Only the worker writes music folders: called
     from the web app (`in_worker=False`), the image is queued for it (`Applied.folder_queued`)."""
     jpeg = await render(http, settings, client, artist, spec, transform)

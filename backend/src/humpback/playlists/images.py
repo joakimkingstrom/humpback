@@ -261,7 +261,7 @@ class UnsplashChoice(BaseModel):
 class PlaylistArt(BaseModel):
     """A playlist's image: a preset (the server's default, or the gigs' one, unless one is
     chosen), an uploaded image, a photo from Unsplash (always with the name on it, so it's a
-    new image), or none (Plex's own mosaic of album covers)."""
+    new image), or none (a mosaic of album covers)."""
 
     kind: Literal["preset", "upload", "photo", "none"] = "none"
     preset_id: int | None = Field(default=None, description="None: the server's default.")
@@ -279,7 +279,7 @@ class PlaylistArt(BaseModel):
     upload: str | None = Field(default=None, description="An uploaded image's id.")
     name_on_upload: bool = Field(default=True, description="The name on the uploaded image.")
     unsplash: UnsplashChoice | None = Field(default=None, description="A photo from Unsplash.")
-    applied: str | None = Field(default=None, description="What's in Plex (a digest).")
+    applied: str | None = Field(default=None, description="What's saved (a digest).")
 
     @field_validator("colors")
     @classmethod
@@ -320,7 +320,7 @@ def save_upload(settings: Settings, data: bytes) -> str:
 
 
 def built_path(settings: Settings, playlist_id: int) -> Path:
-    """The image last uploaded to Plex for a playlist (shown on the playlists page)."""
+    """The image last made for a playlist (shown on the playlists page)."""
     return uploads_dir(settings) / "built" / f"{playlist_id}.jpg"
 
 
@@ -370,7 +370,7 @@ COVER_PX = 340  # each album cover in a 3 x 3 mosaic of a 1000 px image
 
 
 async def album_covers(client: AnyClient, thumbs: list[str]) -> list[bytes]:
-    """Albums' covers from Plex (small: a ninth of the image each); those that fail are skipped."""
+    """Albums' covers (small: a ninth of the image each); those that fail are skipped."""
     from humpback.errors import LibraryError
 
     async def one(thumb: str) -> bytes | None:
@@ -405,7 +405,7 @@ async def apply(
     playlist: Playlist,
     songs: list[Song],
 ) -> None:
-    """Draw the playlist's image and upload it to Plex, unless what's there is the same."""
+    """Draw the playlist's image and save it, unless what's there is the same."""
     art = PlaylistArt.model_validate(playlist.art or {})
     if art.kind == "none" or playlist.playlist_key is None:
         return

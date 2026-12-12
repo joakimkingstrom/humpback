@@ -24,7 +24,7 @@ class GameSettings(BaseModel):
         default="Guess the intro",
         min_length=1,
         max_length=100,
-        description="The Plex playlist songs are added to (created when missing).",
+        description="The playlist tracks are added to (created when missing).",
     )
     popularity: Literal["popular", "mixed", "deep"] = Field(
         default="popular", description="Well-known songs, any, or deep cuts."
@@ -63,7 +63,7 @@ class ReleaseSettings(BaseModel):
 
 
 class GigPlaylistSettings(BaseModel):
-    """Playlists made for gigs (in Plex), per account."""
+    """Playlists made for gigs, per account."""
 
     before: bool = Field(
         default=False,
@@ -180,7 +180,7 @@ class PlayerSettings(BaseModel):
     fades: bool = Field(
         default=True,
         description="Sweet fades: each song fades into the next, overlapping its quiet ending "
-        "with the next one's quiet intro (from Plex's loudness ramps); an album's songs stay "
+        "with the next one's quiet intro (from the tracks' loudness ramps); an album's songs stay "
         "gapless.",
     )
     fade_seconds: int = Field(default=15, ge=5, le=30, description="The longest a fade is.")
@@ -209,8 +209,8 @@ class PlayerSettings(BaseModel):
     )
     history: bool = Field(
         default=True,
-        description="What plays here goes into Plex's history (and from there into Humpback's "
-        "and any scrobbling). Off: nothing played here is recorded, for trying things out (a "
+        description="What plays here goes into the listening history (and from there to any "
+        "scrobbling). Off: nothing played here is recorded, for trying things out (a "
         "staging build) or listening privately.",
     )
     autoplay_recent: bool = Field(
@@ -239,7 +239,7 @@ class PlayerSettings(BaseModel):
     )
     loudness: bool = Field(
         default=False,
-        description="Loudness levelling: each track played at the same loudness (Plex's "
+        description="Loudness levelling: each track played at the same loudness (the "
         "analysis: its gain to ReplayGain's -18 LUFS; an album's tracks together keep the "
         "album's).",
     )
@@ -326,7 +326,7 @@ class Pin(BaseModel):
     key: str = Field(
         min_length=1,
         max_length=300,
-        description="The album's, artist's or Plex playlist's rating key, or a station's key.",
+        description="The album's, artist's or playlist's key, or a station's key.",
     )
     title: str = Field(max_length=500)
     subtitle: str | None = Field(default=None, max_length=500)

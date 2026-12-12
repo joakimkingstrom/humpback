@@ -329,7 +329,7 @@ async def look_up_musicbrainz(http: httpx.AsyncClient, mbid: str) -> Found:
 # --- the worker's runs -----------------------------------------------------------------------
 
 # Every song in the libraries, once (by normalised artist and title): its artist and title as
-# the library has them, a recording MBID (the files' tag first, then Plex's), how much people
+# the library has them, a recording MBID (the files' tag first, then the library's), how much people
 # play and rate it, and what's known about it. "fresh": never looked up, or due again (an
 # error a day ago, nothing found half a year ago), so asked of every source again.
 _SONGS = """

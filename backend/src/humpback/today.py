@@ -1,6 +1,6 @@
 """Today in music: what happened in music on this day, for Play's "Today in music" widget.
 
-- **Your library's**: albums that came out on this day (Plex's release dates), and the births and
+- **Your library's**: albums that came out on this day (by their release dates), and the births and
   deaths of your artists, and the bands formed and split, from Wikidata (by the MusicBrainz IDs
   the library has: exact matches, no guessing by name), with MusicBrainz's life-span where
   Wikidata has nothing.

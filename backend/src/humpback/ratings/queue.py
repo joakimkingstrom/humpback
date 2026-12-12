@@ -108,7 +108,7 @@ _ARTISTS = """
 _BASE: dict[str, str] = {"track": _TRACKS, "album": _ALBUMS, "artist": _ARTISTS}
 
 # Genres (and other tags) live on artists and albums; songs inherit their album's tags,
-# then their artist's, and artists their albums' (where Plex puts most styles and moods).
+# then their artist's, and artists their albums' (where most styles and moods are).
 _TAG_FILTER = """
     AND EXISTS (
         SELECT 1 FROM item_tags it

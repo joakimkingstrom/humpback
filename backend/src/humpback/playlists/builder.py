@@ -298,7 +298,7 @@ async def add_sound(
 ) -> None:
     """Give the songs their energy and how heavy they are. Both are a song's place among the
     library's, from our own analysis of its sound (humpback.sonic_dials), where it has
-    one. Energy without a place comes from Plex's words for the song, its album and its
+    one. Energy without a place comes from the library's words for the track, its album and its
     artist, as it always did; heavy has nothing else to go on. `own`: their places on the
     server's own dials too."""
     placed: dict[int, tuple[float | None, float | None]] = {}
@@ -514,7 +514,7 @@ async def similar_artists(
     artists: list[int],
     limit: int = 20,
 ) -> list[Any]:
-    """Library artists Plex lists as similar to the chosen ones (shared by most first)."""
+    """Library artists listed as similar to the chosen ones (shared by most first)."""
     if not artists:
         return []
     rows = await db.execute(

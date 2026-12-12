@@ -27,9 +27,9 @@ def visible(
 
 
 def plays_of(state: Any) -> Any:
-    """Plays shown for an item: Plex's own count or the listens in the user's history
-    (Plex plays plus imported Last.fm / ListenBrainz scrobbles), whichever is higher.
-    Plex only knows plays from when it was in use; the history usually goes further back."""
+    """Plays shown for an item: its own count or the listens in the user's history
+    (plays here plus imported Last.fm / ListenBrainz scrobbles), whichever is higher.
+    The count only knows plays from when it was kept; the history usually goes further back."""
     return func.greatest(state.view_count, state.listens)
 
 
@@ -58,7 +58,7 @@ def album_has_tag(library_id: int, tag_id: int) -> ColumnElement[bool]:
 
 
 def artist_has_tag(library_id: int, tag_id: int) -> ColumnElement[bool]:
-    """The artist has the tag, or one of their albums has it. Plex puts most styles and
+    """The artist has the tag, or one of their albums has it. Most styles and
     moods on albums, so an artist's own tags alone would miss them."""
     tagged = select(ItemTag.item_key).where(
         ItemTag.library_id == library_id, ItemTag.tag_id == tag_id

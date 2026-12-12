@@ -24,7 +24,7 @@ class FileTypeCount(BaseModel):
     format: str = Field(description='The file extension, lower case ("flac"); "" when unknown.')
     tracks: int
     bytes: int = Field(description="The files' size, of those whose size is known.")
-    sized: int = Field(description="Songs whose file size is known (Plex's, or the scan's).")
+    sized: int = Field(description="Tracks whose file size is known.")
 
 
 class LibraryStatsOut(BaseModel):
@@ -32,7 +32,7 @@ class LibraryStatsOut(BaseModel):
     albums: int
     tracks: int
     growth: list[GrowthPoint] = Field(
-        description="Running totals at the end of each month, by when items were added to Plex."
+        description="Running totals at the end of each month, by when items were added."
     )
     decades: list[DecadeCount]
     undated_albums: int

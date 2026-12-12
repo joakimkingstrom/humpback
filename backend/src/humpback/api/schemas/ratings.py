@@ -36,7 +36,9 @@ class RateItemOut(BaseModel):
     summary: str | None = Field(description="Album review or artist biography.")
     critic_rating: float | None
     user_rating: float | None = Field(description="0-10; for songs, of any release.")
-    plays: int = Field(description="Plex plays or listens in your history, whichever is more.")
+    plays: int = Field(
+        description="The play count or the listens in your history, whichever is more."
+    )
 
 
 class RatingIn(BaseModel):
@@ -57,14 +59,14 @@ class RatedItemOut(BaseModel):
     subtitle: str | None = Field(description="Songs: artist · album; albums: artist.")
     thumb: str | None
     user_rating: float
-    rated_at: dt.datetime | None = Field(description="When it was last rated (Plex or here).")
+    rated_at: dt.datetime | None = Field(description="When it was last rated.")
     link_key: int | None = Field(description="The album (songs, albums) or artist to link to.")
     undo_to: float | None = Field(
         default=None, description="The rating an undo would put back (None: unrated)."
     )
     undoable: bool = Field(
         default=False,
-        description="Rated here, and not changed since (ratings set in Plex have no undo).",
+        description="Rated here, and not changed since (ones brought over from Plex have none).",
     )
 
 

@@ -12,7 +12,7 @@ Songs are matched to the library by title (a cover, if the artist's own version 
 there, as the original artist's), and saved as a smart playlist of those songs in that
 order, which the worker builds. A playlist that's deleted isn't made again.
 
-People can also have them deleted (in Plex and here) some days, weeks or months after the
+People can also have them deleted some days, weeks or months after the
 gig, by a daily job; they aren't made again either.
 """
 
@@ -728,8 +728,8 @@ async def delete_old_gig_playlists(
     user: User,
     now: dt.datetime | None = None,
 ) -> int:
-    """Delete the user's gig playlists that are old enough (their setting), in Plex and here.
-    Their records stay, so they aren't made again. One that Plex can't delete now is left
+    """Delete the user's gig playlists that are old enough (their setting).
+    Their records stay, so they aren't made again. One that can't be deleted now is left
     for the next run. Returns how many went. Commits as it goes."""
     if delete_after(user)[0] == 0:
         return 0

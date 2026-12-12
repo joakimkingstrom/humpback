@@ -24,7 +24,7 @@ from humpback.plex.server import AnyClient, client_for
 
 log = logging.getLogger(__name__)
 
-THUMB = 64  # px, from Plex's photo transcoder
+THUMB = 64  # px
 BATCH = 2000  # covers per run (a few minutes on a local server)
 AT_ONCE = 6
 # How colours are worked out: covers worked out by an older method are looked at again.

@@ -404,7 +404,7 @@ async def container(
     )
     metadata = []
     for item_id, key in shown:
-        if key not in found:  # (its file has gone since: not in what's sent, as Plex leaves it out)
+        if key not in found:  # (its file has gone since: not in what's sent)
             continue
         track, album, artist, rating, suffix, audio, lufs = found[key]
         metadata.append(

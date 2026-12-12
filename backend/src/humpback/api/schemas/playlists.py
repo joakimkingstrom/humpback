@@ -33,8 +33,8 @@ class PlaylistSearchOut(BaseModel):
 
 
 class PlaylistSuggestionsOut(BaseModel):
-    similar: list[SeedArtist] = Field(description="Plex's similar artists, in your library.")
-    sonic_artists: list[SeedArtist] = Field(description="Sonically similar (Plex Pass analysis).")
+    similar: list[SeedArtist] = Field(description="Similar artists, in your library.")
+    sonic_artists: list[SeedArtist] = Field(description="Sonically similar (the sonic analysis).")
     sonic_tracks: list[SeedTrack]
 
 
@@ -51,7 +51,7 @@ class PlaylistSong(BaseModel):
 
 
 class PlaylistSongsOut(BaseModel):
-    """A saved playlist's songs, as last built into Plex, in its order."""
+    """A saved playlist's songs, as last built, in its order."""
 
     songs: list[PlaylistSong]
     built: bool = Field(description="False until it's been built once.")
@@ -74,7 +74,7 @@ class PlaylistIn(BaseModel):
     schedule: Schedule = "manual"
     art: PlaylistArt = Field(
         default_factory=lambda: PlaylistArt(kind="preset"),
-        description="Its image in Plex: the server's default preset unless said otherwise.",
+        description="Its image: the server's default preset unless said otherwise.",
     )
 
 
@@ -149,16 +149,16 @@ class PlaylistImportIn(BaseModel):
 
 
 class PlexPlaylistOut(BaseModel):
-    """One of your playlists in Plex that Humpback didn't make (made in Plex, Plexamp, or
+    """One of your playlists that Humpback doesn't build (made by hand, brought over, or
     imported from a file or a link)."""
 
     key: int
     title: str
     summary: str | None = None
-    smart: bool = Field(description="A smart playlist: Plex keeps it up to date.")
+    smart: bool = Field(description="A smart playlist: it keeps itself up to date.")
     tracks: int
     duration_ms: int | None = None
-    picture: str | None = Field(default=None, description="Its image's path in Plex.")
+    picture: str | None = Field(default=None, description="Its image's path.")
 
 
 class PlaylistImportOut(BaseModel):

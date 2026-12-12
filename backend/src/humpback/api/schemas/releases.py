@@ -31,7 +31,7 @@ class NewReleasesOut(BaseModel):
     items: list[NewReleaseOut] = Field(description="Newest first; coming ones first of all.")
     following: int = Field(description="How many of your artists count as followed.")
     following_with_mbid: int = Field(
-        description="Of those, the ones Plex has a MusicBrainz ID for (only they can be read)."
+        description="Of those, the ones with a MusicBrainz ID (only they can be read)."
     )
     following_read: int = Field(
         description="Of those, the ones whose releases have been read from MusicBrainz so far."
@@ -46,7 +46,7 @@ class MissingArtistOut(ReleaseArtistOut):
 
 class ReleaseCoverageOut(BaseModel):
     artists: int = Field(description="Your library's artists.")
-    with_mbid: int = Field(description="Those Plex has a MusicBrainz ID for.")
+    with_mbid: int = Field(description="Those with a MusicBrainz ID.")
     checked: int = Field(description="Those whose releases have been read from MusicBrainz.")
 
 

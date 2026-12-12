@@ -140,7 +140,7 @@ class NewMusicIn(BaseModel):
 
 
 class NewMusicOut(NewMusicIn):
-    since: dt.datetime | None = Field(description="Added to Plex after this counts as new.")
+    since: dt.datetime | None = Field(description="Added after this counts as new.")
     fanart_ready: bool = Field(description="fanart.tv has an API key (logos need one).")
     folder_ready: bool = Field(description="The music folder is set up (lyrics need it).")
     tag_editing: bool = Field(description="Tag editing is on (writing lyrics needs it).")
