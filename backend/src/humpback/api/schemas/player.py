@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime as dt
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 from humpback.api.schemas.library import CoverOf
 from humpback.playlists.definition import Dial, Dials, Instrument
@@ -325,10 +325,13 @@ class StationRules(BaseModel):
     back: bool = True
 
 
-StationDj = Literal["none", "bridge", "arc", "stretch", "gemini", "freeze", "contempo", "groupie"]
-# A DJ for anything that plays (an album, a playlist, tracks): Humpback's bridge, or one of
-# the Plex DJs (as Plexamp has them). The energy arc needs a station: it picks by energy.
-GuestDj = Literal["bridge", "stretch", "gemini", "freeze", "contempo", "groupie"]
+StationDj = Literal["none", "bridge", "arc"]
+# A DJ for anything that plays (an album, a playlist, tracks): the bridge. The energy arc
+# needs a station: it picks by energy.
+GuestDj = Literal["bridge"]
+# The DJs there were while a Plex library could play (as Plexamp has them): a station saved
+# with one has the bridge, the nearest of ours.
+GONE_DJS = ("stretch", "gemini", "freeze", "contempo", "groupie")
 
 
 class StationSpec(BaseModel):
@@ -338,14 +341,16 @@ class StationSpec(BaseModel):
     dj: StationDj = Field(
         default="bridge",
         description=(
-            "Humpback's: none; bridge (an expanded DJ Stretch: 1-5 tracks that lead from "
-            "one to the next when they're far apart, more varied than Stretch); arc (energy "
-            "builds for half an hour, then winds down). The Plex DJs (as Plexamp has them): "
-            "stretch (a sonic path to the next, further afield); gemini (the closest-sounding "
-            "track after each); freeze (two more like each, holding the mood); contempo (one "
-            "from the same era after each); groupie (another by the same artist after each)."
+            "none; bridge (1-5 tracks that lead from one to the next when they're far "
+            "apart); arc (energy builds for half an hour, then winds down)."
         ),
     )
+
+    @field_validator("dj", mode="before")
+    @classmethod
+    def _dj_there_still_is(cls, value: object) -> object:
+        return "bridge" if value in GONE_DJS else value
+
     left_out: list[LeftOut] = Field(default_factory=list, max_length=100)
     dials: Dials = Field(default_factory=Dials)
     own_dials: dict[str, Dial] = Field(

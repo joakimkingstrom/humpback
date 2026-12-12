@@ -134,7 +134,7 @@ const GUEST_DJ_KEY = 'humpback-guest-dj'
 function loadGuestDj(): GuestDj | null {
   try {
     const dj = localStorage.getItem(GUEST_DJ_KEY)
-    return dj && ['bridge', 'stretch', 'gemini', 'freeze', 'contempo', 'groupie'].includes(dj) ? (dj as GuestDj) : null
+    return dj === 'bridge' ? dj : null
   } catch {
     return null
   }

@@ -11,11 +11,7 @@ dials say (the playlist builder's dials, the same weights), and has a DJ:
   the sonic path between them lead the way (1-2 when they're fairly close, up to 5 when
   far apart);
 - the energy arc: the energy dial follows an arc instead, building up for half an hour, then
-  winding down for a quarter of one, and round again;
-- or one of the Plex DJs (see humpback.player.guest_dj): stretch (each pick from anywhere,
-  a sonic path leading there), gemini (the closest-sounding track after each pick), freeze (two
-  like each), contempo (one from the same era after each) or groupie (another by the same
-  artist after each).
+  winding down for a quarter of one, and round again.
 
 An instrument radio ("Hammond radio") plays only the source's tracks our own analysis hears
 the instrument in (humpback.sonic_instruments), at least as much as its "how much" dial
@@ -43,18 +39,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import sonic_instruments
 from humpback.api.schemas import RadioSong, StationSpec
-from humpback.db.models import Album, Playlist, UserServer
+from humpback.db.models import Playlist, UserServer
 from humpback.player.guest_dj import (
-    ERA,
-    FREEZE,
-    STRETCH_MOST,
     bridge_length,
     nearest,
     sonic_path,
 )
 from humpback.player.mixing import Mix, follows, mixes
 from humpback.player.own_ears import OwnEars
-from humpback.player.variety import along, closest, heard_lately
+from humpback.player.variety import along, heard_lately
 from humpback.playlists.builder import Song, add_sound, matching_songs, weights
 from humpback.playlists.definition import Definition, Dials
 from humpback.plex.server import PlexServerClient
@@ -223,7 +216,6 @@ async def next_songs(
             RadioSong(rating_key=s.rating_key, title=s.title, artist=s.artist, bridge=bridge)
         )
 
-    years = await _years(db, us, songs) if spec.dj == "contempo" else {}
     lately = await heard_lately(db, us, user_id)
     if more:  # (the two leans travel together: each is how likely a track is, of its own)
         lately = {key: lean * lately.get(key, 1.0) for key, lean in more.items()}
@@ -257,7 +249,7 @@ async def next_songs(
                 lately,
                 own=turned,
             )
-        elif spec.dj != "stretch":  # (a stretch goes anywhere: its path leads there)
+        else:
             near_keys = await nearest(client, prev, own)
             near = [by_key[k] for k in near_keys if k in by_key and fresh(by_key[k], recent)]
             if near and rng.random() < NEAR:
@@ -270,54 +262,14 @@ async def next_songs(
         if pick is None:
             break  # (nothing left to play)
         far = pick.rating_key not in near_keys
-        if prev is not None and (spec.dj == "stretch" or (spec.dj == "bridge" and far)):
+        if prev is not None and spec.dj == "bridge" and far:
             path = await sonic_path(client, db, us, prev, pick.rating_key, own)
             on = [by_key[k] for k in path if k in by_key]
-            n = (
-                bridge_length(len(on), *bridge)
-                if spec.dj == "bridge"
-                else min(STRETCH_MOST, len(on))
-            )
-            for song in along(on, n, heard, rng):
+            for song in along(on, bridge_length(len(on), *bridge), heard, rng):
                 extra(song)
         take(pick)
         picks += 1
-        # The Plex DJs that add after each pick.
-        if spec.dj in ("gemini", "freeze"):
-            near_pick = [
-                by_key[k]
-                for k in await nearest(client, pick.rating_key, own)
-                if k in by_key and fresh(by_key[k], set())
-            ]
-            for song in closest(near_pick, 1 if spec.dj == "gemini" else FREEZE, heard, rng):
-                extra(song)
-        elif spec.dj == "groupie":
-            same = [s for s in allowed if s.artist_key == pick.artist_key and fresh(s, set())]
-            extra(_choose(same, dials, rng, lately, mix.get(pick.rating_key), mix, own=turned))
-        elif spec.dj == "contempo" and years.get(pick.album_key) is not None:
-            year = years[pick.album_key]
-            era = [
-                s
-                for s in allowed
-                if s.artist_key != pick.artist_key
-                and abs((years.get(s.album_key) or -99) - year) <= ERA
-                and fresh(s, set())
-            ]
-            extra(_choose(era, dials, rng, lately, mix.get(pick.rating_key), mix, own=turned))
     return out
-
-
-async def _years(db: AsyncSession, us: UserServer, songs: list[Song]) -> dict[int | None, int]:
-    """Each album's year (for contempo)."""
-    keys = {s.album_key for s in songs if s.album_key is not None}
-    if not keys:
-        return {}
-    rows = await db.execute(
-        select(Album.rating_key, Album.year).where(
-            Album.server_id == us.server_id, Album.rating_key.in_(keys), Album.year.is_not(None)
-        )
-    )
-    return {key: year for key, year in rows.all() if year is not None}
 
 
 def _seeds(spec: StationSpec, allowed: list[Song]) -> list[Song]:

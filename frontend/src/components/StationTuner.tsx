@@ -1,11 +1,10 @@
-import { PlexOnly } from './PlexOnly'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { radioKeys, updateStation, useRadioStations, type GuestDj, type StationSpec } from '../api/radio'
 import { sameDials, sameOwnDials, turnedOwnDials, useDials, useOwnDials } from '../dials'
 import { setGuestDj, tuneStation, usePlayer } from '../player/engine'
-import { DJ_ABOUT, DJ_NAMES, GUEST_BRIDGE_ABOUT, GUEST_DJS, PLEX_DJS } from '../player/stations'
+import { DJ_NAMES, GUEST_BRIDGE_ABOUT, GUEST_DJS } from '../player/stations'
 import { Dial } from './DjDials'
 import { HowMuch, instrumentOf } from './InstrumentPick'
 import { Tooltip } from './Tooltip'
@@ -17,7 +16,7 @@ type Dials = StationSpec['dials']
  * The DJ button (the bar and now playing). While one of your stations plays: the station's
  * dials, turned while it plays (the tracks it picked further ahead go and new ones come,
  * leaning the new way; "Save to the station" keeps them). While anything else plays: the DJ on
- * it (Humpback's bridge, or one of the Plex DJs), as Plexamp has them.
+ * it (the bridge, or none).
  */
 export function DjButton({ big = false }: { big?: boolean }) {
   const player = usePlayer()
@@ -89,7 +88,7 @@ function usePopover(anchor: RefObject<HTMLButtonElement | null>, onClose: () => 
   return box
 }
 
-/** The DJ on what's playing: none, Humpback's bridge, or one of the Plex DJs. */
+/** The DJ on what's playing: none, or the bridge. */
 function DjMenu({ anchor, onClose }: { anchor: RefObject<HTMLButtonElement | null>; onClose: () => void }) {
   const player = usePlayer()
   const box = usePopover(anchor, onClose)
@@ -110,9 +109,7 @@ function DjMenu({ anchor, onClose }: { anchor: RefObject<HTMLButtonElement | nul
         <span className={`mt-1.5 size-2 shrink-0 rounded-full ${on ? 'bg-accent' : 'bg-border'}`} aria-hidden />
         <span className="min-w-0">
           <span className="block text-sm font-medium">{dj ? DJ_NAMES[dj] : 'No DJ'}</span>
-          <span className="block text-xs text-muted">
-            {dj === 'bridge' ? GUEST_BRIDGE_ABOUT : dj ? DJ_ABOUT[dj] : 'Just what you put on, as it is.'}
-          </span>
+          <span className="block text-xs text-muted">{dj ? GUEST_BRIDGE_ABOUT : 'Just what you put on, as it is.'}</span>
         </span>
       </button>
     )
@@ -127,12 +124,7 @@ function DjMenu({ anchor, onClose }: { anchor: RefObject<HTMLButtonElement | nul
     >
       <p className="px-2.5 pb-1 pt-1 text-xs text-muted">Plays along with what’s playing: its tracks go in after yours as they start.</p>
       {item(null)}
-      <p className="px-2.5 pb-0.5 pt-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted">Humpback’s DJs</p>
-      {GUEST_DJS.filter((dj) => !PLEX_DJS.includes(dj)).map(item)}
-      <PlexOnly>
-        <p className="px-2.5 pb-0.5 pt-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted">Plex DJs</p>
-        {PLEX_DJS.map(item)}
-      </PlexOnly>
+      {GUEST_DJS.map(item)}
     </div>,
     document.body,
   )

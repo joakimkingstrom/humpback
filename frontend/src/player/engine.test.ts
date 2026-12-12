@@ -664,15 +664,15 @@ it('a DJ on what plays: its tracks go in after each of yours as it starts, not a
   // Picked while the first plays: it starts there, on the way to the next of yours.
   answers.set('/radio/dj', { songs: [{ rating_key: 320, title: 'Exit Music', artist: 'Radiohead', bridge: true }] })
   served = queue([...songs([300]), ...songs([320], 600), ...songs([301, 302], 501)])
-  e.setGuestDj('gemini')
+  e.setGuestDj('bridge')
   await flush()
   await flush()
   const asked = () => requests.filter((r) => r.path.endsWith('/radio/dj')).map((r) => r.body)
-  expect(asked()).toEqual([{ dj: 'gemini', after: 300, next: 301, avoid: [300, 301, 302] }])
+  expect(asked()).toEqual([{ dj: 'bridge', after: 300, next: 301, avoid: [300, 301, 302] }])
   const adds = () => requests.filter((r) => r.method === 'POST' && r.path.endsWith('/items')).map((r) => r.body)
   expect(adds()).toEqual([{ rating_keys: [320], after_item_id: 500 }])
   expect(e.getPlayerState().dj).toEqual([600])
-  expect(localStorage.getItem('humpback-guest-dj')).toBe('gemini')
+  expect(localStorage.getItem('humpback-guest-dj')).toBe('bridge')
 
   // The DJ's own track plays: nothing goes in after it. Then yours: the DJ's again.
   const ended = () =>
@@ -688,7 +688,7 @@ it('a DJ on what plays: its tracks go in after each of yours as it starts, not a
   await flush()
   await flush()
   expect(playingSrc(e)).toBe(301)
-  expect(asked().at(-1)).toMatchObject({ dj: 'gemini', after: 301, next: 302 })
+  expect(asked().at(-1)).toMatchObject({ dj: 'bridge', after: 301, next: 302 })
   expect(adds()).toHaveLength(1) // (it had nothing to add this time)
 
   // Off: no more.
@@ -708,11 +708,6 @@ it('the bridge with nothing to add because two already sound alike: the queue is
   expect(e.getPlayerState().close).toEqual([{ after: 500, next: 501 }])
   const items = e.getPlayerState().items
   expect([...e.closeEnoughBefore(items, e.getPlayerState().close, [])]).toEqual([501])
-  // Another DJ: the bridge's word on it goes.
-  answers.set('/radio/dj', { songs: [] })
-  e.setGuestDj('gemini')
-  await flush()
-  expect(e.getPlayerState().close).toEqual([])
   e.setGuestDj(null)
 })
 
@@ -729,15 +724,15 @@ it('a "close enough" line: before the second of the two, while the first is stil
   expect([...closeEnoughBefore(items.slice(1), close, [])]).toEqual([])
 })
 
-it("changing the DJ takes out the last one's tracks still to come; off takes them all out", async () => {
+it('turning the DJ off takes out its tracks still to come', async () => {
   served = queue(songs([300, 301, 302]))
   const e = await engine()
   await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
   await flush()
-  const gemini = { songs: [{ rating_key: 320, title: 'Exit Music', artist: 'Radiohead', bridge: true }] }
-  answers.set('/radio/dj', gemini)
+  const bridged = { songs: [{ rating_key: 320, title: 'Exit Music', artist: 'Radiohead', bridge: true }] }
+  answers.set('/radio/dj', bridged)
   served = queue([...songs([300]), ...songs([320], 600), ...songs([301, 302], 501)])
-  await e.setGuestDj('gemini')
+  await e.setGuestDj('bridge')
   expect(e.getPlayerState().dj).toEqual([600])
   const removed = () => requests.filter((r) => r.method === 'DELETE').map((r) => r.path.split('/').at(-1))
 
@@ -746,19 +741,6 @@ it("changing the DJ takes out the last one's tracks still to come; off takes the
   await e.setGuestDj(null)
   expect(removed()).toEqual(['600'])
   expect(e.getPlayerState().dj).toEqual([])
-
-  // Another DJ: Gemini's track goes, then Stretch's comes.
-  served = queue([...songs([300]), ...songs([320], 600), ...songs([301, 302], 501)])
-  await e.setGuestDj('gemini')
-  expect(e.getPlayerState().dj).toEqual([600])
-  answers.set('/radio/dj', { songs: [{ rating_key: 330, title: 'Let Down', artist: 'Radiohead', bridge: true }] })
-  // (The queue as adding Stretch's track leaves it.)
-  answers.set('/items', queue([...songs([300]), ...songs([330], 610), ...songs([301, 302], 501)]))
-  await e.setGuestDj('stretch')
-  expect(removed()).toEqual(['600', '600'])
-  expect(e.getPlayerState().dj).toEqual([610])
-  const asked = requests.filter((r) => r.path.endsWith('/radio/dj')).map((r) => (r.body as { dj: string }).dj)
-  expect(asked).toEqual(['gemini', 'gemini', 'stretch'])
 })
 
 it('resumes a saved station: it goes on from what it had played, as far into its arc as it was', async () => {

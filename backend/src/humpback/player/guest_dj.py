@@ -1,22 +1,10 @@
-"""The DJs that play along with anything (as Plexamp's Guest DJs do), and the Plex DJs on a
-station.
+"""The DJ that plays along with anything: the bridge (a few tracks from the sonic path
+between two of yours that are far apart).
 
-Humpback's own: the bridge (a few tracks from the sonic path between two of yours that are
-far apart). The Plex DJs, as Plexamp has them:
-
-- stretch: a sonic path from each of yours to the next, always (1-3 tracks), so it wanders
-  further afield; on a station, the next pick comes from anywhere, with the path leading there;
-- gemini: the closest-sounding track after each of yours;
-- freeze: two more like each of yours, holding the mood a while;
-- contempo: a track from the same era (its album's year, give or take two) after each;
-- groupie: another track by the same artist after each.
-
-The tracks come from Plex's sonic analysis (nearest and the sonic path), or from our own
-where the person has chosen that and the track has been analysed
-(humpback.player.own_ears), and the mirrored
-library, only those the person's own Plex account can see; spread out (humpback.player.variety):
-not always the very closest, what was heard lately less likely, artists already in the queue
-less likely, and hits not overwhelming the rest.
+The tracks come from the sonic analysis (nearest and the sonic path: ours, humpback.player.
+own_ears, or Plex's while a Plex library is still read) and the mirrored library, only those
+the person can see; spread out (humpback.player.variety): what was heard lately less likely,
+artists already in the queue less likely.
 """
 
 from __future__ import annotations
@@ -27,20 +15,15 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.api.schemas import GuestDj, RadioSong
 from humpback.db.models import Album, Track, UserItemState, UserServer
 from humpback.player.own_ears import OwnEars
-from humpback.player.variety import along, closest, draw, heard_lately, popularity_weight
+from humpback.player.variety import along, heard_lately
 from humpback.plex.server import PlexServerClient
 from humpback.plex.tv import PlexError
-
-FREEZE = 2  # tracks like each one, for freeze
-STRETCH_MOST = 3  # tracks on a stretch's path
-ERA = 2  # years either side of a track's, for contempo
-FURTHER = slice(12, 40)  # a stretch with nowhere to go: one of these, further down the nearest
 
 
 def bridge_length(path: int, low: int = 0, high: int = 5) -> int:
@@ -179,7 +162,7 @@ async def guest_songs(
     known = await _tracks(db, us, user_id, [after])
     if after not in known:
         return DjAnswer([])
-    track, year = known[after]
+    track, _ = known[after]
     skip = {*avoid, after, *([next_key] if next_key else [])}
     # (Not the same track again, nor another version of it.)
     same = (track.artist_rating_key, track.title_norm)
@@ -193,85 +176,18 @@ async def guest_songs(
     queued = await _tracks(db, us, user_id, list(avoid)[-40:])
     artists = {t.artist_rating_key for t, _ in queued.values()} | {track.artist_rating_key}
 
-    def weight(t: Track, popular: bool = False, artist: bool = True) -> float:
+    def weight(t: Track) -> float:
         w = lately.get(t.rating_key, 1.0)
-        if artist and t.artist_rating_key in artists:
-            w *= SAME_ARTIST
-        return w * (popularity_weight(t.popularity) if popular else 1.0)
+        return w * SAME_ARTIST if t.artist_rating_key in artists else w
 
-    if dj in ("bridge", "stretch"):
-        if next_key is None:
-            if dj == "bridge":
-                return DjAnswer([])
-            further = (await nearest(client, after, own))[FURTHER]
-            found = await _tracks(db, us, user_id, further)
-            pick = draw(
-                [found[k][0] for k in further if k in found and fresh(found[k][0])], weight, rng
-            )
-            return DjAnswer([_song(pick)] if pick else [])
-        if dj == "bridge" and next_key in await nearest(client, after, own):
-            return DjAnswer(close=True)  # (close enough: no bridge needed)
-        path = await sonic_path(client, db, us, after, next_key, own)
-        found = await _tracks(db, us, user_id, path)
-        on = [found[k][0] for k in path if k in found and fresh(found[k][0])]
-        if dj == "bridge":
-            n = bridge_length(len(on), *bridge)
-            if on and n == 0:
-                return DjAnswer(close=True)  # (close enough, by the person's range)
-        else:
-            n = min(STRETCH_MOST, max(1, len(on) // 2))
-        return DjAnswer([_song(t) for t in along(on, n, weight, rng)])
-
-    if dj in ("gemini", "freeze"):
-        near = await nearest(client, after, own)
-        found = await _tracks(db, us, user_id, near)
-        picks = [found[k][0] for k in near if k in found and fresh(found[k][0])]
-        return DjAnswer(
-            [_song(t) for t in closest(picks, 1 if dj == "gemini" else FREEZE, weight, rng)]
-        )
-
-    if dj == "groupie":
-        if track.artist_rating_key is None:
-            return DjAnswer([])
-        rows = await db.scalars(
-            select(Track).where(
-                _seen(us, user_id), Track.artist_rating_key == track.artist_rating_key
-            )
-        )
-        pick = draw(
-            [t for t in rows if fresh(t)], lambda t: weight(t, popular=True, artist=False), rng
-        )
-        return DjAnswer([_song(pick)] if pick else [])
-
-    # contempo: from the same era, preferably one that sounds like it, else any.
-    if year is None:
+    if next_key is None:
         return DjAnswer([])
-    near = await nearest(client, after, own)
-    found = await _tracks(db, us, user_id, near)
-    close = [
-        found[k][0]
-        for k in near
-        if k in found
-        and found[k][1] is not None
-        and abs((found[k][1] or 0) - year) <= ERA
-        and fresh(found[k][0])
-        and found[k][0].artist_rating_key != track.artist_rating_key
-    ]
-    if close:
-        return DjAnswer([_song(t) for t in closest(close, 1, weight, rng)])
-    rows = await db.scalars(
-        select(Track)
-        .join(
-            Album,
-            and_(Album.server_id == Track.server_id, Album.rating_key == Track.album_rating_key),
-        )
-        .where(
-            _seen(us, user_id),
-            Album.year.between(year - ERA, year + ERA),
-            Track.artist_rating_key != track.artist_rating_key,
-        )
-        .order_by(func.random())
-        .limit(60)
-    )
-    pick = draw([t for t in rows if fresh(t)], lambda t: weight(t, popular=True), rng)
-    return DjAnswer([_song(pick)] if pick else [])
+    if next_key in await nearest(client, after, own):
+        return DjAnswer(close=True)  # (close enough: no bridge needed)
+    path = await sonic_path(client, db, us, after, next_key, own)
+    found = await _tracks(db, us, user_id, path)
+    on = [found[k][0] for k in path if k in found and fresh(found[k][0])]
+    n = bridge_length(len(on), *bridge)
+    if on and n == 0:
+        return DjAnswer(close=True)  # (close enough, by the person's range)
+    return DjAnswer([_song(t) for t in along(on, n, weight, rng)])
