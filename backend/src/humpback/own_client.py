@@ -169,6 +169,20 @@ class OwnClient(PlexServerClient):
             follow_redirects=False,
         )
 
+    async def levels(self, rating_key: int, points: int = 128) -> list[float] | None:
+        """A track's loudness along it, read from its own file the first time it's asked
+        for and kept (humpback.levels). None when it has no file, or it can't be read."""
+        from humpback import levels
+        from humpback.db.models import Track
+
+        async with get_sessionmaker()() as db:
+            track = await db.get(Track, (self._server_id, rating_key))
+            part = track.part_key if track is not None else None
+        found = PART.match(part) if part else None
+        if not part or not found or ".." in part:
+            return None
+        return await levels.of_file(self._settings, self, part)
+
     # --- play queues (humpback.own_queues) -----------------------------------------------
 
     async def create_play_queue(

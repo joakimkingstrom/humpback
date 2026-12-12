@@ -679,8 +679,9 @@ async def levels(
     http: HttpDep,
     cipher: CipherDep,
 ) -> LevelsOut:
-    """A song's loudness along it, from Plex's analysis (what Plexamp draws its progress curve
-    with): none when it hasn't been analysed."""
+    """A song's loudness along it: from Plex's analysis for a Plex library (none when it
+    hasn't been analysed), read from the file itself for Humpback's own (the first time it's
+    asked for, then kept)."""
     us, client = await _client(db, user, server_id, settings, http, cipher)
     await visible_track(db, user, us, rating_key)
     key = (us.server_id, rating_key)
@@ -692,6 +693,8 @@ async def levels(
         if len(_levels) > 2000:  # (the oldest go)
             for old in list(_levels)[:500]:
                 del _levels[old]
+        if not found and us.server.kind != "plex":
+            return LevelsOut(levels=[])  # (not remembered: the file may be readable next time)
         _levels[key] = found or []
     return LevelsOut(levels=_levels[key])
 

@@ -132,9 +132,21 @@ async def test_a_track_plays_from_the_media_service(
     assert lower.status_code == 200, lower.text
     assert lower.headers["content-type"] == "audio/mp4" and lower.content[4:8] == b"ftyp"
 
-    # A file that's gone since the scan.
+    # How loud it is along the way, read from the file itself and kept.
+    levels = f"/api/servers/{mine}/player/tracks/{keys['Karma Police']}/levels"
+    loud = (await owner.get(levels)).json()["levels"]
+    assert len(loud) == 128 and all(-90 <= v <= 0 for v in loud)
+    kept = list((get_settings().data_dir / "levels").glob("*/*.json"))
+    assert len(kept) == 1 and not list(kept[0].parent.glob("*.pcm"))
+    other = f"/api/servers/{mine}/player/tracks/{keys['Paranoid Android']}/levels"
+
+    # A file that's gone since the scan: no curve, and nothing to fail over.
     file.unlink()
     assert (await owner.get(stream, params={"player": PLAYER})).status_code == 502
+    (folder / "Radiohead" / "OK Computer" / "02 Paranoid Android.flac").unlink()
+    gone = await owner.get(other)
+    assert (gone.status_code, gone.json()) == (200, {"levels": []})
+    assert (await owner.get(levels)).json()["levels"] == loud  # (kept)
 
 
 def _titles(queue: dict[str, Any]) -> list[str]:
