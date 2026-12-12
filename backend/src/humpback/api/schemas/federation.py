@@ -196,6 +196,34 @@ class CensusIn(BaseModel):
     on: bool
 
 
+class AnalysisOfferOut(BaseModel):
+    """One way of analysing (a version of the analysis and its models) that servers with
+    standing here say they have."""
+
+    version: int
+    models: dict[str, str]
+    servers: int
+    tracks: int = Field(description="Recordings analysed this way, the servers' counts added up.")
+    ours: bool = Field(description="Whether it's the way this server goes by.")
+
+
+class OpenAnalysisOut(BaseModel):
+    """The sound analysis over the open network, as this server's admin sees it."""
+
+    give: bool
+    take: bool
+    version: int = Field(description="The analysis version this server goes by (0: none yet).")
+    models: dict[str, str]
+    taken: int = Field(description="Tracks here that go by an analysis another server gave.")
+    wanted: int = Field(description="Recordings here that nothing has analysed yet.")
+    offers: list[AnalysisOfferOut]
+
+
+class OpenAnalysisIn(BaseModel):
+    give: bool | None = None
+    take: bool | None = None
+
+
 class SharedGigsOut(BaseModel):
     """Gig sharing as this server's admin sees it."""
 

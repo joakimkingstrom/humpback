@@ -254,6 +254,10 @@ async def read_sonic_file(timestamp: int | None = None) -> None:
         # (What's most played changes too: the analyser's list of what to do first is kept up.)
         await sonic_settings.write(db, settings.sonic_db, settings.data_dir)
         await shared_analysis.tidy(db, settings.data_dir)
+        from humpback.federation import open_analysis
+
+        await open_analysis.tidy(db, settings.data_dir)
+        await db.commit()
         done = await sonic_file.read(db, settings.sonic_db, settings.data_dir)
         for server_id, matched in done.items():
             log.info("server %s: %s tracks with our own sonic analysis", server_id, matched)

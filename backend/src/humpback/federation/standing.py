@@ -490,6 +490,34 @@ async def stop(db: AsyncSession, server: OpenServer, now: dt.datetime) -> None:
         f"{server.mismatches} of the {server.checked} answers checked weren't what the source says."
     )
     await db.execute(delete(OpenClaim).where(OpenClaim.server == server.key_id))
+    # (And the sound analysis it gave: the tracks wait for our own, or another server's.)
+    from humpback.config import get_settings
+    from humpback.federation import open_analysis
+
+    await open_analysis.forget(db, get_settings().data_dir, server.key_id)
+
+
+async def found_wrong(
+    db: AsyncSession, server: OpenServer, evidence: dict[str, Any], now: dt.datetime
+) -> bool:
+    """Something a server gave turned out wrong (the caller has counted it as checked): a
+    mismatch against it, kept as evidence, and the server stopped when that's too many.
+    Returns whether it was stopped."""
+    since = (now - dt.timedelta(days=RECENT_DAYS)).isoformat()
+    server.mismatches += 1
+    server.evidence = [{**evidence, "at": now.isoformat()}, *server.evidence][
+        : metadata.MOST_EVIDENCE
+    ]
+    recent = sum(1 for e in server.evidence if e["at"] >= since)
+    if (
+        server.mismatches >= metadata.STOP_AT
+        and server.mismatches > server.checked * metadata.STOP_SHARE
+    ) or recent >= RECENT_STOP:
+        await db.flush()
+        await stop(db, server, now)
+        log.warning("open network: %s stopped: %s", server.name, server.problem)
+        return True
+    return False
 
 
 async def judge(db: AsyncSession, key: str, found: dict[str, Any], now: dt.datetime) -> list[str]:

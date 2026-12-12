@@ -19,7 +19,7 @@ from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.models import OpenServer
 from humpback.db.models.base import utcnow
-from humpback.federation import keys, open_network, records, rounds, signing
+from humpback.federation import keys, open_analysis, open_network, records, rounds, signing
 from humpback.federation.pairing import PairingError
 from humpback.security.crypto import token_cipher
 from tests.fakes import CSRF, FakePlex
@@ -46,6 +46,10 @@ class Other:
         # Other servers' records it passes on: (kind, record), and what it was asked for.
         self.passes: list[tuple[str, dict[str, str]]] = []
         self.wanted: list[list[str]] = []
+        # The sound analysis it gives: {"version", "models", "items": {recording: item}},
+        # and what it was asked (humpback.federation.open_analysis).
+        self.analysis: dict[str, Any] | None = None
+        self.analysis_asked: list[dict[str, Any]] = []
 
     @property
     def id(self) -> str:
@@ -66,7 +70,9 @@ class Other:
                     "supports": ["pairing", *(["open"] if self.takes_part else [])],
                 },
             )
-        assert request.url.path in (MEET, records.PATH)
+        if request.url.path == "/federation/open/claims":
+            return httpx.Response(404)  # (it gives no answers from the source)
+        assert request.url.path in (MEET, records.PATH, open_analysis.PATH)
         said = json.loads(request.content)
         signed = signing.read(
             method="POST", path=request.url.path, query="", body=request.content,
@@ -75,6 +81,8 @@ class Other:
         signed.check(signing.unb64(said["key"]))
         if request.url.path == records.PATH:
             return self.records(said)
+        if request.url.path == open_analysis.PATH:
+            return self.analysed(said)
         self.met += 1
         if self.answer != 200:
             return httpx.Response(self.answer, headers={"Retry-After": "120"})
@@ -87,6 +95,26 @@ class Other:
                 "doubts": self.doubts,
             },
         )
+
+    def analysed(self, said: dict[str, Any]) -> httpx.Response:
+        if self.analysis is None:
+            return httpx.Response(404)
+        self.analysis_asked.append({k: said[k] for k in ("bucket", "want", "models") if k in said})
+        out = {"version": self.analysis["version"], "models": self.analysis["models"]}
+        items = self.analysis["items"]
+        if "bucket" in said:
+            listed = [
+                [mbid, item["seconds"]]
+                for mbid, item in items.items()
+                if open_analysis.bucket(mbid) == said["bucket"] or item.get("anywhere")
+            ]
+            return httpx.Response(200, json={**out, "items": listed})
+        given = [
+            {k: v for k, v in items[mbid].items() if k != "anywhere"} | {"id": mbid}
+            for mbid in [*said["want"], *self.analysis.get("unasked", [])]
+            if mbid in items
+        ]
+        return httpx.Response(200, json={**out, "items": given})
 
     def records(self, said: dict[str, Any]) -> httpx.Response:
         """Its own records (listed as its own, whatever they say), and those it passes on."""
@@ -295,7 +323,7 @@ async def test_a_round_takes_up_only_servers_found_where_they_were_said_to_be(
         await open_network.add(db, http, me, first.address)
         await db.commit()
         did = await open_network.round_(db, http, settings, me, rng)
-    assert did == {"asked": 1, "answered": 1, "new": 1, "taken": 0, "records": 0}
+    assert did == {"asked": 1, "answered": 1, "new": 1, "taken": 0, "records": 0, "analysis": 0}
     known = await _known()
     assert set(known) == {"First", "Second"}
     assert known["Second"].neighbour and known["Second"].told_by == first.id

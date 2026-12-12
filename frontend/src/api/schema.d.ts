@@ -8472,6 +8472,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/federation/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open Analysis Overview
+         * @description The sound analysis over the open network: whether this server gives and takes it,
+         *     what it has been given, and which ways of analysing are on offer.
+         */
+        get: operations["open_analysis_overview_api_federation_analysis_get"];
+        /**
+         * Open Analysis Change
+         * @description Give this server's analysis to the open network's servers, or not; take theirs, or
+         *     not. Turning taking off keeps what was given already.
+         */
+        put: operations["open_analysis_change_api_federation_analysis_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/federation/census": {
         parameters: {
             query?: never;
@@ -9738,6 +9764,31 @@ export interface components {
             studio?: string | null;
             /** Tracks */
             tracks: components["schemas"]["TracklistTrack"][];
+        };
+        /**
+         * AnalysisOfferOut
+         * @description One way of analysing (a version of the analysis and its models) that servers with
+         *     standing here say they have.
+         */
+        AnalysisOfferOut: {
+            /** Version */
+            version: number;
+            /** Models */
+            models: {
+                [key: string]: string;
+            };
+            /** Servers */
+            servers: number;
+            /**
+             * Tracks
+             * @description Recordings analysed this way, the servers' counts added up.
+             */
+            tracks: number;
+            /**
+             * Ours
+             * @description Whether it's the way this server goes by.
+             */
+            ours: boolean;
         };
         /**
          * AppAccessOut
@@ -15628,6 +15679,44 @@ export interface components {
              * @description Earlier years with listens or a gig on this date, the latest first.
              */
             years: components["schemas"]["DayYearOut"][];
+        };
+        /** OpenAnalysisIn */
+        OpenAnalysisIn: {
+            /** Give */
+            give?: boolean | null;
+            /** Take */
+            take?: boolean | null;
+        };
+        /**
+         * OpenAnalysisOut
+         * @description The sound analysis over the open network, as this server's admin sees it.
+         */
+        OpenAnalysisOut: {
+            /** Give */
+            give: boolean;
+            /** Take */
+            take: boolean;
+            /**
+             * Version
+             * @description The analysis version this server goes by (0: none yet).
+             */
+            version: number;
+            /** Models */
+            models: {
+                [key: string]: string;
+            };
+            /**
+             * Taken
+             * @description Tracks here that go by an analysis another server gave.
+             */
+            taken: number;
+            /**
+             * Wanted
+             * @description Recordings here that nothing has analysed yet.
+             */
+            wanted: number;
+            /** Offers */
+            offers: components["schemas"]["AnalysisOfferOut"][];
         };
         /** OpenBudgetIn */
         OpenBudgetIn: {
@@ -36856,6 +36945,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpenNetworkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_analysis_overview_api_federation_analysis_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenAnalysisOut"];
+                };
+            };
+        };
+    };
+    open_analysis_change_api_federation_analysis_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenAnalysisIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenAnalysisOut"];
                 };
             };
             /** @description Validation Error */

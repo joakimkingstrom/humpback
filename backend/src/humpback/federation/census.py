@@ -173,6 +173,12 @@ async def make(db: AsyncSession, me: OurKey, now: dt.datetime | None = None) -> 
         )
         or 0
     )
+    # What it has analysed and by which models, for servers looking for an analysis
+    # (humpback.federation.open_analysis): left out when it gives none.
+    from humpback.config import get_settings
+    from humpback.federation import open_analysis
+
+    offer = await open_analysis.on_offer(db, get_settings().data_dir)
     body = json.dumps(
         {
             "from": me.id,
@@ -180,6 +186,7 @@ async def make(db: AsyncSession, me: OurKey, now: dt.datetime | None = None) -> 
             "version": __version__,
             "counts": counts | {"answers": answers},
             "sketches": {k: base64.b64encode(v).decode() for k, v in sketches.items()},
+            **({"analysis": offer} if offer else {}),
         },
         sort_keys=True,
         separators=(",", ":"),

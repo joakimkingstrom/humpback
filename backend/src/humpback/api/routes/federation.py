@@ -29,6 +29,8 @@ from humpback.api.schemas import (
     HelloOut,
     KeyChangeOut,
     MapOut,
+    OpenAnalysisIn,
+    OpenAnalysisOut,
     OpenBudgetIn,
     OpenNetworkIn,
     OpenNetworkOut,
@@ -49,6 +51,7 @@ from humpback.federation import (
     census,
     gigs,
     keys,
+    open_analysis,
     open_network,
     pairing,
     records,
@@ -387,6 +390,47 @@ async def open_claims(request: Request, db: DbDep, cipher: CipherDep) -> dict[st
         ) from exc
 
 
+@peers.post("/open/analysis")
+async def open_analysis_give(
+    request: Request, db: DbDep, cipher: CipherDep, settings: SettingsDep
+) -> dict[str, Any]:
+    """A server of the open network asking which recordings of a bucket this one has
+    analysed, or for the analysis of some: signed with its own key, which it sends. Answered
+    only while this server takes part and gives its analysis
+    (humpback.federation.open_analysis)."""
+    if not await open_network.is_on(db):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in the open network")
+    body = await _body(request)
+    me = await keys.ours(db, cipher)
+    try:
+        out = await open_analysis.give(
+            db,
+            me,
+            settings.data_dir,
+            method="POST",
+            path=request.url.path,
+            query=request.url.query,
+            body=body,
+            headers=_headers(request),
+        )
+        await db.commit()  # (what was given, against the day's budget)
+        return out
+    except BadSignature as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed as it should be") from exc
+    except standing.Stopped as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not answered") from exc
+    except open_analysis.NotGiven as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No analysis is given here") from exc
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Not a request for analysis") from exc
+    except open_network.Busy as exc:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Busy this round",
+            headers={"Retry-After": str(max(1, math.ceil(exc.again_in)))},
+        ) from exc
+
+
 async def _open_out(db: DbDep, settings: SettingsDep) -> OpenNetworkOut:
     rows = await db.scalars(
         select(OpenServer)
@@ -448,6 +492,24 @@ async def open_change(
     await open_network.set_on(db, body.on)
     await db.commit()
     return await _open_out(db, settings)
+
+
+@router.get("/analysis", response_model=OpenAnalysisOut)
+async def open_analysis_overview(db: DbDep, settings: SettingsDep, _: AdminDep) -> OpenAnalysisOut:
+    """The sound analysis over the open network: whether this server gives and takes it,
+    what it has been given, and which ways of analysing are on offer."""
+    return OpenAnalysisOut(**await open_analysis.overview(db, settings.data_dir))
+
+
+@router.put("/analysis", response_model=OpenAnalysisOut)
+async def open_analysis_change(
+    body: OpenAnalysisIn, db: DbDep, settings: SettingsDep, _: AdminDep
+) -> OpenAnalysisOut:
+    """Give this server's analysis to the open network's servers, or not; take theirs, or
+    not. Turning taking off keeps what was given already."""
+    await open_analysis.set_switches(db, body.give, body.take)
+    await db.commit()
+    return OpenAnalysisOut(**await open_analysis.overview(db, settings.data_dir))
 
 
 @router.get("/census", response_model=CensusOut)

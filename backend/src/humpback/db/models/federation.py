@@ -25,6 +25,7 @@ __all__ = [
     "CensusRecord",
     "GigRecord",
     "MapRecord",
+    "NetworkAnalysis",
     "OpenClaim",
     "OpenServer",
     "Peer",
@@ -210,6 +211,23 @@ class OpenServer(Base):
     # Set when too many didn't match: no neighbour, asked nothing, answered nothing.
     stopped_at: Mapped[dt.datetime | None]
     problem: Mapped[str | None] = mapped_column(Text)
+
+
+class NetworkAnalysis(Base):
+    """A track whose sound analysis a server of the open network gave (matched by the
+    MusicBrainz recording), until this server's own analyser has heard the track: who gave
+    it and which audio of theirs it was of (humpback.federation.open_analysis). The numbers
+    are in DATA_DIR/sonic/network.db, the rest in the track's `track_analyses` row."""
+
+    __tablename__ = "network_analyses"
+
+    server_id: Mapped[int] = mapped_column(
+        ForeignKey("plex_servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    rating_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    key_id: Mapped[str] = mapped_column(String(32), index=True)  # the server that gave it
+    audio_id: Mapped[str] = mapped_column(Text)
+    got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 
 class CensusRecord(Base):

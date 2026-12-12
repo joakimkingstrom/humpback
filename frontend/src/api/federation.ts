@@ -134,6 +134,17 @@ export function useNetworkMap(enabled: boolean) {
 /** Give this library's shape to servers it meets, or not. */
 export const useSetNetworkMap = () => useChange((on: boolean) => unwrap(api.PUT('/api/federation/map', { body: { on } })))
 
+const analysisKey = ['federation', 'analysis'] as const
+
+/** The sound analysis over the open network: the switches, what was taken, what's on offer. */
+export function useOpenAnalysis(enabled: boolean) {
+  return useQuery({ queryKey: analysisKey, queryFn: () => unwrap(api.GET('/api/federation/analysis')), enabled })
+}
+
+/** Give this server's analysis to the open network's servers, or take theirs, or not. */
+export const useSetOpenAnalysis = () =>
+  useChange((body: { give?: boolean; take?: boolean }) => unwrap(api.PUT('/api/federation/analysis', { body })))
+
 /** How many megabytes a day this server gives servers of the open network. */
 export const useSetOpenBudget = () =>
   useChange((megabytes: number) => unwrap(api.PUT('/api/federation/open/budget', { body: { mb_a_day: megabytes } })))

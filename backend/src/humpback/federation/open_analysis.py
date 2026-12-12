@@ -1,0 +1,729 @@
+"""The sound analysis, shared over the open network.
+
+Analysing a library takes days. A server that has done it can give what it worked out to
+servers that hold the same recordings, so they have "sounds like", radios, the dials and
+levelling long before their own analyser gets there (or with no analyser at all).
+
+- **What's given**: for a recording (its MusicBrainz ID) the measurements, the likeliest
+  styles and the two sets of numbers tracks are compared by (humpback.federation.analysis.
+  KINDS), each with the name of the model that made it. Only a server's own analysis of
+  its own files: what it was given by others isn't passed on.
+- **Models**: numbers of different models can't be compared. A server says which models it
+  has in its record of itself (humpback.federation.census), the asker names the models it
+  goes by, and only those numbers are sent. A server with no analysis of its own takes
+  the models of the first server it's given by, and goes by them from then on.
+- **Asking** (`take`, after a meeting, of a server with standing here): first which
+  recordings of one bucket the server has analysed (a bucket is the first byte of the ID's
+  SHA-256), then the analysis of those this server holds and hasn't analysed. What's asked
+  for says which recordings the asker has; that's the price of not fetching everything.
+- **Matched by the recording**, not the file: another master of the same recording is
+  taken as that recording, if its length is within a few seconds.
+- **Until our own**: what's given stands in until this server's analyser has heard the
+  track. Then the two are compared (`check`): given numbers that are no more like the
+  track than any other track is are a mismatch against the server that gave them, counted
+  like a wrong answer (humpback.federation.standing); ones that match count for it.
+- **Kept as our own is**: a row a track in `track_analyses`, the numbers in
+  DATA_DIR/sonic/network.db (copied out with ours by the hourly look), and who gave what
+  in `network_analyses`.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import datetime as dt
+import hashlib
+import json
+import logging
+import random
+from pathlib import Path
+from typing import Any
+
+import httpx
+import numpy as np
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from humpback import own_library, sonic_file
+from humpback.config import Settings
+from humpback.db.instance import get_instance_value, put_instance_value
+from humpback.db.models import (
+    NetworkAnalysis,
+    OpenServer,
+    Peer,
+    PlexServer,
+    SonicImport,
+    Track,
+    TrackAnalysis,
+)
+from humpback.db.models.base import utcnow
+from humpback.federation import analysis, keys, open_network, signing, standing
+from humpback.federation.keys import OurKey
+
+log = logging.getLogger(__name__)
+
+PATH = "/federation/open/analysis"
+KINDS = analysis.KINDS
+SETTINGS_KEY = "open_analysis"
+ADOPTED_KEY = "open_analysis.adopted"  # the version and models of what was first taken
+LISTED = 5000  # recordings in a bucket's list, at most
+PAGE = 100  # recordings' analysis in one answer
+A_MEETING = 2  # answers with analysis asked for at one meeting
+FOLLOWS = 1 + A_MEETING  # the list, and those
+AGAIN_DAYS = 7  # before a bucket is asked of the same server again
+CLOSE_S = 5.0  # how far a track's length may be from ours for it to be the same recording
+LIST_AT_MOST = 600_000  # bytes read of a list
+READ_AT_MOST = 2_000_000  # ...and of an answer with analysis
+OTHERS = 50  # tracks of our own a given analysis is held up against
+RIGHT = 0.1  # the share of them that may be more like the track for it to count as right
+WRONG = 0.5  # ...and from where it's a mismatch
+LEAST_OTHERS = 10  # with fewer tracks of our own to hold it against, nothing is said
+_MBID = r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+
+
+class NotGiven(Exception):
+    """This server doesn't give its analysis."""
+
+
+def bucket(mbid: str) -> int:
+    return hashlib.sha256(mbid.encode()).digest()[0]
+
+
+# --- the switches ---------------------------------------------------------------------------
+
+
+async def switches(db: AsyncSession) -> dict[str, bool]:
+    """Whether this server gives its analysis to the open network's servers, and takes
+    theirs: both, unless an admin said otherwise."""
+    kept = await get_instance_value(db, SETTINGS_KEY)
+    kept = kept if isinstance(kept, dict) else {}
+    return {"give": kept.get("give") is not False, "take": kept.get("take") is not False}
+
+
+async def set_switches(db: AsyncSession, give: bool | None, take: bool | None) -> dict[str, bool]:
+    now = await switches(db)
+    if give is not None:
+        now["give"] = give
+    if take is not None:
+        now["take"] = take
+    await put_instance_value(db, SETTINGS_KEY, now)
+    return now
+
+
+# --- what this server has ---------------------------------------------------------------------
+
+
+async def ours(db: AsyncSession, data_dir: Path, own: PlexServer) -> tuple[int, dict[str, str]]:
+    """The version of the analysis this server goes by and the model of each kind: its own
+    analyser's, else what it adopted with the first analysis it was given. (0, {}): none."""
+    held = (await asyncio.to_thread(sonic_file.models, data_dir))["models"]
+    models = {kind: str(held[kind]) for kind in KINDS if held.get(kind)}
+    found = await db.get(SonicImport, own.id)
+    if found is not None and found.matched and found.analysis_version:
+        return found.analysis_version, models
+    adopted = await get_instance_value(db, ADOPTED_KEY)
+    if isinstance(adopted, dict) and isinstance(adopted.get("models"), dict):
+        try:
+            return int(adopted.get("version") or 0), {
+                kind: str(adopted["models"][kind]) for kind in KINDS if kind in adopted["models"]
+            }
+        except TypeError, ValueError:
+            pass
+    return 0, {}
+
+
+def _own_analysed(own: PlexServer) -> Any:
+    """Our own files' tracks that our own analyser has heard, with a recording ID."""
+    given = select(NetworkAnalysis.rating_key).where(NetworkAnalysis.server_id == own.id)
+    return (
+        select(Track.mbid, func.min(Track.rating_key).label("key"))
+        .join(
+            TrackAnalysis,
+            (TrackAnalysis.server_id == Track.server_id)
+            & (TrackAnalysis.rating_key == Track.rating_key),
+        )
+        .where(
+            Track.server_id == own.id,
+            Track.section_key == own_library.SECTION,
+            Track.mbid.is_not(None),
+            Track.rating_key.not_in(given),
+        )
+        .group_by(Track.mbid)
+    )
+
+
+async def on_offer(db: AsyncSession, data_dir: Path) -> dict[str, Any] | None:
+    """What this server says it has, for its record of itself: the version, the models and
+    how many recordings. None when it gives nothing (turned off, or nothing analysed)."""
+    own = await own_library.find(db)
+    if own is None or not (await switches(db))["give"]:
+        return None
+    found = await db.get(SonicImport, own.id)
+    if found is None or not found.matched or not found.analysis_version:
+        return None
+    models = (await ours(db, data_dir, own))[1]
+    count = await db.scalar(select(func.count()).select_from(_own_analysed(own).subquery())) or 0
+    if not models or not count:
+        return None
+    return {"version": found.analysis_version, "models": models, "tracks": int(count)}
+
+
+# --- giving -----------------------------------------------------------------------------------
+
+
+class _Asks(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    bucket: int | None = Field(default=None, ge=0, le=255)
+    want: list[str] | None = Field(default=None, max_length=PAGE)
+    models: dict[str, str] = Field(default_factory=dict, max_length=8)
+
+
+async def give(
+    db: AsyncSession,
+    me: OurKey,
+    data_dir: Path,
+    *,
+    method: str,
+    path: str,
+    query: str,
+    body: bytes,
+    headers: dict[str, str],
+    now: float | None = None,
+) -> dict[str, Any]:
+    """A server of the open network asks which recordings of a bucket this one has analysed,
+    or for the analysis of some. BadSignature, Busy, Stopped, NotGiven, or ValueError (not
+    such a request). The caller commits (what was given, against the budget)."""
+    signer, said = open_network.asker(
+        me, method=method, path=path, query=query, body=body, headers=headers
+    )
+    try:
+        asks = _Asks.model_validate(said)
+    except ValidationError as exc:
+        raise ValueError("not a request for analysis") from exc
+    if (asks.bucket is None) == (asks.want is None):
+        raise ValueError("a bucket, or recordings")
+    row = await db.get(OpenServer, signer)
+    if row is not None and row.stopped_at is not None:
+        raise standing.Stopped
+    own = await own_library.find(db)
+    offer = await on_offer(db, data_dir)
+    if own is None or offer is None:
+        raise NotGiven
+    room, until = await open_network.left_today(db)
+    if not room:
+        raise open_network.Busy(until)
+    at = now if now is not None else utcnow().timestamp()
+    places = open_network.places
+    if not places.follow(signer, FOLLOWS, at, "analysis") and not places.take(
+        signer, row is not None and row.neighbour, at
+    ):
+        raise open_network.Busy(places.again_in(at))
+    out: dict[str, Any] = {"version": offer["version"], "models": offer["models"]}
+    analysed = _own_analysed(own).subquery()
+    if asks.bucket is not None:
+        rows = await db.execute(
+            select(analysed.c.mbid, Track.duration_ms)
+            .join(Track, (Track.server_id == own.id) & (Track.rating_key == analysed.c.key))
+            .where(
+                func.get_byte(func.sha256(func.convert_to(analysed.c.mbid, "UTF8")), 0)
+                == asks.bucket
+            )
+            .order_by(analysed.c.mbid)
+            .limit(LISTED)
+        )
+        out["items"] = [[mbid, round((ms or 0) / 1000, 1)] for mbid, ms in rows]
+        await open_network.spend(db, len(json.dumps(out)))
+        return out
+    wanted = [mbid for mbid in asks.want or [] if isinstance(mbid, str)][:PAGE]
+    found_rows = (
+        await db.execute(
+            select(analysed.c.mbid, Track.duration_ms, TrackAnalysis)
+            .join(Track, (Track.server_id == own.id) & (Track.rating_key == analysed.c.key))
+            .join(
+                TrackAnalysis,
+                (TrackAnalysis.server_id == own.id) & (TrackAnalysis.rating_key == analysed.c.key),
+            )
+            .where(analysed.c.mbid.in_(wanted))
+        )
+    ).all()
+    # Only the kinds whose model is the one the asker goes by (or it names none).
+    kinds = [
+        kind
+        for kind in KINDS
+        if kind in offer["models"]
+        and asks.models.get(kind, offer["models"][kind]) == offer["models"][kind]
+    ]
+    audio_ids = [found.audio_id for _, _, found in found_rows]
+    numbers = {
+        kind: await asyncio.to_thread(sonic_file.raw, data_dir, kind, audio_ids) for kind in kinds
+    }
+    out["items"] = [
+        {
+            "id": mbid,
+            "audio_id": found.audio_id,
+            "seconds": round((ms or 0) / 1000, 1),
+            "measures": found.measures,
+            "styles": found.styles,
+            "numbers": {
+                kind: base64.b64encode(numbers[kind][found.audio_id]).decode()
+                for kind in kinds
+                if found.audio_id in numbers[kind]
+            },
+        }
+        for mbid, ms, found in found_rows
+    ]
+    await open_network.spend(db, len(json.dumps(out)))
+    return out
+
+
+# --- asking -----------------------------------------------------------------------------------
+
+
+class _Listed(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    version: int = Field(ge=1, le=1_000_000)
+    models: dict[str, str] = Field(max_length=8)
+    items: list[tuple[str, float]] = Field(max_length=LISTED)
+
+
+class _Analysed(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(pattern=_MBID)
+    audio_id: str = Field(pattern=analysis._AUDIO)
+    seconds: float = Field(ge=0, le=100_000)
+    measures: dict[str, float | str] = Field(default_factory=dict, max_length=200)
+    styles: list[tuple[str, float]] = Field(default_factory=list, max_length=20)
+    numbers: dict[str, str] = Field(default_factory=dict, max_length=len(KINDS))
+
+
+class _Given(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    version: int = Field(ge=1, le=1_000_000)
+    models: dict[str, str] = Field(max_length=8)
+    items: list[_Analysed] = Field(max_length=PAGE)
+
+
+async def _post(
+    http: httpx.AsyncClient,
+    settings: Settings,
+    name: str,
+    me: OurKey,
+    server: OpenServer,
+    said: dict[str, Any],
+    at_most: int,
+) -> bytes | None:
+    body = json.dumps(
+        {"name": name, "address": settings.app_url, "key": signing.b64(me.public), **said}
+    ).encode()
+    headers = signing.sign(me.private, me.id, method="POST", path=PATH, body=body, to=server.key_id)
+    try:
+        got = await http.post(
+            f"{server.address}{PATH}",
+            content=body,
+            headers={**headers, "content-type": "application/json"},
+        )
+    except httpx.HTTPError:
+        return None
+    if got.status_code != 200 or len(got.content) > at_most:
+        return None
+    return got.content
+
+
+async def wanted(db: AsyncSession, own: PlexServer) -> dict[str, tuple[list[int], float | None]]:
+    """Our own files' tracks nothing has analysed yet, by recording: their keys here and
+    the length (seconds) of one of them."""
+    analysed = select(TrackAnalysis.rating_key).where(TrackAnalysis.server_id == own.id)
+    out: dict[str, tuple[list[int], float | None]] = {}
+    for mbid, key, ms in await db.execute(
+        select(Track.mbid, Track.rating_key, Track.duration_ms).where(
+            Track.server_id == own.id,
+            Track.section_key == own_library.SECTION,
+            Track.mbid.is_not(None),
+            Track.rating_key.not_in(analysed),
+        )
+    ):
+        have = out.setdefault(str(mbid), ([], ms / 1000 if ms else None))
+        have[0].append(key)
+    return out
+
+
+def _offered(record: str | None) -> tuple[int, dict[str, str]] | None:
+    """What a server's record of itself says it has analysed: (version, models)."""
+    if not record:
+        return None
+    try:
+        said = json.loads(record).get("analysis")
+        version = int(said["version"])
+        models = {str(k): str(v) for k, v in dict(said["models"]).items()}
+    except ValueError, KeyError, TypeError, AttributeError:
+        return None
+    return (version, models) if version > 0 and models else None
+
+
+async def take(
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    settings: Settings,
+    me: OurKey,
+    server: OpenServer,
+    rng: random.Random,
+) -> int:
+    """After meeting a neighbour with standing here that says it has analysis by the models
+    this server goes by: ask which recordings of one bucket it has, and for the analysis of
+    those wanted here. Returns how many tracks got one. The caller commits."""
+    from humpback.db.models import CensusRecord
+
+    now = utcnow()
+    if server.stopped_at is not None or not standing.has_standing(server, now):
+        return 0
+    if not (await switches(db))["take"]:
+        return 0
+    if await db.scalar(select(Peer.id).where(Peer.key_id == server.key_id)) is not None:
+        return 0  # (a paired server shares its analysis with its library)
+    own = await own_library.find(db)
+    record = await db.get(CensusRecord, server.key_id)
+    offered = _offered(record.body if record is not None else None)
+    if own is None or offered is None:
+        return 0
+    version, models = await ours(db, settings.data_dir, own)
+    first = KINDS[0]
+    if version and (offered[0] != version or offered[1].get(first) != models.get(first)):
+        return 0  # (analysed another way than what this server goes by)
+    want = await wanted(db, own)
+    if not want:
+        return 0
+    asked: dict[str, Any] = dict(server.asked or {})
+    again = now - dt.timedelta(days=AGAIN_DAYS)
+
+    def due(b: int) -> bool:
+        had = asked.get(f"a{b}")
+        try:
+            return had is None or dt.datetime.fromisoformat(str(had)) < again
+        except ValueError:
+            return True
+
+    by_bucket: dict[int, list[str]] = {}
+    for mbid in want:
+        by_bucket.setdefault(bucket(mbid), []).append(mbid)
+    open_ = [b for b in by_bucket if due(b)]
+    if not open_:
+        return 0
+    which = max(open_, key=lambda b: (len(by_bucket[b]), rng.random()))
+    name = await keys.name(db, settings)
+    listed = await _post(http, settings, name, me, server, {"bucket": which}, LIST_AT_MOST)
+    if listed is None:
+        return 0
+    try:
+        there = _Listed.model_validate_json(listed)
+    except ValidationError:
+        asked[f"a{which}"] = now.isoformat()
+        server.asked = asked
+        return 0
+    if version and (there.version != version or there.models.get(first) != models.get(first)):
+        return 0
+    # Those it has that are wanted here, and are of about the length ours is.
+    ask = []
+    for mbid, seconds in there.items:
+        mine = want.get(mbid)
+        if mine is None:
+            continue
+        if mine[1] is not None and seconds and abs(mine[1] - seconds) > CLOSE_S:
+            continue
+        ask.append(mbid)
+    going_by = {kind: models[kind] for kind in KINDS if kind in models} if version else {}
+    kept = 0
+    done = 0
+    for start in range(0, min(len(ask), A_MEETING * PAGE), PAGE):
+        part = ask[start : start + PAGE]
+        answer = await _post(
+            http, settings, name, me, server, {"want": part, "models": going_by}, READ_AT_MOST
+        )
+        if answer is None:
+            break
+        try:
+            given = _Given.model_validate_json(answer)
+        except ValidationError:
+            break
+        if given.version != there.version or given.models != there.models:
+            break
+        kept += await _keep(db, settings.data_dir, own, server, given, set(part), want, going_by)
+        done = start + len(part)
+        if not version:
+            # Nothing of our own to go by: this server's way of analysing is ours from now.
+            version = given.version
+            going_by = {kind: given.models[kind] for kind in KINDS if kind in given.models}
+            await put_instance_value(db, ADOPTED_KEY, {"version": version, "models": going_by})
+    if done >= len(ask):
+        asked[f"a{which}"] = now.isoformat()  # (all it has of the bucket has been asked for)
+    server.asked = asked
+    return kept
+
+
+async def _keep(
+    db: AsyncSession,
+    data_dir: Path,
+    own: PlexServer,
+    server: OpenServer,
+    given: _Given,
+    asked: set[str],
+    want: dict[str, tuple[list[int], float | None]],
+    going_by: dict[str, str],
+) -> int:
+    rows: list[dict[str, Any]] = []
+    who: list[dict[str, Any]] = []
+    numbers: list[tuple[str, str, str, bytes]] = []
+    for item in given.items:
+        if item.id not in asked or item.id not in want:
+            continue  # (not what was asked for)
+        asked.discard(item.id)
+        keys_here, seconds = want[item.id]
+        if seconds is not None and item.seconds and abs(seconds - item.seconds) > CLOSE_S:
+            continue
+        mine = [
+            (kind, data)
+            for kind, data in analysis._numbers(item.numbers)
+            if kind in given.models and going_by.get(kind, given.models[kind]) == given.models[kind]
+        ]
+        if KINDS[0] not in {kind for kind, _ in mine}:
+            continue  # (nothing to tell what sounds alike by: not worth a row)
+        numbers.extend((item.audio_id, kind, given.models[kind], data) for kind, data in mine)
+        for key in keys_here:
+            rows.append(
+                {
+                    "server_id": own.id,
+                    "rating_key": key,
+                    "audio_id": item.audio_id,
+                    "measures": analysis._measures(item.measures),
+                    "styles": [[style[:200], round(score, 4)] for style, score in item.styles][
+                        : sonic_file.STYLES_KEPT
+                    ],
+                }
+            )
+            who.append(
+                {
+                    "server_id": own.id,
+                    "rating_key": key,
+                    "key_id": server.key_id,
+                    "audio_id": item.audio_id,
+                }
+            )
+    if not rows:
+        return 0
+    await asyncio.to_thread(sonic_file.network_write, sonic_file.network_file(data_dir), numbers)
+    # (A track analysed meanwhile, by our own analyser, keeps what it has.)
+    await db.execute(insert(TrackAnalysis).values(rows).on_conflict_do_nothing())
+    await db.execute(insert(NetworkAnalysis).values(who).on_conflict_do_nothing())
+    await db.execute(
+        insert(SonicImport).values(server_id=own.id, imported_at=utcnow()).on_conflict_do_nothing()
+    )
+    return len(rows)
+
+
+# --- once our own analyser has heard a track ---------------------------------------------------
+
+
+def _judge(mine: Any, given: Any, others: Any) -> bool | None:
+    """Whether numbers a server gave for a track are right, going by our own for it: True
+    when hardly any other track of ours is more like it than they are, False when half of
+    them are (the numbers are of some other music), None in between."""
+
+    def unit(v: Any) -> Any:
+        v = np.asarray(v, dtype=np.float32)
+        return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
+
+    if len(others) < LEAST_OTHERS or np.shape(given) != np.shape(mine):
+        return None
+    alike = float(unit(given) @ unit(mine))
+    more = float(np.mean(unit(others) @ unit(mine) > alike))
+    return True if more <= RIGHT else False if more >= WRONG else None
+
+
+async def check(db: AsyncSession, data_dir: Path, server_id: int, analysed: dict[int, str]) -> int:
+    """Tracks our own analyser has now heard (key → their audio here) that a server of the
+    open network gave an analysis for: the given numbers are held up against ours, counted
+    for or against the server, and let go. Returns how many were mismatches. Called by the
+    hourly look, after the numbers are copied out; the caller commits."""
+    given = [
+        row
+        for row in await db.scalars(
+            select(NetworkAnalysis).where(NetworkAnalysis.server_id == server_id)
+        )
+        if row.rating_key in analysed
+    ]
+    if not given:
+        return 0
+    kind = KINDS[0]
+    model = (await asyncio.to_thread(sonic_file.models, data_dir))["models"].get(kind)
+    file = sonic_file.network_file(data_dir)
+    theirs = await asyncio.to_thread(
+        sonic_file.network_numbers, file, kind, sorted({row.audio_id for row in given})
+    )
+    own_ids = sorted({analysed[row.rating_key] for row in given})
+    # (Other tracks our own analyser has heard, to hold what was given up against.)
+    heard = sorted(set(analysed.values()))
+    sample = random.Random(len(heard)).sample(heard, min(len(heard), OTHERS + 5))  # noqa: S311
+    numbers = await asyncio.to_thread(sonic_file.vectors, data_dir, kind, own_ids + sample)
+    now = utcnow()
+    wrong = 0
+    servers: dict[str, OpenServer | None] = {}
+    for row in given:
+        own_audio = analysed[row.rating_key]
+        await db.delete(row)
+        if row.key_id not in servers:
+            servers[row.key_id] = await db.get(OpenServer, row.key_id)
+        server = servers[row.key_id]
+        had = theirs.get(row.audio_id)
+        mine = numbers.get(own_audio)
+        if server is None or server.stopped_at is not None or had is None or mine is None:
+            continue
+        if had[0] != model:
+            continue  # (by another model than the one gone by: nothing to hold it against)
+        others = [numbers[a] for a in sample if a in numbers and a != own_audio][:OTHERS]
+        right = _judge(mine, had[1], np.stack(others) if others else np.zeros((0, len(mine))))
+        if right is None:
+            continue
+        server.checked += 1
+        if right:
+            if server.ok_since is None:
+                server.ok_since = now
+            continue
+        wrong += 1
+        # (A server stopped for it has all it gave taken out: standing.stop.)
+        await standing.found_wrong(
+            db,
+            server,
+            {"key": f"analysis:{row.audio_id}", "said": "numbers", "found": "not this track's"},
+            now,
+        )
+    await db.flush()
+    await _tidy_numbers(db, data_dir, server_id)
+    return wrong
+
+
+async def _tidy_numbers(db: AsyncSession, data_dir: Path, server_id: int) -> None:
+    """Numbers in the network's file that no track goes by any more are taken out."""
+    file = sonic_file.network_file(data_dir)
+    if not file.exists():
+        return
+    have = await asyncio.to_thread(sonic_file.peer_has, file)
+    held = set().union(*have.values()) if have else set()
+    used = set(
+        await db.scalars(
+            select(NetworkAnalysis.audio_id).where(NetworkAnalysis.server_id == server_id)
+        )
+    )
+    await asyncio.to_thread(sonic_file.network_drop, file, sorted(held - used))
+
+
+async def forget(db: AsyncSession, data_dir: Path, key_id: str | None = None) -> int:
+    """Take out what a server gave (it was stopped), or with no server what all of them
+    gave: the tracks are as if never analysed, until our own analyser or another server
+    has them. The caller commits."""
+    which = select(NetworkAnalysis.server_id, NetworkAnalysis.rating_key)
+    if key_id is not None:
+        which = which.where(NetworkAnalysis.key_id == key_id)
+    rows = (await db.execute(which)).all()
+    by_server: dict[int, list[int]] = {}
+    for server_id, key in rows:
+        by_server.setdefault(server_id, []).append(key)
+    for server_id, keys_ in by_server.items():
+        for start in range(0, len(keys_), 5000):
+            part = keys_[start : start + 5000]
+            await db.execute(
+                delete(TrackAnalysis).where(
+                    TrackAnalysis.server_id == server_id, TrackAnalysis.rating_key.in_(part)
+                )
+            )
+            await db.execute(
+                delete(NetworkAnalysis).where(
+                    NetworkAnalysis.server_id == server_id, NetworkAnalysis.rating_key.in_(part)
+                )
+            )
+        await db.flush()
+        await _tidy_numbers(db, data_dir, server_id)
+    return len(rows)
+
+
+async def tidy(db: AsyncSession, data_dir: Path) -> None:
+    """What was given for tracks that are no longer in the library goes. The caller commits."""
+    gone = (
+        await db.execute(
+            select(NetworkAnalysis.server_id, NetworkAnalysis.rating_key)
+            .outerjoin(
+                Track,
+                (Track.server_id == NetworkAnalysis.server_id)
+                & (Track.rating_key == NetworkAnalysis.rating_key),
+            )
+            .where(Track.rating_key.is_(None))
+        )
+    ).all()
+    for server_id, key in gone:
+        await db.execute(
+            delete(TrackAnalysis).where(
+                TrackAnalysis.server_id == server_id, TrackAnalysis.rating_key == key
+            )
+        )
+        await db.execute(
+            delete(NetworkAnalysis).where(
+                NetworkAnalysis.server_id == server_id, NetworkAnalysis.rating_key == key
+            )
+        )
+    if gone:
+        await db.flush()
+        for server_id in {server_id for server_id, _ in gone}:
+            await _tidy_numbers(db, data_dir, server_id)
+
+
+# --- for the card -----------------------------------------------------------------------------
+
+
+async def overview(db: AsyncSession, data_dir: Path) -> dict[str, Any]:
+    """The switches, what this server has been given and what's on offer among the servers
+    with standing here: for each way of analysing (version and models), how many servers
+    and how many recordings."""
+    from humpback.db.models import CensusRecord
+    from humpback.federation import census
+
+    now = utcnow()
+    own = await own_library.find(db)
+    version, models = await ours(db, data_dir, own) if own is not None else (0, {})
+    trusted = {
+        s.key_id for s in await db.scalars(select(OpenServer)) if standing.has_standing(s, now)
+    }
+    offers: dict[str, dict[str, Any]] = {}
+    for row in await db.scalars(
+        select(CensusRecord).where(CensusRecord.made_at >= now - census.FRESH)
+    ):
+        if row.key_id not in trusted or (found := _offered(row.body)) is None:
+            continue
+        try:
+            tracks = int(json.loads(row.body)["analysis"].get("tracks") or 0)
+        except ValueError, KeyError, TypeError, AttributeError:
+            tracks = 0
+        name = json.dumps([found[0], sorted(found[1].items())])
+        offer = offers.setdefault(
+            name,
+            {
+                "version": found[0],
+                "models": found[1],
+                "servers": 0,
+                "tracks": 0,
+                "ours": bool(version)
+                and found[0] == version
+                and found[1].get(KINDS[0]) == models.get(KINDS[0]),
+            },
+        )
+        offer["servers"] += 1
+        offer["tracks"] += max(0, min(tracks, 100_000_000))
+    taken = await db.scalar(select(func.count()).select_from(NetworkAnalysis)) or 0
+    wanting = len(await wanted(db, own)) if own is not None else 0
+    return {
+        **await switches(db),
+        "version": version,
+        "models": models,
+        "taken": int(taken),
+        "wanted": wanting,
+        "offers": sorted(offers.values(), key=lambda o: (-o["servers"], -o["tracks"])),
+    }

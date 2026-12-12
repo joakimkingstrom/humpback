@@ -807,7 +807,9 @@ async def _note(db: AsyncSession, server_id: int, **values: Any) -> None:
     await db.commit()
 
 
-async def import_server(db: AsyncSession, path: Path, server: PlexServer) -> int | None:
+async def import_server(
+    db: AsyncSession, path: Path, server: PlexServer, data_dir: Path | None = None
+) -> int | None:
     """Match the results file's tracks to a server's and copy what's new. Returns how many of
     the server's tracks are analysed; None when there was nothing to go by (and the status
     says why)."""
@@ -856,7 +858,16 @@ async def import_server(db: AsyncSession, path: Path, server: PlexServer) -> int
             )
         ).all()
     )
-    gone = [key for key in have if key not in wanted and key not in shared]
+    # (Nor is one a server of the open network gave an analysis for, until our own analyser
+    # has heard the track: humpback.federation.open_analysis.)
+    from humpback.db.models import NetworkAnalysis
+
+    given = set(
+        await db.scalars(
+            select(NetworkAnalysis.rating_key).where(NetworkAnalysis.server_id == server.id)
+        )
+    )
+    gone = [key for key in have if key not in wanted and key not in shared and key not in given]
     for i in range(0, len(gone), 5000):
         await db.execute(
             delete(TrackAnalysis).where(
@@ -892,6 +903,13 @@ async def import_server(db: AsyncSession, path: Path, server: PlexServer) -> int
                 },
             )
         )
+        await db.commit()
+    if given and data_dir is not None:
+        # Tracks a server of the open network gave an analysis for, now heard by our own
+        # analyser: what was given is held up against ours, and let go.
+        from humpback.federation import open_analysis
+
+        await open_analysis.check(db, data_dir, server.id, wanted)
         await db.commit()
     await _note(
         db,
@@ -950,7 +968,7 @@ async def read(db: AsyncSession, path: Path, data_dir: Path) -> dict[int, int]:
     if changed(path) is None:
         return done
     for server in list(await db.scalars(select(PlexServer).order_by(PlexServer.id))):
-        matched = await import_server(db, path, server)
+        matched = await import_server(db, path, server, data_dir)
         if matched is not None:
             done[server.id] = matched
     return done
