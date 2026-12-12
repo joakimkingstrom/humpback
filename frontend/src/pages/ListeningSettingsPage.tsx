@@ -34,8 +34,8 @@ export function PlexPlaysCard() {
   return (
     <Card title="Import from Plex">
       <p className="mb-4 text-sm text-muted">
-        Humpback reads your servers' play history every 5 minutes, including plays from before you connected. A Last.fm scrobble of the same
-        play counts only once.
+        Humpback reads a Plex server's play history each time the server is synced, including plays from before you connected. A Last.fm
+        scrobble of the same play counts only once.
       </p>
       {capture.isPending ? (
         <Spinner small />

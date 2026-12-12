@@ -484,14 +484,16 @@ _SKIP_GROUPS = {
 }
 
 
-# A short play is a skip only when another song started on the same player right after it
-# stopped: pausing, or stopping with nothing after, isn't one. The watcher looks every 10 s,
-# so a play is last seen up to that long before it really stopped.
+# A short play is a skip only when another track started on the same player right after it
+# stopped: pausing, or stopping with nothing after, isn't one. The player says where it is
+# every quarter of a minute, so a play is last seen up to that long before it really stopped.
 SKIP_GAP = dt.timedelta(seconds=30)
+# A play nothing followed is over once the player has said nothing of it for this long.
+QUIET = dt.timedelta(minutes=2)
 
 
-# Each Plex play the watcher saw, and whether it was a skip: less than `threshold` percent of
-# the track heard, and another song started straight after (within SKIP_GAP, same player).
+# Each play noted as it played, and whether it was a skip: less than `threshold` percent of
+# the track heard, and another track started straight after (within SKIP_GAP, same player).
 _SKIP_PLAYS = """
     WITH plays AS (
         SELECT ps.rating_key,
@@ -505,7 +507,8 @@ _SKIP_PLAYS = """
                ) AS skipped
         FROM play_sessions ps
         WHERE ps.user_id = :user_id AND ps.server_id = :server_id
-          AND ps.ended_at IS NOT NULL AND ps.duration_ms > 0
+          AND (ps.ended_at IS NOT NULL OR ps.last_seen_at < now() - :quiet)
+          AND ps.duration_ms > 0
           AND ps.started_at < :end
           AND (CAST(:start AS timestamptz) IS NULL OR ps.started_at >= :start)
     )
@@ -529,7 +532,7 @@ async def skipped(
     order: Literal["skips", "rate"] = "skips",
     min_plays: int = 1,
 ) -> list[Skipped]:
-    """Most skipped songs / artists, from the session watcher's plays: by number of skips,
+    """Most skipped tracks / artists, from the plays noted as they played: by number of skips,
     or by the share of their plays skipped (`order="rate"`, with at least `min_plays`)."""
     key, name, artist, thumb = _SKIP_GROUPS[kind]
     query = text(
@@ -565,7 +568,7 @@ async def skip_totals(
     end: dt.datetime,
     threshold: int,
 ) -> tuple[int, int]:
-    """(skips, plays) among the Plex plays the session watcher saw in the period."""
+    """(skips, plays) among the plays noted as they played in the period."""
     totals = f"{_SKIP_PLAYS} SELECT count(*) FILTER (WHERE skipped), count(*) FROM plays"  # noqa: S608
     row = (
         await db.execute(
@@ -586,6 +589,7 @@ def _skip_params(
         "end": end,
         "threshold": threshold,
         "gap": SKIP_GAP,
+        "quiet": QUIET,
     }
 
 

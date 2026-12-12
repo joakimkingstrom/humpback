@@ -28,7 +28,6 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.config import Settings
-from humpback.db.instance import get_library_settings
 from humpback.db.models import (
     Album,
     Artist,
@@ -63,6 +62,8 @@ DETAIL_BATCH = 50
 DETAIL_CONCURRENCY = 4
 # Re-read a little before the last sync started, in case of clock skew or slow writes.
 INCREMENTAL_OVERLAP = dt.timedelta(minutes=5)
+# Someone else's sync leaves the library itself alone while the owner's full sync is this new.
+OWNER_FRESH_FOR = dt.timedelta(days=7)
 ITEM_TYPES = ("artist", "album", "track")
 MODELS: dict[str, type[Artist] | type[Album] | type[Track]] = {
     "artist": Artist,
@@ -486,7 +487,6 @@ async def run_sync(
     sync: Sync | None = None
     try:
         client = client_for(settings, http, us)
-        library = await get_library_settings(db)
         sync = Sync(
             db,
             client,
@@ -494,7 +494,7 @@ async def run_sync(
             us,
             started=started,
             full_requested=run.kind == "full",
-            owner_fresh_for=dt.timedelta(days=library.full_days),
+            owner_fresh_for=OWNER_FRESH_FOR,
         )
         for section in list(us.music_section_keys):
             await sync.sync_section(section)

@@ -256,8 +256,6 @@ beforeEach(() => {
           last: null,
           last_sync_at: null,
           counts: { artists: 3, albums: 2, tracks: 4, rated_tracks: 0, plays: 0 },
-          incremental_minutes: 30,
-          full_days: 7,
         })
       return json([], 200)
     }),

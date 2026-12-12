@@ -24,8 +24,6 @@ type Settings = Schemas['LibrarySettings']
 const LIMITS: Record<keyof Settings, { min: number; max: number }> = {
   album_top_n: { min: 1, max: 20 },
   artist_top_n: { min: 1, max: 50 },
-  incremental_minutes: { min: 10, max: 1440 },
-  full_days: { min: 1, max: 30 },
 }
 
 function NumberField({
@@ -61,13 +59,13 @@ function NumberField({
   )
 }
 
-/** The library's settings everyone here shares (admins): `part` is the page it's shown on:
- * the popularity counts beside their preview, or the sync schedule's card. */
-export function LibrarySettings({ part }: { part: 'popularity' | 'schedule' }) {
+/** The library's settings everyone here shares (admins): the popularity counts beside
+ * their preview. */
+export function LibrarySettings() {
   const settings = useLibrarySettings()
   if (settings.isPending) return <Spinner />
   if (settings.isError) return <Notice tone="error">{errorMessage(settings.error)}</Notice>
-  return <LibrarySettingsForm initial={settings.data} part={part} />
+  return <LibrarySettingsForm initial={settings.data} />
 }
 
 const FONT_GROUPS: FontGroupName[] = ['Sans serif', 'Serif', 'Display', 'Handwriting', 'Monospace']
@@ -406,7 +404,7 @@ export function FanartKeyCard() {
   )
 }
 
-function LibrarySettingsForm({ initial, part }: { initial: Settings; part: 'popularity' | 'schedule' }) {
+function LibrarySettingsForm({ initial }: { initial: Settings }) {
   const [form, setForm] = useState<Settings>(initial)
   const [saved, setSaved] = useState<Settings>(initial)
   const [notice, setNotice] = useState<string | null>(null)
@@ -456,32 +454,6 @@ function LibrarySettingsForm({ initial, part }: { initial: Settings; part: 'popu
       </div>
     </>
   )
-  if (part === 'schedule')
-    return (
-      <Card title="Default sync schedule">
-        <div className="space-y-4">
-          <div className="space-y-5">
-            <NumberField
-              label="Check for changes every"
-              help="Picks up new plays, ratings, and library changes."
-              suffix="minutes"
-              value={form.incremental_minutes}
-              limits={LIMITS.incremental_minutes}
-              onChange={set('incremental_minutes')}
-            />
-            <NumberField
-              label="Full sync every"
-              help="Re-reads whole libraries; this is also how removed albums and tracks disappear."
-              suffix="days"
-              value={form.full_days}
-              limits={LIMITS.full_days}
-              onChange={set('full_days')}
-            />
-          </div>
-          {footer}
-        </div>
-      </Card>
-    )
   return (
     <Columns
       left={

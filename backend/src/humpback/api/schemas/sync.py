@@ -44,9 +44,6 @@ class SyncStatusOut(BaseModel):
         "(the library itself comes with the owner's).",
     )
     counts: LibraryCounts
-    # Current schedule (instance-wide, set by admins).
-    incremental_minutes: int
-    full_days: int
 
 
 class SyncIn(BaseModel):

@@ -105,7 +105,7 @@ class Listen(Base):
     )
     rating_key: Mapped[int | None] = mapped_column(BigInteger)
     source_ref: Mapped[str | None] = mapped_column(Text)
-    # Plex plays seen live by the session watcher: the player and where it played from.
+    # Plays reported as they played: the player and where it played from.
     client: Mapped[str | None] = mapped_column(Text)
     address: Mapped[str | None] = mapped_column(String(64))
     network: Mapped[str | None] = mapped_column(String(8))  # lan | wan
@@ -181,8 +181,8 @@ class RatingEvent(Base):
 
 
 class PlaySession(Base):
-    """A track seen playing in Plex (polled from /status/sessions), to tell finished plays
-    from skips and to know the player and where it played from."""
+    """A track noted as it played (by the player's own reports; once, polled from Plex), to
+    tell finished plays from skips and to know the player and where it played from."""
 
     __tablename__ = "play_sessions"
     __table_args__ = (

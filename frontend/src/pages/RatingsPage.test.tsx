@@ -43,8 +43,6 @@ beforeEach(() => {
         last: null,
         last_sync_at: null,
         counts: { artists: 1, albums: 1, tracks: 2, rated_tracks: 1, plays: 0 },
-        incremental_minutes: 30,
-        full_days: 7,
       })
     if (url.pathname === '/api/servers/1/ratings' && input.method === 'GET') {
       const all = [

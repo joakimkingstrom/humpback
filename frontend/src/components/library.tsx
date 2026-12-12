@@ -3,7 +3,7 @@ import { Tooltip } from './Tooltip'
 import type { Schemas } from '../api/client'
 import { imageUrl, useStartSync, useSyncStatus } from '../api/library'
 import { errorMessage } from '../api/client'
-import { describeSchedule, formatCount, formatRelative } from '../format'
+import { formatCount, formatRelative } from '../format'
 import { statTile } from './looks'
 import { Button, Notice, Spinner } from './ui'
 
@@ -139,7 +139,7 @@ export function SyncPanel({ serverId, compact = false }: { serverId: number; com
 
   if (status.isPending) return <Spinner small />
   if (status.isError) return <Notice tone="error">{errorMessage(status.error)}</Notice>
-  const { active, last, last_sync_at, owner_full_sync_at, counts, incremental_minutes, full_days } = status.data
+  const { active, last, last_sync_at, owner_full_sync_at, counts } = status.data
   // On someone else's server, a sync reads your own ratings and plays (the artists, albums and
   // tracks come with the owner's): said so, one button, and your own numbers.
   const own = !status.data.is_owner
@@ -149,10 +149,7 @@ export function SyncPanel({ serverId, compact = false }: { serverId: number; com
       {active ? (
         <SyncProgress run={active} />
       ) : (
-        <p className="text-sm text-muted">
-          {last_sync_at ? `Synced ${formatRelative(last_sync_at)}.` : 'Not synced yet.'}{' '}
-          {!compact && describeSchedule(incremental_minutes, full_days)}
-        </p>
+        <p className="text-sm text-muted">{last_sync_at ? `Synced ${formatRelative(last_sync_at)}.` : 'Not synced yet.'}</p>
       )}
       {!active && !compact && own && (
         <p className="text-xs text-muted">

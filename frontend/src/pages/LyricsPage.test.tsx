@@ -29,8 +29,6 @@ beforeEach(() => {
           last: null,
           last_sync_at: null,
           counts: { artists: 2, albums: 1, tracks: 4, rated_tracks: 0, plays: 0 },
-          incremental_minutes: 30,
-          full_days: 7,
         },
         '/api/servers/1/files/summary': { mapped: true, tag_editing: true, files: 1000, matched: 990, errors: 0, active: null, last: null },
         '/api/servers/1/files/lyrics/coverage': {

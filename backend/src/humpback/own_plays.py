@@ -5,7 +5,9 @@ that goes to Plex, which counts the play, and Humpback reads it back from Plex's
 Here it's counted as it's told: a track is played once it's half heard, or four minutes of it
 (the rule scrobbling goes by), and is a listen from when it started, in the same history as
 every other play (source "own"), so the stats, the achievements and scrobbling to other
-services follow. A track left before that, having started, is a skip.
+services follow. A track left before that, having started, is a skip. Each track is also
+noted as it plays (`play_sessions`: how far it got, on what, from where), which is what the
+skip statistics go by.
 
 What's playing is noted on the queue (`own_queues.playing`), so a play is counted once however
 often the player reports, and a track played again from the start is a play of its own.
@@ -19,13 +21,13 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import and_, select, update
+from sqlalchemy import and_, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import own_queues
 from humpback.config import Settings
-from humpback.db.models import Album, Artist, Listen, Track, UserItemState
+from humpback.db.models import Album, Artist, Listen, PlaySession, Track, UserItemState
 from humpback.db.models.base import utcnow
 from humpback.sync.parse import normalise_artist, normalise_title
 
@@ -208,6 +210,46 @@ async def heard(
     return await _listen(db, server_id, user_id, key, started, ref, heard_at)
 
 
+_PLACE = ("client", "address", "network", "location", "country_code", "continent_code")
+
+
+async def _seen(
+    db: AsyncSession,
+    server_id: int,
+    user_id: int,
+    session_key: str,
+    key: int,
+    started: dt.datetime,
+    before: dict[str, Any],
+    heard_at: dict[str, Any] | None,
+) -> int | None:
+    """A track starting, noted as it plays (`play_sessions`): how far it gets is what tells a
+    skip from a play in the statistics. What played `before` on this queue ended as this one
+    started. Returns the row's id."""
+    if before.get("seen"):
+        await db.execute(
+            update(PlaySession)
+            .where(PlaySession.id == before["seen"], PlaySession.ended_at.is_(None))
+            .values(ended_at=func.greatest(PlaySession.last_seen_at, started))
+        )
+    where = {name: (heard_at or {}).get(name) for name in _PLACE}
+    seen: int | None = await db.scalar(
+        insert(PlaySession)
+        .values(
+            server_id=server_id,
+            user_id=user_id,
+            session_key=session_key[:64],
+            rating_key=key,
+            started_at=started,
+            last_seen_at=started,
+            **where,
+        )
+        .on_conflict_do_nothing()
+        .returning(PlaySession.id)
+    )
+    return seen
+
+
 async def told(
     db: AsyncSession,
     server_id: int,
@@ -240,8 +282,27 @@ async def told(
                 skip_count=UserItemState.skip_count + 1,
             )
         started = now - dt.timedelta(milliseconds=time_ms)
-        playing = {"item": item_id, "track": key, "started": started.isoformat(), "counted": False}
+        seen = await _seen(
+            db, server_id, user_id, f"own:{queue_id}:{item_id}", key, started, playing, heard_at
+        )
+        playing = {
+            "item": item_id,
+            "track": key,
+            "started": started.isoformat(),
+            "counted": False,
+            "seen": seen,
+        }
     playing["at_ms"] = time_ms
+    if playing.get("seen"):
+        await db.execute(
+            update(PlaySession)
+            .where(PlaySession.id == playing["seen"])
+            .values(
+                last_seen_at=now,
+                max_offset_ms=func.greatest(PlaySession.max_offset_ms, time_ms),
+                duration_ms=duration_ms or PlaySession.duration_ms,
+            )
+        )
     counted = None
     if (
         not playing["counted"]

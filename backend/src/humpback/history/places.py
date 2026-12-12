@@ -1,7 +1,7 @@
 """Where listens happened: country and continent codes for the listens map, and the
 stats per area.
 
-Only plays seen live by the session watcher have an address; imported scrobbles don't.
+Only plays the player reported as they played have an address; imported scrobbles don't.
 Plays on the home network are placed where the server is (its public address, from
 plex.tv).
 """

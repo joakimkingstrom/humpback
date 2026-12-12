@@ -33,8 +33,6 @@ beforeEach(() => {
             last: null,
             last_sync_at: null,
             counts: { artists: 3, albums: 4, tracks: 6, rated_tracks: 0, plays: 0 },
-            incremental_minutes: 30,
-            full_days: 7,
           })
         case '/api/servers/1/library/stats':
           return json({

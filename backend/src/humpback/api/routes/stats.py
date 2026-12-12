@@ -260,7 +260,7 @@ async def skips(
     tz: TzQuery = "UTC",
     kind: Literal["artist", "track"] = "track",
 ) -> SkipsOut:
-    """Most skipped songs or artists (needs the session watcher's live data)."""
+    """Most skipped tracks or artists (from the plays noted as they played)."""
     period, _ = _period(range, tz)
     us = await get_user_server(db, user, server_id)
     threshold = load_preferences(user).skip_threshold
@@ -323,7 +323,7 @@ AreaCode = Annotated[str | None, Query(pattern=r"^[A-Za-z]{2}$")]
 async def places_overview(
     db: DbDep, user: UserDep, range: RangeQuery = "30d", tz: TzQuery = "UTC"
 ) -> PlacesOut:
-    """Listens per country (only plays seen live by the session watcher have a place)."""
+    """Listens per country (only plays reported as they played have a place)."""
     period, _ = _period(range, tz)
     found = await places.countries(db, user.id, period.start, period.end)
     return PlacesOut(

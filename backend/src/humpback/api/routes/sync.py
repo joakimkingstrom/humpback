@@ -9,7 +9,6 @@ from humpback.api.deps import DbDep, UserDep
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.servers import get_user_server
 from humpback.api.schemas import LibraryCounts, SyncIn, SyncRunOut, SyncStatusOut
-from humpback.db.instance import get_library_settings
 from humpback.db.models import (
     LibrarySection,
     SyncRun,
@@ -71,7 +70,6 @@ async def sync_status(server_id: int, db: DbDep, user: UserDep) -> SyncStatusOut
             .limit(5)
         )
     )
-    schedule = await get_library_settings(db)
     active = next((r for r in recent if r.status in ACTIVE), None)
     last = next((r for r in recent if r.status not in ACTIVE), None)
     times = (
@@ -101,8 +99,6 @@ async def sync_status(server_id: int, db: DbDep, user: UserDep) -> SyncStatusOut
         owner_full_sync_at=owner_full_sync_at,
         is_owner=us.is_owner,
         counts=await library_counts(db, user.id, us),
-        incremental_minutes=schedule.incremental_minutes,
-        full_days=schedule.full_days,
     )
 
 

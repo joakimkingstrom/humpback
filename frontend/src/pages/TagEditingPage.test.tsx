@@ -86,8 +86,6 @@ beforeEach(() => {
           last: null,
           last_sync_at: null,
           counts: { artists: 1, albums: 2, tracks: 24, rated_tracks: 0, plays: 0 },
-          incremental_minutes: 30,
-          full_days: 7,
         })
       case '/api/servers/1/files/summary':
         return json({ mapped: true, tag_editing: true, files: 24, matched: 24, errors: 0, active: null, last: null })

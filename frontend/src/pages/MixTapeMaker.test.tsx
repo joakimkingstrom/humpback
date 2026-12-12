@@ -45,8 +45,6 @@ beforeEach(() => {
           last: null,
           last_sync_at: null,
           counts: { artists: 2, albums: 1, tracks: 4, rated_tracks: 0, plays: 0 },
-          incremental_minutes: 30,
-          full_days: 7,
         })
       if (path === '/api/servers/1/playlists/12')
         return json({ id: 12, name: 'Drive up the coast', last_built_at: '2026-12-01T00:00:00Z', status: 'ok' })

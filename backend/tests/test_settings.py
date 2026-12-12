@@ -1,4 +1,4 @@
-"""Library settings: popularity tuning and the sync schedule."""
+"""Library settings: popularity tuning."""
 
 from __future__ import annotations
 
@@ -6,37 +6,14 @@ import datetime as dt
 
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import select, text
+from sqlalchemy import text
 
 from humpback.db import get_sessionmaker
 from humpback.db.instance import LibrarySettings, get_library_settings
-from humpback.db.models import ArtistArea, SyncRun
-from humpback.sync.schedule import due_sync
-from humpback.worker import recompute_all_popularity, schedule_due_syncs
+from humpback.db.models import ArtistArea
+from humpback.worker import recompute_all_popularity
 from tests.fakes import CSRF, FakePlex, _album, _artist, _track
 from tests.own import owner_with_own_library, signed_in
-from tests.test_sync import owner_with_library
-
-NOW = dt.datetime(2026, 11, 18, 12, 0, tzinfo=dt.UTC)
-SETTINGS = LibrarySettings(incremental_minutes=30, full_days=7)
-
-
-@pytest.mark.parametrize(
-    ("last_attempt", "last_full", "expected"),
-    [
-        (None, None, "full"),  # never synced
-        (NOW - dt.timedelta(minutes=10), None, None),  # tried recently (even if it failed)
-        (NOW - dt.timedelta(minutes=31), NOW - dt.timedelta(days=1), "incremental"),
-        (NOW - dt.timedelta(minutes=31), NOW - dt.timedelta(days=7), "full"),
-        (NOW - dt.timedelta(minutes=5), NOW - dt.timedelta(days=30), None),
-    ],
-)
-def test_due_sync(
-    last_attempt: dt.datetime | None, last_full: dt.datetime | None, expected: str | None
-) -> None:
-    assert due_sync(NOW, last_attempt=last_attempt, last_full=last_full, settings=SETTINGS) == (
-        expected
-    )
 
 
 @pytest.mark.db
@@ -47,11 +24,7 @@ async def test_admin_edits_library_settings(app: FastAPI, plex: FakePlex) -> Non
     assert defaults == {
         "album_top_n": 3,
         "artist_top_n": 10,
-        "incremental_minutes": 30,
-        "full_days": 7,
     }
-    status = (await owner.get(f"/api/servers/{sid}/sync")).json()
-    assert (status["incremental_minutes"], status["full_days"]) == (30, 7)
 
     # Preview: with only each artist's top song, Radiohead scores 2000 (Karma Police).
     preview = (
@@ -68,7 +41,7 @@ async def test_admin_edits_library_settings(app: FastAPI, plex: FakePlex) -> Non
 
     saved = await owner.put(
         "/api/admin/library",
-        json={"album_top_n": 1, "artist_top_n": 1, "incremental_minutes": 60, "full_days": 14},
+        json={"album_top_n": 1, "artist_top_n": 1},
         headers=CSRF,
     )
     assert saved.status_code == 200
@@ -102,9 +75,6 @@ async def test_admin_edits_library_settings(app: FastAPI, plex: FakePlex) -> Non
     assert portishead["country"] == "GB"
     assert [a["popularity"] for a in radiohead["albums"]] == [2000, 2000]
 
-    status = (await owner.get(f"/api/servers/{sid}/sync")).json()
-    assert (status["incremental_minutes"], status["full_days"]) == (60, 14)
-
 
 @pytest.mark.db
 async def test_library_settings_are_admin_only(app: FastAPI, plex: FakePlex) -> None:
@@ -132,25 +102,6 @@ async def test_invalid_stored_values_fall_back_per_setting(clean_db: None) -> No
         settings = await get_library_settings(db)
     assert settings.album_top_n == 3  # 99 is out of range: default
     assert settings.artist_top_n == 5  # valid: kept
-
-
-@pytest.mark.db
-async def test_scheduler_queues_due_syncs(app: FastAPI, plex: FakePlex) -> None:
-    await owner_with_library(app, plex)  # a full sync just ran
-
-    assert await schedule_due_syncs() == {"full": 0, "incremental": 0}
-    later = dt.datetime.now(dt.UTC) + dt.timedelta(minutes=31)
-    assert await schedule_due_syncs(later) == {"full": 0, "incremental": 1}
-
-    async with get_sessionmaker()() as db:
-        await db.execute(text("UPDATE sync_runs SET status = 'succeeded'"))
-        await db.execute(text("DELETE FROM procrastinate_jobs"))
-        await db.commit()
-    much_later = dt.datetime.now(dt.UTC) + dt.timedelta(days=8)
-    assert await schedule_due_syncs(much_later) == {"full": 1, "incremental": 0}
-    async with get_sessionmaker()() as db:
-        kinds = list(await db.scalars(select(SyncRun.kind).order_by(SyncRun.id)))
-    assert kinds == ["full", "incremental", "full"]
 
 
 @pytest.mark.db

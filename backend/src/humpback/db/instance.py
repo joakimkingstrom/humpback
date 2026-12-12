@@ -66,12 +66,6 @@ class LibrarySettings(BaseModel):
     artist_top_n: int = Field(
         default=10, ge=1, le=50, description="Artist popularity = sum of their top N songs."
     )
-    incremental_minutes: int = Field(
-        default=30, ge=10, le=1440, description="How often to fetch plays, ratings and changes."
-    )
-    full_days: int = Field(
-        default=7, ge=1, le=30, description="How often to re-read whole libraries."
-    )
 
 
 async def get_library_settings(db: AsyncSession) -> LibrarySettings:

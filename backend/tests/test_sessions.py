@@ -1,4 +1,4 @@
-"""The session watcher: skips, players and locations, and the IP location database."""
+"""Where plays were heard (the listens map) and the IP location database."""
 
 from __future__ import annotations
 
@@ -9,17 +9,16 @@ import httpx
 import pytest
 import respx
 from fastapi import FastAPI
-from sqlalchemy import select
+from sqlalchemy import select, update
 
-from humpback.api.routes import stats as stats_routes
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
-from humpback.db.models import PlaySession
-from humpback.history import geo, places, sessions
-from humpback.worker import capture_connections
-from tests.fakes import CSRF, FakePlex, sign_in
-from tests.test_plex_capture import capture
-from tests.test_sync import connect, owner_with_library, run_queued_syncs
+from humpback.db.models import Listen, PlexServer
+from humpback.history import geo, places
+from tests.fakes import FakePlex
+from tests.own import owner_with_own_library, signed_in
+from tests.test_listenbrainz_send import add
+from tests.test_sync import owner_with_library
 
 PLACES = {
     "81.2.69.142": geo.Place("London", "United Kingdom", "GB", "EU"),
@@ -42,101 +41,9 @@ class FixedGeo:
         return place.text if place else None
 
 
-async def no_sleep(_: float) -> None:
-    return None
-
-
-async def poll() -> None:
-    """One round of what the worker does every 10 seconds."""
-    async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
-        connections = await capture_connections(db)
-        await sessions.watch(db, http, get_settings(), connections, 1, no_sleep)
-
-
 @pytest.fixture(autouse=True)
 def fixed_geo(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(sessions, "geo_lookup", lambda _settings: FixedGeo())
     monkeypatch.setattr(places, "geo_lookup", lambda _settings: FixedGeo())
-
-
-@pytest.mark.db
-async def test_watcher_records_skips_players_and_places(
-    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    lib = plex.library
-    owner, sid = await owner_with_library(app, plex)
-    friend, _ = await sign_in(app, plex, "friend-token")
-    await connect(friend)
-    await run_queued_syncs()
-
-    owner_play = lib.playing(1, 300, 30_000, "s1", lan=True, address="192.168.1.20")
-    friend_play = lib.playing(2, 304, 100_000, "s2", lan=False, address="81.2.69.142")
-    lib.now_playing = [owner_play, friend_play]
-    await poll()
-    lib.now_playing = [{**owner_play, "viewOffset": 60_000}]  # the friend paused
-    await poll()
-    # The owner skipped at 1:00 of 4:00 (the next song started), and the friend carried on.
-    next_song = lib.playing(1, 301, 2_000, "s3", lan=True, address="192.168.1.20")
-    lib.now_playing = [next_song, {**friend_play, "viewOffset": 110_000, "sessionKey": "s4"}]
-    await poll()
-    lib.now_playing = []  # both stopped, nothing after: not skips
-    await poll()
-    async with get_sessionmaker()() as db:
-        plays = (
-            await db.execute(
-                select(PlaySession.rating_key, PlaySession.max_offset_ms).order_by(PlaySession.id)
-            )
-        ).all()
-    # The friend's pause and carrying on is one play.
-    assert [tuple(p) for p in plays] == [(300, 60_000), (304, 110_000), (301, 2_000)]
-
-    skipped = (await owner.get("/api/stats/skips", params={"server_id": sid, "range": "7d"})).json()
-    assert (skipped["threshold"], skipped["watching"]) == (80, True)
-    assert [(i["name"], i["artist"], i["skips"], i["plays"]) for i in skipped["items"]] == [
-        ("Paranoid Android", "Radiohead", 1, 1)
-    ]
-    friend_sid = (await friend.get("/api/servers")).json()[0]["id"]
-    friends = await friend.get("/api/stats/skips", params={"server_id": friend_sid})
-    assert friends.json()["items"] == [], friends.text
-    by_artist = (
-        await owner.get("/api/stats/skips", params={"server_id": sid, "kind": "artist"})
-    ).json()
-    assert [i["name"] for i in by_artist["items"]] == ["Radiohead"]
-    # The skip rate: 1 of the owner's 2 plays (the last song stopped with nothing after).
-    rate = (await owner.get("/api/stats/skip-rate", params={"server_id": sid})).json()
-    assert (rate["skips"], rate["plays"], rate["min_plays"], rate["artists"]) == (1, 2, 5, [])
-    monkeypatch.setattr(stats_routes, "SKIP_RATE_MIN_PLAYS", 1)
-    rate = (await owner.get("/api/stats/skip-rate", params={"server_id": sid})).json()
-    assert [(a["name"], a["skips"], a["plays"]) for a in rate["artists"]] == [("Radiohead", 1, 2)]
-    friend_rate = (
-        await friend.get("/api/stats/skip-rate", params={"server_id": friend_sid})
-    ).json()
-    assert (friend_rate["skips"], friend_rate["plays"]) == (0, 1)
-    albums = await owner.get("/api/stats/skips", params={"server_id": sid, "kind": "album"})
-    assert albums.status_code == 422  # skipping an album isn't something that can be told
-    # Only plays where less than the threshold was heard count: at 20%, 1:00 of 4:00 isn't one.
-    await owner.put("/api/auth/me/preferences", json={"skip_threshold": 20}, headers=CSRF)
-    lenient = (await owner.get("/api/stats/skips", params={"server_id": sid})).json()
-    assert (lenient["threshold"], lenient["items"]) == (20, [])
-    lenient_rate = (await owner.get("/api/stats/skip-rate", params={"server_id": sid})).json()
-    assert (lenient_rate["skips"], lenient_rate["plays"]) == (0, 2)
-
-    # When Plex records the friend's play, it gets the player and place seen live.
-    lib.play(2, 304, int(time.time()))
-    await capture()
-    [listen] = (await friend.get("/api/listens")).json()["items"]
-    assert (listen["client"], listen["network"], listen["address"], listen["location"]) == (
-        "Living room · Plexamp",
-        "wan",
-        "81.2.69.142",
-        "London, United Kingdom",
-    )
-
-
-def test_player_names() -> None:
-    assert sessions.describe_player({"title": "iPhone", "product": "Plexamp"}) == "iPhone · Plexamp"
-    assert sessions.describe_player({"title": "Plexamp", "product": "Plexamp"}) == "Plexamp"
-    assert sessions.describe_player({}) is None
 
 
 def test_local_addresses_need_no_database(tmp_path: Any) -> None:
@@ -167,25 +74,28 @@ async def test_database_download_falls_back_and_never_raises(
 
 
 @pytest.mark.db
-async def test_listens_map(app: FastAPI, plex: FakePlex) -> None:
-    lib = plex.library
-    owner, sid = await owner_with_library(app, plex)
-    friend, _ = await sign_in(app, plex, "friend-token")
-    await connect(friend)
-    await run_queued_syncs()
-
-    # The owner plays at home (placed where the server is), the friend in London.
-    lib.now_playing = [
-        lib.playing(1, 300, 30_000, "s1", lan=True, address="192.168.1.20"),
-        lib.playing(2, 304, 30_000, "s2", lan=False, address="81.2.69.142"),
-    ]
-    await poll()
-    lib.now_playing = []
-    await poll()
+async def test_listens_map(app: FastAPI) -> None:
+    owner, sid = await owner_with_own_library(app)
+    friend = await signed_in(app, "friend", admin=owner)
+    ids = [(await who.get("/api/auth/me")).json()["id"] for who in (owner, friend)]
     now = int(time.time())
-    lib.play(1, 300, now)
-    lib.play(2, 304, now)
-    await capture()
+    # The owner plays at home (placed where the server is), the friend in London.
+    await add(ids[0], "own", [(now - 60, "Radiohead", "Paranoid Android")])
+    await add(ids[1], "own", [(now - 60, "Portishead", "Glory Box")])
+    async with get_sessionmaker()() as db:
+        library = await db.scalar(select(PlexServer.id).where(PlexServer.kind == "own"))
+        await db.execute(update(PlexServer).values(public_address="81.2.69.200"))
+        for user_id, address, network, location in (
+            (ids[0], "192.168.1.20", "lan", "Local network"),
+            (ids[1], "81.2.69.142", "wan", "London, United Kingdom"),
+        ):
+            await db.execute(
+                update(Listen)
+                .where(Listen.user_id == user_id)
+                .values(address=address, network=network, location=location, server_id=library)
+            )
+        await db.commit()
+        assert await places.fill_places(db, get_settings()) == 2
 
     mine = (await owner.get("/api/stats/places", params={"range": "7d"})).json()
     assert [(c["country_code"], c["continent_code"], c["listens"]) for c in mine["countries"]] == [
@@ -210,7 +120,6 @@ async def test_listens_map(app: FastAPI, plex: FakePlex) -> None:
     ).json()
     # Linked to the library: pictures and links.
     assert linked["top_artists"][0]["rating_key"] == 100
-    assert linked["top_artists"][0]["thumb"]
     assert linked["top_tracks"][0]["rating_key"] is not None
     norway = (
         await owner.get("/api/stats/places/detail", params={"range": "7d", "country": "NO"})
@@ -226,10 +135,6 @@ async def test_listens_map(app: FastAPI, plex: FakePlex) -> None:
 
 @pytest.mark.db
 async def test_places_are_filled_in_later(app: FastAPI, plex: FakePlex) -> None:
-    from sqlalchemy import select, update
-
-    from humpback.db.models import Listen, PlexServer
-
     owner, _ = await owner_with_library(app, plex)
     user_id = (await owner.get("/api/auth/me")).json()["id"]
     async with get_sessionmaker()() as db:
@@ -240,8 +145,6 @@ async def test_places_are_filled_in_later(app: FastAPI, plex: FakePlex) -> None:
             assert await places.refresh_public_addresses(db, http, get_settings()) == 1
         server = await db.scalar(select(PlexServer))
         assert server is not None and server.public_address == "81.2.69.200"
-
-    from tests.test_listenbrainz_send import add
 
     await add(user_id, "plex", [(1_790_000_000 + i * 600, "Radiohead", "Lucky") for i in range(4)])
     async with get_sessionmaker()() as db:

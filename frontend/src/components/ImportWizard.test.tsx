@@ -49,8 +49,6 @@ beforeEach(() => {
           last_sync_at: syncedAt,
           owner_full_sync_at: null,
           counts: { artists: 1, albums: 2, tracks: 6, rated_tracks: 0, plays: 0 },
-          incremental_minutes: 30,
-          full_days: 7,
           is_owner: true,
         })
       if (url.pathname === '/api/own-library/import/7') {

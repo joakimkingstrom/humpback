@@ -14,8 +14,6 @@ const status = () => ({
   owner_full_sync_at: owner ? null : '2026-12-03T10:00:00Z',
   is_owner: owner,
   counts: { artists: 3, albums: 4, tracks: 6, rated_tracks: 2, plays: 9 },
-  incremental_minutes: 15,
-  full_days: 7,
 })
 
 beforeEach(() => {

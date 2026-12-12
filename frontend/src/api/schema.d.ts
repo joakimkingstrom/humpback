@@ -1544,7 +1544,7 @@ export interface paths {
         };
         /**
          * Skips
-         * @description Most skipped songs or artists (needs the session watcher's live data).
+         * @description Most skipped tracks or artists (from the plays noted as they played).
          */
         get: operations["skips_api_stats_skips_get"];
         put?: never;
@@ -1585,7 +1585,7 @@ export interface paths {
         };
         /**
          * Places Overview
-         * @description Listens per country (only plays seen live by the session watcher have a place).
+         * @description Listens per country (only plays reported as they played have a place).
          */
         get: operations["places_overview_api_stats_places_get"];
         put?: never;
@@ -13576,18 +13576,6 @@ export interface components {
              * @default 10
              */
             artist_top_n: number;
-            /**
-             * Incremental Minutes
-             * @description How often to fetch plays, ratings and changes.
-             * @default 30
-             */
-            incremental_minutes: number;
-            /**
-             * Full Days
-             * @description How often to re-read whole libraries.
-             * @default 7
-             */
-            full_days: number;
         };
         /** LibraryStatsOut */
         LibraryStatsOut: {
@@ -19758,7 +19746,7 @@ export interface components {
             skips: number;
             /**
              * Plays
-             * @description Plex plays seen live by the session watcher in the period.
+             * @description Plays noted as they played, in the period.
              */
             plays: number;
             /**
@@ -19786,7 +19774,7 @@ export interface components {
             skips: number;
             /**
              * Plays
-             * @description Plays seen live by the session watcher.
+             * @description Plays noted as they played.
              */
             plays: number;
         };
@@ -20755,10 +20743,6 @@ export interface components {
              */
             is_owner: boolean;
             counts: components["schemas"]["LibraryCounts"];
-            /** Incremental Minutes */
-            incremental_minutes: number;
-            /** Full Days */
-            full_days: number;
         };
         /** TagAlbum */
         TagAlbum: {

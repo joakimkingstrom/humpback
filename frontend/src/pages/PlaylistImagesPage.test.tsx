@@ -47,8 +47,6 @@ beforeEach(() => {
         last: null,
         last_sync_at: '2026-11-28T10:00:00Z',
         counts: { artists: 2, albums: 3, tracks: 30, rated_tracks: 0, plays: 0 },
-        incremental_minutes: 30,
-        full_days: 7,
       })
     if (url.pathname === '/api/artwork/fonts') return json([{ name: 'Display', fonts: ['Anton', 'Orbitron'] }])
     if (url.pathname === '/api/servers/1/playlist-art/presets') return json(presets)

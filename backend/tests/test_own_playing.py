@@ -358,6 +358,29 @@ async def test_plays_and_ratings_are_kept_here(
     history = (await owner.get("/api/listens")).json()
     assert {(i["source"], i["track_name"]) for i in history["items"]} == {("own", "Glory Box")}
 
+    # Each track is noted as it plays: left with less than most of it heard, and another
+    # starting straight after, is a skip in the statistics. (What's playing now isn't in yet.)
+    skipped = (await owner.get("/api/stats/skips", params={"server_id": mine})).json()
+    assert (skipped["threshold"], skipped["watching"]) == (80, True)
+    assert {(i["name"], i["artist"], i["skips"], i["plays"]) for i in skipped["items"]} == {
+        ("Glory Box", "Portishead", 1, 1),  # (46 s of the minute, then on to the next)
+        ("Mysterons", "Portishead feat. A Guest", 1, 1),
+    }
+    rate = (await owner.get("/api/stats/skip-rate", params={"server_id": mine})).json()
+    assert (rate["skips"], rate["plays"]) == (2, 2)
+    await owner.put("/api/auth/me/preferences", json={"skip_threshold": 50}, headers=CSRF)
+    lenient = (await owner.get("/api/stats/skips", params={"server_id": mine})).json()
+    assert [(i["name"], i["skips"]) for i in lenient["items"]] == [("Mysterons", 1)]
+    seen = await _rows(
+        "SELECT client, network, max_offset_ms, duration_ms, ended_at IS NULL AS open"
+        " FROM play_sessions ORDER BY id"
+    )
+    assert [tuple(row) for row in seen] == [
+        ("Firefox · macOS", "lan", 46000, 60000, False),
+        ("Firefox · macOS", "lan", 5000, 60000, False),
+        ("Firefox · macOS", "lan", 40000, 60000, True),
+    ]
+
     # A rating is Humpback's own to keep, and to undo.
     ratings = f"/api/servers/{mine}/ratings"
     rated = await owner.post(

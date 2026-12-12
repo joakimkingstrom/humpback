@@ -47,7 +47,6 @@ from humpback.history.listenbrainz_send import run_listenbrainz_send
 from humpback.history.places import fill_places, refresh_public_addresses
 from humpback.history.plex_capture import capture_plays
 from humpback.history.scrobblers import submit_targets
-from humpback.history.sessions import POLLS_PER_RUN, attach_sessions, watch
 from humpback.job_list import close_abandoned
 from humpback.own_client import CONNECTION as OWN
 from humpback.player.transcode import trim_cache as trim_transcodes
@@ -57,7 +56,6 @@ from humpback.previews import trim_cache as trim_preview_cache
 from humpback.releases import look_up as look_up_releases
 from humpback.sync.popularity import recompute_popularity
 from humpback.sync.runner import run_sync
-from humpback.sync.schedule import due_sync
 from humpback.tags.apply import run_change_set as run_tag_change_set
 from humpback.tags.scan import run_scan as run_file_scan
 
@@ -92,6 +90,7 @@ async def sync_library(run_id: int) -> None:
         await enqueue_listen_counts([us.user_id])  # new or changed items to match
         await enqueue_new_music(us.server_id)  # logos, covers and lyrics for what's new
         await enqueue_sonic_scans([us.server_id], only_new=True)  # (a first one, at once)
+        await schedule_play_capture()  # Plex's play history, for the import
 
 
 # --- music news --------------------------------------------------------------------------
@@ -542,7 +541,7 @@ async def check_metadata() -> None:
     """When an admin asks for everything a paired server gave to be checked: its answers
     asked of MusicBrainz one by one, run after run until none is left
     (humpback.federation.metadata.check_all)."""
-    from sqlalchemy import func, select
+    from sqlalchemy import select
 
     from humpback.db.models import Claim
     from humpback.federation import metadata
@@ -641,59 +640,6 @@ async def enqueue_sync(db: AsyncSession, us: UserServer, kind: str, trigger: str
     return run
 
 
-async def schedule_due_syncs(now: dt.datetime | None = None) -> dict[str, int]:
-    """Queue a sync for every connection that's due one. Returns counts per kind."""
-    now = now or dt.datetime.now(dt.UTC)
-    queued: dict[str, int] = {"full": 0, "incremental": 0}
-    async with get_sessionmaker()() as db:
-        settings = await get_library_settings(db)
-        connections = [
-            us
-            for us in await db.scalars(select(UserServer))
-            if us.music_section_keys and us.connection_kind != OWN
-        ]
-        if not connections:
-            return queued
-        ids = [us.id for us in connections]
-        last_attempts = dict(
-            (
-                await db.execute(
-                    select(SyncRun.user_server_id, func.max(SyncRun.created_at))
-                    .where(SyncRun.user_server_id.in_(ids))
-                    .group_by(SyncRun.user_server_id)
-                )
-            ).all()
-        )
-        full_syncs: dict[tuple[int, str], dt.datetime | None] = {
-            (row.user_server_id, row.section_key): row.last_full_sync_at
-            for row in await db.scalars(
-                select(UserSectionSync).where(UserSectionSync.user_server_id.in_(ids))
-            )
-        }
-        for us in connections:
-            fulls = [full_syncs.get((us.id, key)) for key in us.music_section_keys]
-            last_full = None if any(f is None for f in fulls) else min(f for f in fulls if f)
-            kind = due_sync(
-                now,
-                last_attempt=last_attempts.get(us.id),
-                last_full=last_full,
-                settings=settings,
-            )
-            if kind is not None:
-                await enqueue_sync(db, us, kind, "schedule")
-                queued[kind] += 1
-    return queued
-
-
-@app.periodic(cron="*/5 * * * *", periodic_id="schedule-syncs")
-@app.task(queue="maintenance", queueing_lock="schedule-syncs")
-async def schedule_syncs(timestamp: int) -> None:
-    """Every 5 minutes: queue the syncs that are due (intervals are set on Settings)."""
-    queued = await schedule_due_syncs()
-    if any(queued.values()):
-        log.info("queued syncs: %s", queued)
-
-
 @app.task(queue="maintenance", queueing_lock="recompute-popularity")
 async def recompute_all_popularity() -> None:
     """Re-score albums and artists on every server after the popularity settings change."""
@@ -765,7 +711,8 @@ async def enqueue_listen_import(db: AsyncSession, job: ListenImport) -> None:
 
 
 async def capture_connections(db: AsyncSession) -> list[UserServer]:
-    """Connections to read Plex play history through.
+    """Connections to read Plex play history through (after each sync of a Plex server, so
+    its plays are here when the library is brought over).
 
     Per server, the owner's connection sees every account's plays, so it's the only one
     used when the owner has connected. Otherwise each user's own connection is read. A
@@ -803,9 +750,6 @@ async def capture_plex_plays(user_server_id: int) -> None:
         if us is None or not us.music_section_keys:
             return
         result = await capture_plays(db, http, get_settings(), us)
-        # Plays seen live get their player and place.
-        for user_id, since in result.earliest.items():
-            await attach_sessions(db, user_id, since)
         await db.commit()
     if result.added:
         log.info("captured %d Plex plays via connection %s", result.added, user_server_id)
@@ -911,18 +855,6 @@ async def retry_listenbrainz(timestamp: int) -> None:
     await enqueue_listenbrainz()
 
 
-@app.periodic(cron="* * * * *", periodic_id="watch-sessions")
-@app.task(queue="sessions", queueing_lock="watch-sessions")
-async def watch_sessions(timestamp: int) -> None:
-    """Every minute: poll what's playing every 10 s (skips, players, locations)."""
-    async with (
-        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
-        get_sessionmaker()() as db,
-    ):
-        connections = await capture_connections(db)
-        await watch(db, http, get_settings(), connections, POLLS_PER_RUN, asyncio.sleep)
-
-
 @app.periodic(cron="40 * * * *", periodic_id="update-geoip")
 @app.task(queue="maintenance", queueing_lock="update-geoip")
 async def update_geoip(timestamp: int) -> None:
@@ -938,13 +870,6 @@ async def update_geoip(timestamp: int) -> None:
         # then any plays not placed yet.
         await refresh_public_addresses(db, http, settings)
         await fill_places(db, settings)
-
-
-@app.periodic(cron="*/5 * * * *", periodic_id="capture-plays")
-@app.task(queue="maintenance", queueing_lock="capture-plays")
-async def capture_plays_periodically(timestamp: int) -> None:
-    """Every 5 minutes: read new plays from Plex's play history."""
-    await schedule_play_capture()
 
 
 # --- artwork ------------------------------------------------------------------------------
