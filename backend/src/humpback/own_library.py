@@ -412,7 +412,7 @@ def read(
         if artist.thumb is None:
             portrait = pictures.artists.get(str(folder)) or pictures.artists.get(str(folder.parent))
             artist.thumb = thumb(portrait) if portrait else None
-        genres = {str(g) for g in tags.get("genre") or []}
+        genres = _genres_of(tags)
         album.genres |= genres
         artist.genres |= genres
 
@@ -492,6 +492,17 @@ async def _keys(
         )
         known.update(dict(made.all()))
     return {identity: known[identity] for identity in identities}
+
+
+def _genres_of(tags: dict[str, Any]) -> set[str]:
+    """The genres a file's tags name. Several written as one value with semicolons between
+    them ("Indie Pop;Pop Rock", as some taggers write them) are each their own."""
+    return {
+        one.strip()
+        for value in tags.get("genre") or []
+        for one in str(value).split(";")
+        if one.strip()
+    }
 
 
 async def _genres(db: AsyncSession, server_id: int, tagged: dict[int, set[str]]) -> None:

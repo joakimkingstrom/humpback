@@ -262,6 +262,18 @@ def test_reading_identities() -> None:
     )
 
 
+def test_genres_written_as_one_value_are_each_their_own() -> None:
+    tags = {"artist": "Band", "album": "Record", "title": "Song", "track": 1}
+    files = [
+        (1, "a.flac", 1, 100.0, 1000, tags | {"genre": ["Indie Pop;Pop Rock; Trip Hop;"]}),
+        (2, "b.flac", 1, 101.0, 1000, tags | {"title": "Other", "track": 2, "genre": ["Pop Rock"]}),
+    ]
+    found = own_library.read(files, "/m")
+    [album] = found.albums.values()
+    [artist] = found.artists.values()
+    assert album.genres == artist.genres == {"Indie Pop", "Pop Rock", "Trip Hop"}
+
+
 def test_half_tagged_files_are_joined() -> None:
     """One untagged album doesn't make a second artist, and an album tagged from two
     releases (or half tagged) in one folder is one album."""
