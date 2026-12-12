@@ -1487,6 +1487,11 @@ async def look_up_about(kind: str, mbid: str) -> None:
 
     async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
         rows = await about.look_up_all(db, http, "album" if kind == "album" else "artist", mbid)
+        if kind == "album":
+            from humpback import album_ratings
+
+            if await album_ratings.due(db, mbid, dt.datetime.now(dt.UTC)):
+                await album_ratings.look_up(db, http, mbid)
     log.info(
         "Looked up what's written about %s %s: %s",
         kind,

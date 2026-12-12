@@ -3,6 +3,7 @@ its video."""
 
 from __future__ import annotations
 
+import datetime as dt
 import unicodedata
 from typing import Any, Literal
 
@@ -35,6 +36,7 @@ from humpback.api.schemas import (
     AlbumDetail,
     AlbumIndexEntry,
     AlbumListPage,
+    AlbumRatingOut,
     RecentItem,
     TagAlbum,
 )
@@ -373,6 +375,7 @@ async def get_album(
         summary=album.summary,
         about=about,
         about_looking=about_looking,
+        ratings=await _ratings(db, album.mbid, asked=about_looking),
         released=album.released,
         studio=album.studio,
         artist_rating_key=album.artist_rating_key,
@@ -422,3 +425,23 @@ async def album_video(
         media_type=VIDEO_TYPES.get(path.suffix.lower(), "video/mp4"),
         headers={"Cache-Control": "private, max-age=86400"},
     )
+
+
+async def _ratings(db: DbDep, mbid: str | None, *, asked: bool) -> list[AlbumRatingOut]:
+    """How sources rate the album; the worker is asked to look when that's due (`asked`:
+    it has been already, for the album's text)."""
+    from humpback import about, album_ratings, musicbrainz, worker
+
+    if not mbid or not musicbrainz.MBID.fullmatch(mbid):
+        return []
+    if not asked and await album_ratings.due(db, mbid, dt.datetime.now(dt.UTC)):
+        await worker.enqueue_about("album", mbid)
+    return [
+        AlbumRatingOut(
+            source=about.NAMES.get(r.source, r.source),
+            rating=r.rating or 0.0,
+            votes=r.votes or 0,
+            url=r.url,
+        )
+        for r in await album_ratings.held(db, mbid)
+    ]

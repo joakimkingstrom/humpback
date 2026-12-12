@@ -9611,6 +9611,11 @@ export interface components {
             /** @description What a source has written, for one with no text of its own (`summary`). */
             about?: components["schemas"]["AboutTextOut"] | null;
             /**
+             * Ratings
+             * @description How sources' listeners and reviewers rate it, the most rated first.
+             */
+            ratings?: components["schemas"]["AlbumRatingOut"][];
+            /**
              * About Looking
              * @description The source is being asked now: ask again in a moment.
              * @default false
@@ -9809,6 +9814,26 @@ export interface components {
             title: string;
             /** Year */
             year: number | null;
+        };
+        /**
+         * AlbumRatingOut
+         * @description How a source's listeners and reviewers rate an album.
+         */
+        AlbumRatingOut: {
+            /**
+             * Source
+             * @description The source's name, as shown: "Discogs".
+             */
+            source: string;
+            /**
+             * Rating
+             * @description 0 to 10.
+             */
+            rating: number;
+            /** Votes */
+            votes: number;
+            /** Url */
+            url: string | null;
         };
         /** AlbumSoundOut */
         AlbumSoundOut: {

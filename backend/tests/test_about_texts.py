@@ -176,6 +176,9 @@ async def test_other_sources_and_their_order(
         return httpx.Response(200, json={"id": 3840, "profile": profile})
 
     def critiquebrainz(request: httpx.Request) -> httpx.Response:
+        if "review_type" not in request.url.params:  # (asked for the ratings)
+            average = {"rating": 4.5, "count": 12}
+            return httpx.Response(200, json={"reviews": [], "average_rating": average})
         asked.append("critiquebrainz " + request.url.params["entity_id"])
         review = {
             "id": "11111111-2222-4333-8444-555555555555",
@@ -222,6 +225,15 @@ async def test_other_sources_and_their_order(
         "CC BY-NC-SA 3.0",
     )
     assert review["url"] == "https://critiquebrainz.org/review/11111111-2222-4333-8444-555555555555"
+    # How its reviewers rate the album, out of ten, with how many did.
+    assert (await owner.get(album)).json()["ratings"] == [
+        {
+            "source": "CritiqueBrainz",
+            "rating": 9.0,
+            "votes": 12,
+            "url": f"https://critiquebrainz.org/release-group/{GROUP}",
+        }
+    ]
 
     # The admin puts Discogs first: its profile, without the markup.
     settings = (await owner.get("/api/admin/about-sources")).json()

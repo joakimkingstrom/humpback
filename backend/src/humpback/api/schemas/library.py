@@ -1085,6 +1085,15 @@ class AboutTextOut(BaseModel):
     licence: str | None
 
 
+class AlbumRatingOut(BaseModel):
+    """How a source's listeners and reviewers rate an album."""
+
+    source: str = Field(description='The source\'s name, as shown: "Discogs".')
+    rating: float = Field(description="0 to 10.")
+    votes: int
+    url: str | None
+
+
 class ArtistDetail(ArtistSummary):
     summary: str | None
     about: AboutTextOut | None = Field(
@@ -1138,6 +1147,10 @@ class AlbumDetail(AlbumSummary):
     about: AboutTextOut | None = Field(
         default=None,
         description="What a source has written, for one with no text of its own (`summary`).",
+    )
+    ratings: list[AlbumRatingOut] = Field(
+        default_factory=list,
+        description="How sources' listeners and reviewers rate it, the most rated first.",
     )
     about_looking: bool = Field(
         default=False, description="The source is being asked now: ask again in a moment."

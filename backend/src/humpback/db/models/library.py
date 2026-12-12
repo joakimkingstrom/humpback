@@ -298,6 +298,23 @@ class BandMembers(Base):
     peer_id: Mapped[int | None] = mapped_column(ForeignKey("peers.id", ondelete="CASCADE"))
 
 
+class AlbumRating(Base):
+    """How a source's listeners and reviewers rate an album (`mbid`: the album's MusicBrainz
+    ID as the library has it; `source`: "critiquebrainz", "discogs"): 0 to 10, with how
+    many rated it and the page. No rating: the source has none (kept so it isn't asked
+    again soon). See humpback.album_ratings."""
+
+    __tablename__ = "album_ratings"
+
+    mbid: Mapped[str] = mapped_column(String(36), primary_key=True)
+    source: Mapped[str] = mapped_column(String(24), primary_key=True)
+    rating: Mapped[float | None] = mapped_column(Float)
+    votes: Mapped[int | None]
+    url: Mapped[str | None] = mapped_column(Text)
+    checked_at: Mapped[dt.datetime]
+    error: Mapped[str | None] = mapped_column(Text)
+
+
 class AboutText(Base):
     """What a source has written about an artist or an album (`key`: "artist/<mbid>" or
     "album/<mbid>"; `source`: "wikipedia"), with the page it's from, that page's revision

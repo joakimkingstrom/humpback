@@ -1610,6 +1610,19 @@ function AlbumView({ serverId, albumKey }: { serverId: number; albumKey: number 
               size="size-5"
             />
             {al.critic_rating !== null && <span>Critics {al.critic_rating.toFixed(1)}/10</span>}
+            {(al.ratings ?? []).map((r) => (
+              <Tooltip key={r.source} content={`Rated by ${formatCount(r.votes)} at ${r.source}`}>
+                {r.url ? (
+                  <a href={r.url} target="_blank" rel="noopener noreferrer" className="hover:text-text">
+                    {r.source} {r.rating.toFixed(1)}/10
+                  </a>
+                ) : (
+                  <span>
+                    {r.source} {r.rating.toFixed(1)}/10
+                  </span>
+                )}
+              </Tooltip>
+            ))}
             <Tooltip content="The library’s play count or listens in your history, whichever is higher">
               <span>{formatCount(al.plays)} plays</span>
             </Tooltip>
