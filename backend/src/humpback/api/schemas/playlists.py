@@ -148,7 +148,7 @@ class PlaylistImportIn(BaseModel):
     item_keys: list[int] = Field(min_length=1, max_length=5000)
 
 
-class PlexPlaylistOut(BaseModel):
+class OtherPlaylistOut(BaseModel):
     """One of your playlists that Humpback doesn't build (made by hand, brought over, or
     imported from a file or a link)."""
 

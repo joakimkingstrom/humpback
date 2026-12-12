@@ -456,7 +456,7 @@ async def test_playlists_are_kept_here(
         headers=CSRF,
     )
     assert plain.status_code == 201, plain.text
-    others = (await owner.get(f"{base}/plex")).json()
+    others = (await owner.get(f"{base}/other")).json()
     assert [(p["title"], p["tracks"], p["smart"]) for p in others] == [("From a file", 2, False)]
 
     # Each person's playlists are their own.
@@ -464,7 +464,7 @@ async def test_playlists_are_kept_here(
     theirs = next(
         s["id"] for s in (await friend.get("/api/libraries")).json() if s["kind"] == "own"
     )
-    assert (await friend.get(f"/api/libraries/{theirs}/playlists/plex")).json() == []
+    assert (await friend.get(f"/api/libraries/{theirs}/playlists/other")).json() == []
     stolen = await friend.post(
         f"/api/libraries/{theirs}/player/queues",
         json={"kind": "playlist", "key": key},

@@ -12,7 +12,7 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select
 
-from humpback import disk_cache, plex_images
+from humpback import disk_cache, library_images
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.models import Library
@@ -27,7 +27,7 @@ COVER = "/library/metadata/200/thumb/1700000000"
 @pytest.fixture(autouse=True)
 def no_covers_kept() -> None:
     """The data folder is one for all the tests: each of these starts with nothing kept."""
-    shutil.rmtree(plex_images.images_dir(get_settings()), ignore_errors=True)
+    shutil.rmtree(library_images.images_dir(get_settings()), ignore_errors=True)
 
 
 async def library_id() -> int:
@@ -45,7 +45,7 @@ async def test_a_cover_is_fetched_from_plex_once(app: FastAPI, plex: FakePlex) -
     assert first.status_code == 200 and first.headers["content-type"] == "image/jpeg"
     assert plex.library.requests["photo"] == asked + 1
     server = await library_id()
-    kept = plex_images.kept_path(get_settings(), server, COVER, 256)  # (200 is served as 256)
+    kept = library_images.kept_path(get_settings(), server, COVER, 256)  # (200 is served as 256)
     assert kept is not None and kept.read_bytes() == first.content
 
     again = await owner.get(url, params={"path": COVER, "size": 256})
@@ -61,7 +61,7 @@ async def test_a_cover_is_fetched_from_plex_once(app: FastAPI, plex: FakePlex) -
 
     # Not kept: a playlist's picture (one person's), and a path without a version.
     for path in ("/playlists/5/composite/1700000000", "/library/metadata/200/thumb"):
-        assert plex_images.kept_path(get_settings(), server, path, 256) is None
+        assert library_images.kept_path(get_settings(), server, path, 256) is None
         for _ in range(2):
             assert (await owner.get(url, params={"path": path})).status_code == 200
     assert plex.library.requests["photo"] == asked + 7
@@ -80,7 +80,7 @@ async def test_a_kept_cover_is_only_for_those_who_can_see_it(app: FastAPI, plex:
     secret = "/library/metadata/203/thumb/1700000000"
 
     assert (await owner.get(url, params={"path": secret})).status_code == 200
-    kept = plex_images.kept_path(get_settings(), await library_id(), secret, 256)
+    kept = library_images.kept_path(get_settings(), await library_id(), secret, 256)
     assert kept is not None and kept.exists()
     asked = plex.library.requests["photo"]
     await friend.get(theirs, params={"path": secret})

@@ -2007,7 +2007,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/playlists/plex": {
+    "/api/libraries/{library_id}/playlists/other": {
         parameters: {
             query?: never;
             header?: never;
@@ -2019,7 +2019,7 @@ export interface paths {
          * @description Your playlists that aren't built by Humpback (those are in the list above): made by
          *     hand, brought over, or imported from a file or a link.
          */
-        get: operations["plex_playlists_api_libraries__library_id__playlists_plex_get"];
+        get: operations["plex_playlists_api_libraries__library_id__playlists_other_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2028,7 +2028,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/playlists/plex/{key}/adopt": {
+    "/api/libraries/{library_id}/playlists/other/{key}/adopt": {
         parameters: {
             query?: never;
             header?: never;
@@ -2038,11 +2038,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Adopt Plex Playlist
+         * Adopt Playlist
          * @description Make one of your ordinary playlists one Humpback builds: the same playlist (nothing
          *     is copied), its tracks kept in their order, to edit like any other.
          */
-        post: operations["adopt_plex_playlist_api_libraries__library_id__playlists_plex__key__adopt_post"];
+        post: operations["adopt_playlist_api_libraries__library_id__playlists_other__key__adopt_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16027,6 +16027,33 @@ export interface components {
              */
             needed: number;
         };
+        /**
+         * OtherPlaylistOut
+         * @description One of your playlists that Humpback doesn't build (made by hand, brought over, or
+         *     imported from a file or a link).
+         */
+        OtherPlaylistOut: {
+            /** Key */
+            key: number;
+            /** Title */
+            title: string;
+            /** Summary */
+            summary?: string | null;
+            /**
+             * Smart
+             * @description A smart playlist: it keeps itself up to date.
+             */
+            smart: boolean;
+            /** Tracks */
+            tracks: number;
+            /** Duration Ms */
+            duration_ms?: number | null;
+            /**
+             * Picture
+             * @description Its image's path.
+             */
+            picture?: string | null;
+        };
         /** OwnGigActIn */
         OwnGigActIn: {
             /** Name */
@@ -17282,33 +17309,6 @@ export interface components {
             error: string | null;
             /** Listens */
             listens: number;
-        };
-        /**
-         * PlexPlaylistOut
-         * @description One of your playlists that Humpback doesn't build (made by hand, brought over, or
-         *     imported from a file or a link).
-         */
-        PlexPlaylistOut: {
-            /** Key */
-            key: number;
-            /** Title */
-            title: string;
-            /** Summary */
-            summary?: string | null;
-            /**
-             * Smart
-             * @description A smart playlist: it keeps itself up to date.
-             */
-            smart: boolean;
-            /** Tracks */
-            tracks: number;
-            /** Duration Ms */
-            duration_ms?: number | null;
-            /**
-             * Picture
-             * @description Its image's path.
-             */
-            picture?: string | null;
         };
         /** PlexSyncIn */
         PlexSyncIn: {
@@ -25403,7 +25403,7 @@ export interface operations {
             };
         };
     };
-    plex_playlists_api_libraries__library_id__playlists_plex_get: {
+    plex_playlists_api_libraries__library_id__playlists_other_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -25420,7 +25420,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PlexPlaylistOut"][];
+                    "application/json": components["schemas"]["OtherPlaylistOut"][];
                 };
             };
             /** @description Validation Error */
@@ -25434,7 +25434,7 @@ export interface operations {
             };
         };
     };
-    adopt_plex_playlist_api_libraries__library_id__playlists_plex__key__adopt_post: {
+    adopt_playlist_api_libraries__library_id__playlists_other__key__adopt_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -25680,7 +25680,7 @@ export interface operations {
     delete_playlist_api_libraries__library_id__playlists__playlist_id__delete: {
         parameters: {
             query?: {
-                from_plex?: boolean;
+                built_too?: boolean;
             };
             header?: never;
             path: {
@@ -25744,7 +25744,7 @@ export interface operations {
     export_m3u_api_libraries__library_id__playlists__playlist_id__export_m3u8_get: {
         parameters: {
             query?: {
-                paths?: "plex" | "relative";
+                paths?: "library" | "relative";
             };
             header?: never;
             path: {

@@ -157,8 +157,8 @@ async def ref_bytes(
 ) -> bytes:
     """The image behind a signed reference: a public URL, or a picture the library keeps."""
     try:
-        if ref.startswith("plex:"):
-            data, _ = await client.photo(ref.removeprefix("plex:"), size)
+        if ref.startswith("library:"):
+            data, _ = await client.photo(ref.removeprefix("library:"), size)
             return data
         data, _ = await fetch(http, ref)
         return data
@@ -218,7 +218,7 @@ async def load_source(
     elif spec.kind == "current":
         if not artist.thumb:
             raise ArtworkError("This artist has no picture yet.")
-        data = await ref_bytes(http, client, f"plex:{artist.thumb}")
+        data = await ref_bytes(http, client, f"library:{artist.thumb}")
     else:
         assert spec.token is not None
         data = await ref_bytes(http, client, unsign_ref(settings, spec.token))
@@ -266,10 +266,10 @@ def source_name(spec: SourceSpec, settings: Settings) -> tuple[str, str | None]:
     if spec.kind == "upload":
         return "upload", None
     if spec.kind == "current":
-        return "plex", None
+        return "library", None
     ref = unsign_ref(settings, spec.token or "")
-    if ref.startswith("plex:"):
-        return "plex", None
+    if ref.startswith("library:"):
+        return "library", None
     return ("fanart" if "fanart.tv" in ref else "search"), ref
 
 

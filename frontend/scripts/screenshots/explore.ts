@@ -462,5 +462,5 @@ exploreRoutes.push(
   // (No calendar yet: the demo can't hand out one that works.)
   [/^\/api\/live\/calendar$/, 'GET', () => ({ exists: false, created_at: null, url: null })],
   [/^\/api\/live\/feeds$/, 'GET', () => []],
-  [/^\/api\/libraries\/1\/playlists\/plex$/, 'GET', () => []],
+  [/^\/api\/libraries\/1\/playlists\/other$/, 'GET', () => []],
 )

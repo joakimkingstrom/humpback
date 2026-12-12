@@ -62,7 +62,7 @@ export function TagEditor({ libraryId, tracks, onClose }: { libraryId: number; t
     setDraft((d) => ({ ...d, songs: { ...d.songs, [fileId]: { ...d.songs[fileId], [field]: value } } }))
 
   /** Copy Plex's values into the form (only where they differ from the file). */
-  const fromPlex = () => {
+  const builtToo = () => {
     const plexOf = (t: TrackFile, field: TagField): string => {
       const plex = t.plex as Record<string, unknown>
       if (field === 'date') return asText(plex.year)
@@ -160,7 +160,7 @@ export function TagEditor({ libraryId, tracks, onClose }: { libraryId: number; t
         <Button variant="primary" disabled={changes.length === 0} onClick={() => setReviewing(true)}>
           Review {changes.length || ''} {changes.length === 1 ? 'change' : 'changes'}
         </Button>
-        <Button variant="secondary" onClick={fromPlex}>
+        <Button variant="secondary" onClick={builtToo}>
           Fill in from the library
         </Button>
         <Button variant="ghost" onClick={onClose}>

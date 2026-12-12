@@ -21,7 +21,7 @@ export function pinFor(t: MenuTarget): Pin | null {
     case 'playlist':
       return {
         kind: 'playlist',
-        key: t.id !== null ? String(t.id) : `plex:${t.plexKey}`,
+        key: t.id !== null ? String(t.id) : `other:${t.builtKey}`,
         title: t.title,
         subtitle: 'Playlist',
         thumb: t.thumb ?? null,

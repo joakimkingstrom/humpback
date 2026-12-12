@@ -400,8 +400,8 @@ async def _render(
         if not album.thumb:
             raise CoverError("This album has no cover yet.")
         data, source, url = (
-            await covers.image_bytes(http, client, f"plex:{album.thumb}"),
-            "plex",
+            await covers.image_bytes(http, client, f"library:{album.thumb}"),
+            "library",
             None,
         )
     else:
@@ -411,7 +411,7 @@ async def _render(
             raise CoverError(str(exc)) from exc
         data = await covers.image_bytes(http, client, ref)
         source = covers.source_of(ref)
-        url = None if ref.startswith("plex:") else ref
+        url = None if ref.startswith("library:") else ref
     jpeg, size = covers.cover_jpeg(data, body.square)
     return jpeg, size, source, url
 

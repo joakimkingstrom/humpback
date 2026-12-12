@@ -5,7 +5,7 @@ const album: Pin = { kind: 'album', key: '200', title: 'OK Computer', subtitle: 
 
 it('pins what a menu is for (not songs)', () => {
   expect(pinFor({ kind: 'album', libraryId: 1, key: 200, title: 'OK Computer', artist: 'Radiohead' })).toEqual(album)
-  expect(pinFor({ kind: 'playlist', libraryId: 1, id: 12, plexKey: 900, title: 'Late night' })).toMatchObject({
+  expect(pinFor({ kind: 'playlist', libraryId: 1, id: 12, builtKey: 900, title: 'Late night' })).toMatchObject({
     kind: 'playlist',
     key: '12',
   })

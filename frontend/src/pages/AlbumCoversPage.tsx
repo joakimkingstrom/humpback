@@ -60,7 +60,7 @@ const SOURCE_NAME: Record<string, string> = {
   itunes: 'iTunes',
   tidal: 'Tidal',
   fanart: 'fanart.tv',
-  plex: 'Plex',
+  library: 'the library',
   search: 'web search',
   upload: 'an upload',
 }

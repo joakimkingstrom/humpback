@@ -70,10 +70,10 @@ it('pins and unpins from the menu, when there is a sidebar', () => {
 })
 
 it('has a playlist’s', () => {
-  const playlist: MenuTarget = { kind: 'playlist', libraryId: 5, id: 12, plexKey: 900, title: 'Late night' }
+  const playlist: MenuTarget = { kind: 'playlist', libraryId: 5, id: 12, builtKey: 900, title: 'Late night' }
   expect(ids(playlist)).toEqual(['play', 'shuffle', 'playlist'])
   // Not in Plex yet: only its page.
-  expect(ids({ ...playlist, plexKey: null })).toEqual(['playlist'])
+  expect(ids({ ...playlist, builtKey: null })).toEqual(['playlist'])
   // Public links on: make a mix tape of it, or burn a CD.
   const mix = vi.fn()
   const items = menuItems(playlist, ctx({ mix }))

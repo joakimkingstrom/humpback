@@ -10,7 +10,7 @@ import {
 } from 'react'
 import { useNavigate } from 'react-router'
 import { imageUrl, useActiveServer } from '../api/library'
-import { usePlaylists, usePlexPlaylists, type Playlist } from '../api/playlists'
+import { usePlaylists, useOtherPlaylists, type Playlist } from '../api/playlists'
 import { stationPicture, useRadioStations, type RadioStation } from '../api/radio'
 import { deleteSession, sessionKeys, useSavedSessions, type SavedSession } from '../api/sessions'
 import { showError, start, startStation, usePlayer } from '../player/engine'
@@ -215,8 +215,8 @@ function Sidebar({
   const side = useSidebar()
   const sessions = useSavedSessions(libraryId)
   const playlists = usePlaylists(libraryId)
-  const inPlex = (playlists.data ?? []).filter((p) => p.playlist_key !== null)
-  const plexOnes = usePlexPlaylists(libraryId).data ?? []
+  const built = (playlists.data ?? []).filter((p) => p.playlist_key !== null)
+  const others = useOtherPlaylists(libraryId).data ?? []
 
   const ours = useRadioStations(libraryId).data ?? []
   const radio = (st: RadioStation): Entry => ({
@@ -229,10 +229,10 @@ function Sidebar({
     menu: { kind: 'radio', libraryId, station: st, title: st.name },
   })
   const playlist = (id: number, title: string, thumb: string | null): Entry => {
-    const p = inPlex.find((x) => x.id === id)
-    const plexKey = p?.playlist_key ?? null
+    const p = built.find((x) => x.id === id)
+    const builtKey = p?.playlist_key ?? null
     const play = () =>
-      plexKey !== null ? void start(libraryId, { kind: 'playlist', key: plexKey }, title) : showError(`${title} isn't built yet.`)
+      builtKey !== null ? void start(libraryId, { kind: 'playlist', key: builtKey }, title) : showError(`${title} isn't built yet.`)
     const pic = picture(libraryId, thumb ?? (p ? playlistPicture(libraryId, p) : null))
     return {
       id: `playlist:${id}`,
@@ -241,22 +241,22 @@ function Sidebar({
       pic,
       play,
       open: play,
-      menu: { kind: 'playlist', libraryId, id, plexKey, title, thumb: thumb ?? pic },
+      menu: { kind: 'playlist', libraryId, id, builtKey, title, thumb: thumb ?? pic },
     }
   }
   // One of the person's other playlists (made by hand, brought over, or imported).
-  const plexPlaylist = (key: number, title: string, thumb: string | null): Entry => {
-    const p = plexOnes.find((x) => x.key === key)
+  const otherPlaylist = (key: number, title: string, thumb: string | null): Entry => {
+    const p = others.find((x) => x.key === key)
     const play = () => void start(libraryId, { kind: 'playlist', key }, title)
     const pic = picture(libraryId, thumb ?? p?.picture ?? null)
     return {
-      id: `playlist:plex:${key}`,
+      id: `playlist:other:${key}`,
       title,
       subtitle: p?.smart ? 'Smart playlist' : 'Playlist',
       pic,
       play,
       open: play,
-      menu: { kind: 'playlist', libraryId, id: null, plexKey: key, title, thumb: thumb ?? p?.picture ?? null },
+      menu: { kind: 'playlist', libraryId, id: null, builtKey: key, title, thumb: thumb ?? p?.picture ?? null },
     }
   }
   const pinned = (p: Pin): Entry | null => {
@@ -284,8 +284,8 @@ function Sidebar({
           menu: { kind: 'artist', libraryId, key, title: p.title, thumb: p.thumb },
         }
       case 'playlist':
-        return p.key.startsWith('plex:')
-          ? plexPlaylist(Number(p.key.slice(5)), p.title, p.thumb ?? null)
+        return p.key.startsWith('other:')
+          ? otherPlaylist(Number(p.key.slice(6)), p.title, p.thumb ?? null)
           : playlist(key, p.title, p.thumb ?? null)
       default: {
         // One of your stations (gone, or one of Plex's radios from before: not shown).
@@ -310,8 +310,8 @@ function Sidebar({
   )
   const radioEntries = ours.map(radio).filter(keep)
   const playlistEntries = [
-    ...inPlex.map((x) => playlist(x.id, x.name, playlistPicture(libraryId, x))),
-    ...plexOnes.map((x) => plexPlaylist(x.key, x.title, x.picture ?? null)),
+    ...built.map((x) => playlist(x.id, x.name, playlistPicture(libraryId, x))),
+    ...others.map((x) => otherPlaylist(x.key, x.title, x.picture ?? null)),
   ].filter(keep)
   // Recently played leaves out what's in the sidebar already (a shown section of radios or
   // playlists), as it does what's pinned: nothing twice.

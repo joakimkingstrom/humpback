@@ -4,7 +4,7 @@ import { api, postRaw, unwrap, type Schemas } from './client'
 export type Playlist = Schemas['PlaylistOut']
 export type PlaylistDetail = Schemas['PlaylistDetail']
 export type Definition = Schemas['Definition']
-export type PlexPlaylist = Schemas['PlexPlaylistOut']
+export type OtherPlaylist = Schemas['OtherPlaylistOut']
 export type SeedArtist = Schemas['SeedArtist']
 export type SeedTrack = Schemas['SeedTrack']
 export type PlaylistIn = Schemas['PlaylistIn']
@@ -13,7 +13,7 @@ export type Schedule = NonNullable<PlaylistIn['schedule']>
 export const playlistKeys = {
   all: (libraryId: number) => ['servers', libraryId, 'playlists'] as const,
   one: (libraryId: number, id: number) => ['servers', libraryId, 'playlists', id] as const,
-  plex: (libraryId: number) => ['servers', libraryId, 'plex-playlists'] as const,
+  other: (libraryId: number) => ['servers', libraryId, 'other-playlists'] as const,
   search: (libraryId: number, q: string) => ['servers', libraryId, 'playlist-search', q] as const,
   suggestions: (libraryId: number, artists: number[], tracks: number[]) =>
     ['servers', libraryId, 'playlist-suggestions', { artists, tracks }] as const,
@@ -32,23 +32,23 @@ export function usePlaylists(libraryId: number) {
 }
 
 /** Your playlists that Humpback doesn't build (made by hand, brought over, or imported). */
-export function usePlexPlaylists(libraryId: number) {
+export function useOtherPlaylists(libraryId: number) {
   return useQuery({
-    queryKey: playlistKeys.plex(libraryId),
-    queryFn: () => unwrap(api.GET('/api/libraries/{library_id}/playlists/plex', { params: { path: { library_id: libraryId } } })),
+    queryKey: playlistKeys.other(libraryId),
+    queryFn: () => unwrap(api.GET('/api/libraries/{library_id}/playlists/other', { params: { path: { library_id: libraryId } } })),
     staleTime: 5 * 60_000,
   })
 }
 
 /** Make an ordinary playlist one Humpback builds (the same playlist, to edit here). */
-export function useAdoptPlexPlaylist(libraryId: number) {
+export function useAdoptPlaylist(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (key: number) =>
-      unwrap(api.POST('/api/libraries/{library_id}/playlists/plex/{key}/adopt', { params: { path: { library_id: libraryId, key } } })),
+      unwrap(api.POST('/api/libraries/{library_id}/playlists/other/{key}/adopt', { params: { path: { library_id: libraryId, key } } })),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: playlistKeys.all(libraryId) })
-      void qc.invalidateQueries({ queryKey: playlistKeys.plex(libraryId) })
+      void qc.invalidateQueries({ queryKey: playlistKeys.other(libraryId) })
     },
   })
 }
@@ -182,10 +182,10 @@ export function useRebuildPlaylist(libraryId: number) {
 export function useDeletePlaylist(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, fromPlex }: { id: number; fromPlex: boolean }) =>
+    mutationFn: ({ id, builtToo }: { id: number; builtToo: boolean }) =>
       unwrap(
         api.DELETE('/api/libraries/{library_id}/playlists/{playlist_id}', {
-          params: { path: { library_id: libraryId, playlist_id: id }, query: { from_plex: fromPlex } },
+          params: { path: { library_id: libraryId, playlist_id: id }, query: { built_too: builtToo } },
         }),
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: playlistKeys.all(libraryId) }),
@@ -212,7 +212,7 @@ export function useCreatePlaylistImport(libraryId: number) {
     mutationFn: (body: Schemas['PlaylistImportIn']) =>
       unwrap(api.POST('/api/libraries/{library_id}/playlists/import', { params: { path: { library_id: libraryId } }, body })),
     // (It's one of your playlists now: Play lists it.)
-    onSuccess: () => void qc.invalidateQueries({ queryKey: playlistKeys.plex(libraryId) }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: playlistKeys.other(libraryId) }),
   })
 }
 

@@ -240,7 +240,7 @@ async def test_cancelling_artwork_puts_the_old_pictures_back(app: FastAPI, plex:
         us = await db.scalar(select(LibraryConnection).where(LibraryConnection.library_id == sid))
         assert us is not None
         library_id = us.library_id
-        db.add(AlbumCover(library_id=library_id, item_key=200, source="plex"))
+        db.add(AlbumCover(library_id=library_id, item_key=200, source="library"))
         job = ArtworkJob(
             library_id=library_id,
             connection_id=us.id,
@@ -288,7 +288,7 @@ async def test_cancelling_artwork_puts_the_old_pictures_back(app: FastAPI, plex:
         album = await db.get(Album, (library_id, 200))
         assert album is not None and album.thumb == COVERS[200]
         cover = await db.get(AlbumCover, (library_id, 200))
-        assert cover is not None and (cover.source, cover.source_url) == ("plex", None)
+        assert cover is not None and (cover.source, cover.source_url) == ("library", None)
         job_row = await db.get(ArtworkJob, job_id)
         assert job_row is not None and job_row.undo == {}
 

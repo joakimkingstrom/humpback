@@ -566,8 +566,8 @@ async def best_match(
 
 def source_of(ref: str) -> str:
     """Which source an image came from, by its address."""
-    if ref.startswith("plex:"):
-        return "plex"
+    if ref.startswith("library:"):
+        return "library"
     host = ref.split("/")[2] if "//" in ref else ""
     for needle, name in (
         ("coverartarchive.org", "coverartarchive"),
@@ -588,12 +588,12 @@ def source_of(ref: str) -> str:
 
 async def image_bytes(http: httpx.AsyncClient, client: AnyClient, ref: str) -> bytes:
     """The full image behind a reference: a public address, or a picture the library keeps
-    (`plex:` and its path, as the references have been since the pictures were Plex's)."""
+    (`library:` and its path)."""
     try:
-        if ref.startswith("plex:"):
+        if ref.startswith("library:"):
             if not isinstance(client, LibraryClient):
                 raise CoverError(READ_ONLY)
-            return await client.image(ref.removeprefix("plex:"))
+            return await client.image(ref.removeprefix("library:"))
         data, _ = await fetch(http, ref, max_bytes=MAX_BYTES)
         return data
     except (FetchError, LibraryError) as exc:

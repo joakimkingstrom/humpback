@@ -1,4 +1,4 @@
-"""The library's pictures, through here (sized, and kept: see plex_images)."""
+"""The library's pictures, through here (sized, and kept: see library_images)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import httpx
 from fastapi import HTTPException, Query, Response, status
 from sqlalchemy import literal, select
 
-from humpback import plex_images
+from humpback import library_images
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.routes.library.base import IMAGE_PATH, IMAGE_SIZES, router
 from humpback.api.routes.servers import get_connection, server_client
@@ -40,7 +40,7 @@ async def image(
     client = server_client(us, cipher, settings, http)
     # A copy kept on disk is served without asking Plex, so only for an item their own
     # account can see (as the mirror has it); anything else is Plex's to decide, as before.
-    key = plex_images.item_key(path)
+    key = library_images.item_key(path)
     theirs = key is not None and await db.scalar(
         select(literal(True)).where(
             UserItemState.user_id == user.id,
@@ -51,7 +51,7 @@ async def image(
     await db.commit()  # (the connection goes back before any wait on Plex)
     try:
         if theirs:
-            content, content_type = await plex_images.photo(
+            content, content_type = await library_images.photo(
                 settings, client, us.library_id, path, snapped
             )
         else:

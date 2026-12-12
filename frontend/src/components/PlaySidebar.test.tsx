@@ -67,7 +67,7 @@ beforeEach(() => {
           },
         ])
       if (url.endsWith('/playlists')) return json([])
-      if (url.endsWith('/playlists/plex')) return json(plexLists)
+      if (url.endsWith('/playlists/other')) return json(plexLists)
       if (url.endsWith('/player/sessions')) return json([session(2, 'Library Radio', 3600e3), session(1, 'Deep Cuts Radio', 2 * day)])
       if (input.method === 'DELETE') return new Response(null, { status: 204 })
       return json({ detail: 'no' }, 404)
@@ -266,7 +266,7 @@ it('shows what was played lately, takes a pinned one out of its own section, and
   await waitFor(() => expect((saved.at(-1)?.play_sidebar as { hidden: string[] }).hidden).toEqual([]))
 })
 
-it('lists your other playlists in Plex too (made in Plex or Plexamp, or imported)', async () => {
+it('lists your other playlists too (made by hand, brought over, or imported)', async () => {
   plexLists = [
     {
       key: 900,

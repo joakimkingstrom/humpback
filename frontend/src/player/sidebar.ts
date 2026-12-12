@@ -60,7 +60,7 @@ export function playedPin(
     // (Another of theirs: by its key.)
     return ours
       ? { kind: 'playlist', key: String(ours.id), title: ours.name, subtitle: 'Playlist', thumb: null }
-      : { kind: 'playlist', key: `plex:${source.key}`, title: label ?? 'A playlist', subtitle: 'Playlist', thumb: null }
+      : { kind: 'playlist', key: `other:${source.key}`, title: label ?? 'A playlist', subtitle: 'Playlist', thumb: null }
   }
   return null
 }

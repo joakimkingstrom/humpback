@@ -47,9 +47,9 @@ export type MenuTarget =
       queueItem?: number
     }
   | { kind: 'artist'; libraryId: number; key: number; title: string; thumb?: string | null }
-  /** One of Humpback's playlists (`id`), played as the playlist it's built into (`plexKey`). */
+  /** One of Humpback's playlists (`id`), played as the playlist it's built into (`builtKey`). */
   // (id: ours; null: one of the person's other playlists, by its key.)
-  | { kind: 'playlist'; libraryId: number; id: number | null; plexKey: number | null; title: string; thumb?: string | null }
+  | { kind: 'playlist'; libraryId: number; id: number | null; builtKey: number | null; title: string; thumb?: string | null }
   /** One of your stations (Humpback's own radio). */
   | { kind: 'radio'; libraryId: number; station: RadioStation; title: string }
   /** An artist who isn't in the library (a similar one): to add, look up, or find gigs of. */
@@ -373,7 +373,7 @@ export function menuItems(
     return pin()
   }
   if (t.kind === 'playlist') {
-    const key = t.plexKey
+    const key = t.builtKey
     if (key !== null) {
       add('play', 'Play', ICONS.play, () => start(t.libraryId, { kind: 'playlist', key }, t.title))
       add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.libraryId, { kind: 'playlist', key, shuffle: true }, t.title))

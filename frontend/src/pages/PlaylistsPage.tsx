@@ -13,10 +13,10 @@ import {
   fetchTagArtists,
   useDeletePlaylist,
   usePlaylist,
-  useAdoptPlexPlaylist,
+  useAdoptPlaylist,
   usePlaylists,
   usePlaylistSearch,
-  usePlexPlaylists,
+  useOtherPlaylists,
   usePlaylistSongs,
   usePreview,
   useRebuildPlaylist,
@@ -26,7 +26,7 @@ import {
   type Definition,
   type Playlist,
   type PlaylistDetail,
-  type PlexPlaylist,
+  type OtherPlaylist,
   type Schedule,
   type SeedArtist,
   type SeedTrack,
@@ -211,7 +211,7 @@ function Playlists({ libraryId }: { libraryId: number }) {
         extra={<Segmented label="Show the playlists as" value={view} options={CARD_VIEWS} onChange={setView} size="sm" />}
       />
       <PlaylistList libraryId={libraryId} view={view} />
-      <PlexPlaylists libraryId={libraryId} />
+      <OtherPlaylists libraryId={libraryId} />
     </div>
   )
 }
@@ -337,24 +337,24 @@ function Icon({ name, className = 'size-4' }: { name: keyof typeof ICONS; classN
 
 /** Your other playlists (made by hand, brought over, or imported from a file or a link):
  * to play, and (not in Play) a regular one brought into Humpback to edit. */
-function PlexPlaylists({ libraryId }: { libraryId: number }) {
-  const found = usePlexPlaylists(libraryId)
-  const adopt = useAdoptPlexPlaylist(libraryId)
+function OtherPlaylists({ libraryId }: { libraryId: number }) {
+  const found = useOtherPlaylists(libraryId)
+  const adopt = useAdoptPlaylist(libraryId)
   const play = usePlayMode()
   const [error, setError] = useState<string | null>(null)
   if (!found.data?.length) return null
   const button = 'grid size-8 place-items-center rounded-md hover:bg-white/15 disabled:opacity-40'
   return (
-    <section className="space-y-3" aria-labelledby="plex-playlists">
+    <section className="space-y-3" aria-labelledby="other-playlists">
       <div>
-        <h2 id="plex-playlists" className="font-display text-lg font-bold">
+        <h2 id="other-playlists" className="font-display text-lg font-bold">
           Other playlists
         </h2>
         <p className="text-sm text-muted">Your other playlists: made by hand, in another app, or imported.</p>
       </div>
       {error && <Notice tone="error">{error}</Notice>}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="Other playlists">
-        {found.data.map((p: PlexPlaylist) => {
+        {found.data.map((p: OtherPlaylist) => {
           const pic = imageUrl(libraryId, p.picture, 400)
           const go = () => void start(libraryId, { kind: 'playlist', key: p.key }, p.title)
           return (
@@ -678,17 +678,17 @@ function PlaylistList({ libraryId, view }: { libraryId: number; view: CardView }
 
 function DeleteDialog({ libraryId, playlist, onClose }: { libraryId: number; playlist: Playlist; onClose: () => void }) {
   const remove = useDeletePlaylist(libraryId)
-  const [fromPlex, setFromPlex] = useState(playlist.playlist_key !== null)
+  const [builtToo, setBuiltToo] = useState(playlist.playlist_key !== null)
   return (
     <Dialog title={`Delete “${playlist.name}”?`} onClose={onClose}>
       <div className="space-y-4">
         {playlist.playlist_key !== null && (
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={fromPlex} onChange={(e) => setFromPlex(e.target.checked)} />
+            <input type="checkbox" checked={builtToo} onChange={(e) => setBuiltToo(e.target.checked)} />
             Delete the built playlist too
           </label>
         )}
-        {!fromPlex && playlist.playlist_key !== null && (
+        {!builtToo && playlist.playlist_key !== null && (
           <p className="text-sm text-muted">It stays as an ordinary playlist and won't refresh any more.</p>
         )}
         {remove.isError && <Notice tone="error">{errorMessage(remove.error)}</Notice>}
@@ -699,7 +699,7 @@ function DeleteDialog({ libraryId, playlist, onClose }: { libraryId: number; pla
           <Button
             variant="primary"
             busy={remove.isPending}
-            onClick={() => remove.mutate({ id: playlist.id, fromPlex }, { onSuccess: onClose })}
+            onClick={() => remove.mutate({ id: playlist.id, builtToo }, { onSuccess: onClose })}
           >
             Delete
           </Button>

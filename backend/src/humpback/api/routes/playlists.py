@@ -17,6 +17,7 @@ from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.servers import get_connection, writing_client
 from humpback.api.schemas import (
+    OtherPlaylistOut,
     PlaylistAddIn,
     PlaylistDetail,
     PlaylistImportIn,
@@ -32,7 +33,6 @@ from humpback.api.schemas import (
     PlaylistSongsOut,
     PlaylistSuggestionsOut,
     PlaylistTracksIn,
-    PlexPlaylistOut,
     SeedArtist,
     SeedTrack,
     SpotifyImportIn,
@@ -267,10 +267,10 @@ def _int(value: Any) -> int | None:
         return None
 
 
-@router.get("/plex", response_model=list[PlexPlaylistOut])
+@router.get("/other", response_model=list[OtherPlaylistOut])
 async def plex_playlists(
     library_id: int, db: DbDep, user: UserDep, settings: SettingsDep, http: HttpDep
-) -> list[PlexPlaylistOut]:
+) -> list[OtherPlaylistOut]:
     """Your playlists that aren't built by Humpback (those are in the list above): made by
     hand, brought over, or imported from a file or a link."""
     us = await get_connection(db, user, library_id)
@@ -293,7 +293,7 @@ async def plex_playlists(
         if key is None or key in ours or not p.get("title"):
             continue
         out.append(
-            PlexPlaylistOut(
+            OtherPlaylistOut(
                 key=key,
                 title=str(p["title"]),
                 summary=p.get("summary") or None,
@@ -306,8 +306,8 @@ async def plex_playlists(
     return sorted(out, key=lambda x: x.title.casefold())
 
 
-@router.post("/plex/{key}/adopt", response_model=PlaylistOut, status_code=status.HTTP_201_CREATED)
-async def adopt_plex_playlist(
+@router.post("/other/{key}/adopt", response_model=PlaylistOut, status_code=status.HTTP_201_CREATED)
+async def adopt_playlist(
     library_id: int, key: int, db: DbDep, user: UserDep, settings: SettingsDep, http: HttpDep
 ) -> PlaylistOut:
     """Make one of your ordinary playlists one Humpback builds: the same playlist (nothing
@@ -626,7 +626,7 @@ async def export_m3u(
     playlist_id: int,
     db: DbDep,
     user: UserDep,
-    paths: Annotated[Literal["plex", "relative"], Query()] = "plex",
+    paths: Annotated[Literal["library", "relative"], Query()] = "library",
 ) -> PlainTextResponse:
     """The songs of the last build as an M3U8 (UTF-8) file, for other players. Paths are as Plex
     sees them, or relative to the music library's root folder."""
@@ -651,12 +651,12 @@ async def delete_playlist(
     user: UserDep,
     settings: SettingsDep,
     http: HttpDep,
-    from_plex: bool = True,
+    built_too: bool = True,
 ) -> Response:
     """Delete the playlist's rules, and (by default) the playlist they built too."""
     us = await get_connection(db, user, library_id)
     playlist = await _get(db, us, playlist_id)
-    if from_plex:
+    if built_too:
         try:
             await remove_from_library(db, http, settings, playlist)
         except PlaylistError as exc:
