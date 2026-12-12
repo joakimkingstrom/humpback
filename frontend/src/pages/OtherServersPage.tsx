@@ -22,6 +22,7 @@ import { fieldClass, cardGrid } from '../components/looks'
 import { NetworkFiguresCard } from '../components/NetworkFiguresCard'
 import { NetworkMapCard } from '../components/NetworkMapCard'
 import { OpenAnalysisCard } from '../components/OpenAnalysisCard'
+import { OpenSaidCard } from '../components/OpenSaidCard'
 import { SharedGigsCard } from '../components/SharedGigsCard'
 import { OpenNetworkCard } from '../components/OpenNetworkCard'
 import { ToCopy } from '../components/ToCopy'
@@ -402,6 +403,7 @@ export function OtherServersPage() {
         <NetworkFiguresCard className="lg:col-span-2" />
         <NetworkMapCard className="lg:col-span-2" />
         <OpenAnalysisCard className="lg:col-span-2" />
+        <OpenSaidCard className="lg:col-span-2" />
         <SharedGigsCard className="lg:col-span-2" />
       </div>
     </div>

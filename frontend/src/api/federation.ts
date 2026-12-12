@@ -145,6 +145,16 @@ export function useOpenAnalysis(enabled: boolean) {
 export const useSetOpenAnalysis = () =>
   useChange((body: { give?: boolean; take?: boolean }) => unwrap(api.PUT('/api/federation/analysis', { body })))
 
+const saidKey = ['federation', 'said'] as const
+
+/** Similar artists, styles and moods over the open network: the switches and what was filled. */
+export function useOpenSaid(enabled: boolean) {
+  return useQuery({ queryKey: saidKey, queryFn: () => unwrap(api.GET('/api/federation/said')), enabled })
+}
+
+export const useSetOpenSaid = () =>
+  useChange((body: { give?: boolean; take?: boolean }) => unwrap(api.PUT('/api/federation/said', { body })))
+
 /** How many megabytes a day this server gives servers of the open network. */
 export const useSetOpenBudget = () =>
   useChange((megabytes: number) => unwrap(api.PUT('/api/federation/open/budget', { body: { mb_a_day: megabytes } })))

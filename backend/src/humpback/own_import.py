@@ -443,6 +443,10 @@ async def similar_from_plex(
         ]
         for some in range(0, len(new), 5000):
             await db.execute(insert(SimilarArtist).values(new[some : some + 5000]))
+    # (Plex's own, from now on: not what the open network agreed on.)
+    from humpback.federation import said
+
+    await said.ours_now(db, own.id, said.SIMILAR, keys)
     return len(keys)
 
 
@@ -494,6 +498,13 @@ async def about_from_plex(
             insert(ItemTag).values(links[start : start + 5000]).on_conflict_do_nothing()
         )
     got |= {key for keys in tags.values() for key in keys}
+    from humpback.federation import said
+
+    for (kind, _), these in tags.items():
+        if kind in ("style", "mood"):
+            await said.ours_now(
+                db, own.id, said.STYLES if kind == "style" else said.MOODS, sorted(these)
+            )
     kinds: list[dict[str, Any]] = [
         {"server_id": own.id, "rating_key": matched[theirs], "release_type": kind}
         for theirs, kind in await db.execute(

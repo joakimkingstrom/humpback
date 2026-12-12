@@ -98,6 +98,7 @@ from humpback.db.models import (
     OpenClaim,
     OpenServer,
     Peer,
+    Said,
 )
 from humpback.db.models.base import utcnow
 from humpback.federation import keys, metadata, open_network, pairing, rounds, signing
@@ -490,6 +491,7 @@ async def stop(db: AsyncSession, server: OpenServer, now: dt.datetime) -> None:
         f"{server.mismatches} of the {server.checked} answers checked weren't what the source says."
     )
     await db.execute(delete(OpenClaim).where(OpenClaim.server == server.key_id))
+    await db.execute(delete(Said).where(Said.server == server.key_id))
     # (And the sound analysis it gave: the tracks wait for our own, or another server's.)
     from humpback.config import get_settings
     from humpback.federation import open_analysis

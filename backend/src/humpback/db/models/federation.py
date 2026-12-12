@@ -26,6 +26,7 @@ __all__ = [
     "GigRecord",
     "MapRecord",
     "NetworkAnalysis",
+    "NetworkFilled",
     "OpenClaim",
     "OpenServer",
     "Peer",
@@ -34,6 +35,7 @@ __all__ = [
     "PeerLibrary",
     "PeerNonce",
     "PeerShare",
+    "Said",
     "SharedItem",
 ]
 
@@ -228,6 +230,36 @@ class NetworkAnalysis(Base):
     key_id: Mapped[str] = mapped_column(String(32), index=True)  # the server that gave it
     audio_id: Mapped[str] = mapped_column(Text)
     got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class Said(Base):
+    """What a server of the open network with standing here says about an artist or an
+    album that no source can be asked about: its similar artists, its styles, its moods
+    (humpback.federation.said). Used only where several such servers say the same."""
+
+    __tablename__ = "said"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)  # similar/<mbid>, …
+    server: Mapped[str] = mapped_column(
+        ForeignKey("open_servers.key_id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    value: Mapped[list[Any]] = mapped_column(JSONB)  # names, in the server's order
+    got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class NetworkFilled(Base):
+    """An artist or album here whose similar artists, styles or moods are what servers of
+    the open network agreed on (humpback.federation.said): kept up as that changes, and
+    never given out as this server's own word."""
+
+    __tablename__ = "network_filled"
+
+    server_id: Mapped[int] = mapped_column(
+        ForeignKey("plex_servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    rating_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16), primary_key=True)  # similar | styles | moods
+    filled_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 
 class CensusRecord(Base):

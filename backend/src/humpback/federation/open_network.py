@@ -428,7 +428,9 @@ async def round_(
     """One round: compare notes with two neighbours, and take up what they told of by the
     rules. `http` is `client()` (or a test's). Commits. Counts, for the log."""
     rng = rng or random.Random()  # noqa: S311 (who to ask, not a secret)
-    out = {"asked": 0, "answered": 0, "new": 0, "taken": 0, "records": 0, "analysis": 0}
+    out = {
+        "asked": 0, "answered": 0, "new": 0, "taken": 0, "records": 0, "analysis": 0, "said": 0
+    }  # fmt: skip
     if not await is_on(db):
         return out
     mine = await _neighbours(db)
@@ -445,6 +447,7 @@ async def round_(
         gigs,
         open_analysis,
         records,
+        said,
         standing,
         world_map,
     )
@@ -466,6 +469,8 @@ async def round_(
         out["taken"] += await standing.take(db, http, settings, me, by_id[key_id], want, rng)
         # The sound analysis of recordings this server holds and hasn't analysed.
         out["analysis"] += await open_analysis.take(db, http, settings, me, by_id[key_id], rng)
+        # What it says that no source can be asked about: similar artists, styles, moods.
+        out["said"] += await said.take(db, http, settings, me, by_id[key_id], rng)
         current = [n.key_id for n in await _neighbours(db)]
         where = {one.key_id: one.address for one in told if one.key_id != me.id}
         after = rounds.mix(current, list(where), me.id, rng)

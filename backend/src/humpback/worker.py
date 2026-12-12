@@ -480,6 +480,14 @@ async def take_metadata(timestamp: int | None = None) -> None:
             judged, left_out = await standing.check(db, http)
             agreed = await standing.agree(db)
             await db.commit()
+            # Similar artists, styles and moods several servers with standing say alike.
+            from humpback.federation import said
+
+            await said.tidy(db)
+            filled = await said.apply(db)
+            await db.commit()
+            if any(filled.values()):
+                log.info("open network: filled from what servers agree on: %s", filled)
             if judged or agreed:
                 log.info(
                     "open network: %d answers asked of the source, %d servers stopped, "

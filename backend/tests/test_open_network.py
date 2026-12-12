@@ -19,7 +19,15 @@ from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.models import OpenServer
 from humpback.db.models.base import utcnow
-from humpback.federation import keys, open_analysis, open_network, records, rounds, signing
+from humpback.federation import (
+    keys,
+    open_analysis,
+    open_network,
+    records,
+    rounds,
+    said,
+    signing,
+)
 from humpback.federation.pairing import PairingError
 from humpback.security.crypto import token_cipher
 from tests.fakes import CSRF, FakePlex
@@ -50,6 +58,10 @@ class Other:
         # and what it was asked (humpback.federation.open_analysis).
         self.analysis: dict[str, Any] | None = None
         self.analysis_asked: list[dict[str, Any]] = []
+        # What it says of artists and albums ({key: names}; None: it says nothing), and
+        # the buckets it was asked for (humpback.federation.said).
+        self.says: dict[str, list[str]] | None = None
+        self.said_asked: list[int] = []
 
     @property
     def id(self) -> str:
@@ -72,17 +84,22 @@ class Other:
             )
         if request.url.path == "/federation/open/claims":
             return httpx.Response(404)  # (it gives no answers from the source)
-        assert request.url.path in (MEET, records.PATH, open_analysis.PATH)
-        said = json.loads(request.content)
+        assert request.url.path in (MEET, records.PATH, open_analysis.PATH, said.PATH)
+        said_ = json.loads(request.content)
         signed = signing.read(
             method="POST", path=request.url.path, query="", body=request.content,
             headers={k.lower(): v for k, v in request.headers.items()}, me=self.id,
         )  # fmt: skip
-        signed.check(signing.unb64(said["key"]))
+        signed.check(signing.unb64(said_["key"]))
         if request.url.path == records.PATH:
-            return self.records(said)
+            return self.records(said_)
         if request.url.path == open_analysis.PATH:
-            return self.analysed(said)
+            return self.analysed(said_)
+        if request.url.path == said.PATH:
+            if self.says is None:
+                return httpx.Response(404)
+            self.said_asked.append(said_["bucket"])
+            return httpx.Response(200, json={"items": [[k, v] for k, v in self.says.items()]})
         self.met += 1
         if self.answer != 200:
             return httpx.Response(self.answer, headers={"Retry-After": "120"})
@@ -323,7 +340,9 @@ async def test_a_round_takes_up_only_servers_found_where_they_were_said_to_be(
         await open_network.add(db, http, me, first.address)
         await db.commit()
         did = await open_network.round_(db, http, settings, me, rng)
-    assert did == {"asked": 1, "answered": 1, "new": 1, "taken": 0, "records": 0, "analysis": 0}
+    assert did == {
+            "asked": 1, "answered": 1, "new": 1, "taken": 0, "records": 0, "analysis": 0, "said": 0
+        }  # fmt: skip
     known = await _known()
     assert set(known) == {"First", "Second"}
     assert known["Second"].neighbour and known["Second"].told_by == first.id

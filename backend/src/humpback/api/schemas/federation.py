@@ -219,6 +219,18 @@ class OpenAnalysisOut(BaseModel):
     offers: list[AnalysisOfferOut]
 
 
+class OpenSaidOut(BaseModel):
+    """Similar artists, styles and moods over the open network, as the admin sees it."""
+
+    give: bool
+    take: bool
+    said: int = Field(description="Artists and albums other servers have said something of.")
+    given: int = Field(description="What this server says itself: keys it would give.")
+    wanted: int = Field(description="What this library has a use for.")
+    filled: dict[str, int] = Field(description="Items filled from what's agreed, by kind.")
+    needed: int = Field(description="Servers on unrelated networks that must say a name.")
+
+
 class OpenAnalysisIn(BaseModel):
     give: bool | None = None
     take: bool | None = None

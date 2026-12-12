@@ -8472,6 +8472,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/federation/said": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open Said Overview
+         * @description Similar artists, styles and moods over the open network: whether this server says
+         *     what it has and takes what others say, and how much was filled from what's agreed.
+         */
+        get: operations["open_said_overview_api_federation_said_get"];
+        /**
+         * Open Said Change
+         * @description Say what this server has to the open network's servers, or not; take what they
+         *     say, or not. Turning taking off keeps what was filled already.
+         */
+        put: operations["open_said_change_api_federation_said_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/federation/analysis": {
         parameters: {
             query?: never;
@@ -15775,6 +15801,43 @@ export interface components {
              * @description Of those, given so far today (UTC).
              */
             used_mb: number;
+        };
+        /**
+         * OpenSaidOut
+         * @description Similar artists, styles and moods over the open network, as the admin sees it.
+         */
+        OpenSaidOut: {
+            /** Give */
+            give: boolean;
+            /** Take */
+            take: boolean;
+            /**
+             * Said
+             * @description Artists and albums other servers have said something of.
+             */
+            said: number;
+            /**
+             * Given
+             * @description What this server says itself: keys it would give.
+             */
+            given: number;
+            /**
+             * Wanted
+             * @description What this library has a use for.
+             */
+            wanted: number;
+            /**
+             * Filled
+             * @description Items filled from what's agreed, by kind.
+             */
+            filled: {
+                [key: string]: number;
+            };
+            /**
+             * Needed
+             * @description Servers on unrelated networks that must say a name.
+             */
+            needed: number;
         };
         /** OpenServerIn */
         OpenServerIn: {
@@ -36945,6 +37008,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpenNetworkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_said_overview_api_federation_said_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenSaidOut"];
+                };
+            };
+        };
+    };
+    open_said_change_api_federation_said_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenAnalysisIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenSaidOut"];
                 };
             };
             /** @description Validation Error */
