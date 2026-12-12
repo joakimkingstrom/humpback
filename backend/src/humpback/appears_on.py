@@ -1,6 +1,6 @@
 """Whether a song credits an artist who isn't its album's artist: "Appears on" on artist pages.
 
-A song credits them when its track artist (Plex's `originalTitle`) is them ("Various Artists"
+A song credits them when its track artist is them ("Various Artists"
 compilations), when they're one of the names in it ("Jay-Z feat. Rihanna", "Simon & Garfunkel"),
 or when its title names them as a guest ("Umbrella (feat. Jay-Z)"). Names are compared whole
 after normalising, so "Kiss" doesn't match "Kissing the Pink". A name that is itself an artist

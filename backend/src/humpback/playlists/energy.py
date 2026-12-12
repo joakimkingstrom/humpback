@@ -1,5 +1,5 @@
 """How calm or loud a song is, for the DJ dials: worked out from the moods, styles and genres
-Plex has for it, its album and its artist (there's no tempo or loudness to go on).
+the library has for it, its album and its artist (there's no tempo or loudness to go on).
 
 Each known word has a score from -1 (very calm) to 1 (fast and loud). An item's energy is the
 weighted mean of its words' scores (moods count more than styles and genres, which say less

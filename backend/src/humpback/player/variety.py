@@ -1,9 +1,9 @@
 """Spreading what the DJs and the stations pick, so the same few tracks don't keep coming back.
 
-- What you've heard lately (Plex's last play, or a listen in your history) is less likely to be
+- What you've heard lately (the last play, or a listen in your history) is less likely to be
   picked again: much less for the last couple of days, a little less for the last fortnight.
 - Of the tracks that sound most like one, or along a sonic path, one is drawn at random from
-  the closest few (closer more likely), not always the very closest: Plex's answers are the same
+  the closest few (closer more likely), not always the very closest: the answers are the same
   each time, so always taking the first would play the same tracks after the same track.
 - Popularity leans, rather than decides: a hit with a million listeners isn't picked a hundred
   times as often as an album track.

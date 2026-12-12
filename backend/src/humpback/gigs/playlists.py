@@ -10,7 +10,7 @@
 
 Songs are matched to the library by title (a cover, if the artist's own version isn't
 there, as the original artist's), and saved as a smart playlist of those songs in that
-order, which the worker builds in Plex. A playlist that's deleted isn't made again.
+order, which the worker builds. A playlist that's deleted isn't made again.
 
 People can also have them deleted (in Plex and here) some days, weeks or months after the
 gig, by a daily job; they aren't made again either.

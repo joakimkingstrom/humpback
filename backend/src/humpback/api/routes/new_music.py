@@ -1,5 +1,5 @@
 """Settings → New music: what the server's owner wants done when new artists and albums
-arrive in Plex (see humpback.new_music)."""
+arrive in the library (see humpback.new_music)."""
 
 from __future__ import annotations
 

@@ -1,8 +1,7 @@
-"""Plays of a library of Humpback's own, counted here: what Plex does for its libraries.
+"""Plays of a library of Humpback's own, counted here.
 
-The player says what it's doing every quarter of a minute (the timeline). For a Plex library
-that goes to Plex, which counts the play, and Humpback reads it back from Plex's history.
-Here it's counted as it's told: a track is played once it's half heard, or four minutes of it
+The player says what it's doing every quarter of a minute (the timeline).
+It's counted as it's told: a track is played once it's half heard, or four minutes of it
 (the rule scrobbling goes by), and is a listen from when it started, in the same history as
 every other play (source "own"), so the stats, the achievements and scrobbling to other
 services follow. A track left before that, having started, is a skip. Each track is also

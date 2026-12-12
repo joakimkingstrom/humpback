@@ -1,4 +1,4 @@
-"""Writing ratings to Plex (with the user's own token) and undoing them."""
+"""Saving ratings and undoing them."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ async def set_rating(
     item_key: int,
     rating: float | None,
 ) -> tuple[UserItemState, RatingEvent]:
-    """Rate an item the user can see (0-10, None clears). Plex first, then the mirror."""
+    """Rate an item the user can see (0-10, None clears)."""
     state = await db.get(UserItemState, (user_id, library_id, item_key))
     if state is None:
         raise NotRateable(item_key)

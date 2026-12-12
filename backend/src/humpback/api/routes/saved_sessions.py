@@ -1,8 +1,8 @@
 """Sessions saved for later (Play: "Save this session"), per account and server, kept a week.
 
-The client saves what's playing (Plex's queue id, the place in it, the songs from the playing
-one on) and stops; resuming is the client's too: Plex's queue if Plex still has it (a radio
-carries on), else the saved songs.
+The client saves what's playing (the queue's id, the place in it, the tracks from the playing
+one on) and stops; resuming is the client's too: the queue if it's still there (a radio
+carries on), else the saved tracks.
 """
 
 from __future__ import annotations

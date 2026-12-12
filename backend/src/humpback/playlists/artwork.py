@@ -8,7 +8,7 @@ the angle, the offsets and the order of the colours, so "make another" gives a n
 same style.
 
 The name is fitted into at most three rows, as large as it goes, never smaller than 7.2% of the
-side (72 px at 1000: still readable at Plexamp's list size). A name that won't fit at that size
+side (72 px at 1000: still readable at a player's list size). A name that won't fit at that size
 is cut at a word, with "…", and the result says so (`Fit`), for the warning before saving.
 """
 

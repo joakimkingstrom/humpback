@@ -1,1 +1,1 @@
-"""The player (Play mode): its play queues on Plex, and putting songs into them in order."""
+"""The player (Play mode): its play queues, and putting tracks into them in order."""

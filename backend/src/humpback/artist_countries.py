@@ -1,6 +1,7 @@
-"""Where artists are from: Plex's country tag, else MusicBrainz (looked up by the worker and
-kept in `artist_areas`). The worker goes at half MusicBrainz's pace, one artist every two
-seconds, leaving room for the web app's own MusicBrainz requests (the tag editor's)."""
+"""Where artists are from: the library's country tag (brought over from Plex), else MusicBrainz
+(looked up by the worker and kept in `artist_areas`). The worker goes at half MusicBrainz's
+pace, one artist every two seconds, leaving room for the web app's own MusicBrainz requests (the
+tag editor's)."""
 
 from __future__ import annotations
 

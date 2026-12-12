@@ -1,9 +1,9 @@
-"""The DJs going by our own analysis of the sound, in place of Plex's (a beta setting).
+"""The DJs going by our own analysis of the sound.
 
-Plex answers two things for the DJs: which tracks sound most like one, and which lie on the
-way from one track to another (its sonic path). Our own analysis can answer both from the
-numbers it keeps for every track (humpback.sonic_file). Where a track hasn't been
-analysed yet, there's nothing to go by, and the DJ asks Plex as before.
+The DJs ask two things: which tracks sound most like one, and which lie on the way from one
+track to another (the sonic path). Our own analysis answers both from the numbers it keeps
+for every track (humpback.sonic_file). Where a track hasn't been analysed yet, there's
+nothing to go by.
 """
 
 from __future__ import annotations

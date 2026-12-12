@@ -1,8 +1,7 @@
-"""Song previews: 40-second AAC clips cut from the Plex file, and how quiet each intro is.
+"""Track previews: 40-second AAC clips cut from the file, and how quiet each intro is.
 
-The file is read from Plex directly (its media part, with the user's own token), which is
-not a playback: Plex records no session and counts no play. ffmpeg reads it from a pipe,
-so the token never appears on a command line. The same pass measures leading silence with
+The file is read from the media service, which is not a playback: no play is counted.
+ffmpeg reads it from a pipe. The same pass measures leading silence with
 `silencedetect`, so clips can start where the music does and games can avoid silent
 intros. Clips are cached under DATA_DIR/previews.
 """

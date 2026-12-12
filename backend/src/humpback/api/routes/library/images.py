@@ -1,4 +1,4 @@
-"""Plex's pictures, through here (sized, and kept: see plex_images)."""
+"""The library's pictures, through here (sized, and kept: see plex_images)."""
 
 from __future__ import annotations
 

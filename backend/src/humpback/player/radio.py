@@ -4,8 +4,8 @@ A station plays from a source (the whole library, the songs you've forgotten, a 
 artist, an album or a song and on from there), leaves out what it's told to, leans the way its
 dials say (the playlist builder's dials, the same weights), and has a DJ:
 
-- none: each song is drawn mostly from those that sound like the one before (Plex's sonic
-  analysis, or our own: humpback.player.own_ears), now and then from anywhere in the
+- none: each song is drawn mostly from those that sound like the one before (our own sonic
+  analysis: humpback.player.own_ears), now and then from anywhere in the
   source, so it flows but still moves;
 - the bridge: as that, and when the next song is far from the one before, a few songs from
   the sonic path between them lead the way (1-2 when they're fairly close, up to 5 when

@@ -77,7 +77,7 @@ async def taste(
     tz: TzQuery = "UTC",
     kind: insights.TagKind = "genre",
 ) -> TasteOut:
-    """Your genres (or styles, or moods: the artists' in Plex) and the decades your music is
+    """Your genres (or styles, or moods: the artists') and the decades your music is
     from, per year you listened. The `genres` fields hold whichever kind was asked for."""
     tzinfo = _zone(tz)
     us = await get_connection(db, user, library_id)

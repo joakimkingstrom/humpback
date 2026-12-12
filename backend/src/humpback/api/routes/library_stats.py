@@ -1,8 +1,8 @@
 """Library → Stats: the library over time, music by decade, words in names, and the songs
 seen live.
 
-Like the rest of the library, everything counts only what the user's own Plex account can
-see in the libraries they picked.
+Like the rest of the library, everything counts only what the user can see in the
+libraries they picked.
 """
 
 from __future__ import annotations
@@ -78,7 +78,7 @@ def _months(first: str, last: str) -> list[str]:
 
 @router.get("", response_model=LibraryStatsOut)
 async def library_stats(library_id: int, db: DbDep, user: UserDep) -> LibraryStatsOut:
-    """Totals, the library's growth (by when things were added to Plex, month by month)
+    """Totals, the library's growth (by when things were added, month by month)
     and albums per decade (by release year)."""
     us = await get_connection(db, user, library_id)
     added: dict[str, dict[str, int]] = {}
@@ -245,8 +245,8 @@ async def _artist_countries(
 
 @router.get("/countries", response_model=ArtistCountriesOut)
 async def artist_countries(library_id: int, db: DbDep, user: UserDep) -> ArtistCountriesOut:
-    """Artists per country: Plex's country for the artist, else MusicBrainz's (looked up a
-    few hundred an hour by the worker)."""
+    """Artists per country: the country the library has for the artist, else MusicBrainz's
+    (looked up a few hundred an hour by the worker)."""
     us = await get_connection(db, user, library_id)
     found, unknown, pending = await _artist_countries(db, user.id, us)
     per: dict[str, int] = {}
@@ -458,8 +458,8 @@ SEEN_LIVE_ARTISTS = 10
 
 @router.get("/file-types", response_model=list[FileTypeCount])
 async def file_types(library_id: int, db: DbDep, user: UserDep) -> list[FileTypeCount]:
-    """The library's songs by type of file (their extension, as Plex has the files), most
-    first, with their size: Plex's (filled in by a full sync), else the scan's."""
+    """The library's songs by type of file (their extension), most first, with
+    their size."""
     us = await get_connection(db, user, library_id)
     state, cond, where = visible(Track, user.id, us)
     # (The stored type; one longer than eight characters isn't taken for a file type.)

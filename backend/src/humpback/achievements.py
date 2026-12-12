@@ -1,7 +1,7 @@
 """Achievements: small, silly rewards for milestones, each with a name from music lore.
 
-Each one is a threshold on one of the person's own numbers (library ones count what their
-Plex account can see). They're worked out when asked for (the app asks every few minutes),
+Each one is a threshold on one of the person's own numbers (library ones count what they
+can see). They're worked out when asked for (the app asks every few minutes),
 unlocked once, and kept with the date; the app celebrates the ones not seen yet.
 
 The ones about the Humpback network (group `network`) are **the server's**, not a

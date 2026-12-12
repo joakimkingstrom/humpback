@@ -271,8 +271,8 @@ def _int(value: Any) -> int | None:
 async def plex_playlists(
     library_id: int, db: DbDep, user: UserDep, settings: SettingsDep, http: HttpDep
 ) -> list[PlexPlaylistOut]:
-    """Your audio playlists in Plex that aren't Humpback's own (those are in the list
-    above): made in Plex or Plexamp, or imported from a file or a link."""
+    """Your playlists that aren't built by Humpback (those are in the list above): made by
+    hand, brought over, or imported from a file or a link."""
     us = await get_connection(db, user, library_id)
     ours = set(
         await db.scalars(
@@ -310,8 +310,8 @@ async def plex_playlists(
 async def adopt_plex_playlist(
     library_id: int, key: int, db: DbDep, user: UserDep, settings: SettingsDep, http: HttpDep
 ) -> PlaylistOut:
-    """Bring one of your regular Plex playlists into Humpback: the same playlist (nothing
-    is copied or changed in Plex), its tracks kept in their order, to edit like any other."""
+    """Make one of your ordinary playlists one Humpback builds: the same playlist (nothing
+    is copied), its tracks kept in their order, to edit like any other."""
     us = await get_connection(db, user, library_id)
     if await db.scalar(
         select(Playlist.id).where(Playlist.connection_id == us.id, Playlist.playlist_key == key)
@@ -371,7 +371,7 @@ async def adopt_plex_playlist(
 async def playlist_image(
     library_id: int, playlist_id: int, db: DbDep, user: UserDep, settings: SettingsDep
 ) -> Response:
-    """The image last uploaded to Plex for the playlist (by Humpback)."""
+    """The image last made for the playlist (by Humpback)."""
     us = await get_connection(db, user, library_id)
     playlist = await _get(db, us, playlist_id)
     try:
@@ -477,7 +477,7 @@ def _apply(playlist: Playlist, body: PlaylistIn) -> None:
 async def create_playlist(
     library_id: int, body: PlaylistIn, db: DbDep, user: UserDep
 ) -> PlaylistOut:
-    """Save a playlist and build it in Plex (in the background)."""
+    """Save a playlist and build it (in the background)."""
     us = await get_connection(db, user, library_id)
     playlist = Playlist(connection_id=us.id)
     _apply(playlist, body)
@@ -489,7 +489,7 @@ async def create_playlist(
 async def update_playlist(
     library_id: int, playlist_id: int, body: PlaylistIn, db: DbDep, user: UserDep
 ) -> PlaylistOut:
-    """Change a playlist and rebuild it (its songs are replaced in place in Plex)."""
+    """Change a playlist and rebuild it (its tracks are replaced in place)."""
     us = await get_connection(db, user, library_id)
     playlist = await _get(db, us, playlist_id)
     if playlist.status == "running":
@@ -653,7 +653,7 @@ async def delete_playlist(
     http: HttpDep,
     from_plex: bool = True,
 ) -> Response:
-    """Delete the playlist here, and (by default) in Plex too."""
+    """Delete the playlist's rules, and (by default) the playlist they built too."""
     us = await get_connection(db, user, library_id)
     playlist = await _get(db, us, playlist_id)
     if from_plex:
@@ -795,7 +795,7 @@ async def create_import(
     settings: SettingsDep,
     http: HttpDep,
 ) -> PlaylistImportOut:
-    """Make the imported playlist in Plex (under the user's own account), songs in order."""
+    """Make the imported playlist (the person's own), tracks in order."""
     us = await get_connection(db, user, library_id)
     state, cond, where = visible(Track, user.id, us)
     allowed = set(

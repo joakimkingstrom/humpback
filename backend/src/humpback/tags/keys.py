@@ -4,7 +4,7 @@ composer atom, "label" in ID3 (the publisher frame, as Picard writes it), "origi
 (ID3's TOPE frame: whose song a cover is) with "musicbrainz_originalartistid" beside it (the
 same artist by MusicBrainz ID, named as Picard names its ID tags), and "rating".
 
-Ratings are kept as 0-100 (Plex's 0-10 times ten: 90 is 4½ stars). In FLAC, Ogg and M4A files
+Ratings are kept as 0-100 (the 0-10 rating times ten: 90 is 4½ stars). In FLAC, Ogg and M4A files
 that's a RATING tag as is; MP3s use POPM, with the byte values MusicBee and Windows Media
 Player use (whole stars 1, 64, 128, 196, 255; half stars in between).
 """

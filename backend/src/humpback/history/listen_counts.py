@@ -1,8 +1,8 @@
-"""Per-item listen counts: a user's history (Plex plays + imports) matched to the library.
+"""Per-item listen counts: a user's history (plays here, Plex's and imports) matched to the library.
 
 Stored on `user_item_state.listens` (and, for tracks, the latest as `last_listened_at`), so
-rating queues, sorting and playlists can use the whole history, not only the plays Plex has
-recorded. Matching is by normalised names:
+rating queues, sorting and playlists can use the whole history, not only the plays counted on
+the item. Matching is by normalised names:
 tracks by title and track or album artist; albums by album title too; artists by name.
 Remasters and other releases of a song share its listens.
 """

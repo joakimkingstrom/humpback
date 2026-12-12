@@ -1,5 +1,5 @@
 """Applying a change set (worker only): moves first (a file's "path" changing), then tags
-(snapshot, write, re-read); then Plex is asked to rescan."""
+(snapshot, write, re-read)."""
 
 from __future__ import annotations
 
@@ -38,8 +38,6 @@ log = logging.getLogger(__name__)
 FILE_BATCH = 200
 # Changes handled apart from tags: moves first, then pictures and lyrics.
 SPECIAL = ("path", "picture", "image", *LYRICS_FIELDS)
-# More folders than this changed: Plex rescans the library section(s) instead.
-MAX_FOLDER_RESCANS = 25
 
 
 def _inside(root: Path, relative: str) -> Path | None:

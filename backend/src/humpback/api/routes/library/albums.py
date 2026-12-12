@@ -281,7 +281,7 @@ async def recently_added(
     kind: Literal["album", "artist"] = "album",
     limit: int = Query(default=12, ge=1, le=60),
 ) -> list[RecentItem]:
-    """Albums or artists most recently added to Plex (that you can see)."""
+    """Albums or artists most recently added (that you can see)."""
     us = await get_connection(db, user, library_id)
     if kind == "artist":
         state, cond, where = visible(Artist, user.id, us)

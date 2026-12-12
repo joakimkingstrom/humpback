@@ -1,4 +1,4 @@
-"""Smart playlists, and importing playlists (Plex, Spotify)."""
+"""Smart playlists, and importing playlists."""
 
 from __future__ import annotations
 

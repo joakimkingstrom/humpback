@@ -494,7 +494,7 @@ async def apply(
     http: HttpDep,
     cipher: CipherDep,
 ) -> ArtworkArtistOut:
-    """Make the rendered image the artist's poster in Plex."""
+    """Make the rendered image the artist's picture (kept by Humpback)."""
     us = await owner_server(db, user, library_id)
     artist = await get_artist(db, user, us, item_key)
     await check_text_font(db, body.source)

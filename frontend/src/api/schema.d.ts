@@ -444,7 +444,7 @@ export interface paths {
         };
         /**
          * Library Stats
-         * @description Totals, the library's growth (by when things were added to Plex, month by month)
+         * @description Totals, the library's growth (by when things were added, month by month)
          *     and albums per decade (by release year).
          */
         get: operations["library_stats_api_libraries__library_id__library_stats_get"];
@@ -506,8 +506,8 @@ export interface paths {
         };
         /**
          * Artist Countries
-         * @description Artists per country: Plex's country for the artist, else MusicBrainz's (looked up a
-         *     few hundred an hour by the worker).
+         * @description Artists per country: the country the library has for the artist, else MusicBrainz's
+         *     (looked up a few hundred an hour by the worker).
          */
         get: operations["artist_countries_api_libraries__library_id__library_stats_countries_get"];
         put?: never;
@@ -609,8 +609,8 @@ export interface paths {
         };
         /**
          * File Types
-         * @description The library's songs by type of file (their extension, as Plex has the files), most
-         *     first, with their size: Plex's (filled in by a full sync), else the scan's.
+         * @description The library's songs by type of file (their extension), most first, with
+         *     their size.
          */
         get: operations["file_types_api_libraries__library_id__library_stats_file_types_get"];
         put?: never;
@@ -871,7 +871,7 @@ export interface paths {
         };
         /**
          * Recently Added
-         * @description Albums or artists most recently added to Plex (that you can see).
+         * @description Albums or artists most recently added (that you can see).
          */
         get: operations["recently_added_api_libraries__library_id__library_recent_get"];
         put?: never;
@@ -1111,7 +1111,7 @@ export interface paths {
         };
         /**
          * Heard So Far
-         * @description Heard so far: the songs in the libraries you use that you've played (Plex's count or
+         * @description Heard so far: the songs in the libraries you use that you've played (the play count or
          *     your history's, scrobbles included), each song once.
          */
         get: operations["heard_so_far_api_libraries__library_id__library_heard_get"];
@@ -1627,7 +1627,7 @@ export interface paths {
         };
         /**
          * Taste
-         * @description Your genres (or styles, or moods: the artists' in Plex) and the decades your music is
+         * @description Your genres (or styles, or moods: the artists') and the decades your music is
          *     from, per year you listened. The `genres` fields hold whichever kind was asked for.
          */
         get: operations["taste_api_stats_taste_get"];
@@ -1780,7 +1780,7 @@ export interface paths {
         put?: never;
         /**
          * Rate
-         * @description Rate a song, album or artist in Plex (with your own Plex account).
+         * @description Rate a track, album or artist (the rating is your own).
          */
         post: operations["rate_api_libraries__library_id__ratings_post"];
         delete?: never;
@@ -1998,7 +1998,7 @@ export interface paths {
         put?: never;
         /**
          * Create Playlist
-         * @description Save a playlist and build it in Plex (in the background).
+         * @description Save a playlist and build it (in the background).
          */
         post: operations["create_playlist_api_libraries__library_id__playlists_post"];
         delete?: never;
@@ -2016,8 +2016,8 @@ export interface paths {
         };
         /**
          * Plex Playlists
-         * @description Your audio playlists in Plex that aren't Humpback's own (those are in the list
-         *     above): made in Plex or Plexamp, or imported from a file or a link.
+         * @description Your playlists that aren't built by Humpback (those are in the list above): made by
+         *     hand, brought over, or imported from a file or a link.
          */
         get: operations["plex_playlists_api_libraries__library_id__playlists_plex_get"];
         put?: never;
@@ -2039,8 +2039,8 @@ export interface paths {
         put?: never;
         /**
          * Adopt Plex Playlist
-         * @description Bring one of your regular Plex playlists into Humpback: the same playlist (nothing
-         *     is copied or changed in Plex), its tracks kept in their order, to edit like any other.
+         * @description Make one of your ordinary playlists one Humpback builds: the same playlist (nothing
+         *     is copied), its tracks kept in their order, to edit like any other.
          */
         post: operations["adopt_plex_playlist_api_libraries__library_id__playlists_plex__key__adopt_post"];
         delete?: never;
@@ -2058,7 +2058,7 @@ export interface paths {
         };
         /**
          * Playlist Image
-         * @description The image last uploaded to Plex for the playlist (by Humpback).
+         * @description The image last made for the playlist (by Humpback).
          */
         get: operations["playlist_image_api_libraries__library_id__playlists__playlist_id__image_get"];
         put?: never;
@@ -2111,13 +2111,13 @@ export interface paths {
         get: operations["get_playlist_api_libraries__library_id__playlists__playlist_id__get"];
         /**
          * Update Playlist
-         * @description Change a playlist and rebuild it (its songs are replaced in place in Plex).
+         * @description Change a playlist and rebuild it (its tracks are replaced in place).
          */
         put: operations["update_playlist_api_libraries__library_id__playlists__playlist_id__put"];
         post?: never;
         /**
          * Delete Playlist
-         * @description Delete the playlist here, and (by default) in Plex too.
+         * @description Delete the playlist's rules, and (by default) the playlist they built too.
          */
         delete: operations["delete_playlist_api_libraries__library_id__playlists__playlist_id__delete"];
         options?: never;
@@ -2235,7 +2235,7 @@ export interface paths {
         put?: never;
         /**
          * Create Import
-         * @description Make the imported playlist in Plex (under the user's own account), songs in order.
+         * @description Make the imported playlist (the person's own), tracks in order.
          */
         post: operations["create_import_api_libraries__library_id__playlists_import_post"];
         delete?: never;
@@ -2475,8 +2475,8 @@ export interface paths {
         };
         /**
          * Recently Played
-         * @description The albums played lately, the latest first: from the listening history (every play
-         *     Plex saw, from Plexamp, Humpback or anywhere, radios and all), each album once.
+         * @description The albums played lately, the latest first: from the listening history (every play,
+         *     from Humpback or anywhere else that reports its plays, radios and all), each album once.
          */
         get: operations["recently_played_api_libraries__library_id__player_recent_get"];
         put?: never;
@@ -2539,7 +2539,7 @@ export interface paths {
         put?: never;
         /**
          * Create Queue
-         * @description Start a play queue (as Plexamp starts one: with each song's loudness ramps).
+         * @description Start a play queue (with each track's loudness ramps).
          */
         post: operations["create_queue_api_libraries__library_id__player_queues_post"];
         delete?: never;
@@ -2960,7 +2960,7 @@ export interface paths {
         };
         /**
          * Game Playlists
-         * @description Names of your regular audio playlists in Plex (for the game's settings).
+         * @description Names of your ordinary playlists (for the game's settings).
          */
         get: operations["game_playlists_api_libraries__library_id__game_playlists_get"];
         put?: never;
@@ -4574,7 +4574,7 @@ export interface paths {
         put?: never;
         /**
          * Apply
-         * @description Make the cover the album's poster in Plex.
+         * @description Make the cover the album's (kept by Humpback).
          */
         post: operations["apply_api_libraries__library_id__artwork_albums__item_key__apply_post"];
         delete?: never;
@@ -4979,7 +4979,7 @@ export interface paths {
         put?: never;
         /**
          * Apply
-         * @description Make the rendered image the artist's poster in Plex.
+         * @description Make the rendered image the artist's picture (kept by Humpback).
          */
         post: operations["apply_api_libraries__library_id__artwork_artists__item_key__apply_post"];
         delete?: never;

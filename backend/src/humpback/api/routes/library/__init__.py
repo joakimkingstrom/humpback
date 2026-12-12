@@ -1,7 +1,7 @@
-"""Browse the mirrored library, and an image proxy for Plex artwork.
+"""Browse the library, and its pictures.
 
 Every query joins the current user's `user_item_state` rows, so people only see items
-their own Plex account can access, in the music libraries they selected.
+they have access to, in the music libraries they selected.
 """
 
 # One router for all of it (`base.router`), which each module below adds its routes to as

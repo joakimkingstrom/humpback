@@ -1,4 +1,4 @@
-"""Rating queues and writing ratings to Plex."""
+"""Rating queues and saving ratings."""
 
 from __future__ import annotations
 
@@ -61,7 +61,7 @@ async def rate(
     http: HttpDep,
     cipher: CipherDep,
 ) -> RatingOut:
-    """Rate a song, album or artist in Plex (with your own Plex account)."""
+    """Rate a track, album or artist (the rating is your own)."""
     us = await get_connection(db, user, library_id)
     client = writing_client(us, cipher, settings, http)
     try:

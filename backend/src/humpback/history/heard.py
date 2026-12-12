@@ -1,4 +1,4 @@
-"""Heard so far: the share of the library's songs played (Plex's count or the history's,
+"""Heard so far: the share of the library's songs played (the play count or the history's,
 which includes imported Last.fm and ListenBrainz scrobbles). Each song once, whatever
 versions it has (by artist and title, as Rediscover and the covers lookup count them): heard
 when any of them was."""
@@ -84,7 +84,7 @@ async def heard_items(
     db: AsyncSession, user_id: int, library_id: int, sections: list[str], kind: str
 ) -> tuple[int, int]:
     """(heard, all) of the artists or albums you can see: heard when any of their tracks was
-    played (Plex's count or the history's, scrobbles included)."""
+    played (the play count or the history's, scrobbles included)."""
     table, link = {
         "artist": ("artists", "artist_item_key"),
         "album": ("albums", "album_item_key"),

@@ -1,5 +1,5 @@
 """Album covers' main colours (Library → Stats), worked out by the worker from small
-thumbnails Plex makes, and grouped into colour families for the spectrum."""
+thumbnails of them, and grouped into colour families for the spectrum."""
 
 from __future__ import annotations
 

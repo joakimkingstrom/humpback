@@ -2,7 +2,7 @@
 
 - tracks.csv: one row per track, readable by spreadsheets and most importers.
 - library.json: artists, albums and tracks with tags, similar artists and personal
-  state; lossless (ratings keep Plex's 0-10 scale next to 0-5 stars).
+  state; lossless (ratings keep the 0-10 scale next to 0-5 stars).
 
 Both stream from the database. They use their own database session because the
 request's session is closed once the streaming response starts.

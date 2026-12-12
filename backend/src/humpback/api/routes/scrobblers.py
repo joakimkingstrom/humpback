@@ -1,5 +1,5 @@
 """More places to scrobble to (each person's own): ListenBrainz-compatible servers such as
-Maloja, Koito or Multi-Scrobbler, Libre.fm and Last.fm. New Plex plays from when one is
+Maloja, Koito or Multi-Scrobbler, Libre.fm and Last.fm. New plays from when one is
 added are sent there, like to ListenBrainz."""
 
 from __future__ import annotations

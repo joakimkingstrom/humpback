@@ -1,4 +1,4 @@
-"""Scrobbling Plex plays to ListenBrainz."""
+"""Scrobbling plays to ListenBrainz."""
 
 from __future__ import annotations
 

@@ -1,8 +1,8 @@
 """Every track in the library as a table (Play's Tracks page): searched, filtered, sorted and
 paged, with what each of the page's columns shows.
 
-Like the rest of the library, only what the user's own Plex account can see, in the music
-libraries they chose."""
+Like the rest of the library, only what the user can see, in the music libraries they
+chose."""
 
 from __future__ import annotations
 

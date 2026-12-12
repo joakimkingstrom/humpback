@@ -3,8 +3,8 @@
 The player asks for a target when the file as it is won't do: the person's quality is lower
 than the file's (on Wi-Fi or on mobile data), the file is hi-res and they chose CD quality, or
 the browser can't play its format at all (ALAC in Chrome and Firefox, DSD, WavPack, APE...).
-The whole track is converted once by ffmpeg, read straight from Plex as previews are (so
-the token never reaches a command line), and kept under DATA_DIR/transcodes: it's served
+The whole track is converted once by ffmpeg, read from the media service as previews
+are, and kept under DATA_DIR/transcodes: it's served
 from there in byte ranges like any file, so seeking and gapless playback work as they do for
 the file itself. Making one takes a second or two; the player asks for the next track's while
 this one plays.

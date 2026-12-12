@@ -413,7 +413,7 @@ async def game_playlists(
     http: HttpDep,
     cipher: CipherDep,
 ) -> list[str]:
-    """Names of your regular audio playlists in Plex (for the game's settings)."""
+    """Names of your ordinary playlists (for the game's settings)."""
     us = await get_connection(db, user, library_id)
     try:
         found = await server_client(us, cipher, settings, http).audio_playlists()

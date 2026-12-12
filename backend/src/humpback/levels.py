@@ -1,7 +1,7 @@
 """A track's loudness along it, worked out from its own file: what the player draws its
 progress curve from (and the sound curve's bars over).
 
-A Plex library has this from Plex's analysis. Humpback's own library reads the file: it's
+The file is read: it's
 decoded once (ffmpeg, to one low-rate channel, which is all loudness needs), cut into
 as many stretches as there are points, and each stretch's level kept in dB. That takes about
 a second a track, so it's done the first time a track is played and kept beside Humpback's

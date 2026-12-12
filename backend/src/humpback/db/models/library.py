@@ -1,10 +1,10 @@
 """The library mirror: sections, artists, albums, tracks, tags, and what's known about them
 (areas, members, colours, covers, similar and sonically close artists, covers of songs).
 
-Metadata (artists, albums, tracks, tags) is stored once per Plex server and keyed by
+Metadata (artists, albums, tracks, tags) is stored once per library and keyed by
 (library_id, item_key). Everything personal lives in `user_item_state`, which also
 records *which* items each user's own token can see: library queries always go through
-it, so a shared user never sees items their Plex account has no access to."""
+it, so nobody sees items they have no access to."""
 
 from __future__ import annotations
 

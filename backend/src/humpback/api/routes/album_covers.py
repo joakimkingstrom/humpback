@@ -1,6 +1,6 @@
 """Library → Edit → Album covers (server owners): the albums whose covers most need
 replacing (none, or low resolution), better covers from open sources and web search, and
-saving one to Plex for everyone using the server."""
+saving one for everyone using the library."""
 
 from __future__ import annotations
 
@@ -464,7 +464,7 @@ async def apply(
     http: HttpDep,
     cipher: CipherDep,
 ) -> AlbumCoverOut:
-    """Make the cover the album's poster in Plex."""
+    """Make the cover the album's (kept by Humpback)."""
     us = await owner_server(db, user, library_id)
     album, artist = await _album(db, user, us, item_key)
     client = server_client(us, cipher, settings, http)

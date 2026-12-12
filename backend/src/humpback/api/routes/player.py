@@ -1,8 +1,8 @@
-"""The player (Play mode): songs streamed through Humpback, and play queues kept by Plex.
+"""The player (Play mode): tracks streamed through Humpback, and its play queues.
 
-The browser never gets the Plex token: files come through here, with byte ranges for seeking.
-Each browser is a player of its own to Plex (`player`, an id the browser makes and keeps),
-so Plex shows it in Now Playing and counts its plays as it does Plexamp's.
+Files come through here, with byte ranges for seeking. Each browser is a player of its own
+(`player`, an id the browser makes and keeps), and what it reports as it plays is where plays
+are counted.
 """
 
 from __future__ import annotations
@@ -272,7 +272,7 @@ async def serve_file(path: Path, media_type: str, byte_range: str | None) -> Str
 async def stream_file(
     client: LibraryClient, track: Track, byte_range: str | None, player: str | None
 ) -> StreamingResponse:
-    """A song's file as it is, from Plex, with byte ranges for seeking."""
+    """A track's file as it is, with byte ranges for seeking."""
     item_key = track.item_key
     if not track.part_key:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This track has no file")
@@ -389,8 +389,8 @@ async def recently_played(
     user: UserDep,
     limit: Annotated[int, Query(ge=1, le=60)] = 24,
 ) -> list[HubItemOut]:
-    """The albums played lately, the latest first: from the listening history (every play
-    Plex saw, from Plexamp, Humpback or anywhere, radios and all), each album once."""
+    """The albums played lately, the latest first: from the listening history (every play,
+    from Humpback or anywhere else that reports its plays, radios and all), each album once."""
     us = await get_connection(db, user, library_id)
     since = dt.datetime.now(dt.UTC) - dt.timedelta(days=RECENT_DAYS)
     latest = (
@@ -542,7 +542,7 @@ async def create_queue(
     cipher: CipherDep,
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> QueueOut:
-    """Start a play queue (as Plexamp starts one: with each song's loudness ramps)."""
+    """Start a play queue (with each track's loudness ramps)."""
     us, client = await _client(db, user, library_id, settings, http, cipher)
     try:
         container = await client.create_play_queue(

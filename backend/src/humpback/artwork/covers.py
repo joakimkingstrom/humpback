@@ -1,9 +1,9 @@
-"""Album covers (Library → Edit → Album covers): how big each cover in Plex is, where
-better ones come from, and saving one to Plex.
+"""Album covers (Library → Edit → Album covers): how big each cover is, where better
+ones come from, and saving one.
 
 Sources, all open: the Cover Art Archive (MusicBrainz), Deezer's and Apple's (iTunes) public
-search, fanart.tv (the instance's key), Tidal (a free developer app's client ID and secret),
-Plex's own posters and web search. Nothing about the person is sent: only the artist and
+search, fanart.tv (the instance's key), Tidal (a free developer app's client ID and secret)
+and web search. Nothing about the person is sent: only the artist and
 album names (or the album's MusicBrainz ID).
 """
 

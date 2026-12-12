@@ -1,6 +1,6 @@
 """Rating queues: which songs, albums or artists to rate next.
 
-Pools: *listened* (played at least once, in Plex or in the listening history), *unrated*,
+Pools: *listened* (played at least once, by its play count or the listening history), *unrated*,
 or *all*. Orders:
 
 - *weighted*: random, weighted towards what's been played more (and, among unplayed

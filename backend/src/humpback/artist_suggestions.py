@@ -1,4 +1,4 @@
-"""Artists to add: the artists Plex names as "similar" to many of the library's artists,
+"""Artists to add: the artists named as "similar" to many of the library's artists,
 that the library doesn't have yet.
 
 The more library artists name one, the more likely it fits the collection; the person's

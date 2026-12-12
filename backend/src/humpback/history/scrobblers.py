@@ -1,7 +1,7 @@
 """Scrobbling to more services than ListenBrainz: any ListenBrainz-compatible server (Maloja,
 Koito, Multi-Scrobbler…), Libre.fm (or another GNU FM server) and Last.fm (their 2.0 API).
 
-Each is a `ScrobbleTarget` that sends the user's new Plex plays like the ListenBrainz link
+Each is a `ScrobbleTarget` that sends the user's new plays like the ListenBrainz link
 does (the same loop: batches, refused plays skipped, a rejected token pauses it).
 
 Libre.fm signs in with the username and password once (`auth.getMobileSession`, with

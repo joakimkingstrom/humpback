@@ -11,7 +11,7 @@ from humpback.history import heard
 
 @router.get("/library/heard", response_model=HeardSoFarOut)
 async def heard_so_far(library_id: int, db: DbDep, user: UserDep) -> HeardSoFarOut:
-    """Heard so far: the songs in the libraries you use that you've played (Plex's count or
+    """Heard so far: the songs in the libraries you use that you've played (the play count or
     your history's, scrobbles included), each song once."""
     us = await get_connection(db, user, library_id)
     sections = us.music_section_keys
