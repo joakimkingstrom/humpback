@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -298,6 +299,11 @@ async def owner_with_own_library(
     and `names`: see `make_library`.)"""
     owner = await signed_in(app)
     sid = await make_library(more, names)
+    await _owners_marks(sid)
+    return owner, await connection(owner)
+
+
+async def _owners_marks(sid: int) -> None:
     when = dt.datetime.fromtimestamp(NOW - 500, dt.UTC)
     async with get_sessionmaker()() as db:
         await db.execute(
@@ -317,4 +323,57 @@ async def owner_with_own_library(
         )
         # (What the API calls a server's id is the person's connection to it.)
         await db.commit()
+
+
+async def owner_with_files(
+    app: FastAPI, root: Path, names: dict[str, int] | None = None
+) -> tuple[httpx.AsyncClient, int]:
+    """The first account with a library read from the real files under `root` (scanned as
+    the worker scans it). The keys the tests know: a file named `<number>.flac` is the track
+    with that key, Radiohead is 100 and OK Computer 200 (`names`: others, by title);
+    anything else gets the next free one, from 1000."""
+    from humpback.db.models import FileScan
+    from humpback.tags.read import TagReadError, read_file
+    from humpback.worker import scan_music_files
+
+    names = {"Radiohead": 100, "OK Computer": 200} | (names or {})
+    owner = await signed_in(app)
+    files, stems = [], {}
+    found_files = sorted(p for p in root.rglob("*") if p.is_file())  # noqa: ASYNC240
+    for n, path in enumerate(found_files):
+        try:
+            info = read_file(path)
+        except TagReadError:
+            continue
+        files.append((n, str(path), 1, 1.0, info.get("duration_ms"), info["tags"]))
+        stems[n] = path.stem
+    found = own_library.read(files, str(root))
+    wanted = [
+        (kind, identity, names[item.title])
+        for kind, items in (("artist", found.artists), ("album", found.albums))
+        for identity, item in items.items()
+        if item.title in names
+    ] + [
+        ("track", identity, int(stems[track.file_id]))
+        for identity, track in found.tracks.items()
+        if stems[track.file_id].isdigit()
+    ]
+    async with get_sessionmaker()() as db:
+        sid = (await own_library.ensure(db, str(root))).id
+        db.add_all(
+            OwnItem(id=key, server_id=sid, kind=kind, identity=identity)
+            for kind, identity, key in wanted
+        )
+        await db.execute(text("SELECT setval(pg_get_serial_sequence('own_items', 'id'), 1000)"))
+        await db.commit()
+    asked = await owner.post("/api/own-library/scan", headers=CSRF)
+    assert asked.status_code in (200, 201, 202), asked.text
+    async with get_sessionmaker()() as db:
+        queued = list(await db.scalars(select(FileScan.id).where(FileScan.status == "queued")))
+    for scan_id in queued:
+        await scan_music_files.func(scan_id=scan_id)
+    state = (await owner.get("/api/own-library")).json()
+    assert state["scan_status"] == "succeeded", state
+    # What `FakePlex`'s owner had: Radiohead rated 8, Paranoid Android 10 and played 5 times.
+    await _owners_marks(sid)
     return owner, await connection(owner)

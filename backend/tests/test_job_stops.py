@@ -12,7 +12,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from mutagen.flac import FLAC
-from sqlalchemy import func, select, update
+from sqlalchemy import func, update
 
 from humpback.artwork import undo
 from humpback.config import get_settings
@@ -21,8 +21,6 @@ from humpback.db.models import (
     AlbumCover,
     ArtworkJob,
     ListenImport,
-    MediaFile,
-    TagChange,
     TagChangeSet,
     UserServer,
 )
@@ -30,7 +28,7 @@ from humpback.history import lastfm_import
 from humpback.plex.server import client_for
 from humpback.tags import apply
 from tests.fakes import CSRF, FakeLastFm, FakePlex, sign_in
-from tests.own import signed_in
+from tests.own import owner_with_files, signed_in
 from tests.test_album_covers import SIZES, measure, web  # noqa: F401 - the cover sources fixture
 from tests.test_files import music  # noqa: F401 - the music folder fixture
 from tests.test_listens import START, admin_with_key, run_queued_imports
@@ -139,36 +137,20 @@ async def test_the_stop_endpoint(app: FastAPI, plex: FakePlex, lastfm: FakeLastF
     assert await _plays(owner) == 0
 
 
-async def _edit_of_two(owner: httpx.AsyncClient, sid: int, music: Path) -> int:  # noqa: F811
-    """An edit retitling both OK Computer files (one from Plex's metadata, plus one more)."""
-    from humpback.worker import scan_music_files
-
+async def _edit_of_two(owner: httpx.AsyncClient, sid: int) -> int:
+    """An edit retitling both OK Computer files."""
     base = f"/api/servers/{sid}/files"
-    await owner.put(
-        f"/api/servers/{sid}/artwork/folder",
-        json={"enabled": False, "plex_prefix": "/m", "local_prefix": str(music)},
-        headers=CSRF,
-    )
     await owner.put(f"{base}/settings", json={"tag_editing": True}, headers=CSRF)
-    scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
-    await scan_music_files.func(scan_id=scan["id"])
-    edit = (await owner.post(f"{base}/plex-sync", json={"scope": "library"}, headers=CSRF)).json()
-    async with get_sessionmaker()() as db:
-        other = await db.scalar(select(MediaFile).where(MediaFile.path == "300.flac"))
-        assert other is not None
-        db.add(
-            TagChange(
-                change_set_id=edit["id"],
-                media_file_id=other.id,
-                path="300.flac",
-                rating_key=300,
-                field="title",
-                old_value="Paranoid Android",
-                new_value="Paranoid Android (Edit)",
-            )
-        )
-        await db.commit()
-    return int(edit["id"])
+    album = (await owner.get(f"{base}/albums/200")).json()
+    files = {t["rating_key"]: t["file_id"] for t in album["tracks"]}
+    changes = [
+        {"file_id": files[301], "field": "title", "value": "Karma Police"},
+        {"file_id": files[300], "field": "title", "value": "Paranoid Android (Edit)"},
+    ]
+    edit = await owner.post(f"{base}/edits", json={"changes": changes}, headers=CSRF)
+    assert edit.status_code == 201, edit.text
+    found: int = edit.json()["id"]
+    return found
 
 
 def _titles(music: Path) -> list[str]:  # noqa: F811
@@ -183,14 +165,14 @@ async def test_stopping_and_cancelling_an_edit(
 ) -> None:
     from humpback.worker import apply_tag_changes
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_files(app, music)
     before = _titles(music)
     monkeypatch.setattr(apply, "FILE_BATCH", 1)
     real_check = apply.check_stop
 
     # Cancelled after the first file: the other isn't written, and an undo edit takes the
     # first one back.
-    set_id = await _edit_of_two(owner, sid, music)
+    set_id = await _edit_of_two(owner, sid)
     _asking(apply, TagChangeSet, monkeypatch, 2, "cancel")
     await apply_tag_changes.func(set_id=set_id)
     edits = (
@@ -210,7 +192,7 @@ async def test_stopping_and_cancelling_an_edit(
     assert _titles(music) == before
 
     # Queued: stopped by the app, nothing written.
-    queued = await _edit_of_two(owner, sid, music)
+    queued = await _edit_of_two(owner, sid)
     stopped = await owner.post(f"/api/jobs/edits/{queued}/stop", json={}, headers=CSRF)
     assert stopped.json() == {
         "status": "failed",
@@ -222,7 +204,7 @@ async def test_stopping_and_cancelling_an_edit(
 
     # Written, but its worker never said it was done: cancelling undoes what it wrote.
     monkeypatch.setattr(apply, "check_stop", real_check)
-    lost = await _edit_of_two(owner, sid, music)
+    lost = await _edit_of_two(owner, sid)
     await apply_tag_changes.func(set_id=lost)
     assert _titles(music) != before
     async with get_sessionmaker()() as db:

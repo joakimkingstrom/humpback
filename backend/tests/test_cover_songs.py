@@ -16,8 +16,14 @@ from humpback import cover_songs, take_in
 from humpback.db import get_sessionmaker
 from humpback.db.models import Claim, SongCover, Track
 from tests.fakes import CSRF, FakePlex
-from tests.own import change, connection, more_tags, owner_with_own_library, signed_in
-from tests.test_sync import owner_with_library
+from tests.own import (
+    change,
+    connection,
+    more_tags,
+    owner_with_files,
+    owner_with_own_library,
+    signed_in,
+)
 
 pytestmark = pytest.mark.db
 
@@ -834,13 +840,8 @@ async def test_writing_cover_tags(app: FastAPI, plex: FakePlex, tmp_path: Path) 
     root = tmp_path / "music"
     make_audio(root / "304.flac")
     tag_flac(root / "304.flac", title="Glory Box", artist="Portishead")
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_files(app, root)
     base = f"/api/servers/{sid}/files"
-    await owner.put(
-        f"/api/servers/{sid}/artwork/folder",
-        json={"enabled": False, "plex_prefix": "/m", "local_prefix": str(root)},
-        headers=CSRF,
-    )
     await owner.put(f"{base}/settings", json={"tag_editing": True}, headers=CSRF)
     scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
     await scan_music_files.func(scan_id=scan["id"])

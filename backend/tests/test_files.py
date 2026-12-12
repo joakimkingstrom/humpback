@@ -17,7 +17,7 @@ from humpback.config import get_settings
 from humpback.previews import ffmpeg_exe
 from humpback.tags.read import read_file
 from tests.fakes import CSRF, FakePlex, sign_in
-from tests.own import owner_with_own_library
+from tests.own import owner_with_files, owner_with_own_library
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
 
@@ -175,17 +175,10 @@ async def test_scan_and_compare(app: FastAPI, plex: FakePlex, music: Path) -> No
 async def test_editing_tags_with_history_and_undo(
     app: FastAPI, plex: FakePlex, music: Path
 ) -> None:
-    from humpback.worker import apply_tag_changes, scan_music_files
+    from humpback.worker import apply_tag_changes
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_files(app, music)
     base = f"/api/servers/{sid}/files"
-    await owner.put(
-        f"/api/servers/{sid}/artwork/folder",
-        json={"enabled": False, "plex_prefix": "/m", "local_prefix": str(music)},
-        headers=CSRF,
-    )
-    scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
-    await scan_music_files.func(scan_id=scan["id"])
     album = (await owner.get(f"{base}/albums/200")).json()
     files = {t["rating_key"]: t["file_id"] for t in album["tracks"]}
 
@@ -240,7 +233,6 @@ async def test_editing_tags_with_history_and_undo(
     assert FLAC(music / "300.flac")["genre"] == ["Alternative", "Rock"]
     album = (await owner.get(f"{base}/albums/200")).json()
     assert {t["rating_key"]: t["tags"].get("title") for t in album["tracks"]}[301] == "Karma Police"
-    assert ("3", "/m") in plex.library.refreshed  # Plex was asked to rescan the folder
 
     # Edited elsewhere since the scan: that change isn't written (a conflict).
     tag_flac(music / "300.flac", composer="Thom Yorke")
@@ -542,13 +534,8 @@ async def test_applying_a_musicbrainz_release(
 ) -> None:
     from humpback.worker import apply_tag_changes, scan_music_files
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_files(app, music)
     base = f"/api/servers/{sid}/files"
-    await owner.put(
-        f"/api/servers/{sid}/artwork/folder",
-        json={"enabled": False, "plex_prefix": "/m", "local_prefix": str(music)},
-        headers=CSRF,
-    )
     scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
     await scan_music_files.func(scan_id=scan["id"])
 
@@ -794,13 +781,8 @@ def test_release_fields_in_each_format(tmp_path: Path, fmt: str) -> None:
 async def test_writing_your_ratings_to_files(app: FastAPI, plex: FakePlex, music: Path) -> None:
     from humpback.worker import apply_tag_changes, scan_music_files
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_files(app, music)
     base = f"/api/servers/{sid}/files"
-    await owner.put(
-        f"/api/servers/{sid}/artwork/folder",
-        json={"enabled": False, "plex_prefix": "/m", "local_prefix": str(music)},
-        headers=CSRF,
-    )
     await owner.put(f"{base}/settings", json={"tag_editing": True}, headers=CSRF)
     scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
     await scan_music_files.func(scan_id=scan["id"])
@@ -1046,13 +1028,8 @@ async def test_tags_an_older_scan_couldnt_read(
 
     for name in ("300.flac", "301.flac"):  # tagged from another release before
         tag_flac(music / name, releasecountry="XW", musicbrainz_releasetrackid="old-track")
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_files(app, music)
     base = f"/api/servers/{sid}/files"
-    await owner.put(
-        f"/api/servers/{sid}/artwork/folder",
-        json={"enabled": False, "plex_prefix": "/m", "local_prefix": str(music)},
-        headers=CSRF,
-    )
     await owner.put(f"{base}/settings", json={"tag_editing": True}, headers=CSRF)
     scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
     await scan_music_files.func(scan_id=scan["id"])
@@ -1226,13 +1203,8 @@ async def test_renaming_files_and_moving_them_back(
     from humpback.worker import apply_tag_changes, plan_renames, scan_music_files
 
     (music / "300.lrc").write_text("[00:01] lyrics")
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_files(app, music)
     base = f"/api/servers/{sid}/files"
-    await owner.put(
-        f"/api/servers/{sid}/artwork/folder",
-        json={"enabled": False, "plex_prefix": "/m", "local_prefix": str(music)},
-        headers=CSRF,
-    )
     scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
     await scan_music_files.func(scan_id=scan["id"])
 
@@ -1274,9 +1246,6 @@ async def test_renaming_files_and_moving_them_back(
         "02 - Paranoid Android.flac", "02 - Paranoid Android.lrc", "06 - Karma Police (Live).flac",
     ]  # fmt: skip
     assert not (music / "300.flac").exists()
-    assert plex.library.refreshed and all(
-        path == "" for _, path in plex.library.refreshed
-    )  # whole sections
     files = (await owner.get(f"{base}/albums/200")).json()["tracks"]
     assert {t["file"] for t in files if t["file"]} == {
         "Radiohead/OK Computer/02 - Paranoid Android.flac",
@@ -1385,7 +1354,7 @@ async def test_nfo_files_on_album_and_artist_pages(
     from humpback.db.models import Track
     from humpback.worker import scan_music_files
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_files(app, music)
     base = f"/api/servers/{sid}/files"
     # The usual layout: Artist/Album/files, artist.nfo and album.nfo in their folders.
     album = music / "Radiohead" / "OK Computer"
@@ -1402,11 +1371,6 @@ async def test_nfo_files_on_album_and_artist_pages(
         await db.commit()
     (album / "album.nfo").write_text(ALBUM_NFO)
     (music / "Radiohead" / "artist.nfo").write_text(ARTIST_NFO)
-    await owner.put(
-        f"/api/servers/{sid}/artwork/folder",
-        json={"enabled": False, "plex_prefix": "/m", "local_prefix": str(music)},
-        headers=CSRF,
-    )
     scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
     await scan_music_files.func(scan_id=scan["id"])
     assert (await owner.get(f"{base}/summary")).json()["last"]["stats"]["nfo"] == 2
@@ -1421,8 +1385,6 @@ async def test_nfo_files_on_album_and_artist_pages(
     assert nfo["file_release_ids"] == []  # the files don't say which release yet
     artist = (await owner.get(f"{base}/artists/100/nfo")).json()
     assert (artist["path"], artist["data"]["born"]) == ("Radiohead/artist.nfo", "1985")
-    assert artist["plex_mbid"]  # Plex's, to compare with the .nfo's
-    assert (await owner.get(f"{base}/albums/201/nfo")).json() is None  # no files, no .nfo
 
     # The pages show the review and the biography where the library has no text of its
     # own, named as the folder's, and nothing is looked up at a source.
@@ -1503,13 +1465,8 @@ async def test_album_artwork_in_files_and_folders(
     embed(music / "300.flac", huge, "image/jpeg")  # 301 has none
     folder_cover = picture_bytes(1200, 1200, "JPEG", "green")
     (music / "cover.jpg").write_bytes(folder_cover)
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_files(app, music)
     base = f"/api/servers/{sid}/files"
-    await owner.put(
-        f"/api/servers/{sid}/artwork/folder",
-        json={"enabled": False, "plex_prefix": "/m", "local_prefix": str(music)},
-        headers=CSRF,
-    )
     scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
     await scan_music_files.func(scan_id=scan["id"])
 
@@ -1647,14 +1604,9 @@ async def test_a_scan_says_what_it_is_doing_and_stops_at_any_step(
     from humpback.tags import scan as scan_module
     from humpback.worker import scan_music_files
 
+    owner, sid = await owner_with_files(app, music)
     (music / "cover.jpg").write_bytes(picture_bytes(1200, 1200, "JPEG", "green"))
-    owner, sid = await owner_with_library(app, plex)
     base = f"/api/servers/{sid}/files"
-    await owner.put(
-        f"/api/servers/{sid}/artwork/folder",
-        json={"enabled": False, "plex_prefix": "/m", "local_prefix": str(music)},
-        headers=CSRF,
-    )
     steps: list[tuple[str, int, int]] = []
     stop_at: str | None = None
     reporter = scan_module._reporter
@@ -1681,7 +1633,7 @@ async def test_a_scan_says_what_it_is_doing_and_stops_at_any_step(
         "Music files",
         "Lyrics files",
         "Folder pictures",
-        "Matching files to Plex",
+        "Matching files to the library",
     ]
     assert ("Folder pictures", 0, 1) in steps
     assert (await owner.get(f"{base}/summary")).json()["last"]["status"] == "succeeded"

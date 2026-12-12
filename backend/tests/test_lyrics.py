@@ -18,6 +18,7 @@ from humpback.tags import lyrics as lyrics_mod
 from humpback.tags import lyrics_kinds as kinds
 from humpback.tags.scan import lyrics_beside, lyrics_seen
 from tests.fakes import CSRF, FakePlex
+from tests.own import owner_with_files
 from tests.test_files import make_audio, music  # noqa: F401 - the music folder fixture
 from tests.test_sync import owner_with_library
 
@@ -218,14 +219,8 @@ async def test_looking_up_and_writing_lyrics(
     plex.router.get(f"{LRCLIB}/api/get").mock(side_effect=get)
     plex.router.get(f"{LRCLIB}/api/search").mock(side_effect=search)
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_files(app, music)
     base = f"/api/servers/{sid}/files"
-    assert (await owner.post(f"{base}/lyrics", json={}, headers=CSRF)).status_code == 409
-    await owner.put(
-        f"/api/servers/{sid}/artwork/folder",
-        json={"enabled": False, "plex_prefix": "/m", "local_prefix": str(music)},
-        headers=CSRF,
-    )
     scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
     await scan_music_files.func(scan_id=scan["id"])
     # Which songs have lyrics: Karma Police's are in its tags (the broken file isn't counted).
@@ -443,13 +438,8 @@ async def test_writing_lyrics_as_they_are_found(
 
     plex.router.get(f"{LRCLIB}/api/get").mock(side_effect=get)
     plex.router.get(f"{LRCLIB}/api/search").mock(side_effect=search)
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_files(app, music)
     base = f"/api/servers/{sid}/files"
-    await owner.put(
-        f"/api/servers/{sid}/artwork/folder",
-        json={"enabled": False, "plex_prefix": "/m", "local_prefix": str(music)},
-        headers=CSRF,
-    )
     scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
     await scan_music_files.func(scan_id=scan["id"])
 
@@ -514,13 +504,8 @@ async def _library_with_lyrics(app: FastAPI, plex: FakePlex, folder: Path) -> tu
 
     plex.router.get(f"{LRCLIB}/api/get").mock(side_effect=get)
     plex.router.get(f"{LRCLIB}/api/search").mock(side_effect=search)
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_files(app, folder)
     base = f"/api/servers/{sid}/files"
-    await owner.put(
-        f"/api/servers/{sid}/artwork/folder",
-        json={"enabled": False, "plex_prefix": "/m", "local_prefix": str(folder)},
-        headers=CSRF,
-    )
     scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
     await scan_music_files.func(scan_id=scan["id"])
     await owner.put(f"{base}/settings", json={"tag_editing": True}, headers=CSRF)

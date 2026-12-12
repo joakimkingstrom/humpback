@@ -20,8 +20,8 @@ from humpback.db import get_sessionmaker
 from humpback.db.models import FileFingerprint, MediaFile, PlexServer, TrackAnalysis
 from humpback.tags import duplicates as dupes
 from tests.fakes import CSRF, FakePlex
+from tests.own import owner_with_files
 from tests.test_files import OK_COMPUTER, make_audio, music, tag_flac  # noqa: F401
-from tests.test_sync import owner_with_library
 
 rng = random.Random(7)
 SONG = [rng.getrandbits(32) for _ in range(300)]
@@ -159,15 +159,9 @@ async def test_finding_and_removing_duplicates(
     (music / "other").mkdir()
     shutil.move(music / "other.flac", music / "other" / "Paranoid Android.flac")
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_files(app, music)
     base = f"/api/servers/{sid}/files"
-    assert (await owner.post(f"{base}/duplicates", headers=CSRF)).status_code == 409
     assert (await owner.get(f"{base}/duplicates/latest")).json() is None
-    await owner.put(
-        f"/api/servers/{sid}/artwork/folder",
-        json={"enabled": False, "plex_prefix": "/m", "local_prefix": str(music)},
-        headers=CSRF,
-    )
     scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
     await scan_music_files.func(scan_id=scan["id"])
 
