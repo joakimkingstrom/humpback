@@ -1,4 +1,5 @@
-"""Command-line entry point: `humpback web|worker|media|migrate|healthcheck|openapi`."""
+"""Command-line entry point: `humpback web|worker|media|migrate|healthcheck|openapi`, and
+`humpback import-plekstender` (a one-off: humpback.plekstender_import)."""
 
 from __future__ import annotations
 
@@ -110,6 +111,50 @@ def cmd_openapi(_: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_import_plekstender(args: argparse.Namespace) -> int:
+    """Take in one person's export from a Plekstender instance (humpback.plekstender_import)."""
+    import gzip
+
+    from sqlalchemy import select
+
+    from humpback import plekstender_import
+    from humpback.db import get_sessionmaker
+    from humpback.db.models import User
+
+    if args.file == "-":
+        raw = sys.stdin.buffer.read()
+    else:
+        with open(args.file, "rb") as f:
+            raw = f.read()
+    if raw[:2] == b"\x1f\x8b":
+        raw = gzip.decompress(raw)
+
+    async def run() -> int:
+        async with get_sessionmaker()() as db:
+            user = await db.scalar(select(User).where(User.username == args.user))
+            if user is None:
+                print(f"Nobody here is called {args.user!r}", file=sys.stderr)
+                return 1
+            try:
+                came = await plekstender_import.take_in(db, user, json.loads(raw))
+            except plekstender_import.NotAnExport as exc:
+                print(str(exc), file=sys.stderr)
+                return 1
+        if came.pop("no_library"):
+            print(
+                "No music folder's library for this person yet: ratings and play counts were "
+                "left out. Run it again once the library has been read."
+            )
+        print(
+            f"{came['items']} tracks, albums and artists got a rating or plays; "
+            f"{came['listens']} listens, {came['gigs']} gigs and {came['upcoming']} upcoming "
+            "gigs came over."
+        )
+        return 0
+
+    return asyncio.run(run())
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="humpback")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -125,6 +170,13 @@ def main(argv: list[str] | None = None) -> None:
     hc.add_argument("target", choices=["web", "worker", "media"])
     hc.set_defaults(func=cmd_healthcheck)
     sub.add_parser("openapi", help="Print the OpenAPI schema").set_defaults(func=cmd_openapi)
+    took = sub.add_parser(
+        "import-plekstender",
+        help="Take in one person's export from Plekstender (scripts/plekstender-export.sql)",
+    )
+    took.add_argument("file", help="The export (JSON, gzipped or not), or - for standard input")
+    took.add_argument("--user", required=True, help="Whose it becomes here: their name")
+    took.set_defaults(func=cmd_import_plekstender)
 
     args = parser.parse_args(argv)
     if args.command != "openapi":
