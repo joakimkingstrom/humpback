@@ -1413,7 +1413,6 @@ async def test_a_chosen_cover_and_picture_are_kept_here(
         headers=CSRF,
     )
     assert picture.status_code == 200, picture.text
-    assert plex.library.uploaded == []  # nothing went to Plex
 
     async def shown() -> tuple[str | None, str | None, set[str | None]]:
         one = (await owner.get(f"{library}/albums/{album['item_key']}")).json()

@@ -33,6 +33,7 @@ from humpback.config import Settings
 from humpback.db.models import Album, AlbumCover, LibraryConnection
 from humpback.errors import LibraryError
 from humpback.jobs import check_stop
+from humpback.library_client import LibraryClient
 from humpback.plex.server import READ_ONLY, AnyClient, client_for
 from humpback.sync.parse import normalise_artist, normalise_title
 
@@ -59,15 +60,21 @@ class AlbumRef:
     mbid: str | None  # Plex's (a release or a release group)
 
 
-# --- measuring what Plex has -----------------------------------------------------------------
+# --- measuring the covers -------------------------------------------------------------------
 
 
 async def measure_covers(
     db: AsyncSession, http: httpx.AsyncClient, settings: Settings, limit: int = MEASURE_BATCH
 ) -> int:
-    """Measure the covers not measured yet (or changed since), server by server with the
-    owner's connection. Only the start of each image is read. How many were measured."""
-    owners = list(await db.scalars(select(LibraryConnection).where(LibraryConnection.is_owner)))
+    """Measure the covers not measured yet (or changed since) in the libraries of Humpback's
+    own, with the owner's connection. How many were measured."""
+    owners = list(
+        await db.scalars(
+            select(LibraryConnection).where(
+                LibraryConnection.is_owner, LibraryConnection.connection_kind == "own"
+            )
+        )
+    )
     done = 0
     for us in owners:
         if done >= limit:
@@ -91,15 +98,11 @@ async def measure_covers(
         todo = [(key, thumb) for key, thumb in rows.all() if thumb]
         if not todo:
             continue
-        try:
-            client = client_for(settings, http, us)
-        except Exception as exc:  # the token can't be read: reconnecting fixes it
-            log.info("Cover sizes skipped for server %s: %s", us.library_id, exc)
-            continue
+        client = LibraryClient(settings, http, us.library_id, us.user_id)
         gate = asyncio.Semaphore(MEASURE_AT_ONCE)
 
         async def one(
-            thumb: str, client: AnyClient = client, gate: asyncio.Semaphore = gate
+            thumb: str, client: LibraryClient = client, gate: asyncio.Semaphore = gate
         ) -> tuple[int, int] | None:
             async with gate:
                 try:
@@ -584,9 +587,12 @@ def source_of(ref: str) -> str:
 
 
 async def image_bytes(http: httpx.AsyncClient, client: AnyClient, ref: str) -> bytes:
-    """The full image behind a reference: a public address, or an image in Plex."""
+    """The full image behind a reference: a public address, or a picture the library keeps
+    (`plex:` and its path, as the references have been since the pictures were Plex's)."""
     try:
         if ref.startswith("plex:"):
+            if not isinstance(client, LibraryClient):
+                raise CoverError(READ_ONLY)
             return await client.image(ref.removeprefix("plex:"))
         data, _ = await fetch(http, ref, max_bytes=MAX_BYTES)
         return data
@@ -631,7 +637,6 @@ async def apply(
     """Make the image the album's cover (kept by Humpback), and note its size (so the lists show it
     straight away) and where it came from."""
     from humpback import own_pictures
-    from humpback.library_client import LibraryClient
 
     if not isinstance(client, LibraryClient):
         raise CoverError(READ_ONLY)

@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 import httpx
-from PIL import ImageFile
 from pydantic import BaseModel, Field
 
 from humpback.config import Settings
@@ -198,12 +197,6 @@ class PlexClient:
         items: list[dict[str, Any]] = data.get("MediaContainer", {}).get("Metadata", [])
         return items
 
-    async def sessions(self) -> list[dict[str, Any]]:
-        """What's playing now (all accounts on the owner's token, else the user's own)."""
-        data = await self._get("/status/sessions")
-        items: list[dict[str, Any]] = data.get("MediaContainer", {}).get("Metadata", [])
-        return items
-
     async def photo(self, path: str, size: int) -> tuple[bytes, str]:
         """A resized image from Plex's photo transcoder. Returns (bytes, content type)."""
         resp = await self._request(
@@ -221,50 +214,6 @@ class PlexClient:
         if not content_type.startswith("image/"):
             raise PlexError("photo transcoder returned a non-image response")
         return resp.content, content_type
-
-    async def image(self, path: str, max_bytes: int = 40 * 1024 * 1024) -> bytes:
-        """An image as Plex has it (full size, e.g. an album's cover), not transcoded."""
-        resp = await self._request(
-            path, accept_json=False, request_timeout=httpx.Timeout(60.0, connect=5.0)
-        )
-        if len(resp.content) > max_bytes:
-            raise PlexError("the image is too large")
-        return resp.content
-
-    async def image_size(self, path: str, max_bytes: int = 4 * 1024 * 1024) -> tuple[int, int]:
-        """An image's width and height, read from the start of the file (a cover's header
-        is in its first few kilobytes), without downloading all of it."""
-        headers = plex_headers(self._settings, self._token)
-        headers["Accept"] = "image/*"
-        parser = ImageFile.Parser()
-        read = 0
-        async with self._http.stream(
-            "GET",
-            f"{self._base}{path}",
-            headers=headers,
-            timeout=API_TIMEOUT,
-            follow_redirects=False,
-        ) as resp:
-            if resp.status_code == 401:
-                raise PlexAuthError("server rejected the token", 401)
-            if resp.is_error or resp.is_redirect:
-                raise PlexError(f"server returned HTTP {resp.status_code}", resp.status_code)
-            async for chunk in resp.aiter_bytes():
-                try:
-                    parser.feed(chunk)
-                except Exception as exc:  # Pillow raises many kinds for broken images
-                    raise PlexError("not an image Humpback can read") from exc
-                if parser.image is not None:
-                    return parser.image.size
-                read += len(chunk)
-                if read > max_bytes:
-                    break
-        raise PlexError("not an image Humpback can read")
-
-    # (Nothing is written to Plex: a Plex library is only read, to be brought over. What
-    # changes things is a library of our own's: humpback.library_client.)
-
-    # --- playlists (the token owner's) -----------------------------------------------
 
     async def audio_playlists(self) -> list[dict[str, Any]]:
         """The token owner's audio playlists (regular and smart)."""

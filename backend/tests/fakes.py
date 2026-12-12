@@ -138,19 +138,13 @@ class FakeLibrary:
         # Play history, as /status/sessions/history/all lists it.
         self.history: list[dict[str, Any]] = []
         self.history_denied: set[str] = set()  # tokens Plex refuses history to
-        self.uploaded: list[tuple[int, bytes]] = []
-        # /status/sessions: what's playing (each entry needs "User": {"id": ...}).
-        self.now_playing: list[dict[str, Any]] = []
         # Playlists by key: {"token", "title", "summary", "items": [rating keys]}.
         self.playlists: dict[int, dict[str, Any]] = {}
-        self.next_playlist = 9000
-        self.bulk_clear_supported = True
         # /library/metadata/{key}/nearest (sonic analysis); missing keys give 404.
         self.nearest: dict[int, list[int]] = {}
         # Track files (/library/parts/{key}/1/file.flac) by track key; missing ones give 404.
         self.part_files: dict[int, bytes] = {}
         self.part_requests = 0
-        # Folders Plex was asked to rescan: (section, path).
 
         for item in (
             _artist(100, "Radiohead", Guid=[{"id": "mbid://a74b1b7f"}]),
@@ -289,55 +283,8 @@ class FakeLibrary:
         found = [visible[k] | self.details.get(k, {}) for k in keys if k in visible]
         if not found:
             return httpx.Response(404)
-        if request.url.params.get("includeStations") == "1":
-            # Its radio, as Plex keeps it for an artist (artist 102 has none; nor do albums).
-            found = [
-                {
-                    **i,
-                    "Station": [
-                        {
-                            "key": f"/library/metadata/{i['ratingKey']}/station/"
-                            f"9f1c2d3e-0000-4a5b-8c7d-{int(i['ratingKey']):012d}?type=10",
-                            "title": "Radio",
-                        }
-                    ],
-                }
-                if i["type"] == "artist" and int(i["ratingKey"]) != 102
-                else i
-                for i in found
-            ]
         found = [{**i, "librarySectionID": int(SECTION)} for i in found]
         return httpx.Response(200, json={"MediaContainer": {"Metadata": found}})
-
-    def playing(
-        self, account: int, key: int, offset_ms: int, session: str, *, lan: bool, address: str
-    ) -> dict[str, Any]:
-        """A track playing now, as /status/sessions lists it."""
-        item = self.items[key]
-        return {
-            "type": "track",
-            "ratingKey": str(key),
-            "sessionKey": session,
-            "viewOffset": offset_ms,
-            "duration": item.get("duration"),
-            "title": item["title"],
-            "User": {"id": str(account), "title": f"account {account}"},
-            "Player": {
-                "title": "Joakim's iPhone" if account == 1 else "Living room",
-                "product": "Plexamp",
-                "local": lan,
-                "address": address if lan else "10.0.0.1",
-                **({} if lan else {"remotePublicAddress": address}),
-            },
-            "Session": {"id": session, "location": "lan" if lan else "wan"},
-        }
-
-    def sessions_list(self, request: httpx.Request) -> httpx.Response:
-        token = request.headers.get("X-Plex-Token", "")
-        if token not in SERVER_TOKENS:
-            return httpx.Response(401)
-        mine = [p for p in self.now_playing if token == "srv-owner" or p["User"]["id"] == "2"]
-        return httpx.Response(200, json={"MediaContainer": {"size": len(mine), "Metadata": mine}})
 
     def history_list(self, request: httpx.Request) -> httpx.Response:
         """The owner sees everyone's plays; a shared user (account 2) only their own."""
@@ -366,14 +313,6 @@ class FakeLibrary:
 
     # --- playlists ----------------------------------------------------------------------
 
-    def _uri_keys(self, uri: str) -> list[int]:
-        match = re.fullmatch(
-            r"server://home-machine/com\.plexapp\.plugins\.library/library/metadata/([\d,]+)",
-            uri,
-        )
-        assert match, uri
-        return [int(k) for k in match.group(1).split(",")]
-
     def playlists_list(self, request: httpx.Request) -> httpx.Response:
         token = request.headers.get("X-Plex-Token", "")
         if token not in SERVER_TOKENS:
@@ -396,38 +335,17 @@ class FakeLibrary:
         token = request.headers.get("X-Plex-Token", "")
         if token not in SERVER_TOKENS:
             return httpx.Response(401)
-        parts = request.url.path.split("/")[2:]  # [key] | [key, "items"] | [key, "items", id]
+        parts = request.url.path.split("/")[2:]  # [key, "items"]
         playlist = self.playlists.get(int(parts[0]))
         if playlist is None or playlist["token"] != token:
             return httpx.Response(404)
-        key = int(parts[0])
-        if len(parts) == 1:
-            if request.method == "DELETE":
-                del self.playlists[key]
-            else:
-                playlist["title"] = request.url.params["title"]
-                playlist["summary"] = request.url.params.get("summary", "")
-            return httpx.Response(200)
-        if len(parts) == 3:
-            assert request.method == "DELETE"
-            index = int(parts[2]) - 1
-            playlist["items"][index] = None
-            return httpx.Response(200)
         if request.method == "GET":
             items = [
                 {"ratingKey": str(k), "playlistItemID": i + 1}
                 for i, k in enumerate(playlist["items"])
-                if k is not None
             ]
             return httpx.Response(200, json={"MediaContainer": {"Metadata": items}})
-        if request.method == "DELETE":
-            if not self.bulk_clear_supported:
-                return httpx.Response(400)
-            playlist["items"] = []
-            return httpx.Response(200)
-        playlist["items"] = [k for k in playlist["items"] if k is not None]
-        playlist["items"] += self._uri_keys(request.url.params["uri"])
-        return httpx.Response(200)
+        return httpx.Response(405)
 
     def nearest_request(self, request: httpx.Request) -> httpx.Response:
         if request.headers.get("X-Plex-Token") not in SERVER_TOKENS:
@@ -497,7 +415,6 @@ class FakePlex:
             side_effect=self.library.metadata
         )
         router.get(f"{SERVER_URI}/photo/:/transcode").mock(side_effect=self.library.photo)
-        router.get(f"{SERVER_URI}/status/sessions").mock(side_effect=self.library.sessions_list)
         router.get(url__startswith="http://media:8081/file").mock(
             side_effect=self.library.media_request
         )
