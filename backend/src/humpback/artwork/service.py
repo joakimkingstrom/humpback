@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from humpback import own_pictures
 from humpback.artwork import images, sources, text
 from humpback.artwork.fetch import FetchError, fetch
 from humpback.artwork.folders import FolderError, queue_image, save_to_folder
@@ -26,6 +27,7 @@ from humpback.artwork.text import TextLogo
 from humpback.config import Settings
 from humpback.db.instance import get_fanart_api_key
 from humpback.db.models import Artist, ArtistArtwork, ImageSearchCache, PlexServer
+from humpback.own_client import OwnClient
 from humpback.plex.server import PlexServerClient
 from humpback.plex.tv import PlexError
 from humpback.security.crypto import Signer
@@ -119,6 +121,8 @@ async def candidates(
             raise ArtworkError(str(exc)) from exc
         return found, None if found else "fanart.tv has no logos for this artist yet."
     if source == "plex":
+        if isinstance(client, OwnClient):
+            return [], "This library isn't on a Plex server."
         try:
             posters = await client.posters(artist.rating_key)
         except PlexError as exc:
@@ -301,10 +305,17 @@ async def apply(
     as artist.jpg in the artist's folder). Only the worker writes music folders: called
     from the web app (`in_worker=False`), the image is queued for it (`Applied.folder_queued`)."""
     jpeg = await render(http, settings, client, artist, spec, transform)
-    try:
-        await client.upload_poster(artist.rating_key, jpeg)
-    except PlexError as exc:
-        raise ArtworkError(f"Plex didn't accept the image: {exc}") from exc
+    if isinstance(client, OwnClient):
+        # A library of our own: kept here, nothing is sent anywhere.
+        try:
+            await own_pictures.choose(db, settings.data_dir, artist, jpeg)
+        except own_pictures.NotAPicture as exc:
+            raise ArtworkError(str(exc)) from exc
+    else:
+        try:
+            await client.upload_poster(artist.rating_key, jpeg)
+        except PlexError as exc:
+            raise ArtworkError(f"Plex didn't accept the image: {exc}") from exc
     folder: str | None = None
     folder_error: str | None = None
     queued = False

@@ -1,6 +1,6 @@
 import { useDeferredValue, useId, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { imageUrl } from '../api/library'
+import { imageUrl, useIsOwn } from '../api/library'
 import { Lightbox, Zoomable } from '../components/Lightbox'
 import { ColorPicker, FilePicker, Slider } from '../components/controls'
 import { FontPicker } from '../components/FontPicker'
@@ -267,6 +267,8 @@ export function ArtistEditor({
 }) {
   const qc = useQueryClient()
   const [tab, setTab] = useState<Tab>('fanart')
+  // (A library of Humpback's own has no Plex to ask for pictures.)
+  const own = useIsOwn()
   // (An admin can turn the web search and uploads off: Settings → Services → Artwork.)
   const allowed = useCoverSources(serverId).data ?? { upload: true, search: true }
   const [source, setSource] = useState<SourceSpec | null>(null)
@@ -436,18 +438,20 @@ export function ArtistEditor({
         className={`flex shrink-0 flex-col pop-card rounded-2xl border border-border bg-surface px-3 pt-2 pb-3 ${tab === 'text' ? '' : 'h-[17rem]'}`}
       >
         <div className="pop-tabs mb-3 flex gap-1 overflow-x-auto border-b border-border" role="tablist">
-          {TABS.filter(([key]) => (key === 'upload' ? allowed.upload : key === 'search' ? allowed.search : true)).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={tab === key}
-              onClick={() => setTab(key)}
-              className={`border-b-2 px-3 pb-2 text-sm font-medium ${tab === key ? 'border-accent text-text' : 'border-transparent text-muted hover:text-text'}`}
-            >
-              {label}
-            </button>
-          ))}
+          {TABS.filter(([key]) => (key === 'upload' ? allowed.upload : key === 'search' ? allowed.search : key !== 'plex' || !own)).map(
+            ([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={tab === key}
+                onClick={() => setTab(key)}
+                className={`border-b-2 px-3 pb-2 text-sm font-medium ${tab === key ? 'border-accent text-text' : 'border-transparent text-muted hover:text-text'}`}
+              >
+                {label}
+              </button>
+            ),
+          )}
         </div>
         {/* Upload and Text are forms: Upload scrolls in the row when it doesn't fit; the card grows to fit Text. */}
         <div className={`flex min-h-0 flex-1 flex-col ${tab === 'text' ? '' : 'overflow-y-auto'}`}>

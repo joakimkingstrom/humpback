@@ -299,7 +299,7 @@ class OwnClient(PlexServerClient):
             await db.commit()
 
     async def upload_poster(self, rating_key: int, image: bytes) -> None:
-        """A playlist's image (nothing else here takes one this way)."""
+        """A playlist's image (an artist's or album's goes by humpback.own_pictures)."""
         async with get_sessionmaker()() as db:
             await own_playlists.pictured(db, self._server_id, self._user_id, rating_key)
             file = own_playlists.poster_path(self._settings.data_dir, rating_key)

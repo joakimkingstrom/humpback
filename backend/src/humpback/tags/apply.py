@@ -310,8 +310,8 @@ async def _tell_plex(
     """Ask Plex to rescan the folders whose files changed (best effort). Moved files: their
     whole library sections, so Plex sees the old and new places in one scan (and can tell a
     moved file from a deleted one)."""
-    if not (touched or moved) or not server.plex_path_prefix:
-        return
+    if not (touched or moved) or not server.plex_path_prefix or server.kind == "own":
+        return  # (a library of our own has no Plex to tell)
     from humpback.plex.server import client_for
 
     owner = await db.scalar(

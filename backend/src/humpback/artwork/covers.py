@@ -628,17 +628,28 @@ async def apply(
     source_url: str | None,
     user_id: int,
 ) -> AlbumCover:
-    """Make the image the album's poster in Plex, and note its size (so the lists show it
+    """Make the image the album's cover (its poster in Plex; kept by Humpback for a library
+    of its own), and note its size (so the lists show it
     straight away) and where it came from."""
-    try:
-        await client.upload_poster(album.rating_key, jpeg)
-    except PlexError as exc:
-        raise CoverError(f"Plex didn't accept the image: {exc}") from exc
-    try:
-        [meta] = await client.metadata([album.rating_key])
-        album.thumb = meta.get("thumb") or album.thumb
-    except PlexError, ValueError:
-        pass
+    from humpback import own_pictures
+    from humpback.own_client import OwnClient
+
+    if isinstance(client, OwnClient):
+        # A library of our own: kept here, nothing is sent anywhere.
+        try:
+            await own_pictures.choose(db, client._settings.data_dir, album, jpeg)
+        except own_pictures.NotAPicture as exc:
+            raise CoverError(str(exc)) from exc
+    else:
+        try:
+            await client.upload_poster(album.rating_key, jpeg)
+        except PlexError as exc:
+            raise CoverError(f"Plex didn't accept the image: {exc}") from exc
+        try:
+            [meta] = await client.metadata([album.rating_key])
+            album.thumb = meta.get("thumb") or album.thumb
+        except PlexError, ValueError:
+            pass
     now = dt.datetime.now(dt.UTC)
     await _save_size(
         db,

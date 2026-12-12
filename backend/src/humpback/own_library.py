@@ -502,11 +502,17 @@ async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
             )
         )
     }
+    # (A picture chosen here comes before them all: humpback.own_pictures.)
+    from humpback import own_pictures
+
+    chosen_artists = await own_pictures.chosen(db, sid, "artist")
+    chosen_albums = await own_pictures.chosen(db, sid, "album")
     artists = [
         common(key, a.title, a.mbid, a.added)
         | {
             "name_key": normalise_artist(a.title),
-            "thumb": (plex_first and brought.get(key, (None, None))[0])
+            "thumb": chosen_artists.get(key)
+            or (plex_first and brought.get(key, (None, None))[0])
             or a.thumb
             or brought.get(key, (None, None))[0],
             "art": brought.get(key, (None, None))[1],
@@ -523,7 +529,7 @@ async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
             "studio": a.label,
             "track_count": a.tracks,
             "title_norm": normalise_title(a.title),
-            "thumb": a.thumb,
+            "thumb": chosen_albums.get(album_keys[a.identity]) or a.thumb,
         }
         for a in found.albums.values()
     ]
@@ -537,7 +543,11 @@ async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
             "artist_rating_key": artist_keys[t.artist],
         }
         | t.row
-        | {"thumb": t.row["thumb"] or found.albums[t.album].thumb}
+        | {
+            "thumb": chosen_albums.get(album_keys[t.album])
+            or t.row["thumb"]
+            or found.albums[t.album].thumb
+        }
         for t in found.tracks.values()
     ]
     stale = {

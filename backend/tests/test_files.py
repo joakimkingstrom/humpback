@@ -1556,7 +1556,7 @@ async def test_album_artwork_in_files_and_folders(
         json={"source": "plex", "name": "folder.jpg"},
         headers=CSRF,
     )
-    assert resp.json()["description"] == "Saved Plex's poster as folder.jpg"
+    assert resp.json()["description"] == "Saved the library's cover as folder.jpg"
     await apply_tag_changes.func(set_id=resp.json()["id"])
     assert (music / "folder.jpg").read_bytes()[:2] == b"\xff\xd8"
     names = [

@@ -1240,3 +1240,81 @@ async def test_a_folder_is_renamed_and_put_first(
     # (Already the first: nothing to read again.)
     again = await owner.put(f"{URL}/folders/{two}", json={"first": True}, headers=CSRF)
     assert again.json()["scan_status"] == "succeeded"
+
+
+@pytest.mark.db
+async def test_a_chosen_cover_and_picture_are_kept_here(
+    app: FastAPI, plex: FakePlex, folder: Path
+) -> None:
+    """Choosing an album's cover or an artist's picture in a library of our own sends
+    nothing to Plex: the picture is kept with Humpback's data, shown at once, and still
+    the one shown after the folder is read again."""
+    from tests.test_files import picture_bytes
+
+    owner, _ = await owner_with_library(app, plex)
+    await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
+    await _scanned(owner)
+    sid = next(s["id"] for s in (await owner.get("/api/servers")).json() if s["kind"] == "own")
+    library = f"/api/servers/{sid}/library"
+    album = next(
+        a for a in (await owner.get(f"{library}/albums")).json()["items"] if a["title"] == "Dummy"
+    )
+    artist = next(
+        a
+        for a in (await owner.get(f"{library}/artists")).json()["items"]
+        if a["title"] == "Portishead"
+    )
+    assert album["thumb"] is None and artist["thumb"] is None
+
+    async def upload(data: bytes) -> str:
+        resp = await owner.post(
+            f"/api/servers/{sid}/artwork/uploads",
+            content=data,
+            headers={**CSRF, "content-type": "application/octet-stream"},
+        )
+        return str(resp.json()["upload_id"])
+
+    base = f"/api/servers/{sid}/artwork"
+    cover = await owner.post(
+        f"{base}/albums/{album['rating_key']}/apply",
+        json={"source": {"kind": "upload", "upload_id": await upload(picture_bytes(800, 800))}},
+        headers=CSRF,
+    )
+    assert cover.status_code == 200, cover.text
+    picture = await owner.post(
+        f"{base}/artists/{artist['rating_key']}/apply",
+        json={
+            "source": {
+                "kind": "upload",
+                "upload_id": await upload(picture_bytes(600, 600, colour="green")),
+            },
+            "transform": {},
+        },
+        headers=CSRF,
+    )
+    assert picture.status_code == 200, picture.text
+    assert plex.library.uploaded == []  # nothing went to Plex
+
+    async def shown() -> tuple[str | None, str | None, set[str | None]]:
+        one = (await owner.get(f"{library}/albums/{album['rating_key']}")).json()
+        who = (await owner.get(f"{library}/artists/{artist['rating_key']}")).json()
+        tracks = await _rows(
+            "select thumb from tracks where album_rating_key = :key", key=album["rating_key"]
+        )
+        return one["thumb"], who["thumb"], {t[0] for t in tracks}
+
+    cover_now, picture_now, on_tracks = await shown()
+    assert cover_now and cover_now.startswith("/own/") and on_tracks == {cover_now}
+    assert picture_now and picture_now.startswith("/own/") and picture_now != cover_now
+    got = await owner.get(f"/api/servers/{sid}/image", params={"path": cover_now, "size": 1000})
+    assert got.status_code == 200 and got.headers["content-type"] == "image/jpeg"
+
+    # Asking for "Plex's" pictures isn't an error: there are none.
+    none = await owner.get(f"{base}/albums/{album['rating_key']}/candidates?source=plex")
+    assert none.status_code == 200, none.text
+
+    # The folder read again (a file changed): the chosen ones stay.
+    tag_flac(folder / "Portishead" / "Dummy" / "11 Glory Box.flac", title="Glory Box!")
+    await owner.post(f"/api/servers/{sid}/files/scans", headers=CSRF)
+    await _scanned(owner)
+    assert await shown() == (cover_now, picture_now, {cover_now})

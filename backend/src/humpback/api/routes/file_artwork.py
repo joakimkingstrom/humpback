@@ -173,9 +173,11 @@ async def embed_cover(
         what = PurePosixPath(image.path).name
     else:
         if not album.thumb:
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Plex has no poster for this album.")
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST, "The library has no cover for this album."
+            )
         source = {"from": "plex", "thumb": album.thumb}
-        what = "Plex's poster"
+        what = "the library's cover"
     targets = [f for f in files if PurePosixPath(f.path).suffix.lower() in EMBEDDABLE]
     if not targets:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "None of these files can hold a cover.")
@@ -227,9 +229,11 @@ async def folder_cover(
         what = "the tracks' cover"
     else:
         if not album.thumb:
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Plex has no poster for this album.")
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST, "The library has no cover for this album."
+            )
         source = {"from": "plex", "thumb": album.thumb}
-        what = "Plex's poster"
+        what = "the library's cover"
     path = str(PurePosixPath(folder) / body.name)
     existing = await db.scalar(
         select(FolderImage).where(

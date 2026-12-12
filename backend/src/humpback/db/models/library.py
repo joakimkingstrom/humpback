@@ -144,6 +144,21 @@ class OwnArtistPicture(Base):
     art: Mapped[str | None] = mapped_column(Text)
 
 
+class OwnChosenPicture(Base):
+    """The picture chosen for an artist or an album of a library of Humpback's own
+    (humpback.own_pictures), as `/own/<sha1>`: it comes before the files' own. Kept by the
+    item's key, as the library's rows are made again at every read of the music folder."""
+
+    __tablename__ = "own_chosen_pictures"
+
+    server_id: Mapped[int] = mapped_column(
+        ForeignKey("plex_servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    kind: Mapped[str] = mapped_column(String(8), primary_key=True)  # artist | album
+    rating_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    thumb: Mapped[str] = mapped_column(Text)
+
+
 class Artist(_LibraryItem, Base):
     __tablename__ = "artists"
     __table_args__ = (Index("ix_artists_server_section", "server_id", "section_key"),)
