@@ -360,12 +360,11 @@ function AlbumGrid({
   /** What the list is filtered and sorted by. */
   filters: { q: string; sort: AlbumSort; tag: number | null; type: string | null }
 }) {
-  // (Play: letters, or decades, down the side to jump to.)
-  const play = usePlayMode()
+  // Letters, or decades, down the side to jump to.
   const first = albums.data?.pages[0]
   // The albums by position: the grid is as long as the list, filled in where it's looked at.
   const { albums: items, want } = useAlbumWindow(serverId, filters.q, filters.sort, filters.tag, filters.type, first)
-  const index = useAlbumIndex(serverId, filters.q, filters.sort, filters.tag, filters.type, play)
+  const index = useAlbumIndex(serverId, filters.q, filters.sort, filters.tag, filters.type)
   if (albums.isPending) return <Spinner />
   if (albums.isError) return <Notice tone="error">{errorMessage(albums.error)}</Notice>
   const total = first?.total ?? 0
@@ -382,7 +381,7 @@ function AlbumGrid({
           want={albums.isPlaceholderData ? nothing : want}
           size={size}
           label="Albums"
-          index={play && !albums.isPlaceholderData ? index.data : undefined}
+          index={albums.isPlaceholderData ? undefined : index.data}
         >
           {(al) => <AlbumTile serverId={serverId} al={al} size={size} />}
         </WindowGrid>
@@ -634,13 +633,12 @@ function ArtistsByPosition({
   tag: number | null
   size: CoverSize
 }) {
-  // (Play: letters down the side to jump to.)
-  const play = usePlayMode()
+  // Letters down the side to jump to.
   const artists = useArtists(serverId, q, sort, tag)
   const withGigs = useArtistsWithGigs(serverId)
   const first = artists.data?.pages[0]
   const { items, want } = useArtistWindow(serverId, q, sort, tag, first)
-  const index = useArtistIndex(serverId, q, sort, tag, play)
+  const index = useArtistIndex(serverId, q, sort, tag)
   if (artists.isPending) return <Spinner />
   if (artists.isError) return <Notice tone="error">{errorMessage(artists.error)}</Notice>
   const total = first?.total ?? 0
@@ -658,7 +656,7 @@ function ArtistsByPosition({
           size={size}
           label="Artists"
           round
-          index={play && !artists.isPlaceholderData ? index.data : undefined}
+          index={artists.isPlaceholderData ? undefined : index.data}
         >
           {(a) => <ArtistTile serverId={serverId} a={a} size={size} gig={withGigs.data?.has(a.rating_key) === true} />}
         </WindowGrid>

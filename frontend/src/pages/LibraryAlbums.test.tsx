@@ -233,10 +233,8 @@ it('shows the letters to jump to on the Stage, from where each starts in the lis
   localStorage.clear()
 })
 
-it('has the letters down the side of the grid in Play, and jumps to where one starts', async () => {
+it('has the letters down the side of the grid, and jumps to where one starts', async () => {
   localStorage.clear()
-  localStorage.setItem('humpback-play-mode', '1')
-  localStorage.setItem('play-albums-view', 'grid')
   localStorage.setItem('library-albums-sort', 'title')
   const real = globalThis.fetch
   vi.stubGlobal(
@@ -264,14 +262,6 @@ it('has the letters down the side of the grid in Play, and jumps to where one st
   // The second album's place in the grid is scrolled to.
   expect(scrolled.mock.contexts[0]).toBe(grid.children[1])
   localStorage.clear()
-})
-
-it('has no letters beside the grid in Explore', async () => {
-  localStorage.clear()
-  renderLibrary('/library/albums')
-  await screen.findByRole('list', { name: 'Albums' })
-  expect(screen.queryByRole('navigation', { name: 'Jump to' })).not.toBeInTheDocument()
-  expect(asked.some((u) => u.pathname.endsWith('/index'))).toBe(false)
 })
 
 it('sorts artists by country, with each country as a heading', async () => {
