@@ -36,8 +36,8 @@ from humpback.config import Settings
 from humpback.db.models import (
     FileFingerprint,
     FileScan,
+    Library,
     MediaFile,
-    PlexServer,
     TrackAnalysis,
 )
 from humpback.jobs import JobStopped, check_stop
@@ -353,7 +353,7 @@ async def run_duplicates(db: AsyncSession, settings: Settings, job_id: int) -> N
     job.status, job.started_at, job.updated_at = "running", now, now
     await db.commit()
     try:
-        server = await db.get(PlexServer, job.server_id)
+        server = await db.get(Library, job.server_id)
         if server is None or not server.local_path_prefix:
             raise DuplicatesError("Set up the music folder first (Settings → Library).")
         roots = await music_folders.resolved(db, server)

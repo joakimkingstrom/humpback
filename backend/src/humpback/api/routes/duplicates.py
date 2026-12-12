@@ -22,7 +22,7 @@ from humpback.api.schemas import (
     SoundQualityOut,
     TagChangeSetOut,
 )
-from humpback.db.models import FileScan, PlexServer, TagChange, TagChangeSet
+from humpback.db.models import FileScan, Library, TagChange, TagChangeSet
 from humpback.tags import sound_quality as quality
 from humpback.tags.duplicates import TRASH, DuplicatesError, moves_for
 from humpback.worker import enqueue_duplicates
@@ -36,7 +36,7 @@ FRESH_FOR = dt.timedelta(days=1)
 async def find_duplicates(server_id: int, db: DbDep, user: UserDep) -> FileScanOut:
     """Look for duplicate files (in the worker). Nothing moves."""
     us = await owner_server(db, user, server_id)
-    server = await db.get(PlexServer, us.server_id)
+    server = await db.get(Library, us.server_id)
     if server is None or not server.local_path_prefix:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Set up the music folder first (Settings → Library)."

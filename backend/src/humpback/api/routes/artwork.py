@@ -61,7 +61,7 @@ from humpback.db.models import (
     Artist,
     ArtistArtwork,
     ArtworkJob,
-    PlexServer,
+    Library,
     Track,
     User,
     UserServer,
@@ -629,7 +629,7 @@ async def start_text_job(
 
 async def folder_settings(db: AsyncSession, user: User, us: UserServer) -> FolderSettingsOut:
     """The mapping, and the worker's latest check of it (only the worker sees the music)."""
-    server = await db.get(PlexServer, us.server_id)
+    server = await db.get(Library, us.server_id)
     assert server is not None
     sample_paths = [
         p
@@ -670,7 +670,7 @@ async def put_folder(
     """The music folder mapping (Plex's path -> the worker's), and whether artist.jpg is
     saved into artist folders."""
     us = await owner_server(db, user, server_id)
-    server = await db.get(PlexServer, us.server_id)
+    server = await db.get(Library, us.server_id)
     assert server is not None
     plex_prefix = (body.plex_prefix or "").strip().rstrip("/") or None
     local_prefix = (body.local_prefix or "").strip().rstrip("/") or None

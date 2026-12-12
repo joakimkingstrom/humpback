@@ -28,7 +28,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import music_folders
-from humpback.db.models import Album, FileScan, MediaFile, PlexServer, Track
+from humpback.db.models import Album, FileScan, Library, MediaFile, Track
 from humpback.tags.read import is_song_file
 
 log = logging.getLogger(__name__)
@@ -298,7 +298,7 @@ async def run_rename_plan(db: AsyncSession, job_id: int) -> None:
     job.status, job.started_at, job.updated_at = "running", now, now
     await db.commit()
     try:
-        server = await db.get(PlexServer, job.server_id)
+        server = await db.get(Library, job.server_id)
         if server is None or not server.local_path_prefix:
             raise TemplateError("Set up the music folder first (Settings → Library).")
         roots = await music_folders.resolved(db, server)

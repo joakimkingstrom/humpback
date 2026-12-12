@@ -15,7 +15,7 @@ from sqlalchemy import select
 
 from humpback import take_in
 from humpback.db import get_sessionmaker
-from humpback.db.models import AlbumColour, PlexServer, SongCover, Track
+from humpback.db.models import AlbumColour, Library, SongCover, Track
 from humpback.player.queues import parse_ramp
 from tests.fakes import CSRF, FakePlex
 from tests.own import owner_with_own_library
@@ -209,7 +209,7 @@ async def test_queue_songs_carry_their_cover_colour(app: FastAPI, plex: FakePlex
     and its album's year, shown after the album's title."""
     owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
-        server_id = (await db.scalars(select(PlexServer.id))).one()
+        server_id = (await db.scalars(select(Library.id))).one()
         db.add(
             AlbumColour(
                 server_id=server_id,
@@ -308,13 +308,13 @@ async def test_recently_played_albums(app: FastAPI, plex: FakePlex) -> None:
     from sqlalchemy import select
 
     from humpback.db import get_sessionmaker
-    from humpback.db.models import Listen, PlexServer, User
+    from humpback.db.models import Library, Listen, User
 
     owner, sid = await owner_with_own_library(app)
     now = dt.datetime.now(dt.UTC)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
-        server_id = await db.scalar(select(PlexServer.id))
+        server_id = await db.scalar(select(Library.id))
         assert user_id is not None and server_id is not None
         for key, hours in ((300, 30), (303, 2), (301, 5), (304, 24 * 200)):  # (304: too long ago)
             db.add(

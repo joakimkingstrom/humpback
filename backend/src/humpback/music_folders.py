@@ -18,7 +18,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, and_, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback.db.models import FileScan, MediaFile, MusicFolder, PlexServer, TagChange
+from humpback.db.models import FileScan, Library, MediaFile, MusicFolder, TagChange
 
 
 class NotAFolder(ValueError):
@@ -50,7 +50,7 @@ def within(model: Any, server_id: int, folder_id: int | None) -> ColumnElement[b
     return and_(model.server_id == server_id, model.folder_id.is_not_distinct_from(folder_id))
 
 
-async def roots(db: AsyncSession, server: PlexServer) -> dict[int | None, str]:
+async def roots(db: AsyncSession, server: Library) -> dict[int | None, str]:
     """Where each folder of a server's is, as the worker sees it, by the folder its files'
     rows name: a library of our own's folders, or a Plex server's one mapped folder (None)."""
     if server.kind != "own":
@@ -58,7 +58,7 @@ async def roots(db: AsyncSession, server: PlexServer) -> dict[int | None, str]:
     return {folder.id: folder.path for folder in await of(db, server.id)}
 
 
-async def first_id(db: AsyncSession, server: PlexServer) -> int | None:
+async def first_id(db: AsyncSession, server: Library) -> int | None:
     """The folder of a server's first music folder's files (None: a Plex server's one)."""
     if server.kind != "own":
         return None
@@ -93,7 +93,7 @@ class Roots:
         return bool(self.paths)
 
 
-async def resolved(db: AsyncSession, server: PlexServer) -> Roots:
+async def resolved(db: AsyncSession, server: Library) -> Roots:
     """A server's folders, as they are on disk now (empty: no music folder set up)."""
     places = await roots(db, server)
 
@@ -111,7 +111,7 @@ async def resolved(db: AsyncSession, server: PlexServer) -> Roots:
 READ_ONLY = "This music folder is read only (Settings → Library → Folders)."
 
 
-async def locked(db: AsyncSession, server: PlexServer) -> frozenset[int | None]:
+async def locked(db: AsyncSession, server: Library) -> frozenset[int | None]:
     """The folders of a library of our own whose files aren't to be changed. (A Plex
     server's one folder goes by the server's switch alone.)"""
     if server.kind != "own":
@@ -141,7 +141,7 @@ async def refuse_locked(db: AsyncSession, set_id: int, shut: frozenset[int | Non
     return int(getattr(done, "rowcount", 0) or 0)
 
 
-async def allow_changes(db: AsyncSession, server: PlexServer, folder_id: int, on: bool) -> None:
+async def allow_changes(db: AsyncSession, server: Library, folder_id: int, on: bool) -> None:
     folder = next((f for f in await of(db, server.id) if f.id == folder_id), None)
     if folder is None:
         raise NotAFolder("No such folder.")
@@ -150,9 +150,7 @@ async def allow_changes(db: AsyncSession, server: PlexServer, folder_id: int, on
     await _any_allowed(db, server)
 
 
-async def scan_automatically(
-    db: AsyncSession, server: PlexServer, folder_id: int, on: bool
-) -> None:
+async def scan_automatically(db: AsyncSession, server: Library, folder_id: int, on: bool) -> None:
     folder = next((f for f in await of(db, server.id) if f.id == folder_id), None)
     if folder is None:
         raise NotAFolder("No such folder.")
@@ -160,7 +158,7 @@ async def scan_automatically(
     await db.flush()
 
 
-async def act_on_new(db: AsyncSession, server: PlexServer, folder_id: int, on: bool) -> None:
+async def act_on_new(db: AsyncSession, server: Library, folder_id: int, on: bool) -> None:
     """Whether the actions on import (humpback.new_music) run for what's new in a folder."""
     folder = next((f for f in await of(db, server.id) if f.id == folder_id), None)
     if folder is None:
@@ -198,7 +196,7 @@ async def last_scans(db: AsyncSession, server_id: int) -> dict[int, dt.datetime]
 
 
 async def due(
-    db: AsyncSession, server: PlexServer, every: dt.timedelta, now: dt.datetime
+    db: AsyncSession, server: Library, every: dt.timedelta, now: dt.datetime
 ) -> tuple[list[int], bool]:
     """The folders the scheduled scan should read now: those scanned automatically whose
     last scan was asked for longer ago than `every` (so one that fails isn't tried again at
@@ -226,14 +224,14 @@ async def due(
     return out, bool(out) and len(out) == len(folders)
 
 
-async def _any_allowed(db: AsyncSession, server: PlexServer) -> None:
+async def _any_allowed(db: AsyncSession, server: Library) -> None:
     """The library's own row says whether any of its folders' files may be changed (what
     asks "can anything be edited here at all" goes by it)."""
     server.tag_editing = any(f.tag_editing for f in await of(db, server.id))
     await db.flush()
 
 
-async def allow_all(db: AsyncSession, server: PlexServer, on: bool) -> None:
+async def allow_all(db: AsyncSession, server: Library, on: bool) -> None:
     """The library's switch as it was before folders had their own: on allows the first
     folder (the one there was), off shuts every folder."""
     folders = await of(db, server.id)
@@ -253,7 +251,7 @@ def folder_of(change: Any, media: Any = None) -> int | None:
     return found
 
 
-async def prefixes(db: AsyncSession, server: PlexServer) -> list[tuple[str, str]]:
+async def prefixes(db: AsyncSession, server: Library) -> list[tuple[str, str]]:
     """How a track's file path leads to the file here: (the path it's under in the library,
     the folder that is for the worker), for each folder. A Plex server's one mapping, or a
     library of our own's folders (each under its own path)."""
@@ -264,7 +262,7 @@ async def prefixes(db: AsyncSession, server: PlexServer) -> list[tuple[str, str]
     return [(folder.path, folder.path) for folder in await of(db, server.id)]
 
 
-async def remove(db: AsyncSession, server: PlexServer, folder_id: int) -> None:
+async def remove(db: AsyncSession, server: Library, folder_id: int) -> None:
     """Take a folder out of the library: its files' rows go with it (the files stay where
     they are), and the next scan takes its tracks out. Never the only one."""
     folders = await of(db, server.id)
@@ -281,7 +279,7 @@ async def remove(db: AsyncSession, server: PlexServer, folder_id: int) -> None:
     await _any_allowed(db, server)
 
 
-async def rename(db: AsyncSession, server: PlexServer, folder_id: int, name: str) -> None:
+async def rename(db: AsyncSession, server: Library, folder_id: int, name: str) -> None:
     folder = next((f for f in await of(db, server.id) if f.id == folder_id), None)
     if folder is None:
         raise NotAFolder("No such folder.")
@@ -289,7 +287,7 @@ async def rename(db: AsyncSession, server: PlexServer, folder_id: int, name: str
     await db.flush()
 
 
-async def make_first(db: AsyncSession, server: PlexServer, folder_id: int) -> bool:
+async def make_first(db: AsyncSession, server: Library, folder_id: int) -> bool:
     """Put a folder before the others: when two have the same track of the same release, the
     first folder's file is the one kept (so the library is built again after this). Returns
     whether anything changed."""
@@ -312,7 +310,7 @@ def name_of(path: str) -> str:
 
 
 async def add(
-    db: AsyncSession, server: PlexServer, folder: str, name: str | None = None
+    db: AsyncSession, server: Library, folder: str, name: str | None = None
 ) -> MusicFolder:
     """Another folder for the library, after the ones it has. It can't be inside one of them,
     nor hold one: a file would be read twice."""

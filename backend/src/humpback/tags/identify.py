@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from humpback import acoustid, music_folders
 from humpback.config import Settings
 from humpback.db.instance import get_acoustid_api_key
-from humpback.db.models import FileScan, MediaFile, PlexServer
+from humpback.db.models import FileScan, Library, MediaFile
 from humpback.jobs import JobStopped, check_stop
 from humpback.music_folders import Roots
 
@@ -63,7 +63,7 @@ async def run_identify(
     job.status, job.started_at, job.updated_at = "running", now, now
     await db.commit()
     try:
-        server = await db.get(PlexServer, job.server_id)
+        server = await db.get(Library, job.server_id)
         if server is None or not server.local_path_prefix:
             raise IdentifyError("Set up the music folder first (Settings → Library).")
         key, _ = await get_acoustid_api_key(db, settings)

@@ -13,7 +13,7 @@ from humpback import sonic_artists
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.models import (
-    PlexServer,
+    Library,
     SonicImport,
     SonicNeighbour,
     SonicScan,
@@ -62,7 +62,7 @@ async def test_sounds_like_on_a_library_of_our_own(
         # A Plex server's are Plex's to say: nothing is worked out for it.
         assert await sonic_artists.scan_due(db, data_dir) == {}
         # (Say it were a library of our own.)
-        await db.execute(update(PlexServer).values(kind="own"))
+        await db.execute(update(Library).values(kind="own"))
         await db.execute(update(UserServer).values(connection_kind="own"))
         await db.commit()
         assert await sonic_artists.scan_due(db, data_dir) == {server_id: 6}

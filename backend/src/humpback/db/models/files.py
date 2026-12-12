@@ -35,7 +35,7 @@ class MusicFolder(Base):
     __table_args__ = (UniqueConstraint("server_id", "path"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     path: Mapped[str] = mapped_column(Text)
     name: Mapped[str] = mapped_column(String(255))
     # Which folder's file is kept when two are the same track: the lowest first.
@@ -78,7 +78,7 @@ class MediaFile(Base):
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     # The music folder it's in (a library of our own; None: a Plex server's one mapped folder).
     folder_id: Mapped[int | None] = mapped_column(
         ForeignKey("music_folders.id", ondelete="CASCADE")
@@ -123,7 +123,7 @@ class NfoFile(Base):
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     # The music folder it's in (a library of our own; None: a Plex server's one mapped folder).
     folder_id: Mapped[int | None] = mapped_column(
         ForeignKey("music_folders.id", ondelete="CASCADE")
@@ -146,7 +146,7 @@ class FolderImage(Base):
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     # The music folder it's in (a library of our own; None: a Plex server's one mapped folder).
     folder_id: Mapped[int | None] = mapped_column(
         ForeignKey("music_folders.id", ondelete="CASCADE")
@@ -171,7 +171,7 @@ class FolderVideo(Base):
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     # The music folder it's in (a library of our own; None: a Plex server's one mapped folder).
     folder_id: Mapped[int | None] = mapped_column(
         ForeignKey("music_folders.id", ondelete="CASCADE")
@@ -191,7 +191,7 @@ class FileScan(Base):
     __table_args__ = (Index("ix_file_scans_server", "server_id", "id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(
         String(8), default="scan", server_default="scan"
     )  # | identify | rename | lyrics | dupes
@@ -226,7 +226,7 @@ class TrackLyrics(Base):
     media_file_id: Mapped[int] = mapped_column(
         ForeignKey("media_files.id", ondelete="CASCADE"), primary_key=True
     )
-    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     # synced | plain | instrumental | none (not found) | untagged (no artist or title) | error
     status: Mapped[str] = mapped_column(String(16))
     synced: Mapped[str | None] = mapped_column(Text)  # LRC, with [mm:ss.xx] times
@@ -267,7 +267,7 @@ class SkippedAlbum(Base):
     __table_args__ = (PrimaryKeyConstraint("user_id", "server_id", "rating_key"),)
 
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     rating_key: Mapped[int] = mapped_column(BigInteger)
     skipped_at: Mapped[dt.datetime]
 
@@ -280,7 +280,7 @@ class TagChangeSet(Base):
     __table_args__ = (Index("ix_tag_change_sets_server", "server_id", "id"),)
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     kind: Mapped[str] = mapped_column(String(8), default="edit")  # edit | undo
     description: Mapped[str] = mapped_column(Text)

@@ -15,7 +15,7 @@ from sqlalchemy import select
 from humpback import media
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
-from humpback.db.models import PlexServer, Track, TrackAnalysis, UserItemState
+from humpback.db.models import Library, Track, TrackAnalysis, UserItemState
 from tests.fakes import CSRF, FakePlex
 from tests.own import signed_in
 from tests.test_own_library import URL, _rows, _scanned, folder  # noqa: F401 - a fixture
@@ -90,7 +90,7 @@ async def _library(app: FastAPI, plex: FakePlex, root: Path) -> tuple[httpx.Asyn
     assert (await _scanned(owner))["scan_status"] == "succeeded"
     mine = next(s["id"] for s in (await owner.get("/api/servers")).json() if s["kind"] == "own")
     async with get_sessionmaker()() as db:
-        sid = await db.scalar(select(PlexServer.id).where(PlexServer.kind == "own"))
+        sid = await db.scalar(select(Library.id).where(Library.kind == "own"))
     assert sid is not None
 
     async def forward(request: httpx.Request) -> httpx.Response:

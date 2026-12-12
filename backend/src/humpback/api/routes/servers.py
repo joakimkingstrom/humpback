@@ -24,7 +24,7 @@ from humpback.api.schemas import (
     ServerOut,
     ServerSharedIn,
 )
-from humpback.db.models import PlexServer, SyncRun, User, UserItemState, UserServer
+from humpback.db.models import Library, SyncRun, User, UserItemState, UserServer
 from humpback.federation import shared as shared_libraries
 from humpback.own_client import OwnClient
 from humpback.plex.server import READ_ONLY, PlexServerClient, choose_connection, client_for
@@ -131,12 +131,10 @@ async def available_servers(
     except (httpx.HTTPError, PlexError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Couldn't reach plex.tv") from exc
 
-    servers = {s.machine_identifier: s for s in await db.scalars(select(PlexServer))}
+    servers = {s.machine_identifier: s for s in await db.scalars(select(Library))}
     connected = set(
         await db.scalars(
-            select(PlexServer.machine_identifier)
-            .join(UserServer)
-            .where(UserServer.user_id == user.id)
+            select(Library.machine_identifier).join(UserServer).where(UserServer.user_id == user.id)
         )
     )
     out = []
@@ -156,7 +154,7 @@ async def available_servers(
     return out
 
 
-def _may_connect(user: User, server: PlexServer | None) -> bool:
+def _may_connect(user: User, server: Library | None) -> bool:
     return user.is_admin or (server is not None and server.approved)
 
 
@@ -186,7 +184,7 @@ async def connect_server(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That server isn't on your Plex account")
 
     server = await db.scalar(
-        select(PlexServer).where(PlexServer.machine_identifier == resource.client_identifier)
+        select(Library).where(Library.machine_identifier == resource.client_identifier)
     )
     if not _may_connect(user, server):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This server hasn't been approved")
@@ -203,7 +201,7 @@ async def connect_server(
         )
 
     if server is None:
-        server = PlexServer(machine_identifier=resource.client_identifier, name=resource.name)
+        server = Library(machine_identifier=resource.client_identifier, name=resource.name)
         db.add(server)
     server.name = resource.name
     if resource.public_address and resource.owned:

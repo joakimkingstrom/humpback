@@ -13,7 +13,7 @@ from sqlalchemy import select, update
 
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
-from humpback.db.models import Listen, PlexServer
+from humpback.db.models import Library, Listen
 from humpback.history import geo, places
 from tests.fakes import FakePlex
 from tests.own import owner_with_own_library, signed_in
@@ -83,8 +83,8 @@ async def test_listens_map(app: FastAPI) -> None:
     await add(ids[0], "own", [(now - 60, "Radiohead", "Paranoid Android")])
     await add(ids[1], "own", [(now - 60, "Portishead", "Glory Box")])
     async with get_sessionmaker()() as db:
-        library = await db.scalar(select(PlexServer.id).where(PlexServer.kind == "own"))
-        await db.execute(update(PlexServer).values(public_address="81.2.69.200"))
+        library = await db.scalar(select(Library.id).where(Library.kind == "own"))
+        await db.execute(update(Library).values(public_address="81.2.69.200"))
         for user_id, address, network, location in (
             (ids[0], "192.168.1.20", "lan", "Local network"),
             (ids[1], "81.2.69.142", "wan", "London, United Kingdom"),
@@ -139,17 +139,17 @@ async def test_places_are_filled_in_later(app: FastAPI, plex: FakePlex) -> None:
     user_id = (await owner.get("/api/auth/me")).json()["id"]
     async with get_sessionmaker()() as db:
         # A server connected before public addresses were stored.
-        await db.execute(update(PlexServer).values(public_address=None))
+        await db.execute(update(Library).values(public_address=None))
         await db.commit()
         async with httpx.AsyncClient() as http:
             assert await places.refresh_public_addresses(db, http, get_settings()) == 1
-        server = await db.scalar(select(PlexServer))
+        server = await db.scalar(select(Library))
         assert server is not None and server.public_address == "81.2.69.200"
 
     await add(user_id, "plex", [(1_790_000_000 + i * 600, "Radiohead", "Lucky") for i in range(4)])
     async with get_sessionmaker()() as db:
         ids = list(await db.scalars(select(Listen.id).order_by(Listen.id)))
-        sid = (await db.scalar(select(PlexServer))).id  # type: ignore[union-attr]
+        sid = (await db.scalar(select(Library))).id  # type: ignore[union-attr]
         for listen_id, (address, network) in zip(
             ids,
             [("203.0.113.9", "wan"), ("192.168.1.5", "lan"), ("8.8.8.8", "wan"), (None, None)],

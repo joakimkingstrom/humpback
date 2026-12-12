@@ -64,7 +64,7 @@ async def more_folders(db: AsyncSession) -> list[str]:
     rows = await db.execute(
         text(
             """
-            SELECT f.path FROM music_folders f JOIN plex_servers s ON s.id = f.server_id
+            SELECT f.path FROM music_folders f JOIN libraries s ON s.id = f.server_id
             WHERE s.kind = 'own' ORDER BY f.position, f.id OFFSET 1
             """
         )
@@ -102,7 +102,7 @@ async def first(db: AsyncSession) -> list[str]:
     prefixes = {}
     own = set()
     for server_id, kind, plex, local in await db.execute(
-        text("SELECT id, kind, plex_path_prefix, local_path_prefix FROM plex_servers")
+        text("SELECT id, kind, plex_path_prefix, local_path_prefix FROM libraries")
     ):
         if kind == "own":
             own.add(server_id)

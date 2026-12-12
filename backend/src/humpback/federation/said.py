@@ -45,10 +45,10 @@ from humpback.db.models import (
     Album,
     Artist,
     ItemTag,
+    Library,
     NetworkFilled,
     OpenServer,
     Peer,
-    PlexServer,
     Said,
     SimilarArtist,
     Tag,
@@ -106,7 +106,7 @@ async def set_switches(db: AsyncSession, give: bool | None, take: bool | None) -
 # --- what this library has, and lacks ---------------------------------------------------------
 
 
-async def _items(db: AsyncSession, own: PlexServer) -> dict[int, tuple[str, bool]]:
+async def _items(db: AsyncSession, own: Library) -> dict[int, tuple[str, bool]]:
     """Our own artists and albums with a MusicBrainz ID: key → (the ID, whether an artist)."""
     out: dict[int, tuple[str, bool]] = {}
     for model, artist in ((Artist, True), (Album, False)):
@@ -121,7 +121,7 @@ async def _items(db: AsyncSession, own: PlexServer) -> dict[int, tuple[str, bool
     return out
 
 
-async def _held(db: AsyncSession, own: PlexServer) -> dict[str, dict[int, list[str]]]:
+async def _held(db: AsyncSession, own: Library) -> dict[str, dict[int, list[str]]]:
     """What our items have of each kind: kind → {key: names, in order}."""
     out: dict[str, dict[int, list[str]]] = {kind: {} for kind in KINDS}
     for key, name in await db.execute(
@@ -140,7 +140,7 @@ async def _held(db: AsyncSession, own: PlexServer) -> dict[str, dict[int, list[s
     return out
 
 
-async def _filled(db: AsyncSession, own: PlexServer) -> set[tuple[int, str]]:
+async def _filled(db: AsyncSession, own: Library) -> set[tuple[int, str]]:
     return {
         (key, kind)
         for key, kind in await db.execute(
@@ -151,7 +151,7 @@ async def _filled(db: AsyncSession, own: PlexServer) -> set[tuple[int, str]]:
     }
 
 
-async def mine(db: AsyncSession, own: PlexServer) -> dict[str, list[str]]:
+async def mine(db: AsyncSession, own: Library) -> dict[str, list[str]]:
     """This server's own word: what its artists and albums have that didn't come from the
     network, by key. (Two items with one ID: the longer list.)"""
     items, held, filled = await _items(db, own), await _held(db, own), await _filled(db, own)
@@ -169,7 +169,7 @@ async def mine(db: AsyncSession, own: PlexServer) -> dict[str, list[str]]:
     return out
 
 
-async def wanted(db: AsyncSession, own: PlexServer) -> dict[str, list[int]]:
+async def wanted(db: AsyncSession, own: Library) -> dict[str, list[int]]:
     """The keys this library has a use for: its artists and albums that have none of a
     kind, or have what the network agreed on (kept up as that changes). key → our items."""
     items, held, filled = await _items(db, own), await _held(db, own), await _filled(db, own)

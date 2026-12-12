@@ -20,7 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import music_folders
-from humpback.db.models import Artist, PlexServer, Track
+from humpback.db.models import Artist, Library, Track
 from humpback.sync.parse import normalise_artist
 
 FILE_NAME = "artist.jpg"
@@ -48,7 +48,7 @@ def artist_plex_folder(paths: list[str]) -> PurePosixPath | None:
     return common.parent if len(album_dirs) == 1 else common
 
 
-async def artist_folder(db: AsyncSession, server: PlexServer, artist: Artist) -> Path:
+async def artist_folder(db: AsyncSession, server: Library, artist: Artist) -> Path:
     """Where artist.jpg goes for this artist (raises FolderError when unsure)."""
     prefixes = await music_folders.prefixes(db, server)
     if not prefixes:
@@ -110,7 +110,7 @@ def _write(folder: Path, data: bytes) -> Path:
     return target
 
 
-async def save_to_folder(db: AsyncSession, server: PlexServer, artist: Artist, jpeg: bytes) -> Path:
+async def save_to_folder(db: AsyncSession, server: Library, artist: Artist, jpeg: bytes) -> Path:
     folder = await artist_folder(db, server, artist)
     roots = await music_folders.resolved(db, server)
     if any(folder.is_relative_to(roots.of(shut)) for shut in roots.locked):
@@ -139,7 +139,7 @@ def queue_image(data_dir: Path, server_id: int, rating_key: int, jpeg: bytes) ->
 
 
 async def check_mapping(
-    db: AsyncSession, server: PlexServer, artist: Artist | None
+    db: AsyncSession, server: Library, artist: Artist | None
 ) -> dict[str, object]:
     """Worker side: does the mapped folder exist here, and does an example artist's folder?"""
     root = Path(server.local_path_prefix or "")
@@ -184,7 +184,7 @@ async def write_queued(db: AsyncSession, data_dir: Path, server_id: int, rating_
     if not await asyncio.to_thread(image.exists):
         return
     jpeg = await asyncio.to_thread(image.read_bytes)
-    server = await db.get(PlexServer, server_id)
+    server = await db.get(Library, server_id)
     artist = await db.get(Artist, (server_id, rating_key))
     if server is None or artist is None or not server.folder_save:
         await asyncio.to_thread(image.unlink, missing_ok=True)
@@ -204,7 +204,7 @@ async def write_queued(db: AsyncSession, data_dir: Path, server_id: int, rating_
     await asyncio.to_thread(image.unlink, missing_ok=True)
 
 
-async def check_server(db: AsyncSession, server: PlexServer) -> None:
+async def check_server(db: AsyncSession, server: Library) -> None:
     """Worker side: check the folder mapping on the server's most popular artist (a likely,
     well-filed one) and keep the result on the server for the settings page."""
     artist = await db.scalar(

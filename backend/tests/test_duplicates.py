@@ -17,7 +17,7 @@ from sqlalchemy import delete, select
 
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
-from humpback.db.models import FileFingerprint, MediaFile, PlexServer, TrackAnalysis
+from humpback.db.models import FileFingerprint, Library, MediaFile, TrackAnalysis
 from humpback.tags import duplicates as dupes
 from tests.fakes import CSRF, FakePlex
 from tests.own import owner_with_files
@@ -167,7 +167,7 @@ async def test_finding_and_removing_duplicates(
 
     # Our own analysis has measured the FLAC (Plex's track 300), and found nothing up high.
     async with get_sessionmaker()() as db:
-        server_id = await db.scalar(select(PlexServer.id))
+        server_id = await db.scalar(select(Library.id))
         measures = {"cutoff_hz": 16_100.4, "crest_db": 12.0, "clipped_share": 0.0}
         db.add(TrackAnalysis(server_id=server_id, rating_key=300, audio_id="x", measures=measures))
         await db.commit()

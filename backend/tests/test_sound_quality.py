@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from sqlalchemy import delete, select, update
 
 from humpback.db import get_sessionmaker
-from humpback.db.models import PlexServer, Track, TrackAnalysis
+from humpback.db.models import Library, Track, TrackAnalysis
 from tests.fakes import FakePlex
 from tests.own import connection, owner_with_own_library, signed_in
 from tests.test_sync import run_queued_syncs
@@ -18,7 +18,7 @@ pytestmark = pytest.mark.db
 async def _measured(tracks: dict[int, tuple[int, str, float, float]]) -> None:
     """Each track's album, format, and what was measured of it (reach, share clipped)."""
     async with get_sessionmaker()() as db:
-        server_id = await db.scalar(select(PlexServer.id))
+        server_id = await db.scalar(select(Library.id))
         await db.execute(delete(TrackAnalysis))
         for key, (album, fmt, cutoff, clipped) in tracks.items():
             await db.execute(

@@ -170,7 +170,7 @@ class SharedItem(Base):
         Index("ix_shared_items_peer", "peer_id", "kind"),
     )
 
-    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     rating_key: Mapped[int] = mapped_column(BigInteger)
     peer_id: Mapped[int] = mapped_column(ForeignKey("peers.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(String(8))  # artist | album | track
@@ -227,7 +227,7 @@ class NetworkAnalysis(Base):
     __tablename__ = "network_analyses"
 
     server_id: Mapped[int] = mapped_column(
-        ForeignKey("plex_servers.id", ondelete="CASCADE"), primary_key=True
+        ForeignKey("libraries.id", ondelete="CASCADE"), primary_key=True
     )
     rating_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     key_id: Mapped[str] = mapped_column(String(32), index=True)  # the server that gave it
@@ -245,7 +245,7 @@ class NetworkAnalysisOffer(Base):
     __tablename__ = "network_analysis_offers"
 
     server_id: Mapped[int] = mapped_column(
-        ForeignKey("plex_servers.id", ondelete="CASCADE"), primary_key=True
+        ForeignKey("libraries.id", ondelete="CASCADE"), primary_key=True
     )
     rating_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     key_id: Mapped[str] = mapped_column(String(32), primary_key=True, index=True)
@@ -313,7 +313,7 @@ class NetworkFilled(Base):
     __tablename__ = "network_filled"
 
     server_id: Mapped[int] = mapped_column(
-        ForeignKey("plex_servers.id", ondelete="CASCADE"), primary_key=True
+        ForeignKey("libraries.id", ondelete="CASCADE"), primary_key=True
     )
     rating_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     kind: Mapped[str] = mapped_column(

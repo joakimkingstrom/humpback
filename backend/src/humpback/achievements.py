@@ -27,12 +27,12 @@ from humpback.db.models import (
     Claim,
     GameRound,
     Gig,
+    Library,
     Listen,
     ListenBrainzLink,
     OpenServer,
     Peer,
     PeerGrant,
-    PlexServer,
     ScrobbleTarget,
     UserAchievement,
     UserItemState,
@@ -204,8 +204,8 @@ async def counted(db: AsyncSession, user_id: int) -> Any:
     counts every rating twice (it showed 17,000 ratings for 9,400 rated tracks)."""
     own = await db.scalar(
         select(UserServer.server_id)
-        .join(PlexServer, PlexServer.id == UserServer.server_id)
-        .where(UserServer.user_id == user_id, PlexServer.kind == "own")
+        .join(Library, Library.id == UserServer.server_id)
+        .where(UserServer.user_id == user_id, Library.kind == "own")
         .limit(1)
     )
     mine = UserItemState.user_id == user_id

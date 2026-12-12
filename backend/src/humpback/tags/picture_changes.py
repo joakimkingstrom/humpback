@@ -30,8 +30,8 @@ from humpback import music_folders
 from humpback.config import Settings
 from humpback.db.models import (
     FolderImage,
+    Library,
     MediaFile,
-    PlexServer,
     TagChange,
     TagChangeSet,
     UserServer,
@@ -70,7 +70,7 @@ class Skip(Exception):
 
 
 async def _plex_picture(
-    settings: Settings, http: httpx.AsyncClient, db: AsyncSession, server: PlexServer, thumb: str
+    settings: Settings, http: httpx.AsyncClient, db: AsyncSession, server: Library, thumb: str
 ) -> bytes:
     from humpback.plex.server import client_for
 
@@ -201,7 +201,7 @@ async def apply_pictures(
     http: httpx.AsyncClient,
     settings: Settings,
     roots: Roots,
-    server: PlexServer,
+    server: Library,
     set_id: int,
     touched: set[tuple[int | None, str]],
 ) -> None:

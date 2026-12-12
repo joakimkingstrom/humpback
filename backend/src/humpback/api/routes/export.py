@@ -33,7 +33,7 @@ from humpback.db.models import (
     Album,
     Artist,
     ItemTag,
-    PlexServer,
+    Library,
     SimilarArtist,
     Tag,
     Track,
@@ -86,7 +86,7 @@ class Scope:
 
 async def _scope(db: DbDep, user: User, server_id: int) -> Scope:
     us = await get_user_server(db, user, server_id)
-    server = await db.get(PlexServer, us.server_id)
+    server = await db.get(Library, us.server_id)
     return Scope(
         user_id=user.id,
         server_id=us.server_id,

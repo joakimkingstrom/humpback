@@ -59,9 +59,9 @@ from humpback.db.models import (
     Album,
     AlbumColour,
     Artist,
+    Library,
     Listen,
     MediaFile,
-    PlexServer,
     Track,
     UserServer,
 )
@@ -496,7 +496,7 @@ async def _file_lyrics(
 ) -> tuple[LyricsKind, list[LyricLine]]:
     """The song's lyrics from its own files, when the music folder is mapped and the song's
     file is known."""
-    server = await db.get(PlexServer, server_id)
+    server = await db.get(Library, server_id)
     if server is None or not server.local_path_prefix:
         return "none", []
     found = (

@@ -28,7 +28,7 @@ class PlaylistArtPreset(Base):
     __table_args__ = (Index("ix_playlist_art_presets_server", "server_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(80))
     style: Mapped[dict[str, Any]] = mapped_column(default=dict)
     position: Mapped[int] = mapped_column(default=0)

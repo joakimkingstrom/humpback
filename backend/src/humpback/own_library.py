@@ -1,7 +1,7 @@
 """A library of Humpback's own: the music folder's files, by their tags, as artists, albums
 and tracks in the same tables a Plex sync fills (phase 2 of the standalone plan, step 1).
 
-It's one more row in `plex_servers` (kind "own"), so everything that works on a Plex library
+It's one more row in `libraries` (kind "own"), so everything that works on a Plex library
 works on it: nothing else has to know where a library's rows came from. The files and their
 tags are already read by the music folder's scan (humpback.tags.scan, into `media_files`);
 after a scan of this library's folder, `build` turns them into the library.
@@ -45,12 +45,12 @@ from humpback.db.models import (
     Artist,
     FolderImage,
     ItemTag,
+    Library,
     LibrarySection,
     MediaFile,
     MusicFolder,
     OwnArtistPicture,
     OwnItem,
-    PlexServer,
     Tag,
     Track,
     User,
@@ -76,21 +76,21 @@ SETTINGS = "own_library"
 _MBID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
 
 
-async def find(db: AsyncSession) -> PlexServer | None:
-    found: PlexServer | None = await db.scalar(
-        select(PlexServer).where(PlexServer.kind == KIND).order_by(PlexServer.id)
+async def find(db: AsyncSession) -> Library | None:
+    found: Library | None = await db.scalar(
+        select(Library).where(Library.kind == KIND).order_by(Library.id)
     )
     return found
 
 
-async def ensure(db: AsyncSession, folder: str, name: str | None = None) -> PlexServer:
+async def ensure(db: AsyncSession, folder: str, name: str | None = None) -> Library:
     """The library's row, made if there's none, with its first music folder at `folder` (as
     the worker sees it: an absolute path, such as /music). A library that has folders gets
     its first pointed there instead; more are added with music_folders.add."""
     path = music_folders.checked(folder)
     server = await find(db)
     if server is None:
-        server = PlexServer(machine_identifier=MACHINE, name=name or NAME, kind=KIND, approved=True)
+        server = Library(machine_identifier=MACHINE, name=name or NAME, kind=KIND, approved=True)
         db.add(server)
     elif name:
         server.name = name
@@ -117,13 +117,13 @@ async def ensure(db: AsyncSession, folder: str, name: str | None = None) -> Plex
     return server
 
 
-async def bare(db: AsyncSession) -> PlexServer:
+async def bare(db: AsyncSession) -> Library:
     """The library's row, made if there's none, with no music folder (yet): for a server
     whose people have a paired server's library shared with them
     (humpback.federation.shared) before it has music of its own."""
     server = await find(db)
     if server is None:
-        server = PlexServer(machine_identifier=MACHINE, name=NAME, kind=KIND, approved=True)
+        server = Library(machine_identifier=MACHINE, name=NAME, kind=KIND, approved=True)
         db.add(server)
         await db.flush()
     return server
@@ -579,7 +579,7 @@ async def _store(
     return sorted(kept.keys() - {row["rating_key"] for row in rows})
 
 
-async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
+async def build(db: AsyncSession, server: Library) -> dict[str, int]:
     """The library from the files the scan has read: new items added, changed ones updated,
     and those whose files are gone taken out (with what hung on them). Only what differs is
     written. Returns the counts."""
@@ -893,7 +893,7 @@ def _keep(
     return made
 
 
-async def keep_covers(db: AsyncSession, server: PlexServer, data_dir: Path) -> int:
+async def keep_covers(db: AsyncSession, server: Library, data_dir: Path) -> int:
     """A copy of each picture the scan found, kept for showing large, at the chosen size:
     those not kept yet, or all of them again when another size was chosen since. How many
     were made."""
@@ -931,7 +931,7 @@ async def keep_covers(db: AsyncSession, server: PlexServer, data_dir: Path) -> i
 
 
 async def connect(
-    db: AsyncSession, server: PlexServer, user: User, *, shown: bool = True
+    db: AsyncSession, server: Library, user: User, *, shown: bool = True
 ) -> UserServer:
     """The person's connection to the library, made if they have none (and, unless `shown`
     is off, the library shown to them). An admin's is the owner's: the folder is theirs to

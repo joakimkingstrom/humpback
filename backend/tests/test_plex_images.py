@@ -15,7 +15,7 @@ from sqlalchemy import select
 from humpback import disk_cache, plex_images
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
-from humpback.db.models import PlexServer
+from humpback.db.models import Library
 from tests.fakes import FakePlex, sign_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
@@ -33,7 +33,7 @@ def no_covers_kept() -> None:
 async def server_id() -> int:
     """The Plex server's own id (covers are kept by it, not by each person's connection)."""
     async with get_sessionmaker()() as db:
-        return (await db.scalars(select(PlexServer.id))).one()
+        return (await db.scalars(select(Library.id))).one()
 
 
 async def test_a_cover_is_fetched_from_plex_once(app: FastAPI, plex: FakePlex) -> None:

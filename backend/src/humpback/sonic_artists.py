@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import sonic_file
 from humpback.db.models import (
-    PlexServer,
+    Library,
     SonicImport,
     SonicNeighbour,
     SonicScan,
@@ -123,9 +123,9 @@ async def scan_due(
     now = now or dt.datetime.now(dt.UTC)
     rows = await db.execute(
         select(SonicImport.server_id, SonicImport.imported_at, SonicScan.scanned_at)
-        .join(PlexServer, PlexServer.id == SonicImport.server_id)
+        .join(Library, Library.id == SonicImport.server_id)
         .outerjoin(SonicScan, SonicScan.server_id == SonicImport.server_id)
-        .where(PlexServer.kind == "own")
+        .where(Library.kind == "own")
     )
     out: dict[int, int] = {}
     for server_id, imported_at, scanned_at in rows.all():

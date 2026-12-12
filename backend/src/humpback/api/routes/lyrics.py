@@ -23,7 +23,7 @@ from humpback.api.schemas import (
     LyricsStopIn,
     TagChangeSetOut,
 )
-from humpback.db.models import FileScan, MediaFile, PlexServer, TagChangeSet
+from humpback.db.models import FileScan, Library, MediaFile, TagChangeSet
 from humpback.jobs import abandoned
 from humpback.tags import lyrics
 from humpback.tags.read import LYRICS_READER
@@ -63,7 +63,7 @@ async def look_up_lyrics(
     """Look up lyrics (in the worker) for the library or some albums. Nothing is written,
     unless `write` says where: then lyrics are written as they're found."""
     us = await owner_server(db, user, server_id)
-    server = await db.get(PlexServer, us.server_id)
+    server = await db.get(Library, us.server_id)
     if server is None or not server.local_path_prefix:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Set up the music folder first (Settings → Library)."

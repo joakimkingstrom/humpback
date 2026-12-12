@@ -111,7 +111,7 @@ async def clean_db(migrated_db: None) -> AsyncIterator[None]:
     async with get_sessionmaker()() as db:
         await db.execute(
             text(
-                "TRUNCATE users, sessions, plex_servers, user_servers, instance_settings,"
+                "TRUNCATE users, sessions, libraries, user_servers, instance_settings,"
                 " procrastinate_jobs, release_groups, artist_release_checks, song_covers, peers,"
                 " peer_invites, open_servers, open_claims, agreed_claims, census_records,"
                 " map_records, gig_records, about_texts, album_ratings CASCADE"

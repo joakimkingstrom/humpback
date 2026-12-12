@@ -54,11 +54,11 @@ from humpback import own_library, sonic_file
 from humpback.config import Settings
 from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import (
+    Library,
     NetworkAnalysis,
     NetworkAnalysisOffer,
     OpenServer,
     Peer,
-    PlexServer,
     SonicImport,
     Track,
     TrackAnalysis,
@@ -122,7 +122,7 @@ async def set_switches(db: AsyncSession, give: bool | None, take: bool | None) -
 # --- what this server has ---------------------------------------------------------------------
 
 
-async def ours(db: AsyncSession, data_dir: Path, own: PlexServer) -> tuple[int, dict[str, str]]:
+async def ours(db: AsyncSession, data_dir: Path, own: Library) -> tuple[int, dict[str, str]]:
     """The version of the analysis this server goes by and the model of each kind: its own
     analyser's, else what it adopted with the first analysis it was given. (0, {}): none."""
     held = (await asyncio.to_thread(sonic_file.models, data_dir))["models"]
@@ -141,7 +141,7 @@ async def ours(db: AsyncSession, data_dir: Path, own: PlexServer) -> tuple[int, 
     return 0, {}
 
 
-def _own_analysed(own: PlexServer) -> Any:
+def _own_analysed(own: Library) -> Any:
     """Our own files' tracks that our own analyser has heard, with a recording ID."""
     given = select(NetworkAnalysis.rating_key).where(NetworkAnalysis.server_id == own.id)
     return (
@@ -338,7 +338,7 @@ async def _post(
     return got.content
 
 
-async def wanted(db: AsyncSession, own: PlexServer) -> dict[str, tuple[list[int], float | None]]:
+async def wanted(db: AsyncSession, own: Library) -> dict[str, tuple[list[int], float | None]]:
     """Our own files' tracks nothing has analysed yet, by recording: their keys here and
     the length (seconds) of one of them."""
     analysed = select(TrackAnalysis.rating_key).where(TrackAnalysis.server_id == own.id)
@@ -482,7 +482,7 @@ async def take(
 async def _keep(
     db: AsyncSession,
     data_dir: Path,
-    own: PlexServer,
+    own: Library,
     server: OpenServer,
     given: _Given,
     asked: set[str],
@@ -534,7 +534,7 @@ def _held_as(key_id: str, audio_id: str) -> str:
     return f"{key_id}|{audio_id}"
 
 
-async def has_own(db: AsyncSession, own: PlexServer) -> bool:
+async def has_own(db: AsyncSession, own: Library) -> bool:
     """Whether this server's own analyser has analysed any of its music."""
     found = await db.get(SonicImport, own.id)
     return bool(found is not None and found.matched and found.analysis_version)
@@ -547,7 +547,7 @@ def _cosine(a: Any, b: Any) -> float:
     return float(a @ b) / size if size else 0.0
 
 
-async def agree(db: AsyncSession, data_dir: Path, own: PlexServer) -> int:
+async def agree(db: AsyncSession, data_dir: Path, own: Library) -> int:
     """Believe what's held where it can be: with an analysis of our own, any one giver
     with standing (it's checked once our analyser has the track); with none, the numbers
     most like the others' where givers with standing on `standing.AGREE` unrelated networks

@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from sqlalchemy import select
 
 from humpback.db import get_sessionmaker
-from humpback.db.models import PlexServer, SimilarArtist, User
+from humpback.db.models import Library, SimilarArtist, User
 from tests.fakes import CSRF, FakePlex
 from tests.own import owner_with_own_library
 from tests.test_stats import add_listens
@@ -25,7 +25,7 @@ async def test_artists_to_add(app: FastAPI, plex: FakePlex) -> None:
         ("Muse", 1),
     ]
     async with get_sessionmaker()() as db:
-        server_id = await db.scalar(select(PlexServer.id))
+        server_id = await db.scalar(select(Library.id))
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
         assert server_id is not None and user_id is not None
         db.add(SimilarArtist(server_id=server_id, artist_rating_key=101, position=5, name="muse"))

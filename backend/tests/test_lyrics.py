@@ -337,17 +337,15 @@ async def test_a_library_bigger_than_a_query_can_list(
     from sqlalchemy import select, text, update
 
     from humpback.db import get_sessionmaker
-    from humpback.db.models import FileScan, PlexServer
+    from humpback.db.models import FileScan, Library
     from humpback.worker import look_up_lyrics
 
     await owner_with_library(app, plex)
     async with get_sessionmaker()() as db:
-        server = await db.scalar(select(PlexServer))
+        server = await db.scalar(select(Library))
         assert server is not None
         await db.execute(
-            update(PlexServer)
-            .where(PlexServer.id == server.id)
-            .values(local_path_prefix=str(tmp_path))
+            update(Library).where(Library.id == server.id).values(local_path_prefix=str(tmp_path))
         )
         await db.execute(
             text(

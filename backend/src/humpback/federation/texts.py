@@ -42,7 +42,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from humpback import about, own_library
 from humpback.config import Settings
 from humpback.db.instance import get_instance_value, put_instance_value
-from humpback.db.models import AboutText, Album, Artist, NetworkText, OpenServer, Peer, PlexServer
+from humpback.db.models import AboutText, Album, Artist, Library, NetworkText, OpenServer, Peer
 from humpback.db.models.base import utcnow
 from humpback.federation import keys, open_network, signing, standing
 from humpback.federation.keys import OurKey
@@ -93,7 +93,7 @@ async def set_switches(db: AsyncSession, give: bool | None, take: bool | None) -
 # --- what this library has a use for ----------------------------------------------------------
 
 
-async def wanted(db: AsyncSession, own: PlexServer) -> set[str]:
+async def wanted(db: AsyncSession, own: Library) -> set[str]:
     """The keys this library has a use for: its artists and albums with a MusicBrainz ID
     and no text of their own, which this server hasn't asked the source about itself."""
     out: set[str] = set()

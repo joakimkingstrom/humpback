@@ -79,10 +79,10 @@ async def _folder(prefix: str | None = "/m") -> int:
     """The music folder is where the analyser read the files: /music. (A Plex server's
     folder is mapped there; a library of our own has its folder there.)"""
     async with get_sessionmaker()() as db:
-        own = await db.scalar(text("SELECT id FROM plex_servers WHERE kind = 'own'"))
+        own = await db.scalar(text("SELECT id FROM libraries WHERE kind = 'own'"))
         if own is not None:
             for statement in (
-                "UPDATE plex_servers SET plex_path_prefix = '/music', local_path_prefix = '/music'",
+                "UPDATE libraries SET plex_path_prefix = '/music', local_path_prefix = '/music'",
                 "UPDATE music_folders SET path = '/music'",
                 "UPDATE tracks SET file_path = replace(file_path, '/m/', '/music/'),"
                 " part_key = replace(part_key, '/m/', '/music/')",
@@ -92,11 +92,11 @@ async def _folder(prefix: str | None = "/m") -> int:
             assert isinstance(own, int)
             return own
         await db.execute(
-            text("UPDATE plex_servers SET plex_path_prefix = :p, local_path_prefix = '/music'"),
+            text("UPDATE libraries SET plex_path_prefix = :p, local_path_prefix = '/music'"),
             {"p": prefix},
         )
         await db.commit()
-        server_id = await db.scalar(text("SELECT id FROM plex_servers LIMIT 1"))
+        server_id = await db.scalar(text("SELECT id FROM libraries LIMIT 1"))
     assert isinstance(server_id, int)
     return server_id
 

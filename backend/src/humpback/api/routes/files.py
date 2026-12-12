@@ -40,9 +40,9 @@ from humpback.db.models import (
     Artist,
     FileScan,
     ItemTag,
+    Library,
     MediaFile,
     NfoFile,
-    PlexServer,
     Tag,
     TagChange,
     TagChangeSet,
@@ -70,7 +70,7 @@ def _scan_out(scan: FileScan | None) -> FileScanOut | None:
 @router.get("/summary", response_model=FilesSummaryOut)
 async def files_summary(server_id: int, db: DbDep, user: UserDep) -> FilesSummaryOut:
     us = await owner_server(db, user, server_id)
-    server = await db.get(PlexServer, us.server_id)
+    server = await db.get(Library, us.server_id)
     assert server is not None
     counts = (
         await db.execute(
@@ -104,7 +104,7 @@ async def files_summary(server_id: int, db: DbDep, user: UserDep) -> FilesSummar
 async def start_scan(server_id: int, db: DbDep, user: UserDep) -> FileScanOut:
     """Scan the music folder (in the worker): new and changed files' tags are read."""
     us = await owner_server(db, user, server_id)
-    server = await db.get(PlexServer, us.server_id)
+    server = await db.get(Library, us.server_id)
     assert server is not None
     if not (server.plex_path_prefix and server.local_path_prefix):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Set up the music folder first.")
@@ -244,7 +244,7 @@ async def album_files(server_id: int, album_key: int, db: DbDep, user: UserDep) 
             select(func.count()).where(FileScan.server_id == us.server_id, FileScan.kind == "scan")
         )
     )
-    server = await db.get(PlexServer, us.server_id)
+    server = await db.get(Library, us.server_id)
     shut = await music_folders.locked(db, server) if server else frozenset()
     read_only = any(media is not None and media.folder_id in shut for _, _, media in rows)
     return AlbumFilesOut(scanned=scanned, read_only=read_only, tracks=tracks)
@@ -259,7 +259,7 @@ async def files_settings(
 ) -> FilesSummaryOut:
     """Allow (or stop) editing tags: it writes to the music files."""
     us = await owner_server(db, user, server_id)
-    server = await db.get(PlexServer, us.server_id)
+    server = await db.get(Library, us.server_id)
     assert server is not None
     if server.kind == "own":  # (each folder has its own: Settings → Library → Folders)
         await music_folders.allow_all(db, server, body.tag_editing)
@@ -269,9 +269,9 @@ async def files_settings(
     return await files_summary(server_id, db, user)
 
 
-async def _editable(db: DbDep, user: User, server_id: int) -> tuple[UserServer, PlexServer]:
+async def _editable(db: DbDep, user: User, server_id: int) -> tuple[UserServer, Library]:
     us = await owner_server(db, user, server_id)
-    server = await db.get(PlexServer, us.server_id)
+    server = await db.get(Library, us.server_id)
     assert server is not None
     if not server.tag_editing:
         raise HTTPException(

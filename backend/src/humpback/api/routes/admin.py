@@ -107,7 +107,7 @@ from humpback.db.instance import (
     set_tidal_client,
     set_unsplash_access_key,
 )
-from humpback.db.models import Invite, PlexServer, User, UserServer
+from humpback.db.models import Invite, Library, User, UserServer
 from humpback.history import scrobblers
 from humpback.history.lastfm import (
     INVALID_API_KEY,
@@ -127,10 +127,10 @@ router = APIRouter(prefix="/api/admin", tags=["admin"])
 @router.get("/servers", response_model=list[AdminServerOut])
 async def list_all_servers(db: DbDep, _: AdminDep) -> list[AdminServerOut]:
     rows = await db.execute(
-        select(PlexServer, func.count(UserServer.id))
+        select(Library, func.count(UserServer.id))
         .outerjoin(UserServer)
-        .group_by(PlexServer.id)
-        .order_by(PlexServer.name)
+        .group_by(Library.id)
+        .order_by(Library.name)
     )
     return [
         AdminServerOut(
@@ -148,7 +148,7 @@ async def list_all_servers(db: DbDep, _: AdminDep) -> list[AdminServerOut]:
 async def update_server(
     server_id: int, body: AdminServerIn, db: DbDep, _: AdminDep
 ) -> AdminServerOut:
-    server = await db.get(PlexServer, server_id)
+    server = await db.get(Library, server_id)
     if server is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Server not found")
     server.approved = body.approved

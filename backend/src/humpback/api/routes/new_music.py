@@ -10,7 +10,7 @@ from humpback.api.deps import DbDep, SettingsDep, UserDep
 from humpback.api.routes.artwork import owner_server
 from humpback.api.schemas import NewMusicIn, NewMusicLyricsWrite, NewMusicOut
 from humpback.db.instance import get_fanart_api_key
-from humpback.db.models import PlexServer
+from humpback.db.models import Library
 
 router = APIRouter(prefix="/api/servers/{server_id}/new-music", tags=["new music"])
 
@@ -18,7 +18,7 @@ router = APIRouter(prefix="/api/servers/{server_id}/new-music", tags=["new music
 async def _out(
     db: DbDep, settings: SettingsDep, server_id: int, value: new_music.NewMusicSettings
 ) -> NewMusicOut:
-    server = await db.get(PlexServer, server_id)
+    server = await db.get(Library, server_id)
     api_key, _ = await get_fanart_api_key(db, settings)
     return NewMusicOut(
         logos=value.logos,

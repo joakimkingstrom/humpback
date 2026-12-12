@@ -26,7 +26,7 @@ class ArtistArtwork(Base):
     __tablename__ = "artist_artwork"
     __table_args__ = (PrimaryKeyConstraint("server_id", "rating_key"),)
 
-    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     rating_key: Mapped[int] = mapped_column(BigInteger)
     # none: not looked at | custom: needs a custom image | done: happy with it
     status: Mapped[str] = mapped_column(String(8), default="none")
@@ -63,7 +63,7 @@ class ArtworkJob(Base):
     __table_args__ = (Index("ix_artwork_jobs_server", "server_id", "id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     # The owner's connection the job uses (and who started it).
     user_server_id: Mapped[int] = mapped_column(ForeignKey("user_servers.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(String(16))  # fanart | export | import

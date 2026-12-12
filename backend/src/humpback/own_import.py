@@ -69,9 +69,9 @@ from humpback.db.models import (
     BroughtFact,
     BroughtReleaseType,
     ItemTag,
+    Library,
     OwnArtistPicture,
     OwnPlaylist,
-    PlexServer,
     RadioStation,
     SimilarArtist,
     Tag,
@@ -149,7 +149,7 @@ def _named(row: Any) -> tuple[str, str, str]:
     return (row[2] or "", normalise_title(row[4] or ""), row[3] or "")
 
 
-def pair(plex: PlexServer, theirs: list[Any], ours: list[Any]) -> dict[int, int]:
+def pair(plex: Library, theirs: list[Any], ours: list[Any]) -> dict[int, int]:
     """Plex's track → ours: by the file, else by the names where that's one track on each
     side."""
     by_path = {row[1]: row[0] for row in ours if row[1]}
@@ -189,8 +189,8 @@ def _parents(
 
 async def from_plex(
     db: AsyncSession,
-    own: PlexServer,
-    plex: PlexServer,
+    own: Library,
+    plex: Library,
     *,
     ratings: bool = True,
     plays: bool = True,
@@ -241,7 +241,7 @@ async def _playlist_picture(
     db: AsyncSession,
     settings: Settings,
     client: Any,
-    own: PlexServer,
+    own: Library,
     user_id: int,
     key: int,
     playlist: dict[str, Any],
@@ -268,8 +268,8 @@ async def playlists_from_plex(
     db: AsyncSession,
     settings: Settings,
     http: httpx.AsyncClient,
-    own: PlexServer,
-    plex: PlexServer,
+    own: Library,
+    plex: Library,
     tracks: dict[int, int],
 ) -> int:
     """Each person's Plex playlists, made here from the tracks that are here too (`tracks`:
@@ -325,7 +325,7 @@ async def playlists_from_plex(
 
 
 async def stations_from_plex(
-    db: AsyncSession, own: PlexServer, plex: PlexServer, matched: dict[int, int]
+    db: AsyncSession, own: Library, plex: Library, matched: dict[int, int]
 ) -> int:
     """Each person's own radio stations on the Plex library, made on this one (`matched`:
     an item's key there → its key here). Returns how many were made. The caller commits."""
@@ -399,7 +399,7 @@ async def stations_from_plex(
 
 
 async def similar_from_plex(
-    db: AsyncSession, own: PlexServer, plex: PlexServer, matched: dict[int, int]
+    db: AsyncSession, own: Library, plex: Library, matched: dict[int, int]
 ) -> int:
     """Each artist's similar artists as Plex has them (the last sync's), for the artists that
     are here too: every name Plex lists, whether that artist is in this library or not (one
@@ -456,7 +456,7 @@ async def similar_from_plex(
 
 
 async def about_from_plex(
-    db: AsyncSession, own: PlexServer, plex: PlexServer, matched: dict[int, int]
+    db: AsyncSession, own: Library, plex: Library, matched: dict[int, int]
 ) -> int:
     """What Plex knew about the music, for the albums and artists that are here too (the
     last sync's, nothing is asked of Plex): their styles and moods and the artists'
@@ -603,7 +603,7 @@ async def apply_brought(db: AsyncSession, own_id: int) -> None:
 
 
 async def facts_from_plex(
-    db: AsyncSession, own: PlexServer, plex: PlexServer, matched: dict[int, int]
+    db: AsyncSession, own: Library, plex: Library, matched: dict[int, int]
 ) -> int:
     """When each artist, album and track was added to Plex's library, and each album's
     record label and critic rating, for those that are here too (the last sync's). Two of
@@ -652,7 +652,7 @@ _POPULARITY = text(
 
 
 async def popularity_from_plex(
-    db: AsyncSession, own: PlexServer, plex: PlexServer, tracks: dict[int, int]
+    db: AsyncSession, own: Library, plex: Library, tracks: dict[int, int]
 ) -> int:
     """How popular Plex says each track is (Last.fm's listeners, as the last sync had
     them), for the tracks that are here too; the albums' and artists' are then worked out
@@ -707,7 +707,7 @@ IMPORT = "own_library.import"
 doing. For the import's window, which can be left and come back to."""
 
 
-async def remember(db: AsyncSession, plex: PlexServer, came: dict[str, Any]) -> None:
+async def remember(db: AsyncSession, plex: Library, came: dict[str, Any]) -> None:
     await put_instance_value(
         db,
         IMPORT,
@@ -735,7 +735,7 @@ async def pictures_fetched(db: AsyncSession, plex_id: int, done: int) -> None:
         )
 
 
-async def pictures_to_bring(db: AsyncSession, own: PlexServer, plex: PlexServer) -> list[Any]:
+async def pictures_to_bring(db: AsyncSession, own: Library, plex: Library) -> list[Any]:
     """The artists here whose pictures Plex has and we haven't brought yet: (our key, Plex's
     picture or None, Plex's large picture or None), only what's still to fetch."""
     theirs, ours = await _tracks(db, plex.id), await _tracks(db, own.id)
@@ -768,7 +768,7 @@ async def pictures_to_bring(db: AsyncSession, own: PlexServer, plex: PlexServer)
 
 
 async def pictures_from_plex(
-    db: AsyncSession, settings: Settings, http: httpx.AsyncClient, own: PlexServer, plex: PlexServer
+    db: AsyncSession, settings: Settings, http: httpx.AsyncClient, own: Library, plex: Library
 ) -> int:
     """Bring over artists' pictures from Plex: each artist's own picture and the large one
     behind their page, for the artists that are here too. They're kept with Humpback's data

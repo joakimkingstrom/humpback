@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from sqlalchemy import delete, select
 
 from humpback.db import get_sessionmaker
-from humpback.db.models import AlbumColour, PlexServer, Tag, User
+from humpback.db.models import AlbumColour, Library, Tag, User
 from tests.fakes import CSRF, FakePlex
 from tests.own import owner_with_own_library
 from tests.test_stats import add_listens
@@ -33,7 +33,7 @@ async def test_rewind(app: FastAPI, plex: FakePlex) -> None:
         ],
     )
     async with get_sessionmaker()() as db:
-        server = await db.scalar(select(PlexServer))
+        server = await db.scalar(select(Library))
         assert server is not None
         db.add(
             AlbumColour(

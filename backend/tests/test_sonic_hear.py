@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from humpback import sonic_hear
 from humpback.db import get_sessionmaker
-from humpback.db.models import PlexServer, Track, TrackAnalysis, TrackInstrument
+from humpback.db.models import Library, Track, TrackAnalysis, TrackInstrument
 from tests.fakes import CSRF, FakePlex
 from tests.own import connection, owner_with_own_library, signed_in
 from tests.test_sync import run_queued_syncs
@@ -28,7 +28,7 @@ async def analysed() -> int:
     """Five analysed tracks. The analysis hears a Hammond in the second half of 303 and,
     barely, in one stretch of 304; a saxophone all over 301."""
     async with get_sessionmaker()() as db:
-        server_id = await db.scalar(select(PlexServer.id))
+        server_id = await db.scalar(select(Library.id))
         assert server_id is not None
         for key in (300, 301, 303, 304, 305):
             db.add(TrackAnalysis(server_id=server_id, rating_key=key, audio_id=audio(key)))

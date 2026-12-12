@@ -41,11 +41,11 @@ from humpback.db.models import (
     Album,
     Artist,
     ItemTag,
+    Library,
     LibrarySection,
     Peer,
     PeerLibrary,
     PeerShare,
-    PlexServer,
     SharedItem,
     Track,
     TrackAnalysis,
@@ -417,7 +417,7 @@ async def sync(
     http: httpx.AsyncClient,
     me: OurKey,
     peer: Peer,
-    own: PlexServer,
+    own: Library,
     person: str,
 ) -> dict[str, int]:
     """Fetch a paired server's catalogue (on `person`'s behalf: one of ours it's shared

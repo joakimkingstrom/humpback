@@ -26,7 +26,7 @@ from humpback.artwork.sources import Candidate, SourceError
 from humpback.artwork.text import TextLogo
 from humpback.config import Settings
 from humpback.db.instance import get_fanart_api_key
-from humpback.db.models import Artist, ArtistArtwork, ImageSearchCache, PlexServer
+from humpback.db.models import Artist, ArtistArtwork, ImageSearchCache, Library
 from humpback.own_client import OwnClient
 from humpback.plex.server import READ_ONLY, PlexServerClient
 from humpback.plex.tv import PlexError
@@ -299,7 +299,7 @@ async def apply(
     folder: str | None = None
     folder_error: str | None = None
     queued = False
-    server = await db.get(PlexServer, artist.server_id)
+    server = await db.get(Library, artist.server_id)
     if server is not None and server.folder_save:
         if in_worker:
             folder, folder_error = await _save_folder(db, server, artist, jpeg)
@@ -349,7 +349,7 @@ class Applied:
 
 
 async def _save_folder(
-    db: AsyncSession, server: PlexServer, artist: Artist, jpeg: bytes
+    db: AsyncSession, server: Library, artist: Artist, jpeg: bytes
 ) -> tuple[str | None, str | None]:
     try:
         return str(await save_to_folder(db, server, artist, jpeg)), None

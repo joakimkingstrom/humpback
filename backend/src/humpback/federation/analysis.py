@@ -37,9 +37,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import own_library, sonic_file
 from humpback.db.models import (
+    Library,
     Peer,
     PeerLibrary,
-    PlexServer,
     SharedItem,
     SonicImport,
     Track,
@@ -62,13 +62,13 @@ MOST_DIMS = 4096
 # --- the giving side ------------------------------------------------------------------------
 
 
-async def version(db: AsyncSession, own: PlexServer) -> int:
+async def version(db: AsyncSession, own: Library) -> int:
     """Which version of the analysis this server's tracks were analysed by (0: none are)."""
     found = await db.get(SonicImport, own.id)
     return found.analysis_version if found and found.matched else 0
 
 
-def _ours(own: PlexServer) -> Any:
+def _ours(own: Library) -> Any:
     """The music folder's analysed tracks."""
     return (
         select(Track.rating_key, TrackAnalysis)
@@ -82,14 +82,14 @@ def _ours(own: PlexServer) -> Any:
     )
 
 
-async def listed(db: AsyncSession, own: PlexServer, after: int) -> list[list[Any]]:
+async def listed(db: AsyncSession, own: Library, after: int) -> list[list[Any]]:
     """Which tracks are analysed: [key, audio id] for those with keys above `after`."""
     rows = await db.execute(_ours(own).where(Track.rating_key > after).limit(LISTED))
     return [[key, analysis.audio_id] for key, analysis in rows]
 
 
 async def full(
-    db: AsyncSession, data_dir: Path, own: PlexServer, keys: list[int]
+    db: AsyncSession, data_dir: Path, own: Library, keys: list[int]
 ) -> list[dict[str, Any]]:
     """These tracks' analysis: measurements, styles, and the numbers they're compared by."""
     rows = (await db.execute(_ours(own).where(Track.rating_key.in_(keys[:PAGE])))).all()
@@ -157,7 +157,7 @@ def _numbers(given: dict[str, str]) -> list[tuple[str, bytes]]:
     return out
 
 
-async def our_version(db: AsyncSession, data_dir: Path, own: PlexServer, peer_id: int) -> int:
+async def our_version(db: AsyncSession, data_dir: Path, own: Library, peer_id: int) -> int:
     """The version of the analysis a paired server's numbers have to be of: our own tracks',
     else what another pairing already gave (0: any will do)."""
     found = await db.get(SonicImport, own.id)
@@ -171,7 +171,7 @@ async def our_version(db: AsyncSession, data_dir: Path, own: PlexServer, peer_id
     return 0
 
 
-async def _drop(db: AsyncSession, own: PlexServer, keys: list[int]) -> None:
+async def _drop(db: AsyncSession, own: Library, keys: list[int]) -> None:
     for start in range(0, len(keys), 5000):
         await db.execute(
             delete(TrackAnalysis).where(
@@ -186,7 +186,7 @@ async def fetch(
     http: httpx.AsyncClient,
     me: OurKey,
     peer: Peer,
-    own: PlexServer,
+    own: Library,
     person: str,
     data_dir: Path,
 ) -> int:

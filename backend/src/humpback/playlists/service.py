@@ -13,7 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.config import Settings
-from humpback.db.models import Artist, Playlist, PlexServer, Track, UserServer
+from humpback.db.models import Artist, Library, Playlist, Track, UserServer
 from humpback.playlists import images
 from humpback.playlists.builder import Song, matching_songs, pick
 from humpback.playlists.definition import Definition
@@ -119,7 +119,7 @@ async def build(
     if playlist is None:
         return
     us = await db.get(UserServer, playlist.user_server_id)
-    server = await db.get(PlexServer, us.server_id) if us else None
+    server = await db.get(Library, us.server_id) if us else None
     if us is None or server is None:
         return
     playlist.status = "running"
@@ -228,7 +228,7 @@ async def m3u(db: AsyncSession, us: UserServer, playlist: Playlist, relative: bo
     by_key = {r[0]: r for r in rows}
     root = ""
     if relative:
-        server = await db.get(PlexServer, us.server_id)
+        server = await db.get(Library, us.server_id)
         if server is not None and server.plex_path_prefix:
             root = server.plex_path_prefix.rstrip("/") + "/"
         else:

@@ -18,7 +18,7 @@ from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.config import Settings
-from humpback.db.models import Listen, PlaySession, PlexServer, User, UserServer
+from humpback.db.models import Library, Listen, PlaySession, User, UserServer
 from humpback.history import stats
 from humpback.history.geo import GeoLookup, Place, geo_lookup
 from humpback.plex.tv import PlexError, PlexTvClient
@@ -36,7 +36,7 @@ async def refresh_public_addresses(
     db: AsyncSession, http: httpx.AsyncClient, settings: Settings
 ) -> int:
     """Ask plex.tv (as an owner) for the public address of servers that lack one."""
-    servers = list(await db.scalars(select(PlexServer).where(PlexServer.public_address.is_(None))))
+    servers = list(await db.scalars(select(Library).where(Library.public_address.is_(None))))
     if not servers:
         return 0
     cipher = token_cipher(settings)
@@ -77,7 +77,7 @@ class Placer:
         if server_id is None:
             return None
         if server_id not in self._servers:
-            server = await self._db.get(PlexServer, server_id)
+            server = await self._db.get(Library, server_id)
             self._servers[server_id] = self._geo.place(server.public_address) if server else None
         return self._servers[server_id]
 

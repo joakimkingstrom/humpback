@@ -13,7 +13,7 @@ from humpback import new_music
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.instance import set_fanart_api_key
-from humpback.db.models import Album, Artist, ArtworkJob, FileScan, Notification, PlexServer
+from humpback.db.models import Album, Artist, ArtworkJob, FileScan, Library, Notification
 from tests.fakes import CSRF, FakePlex
 from tests.own import connection, owner_with_own_library, signed_in
 
@@ -29,7 +29,7 @@ async def test_new_music_gets_logos_covers_and_lyrics(app: FastAPI, plex: FakePl
 
     async with get_sessionmaker()() as db:
         await set_fanart_api_key(db, get_settings(), "f" * 32)
-        await db.execute(update(PlexServer).values(local_path_prefix="/music", tag_editing=True))
+        await db.execute(update(Library).values(local_path_prefix="/music", tag_editing=True))
         await db.commit()
     body = {
         "logos": True, "covers": True, "lyrics": True,
@@ -40,7 +40,7 @@ async def test_new_music_gets_logos_covers_and_lyrics(app: FastAPI, plex: FakePl
     since = dt.datetime.fromisoformat(on["since"])
 
     async with get_sessionmaker()() as db:
-        server_id = await db.scalar(select(PlexServer.id))
+        server_id = await db.scalar(select(Library.id))
         assert server_id is not None
         # What was in the library already isn't new.
         assert await new_music.act(db, get_settings(), server_id) == {}
@@ -78,14 +78,14 @@ async def test_what_cant_be_done_is_said(app: FastAPI, plex: FakePlex) -> None:
     """No fanart.tv key: no logos; tag editing off: lyrics looked up, not written."""
     owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
-        await db.execute(update(PlexServer).values(local_path_prefix="/music"))
+        await db.execute(update(Library).values(local_path_prefix="/music"))
         await db.commit()
     body = {"logos": True, "covers": False, "lyrics": True, "lyrics_write": {"sidecar": True}}
     since = dt.datetime.fromisoformat(
         (await owner.put(f"/api/servers/{sid}/new-music", json=body, headers=CSRF)).json()["since"]
     )
     async with get_sessionmaker()() as db:
-        server_id = await db.scalar(select(PlexServer.id))
+        server_id = await db.scalar(select(Library.id))
         assert server_id is not None
         later = since + dt.timedelta(minutes=1)
         await db.execute(update(Album).where(Album.rating_key == 202).values(first_seen_at=later))

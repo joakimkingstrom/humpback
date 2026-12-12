@@ -21,13 +21,13 @@ from humpback.api.schemas import (
     OwnScheduleIn,
 )
 from humpback.api.schemas.library import IMPORT_PARTS, OwnImportMineIn, OwnImportMineOut
-from humpback.db.models import FileScan, MediaFile, PlexServer, UserServer
+from humpback.db.models import FileScan, Library, MediaFile, UserServer
 
 router = APIRouter(prefix="/api/own-library", tags=["own library"])
 ACTIVE = ("queued", "running")
 
 
-async def _out(db: AsyncSession, server: PlexServer | None) -> OwnLibraryOut:
+async def _out(db: AsyncSession, server: Library | None) -> OwnLibraryOut:
     if server is None:
         return OwnLibraryOut(cover_px=await own_library.cover_px(db))
     scan = await db.scalar(
@@ -74,7 +74,7 @@ async def _out(db: AsyncSession, server: PlexServer | None) -> OwnLibraryOut:
     )
 
 
-async def _scanning(db: AsyncSession, server: PlexServer) -> bool:
+async def _scanning(db: AsyncSession, server: Library) -> bool:
     active = await db.scalar(
         select(FileScan.id)
         .where(
@@ -85,7 +85,7 @@ async def _scanning(db: AsyncSession, server: PlexServer) -> bool:
     return active is not None
 
 
-async def _scan(db: AsyncSession, server: PlexServer, folder_id: int | None = None) -> None:
+async def _scan(db: AsyncSession, server: Library, folder_id: int | None = None) -> None:
     """Queue a scan of every folder (or of one), unless one is under way."""
     from humpback.worker import enqueue_file_scan
 
@@ -132,7 +132,7 @@ async def scan(db: DbDep, _: AdminDep) -> OwnLibraryOut:
     return await _out(db, server)
 
 
-async def _library(db: AsyncSession) -> PlexServer:
+async def _library(db: AsyncSession) -> Library:
     server = await own_library.find(db)
     if server is None or not server.local_path_prefix:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No library of its own yet")
@@ -252,7 +252,7 @@ async def import_from_plex(
     away (an artist's similar artists are replaced by Plex's), so it can be run again."""
     parts = set((body or OwnImportIn()).parts)
     own = await own_library.find(db)
-    plex = await db.get(PlexServer, server_id)
+    plex = await db.get(Library, server_id)
     if own is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Set the music folder up first")
     if plex is None or plex.kind != "plex":
@@ -313,7 +313,7 @@ async def import_mine_from_plex(
     to bring). Takes nothing away, so it can be run again."""
     parts = set((body or OwnImportMineIn()).parts)
     own = await own_library.find(db)
-    plex = await db.get(PlexServer, server_id)
+    plex = await db.get(Library, server_id)
     if own is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no music folder here yet")
     connected = plex is not None and await db.scalar(

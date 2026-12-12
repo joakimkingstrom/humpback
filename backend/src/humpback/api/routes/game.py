@@ -40,7 +40,7 @@ from humpback.db.models import (
     Artist,
     GameRound,
     GameStats,
-    PlexServer,
+    Library,
     Track,
     User,
     UserServer,
@@ -455,7 +455,7 @@ async def add_to_game_playlist(
     if not songs:
         raise HTTPException(status.HTTP_409_CONFLICT, f"No tracks by {artist.title} to add.")
     name = load_preferences(user).game.playlist.strip()
-    server = await db.get(PlexServer, us.server_id)
+    server = await db.get(Library, us.server_id)
     assert server is not None
     client = writing_client(us, cipher, settings, http)
     try:

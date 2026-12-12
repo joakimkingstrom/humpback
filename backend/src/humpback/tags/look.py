@@ -32,7 +32,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.artwork.folders import is_empty
-from humpback.db.models import FileScan, MusicDir, MusicFolder, PlexServer
+from humpback.db.models import FileScan, Library, MusicDir, MusicFolder
 
 KIND = "quick"
 CHUNK = 5000
@@ -106,7 +106,7 @@ def changed(before: dict[str, float], now: dict[str, float]) -> dict[str, Any]:
     return {"flat": flat, "deep": deep}
 
 
-async def look(db: AsyncSession, server: PlexServer) -> list[FileScan]:
+async def look(db: AsyncSession, server: Library) -> list[FileScan]:
     """Look at the folders of every music folder that's scanned automatically, and make a
     small scan (queued by the caller) for each with something changed. A music folder that
     no full scan has read yet is left to that; so is one that isn't there or is empty (not

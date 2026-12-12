@@ -12,7 +12,7 @@ from sqlalchemy import ColumnElement, func, or_, select
 from humpback import own_library, own_merges
 from humpback.api.deps import AdminDep, DbDep
 from humpback.api.schemas import MergeCandidatesOut, MergeIn, MergeOut, MergeSide, MergesOut
-from humpback.db.models import Album, Artist, OwnMerge, PlexServer, Track
+from humpback.db.models import Album, Artist, Library, OwnMerge, Track
 from humpback.library.queries import like_pattern
 from humpback.sync.parse import normalise_artist, normalise_title
 
@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api/merges", tags=["library"])
 MOST = 30
 
 
-async def _library(db: DbDep) -> PlexServer:
+async def _library(db: DbDep) -> Library:
     own = await own_library.find(db)
     if own is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no library of Humpback's own.")

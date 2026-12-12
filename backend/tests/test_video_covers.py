@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from sqlalchemy import select
 
 from humpback.db import get_sessionmaker
-from humpback.db.models import FolderVideo, MediaFile, PlexServer, User, UserServer
+from humpback.db.models import FolderVideo, Library, MediaFile, User, UserServer
 from humpback.tags.read import is_video_cover
 from humpback.tags.scan import scan_videos, video_folder, walk_all
 from tests.fakes import FakePlex
@@ -49,7 +49,7 @@ async def test_video_covers(
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
         us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))
         assert us is not None
-        server = await db.get(PlexServer, us.server_id)
+        server = await db.get(Library, us.server_id)
         assert server is not None
         # OK Computer's songs in a disc folder under the video; OKNOTOK's elsewhere.
         for key, path in (
@@ -81,7 +81,7 @@ async def test_video_covers(
     # Gone from the folder: forgotten, and its copy deleted.
     (ok / "cover.mp4").unlink()
     async with get_sessionmaker()() as db:
-        server = await db.get(PlexServer, server.id)
+        server = await db.get(Library, server.id)
         assert server is not None
         await scan_videos(db, server, root, walk_all(root).videos)
         assert list(await db.scalars(select(FolderVideo))) == []

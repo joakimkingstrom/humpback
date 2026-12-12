@@ -30,7 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import music_folders
 from humpback.artwork.folders import map_path
-from humpback.db.models import PlexServer, SonicImport, Track, TrackAnalysis
+from humpback.db.models import Library, SonicImport, Track, TrackAnalysis
 
 log = logging.getLogger(__name__)
 
@@ -822,7 +822,7 @@ async def _note(db: AsyncSession, server_id: int, **values: Any) -> None:
 
 
 async def import_server(
-    db: AsyncSession, path: Path, server: PlexServer, data_dir: Path | None = None
+    db: AsyncSession, path: Path, server: Library, data_dir: Path | None = None
 ) -> int | None:
     """Match the results file's tracks to a server's and copy what's new. Returns how many of
     the server's tracks are analysed; None when there was nothing to go by (and the status
@@ -981,7 +981,7 @@ async def read(db: AsyncSession, path: Path, data_dir: Path) -> dict[int, int]:
     done: dict[int, int] = {}
     if changed(path) is None:
         return done
-    for server in list(await db.scalars(select(PlexServer).order_by(PlexServer.id))):
+    for server in list(await db.scalars(select(Library).order_by(Library.id))):
         matched = await import_server(db, path, server, data_dir)
         if matched is not None:
             done[server.id] = matched

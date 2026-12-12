@@ -32,8 +32,8 @@ from humpback import music_folders
 from humpback.config import Settings
 from humpback.db.models import (
     FileScan,
+    Library,
     MediaFile,
-    PlexServer,
     TagChange,
     TagChangeSet,
     Track,
@@ -214,12 +214,12 @@ async def run_lookup(
     now = dt.datetime.now(dt.UTC)
     job.status, job.started_at, job.updated_at = "running", now, now
     await db.commit()
-    server: PlexServer | None = None
+    server: Library | None = None
     change_set: TagChangeSet | None = None
     undo = False  # cancelled, taking out what was written
     touched: set[tuple[int | None, str]] = set()
     try:
-        server = await db.get(PlexServer, job.server_id)
+        server = await db.get(Library, job.server_id)
         if server is None or not server.local_path_prefix:
             raise LookupStopped("Set up the music folder first (Settings → Library).")
         roots = await music_folders.resolved(db, server)
@@ -369,14 +369,14 @@ def describe(write: dict[str, Any], albums: list[Any], *, as_found: bool = False
 
 
 async def _still_editable(db: AsyncSession, server_id: int) -> bool:
-    return bool(await db.scalar(select(PlexServer.tag_editing).where(PlexServer.id == server_id)))
+    return bool(await db.scalar(select(Library.tag_editing).where(Library.id == server_id)))
 
 
 async def _finish_edit(
     db: AsyncSession,
     http: httpx.AsyncClient,
     settings: Settings,
-    server: PlexServer,
+    server: Library,
     job: FileScan,
     set_id: int,
     touched: set[tuple[int | None, str]],
@@ -725,7 +725,7 @@ def write_sidecar(root: Path, relative: str, expected: str | None, new: str | No
 async def apply_lyrics(
     db: AsyncSession,
     roots: Roots,
-    server: PlexServer,
+    server: Library,
     set_id: int,
     touched: set[tuple[int | None, str]],
 ) -> None:

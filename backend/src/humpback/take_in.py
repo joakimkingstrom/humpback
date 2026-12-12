@@ -60,9 +60,9 @@ from humpback.db.models import (
     BroughtReleaseType,
     Claim,
     ItemTag,
+    Library,
     MediaFile,
     MetadataSuggestion,
-    PlexServer,
     SongCover,
     Tag,
     Track,
@@ -319,7 +319,7 @@ async def _release_claims(
     return out
 
 
-async def apply(db: AsyncSession, server: PlexServer) -> dict[str, int]:
+async def apply(db: AsyncSession, server: Library) -> dict[str, int]:
     """Put what's taken in on top of the library the tags describe. Returns, by field, how
     many albums have something taken in. Run after each scan; safe to run at any time."""
     sid = server.id
@@ -528,7 +528,7 @@ async def _put_members(
 _LOOKUPS = ((COUNTRY, "countries"), (MEMBERS, "band_members"))
 
 
-async def settle_lookups(db: AsyncSession, server: PlexServer) -> dict[str, int]:
+async def settle_lookups(db: AsyncSession, server: Library) -> dict[str, int]:
     """Friends' answers about artists, by the rules: put where this server's own would be
     (when it has none), offered for review, or not used at all. Returns how many of each
     are in use."""
@@ -736,7 +736,7 @@ async def covers_everywhere(db: AsyncSession) -> None:
     """`apply_covers` for every library (after Cover songs looked more up, or a cover was
     marked by hand), with the settings page's count kept in step."""
     own = await own_library.find(db)
-    for server_id in list(await db.scalars(select(PlexServer.id))):
+    for server_id in list(await db.scalars(select(Library.id))):
         used = await apply_covers(db, server_id)
         if own is not None and server_id == own.id:
             kept = dict(await get_instance_value(db, APPLIED_KEY) or {})
@@ -746,7 +746,7 @@ async def covers_everywhere(db: AsyncSession) -> None:
                 await db.commit()
 
 
-async def settle(db: AsyncSession, server: PlexServer) -> dict[str, int]:
+async def settle(db: AsyncSession, server: Library) -> dict[str, int]:
     """What's taken in, put on the library as it is (after a scan has built it, or when a
     suggestion was accepted). The counts are kept for the settings page."""
     counts = await apply(db, server) | await settle_lookups(db, server)
@@ -758,7 +758,7 @@ async def settle(db: AsyncSession, server: PlexServer) -> dict[str, int]:
     return counts
 
 
-async def retake(db: AsyncSession, server: PlexServer) -> dict[str, int]:
+async def retake(db: AsyncSession, server: Library) -> dict[str, int]:
     """Everything again, from the tags up: the library as the files have it, then what's
     taken in by the rules as they are now (after a rule changed, new answers came, or a
     paired server's metadata was taken out)."""

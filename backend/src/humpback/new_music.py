@@ -33,9 +33,9 @@ from humpback.db.models import (
     Artist,
     ArtworkJob,
     FileScan,
+    Library,
     MediaFile,
     MusicFolder,
-    PlexServer,
     Track,
     User,
     UserServer,
@@ -139,7 +139,7 @@ async def act(
         .order_by(UserServer.id)
         .limit(1)
     )
-    server = await db.get(PlexServer, server_id)
+    server = await db.get(Library, server_id)
     if us is None or server is None or not us.music_section_keys:
         return {}
     own = server.kind == "own"

@@ -106,14 +106,14 @@ class Session(Base):
     user: Mapped[User] = relationship(back_populates="sessions")
 
 
-class PlexServer(TimestampMixin, Base):
-    __tablename__ = "plex_servers"
+class Library(TimestampMixin, Base):
+    __tablename__ = "libraries"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     machine_identifier: Mapped[str] = mapped_column(String(64), unique=True)
     name: Mapped[str] = mapped_column(String(255))
     # plex: a Plex server's library, mirrored. own: a library of Humpback's own, from the
-    # music folder's files (humpback.own_library; the table's name is from before that).
+    # music folder's files (humpback.own_library).
     kind: Mapped[str] = mapped_column(String(8), default="plex", server_default="plex")
     # Approved servers: in "servers" access mode, users need access to one of these.
     approved: Mapped[bool] = mapped_column(default=False)
@@ -143,7 +143,7 @@ class UserServer(TimestampMixin, Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     server_id: Mapped[int] = mapped_column(
-        ForeignKey("plex_servers.id", ondelete="CASCADE"), index=True
+        ForeignKey("libraries.id", ondelete="CASCADE"), index=True
     )
     # Server access token, encrypted (purpose "user_server.access_token").
     access_token_enc: Mapped[str] = mapped_column(Text)
@@ -161,7 +161,7 @@ class UserServer(TimestampMixin, Base):
     ready_made_given: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True))
 
     user: Mapped[User] = relationship(back_populates="servers")
-    server: Mapped[PlexServer] = relationship(back_populates="users", lazy="joined")
+    server: Mapped[Library] = relationship(back_populates="users", lazy="joined")
 
 
 class AppPassword(Base):

@@ -21,7 +21,7 @@ from humpback.db.models import (
     Artist,
     FileScan,
     ItemTag,
-    PlexServer,
+    Library,
     RadioStation,
     SimilarArtist,
     Tag,
@@ -116,7 +116,7 @@ async def test_the_folders_files_become_a_library(
 
     artists = dict(
         await _rows(
-            "SELECT a.title, a.mbid FROM artists a JOIN plex_servers s ON s.id = a.server_id"
+            "SELECT a.title, a.mbid FROM artists a JOIN libraries s ON s.id = a.server_id"
             " WHERE s.kind = 'own'"
         )
     )
@@ -127,7 +127,7 @@ async def test_the_folders_files_become_a_library(
     }
     albums = await _rows(
         "SELECT al.title, ar.title, al.year, al.track_count, al.release_type FROM albums al"
-        " JOIN plex_servers s ON s.id = al.server_id"
+        " JOIN libraries s ON s.id = al.server_id"
         " JOIN artists ar ON ar.server_id = al.server_id AND ar.rating_key = al.artist_rating_key"
         " WHERE s.kind = 'own' ORDER BY 1"
     )
@@ -138,7 +138,7 @@ async def test_the_folders_files_become_a_library(
     ]
     tracks = await _rows(
         "SELECT t.title, t.number, t.original_title, t.file_path, t.file_format, t.duration_ms"
-        " FROM tracks t JOIN plex_servers s ON s.id = t.server_id WHERE s.kind = 'own' ORDER BY 1"
+        " FROM tracks t JOIN libraries s ON s.id = t.server_id WHERE s.kind = 'own' ORDER BY 1"
     )
     assert [(t[0], t[1], t[2]) for t in tracks] == [
         ("A demo", None, None),  # (no tags: named by its file)
@@ -157,13 +157,12 @@ async def test_the_folders_files_become_a_library(
     # Genres come from the tags, on the album and its artist.
     genres = await _rows(
         "SELECT g.name, count(*) FROM item_tags i JOIN tags g ON g.id = i.tag_id"
-        " JOIN plex_servers s ON s.id = i.server_id WHERE s.kind = 'own' GROUP BY 1 ORDER BY 1"
+        " JOIN libraries s ON s.id = i.server_id WHERE s.kind = 'own' GROUP BY 1 ORDER BY 1"
     )
     assert [tuple(g) for g in genres] == [("Rock", 2), ("Trip Hop", 2)]
     # Plex's library is as it was.
     plex_tracks = await _rows(
-        "SELECT count(*) FROM tracks t JOIN plex_servers s ON s.id = t.server_id"
-        " WHERE s.kind = 'plex'"
+        "SELECT count(*) FROM tracks t JOIN libraries s ON s.id = t.server_id WHERE s.kind = 'plex'"
     )
     assert plex_tracks[0][0] == 6
 
@@ -176,7 +175,7 @@ async def test_keys_survive_renaming_and_follow_what_is_there(
     await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
     await _scanned(owner)
     sql = (
-        "SELECT t.title, t.rating_key FROM tracks t JOIN plex_servers s ON s.id = t.server_id"
+        "SELECT t.title, t.rating_key FROM tracks t JOIN libraries s ON s.id = t.server_id"
         " WHERE s.kind = 'own'"
     )
     before = dict(await _rows(sql))
@@ -209,7 +208,7 @@ async def test_keys_survive_renaming_and_follow_what_is_there(
     assert "A demo" not in after
     paths = dict(
         await _rows(
-            "SELECT t.title, t.file_path FROM tracks t JOIN plex_servers s ON s.id = t.server_id"
+            "SELECT t.title, t.file_path FROM tracks t JOIN libraries s ON s.id = t.server_id"
             " WHERE s.kind = 'own'"
         )
     )
@@ -423,7 +422,7 @@ async def test_everyone_sees_it_with_the_covers_from_the_files(
     # A track has its file's cover, else its album's.
     tracks = dict(
         await _rows(
-            "SELECT t.title, t.thumb FROM tracks t JOIN plex_servers s ON s.id = t.server_id"
+            "SELECT t.title, t.thumb FROM tracks t JOIN libraries s ON s.id = t.server_id"
             " WHERE s.kind = 'own'"
         )
     )
@@ -468,7 +467,7 @@ async def test_ratings_and_plays_come_over_from_plex(
     owner, _ = await owner_with_library(app, plex)
     await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
     assert (await _scanned(owner))["scan_status"] == "succeeded"
-    servers = dict(await _rows("SELECT kind, id FROM plex_servers"))
+    servers = dict(await _rows("SELECT kind, id FROM libraries"))
     theirs, ours = servers["plex"], servers["own"]
 
     carried = (
@@ -636,7 +635,7 @@ async def test_ratings_and_plays_come_over_from_plex(
     )
     assert await _rows(popular, ours=ours) == [(1, 1, 1)]
     async with get_sessionmaker()() as db:
-        own = await db.get(PlexServer, ours)
+        own = await db.get(Library, ours)
         assert own is not None
         await take_in.retake(db, own)
     assert await _rows(about, ours=ours) == [(1, 1)]
@@ -654,7 +653,7 @@ async def test_ratings_and_plays_come_over_from_plex(
     got = (await _rows(facts, ours=ours))[0]
     assert got[0] >= 1 and got[0] == got[1] and got[2:] == (1, 1), got
     async with get_sessionmaker()() as db:
-        own = await db.get(PlexServer, ours)
+        own = await db.get(Library, ours)
         assert own is not None
         await own_library.build(db, own)
     assert (await _rows(facts, ours=ours))[0] == got
@@ -671,7 +670,7 @@ async def test_ratings_and_plays_come_over_from_plex(
     came = await _rows(
         "SELECT r.name, r.spec, a.title, r.ready_made FROM radio_stations r"
         " JOIN user_servers us ON us.id = r.user_server_id"
-        " JOIN plex_servers s ON s.id = us.server_id AND s.kind = 'own'"
+        " JOIN libraries s ON s.id = us.server_id AND s.kind = 'own'"
         " JOIN artists a ON a.server_id = us.server_id"
         " AND a.rating_key = (r.spec->'source'->>'ref')::bigint"
     )
@@ -701,7 +700,7 @@ async def test_ratings_and_plays_come_over_from_plex(
     # A rating made here since stays; running it again changes nothing else.
     key = (
         await _rows(
-            "SELECT rating_key FROM tracks t JOIN plex_servers s ON s.id = t.server_id"
+            "SELECT rating_key FROM tracks t JOIN libraries s ON s.id = t.server_id"
             " WHERE s.kind = 'own' AND t.title = 'Karma Police'"
         )
     )[0][0]
@@ -754,7 +753,7 @@ async def test_ratings_and_plays_come_over_from_plex(
         await db.commit()
     before = plex.library.requests["photo"]
     async with httpx.AsyncClient() as http, get_sessionmaker()() as db:
-        own, their = await db.get(PlexServer, ours), await db.get(PlexServer, theirs)
+        own, their = await db.get(Library, ours), await db.get(Library, theirs)
         assert own and their
         brought = await own_import.pictures_from_plex(db, get_settings(), http, own, their)
         assert brought == found["pictures"]
@@ -805,7 +804,7 @@ async def test_someone_brings_over_their_own_ratings_and_plays(
     friend, _ = await sign_in(app, plex, "friend-token")
     await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
     assert (await _scanned(owner))["scan_status"] == "succeeded"
-    servers = dict(await _rows("SELECT kind, id FROM plex_servers"))
+    servers = dict(await _rows("SELECT kind, id FROM libraries"))
     theirs, ours = servers["plex"], servers["own"]
     # The friend rated a track in Plex that's in the folder too.
     title, key = (
@@ -845,9 +844,9 @@ async def test_someone_brings_over_their_own_ratings_and_plays(
 
 def test_tracks_pair_by_their_files_first() -> None:
     from humpback import own_import
-    from humpback.db.models import PlexServer
+    from humpback.db.models import Library
 
-    plex = PlexServer(plex_path_prefix="/data/music", local_path_prefix="/music")
+    plex = Library(plex_path_prefix="/data/music", local_path_prefix="/music")
     theirs = [
         (1, "/data/music/A/One.flac", "a", "one", "Album", 10, 20),
         (2, "/data/music/A/Two.flac", "a", "two", "Album", 10, 20),
@@ -947,7 +946,7 @@ async def test_a_second_folder_makes_one_library(
         (second_id, "more", str(more), 3),
     ]
     where = await _rows(
-        "SELECT t.file_path FROM tracks t JOIN plex_servers s ON s.id = t.server_id"
+        "SELECT t.file_path FROM tracks t JOIN libraries s ON s.id = t.server_id"
         " WHERE s.kind = 'own' AND t.title IN ('Karma Police', 'Silence')"
     )
     assert sorted(path for (path,) in where) == sorted(
@@ -1455,17 +1454,17 @@ async def test_two_artists_and_two_albums_are_merged_by_hand(
     assert (found["artists"], found["albums"], found["tracks"]) == (3, 3, 5)
     artists_now = (
         "SELECT title, rating_key FROM artists"
-        " WHERE server_id = (SELECT id FROM plex_servers WHERE kind = 'own')"
+        " WHERE server_id = (SELECT id FROM libraries WHERE kind = 'own')"
     )
     albums_now = (
         "SELECT title, rating_key FROM albums"
-        " WHERE server_id = (SELECT id FROM plex_servers WHERE kind = 'own')"
+        " WHERE server_id = (SELECT id FROM libraries WHERE kind = 'own')"
     )
     artists = dict(await _rows(artists_now))
     albums = dict(await _rows(albums_now))
     tracks = (
         "SELECT title, rating_key FROM tracks"
-        " WHERE server_id = (SELECT id FROM plex_servers WHERE kind = 'own')"
+        " WHERE server_id = (SELECT id FROM libraries WHERE kind = 'own')"
     )
     before = dict(await _rows(tracks))
 
@@ -1491,14 +1490,14 @@ async def test_two_artists_and_two_albums_are_merged_by_hand(
         await db.execute(
             text(
                 "INSERT INTO own_chosen_pictures (server_id, kind, rating_key, thumb)"
-                " SELECT id, 'artist', :key, '/own/aaaa' FROM plex_servers WHERE kind = 'own'"
+                " SELECT id, 'artist', :key, '/own/aaaa' FROM libraries WHERE kind = 'own'"
             ),
             pictures,
         )
         await db.execute(
             text(
                 "INSERT INTO own_artist_pictures (server_id, rating_key, art)"
-                " SELECT id, :key, '/own/bbbb' FROM plex_servers WHERE kind = 'own'"
+                " SELECT id, :key, '/own/bbbb' FROM libraries WHERE kind = 'own'"
             ),
             pictures,
         )
@@ -1517,7 +1516,7 @@ async def test_two_artists_and_two_albums_are_merged_by_hand(
     by = (
         "SELECT b.title, a.title FROM albums b JOIN artists a"
         " ON a.server_id = b.server_id AND a.rating_key = b.artist_rating_key"
-        " WHERE b.server_id = (SELECT id FROM plex_servers WHERE kind = 'own')"
+        " WHERE b.server_id = (SELECT id FROM libraries WHERE kind = 'own')"
     )
     assert dict(await _rows(by))["Dummy"] == "Radiohead"
     now = dict(await _rows(artists_now))
@@ -1535,7 +1534,7 @@ async def test_two_artists_and_two_albums_are_merged_by_hand(
     await retake_metadata.func()
     kept = (
         "SELECT title, track_count FROM albums"
-        " WHERE server_id = (SELECT id FROM plex_servers WHERE kind = 'own') AND rating_key = :key"
+        " WHERE server_id = (SELECT id FROM libraries WHERE kind = 'own') AND rating_key = :key"
     )
     assert await _rows(kept, key=albums["OK Computer"]) == [("OK Computer", 4)]
     assert len(await _rows(albums_now)) == 2

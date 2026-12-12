@@ -33,7 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import own_library
 from humpback.config import Settings
-from humpback.db.models import NetworkFilled, NetworkPopularity, OpenServer, Peer, PlexServer, Track
+from humpback.db.models import Library, NetworkFilled, NetworkPopularity, OpenServer, Peer, Track
 from humpback.db.models.base import utcnow
 from humpback.federation import keys, open_network, said, signing, standing
 from humpback.federation.keys import OurKey
@@ -56,14 +56,14 @@ def bucket(mbid: str) -> int:
     return hashlib.sha256(mbid.encode()).digest()[0]
 
 
-def _filled(own: PlexServer) -> Any:
+def _filled(own: Library) -> Any:
     """Our tracks whose number is the network's."""
     return select(NetworkFilled.rating_key).where(
         NetworkFilled.server_id == own.id, NetworkFilled.kind == KIND
     )
 
 
-def _wanted(own: PlexServer) -> Any:
+def _wanted(own: Library) -> Any:
     """The recordings this library has a use for: its tracks with no number of their own."""
     return (
         select(Track.mbid)

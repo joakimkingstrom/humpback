@@ -240,12 +240,12 @@ async def test_the_listed_version_by_its_albums_kind(app: FastAPI, plex: FakePle
     versions list just what its count counted."""
     from sqlalchemy import update
 
-    from humpback.db.models import Album, ItemTag, PlexServer, Tag
+    from humpback.db.models import Album, ItemTag, Library, Tag
 
     owner, sid = await owner_with_own_library(app)
     url = f"/api/servers/{sid}/library/tracks"
     async with get_sessionmaker()() as db:
-        server_id = await db.scalar(select(PlexServer.id))
+        server_id = await db.scalar(select(Library.id))
         assert server_id is not None
         # The remaster's album: live, and older than OK Computer.
         await db.execute(update(Album).where(Album.rating_key == 201).values(year=1990))
@@ -362,7 +362,7 @@ async def test_sorted_by_the_albums_artist(app: FastAPI, plex: FakePlex) -> None
     every version is there for the page's note."""
     from sqlalchemy import update
 
-    from humpback.db.models import Album, Artist, PlexServer, Track
+    from humpback.db.models import Album, Artist, Library, Track
 
     owner, sid = await owner_with_own_library(app)
     url = f"/api/servers/{sid}/library/tracks"
@@ -401,7 +401,7 @@ async def test_sorted_by_the_albums_artist(app: FastAPI, plex: FakePlex) -> None
     # with Radiohead's (after OK Computer, which is older); by its own artist as written, so
     # "Zed feat. Radiohead" goes under Z.
     async with get_sessionmaker()() as db:
-        server_id = await db.scalar(select(PlexServer.id))
+        server_id = await db.scalar(select(Library.id))
         db.add(
             Artist(
                 server_id=server_id,

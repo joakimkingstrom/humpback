@@ -14,7 +14,7 @@ from humpback import maintenance
 from humpback.db import get_sessionmaker
 from humpback.db.models import (
     FileScan,
-    PlexServer,
+    Library,
     SyncRun,
     TagChange,
     TagChangeSet,
@@ -44,7 +44,7 @@ async def test_old_task_records_go_but_the_latest_stay(app: FastAPI, plex: FakeP
     now = dt.datetime.now(dt.UTC)
     old = now - dt.timedelta(days=200)
     async with get_sessionmaker()() as db:
-        server = await db.scalar(select(PlexServer))
+        server = await db.scalar(select(Library))
         assert server is not None
 
         def scan(kind: str, status: str, at: dt.datetime) -> FileScan:
@@ -92,7 +92,7 @@ async def test_edits_leave_tag_history_after_90_days(app: FastAPI, plex: FakePle
         return now - dt.timedelta(days=n)
 
     async with get_sessionmaker()() as db:
-        server = await db.scalar(select(PlexServer))
+        server = await db.scalar(select(Library))
         assert server is not None
         edits = {
             "old": ("applied", days_ago(91)),

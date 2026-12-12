@@ -40,11 +40,11 @@ from humpback.db.models import (
     Album,
     Artist,
     ItemTag,
+    Library,
     LibrarySection,
     OwnItem,
     Peer,
     PeerGrant,
-    PlexServer,
     Tag,
     Track,
 )
@@ -103,7 +103,7 @@ async def share(db: AsyncSession, peer_id: int, person: str, by: int | None) -> 
 # --- the catalogue ----------------------------------------------------------------------
 
 
-async def described(db: AsyncSession, own: PlexServer | None) -> dict[str, Any] | None:
+async def described(db: AsyncSession, own: Library | None) -> dict[str, Any] | None:
     """The library as another server is told of it: its name, its size, and a version that
     changes when a scan has changed it."""
     if own is None or not own.local_path_prefix:  # (no music folder: nothing to share)
@@ -147,7 +147,7 @@ async def _genres(db: AsyncSession, server_id: int, keys: list[int]) -> dict[int
 
 
 async def page(
-    db: AsyncSession, own: PlexServer, kind: str, after: int, limit: int = PAGE
+    db: AsyncSession, own: Library, kind: str, after: int, limit: int = PAGE
 ) -> list[dict[str, Any]]:
     """The library's artists, albums or tracks with keys above `after`, in key order: this
     server's own music only (what's in its music folder)."""

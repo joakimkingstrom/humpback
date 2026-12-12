@@ -100,9 +100,7 @@ class Listen(Base):
     release_mbid: Mapped[str | None] = mapped_column(String(36))
     recording_mbid: Mapped[str | None] = mapped_column(String(36))
     # Plex plays: the server and track played, and Plex's `historyKey`.
-    server_id: Mapped[int | None] = mapped_column(
-        ForeignKey("plex_servers.id", ondelete="SET NULL")
-    )
+    server_id: Mapped[int | None] = mapped_column(ForeignKey("libraries.id", ondelete="SET NULL"))
     rating_key: Mapped[int | None] = mapped_column(BigInteger)
     source_ref: Mapped[str | None] = mapped_column(Text)
     # Plays reported as they played: the player and where it played from.
@@ -168,7 +166,7 @@ class RatingEvent(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     rating_key: Mapped[int] = mapped_column(BigInteger)
     item_type: Mapped[str] = mapped_column(String(8))
     old_rating: Mapped[float | None] = mapped_column(Float)  # 0-10; None = unrated
@@ -192,7 +190,7 @@ class PlaySession(Base):
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     session_key: Mapped[str] = mapped_column(String(64))
     rating_key: Mapped[int] = mapped_column(BigInteger)
@@ -234,7 +232,7 @@ class HiddenSong(Base):
     __table_args__ = (PrimaryKeyConstraint("user_id", "server_id", "rating_key"),)
 
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     rating_key: Mapped[int] = mapped_column(BigInteger)
     hidden_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
@@ -252,7 +250,7 @@ class ScrobbledArtistChoice(Base):
     artist_key: Mapped[str] = mapped_column(Text)
     name: Mapped[str] = mapped_column(Text)
     hidden: Mapped[bool] = mapped_column(default=False)
-    server_id: Mapped[int | None] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    server_id: Mapped[int | None] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     rating_key: Mapped[int | None] = mapped_column(BigInteger)
     to_key: Mapped[str | None] = mapped_column(Text)
     chosen_at: Mapped[dt.datetime]

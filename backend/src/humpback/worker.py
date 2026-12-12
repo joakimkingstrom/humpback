@@ -27,11 +27,11 @@ from humpback.db.instance import get_library_settings, record_worker_heartbeat
 from humpback.db.models import (
     ArtworkJob,
     FileScan,
+    Library,
     ListenBrainzLink,
     ListenImport,
     LiveSettings,
     Playlist,
-    PlexServer,
     ScrobbleTarget,
     SyncRun,
     TagChangeSet,
@@ -343,13 +343,13 @@ async def enqueue_shared_library(peer_id: int, *, always: bool = False) -> None:
 async def bring_plex_pictures(plex_id: int) -> None:
     """Fetch the pictures Plex has of the artists that are in the library of our own too."""
     from humpback import own_import, own_library
-    from humpback.db.models import PlexServer
+    from humpback.db.models import Library
 
     async with (
         httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
         get_sessionmaker()() as db,
     ):
-        own, plex = await own_library.find(db), await db.get(PlexServer, plex_id)
+        own, plex = await own_library.find(db), await db.get(Library, plex_id)
         if own is None or plex is None:
             return
         done = await own_import.pictures_from_plex(db, get_settings(), http, own, plex)
@@ -634,7 +634,7 @@ async def recompute_all_popularity() -> None:
     """Re-score albums and artists on every server after the popularity settings change."""
     async with get_sessionmaker()() as db:
         settings = await get_library_settings(db)
-        for server_id in list(await db.scalars(select(PlexServer.id))):
+        for server_id in list(await db.scalars(select(Library.id))):
             await recompute_popularity(db, server_id, settings)
             await db.commit()
 
@@ -947,7 +947,7 @@ async def write_artist_pictures(server_id: int) -> None:
     from humpback import artist_jpg
 
     async with get_sessionmaker()() as db:
-        server = await db.get(PlexServer, server_id)
+        server = await db.get(Library, server_id)
         if server is not None:
             await artist_jpg.write_all(db, server, get_settings().data_dir)
 
@@ -974,7 +974,7 @@ async def enqueue_folder_save(server_id: int, rating_key: int) -> None:
 @app.task(queue="artwork")
 async def check_artist_folders(server_id: int) -> None:
     async with get_sessionmaker()() as db:
-        server = await db.get(PlexServer, server_id)
+        server = await db.get(Library, server_id)
         if server is not None:
             await check_folder_mapping(db, server)
 
@@ -993,7 +993,7 @@ async def scan_music_files(scan_id: int) -> None:
     async with get_sessionmaker()() as db:
         await run_file_scan(db, scan_id)
         scan = await db.get(FileScan, scan_id, populate_existing=True)
-        server = await db.get(PlexServer, scan.server_id) if scan else None
+        server = await db.get(Library, scan.server_id) if scan else None
     if scan is not None and scan.status == "succeeded" and server and server.kind == "own":
         # (A library of our own: what the scan found new gets the actions on import.)
         await enqueue_new_music(server.id)

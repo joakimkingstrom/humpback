@@ -16,8 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from humpback import music_folders
 from humpback.config import Settings, get_settings
 from humpback.db.models import (
+    Library,
     MediaFile,
-    PlexServer,
     TagChange,
     TagChangeSet,
     TagSnapshot,
@@ -63,7 +63,7 @@ async def run_change_set(
     change_set.status = "running"
     change_set.updated_at = dt.datetime.now(dt.UTC)
     await db.commit()
-    server = await db.get(PlexServer, change_set.server_id)
+    server = await db.get(Library, change_set.server_id)
     if server is None or not server.local_path_prefix or not server.tag_editing:
         await db.execute(
             update(TagChange)
@@ -176,7 +176,7 @@ async def finish(db: AsyncSession, change_set: TagChangeSet, set_id: int) -> Non
     await db.commit()
 
 
-async def _apply_moves(db: AsyncSession, roots: Roots, server: PlexServer, set_id: int) -> set[int]:
+async def _apply_moves(db: AsyncSession, roots: Roots, server: Library, set_id: int) -> set[int]:
     """Move files (renames): each one only if it's still where it was and nothing is where it
     goes. Returns the tracks moved."""
     changes = list(

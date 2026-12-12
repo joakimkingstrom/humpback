@@ -31,9 +31,9 @@ from humpback.db.models import (
     FileScan,
     FolderImage,
     FolderVideo,
+    Library,
     MediaFile,
     NfoFile,
-    PlexServer,
     Track,
 )
 from humpback.jobs import JobStopped, check_stop
@@ -215,7 +215,7 @@ def _read_nfos(root: Path, items: list[Found]) -> list[dict[str, Any]]:
 
 async def _scan_nfos(
     db: AsyncSession,
-    server: PlexServer,
+    server: Library,
     root: Path,
     nfos: list[Found],
     report: Report = None,
@@ -381,7 +381,7 @@ def _read_images(root: Path, items: list[Found], data_dir: Path) -> list[dict[st
 
 async def _scan_images(
     db: AsyncSession,
-    server: PlexServer,
+    server: Library,
     root: Path,
     images: list[Found],
     report: Report = None,
@@ -485,7 +485,7 @@ def _copy_videos(
 
 async def scan_videos(
     db: AsyncSession,
-    server: PlexServer,
+    server: Library,
     root: Path,
     videos: list[Found],
     folder_id: int | None = None,
@@ -536,7 +536,7 @@ async def scan_videos(
 
 async def _scan_lyrics(
     db: AsyncSession,
-    server: PlexServer,
+    server: Library,
     root: Path,
     songs: list[str],
     lyrics: dict[str, tuple[int, float]],
@@ -604,7 +604,7 @@ class Place:
         return str(PurePosixPath(self.shown) / relative)
 
 
-async def places(db: AsyncSession, server: PlexServer, only: int | None = None) -> list[Place]:
+async def places(db: AsyncSession, server: Library, only: int | None = None) -> list[Place]:
     """The folders a scan of a server reads: its music folders (or the one asked for), or a
     Plex server's mapped one."""
     if server.kind != own_library.KIND:
@@ -644,7 +644,7 @@ async def run_scan(db: AsyncSession, scan_id: int) -> None:
     scan = await db.get(FileScan, scan_id)
     if scan is None or scan.status != "queued":
         return
-    server = await db.get(PlexServer, scan.server_id)
+    server = await db.get(Library, scan.server_id)
     now = dt.datetime.now(dt.UTC)
     scan.status = "running"
     scan.started_at = now
@@ -715,7 +715,7 @@ async def run_scan(db: AsyncSession, scan_id: int) -> None:
 async def _scan(
     db: AsyncSession,
     scan: FileScan,
-    server: PlexServer,
+    server: Library,
     place: Place,
     scope: Scope | None = None,
 ) -> dict[str, int]:
