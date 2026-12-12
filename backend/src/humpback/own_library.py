@@ -38,7 +38,7 @@ from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import music_folders
+from humpback import music_folders, own_merges
 from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import (
     Album,
@@ -170,6 +170,7 @@ class _Album:
     tracks: int = 0
     added: float = 0.0
     thumb: str | None = None
+    own: bool = False  # described by files of its own (not by a part joined to it)
 
 
 @dataclass
@@ -180,6 +181,7 @@ class _Artist:
     genres: set[str] = field(default_factory=set)
     added: float = 0.0
     thumb: str | None = None
+    own: bool = False  # described by files of its own (not by a part joined to it)
 
 
 def _one(value: Any) -> str | None:
@@ -338,6 +340,7 @@ def read(
     pictures: Pictures | None = None,
     *,
     in_order: bool = False,
+    merged: dict[str, dict[str, str]] | None = None,
 ) -> Read:
     """Artists, albums and tracks from the files (id, path under the folder, size, mtime,
     duration, tags), each by its identity. Files in the order of their paths (or as given,
@@ -346,33 +349,41 @@ def read(
 
     An album's cover is the first there is, going through its files: the one in the file,
     else the one in its folder. A track's is its own file's, else its album's. An artist's is
-    an artist.jpg beside the file or one folder up (Artist/Album/track, or Artist/track)."""
+    an artist.jpg beside the file or one folder up (Artist/Album/track, or Artist/track).
+
+    `merged`: the artists and albums an admin said are one (humpback.own_merges), by kind:
+    the identity each merged one is now. What's joined or merged is shown as the one it
+    became: its name, ids and year come from that one's own files where there are any."""
     out = Read()
     pictures = pictures or Pictures()
     files = files if in_order else sorted(files, key=lambda f: f[1])
     artist_of, album_of = _joined(files)
+    parts: set[str] = set()  # the tracks on an album their own tags don't name
+    merged_artists = (merged or {}).get("artist", {})
+    merged_albums = (merged or {}).get("album", {})
     for file_id, path, size, mtime, duration_ms, tags in files:
         said = _said(tags)
         album_artist = said.album_artist
         track_artist = str(tags.get("artist") or album_artist)
-        artist_id = artist_of.get(said.artist, said.artist)
-        artist = out.artists.setdefault(
-            artist_id,
-            _Artist(
-                artist_id,
-                album_artist,
-                _whole(artist_id),
-                added=mtime,
-            ),
-        )
-        artist.added = min(artist.added, mtime)
-
         folder = PurePosixPath(path).parent
         title, year = said.title, said.year
         album_id = album_of.get((str(folder), said.album), said.album)
-        album = out.albums.setdefault(
-            album_id,
-            _Album(
+        album_id = merged_albums.get(album_id, album_id)
+        artist_id = artist_of.get(said.artist, said.artist)
+        artist_id = merged_artists.get(artist_id, artist_id)
+        album = out.albums.get(album_id)
+        if album is not None and said.album != album_id:
+            # A part of another album: by that album's artist, whoever its own tags say.
+            artist_id = album.artist
+        artist = out.artists.setdefault(
+            artist_id, _Artist(artist_id, album_artist, _whole(artist_id), added=mtime)
+        )
+        if said.artist == artist_id and not artist.own:
+            artist.title, artist.own = album_artist, True
+        artist.added = min(artist.added, mtime)
+
+        if album is None:
+            album = out.albums[album_id] = _Album(
                 album_id,
                 title,
                 artist_id,
@@ -381,8 +392,13 @@ def read(
                 _released(tags),
                 str(tags["label"]) if tags.get("label") else None,
                 added=mtime,
-            ),
-        )
+            )
+        if said.album == album_id and not album.own:
+            # (Its own files say what it's called, not the part that came first.)
+            album.own = True
+            album.title, album.artist, album.year = title, artist_id, year
+            album.released = _released(tags)
+            album.label = str(tags["label"]) if tags.get("label") else None
         album.added = min(album.added, mtime)
         own_cover = pictures.embedded.get(file_id)
         cover = own_cover or pictures.covers.get(str(folder))
@@ -407,6 +423,8 @@ def read(
             out.doubles += 1
             continue
         album.tracks += 1
+        if said.album != album_id:
+            parts.add(track_id)
         out.tracks[track_id] = _Track(
             track_id,
             album_id,
@@ -433,6 +451,13 @@ def read(
                 "thumb": thumb(own_cover) if own_cover else None,
             },
         )
+    # A part read before its album's own files went by its own artist: by the album's now.
+    for track_id in parts:
+        out.tracks[track_id].artist = out.albums[out.tracks[track_id].album].artist
+    used = {album.artist for album in out.albums.values()}
+    used |= {track.artist for track in out.tracks.values()}
+    for artist_id in set(out.artists) - used:
+        del out.artists[artist_id]
     return out
 
 
@@ -591,7 +616,13 @@ async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
     ):
         into = pictures.artists if kind == "artist" else pictures.covers
         into.setdefault(str(PurePosixPath(whole(folder_id, path)).parent), str(sha1))
-    found = read([f[:6] for f in files], "/", pictures, in_order=True)
+    found = read(
+        [f[:6] for f in files],
+        "/",
+        pictures,
+        in_order=True,
+        merged=await own_merges.of(db, sid),
+    )
     artist_keys = await _keys(db, sid, "artist", list(found.artists))
     album_keys = await _keys(db, sid, "album", list(found.albums))
     track_keys = await _keys(db, sid, "track", list(found.tracks))

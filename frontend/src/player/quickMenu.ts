@@ -326,6 +326,9 @@ export function menuItems(
     showVersions: () => void
     /** Admins: mark a track as a cover (or not one), for everyone. */
     cover?: () => void
+    /** Admins, outside Play, in a library of Humpback's own: say an artist or an album is
+     * the same as another. */
+    merge?: () => void
     /** Pinned to Play's sidebar (when there is one): the item to pin or unpin it. */
     pinned?: boolean
     togglePin?: () => void
@@ -412,6 +415,7 @@ export function menuItems(
       add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.artistKey}`))
     if (ctx.path !== `/library/albums/${t.key}`) add('album', 'Go to the album', ICONS.album, () => ctx.go(`/library/albums/${t.key}`))
     if (ctx.share) add('share', 'Share a link', ICONS.share, ctx.share)
+    if (ctx.merge) add('merge', 'Merge with…', ICONS.merge, ctx.merge)
     return pin()
   }
   if (t.kind === 'artist') {
@@ -419,6 +423,7 @@ export function menuItems(
     add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.serverId, { kind: 'artist', key: t.key, shuffle: true }, t.title))
     add('radio', 'Artist radio', ICONS.radio, () => radio(t.serverId, t.key, t.title))
     if (ctx.path !== `/library/artists/${t.key}`) add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.key}`))
+    if (ctx.merge) add('merge', 'Merge with…', ICONS.merge, ctx.merge)
     return pin()
   }
   // A song.
@@ -473,6 +478,7 @@ const ICONS = {
   share: 'M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5',
   tape: 'M4.5 5h15a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8 11m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16 11m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6.5 19l1.5-3.5h8l1.5 3.5',
   cd: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M12 6a6 6 0 0 0-6 6',
+  merge: 'M6 3v6a6 6 0 0 0 6 6h0a6 6 0 0 0 6-6V3M12 15v6M9 18l3 3 3-3',
   edit: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4',
   pin: 'M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z',
   unpin: 'M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3zM3 3l18 18',

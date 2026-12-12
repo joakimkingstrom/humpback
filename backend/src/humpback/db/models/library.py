@@ -159,6 +159,25 @@ class OwnChosenPicture(Base):
     thumb: Mapped[str] = mapped_column(Text)
 
 
+class OwnMerge(Base):
+    """Two artists or two albums of a library of Humpback's own that an admin said are one
+    (humpback.own_merges): the files that say `identity` are part of `into` from then on, at
+    every read of the music folder. By identity, not by key: it's what the files say."""
+
+    __tablename__ = "own_merges"
+    __table_args__ = (UniqueConstraint("server_id", "kind", "identity"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(8))  # artist | album
+    identity: Mapped[str] = mapped_column(Text)
+    into: Mapped[str] = mapped_column(Text)
+    # What the two were called, for the list of what's been merged.
+    title: Mapped[str] = mapped_column(Text)
+    into_title: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
 class Artist(_LibraryItem, Base):
     __tablename__ = "artists"
     __table_args__ = (Index("ix_artists_server_section", "server_id", "section_key"),)

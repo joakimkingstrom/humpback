@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { useMe, usePlayerSettings } from '../api/hooks'
-import { imageUrl, useSongVersions } from '../api/library'
+import { imageUrl, useIsOwn, useSongVersions } from '../api/library'
 import { stationPicture } from '../api/radio'
 import { playTrack, stopAudio, unlockAudio, useAudio } from '../audio'
 import { canEditQueue, setItemRating, usePlayer } from '../player/engine'
@@ -21,6 +21,7 @@ import {
 } from '../player/quickMenu'
 import { SongVersions } from './SongVersions'
 import { CoverDialog } from './Covers'
+import { MergeDialog } from './MergeDialog'
 import { LidarrArtistDialog } from './LidarrArtist'
 import { useLidarrAvailable } from '../api/lidarr'
 import { useMyRequests } from '../api/requests'
@@ -81,6 +82,9 @@ export function QuickMenu() {
   const [shareOf, setShareOf] = useState<Shared | null>(null)
   const [lidarrOf, setLidarrOf] = useState<string | null>(null)
   const [coverOf, setCoverOf] = useState<{ serverId: number; key: number } | null>(null)
+  const [mergeOf, setMergeOf] = useState<Merging | null>(null)
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
   return (
     <>
       {current && (
@@ -91,9 +95,24 @@ export function QuickMenu() {
           onShare={setShareOf}
           onLidarr={setLidarrOf}
           onCover={setCoverOf}
+          onMerge={setMergeOf}
         />
       )}
       {coverOf && <CoverDialog serverId={coverOf.serverId} trackKey={coverOf.key} onClose={() => setCoverOf(null)} />}
+      {mergeOf && (
+        <MergeDialog
+          serverId={mergeOf.serverId}
+          kind={mergeOf.kind}
+          itemKey={mergeOf.key}
+          title={mergeOf.title}
+          onClose={() => setMergeOf(null)}
+          // (On the page of the one that went: on to the one kept.)
+          onMerged={(kept, away) => {
+            const pages = mergeOf.kind === 'artist' ? '/library/artists' : '/library/albums'
+            if (pathname === `${pages}/${away}`) void navigate(`${pages}/${kept}`, { replace: true })
+          }}
+        />
+      )}
       {lidarrOf && <LidarrArtistDialog name={lidarrOf} onClose={() => setLidarrOf(null)} />}
       {versionsOf && (
         <SongVersions
@@ -108,6 +127,7 @@ export function QuickMenu() {
   )
 }
 
+type Merging = { serverId: number; kind: 'artist' | 'album'; key: number; title: string }
 type Shared = { serverId: number; kind: 'album' | 'song'; ratingKey: number; title: string; subtitle?: string | null }
 
 function Menu({
@@ -116,12 +136,14 @@ function Menu({
   onShare,
   onLidarr,
   onCover,
+  onMerge,
 }: {
   at: Open
   onVersions: (v: { serverId: number; key: number; title: string }) => void
   onShare: (s: Shared) => void
   onLidarr: (name: string) => void
   onCover: (c: { serverId: number; key: number }) => void
+  onMerge: (m: Merging) => void
 }) {
   const t = at.target
   const box = useRef<HTMLDivElement>(null)
@@ -136,6 +158,7 @@ function Menu({
   const pin = pinFor(t)
   const sharing = useSharing()
   const me = useMe()
+  const own = useIsOwn()
   const audio = useAudio()
   const previewing = t.kind === 'song' && audio.key === `track:${t.serverId}:${t.key}` && audio.status !== 'idle'
   // Its pages: the actions, or the playlists to add it to.
@@ -174,6 +197,11 @@ function Menu({
     },
     showVersions: () => t.kind === 'song' && onVersions({ serverId: t.serverId, key: t.key, title: t.title }),
     cover: t.kind === 'song' && me.data?.is_admin ? () => onCover({ serverId: t.serverId, key: t.key }) : undefined,
+    // (Not in Play: nothing there edits the library.)
+    merge:
+      (t.kind === 'artist' || t.kind === 'album') && me.data?.is_admin && own && !pathname.startsWith('/play')
+        ? () => onMerge({ serverId: t.serverId, kind: t.kind, key: t.key, title: t.title })
+        : undefined,
   })
 
   // On screen, near where it was opened; the first item focused (arrow keys move).

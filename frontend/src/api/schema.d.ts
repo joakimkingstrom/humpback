@@ -9214,6 +9214,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/merges/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Candidates
+         * @description What an artist or an album could be merged with: those of the same name (an album's
+         *     by the same artist too), or those matching a search.
+         */
+        get: operations["candidates_api_merges_candidates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/merges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Merges */
+        get: operations["merges_api_merges_get"];
+        put?: never;
+        /**
+         * Merge
+         * @description The one is part of the other from now on. The files aren't changed.
+         */
+        post: operations["merge_api_merges_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/merges/{merge_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take Back
+         * @description The two are two again, as the files say.
+         */
+        delete: operations["take_back_api_merges__merge_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -14776,6 +14838,87 @@ export interface components {
             artist: string;
             /** Length Ms */
             length_ms: number | null;
+        };
+        /** MergeCandidatesOut */
+        MergeCandidatesOut: {
+            item: components["schemas"]["MergeSide"];
+            /** Candidates */
+            candidates: components["schemas"]["MergeSide"][];
+        };
+        /** MergeIn */
+        MergeIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "artist" | "album";
+            /**
+             * Away
+             * @description The one that becomes part of the other.
+             */
+            away: number;
+            /**
+             * Keep
+             * @description The one that stays: its name, ids and picture are used.
+             */
+            keep: number;
+        };
+        /** MergeOut */
+        MergeOut: {
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Title */
+            title: string;
+            /** Into Title */
+            into_title: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * MergeSide
+         * @description One of two artists or albums that may be the same.
+         */
+        MergeSide: {
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+            /**
+             * Artist
+             * @description An album's artist.
+             */
+            artist?: string | null;
+            /** Year */
+            year?: number | null;
+            /** Thumb */
+            thumb?: string | null;
+            /** Mbid */
+            mbid?: string | null;
+            /**
+             * Albums
+             * @description An artist's albums.
+             */
+            albums?: number | null;
+            /**
+             * Tracks
+             * @description An album's tracks.
+             */
+            tracks?: number | null;
+            /**
+             * Folder
+             * @description Where an album's files are.
+             */
+            folder?: string | null;
+        };
+        /** MergesOut */
+        MergesOut: {
+            /** Merges */
+            merges: components["schemas"]["MergeOut"][];
         };
         /**
          * MetadataDecideIn
@@ -38400,6 +38543,121 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MetadataOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    candidates_api_merges_candidates_get: {
+        parameters: {
+            query: {
+                kind: "artist" | "album";
+                key: number;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeCandidatesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    merges_api_merges_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergesOut"];
+                };
+            };
+        };
+    };
+    merge_api_merges_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_back_api_merges__merge_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                merge_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

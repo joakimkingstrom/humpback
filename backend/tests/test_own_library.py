@@ -1379,3 +1379,94 @@ async def test_a_chosen_cover_and_picture_are_kept_here(
     await owner.post(f"/api/servers/{sid}/files/scans", headers=CSRF)
     await _scanned(owner)
     assert await shown() == (cover_now, picture_now, {cover_now})
+
+
+@pytest.mark.db
+async def test_two_artists_and_two_albums_are_merged_by_hand(
+    app: FastAPI, plex: FakePlex, folder: Path
+) -> None:
+    """An admin says two are one: the one kept keeps its name and key, the other's files are
+    part of it at every read, tracks keep their keys, and taking it back makes them two."""
+    from humpback.worker import retake_metadata
+
+    owner, _ = await owner_with_library(app, plex)
+    await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
+    found = await _scanned(owner)
+    assert (found["artists"], found["albums"], found["tracks"]) == (3, 3, 5)
+    artists_now = (
+        "SELECT title, rating_key FROM artists"
+        " WHERE server_id = (SELECT id FROM plex_servers WHERE kind = 'own')"
+    )
+    albums_now = (
+        "SELECT title, rating_key FROM albums"
+        " WHERE server_id = (SELECT id FROM plex_servers WHERE kind = 'own')"
+    )
+    artists = dict(await _rows(artists_now))
+    albums = dict(await _rows(albums_now))
+    tracks = (
+        "SELECT title, rating_key FROM tracks"
+        " WHERE server_id = (SELECT id FROM plex_servers WHERE kind = 'own')"
+    )
+    before = dict(await _rows(tracks))
+
+    # Who it could be: by name without a search, by the search with one.
+    asked = await owner.get(
+        "/api/merges/candidates", params={"kind": "artist", "key": artists["Portishead"]}
+    )
+    assert asked.status_code == 200, asked.text
+    assert (asked.json()["item"]["title"], asked.json()["candidates"]) == ("Portishead", [])
+    asked = await owner.get(
+        "/api/merges/candidates",
+        params={"kind": "artist", "key": artists["Portishead"], "q": "radio"},
+    )
+    assert [(c["title"], c["albums"]) for c in asked.json()["candidates"]] == [("Radiohead", 1)]
+    asked = await owner.get(
+        "/api/merges/candidates", params={"kind": "album", "key": albums["Dummy"], "q": "comp"}
+    )
+    assert [(c["title"], c["tracks"]) for c in asked.json()["candidates"]] == [("OK Computer", 2)]
+
+    same = {"kind": "artist", "away": artists["Portishead"], "keep": artists["Portishead"]}
+    assert (await owner.post("/api/merges", json=same, headers=CSRF)).status_code == 422
+    made = await owner.post(
+        "/api/merges",
+        json={"kind": "artist", "away": artists["Portishead"], "keep": artists["Radiohead"]},
+        headers=CSRF,
+    )
+    assert made.status_code == 201, made.text
+    assert (made.json()["title"], made.json()["into_title"]) == ("Portishead", "Radiohead")
+    await retake_metadata.func()
+    by = (
+        "SELECT b.title, a.title FROM albums b JOIN artists a"
+        " ON a.server_id = b.server_id AND a.rating_key = b.artist_rating_key"
+        " WHERE b.server_id = (SELECT id FROM plex_servers WHERE kind = 'own')"
+    )
+    assert dict(await _rows(by))["Dummy"] == "Radiohead"
+    now = dict(await _rows(artists_now))
+    assert "Portishead" not in now and now["Radiohead"] == artists["Radiohead"]
+
+    album = await owner.post(
+        "/api/merges",
+        json={"kind": "album", "away": albums["Dummy"], "keep": albums["OK Computer"]},
+        headers=CSRF,
+    )
+    assert album.status_code == 201, album.text
+    await retake_metadata.func()
+    kept = (
+        "SELECT title, track_count FROM albums"
+        " WHERE server_id = (SELECT id FROM plex_servers WHERE kind = 'own') AND rating_key = :key"
+    )
+    assert await _rows(kept, key=albums["OK Computer"]) == [("OK Computer", 4)]
+    assert len(await _rows(albums_now)) == 2
+    assert dict(await _rows(tracks)) == before  # (every track with the key it had)
+
+    listed = (await owner.get("/api/merges")).json()["merges"]
+    assert [(m["kind"], m["title"], m["into_title"]) for m in listed] == [
+        ("album", "Dummy", "OK Computer"),
+        ("artist", "Portishead", "Radiohead"),
+    ]
+    for one in listed:
+        gone = await owner.delete(f"/api/merges/{one['id']}", headers=CSRF)
+        assert gone.status_code == 204, gone.text
+    await retake_metadata.func()
+    assert dict(await _rows(artists_now)) == artists
+    assert dict(await _rows(albums_now)) == albums

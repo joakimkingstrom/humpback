@@ -1236,3 +1236,40 @@ class TracklistsOut(BaseModel):
     """Albums' track lists, for the backs of the sleeves in the crate."""
 
     albums: list[AlbumTracklist]
+
+
+class MergeSide(BaseModel):
+    """One of two artists or albums that may be the same."""
+
+    rating_key: int
+    title: str
+    artist: str | None = Field(None, description="An album's artist.")
+    year: int | None = None
+    thumb: str | None = None
+    mbid: str | None = None
+    albums: int | None = Field(None, description="An artist's albums.")
+    tracks: int | None = Field(None, description="An album's tracks.")
+    folder: str | None = Field(None, description="Where an album's files are.")
+
+
+class MergeCandidatesOut(BaseModel):
+    item: MergeSide
+    candidates: list[MergeSide]
+
+
+class MergeIn(BaseModel):
+    kind: Literal["artist", "album"]
+    away: int = Field(description="The one that becomes part of the other.")
+    keep: int = Field(description="The one that stays: its name, ids and picture are used.")
+
+
+class MergeOut(BaseModel):
+    id: int
+    kind: str
+    title: str
+    into_title: str
+    created_at: dt.datetime
+
+
+class MergesOut(BaseModel):
+    merges: list[MergeOut]

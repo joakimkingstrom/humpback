@@ -1,3 +1,4 @@
+import { MergedCard } from '../components/MergeDialog'
 import { useState, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useMe } from '../api/hooks'
@@ -129,6 +130,7 @@ function Folders() {
             {/* (How often Plex is synced: a library of our own has its scan schedule above.) */}
             {admin && !own && <LibrarySettings part="schedule" />}
             {own && admin && <PicturesCard serverId={active.id} />}
+            {own && admin && <MergedCard serverId={active.id} />}
           </>
         }
         right={<NewMusicCard serverId={active.id} own={own} />}
