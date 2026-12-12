@@ -14,8 +14,6 @@ from humpback.api.deps import AdminDep, DbDep, HttpDep, SettingsDep
 from humpback.api.routes.servers import get_user_server
 from humpback.api.schemas import (
     AboutSourcesSettings,
-    AccessSettingsIn,
-    AccessSettingsOut,
     AcoustIdKeyIn,
     AcoustIdKeyOut,
     AdminServerIn,
@@ -61,14 +59,12 @@ from humpback.artwork.catalogue import catalogue, find
 from humpback.artwork.sources import SourceError, fanart_logos
 from humpback.artwork.text import FontError, check_font
 from humpback.auth import invites
-from humpback.auth.sessions import end_sessions_without_access
 from humpback.db.instance import (
     OPEN_COVER_SOURCES,
     SERVICES,
     CoverSongsSettings,
     DataThistleTokens,
     LibrarySettings,
-    get_access_settings,
     get_acoustid_api_key,
     get_cover_songs,
     get_cover_sources_off,
@@ -93,7 +89,6 @@ from humpback.db.instance import (
     save_datathistle_quota,
     save_jambase_quota,
     services_configured,
-    set_access_settings,
     set_acoustid_api_key,
     set_cover_songs,
     set_cover_sources_off,
@@ -129,27 +124,6 @@ from humpback.worker import enqueue_popularity_recompute
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 
-@router.get("/access", response_model=AccessSettingsOut)
-async def get_access(db: DbDep, _: AdminDep, settings: SettingsDep) -> AccessSettingsOut:
-    access = await get_access_settings(db)
-    return AccessSettingsOut(
-        mode=access.mode,
-        allowlist=access.allowlist,
-        initial_admin_configured=bool(settings.initial_admin),
-    )
-
-
-@router.put("/access", response_model=AccessSettingsOut)
-async def put_access(
-    body: AccessSettingsIn, db: DbDep, _: AdminDep, settings: SettingsDep
-) -> AccessSettingsOut:
-    await set_access_settings(db, body.mode, body.allowlist)
-    # Tighter rules apply now, not when people's sessions run out.
-    await end_sessions_without_access(db)
-    await db.commit()
-    return await get_access(db, _, settings)
-
-
 @router.get("/servers", response_model=list[AdminServerOut])
 async def list_all_servers(db: DbDep, _: AdminDep) -> list[AdminServerOut]:
     rows = await db.execute(
@@ -178,8 +152,6 @@ async def update_server(
     if server is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Server not found")
     server.approved = body.approved
-    if not body.approved:
-        await end_sessions_without_access(db)
     await db.commit()
     count = await db.scalar(
         select(func.count(UserServer.id)).where(UserServer.server_id == server.id)

@@ -191,8 +191,7 @@ function Users() {
 }
 
 /** Common → Plex: the Plex servers connected and yours to connect, beside what's taken from
- * Plex (its metadata into the files, and everything the import brings over); for admins, who
- * can sign in with Plex and which servers count. */
+ * Plex (its metadata into the files, and everything the import brings over). */
 function Plex() {
   const servers = useServers()
   const admin = Boolean(useMe().data?.is_admin)

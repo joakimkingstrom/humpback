@@ -93,8 +93,8 @@ export interface paths {
         put?: never;
         /**
          * Start Plex Pin
-         * @description Start signing in with Plex. While nobody has signed in, the setup code from the log
-         *     is checked first; its hash goes along in the sign-in cookie for the claim.
+         * @description Start connecting a Plex account to the account that's signed in (for bringing a Plex
+         *     library over): Plex asks them to approve, and the check below attaches it.
          */
         post: operations["start_plex_pin_api_auth_plex_pin_post"];
         delete?: never;
@@ -152,8 +152,8 @@ export interface paths {
         put?: never;
         /**
          * First Account
-         * @description While nobody has signed in: the admin's account, with a name and a password instead of
-         *     plex.tv. Needs the setup code from the web app's log, as the Plex sign-in does.
+         * @description While nobody has signed in: the admin's account. Needs the setup code from the web
+         *     app's log.
          */
         post: operations["first_account_api_auth_setup_account_post"];
         delete?: never;
@@ -6839,24 +6839,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/access": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Access */
-        get: operations["get_access_api_admin_access_get"];
-        /** Put Access */
-        put: operations["put_access_api_admin_access_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/admin/servers": {
         parameters: {
             query?: never;
@@ -9358,26 +9340,6 @@ export interface components {
             url: string | null;
             /** Licence */
             licence: string | null;
-        };
-        /**
-         * AccessMode
-         * @description Who may sign in to this Humpback instance.
-         * @enum {string}
-         */
-        AccessMode: "open" | "servers" | "allowlist";
-        /** AccessSettingsIn */
-        AccessSettingsIn: {
-            mode: components["schemas"]["AccessMode"];
-            /** Allowlist */
-            allowlist?: string[];
-        };
-        /** AccessSettingsOut */
-        AccessSettingsOut: {
-            mode: components["schemas"]["AccessMode"];
-            /** Allowlist */
-            allowlist: string[];
-            /** Initial Admin Configured */
-            initial_admin_configured: boolean;
         };
         /**
          * AccountIn
@@ -16788,22 +16750,11 @@ export interface components {
         /** PinStartIn */
         PinStartIn: {
             /**
-             * Setup Code
-             * @description While nobody has signed in: the setup code from the web app's log.
-             */
-            setup_code?: string | null;
-            /**
              * In Browser
-             * @description Signing in in the browser for the desktop app: Plex sends the browser to a page that says to go back to the app, which finishes the sign-in itself.
+             * @description Approving in the browser for the desktop app: Plex sends the browser to a page that says to go back to the app, which finishes connecting itself.
              * @default false
              */
             in_browser: boolean;
-            /**
-             * Link
-             * @description Signed in already, to an account without Plex: the Plex account that approves is attached to it (to connect its servers), not signed in with.
-             * @default false
-             */
-            link: boolean;
         };
         /** PinStartOut */
         PinStartOut: {
@@ -34330,59 +34281,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NewMusicOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_access_api_admin_access_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AccessSettingsOut"];
-                };
-            };
-        };
-    };
-    put_access_api_admin_access_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AccessSettingsIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AccessSettingsOut"];
                 };
             };
             /** @description Validation Error */

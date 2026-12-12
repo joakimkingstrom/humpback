@@ -10,7 +10,6 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from humpback.api.schemas.settings import Preferences
-from humpback.config import AccessMode
 
 
 class UserOut(BaseModel):
@@ -27,20 +26,10 @@ class UserOut(BaseModel):
 
 
 class PinStartIn(BaseModel):
-    setup_code: str | None = Field(
-        default=None,
-        max_length=64,
-        description="While nobody has signed in: the setup code from the web app's log.",
-    )
     in_browser: bool = Field(
         default=False,
-        description="Signing in in the browser for the desktop app: Plex sends the browser to a "
-        "page that says to go back to the app, which finishes the sign-in itself.",
-    )
-    link: bool = Field(
-        default=False,
-        description="Signed in already, to an account without Plex: the Plex account that "
-        "approves is attached to it (to connect its servers), not signed in with.",
+        description="Approving in the browser for the desktop app: Plex sends the browser to "
+        "a page that says to go back to the app, which finishes connecting itself.",
     )
 
 
@@ -210,17 +199,6 @@ class SectionOut(BaseModel):
 
 class SelectSectionsIn(BaseModel):
     keys: list[str] = Field(max_length=50)
-
-
-class AccessSettingsOut(BaseModel):
-    mode: AccessMode
-    allowlist: list[str]
-    initial_admin_configured: bool
-
-
-class AccessSettingsIn(BaseModel):
-    mode: AccessMode
-    allowlist: list[str] = Field(default_factory=list, max_length=1000)
 
 
 class AdminServerOut(BaseModel):

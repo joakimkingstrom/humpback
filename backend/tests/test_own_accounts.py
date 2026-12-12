@@ -146,10 +146,7 @@ async def test_invite_links_and_passwords(app: FastAPI, plex: FakePlex) -> None:
             assert (await elsewhere.get("/api/auth/me")).json()["username"] == "kim"
         assert (await kim.get("/api/auth/me")).status_code == 401
 
-    # Someone who signed in with Plex can set a password too, and then use either.
-    assert (await admin.get("/api/auth/me")).json()["has_password"] is False
-    own = await admin.put("/api/auth/me/password", json={"new": PASSWORD}, headers=CSRF)
-    assert own.status_code == 200 and own.json()["has_password"] is True
+    # Someone with a Plex account connected signs in by name and password like anyone.
     async with _visitor(app) as later:
         signed = await later.post(
             "/api/auth/login", json={"username": name, "password": PASSWORD}, headers=CSRF
@@ -174,7 +171,7 @@ async def test_a_plex_account_is_connected_to_an_account_with_a_password(
 
     async with _visitor(app) as kim:
         # Only for someone signed in.
-        early = await kim.post("/api/auth/plex/pin", json={"link": True}, headers=CSRF)
+        early = await kim.post("/api/auth/plex/pin", json={}, headers=CSRF)
         assert early.status_code == 401
         await kim.post(
             f"/api/auth/invite/{invite}/account",
@@ -184,14 +181,14 @@ async def test_a_plex_account_is_connected_to_an_account_with_a_password(
         assert (await kim.get("/api/servers/available")).json() == []
 
         async def connect(token: str) -> dict[str, Any]:
-            started = await kim.post("/api/auth/plex/pin", json={"link": True}, headers=CSRF)
+            started = await kim.post("/api/auth/plex/pin", json={}, headers=CSRF)
             assert started.status_code == 200, started.text
             plex.approved[plex.next_pin] = token
             return dict((await kim.post("/api/auth/plex/check", headers=CSRF)).json())
 
         # A Plex account that's someone else's here stays theirs.
         theirs = await connect("owner-token")
-        assert theirs["status"] == "denied" and "sign in with Plex" in theirs["detail"]
+        assert theirs["status"] == "denied" and "another account" in theirs["detail"]
         assert (await kim.get("/api/auth/me")).json()["plex"] is False
 
         mine = await connect("friend-token")
@@ -200,5 +197,5 @@ async def test_a_plex_account_is_connected_to_an_account_with_a_password(
         # Still the same account, by its own name, now with Plex's servers to connect.
         assert (me["username"], me["plex"], me["has_password"]) == ("kim", True, True)
         assert (await kim.get("/api/servers/available")).json() != []
-        again = await kim.post("/api/auth/plex/pin", json={"link": True}, headers=CSRF)
+        again = await kim.post("/api/auth/plex/pin", json={}, headers=CSRF)
         assert again.status_code == 409

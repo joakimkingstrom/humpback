@@ -44,7 +44,7 @@ cp .env.example .env
 docker compose up -d
 ```
 
-Open `APP_URL` and sign in with Plex. The first account to sign in becomes the instance admin. To make sure that's you, it has to enter the **setup code** the web app writes to its log while nobody has signed in (`docker compose logs frontend`; a new code at each start until the instance is claimed). `INITIAL_ADMIN` can also limit it to your Plex username or email. Then connect a Plex server and choose its music library.
+Open `APP_URL` and make your account: a name and a password. The first account becomes the instance admin. To make sure that's you, it has to enter the **setup code** the web app writes to its log while there's no account (`docker compose logs frontend`; a new code at each start until the instance is claimed). `INITIAL_ADMIN` can also limit it to one name. Everyone after joins by an invite link an admin makes. Then connect a Plex server and choose its music library.
 
 Services:
 

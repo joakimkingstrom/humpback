@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import enum
 import hashlib
 import hmac
 import uuid
@@ -12,14 +11,6 @@ from urllib.parse import quote, urlsplit
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
-
-class AccessMode(enum.StrEnum):
-    """Who may sign in to this Humpback instance."""
-
-    OPEN = "open"  # any Plex account
-    SERVERS = "servers"  # accounts with access to an admin-approved Plex server
-    ALLOWLIST = "allowlist"  # explicitly listed Plex usernames / emails
 
 
 class Settings(BaseSettings):
@@ -51,10 +42,8 @@ class Settings(BaseSettings):
     # redirect, CSRF origin checks and to decide whether cookies are marked Secure.
     app_url: str = "http://localhost:8080"
 
-    # Default access mode until the instance admin changes it in the UI.
-    access_mode: AccessMode = AccessMode.SERVERS
-    # Plex username or email allowed to claim the instance admin role on first sign-in.
-    # When unset, the first account that signs in becomes admin.
+    # The name the first account must have to become the admin (with the setup code). When
+    # unset, whoever makes the first account does.
     initial_admin: str | None = None
 
     session_ttl_days: int = 30
@@ -157,10 +146,6 @@ class Settings(BaseSettings):
     # Tailscale (the `tailscale` compose profile): its LocalAPI socket, and the folder its
     # serve config is in (both shared with the web app), and what Serve passes requests to.
     tailscale_socket: Path = Path("/var/run/tailscale/tailscaled.sock")
-    # Signing in with a Plex account has gone (12 December 2026): accounts have a name and a
-    # password, made from an invite link. Only the tests still sign in that way, until
-    # they've been moved off it; never set on a real server.
-    plex_sign_in: bool = False
     # For trying the open network out on one machine or a private network (the crowd in
     # Docker): servers at http addresses and private ones may take part. Never on a real
     # server: it lets any server of the network point this one at the home network.

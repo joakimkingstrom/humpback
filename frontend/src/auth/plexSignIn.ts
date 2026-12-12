@@ -116,41 +116,37 @@ export function usePlexSignIn(onSignedIn: () => void) {
     }
   }, [finish, stop])
 
-  /** `setupCode`: while nobody has signed in, the code from the web app's log. `link`: signed
-   * in already, to an account without Plex: the Plex account is attached to it. */
-  const start = useCallback(
-    async (setupCode?: string, link = false) => {
-      stop()
-      if (nativeBridge()) {
-        setState({ phase: 'waiting', where: 'browser' })
-        try {
-          const { auth_url } = await unwrap(api.POST('/api/auth/plex/pin', { body: { setup_code: setupCode, in_browser: true, link } }))
-          // (The app opens Plex's address in the browser.)
-          window.open(auth_url, '_blank')
-          startPolling()
-        } catch (e) {
-          setState({ phase: 'error', message: errorMessage(e) })
-        }
-        return
-      }
-      setState({ phase: 'waiting', where: 'window' })
-      // Open the popup synchronously in the click handler so it isn't blocked.
-      const popup = window.open('', 'plex-auth', 'popup,width=600,height=760')
+  /** Signed in already: the Plex account that approves is attached to the account. */
+  const start = useCallback(async () => {
+    stop()
+    if (nativeBridge()) {
+      setState({ phase: 'waiting', where: 'browser' })
       try {
-        const { auth_url } = await unwrap(api.POST('/api/auth/plex/pin', { body: { setup_code: setupCode, in_browser: false, link } }))
-        if (popup && !popup.closed) {
-          popup.location.href = auth_url
-          startPolling()
-        } else {
-          window.location.assign(auth_url)
-        }
+        const { auth_url } = await unwrap(api.POST('/api/auth/plex/pin', { body: { in_browser: true } }))
+        // (The app opens Plex's address in the browser.)
+        window.open(auth_url, '_blank')
+        startPolling()
       } catch (e) {
-        popup?.close()
         setState({ phase: 'error', message: errorMessage(e) })
       }
-    },
-    [startPolling, stop],
-  )
+      return
+    }
+    setState({ phase: 'waiting', where: 'window' })
+    // Open the popup synchronously in the click handler so it isn't blocked.
+    const popup = window.open('', 'plex-auth', 'popup,width=600,height=760')
+    try {
+      const { auth_url } = await unwrap(api.POST('/api/auth/plex/pin', { body: { in_browser: false } }))
+      if (popup && !popup.closed) {
+        popup.location.href = auth_url
+        startPolling()
+      } else {
+        window.location.assign(auth_url)
+      }
+    } catch (e) {
+      popup?.close()
+      setState({ phase: 'error', message: errorMessage(e) })
+    }
+  }, [startPolling, stop])
 
   const cancel = useCallback(() => {
     stop()

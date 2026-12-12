@@ -6,17 +6,14 @@ from __future__ import annotations
 import pytest
 from fastapi import FastAPI
 
-from humpback.config import get_settings
 from tests.fakes import CSRF, FakePlex, client_for
 
 pytestmark = pytest.mark.db
 
 
-async def test_no_signing_in_with_plex(
-    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(get_settings(), "plex_sign_in", False)
+async def test_no_signing_in_with_plex(app: FastAPI, plex: FakePlex) -> None:
     client = client_for(app)
     resp = await client.post("/api/auth/plex/pin", json={}, headers=CSRF)
-    assert resp.status_code == 410
-    assert "name and password" in resp.json()["detail"]
+    assert resp.status_code == 401
+    assert (await client.post("/api/auth/plex/check", headers=CSRF)).json()["status"] != "ok"
+    assert (await client.get("/api/auth/me")).status_code == 401

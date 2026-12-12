@@ -337,7 +337,7 @@ function ConnectPlex() {
       </p>
       {state.phase === 'denied' && <Notice tone="warn">{state.message}</Notice>}
       {state.phase === 'error' && <Notice tone="error">{state.message}</Notice>}
-      <Button variant="primary" onClick={() => void start(undefined, true)}>
+      <Button variant="primary" onClick={() => void start()}>
         Connect a Plex account
       </Button>
     </div>

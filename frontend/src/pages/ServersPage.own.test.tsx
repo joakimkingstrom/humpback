@@ -141,7 +141,7 @@ it('offers an account without Plex to connect one, where its servers would be', 
   show()
   fireEvent.click(await screen.findByRole('button', { name: 'Connect a Plex account' }))
   expect(await screen.findByText('Waiting for Plex…')).toBeTruthy()
-  await waitFor(() => expect(asked).toEqual([{ method: 'POST', path: '/api/auth/plex/pin', body: { in_browser: false, link: true } }]))
+  await waitFor(() => expect(asked).toEqual([{ method: 'POST', path: '/api/auth/plex/pin', body: { in_browser: false } }]))
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(await screen.findByRole('button', { name: 'Connect a Plex account' })).toBeTruthy()
 })

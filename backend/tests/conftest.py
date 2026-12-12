@@ -34,13 +34,10 @@ TEST_DATABASE_URL = (
 
 os.environ["APP_SECRET_KEY"] = "test-secret-key-test-secret-key-0123456789"
 os.environ["APP_URL"] = "http://testserver"
-# (Most tests still start by signing in with Plex: see Settings.plex_sign_in.)
-os.environ["PLEX_SIGN_IN"] = "true"
 # (MusicBrainz is asked nothing without a contact.)
 os.environ["MUSICBRAINZ_CONTACT"] = "tests@example.org"
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL or "postgresql://unused@localhost:1/unused"
 os.environ.pop("INITIAL_ADMIN", None)
-os.environ.pop("ACCESS_MODE", None)
 os.environ.pop("STATIC_DIR", None)
 # Uploads, fonts and exports go to a throwaway folder, not the working tree.
 os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="humpback-test-")

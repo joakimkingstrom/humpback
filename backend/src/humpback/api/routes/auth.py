@@ -35,7 +35,6 @@ from humpback.api.schemas import (
     UserOut,
 )
 from humpback.auth import invites, passwords, setup
-from humpback.auth.access import AccessDecision, decide_access, decide_bootstrap
 from humpback.auth.sessions import (
     PIN_COOKIE,
     SESSION_COOKIE,
@@ -45,17 +44,14 @@ from humpback.auth.sessions import (
     load_session,
     set_session_cookie,
 )
-from humpback.config import AccessMode
-from humpback.db.instance import get_access_settings
 from humpback.db.models import (
     Gig,
     Listen,
-    PlexServer,
     Session,
     User,
     UserServer,
 )
-from humpback.plex.tv import PlexAccount, PlexError, PlexTvClient
+from humpback.plex.tv import PlexAccount, PlexError
 from humpback.security.crypto import hash_session_token
 
 log = logging.getLogger(__name__)
@@ -109,35 +105,14 @@ async def start_plex_pin(
     settings: SettingsDep,
     body: PinStartIn | None = None,
 ) -> PinStartOut:
-    """Start signing in with Plex. While nobody has signed in, the setup code from the log
-    is checked first; its hash goes along in the sign-in cookie for the claim."""
-    setup_hash = ""
-    if body and body.link:
-        me = await _session_user(request, db, settings)
-        if me is None:
-            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed in")
-        if me.plex_account_id is not None:
-            raise HTTPException(status.HTTP_409_CONFLICT, "This account has a Plex account")
-        setup_hash = f"{LINK}{me.id}"
-    elif not settings.plex_sign_in:
-        raise HTTPException(
-            status.HTTP_410_GONE,
-            "Signing in with Plex has gone: sign in with your name and password.",
-        )
-    elif not await setup.is_claimed(db):
-        if await setup.current_hash(db) is None:  # none made at start-up (e.g. no database yet)
-            await setup.issue(db, settings.app_url)
-            raise HTTPException(
-                status.HTTP_409_CONFLICT,
-                "A setup code has just been written to the web app's log. Enter it to continue.",
-            )
-        setup_hash = await setup.check(db, body.setup_code if body else None) or ""
-        if not setup_hash:
-            raise HTTPException(
-                status.HTTP_403_FORBIDDEN,
-                "That isn't this Humpback's setup code. It's in the web app's log "
-                "(docker compose logs frontend); the newest one counts.",
-            )
+    """Start connecting a Plex account to the account that's signed in (for bringing a Plex
+    library over): Plex asks them to approve, and the check below attaches it."""
+    me = await _session_user(request, db, settings)
+    if me is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed in")
+    if me.plex_account_id is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This account has a Plex account")
+    marked = f"{LINK}{me.id}"
     try:
         pin = await plex.create_pin()
     except (httpx.HTTPError, PlexError) as exc:
@@ -145,7 +120,7 @@ async def start_plex_pin(
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Couldn't reach plex.tv") from exc
     response.set_cookie(
         PIN_COOKIE,
-        signer.sign(f"{pin.id}:{setup_hash}" if setup_hash else str(pin.id)),
+        signer.sign(f"{pin.id}:{marked}"),
         max_age=PIN_MAX_AGE,
         httponly=True,
         secure=settings.secure_cookies,
@@ -172,57 +147,24 @@ async def check_plex_pin(
 ) -> PinCheckOut:
     signed = request.cookies.get(PIN_COOKIE)
     value = signer.unsign(signed, max_age=PIN_MAX_AGE) if signed else None
-    pin_id, _, setup_hash = (value or "").partition(":")
+    pin_id, _, marked = (value or "").partition(":")
     if not pin_id:
-        return PinCheckOut(status="expired", detail="Sign-in timed out, please try again.")
+        return PinCheckOut(status="expired", detail="That took too long, please try again.")
 
     try:
         pin = await plex.check_pin(int(pin_id))
         if pin is None:
             response.delete_cookie(PIN_COOKIE, path="/api/auth")
-            return PinCheckOut(status="expired", detail="Sign-in timed out, please try again.")
+            return PinCheckOut(status="expired", detail="That took too long, please try again.")
         if not pin.auth_token:
             return PinCheckOut(status="pending")
         token = pin.auth_token
         account = await plex.get_account(token)
-        if setup_hash.startswith(LINK):
-            response.delete_cookie(PIN_COOKIE, path="/api/auth")
-            return await _link(request, db, cipher, settings, account, token, setup_hash)
-        decision, user = await _admit(
-            db, plex, account, token, settings.initial_admin, setup_hash or None
-        )
+        response.delete_cookie(PIN_COOKIE, path="/api/auth")
+        return await _link(request, db, cipher, settings, account, token, marked)
     except (httpx.HTTPError, PlexError) as exc:
-        log.warning("Plex sign-in failed: %s", exc)
+        log.warning("connecting a Plex account failed: %s", exc)
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Couldn't reach plex.tv") from exc
-
-    response.delete_cookie(PIN_COOKIE, path="/api/auth")
-    if not decision.allowed:
-        await db.rollback()
-        log.info("sign-in denied for Plex account %s", account.id)
-        return PinCheckOut(status="denied", detail=decision.reason)
-
-    now = dt.datetime.now(dt.UTC)
-    if user is None:
-        # A new account is offered the tour once (accounts from before it aren't).
-        user = User(
-            plex_account_id=account.id, plex_token_enc="", preferences={"tour_offered": False}
-        )
-        db.add(user)
-    user.plex_uuid = account.uuid
-    user.username = account.username
-    user.email = account.email
-    user.thumb_url = account.thumb
-    user.plex_token_enc = cipher.encrypt(token, purpose="user.plex_token")
-    user.is_admin = user.is_admin or decision.make_admin
-    user.last_login_at = now
-    if decision.make_admin:  # the first sign-in: the instance is claimed
-        await setup.clear(db)
-    await db.flush()
-    session_token = await create_session(db, user, settings, request.headers.get("user-agent"))
-    await db.commit()
-    set_session_cookie(response, session_token, settings)
-    log.info("user %s signed in (admin=%s)", user.id, user.is_admin)
-    return PinCheckOut(status="ok", user=user_out(user))
 
 
 LINK = "link-"
@@ -253,8 +195,7 @@ async def _link(
     if taken is not None and taken != me.id:
         return PinCheckOut(
             status="denied",
-            detail="That Plex account already has an account of its own here: "
-            "sign in with Plex to use it.",
+            detail="That Plex account is connected to another account here.",
         )
     me.plex_account_id = account.id
     me.plex_uuid = account.uuid
@@ -264,50 +205,6 @@ async def _link(
     await db.commit()
     log.info("user %s connected a Plex account", me.id)
     return PinCheckOut(status="ok", user=user_out(me))
-
-
-async def _admit(
-    db: DbDep,
-    plex: PlexTvClient,
-    account: PlexAccount,
-    token: str,
-    initial_admin: str | None,
-    setup_hash: str | None = None,
-) -> tuple[AccessDecision, User | None]:
-    await db.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": BOOTSTRAP_LOCK_ID})
-    user = await db.scalar(select(User).where(User.plex_account_id == account.id))
-    has_users = bool(await db.scalar(select(func.count()).select_from(User)))
-    if not has_users:
-        decision = decide_bootstrap(account, initial_admin)
-        # The setup code entered when this sign-in started must still be the current one.
-        current = await setup.current_hash(db)
-        if decision.allowed and (not setup_hash or setup_hash != current):
-            return AccessDecision(
-                False,
-                reason="Enter the setup code from the web app's log, then sign in again.",
-            ), None
-        return decision, None
-
-    access = await get_access_settings(db)
-    accessible: set[str] | None = None
-    approved: set[str] = set()
-    is_admin = bool(user and user.is_admin)
-    if access.mode == AccessMode.SERVERS and not is_admin:
-        approved = set(
-            await db.scalars(
-                select(PlexServer.machine_identifier).where(PlexServer.approved.is_(True))
-            )
-        )
-        accessible = {r.client_identifier for r in await plex.get_servers(token)}
-    decision = decide_access(
-        account,
-        is_admin=is_admin,
-        mode=access.mode,
-        allowlist=access.allowlist,
-        approved_server_ids=approved,
-        accessible_server_ids=accessible,
-    )
-    return decision, user
 
 
 # --- accounts of Humpback's own: a name and a password ---------------------------------
@@ -354,11 +251,17 @@ async def login(
 async def first_account(
     body: AccountIn, request: Request, response: Response, db: DbDep, settings: SettingsDep
 ) -> UserOut:
-    """While nobody has signed in: the admin's account, with a name and a password instead of
-    plex.tv. Needs the setup code from the web app's log, as the Plex sign-in does."""
+    """While nobody has signed in: the admin's account. Needs the setup code from the web
+    app's log."""
     await db.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": BOOTSTRAP_LOCK_ID})
     if await setup.is_claimed(db):
         raise HTTPException(status.HTTP_409_CONFLICT, "This Humpback already has its admin")
+    if await setup.current_hash(db) is None:  # none made at start-up (e.g. no database yet)
+        await setup.issue(db, settings.app_url)
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "A setup code has just been written to the web app's log. Enter it to continue.",
+        )
     if await setup.check(db, body.setup_code) is None:
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,

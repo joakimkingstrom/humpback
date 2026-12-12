@@ -15,7 +15,9 @@ from humpback.api.middleware import SecurityHeadersMiddleware
 from humpback.auth import setup
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
-from tests.fakes import CSRF, SETUP_CODE, FakePlex, client_for
+from tests.fakes import CSRF, SETUP_CODE, client_for
+
+ACCOUNT = {"username": "owner", "password": "correct horse battery"}
 
 
 async def _ok(scope: Scope, receive: Receive, send: Send) -> None:
@@ -33,9 +35,10 @@ async def test_hsts_only_over_https(hsts: bool, expected: str | None) -> None:
 
 @pytest.mark.db
 async def test_claiming_needs_the_setup_code_from_the_log(
-    clean_db: None, plex: FakePlex, caplog: pytest.LogCaptureFixture
+    clean_db: None, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Whoever signs in first becomes the admin, so they need the code only the log shows."""
+    """Whoever makes the first account becomes the admin, so they need the code only the log
+    shows."""
     from humpback.api.app import create_app
 
     application: FastAPI = create_app(get_settings())
@@ -46,63 +49,66 @@ async def test_claiming_needs_the_setup_code_from_the_log(
             client = client_for(application)
             assert (await client.get("/api/auth/setup")).json() == {"claimed": False}
 
-            # No code, or the wrong one: Plex sign-in doesn't even start.
-            for body in (None, {"setup_code": "WRNG-CODE-0000"}):
-                refused = await client.post("/api/auth/plex/pin", json=body, headers=CSRF)
-                assert refused.status_code == 403
-                assert "setup code" in refused.json()["detail"]
-
-            # Right (spacing and case don't matter): signs in as the admin.
-            started = await client.post(
-                "/api/auth/plex/pin", json={"setup_code": " test code 2468 "}, headers=CSRF
+            # The wrong one: no account.
+            refused = await client.post(
+                "/api/auth/setup/account",
+                json=ACCOUNT | {"setup_code": "WRNG-CODE-0000"},
+                headers=CSRF,
             )
-            assert started.status_code == 200
-            plex.approved[plex.next_pin] = "owner-token"
-            done = (await client.post("/api/auth/plex/check", headers=CSRF)).json()
-            assert (done["status"], done["user"]["is_admin"]) == ("ok", True)
+            assert refused.status_code == 403
+            assert "setup code" in refused.json()["detail"]
+
+            # Right (spacing and case don't matter): the admin's account.
+            made = await client.post(
+                "/api/auth/setup/account",
+                json=ACCOUNT | {"setup_code": " test code 2468 "},
+                headers=CSRF,
+            )
+            assert made.status_code == 200, made.text
+            assert made.json()["is_admin"] is True
             assert (await client.get("/api/auth/setup")).json() == {"claimed": True}
             async with get_sessionmaker()() as db:
                 assert await setup.current_hash(db) is None  # done with
 
-            # Claimed: everyone else signs in without a code.
-            friend = client_for(application)
-            assert (await friend.post("/api/auth/plex/pin", headers=CSRF)).status_code == 200
-
 
 @pytest.mark.db
 async def test_a_new_setup_code_replaces_the_old_one(
-    clean_db: None, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+    clean_db: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A restart before anyone has signed in makes a new code; a sign-in started with the
-    old one can't claim the instance."""
+    """A restart before anyone has an account makes a new code; the old one stops working."""
     from humpback.api.app import create_app
 
     application: FastAPI = create_app(get_settings())
     async with application.router.lifespan_context(application):
         client = client_for(application)
-        started = await client.post(
-            "/api/auth/plex/pin", json={"setup_code": SETUP_CODE}, headers=CSRF
-        )
-        assert started.status_code == 200
         monkeypatch.setattr(setup, "new_code", lambda: "NEWC-ODE0-1357")
         async with get_sessionmaker()() as db:
             await setup.issue(db, "http://testserver")  # as a restart would
-        plex.approved[plex.next_pin] = "owner-token"
-        done = (await client.post("/api/auth/plex/check", headers=CSRF)).json()
-        assert done["status"] == "denied" and "setup code" in done["detail"]
+        old = await client.post(
+            "/api/auth/setup/account", json=ACCOUNT | {"setup_code": SETUP_CODE}, headers=CSRF
+        )
+        assert old.status_code == 403 and "setup code" in old.json()["detail"]
         assert (await client.get("/api/auth/setup")).json() == {"claimed": False}
+        new = await client.post(
+            "/api/auth/setup/account", json=ACCOUNT | {"setup_code": "NEWC-ODE0-1357"}, headers=CSRF
+        )
+        assert new.status_code == 200, new.text
 
 
 @pytest.mark.db
 async def test_a_code_is_made_if_start_up_couldnt(clean_db: None, app: FastAPI) -> None:
-    """No code yet (the database wasn't ready at start-up): sign-in makes and logs one."""
+    """No code yet (the database wasn't ready at start-up): the first try makes and logs one."""
     async with get_sessionmaker()() as db:
         await setup.clear(db)
         await db.commit()
     client = client_for(app)
-    first = await client.post("/api/auth/plex/pin", json={"setup_code": "x"}, headers=CSRF)
+    first = await client.post(
+        "/api/auth/setup/account", json=ACCOUNT | {"setup_code": "x"}, headers=CSRF
+    )
     assert first.status_code == 409 and "written to the web app's log" in first.json()["detail"]
-    again = await client.post("/api/auth/plex/pin", json={"setup_code": SETUP_CODE}, headers=CSRF)
+    again = await client.post(
+        "/api/auth/setup/account", json=ACCOUNT | {"setup_code": SETUP_CODE}, headers=CSRF
+    )
     assert again.status_code == 200
 
 

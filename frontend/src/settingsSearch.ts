@@ -162,7 +162,7 @@ export const TABS: Tab[] = [
             label: 'Plex',
             who: 'plex',
             keywords:
-              "Plex server connect reconnect disconnect music library sync who can sign in allowlist servers Plex's metadata into the files import bring over",
+              "Plex server connect reconnect disconnect music library sync servers Plex's metadata into the files import bring over",
           },
         ],
       },

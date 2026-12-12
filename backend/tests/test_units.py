@@ -2,10 +2,9 @@ from __future__ import annotations
 
 import pytest
 
-from humpback.auth.access import decide_access, decide_bootstrap
-from humpback.config import AccessMode, Settings
+from humpback.config import Settings
 from humpback.plex.server import connection_priority
-from humpback.plex.tv import Connection, PlexAccount
+from humpback.plex.tv import Connection
 from humpback.security.crypto import DecryptionError, Signer, TokenCipher
 
 KEY = b"k" * 32
@@ -74,61 +73,6 @@ def test_app_url() -> None:
     assert s.app_origin == "https://humpback.example.com"
     with pytest.raises(ValueError, match="APP_URL"):
         make_settings(app_url="humpback.example.com")
-
-
-# --- access policy ------------------------------------------------------------------
-
-ACCOUNT = PlexAccount(id=1, uuid="u", username="Plek", email="plek@example.com")
-
-
-def test_bootstrap() -> None:
-    assert decide_bootstrap(ACCOUNT, None).make_admin
-    assert decide_bootstrap(ACCOUNT, "plek").make_admin  # case-insensitive username
-    assert decide_bootstrap(ACCOUNT, "PLEK@example.com").allowed
-    assert not decide_bootstrap(ACCOUNT, "someone-else").allowed
-
-
-@pytest.mark.parametrize(
-    ("mode", "allowlist", "approved", "accessible", "expected"),
-    [
-        (AccessMode.OPEN, [], set(), None, True),
-        (AccessMode.ALLOWLIST, ["plek"], set(), None, True),
-        (AccessMode.ALLOWLIST, ["plek@example.com"], set(), None, True),
-        (AccessMode.ALLOWLIST, ["other"], set(), None, False),
-        (AccessMode.SERVERS, [], {"srv1"}, {"srv1", "srv2"}, True),
-        (AccessMode.SERVERS, [], {"srv1"}, {"srv2"}, False),
-        (AccessMode.SERVERS, [], set(), set(), False),
-    ],
-)
-def test_decide_access(
-    mode: AccessMode,
-    allowlist: list[str],
-    approved: set[str],
-    accessible: set[str] | None,
-    expected: bool,
-) -> None:
-    decision = decide_access(
-        ACCOUNT,
-        is_admin=False,
-        mode=mode,
-        allowlist=allowlist,
-        approved_server_ids=approved,
-        accessible_server_ids=accessible,
-    )
-    assert decision.allowed is expected
-    assert not decision.make_admin
-
-
-def test_admin_always_allowed() -> None:
-    decision = decide_access(
-        ACCOUNT,
-        is_admin=True,
-        mode=AccessMode.ALLOWLIST,
-        allowlist=[],
-        approved_server_ids=set(),
-        accessible_server_ids=None,
-    )
-    assert decision.allowed
 
 
 # --- connection priority ------------------------------------------------------------

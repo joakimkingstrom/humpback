@@ -24,8 +24,6 @@ from humpback.api.schemas import (
     ServerOut,
     ServerSharedIn,
 )
-from humpback.config import AccessMode
-from humpback.db.instance import get_access_settings
 from humpback.db.models import PlexServer, SyncRun, User, UserItemState, UserServer
 from humpback.federation import shared as shared_libraries
 from humpback.plex.server import PlexServerClient, choose_connection, client_for
@@ -107,7 +105,6 @@ async def available_servers(
     except (httpx.HTTPError, PlexError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Couldn't reach plex.tv") from exc
 
-    access = await get_access_settings(db)
     servers = {s.machine_identifier: s for s in await db.scalars(select(PlexServer))}
     connected = set(
         await db.scalars(
@@ -127,16 +124,14 @@ async def available_servers(
                 online=r.presence,
                 version=r.product_version,
                 connected=r.client_identifier in connected,
-                allowed=_may_connect(user, access.mode, known),
+                allowed=_may_connect(user, known),
             )
         )
     return out
 
 
-def _may_connect(user: User, mode: AccessMode, server: PlexServer | None) -> bool:
-    if user.is_admin or mode != AccessMode.SERVERS:
-        return True
-    return server is not None and server.approved
+def _may_connect(user: User, server: PlexServer | None) -> bool:
+    return user.is_admin or (server is not None and server.approved)
 
 
 @router.post(
@@ -167,8 +162,7 @@ async def connect_server(
     server = await db.scalar(
         select(PlexServer).where(PlexServer.machine_identifier == resource.client_identifier)
     )
-    access = await get_access_settings(db)
-    if not _may_connect(user, access.mode, server):
+    if not _may_connect(user, server):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This server hasn't been approved")
 
     chosen, probes = await choose_connection(settings, http, resource)

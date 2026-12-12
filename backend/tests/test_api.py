@@ -6,6 +6,7 @@ import pytest
 from fastapi import FastAPI
 
 from tests.fakes import CSRF, FakePlex, client_for, sign_in
+from tests.own import signed_in
 
 pytestmark = pytest.mark.db
 
@@ -52,11 +53,10 @@ async def test_first_user_becomes_admin_and_connects_server(app: FastAPI, plex: 
     assert bad.status_code == 422  # a movie library isn't a music library
 
 
-async def test_signing_in_in_the_browser_for_the_app(app: FastAPI, plex: FakePlex) -> None:
-    """The desktop app signs in in the browser: Plex sends the browser to a page saying to go
-    back to the app, which finishes the sign-in by checking the PIN itself."""
-    await sign_in(app, plex, "owner-token")
-    client = client_for(app)
+async def test_connecting_plex_in_the_browser_for_the_app(app: FastAPI, plex: FakePlex) -> None:
+    """The desktop app has Plex approved in the browser: Plex sends the browser to a page
+    saying to go back to the app, which finishes by checking the PIN itself."""
+    client = await signed_in(app)
     usual = (await client.post("/api/auth/plex/pin", headers=CSRF)).json()["auth_url"]
     assert "forwardUrl=http%3A%2F%2Ftestserver%2Flogin%2Fcallback&" in usual
     resp = await client.post("/api/auth/plex/pin", json={"in_browser": True}, headers=CSRF)
@@ -66,22 +66,12 @@ async def test_signing_in_in_the_browser_for_the_app(app: FastAPI, plex: FakePle
     )
 
 
-async def test_servers_mode_admits_only_users_of_approved_servers(
-    app: FastAPI, plex: FakePlex
-) -> None:
+async def test_each_account_has_its_own_connections(app: FastAPI, plex: FakePlex) -> None:
     owner, _ = await sign_in(app, plex, "owner-token")
-
-    # Before the owner connects (and so approves) their server, the friend is denied.
-    _, denied = await sign_in(app, plex, "friend-token")
-    assert denied["status"] == "denied"
-
     await owner.post("/api/servers", json={"machine_identifier": "home-machine"}, headers=CSRF)
     friend, admitted = await sign_in(app, plex, "friend-token")
     assert admitted["status"] == "ok"
     assert admitted["user"]["is_admin"] is False
-
-    _, stranger = await sign_in(app, plex, "stranger-token")
-    assert stranger["status"] == "denied"
 
     # Friend connects the shared server with their own token.
     resp = await friend.post(
@@ -102,20 +92,9 @@ async def test_servers_mode_admits_only_users_of_approved_servers(
     assert (await friend.get("/api/admin/users")).status_code == 403
 
 
-async def test_admin_access_settings(app: FastAPI, plex: FakePlex) -> None:
+async def test_an_admin_cant_stop_being_one_themselves(app: FastAPI, plex: FakePlex) -> None:
     owner, _ = await sign_in(app, plex, "owner-token")
-    resp = await owner.put(
-        "/api/admin/access",
-        json={"mode": "allowlist", "allowlist": [" Stranger ", ""]},
-        headers=CSRF,
-    )
-    assert resp.json()["allowlist"] == ["stranger"]
-
-    _, stranger = await sign_in(app, plex, "stranger-token")
-    assert stranger["status"] == "ok"
-    _, friend = await sign_in(app, plex, "friend-token")
-    assert friend["status"] == "denied"
-
+    await sign_in(app, plex, "stranger-token")
     users = (await owner.get("/api/admin/users")).json()
     assert [u["username"] for u in users] == ["owner", "stranger"]
     own_id = users[0]["id"]
@@ -123,37 +102,6 @@ async def test_admin_access_settings(app: FastAPI, plex: FakePlex) -> None:
         f"/api/admin/users/{own_id}", json={"is_admin": False}, headers=CSRF
     )
     assert demote_self.status_code == 409
-
-
-async def test_tighter_access_signs_people_out(app: FastAPI, plex: FakePlex) -> None:
-    """Changed rules apply straight away, not when people's sessions run out."""
-    owner, _ = await sign_in(app, plex, "owner-token")
-    await owner.post("/api/servers", json={"machine_identifier": "home-machine"}, headers=CSRF)
-    friend, admitted = await sign_in(app, plex, "friend-token")
-    assert admitted["status"] == "ok"
-    resp = await friend.post(
-        "/api/servers", json={"machine_identifier": "home-machine"}, headers=CSRF
-    )
-    assert resp.status_code == 200
-
-    # The owner's server is withdrawn: the friend (who relies on it) is signed out.
-    [server] = (await owner.get("/api/admin/servers")).json()
-    withdrawn = await owner.put(
-        f"/api/admin/servers/{server['id']}", json={"approved": False}, headers=CSRF
-    )
-    assert withdrawn.status_code == 200
-    assert (await friend.get("/api/auth/me")).status_code == 401
-    assert (await owner.get("/api/auth/me")).status_code == 200  # admins stay
-
-    # Approved again, the friend signs back in; an allowlist without them signs them out.
-    await owner.put(f"/api/admin/servers/{server['id']}", json={"approved": True}, headers=CSRF)
-    friend, again = await sign_in(app, plex, "friend-token")
-    assert again["status"] == "ok"
-    await owner.put(
-        "/api/admin/access", json={"mode": "allowlist", "allowlist": ["stranger"]}, headers=CSRF
-    )
-    assert (await friend.get("/api/auth/me")).status_code == 401
-    assert (await owner.get("/api/auth/me")).status_code == 200
 
 
 async def test_csrf_and_logout(app: FastAPI, plex: FakePlex) -> None:
@@ -371,7 +319,12 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "tour_offered": None,
     }
     # Another browser: a new session for the same account sees it.
-    again, _ = await sign_in(app, plex, "owner-token")
+    again = client_for(app)
+    await again.post(
+        "/api/auth/login",
+        json={"username": "owner", "password": "correct horse battery"},
+        headers=CSRF,
+    )
     assert (await again.get("/api/auth/me")).json()["preferences"]["accent"] == "#3e63dd"
     bad = await owner.put("/api/auth/me/preferences", json={"accent": "blue"}, headers=CSRF)
     assert bad.status_code == 422

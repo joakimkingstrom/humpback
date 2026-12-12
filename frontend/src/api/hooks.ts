@@ -7,7 +7,6 @@ export const keys = {
   servers: ['servers'] as const,
   available: ['servers', 'available'] as const,
   sections: (id: number) => ['servers', id, 'sections'] as const,
-  adminAccess: ['admin', 'access'] as const,
   adminServers: ['admin', 'servers'] as const,
   adminUsers: ['admin', 'users'] as const,
   librarySettings: ['admin', 'library'] as const,
@@ -251,21 +250,6 @@ export function useSelectSections(serverId: number) {
 }
 
 // --- admin -------------------------------------------------------------------------
-
-export function useAdminAccess() {
-  return useQuery({
-    queryKey: keys.adminAccess,
-    queryFn: () => unwrap(api.GET('/api/admin/access')),
-  })
-}
-
-export function useUpdateAdminAccess() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (body: Schemas['AccessSettingsIn']) => unwrap(api.PUT('/api/admin/access', { body })),
-    onSuccess: (data) => qc.setQueryData(keys.adminAccess, data),
-  })
-}
 
 export function useAdminServers() {
   return useQuery({

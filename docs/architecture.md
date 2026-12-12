@@ -72,7 +72,7 @@ humpback/                         # repo
     ├── package.json                 # Vite 8, React 19, TypeScript 7, oxlint, Prettier, vitest
     └── src/
         ├── api/                     # openapi-fetch client, generated schema.d.ts, query hooks
-        ├── auth/                    # Plex sign-in flow
+        ├── auth/                    # accounts, sessions, invites
         ├── components/              # layout, UI primitives, shared pieces
         └── pages/                   # one per route
 ```
@@ -112,13 +112,16 @@ The tables as first planned; `db/models.py` has them all as they are now.
 ## Authentication, multi-user & security
 
 ### Sign-in
-1. Plex PIN flow: `POST plex.tv/api/v2/pins` → redirect to `app.plex.tv/auth#?clientID=…&code=…&forwardUrl=…` → poll/confirm the PIN → user token.
+A name and a password (Argon2id), or a passkey. Sessions are server-side.
+
+### Connecting a Plex account (to bring its library over)
+1. Signed in, the Plex PIN flow: `POST plex.tv/api/v2/pins` → redirect to `app.plex.tv/auth#?clientID=…&code=…&forwardUrl=…` → poll/confirm the PIN → user token.
 2. `GET plex.tv/api/v2/resources?includeHttps=1` → list servers (with per-server access tokens) → user picks a server and music library.
 3. Connection picker: the backend tests the server's connections in order (local → remote → relay) **from the backend's point of view** and stores the first that responds.
 
 ### Instance access control
-- The first user to sign in becomes the instance admin, with the one-time setup code the web app logs while nobody has signed in (and only the `INITIAL_ADMIN` account, when set).
-- `ACCESS_MODE` setting: `open` (any Plex user), `servers` (only users who have access to admin-approved servers, e.g. friends sharing your server), `allowlist` (explicit Plex usernames). Default: `servers`.
+- The first account made becomes the instance admin, with the one-time setup code the web app logs while there's no account (and only under the `INITIAL_ADMIN` name, when set).
+- Everyone after joins by an invite link an admin makes. Accounts have a name and a password (and passkeys); a Plex account can be connected to one, only to bring a Plex library over.
 
 ### Security requirements
 - **Tokens never reach the browser.** Plex and plex.tv tokens are encrypted at rest (AES-GCM, key from `APP_SECRET_KEY`) and only used by the backend.

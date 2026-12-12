@@ -10,11 +10,10 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback.config import AccessMode, Settings, get_settings
+from humpback.config import Settings
 from humpback.db.models import InstanceSetting
 from humpback.security.crypto import DecryptionError, TokenCipher, token_cipher
 
-ACCESS_KEY = "access"
 WORKER_HEARTBEAT_KEY = "worker_heartbeat"
 
 
@@ -39,24 +38,6 @@ async def get_instance_value(db: AsyncSession, key: str) -> dict[str, Any] | Non
 
 async def put_instance_value(db: AsyncSession, key: str, value: dict[str, Any]) -> None:
     await _put(db, key, value)
-
-
-class AccessSettings:
-    def __init__(self, mode: AccessMode, allowlist: list[str]) -> None:
-        self.mode = mode
-        self.allowlist = allowlist
-
-
-async def get_access_settings(db: AsyncSession) -> AccessSettings:
-    stored = await _get(db, ACCESS_KEY) or {}
-    mode = AccessMode(stored.get("mode", get_settings().access_mode))
-    allowlist = [str(x) for x in stored.get("allowlist", [])]
-    return AccessSettings(mode, allowlist)
-
-
-async def set_access_settings(db: AsyncSession, mode: AccessMode, allowlist: list[str]) -> None:
-    cleaned = sorted({x.strip().lower() for x in allowlist if x.strip()})
-    await _put(db, ACCESS_KEY, {"mode": mode.value, "allowlist": cleaned})
 
 
 async def record_worker_heartbeat(db: AsyncSession, now: dt.datetime | None = None) -> None:

@@ -1072,9 +1072,31 @@ def client_for(app: FastAPI) -> httpx.AsyncClient:
 
 
 async def sign_in(app: FastAPI, plex: FakePlex, token: str) -> tuple[httpx.AsyncClient, Any]:
+    """Someone with an account here (the first by the setup code, anyone after by an invite
+    link) who has connected the Plex account `token` belongs to: what the import needs."""
+    from sqlalchemy import select
+
+    from humpback.auth import invites
+    from humpback.db import get_sessionmaker
+    from humpback.db.models import User
+
     client = client_for(app)
-    # The setup code is only asked for while nobody has signed in; it's ignored after.
-    resp = await client.post("/api/auth/plex/pin", json={"setup_code": SETUP_CODE}, headers=CSRF)
+    account = {"username": ACCOUNTS[token]["username"], "password": "correct horse battery"}
+    async with get_sessionmaker()() as db:
+        admin = await db.scalar(select(User.id).where(User.is_admin).order_by(User.id).limit(1))
+        link = None
+        if admin is not None:
+            _, link = await invites.create(db, admin, note=account["username"])
+            await db.commit()
+    if link is None:
+        made = await client.post(
+            "/api/auth/setup/account", json={**account, "setup_code": SETUP_CODE}, headers=CSRF
+        )
+    else:
+        made = await client.post(f"/api/auth/invite/{link}/account", json=account, headers=CSRF)
+    assert made.status_code == 200, made.text
+
+    resp = await client.post("/api/auth/plex/pin", json={}, headers=CSRF)
     assert resp.status_code == 200, resp.text
     assert "app.plex.tv/auth" in resp.json()["auth_url"]
 
