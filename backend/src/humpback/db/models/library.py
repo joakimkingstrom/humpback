@@ -283,6 +283,25 @@ class BandMembers(Base):
     peer_id: Mapped[int | None] = mapped_column(ForeignKey("peers.id", ondelete="CASCADE"))
 
 
+class AboutText(Base):
+    """What a source has written about an artist or an album (`key`: "artist/<mbid>" or
+    "album/<mbid>"; `source`: "wikipedia"), with the page it's from, that page's revision
+    and the licence, so it can be named where it's shown. No text: the source has none
+    (kept so it isn't asked again soon). See humpback.about."""
+
+    __tablename__ = "about_texts"
+
+    key: Mapped[str] = mapped_column(String(80), primary_key=True)
+    source: Mapped[str] = mapped_column(String(24), primary_key=True)
+    text: Mapped[str | None] = mapped_column(Text)
+    url: Mapped[str | None] = mapped_column(Text)
+    revision: Mapped[str | None] = mapped_column(String(40))
+    language: Mapped[str] = mapped_column(String(12), default="en", server_default="en")
+    licence: Mapped[str | None] = mapped_column(String(40))
+    checked_at: Mapped[dt.datetime]
+    error: Mapped[str | None] = mapped_column(Text)
+
+
 class AlbumColour(Base):
     """An album cover's main colour (worker, from a small thumbnail). `thumb` is the cover it
     was taken from: a new cover is looked at again. No colour: the cover couldn't be read."""

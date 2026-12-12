@@ -13,6 +13,8 @@ import { menuProps } from '../player/quickMenu'
 import { OutsideArtist } from './QuickMenu'
 import { pillClass } from './looks'
 import { TrackSound } from './TrackSound'
+import { AboutCredit } from './AboutCredit'
+import { aboutText } from '../aboutText'
 
 /** About (the artist, the album) and the lyrics following the song: in now playing's panel,
  * and in the panel beside the page. */
@@ -89,8 +91,11 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
               {a.title}
             </button>
           </h3>
-          {a.summary ? (
-            <p className="whitespace-pre-line text-muted">{a.summary}</p>
+          {aboutText(a) ? (
+            <>
+              <p className="whitespace-pre-line text-muted">{aboutText(a)}</p>
+              <AboutCredit item={a} className="mt-2" />
+            </>
           ) : (
             <p className="text-muted">Nothing written about this artist yet.</p>
           )}
@@ -156,8 +161,11 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
               </>
             )}
           </p>
-          {al.summary ? (
-            <p className="whitespace-pre-line text-muted">{al.summary}</p>
+          {aboutText(al) ? (
+            <>
+              <p className="whitespace-pre-line text-muted">{aboutText(al)}</p>
+              <AboutCredit item={al} className="mt-2" />
+            </>
           ) : (
             <p className="text-muted">No review of this album.</p>
           )}

@@ -61,6 +61,8 @@ import { InfoNote } from '../components/InfoNote'
 import { COVER_PIXELS, useCoverSize, type CoverSize } from '../coverSize'
 import { useStoredChoice } from '../storedChoice'
 import { CoverSizeSwitch } from '../components/CoverSizeSwitch'
+import { AboutCredit } from '../components/AboutCredit'
+import { aboutText } from '../aboutText'
 
 const SORTS: { value: ArtistSort; label: string }[] = [
   { value: 'title', label: 'Name' },
@@ -1392,7 +1394,8 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
           )}
         </div>
         <TagChips tags={a.tags} />
-        <Summary text={a.summary} />
+        <Summary text={aboutText(a)} />
+        <AboutCredit item={a} />
       </div>
     </div>
   )
@@ -1621,7 +1624,8 @@ function AlbumView({ serverId, albumKey }: { serverId: number; albumKey: number 
             thumb={al.thumb}
           />
           <TagChips tags={al.tags} />
-          <Summary text={al.summary} />
+          <Summary text={aboutText(al)} />
+          <AboutCredit item={al} />
         </div>
       </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

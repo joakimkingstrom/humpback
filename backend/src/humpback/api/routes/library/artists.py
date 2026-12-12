@@ -31,6 +31,7 @@ from humpback.api.routes.library.parts import (
     _with_lyrics,
     _with_seen_live,
     _zone,
+    about_for,
 )
 from humpback.api.routes.servers import get_user_server, server_client
 from humpback.api.schemas import (
@@ -628,9 +629,12 @@ async def get_artist(
             if seen is not None
             else None
         )
+    about, about_looking = await about_for(db, "artist", mbid, artist.summary)
     return ArtistDetail(
         **summary.model_dump(),
         summary=artist.summary,
+        about=about,
+        about_looking=about_looking,
         art=artist.art,
         fanart=fanart,
         country=await artist_country(

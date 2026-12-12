@@ -9187,6 +9187,23 @@ export interface components {
             releases_url: string;
         };
         /**
+         * AboutTextOut
+         * @description A text about an artist or album, and where it's from.
+         */
+        AboutTextOut: {
+            /** Text */
+            text: string;
+            /**
+             * Source
+             * @description The source's name, as shown: "Wikipedia".
+             */
+            source: string;
+            /** Url */
+            url: string | null;
+            /** Licence */
+            licence: string | null;
+        };
+        /**
          * AccessMode
          * @description Who may sign in to this Humpback instance.
          * @enum {string}
@@ -9520,6 +9537,14 @@ export interface components {
             lyrics?: components["schemas"]["AlbumLyricsOut"] | null;
             /** Summary */
             summary: string | null;
+            /** @description What a source has written, for one with no text of its own (`summary`). */
+            about?: components["schemas"]["AboutTextOut"] | null;
+            /**
+             * About Looking
+             * @description The source is being asked now: ask again in a moment.
+             * @default false
+             */
+            about_looking: boolean;
             /** Released */
             released: string | null;
             /** Studio */
@@ -10163,6 +10188,14 @@ export interface components {
             country_code?: string | null;
             /** Summary */
             summary: string | null;
+            /** @description What a source has written, for one with no text of its own (`summary`). */
+            about?: components["schemas"]["AboutTextOut"] | null;
+            /**
+             * About Looking
+             * @description The source is being asked now: ask again in a moment.
+             * @default false
+             */
+            about_looking: boolean;
             /** Art */
             art: string | null;
             /**

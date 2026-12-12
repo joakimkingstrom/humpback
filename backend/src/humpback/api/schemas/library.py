@@ -1076,8 +1076,24 @@ class ArtistFanartOut(BaseModel):
     )
 
 
+class AboutTextOut(BaseModel):
+    """A text about an artist or album, and where it's from."""
+
+    text: str
+    source: str = Field(description='The source\'s name, as shown: "Wikipedia".')
+    url: str | None
+    licence: str | None
+
+
 class ArtistDetail(ArtistSummary):
     summary: str | None
+    about: AboutTextOut | None = Field(
+        default=None,
+        description="What a source has written, for one with no text of its own (`summary`).",
+    )
+    about_looking: bool = Field(
+        default=False, description="The source is being asked now: ask again in a moment."
+    )
     art: str | None
     country: str | None = Field(
         default=None,
@@ -1119,6 +1135,13 @@ class SongSource(BaseModel):
 
 class AlbumDetail(AlbumSummary):
     summary: str | None
+    about: AboutTextOut | None = Field(
+        default=None,
+        description="What a source has written, for one with no text of its own (`summary`).",
+    )
+    about_looking: bool = Field(
+        default=False, description="The source is being asked now: ask again in a moment."
+    )
     released: dt.date | None
     studio: str | None
     artist_rating_key: int | None

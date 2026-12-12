@@ -26,6 +26,7 @@ from humpback.api.routes.library.parts import (
     _with_lyrics,
     _with_seen_live,
     _zone,
+    about_for,
     album_videos,
 )
 from humpback.api.routes.library.versions import _is_compilation, _song_sources
@@ -364,9 +365,12 @@ async def get_album(
         else ([], 0)
     )
     found[0].plays = max(found[0].plays, listens.listens)
+    about, about_looking = await about_for(db, "album", album.mbid, album.summary)
     return AlbumDetail(
         **found[0].model_dump(),
         summary=album.summary,
+        about=about,
+        about_looking=about_looking,
         released=album.released,
         studio=album.studio,
         artist_rating_key=album.artist_rating_key,

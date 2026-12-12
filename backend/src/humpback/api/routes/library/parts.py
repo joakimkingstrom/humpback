@@ -3,17 +3,20 @@ tracks as the API gives them, which have lyrics, covers and their originals, lis
 
 from __future__ import annotations
 
+import datetime as dt
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import PurePosixPath
-from typing import Annotated, Any, cast
+from typing import Annotated, Any, Literal, cast
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, Query, status
 from sqlalchemy import and_, func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.api.deps import DbDep
 from humpback.api.schemas import (
+    AboutTextOut,
     AlbumLyricsOut,
     AlbumSummary,
     CoverOf,
@@ -25,6 +28,7 @@ from humpback.api.schemas import (
 )
 from humpback.cover_songs import settled
 from humpback.db.models import (
+    AboutText,
     Album,
     Artist,
     FolderVideo,
@@ -450,3 +454,30 @@ async def _title_norms(db: DbDep, server_id: int, keys: list[int]) -> dict[int, 
         )
     )
     return {k: t for k, t in rows.all()}
+
+
+async def about_for(
+    db: AsyncSession, kind: Literal["artist", "album"], mbid: str | None, own: str | None
+) -> tuple[AboutTextOut | None, bool]:
+    """What a source has written about an artist or album with no text of its own, and
+    whether it's being looked up now (the worker is asked when it's due)."""
+    from humpback import about, musicbrainz, worker
+
+    if (own or "").strip() or not mbid or not musicbrainz.MBID.fullmatch(mbid):
+        return None, False
+    row = await db.get(AboutText, (about.key(kind, mbid), about.WIKIPEDIA))
+    if about.due(row, dt.datetime.now(dt.UTC)):
+        await worker.enqueue_about(kind, mbid)
+    if row is None:
+        return None, True
+    if not row.text:
+        return None, False
+    return (
+        AboutTextOut(
+            text=row.text,
+            source=about.NAMES.get(row.source, row.source),
+            url=row.url,
+            licence=row.licence,
+        ),
+        False,
+    )
