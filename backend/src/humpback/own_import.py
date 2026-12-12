@@ -31,8 +31,10 @@ lists), for the artists that are here too.
 
 What Plex knew about the music comes over too (`about_from_plex`,
 `popularity_from_plex`): how popular each track is, each album's and
-artist's styles and moods, what kind of release an album is, and the artists' biographies
-and the albums' reviews. The files' tags hold
+artist's styles and moods, the artists' countries, what kind of release an album is, the
+artists' biographies and the albums' reviews, and (`facts_from_plex`) when everything was
+added to the library, each album's record label (where the tags have none) and its critic
+rating. The files' tags hold
 neither, so the styles and moods are added to the library's own and left alone when the
 folder is read again, and the kinds are kept in `brought_release_types` and put on wherever
 no lookup has given one (humpback.take_in).
@@ -64,6 +66,7 @@ from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import (
     Album,
     Artist,
+    BroughtFact,
     BroughtReleaseType,
     ItemTag,
     OwnArtistPicture,
@@ -447,10 +450,11 @@ async def about_from_plex(
     db: AsyncSession, own: PlexServer, plex: PlexServer, matched: dict[int, int]
 ) -> int:
     """What Plex knew about the music, for the albums and artists that are here too (the
-    last sync's, nothing is asked of Plex): their styles and moods, added to what they have
-    here, what kind of release each album is (Live, Compilation, EP…), kept apart
-    (`brought_release_types`) and put on by humpback.take_in wherever no lookup has given a
-    kind, and each artist's biography and album's review, where there's none here.
+    last sync's, nothing is asked of Plex): their styles and moods and the artists'
+    countries, added to what they have here, what kind of release each album is (Live,
+    Compilation, EP…), kept apart (`brought_release_types`) and put on by humpback.take_in
+    wherever no lookup has given a kind, and each artist's biography and album's review,
+    where there's none here.
     Returns how many albums and artists got something. The caller commits, and has
     what's taken in applied again."""
     mine: set[int] = set()
@@ -461,7 +465,7 @@ async def about_from_plex(
     rows = await db.execute(
         select(ItemTag.rating_key, Tag.kind, Tag.name)
         .join(Tag, Tag.id == ItemTag.tag_id)
-        .where(ItemTag.server_id == plex.id, Tag.kind.in_(("style", "mood")))
+        .where(ItemTag.server_id == plex.id, Tag.kind.in_(("style", "mood", "country")))
     )
     for theirs, kind, name in rows:
         ours = matched.get(theirs)
@@ -526,6 +530,88 @@ async def about_from_plex(
             )
             got |= {int(row[0]) for row in done}
     return len(got)
+
+
+_FACTS = text(
+    """
+    INSERT INTO brought_facts (server_id, rating_key, added_at, label, critic_rating)
+    SELECT :own, m.ours, min(p.added_at), max(p.label), max(p.critic_rating)
+    FROM unnest(CAST(:theirs AS bigint[]), CAST(:ours AS bigint[])) AS m(theirs, ours)
+    JOIN (
+        SELECT rating_key, added_at, NULL::text AS label, NULL::float AS critic_rating
+          FROM artists WHERE server_id = :plex
+        UNION ALL
+        SELECT rating_key, added_at, nullif(studio, ''), critic_rating
+          FROM albums WHERE server_id = :plex
+        UNION ALL
+        SELECT rating_key, added_at, NULL, NULL FROM tracks WHERE server_id = :plex
+    ) p ON p.rating_key = m.theirs
+    GROUP BY m.ours
+    HAVING min(p.added_at) IS NOT NULL OR max(p.label) IS NOT NULL
+        OR max(p.critic_rating) IS NOT NULL
+    ON CONFLICT (server_id, rating_key) DO UPDATE SET
+        added_at = COALESCE(excluded.added_at, brought_facts.added_at),
+        label = COALESCE(excluded.label, brought_facts.label),
+        critic_rating = COALESCE(excluded.critic_rating, brought_facts.critic_rating)
+    """
+)
+
+# The brought facts put on the library's rows: the date added is Plex's (when it came into
+# the library; the file's date is when the file was last written), the label only where
+# the tags gave none, the critic rating as it is (nothing else gives one).
+# (`table` is one of three names written here, never anything a person gave.)
+_APPLY = """
+    UPDATE {table} o SET added_at = b.added_at FROM brought_facts b
+    WHERE o.server_id = :own AND b.server_id = :own AND b.rating_key = o.rating_key
+      AND b.added_at IS NOT NULL AND o.added_at IS DISTINCT FROM b.added_at
+"""
+_APPLY_ALBUMS = text(
+    """
+    UPDATE albums o SET
+        studio = COALESCE(nullif(o.studio, ''), b.label),
+        critic_rating = COALESCE(b.critic_rating, o.critic_rating)
+    FROM brought_facts b
+    WHERE o.server_id = :own AND b.server_id = :own AND b.rating_key = o.rating_key
+      AND (b.label IS NOT NULL OR b.critic_rating IS NOT NULL)
+    """
+)
+
+
+async def apply_brought(db: AsyncSession, own_id: int) -> None:
+    """What was brought over from Plex and is kept apart (`brought_facts`), put on the
+    library's rows: after bringing it over, and after every read of the music folder
+    (which makes the rows again from the files). The caller commits."""
+    for table in ("artists", "albums", "tracks"):
+        await db.execute(text(_APPLY.format(table=table)), {"own": own_id})
+    await db.execute(_APPLY_ALBUMS, {"own": own_id})
+
+
+async def facts_from_plex(
+    db: AsyncSession, own: PlexServer, plex: PlexServer, matched: dict[int, int]
+) -> int:
+    """When each artist, album and track was added to Plex's library, and each album's
+    record label and critic rating, for those that are here too (the last sync's). Two of
+    Plex's items that are one here: the earlier date. Returns how many have something. The
+    caller commits."""
+    keys = list(matched.items())
+    for start in range(0, len(keys), CHUNK):
+        part = keys[start : start + CHUNK]
+        await db.execute(
+            _FACTS,
+            {
+                "theirs": [k for k, _ in part],
+                "ours": [k for _, k in part],
+                "plex": plex.id,
+                "own": own.id,
+            },
+        )
+    await apply_brought(db, own.id)
+    return int(
+        await db.scalar(
+            select(func.count()).select_from(BroughtFact).where(BroughtFact.server_id == own.id)
+        )
+        or 0
+    )
 
 
 # (`table` is one of two names written here, never anything a person gave.)

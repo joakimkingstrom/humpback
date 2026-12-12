@@ -95,6 +95,24 @@ class OwnItem(Base):
     identity: Mapped[str] = mapped_column(Text)
 
 
+class BroughtFact(Base):
+    """What Plex had for an item that the files don't say, brought over to the library of
+    Humpback's own (humpback.own_import): when it was added to the library (the file's
+    date says something else), an album's record label and its critic rating. The
+    library's rows are made again at every read, so these are kept here, by the item's
+    key, and put back on after each read (own_import.apply_brought)."""
+
+    __tablename__ = "brought_facts"
+
+    server_id: Mapped[int] = mapped_column(
+        ForeignKey("plex_servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    rating_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    added_at: Mapped[dt.datetime | None]
+    label: Mapped[str | None] = mapped_column(Text)
+    critic_rating: Mapped[float | None] = mapped_column(Float)
+
+
 class BroughtReleaseType(Base):
     """What kind of release Plex had an album down as (Live, Compilation, EP…), brought over
     to the library of Humpback's own (humpback.own_import). The tags don't hold a kind and

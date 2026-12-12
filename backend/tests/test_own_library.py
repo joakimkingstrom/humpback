@@ -517,6 +517,18 @@ async def test_ratings_and_plays_come_over_from_plex(
             ),
             {"s": theirs, "t": plex_keys[one_here]},
         )
+        await db.execute(
+            text(
+                "UPDATE albums SET studio = 'Go! Beat', critic_rating = 9.0"
+                " WHERE server_id = :s AND rating_key ="
+                " (SELECT album_rating_key FROM tracks WHERE server_id = :s AND rating_key = :t)"
+            ),
+            {"s": theirs, "t": plex_keys[one_here]},
+        )
+        await db.execute(
+            text("UPDATE tracks SET added_at = now() - interval '2 years' WHERE server_id = :s"),
+            {"s": theirs},
+        )
         await db.commit()
 
     assert (await owner.post(f"{URL}/import/{ours}", headers=CSRF)).status_code == 404
@@ -559,6 +571,23 @@ async def test_ratings_and_plays_come_over_from_plex(
         await take_in.retake(db, own)
     assert await _rows(about, ours=ours) == [(1, 1)]
     assert await _rows(popular, ours=ours) == [(1, 1, 1)]
+    # ...and when things were added to Plex, the album's label and its critic rating (the
+    # files hold none of these: reading the folder again keeps them too).
+    facts = (
+        "SELECT (SELECT count(*) FROM tracks o JOIN brought_facts b USING (server_id, rating_key)"
+        "         WHERE o.server_id = :ours AND o.added_at = b.added_at),"
+        " (SELECT count(*) FROM tracks WHERE server_id = :ours"
+        "   AND added_at < now() - interval '1 year'),"
+        " (SELECT count(*) FROM albums WHERE server_id = :ours AND studio = 'Go! Beat'),"
+        " (SELECT count(*) FROM albums WHERE server_id = :ours AND critic_rating = 9.0)"
+    )
+    got = (await _rows(facts, ours=ours))[0]
+    assert got[0] >= 1 and got[0] == got[1] and got[2:] == (1, 1), got
+    async with get_sessionmaker()() as db:
+        own = await db.get(PlexServer, ours)
+        assert own is not None
+        await own_library.build(db, own)
+    assert (await _rows(facts, ours=ours))[0] == got
     # ...and the artist's biography.
     bio = "SELECT count(*) FROM artists WHERE server_id = :ours AND summary = 'Formed in Bristol.'"
     assert await _rows(bio, ours=ours) == [(1,)]

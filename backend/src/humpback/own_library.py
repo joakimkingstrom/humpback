@@ -544,6 +544,9 @@ async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
         model: await _store(db, model, sid, rows, started)
         for model, rows in ((Artist, artists), (Album, albums), (Track, tracks))
     }
+    from humpback.own_import import apply_brought
+
+    await apply_brought(db, sid)  # (what Plex knew that the files don't: kept apart)
     await _genres(
         db,
         sid,

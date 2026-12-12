@@ -42,7 +42,7 @@ const PARTS: { id: ImportPart; label: string; about: string }[] = [
     id: 'about',
     label: 'What Plex knew about the music',
     about:
-      'Each album’s and artist’s styles and moods, whether an album is live, a compilation, an EP…, how popular each track is, and the artists’ biographies and the albums’ reviews.',
+      'Each album’s and artist’s styles and moods, whether an album is live, a compilation, an EP…, how popular each track is, the artists’ biographies and countries, the albums’ reviews, labels and critic ratings, and when everything was added.',
   },
   { id: 'pictures', label: 'Artists’ pictures', about: 'Plex’s picture of each artist, and the large one on their page.' },
 ]

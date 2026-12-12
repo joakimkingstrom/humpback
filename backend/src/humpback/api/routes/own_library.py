@@ -272,6 +272,8 @@ async def import_from_plex(
         await own_import.similar_from_plex(db, own, plex, matched) if "similar" in parts else 0
     )
     about = await own_import.about_from_plex(db, own, plex, matched) if "about" in parts else 0
+    if "about" in parts:
+        await own_import.facts_from_plex(db, own, plex, matched)
     popular = (
         await own_import.popularity_from_plex(db, own, plex, tracks) if "about" in parts else 0
     )
