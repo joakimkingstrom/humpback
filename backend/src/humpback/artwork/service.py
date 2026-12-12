@@ -87,6 +87,8 @@ async def artist_mbid(
     row = await db.get(ArtistArtwork, (artist.server_id, artist.rating_key))
     if row is not None and row.mbid:
         return row.mbid
+    # (MusicBrainz is asked one at a time, a second apart: no connection is held meanwhile.)
+    await db.commit()
     try:
         found = await sources.musicbrainz_artist_id(
             http, settings.musicbrainz_api_url, artist.title

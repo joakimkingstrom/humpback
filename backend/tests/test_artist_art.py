@@ -13,7 +13,7 @@ from sqlalchemy import select, update
 
 from humpback import artist_art
 from humpback.config import get_settings
-from humpback.db import get_sessionmaker
+from humpback.db import get_engine, get_sessionmaker
 from humpback.db.instance import set_fanart_api_key
 from humpback.db.models import Artist
 from tests.fakes import CSRF, FakePlex
@@ -42,9 +42,11 @@ async def test_artist_fanart(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
         })
     )  # fmt: skip
     fetched: list[str] = []
+    held: list[int] = []
 
     def image(request: httpx.Request) -> httpx.Response:
         fetched.append(request.url.path.rsplit("/", 1)[-1])
+        held.append(get_engine().pool.checkedout())  # type: ignore[attr-defined]
         if request.url.path.endswith(".png"):
             return httpx.Response(200, content=picture("PNG", (800, 310)))
         return httpx.Response(200, content=picture("JPEG", (1920, 1080)))
@@ -74,11 +76,15 @@ async def test_artist_fanart(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
         await set_fanart_api_key(db, get_settings(), "f" * 32)
         await db.commit()
     assert (await owner.get(page)).json()["fanart"] is None  # (not asked yet)
+    idle = get_engine().pool.checkedout()  # type: ignore[attr-defined]
     background = await owner.get(f"{url}/background")
     assert background.status_code == 200, background.text
     assert background.headers["content-type"] == "image/jpeg"
     # The most liked background, and the HD logo before the standard one.
     assert sorted(fetched) == ["bg-2.jpg", "hd.png"]
+    # No database connection is kept while fanart.tv answers (it can take ten seconds, and
+    # a page of artists stepped through would use them all up).
+    assert held == [idle, idle]
     logo = await owner.get(f"{url}/logo")
     assert logo.headers["content-type"] == "image/png"
     # Kept: fanart.tv isn't asked again (for a month), and the page knows what's there.

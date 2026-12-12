@@ -166,6 +166,10 @@ async def picture(
     mbid = await artwork.artist_mbid(db, http, settings, artist)
     if not mbid or not musicbrainz.MBID.fullmatch(mbid):
         return None
+    # Nothing of the database is held from here on: fanart.tv can take ten seconds to answer,
+    # and artists stepped through one after another would otherwise use up every connection
+    # (and everything else on the page would wait for one).
+    await db.commit()
     async with _locks.setdefault(mbid, asyncio.Lock()):
         if not _fresh(_checked(settings, mbid)):
             await _look_up(http, settings, api_key, mbid)
