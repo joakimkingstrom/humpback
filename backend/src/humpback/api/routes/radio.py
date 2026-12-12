@@ -300,7 +300,7 @@ async def next_songs(
         body.count,
         body.elapsed_s,
         bridge=_bridge(user),
-        own=_own(user, db, settings.data_dir, us.server_id),
+        own=_own(user, db, settings.data_dir, us),
     )
     return RadioNextOut(songs=songs)
 
@@ -329,7 +329,7 @@ async def dj_songs(
         body.next,
         body.avoid,
         bridge=_bridge(user),
-        own=_own(user, db, settings.data_dir, us.server_id),
+        own=_own(user, db, settings.data_dir, us),
     )
     return RadioNextOut(songs=answer.songs, close=answer.close)
 
@@ -340,7 +340,10 @@ def _bridge(user: User) -> tuple[int, int]:
     return prefs.bridge_min, prefs.bridge_max
 
 
-def _own(user: User, db: AsyncSession, data_dir: Path, server_id: int) -> OwnEars | None:
-    """Our own analysis for the DJs, when the person has chosen it (Settings → Play)."""
+def _own(user: User, db: AsyncSession, data_dir: Path, us: UserServer) -> OwnEars | None:
+    """Our own analysis for the DJs: always for a library of Humpback's own (there's no
+    Plex to ask), and for a Plex library when the person has chosen it (Settings → Play)."""
     prefs = PlayerSettings.model_validate((user.preferences or {}).get("player") or {})
-    return OwnEars(db, data_dir, server_id, user.id) if prefs.own_ears else None
+    if prefs.own_ears or us.server.kind != "plex":
+        return OwnEars(db, data_dir, us.server_id, user.id)
+    return None

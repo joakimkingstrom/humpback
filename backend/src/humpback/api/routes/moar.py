@@ -8,6 +8,7 @@ from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.routes.servers import get_user_server, server_client
 from humpback.api.schemas import MoarIn, MoarOut, MoarSeenOut, PlayerSettings
 from humpback.player import moar
+from humpback.player.own_ears import OwnEars
 
 router = APIRouter(prefix="/api/servers/{server_id}/player/moar", tags=["player"])
 
@@ -36,6 +37,11 @@ async def moar_pick(
         prefs.moar_mode,
         prefs.moar_pick,
         set(body.exclude),
+        own=(
+            OwnEars(db, settings.data_dir, us.server_id, user.id)
+            if prefs.own_ears or us.server.kind != "plex"
+            else None
+        ),
     )
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "MOAR! has nothing new to add for this one")

@@ -2,7 +2,8 @@
 
 Either another song by the playing artist (from the deep cuts to the favourites, by where the
 person's slider is: popularity and their ratings together), or one that sounds like it (one
-of the closest few by Plex's sonic analysis, at random, not always the very closest). What it
+of the closest few, at random, not always the very closest: by Humpback's own analysis of
+the sound for a library of its own, by Plex's for a Plex library). What it
 adds is remembered and left out for 30 days. The client puts the song in the queue (in order,
 after the right item).
 """
@@ -20,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.db.models import MoarAdded, Track, UserServer
 from humpback.library.queries import visible
+from humpback.player.own_ears import OwnEars
 from humpback.plex.server import PlexServerClient
 from humpback.plex.tv import PlexError
 
@@ -93,9 +95,12 @@ async def pick(
     at: float,
     exclude: set[int],
     rng: random.Random | None = None,
+    own: OwnEars | None = None,
 ) -> Pick | None:
     """The song MOAR! adds (remembered), or None when there's nothing new. Sounding alike
-    falls back to the artist when Plex has no sonic analysis for the song."""
+    goes by our own analysis when `own` is given (a library of Humpback's own, or the
+    person chose it), else by Plex's; and falls back to the artist when neither has
+    analysed the song."""
     rng = rng or random.Random()  # noqa: S311 - picking songs, not secrets
     song = await db.get(Track, (us.server_id, playing))
     if song is None:
@@ -103,7 +108,10 @@ async def pick(
     left_out = exclude | await seen(db, user_id, us.server_id) | {playing}
     found: Pick | None = None
     if mode == "alike":
-        found = await _alike(client, song, left_out, rng)
+        if own is not None:
+            found = await _alike_ours(db, own, song, left_out, rng)
+        if found is None:
+            found = await _alike(client, song, left_out, rng)
     if found is None:
         found = await _by_artist(db, us, user_id, song, left_out, at, rng)
     if found is not None:
@@ -170,6 +178,36 @@ async def _artist(db: AsyncSession, track: Track) -> str | None:
         return None
     artist = await db.get(Artist, (track.server_id, track.artist_rating_key))
     return artist.title if artist else None
+
+
+async def _alike_ours(
+    db: AsyncSession, own: OwnEars, song: Track, left_out: set[int], rng: random.Random
+) -> Pick | None:
+    """One that sounds like it by our own analysis: the closest few (one of each title),
+    never just the very closest."""
+    near = [key for key in await own.nearest(song.rating_key) if key not in left_out]
+    if not near:
+        return None
+    tracks = {
+        t.rating_key: t
+        for t in await db.scalars(
+            select(Track).where(Track.server_id == song.server_id, Track.rating_key.in_(near))
+        )
+    }
+    titles = {song.title_norm}
+    candidates: list[Track] = []
+    for key in near:
+        track = tracks.get(key)
+        if track is None or track.title_norm in titles:
+            continue
+        titles.add(track.title_norm)
+        candidates.append(track)
+        if len(candidates) == ALIKE:
+            break
+    if not candidates:
+        return None
+    chosen = rng.choice(candidates[1:] if len(candidates) > 1 else candidates)
+    return Pick(chosen.rating_key, chosen.title, chosen.original_title or await _artist(db, chosen))
 
 
 async def _alike(
