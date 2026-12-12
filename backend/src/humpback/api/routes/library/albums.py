@@ -365,7 +365,9 @@ async def get_album(
         else ([], 0)
     )
     found[0].plays = max(found[0].plays, listens.listens)
-    about, about_looking = await about_for(db, "album", album.mbid, album.summary)
+    about, about_looking = await about_for(
+        db, "album", album.mbid, album.summary, (album.server_id, album.rating_key)
+    )
     return AlbumDetail(
         **found[0].model_dump(),
         summary=album.summary,

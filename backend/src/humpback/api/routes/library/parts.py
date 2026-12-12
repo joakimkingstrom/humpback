@@ -457,13 +457,33 @@ async def _title_norms(db: DbDep, server_id: int, keys: list[int]) -> dict[int, 
 
 
 async def about_for(
-    db: AsyncSession, kind: Literal["artist", "album"], mbid: str | None, own: str | None
+    db: AsyncSession,
+    kind: Literal["artist", "album"],
+    mbid: str | None,
+    own: str | None,
+    item: tuple[int, int] | None = None,
 ) -> tuple[AboutTextOut | None, bool]:
-    """What a source has written about an artist or album with no text of its own, and
-    whether it's being looked up now (the worker is asked when it's due)."""
+    """What's written about an artist or album with no text of its own: what the music
+    folder's own .nfo says (`item`: the server and rating key), else what a source has
+    written, and whether that's being looked up now (the worker is asked when it's due)."""
     from humpback import about, musicbrainz, worker
+    from humpback.api.routes.files import nfo_text
 
-    if (own or "").strip() or not mbid or not musicbrainz.MBID.fullmatch(mbid):
+    if (own or "").strip():
+        return None, False
+    if item is not None:
+        written = await nfo_text(db, kind, *item)
+        if written:
+            return (
+                AboutTextOut(
+                    text=written[: about.MOST],
+                    source=f"{kind}.nfo in the music folder",
+                    url=None,
+                    licence=None,
+                ),
+                False,
+            )
+    if not mbid or not musicbrainz.MBID.fullmatch(mbid):
         return None, False
     row = await db.get(AboutText, (about.key(kind, mbid), about.WIKIPEDIA))
     if about.due(row, dt.datetime.now(dt.UTC)):

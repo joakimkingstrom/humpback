@@ -1423,6 +1423,21 @@ async def test_nfo_files_on_album_and_artist_pages(
     assert artist["plex_mbid"]  # Plex's, to compare with the .nfo's
     assert (await owner.get(f"{base}/albums/201/nfo")).json() is None  # no files, no .nfo
 
+    # The pages show the review and the biography where the library has no text of its
+    # own, named as the folder's, and nothing is looked up at a source.
+    library = f"/api/servers/{sid}/library"
+    page = (await owner.get(f"{library}/albums/200")).json()
+    assert (page["summary"], page["about_looking"]) == (None, False)
+    assert page["about"] == {
+        "text": "A landmark.",
+        "source": "album.nfo in the music folder",
+        "url": None,
+        "licence": None,
+    }
+    page = (await owner.get(f"{library}/artists/100")).json()
+    assert page["about"]["text"] == "Radiohead are an English rock band formed in Abingdon."
+    assert page["about"]["source"] == "artist.nfo in the music folder"
+
     # Gone from the folder: forgotten at the next scan.
     (album / "album.nfo").unlink()
     scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()

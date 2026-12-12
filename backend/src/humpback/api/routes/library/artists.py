@@ -629,7 +629,9 @@ async def get_artist(
             if seen is not None
             else None
         )
-    about, about_looking = await about_for(db, "artist", mbid, artist.summary)
+    about, about_looking = await about_for(
+        db, "artist", mbid, artist.summary, (artist.server_id, artist.rating_key)
+    )
     return ArtistDetail(
         **summary.model_dump(),
         summary=artist.summary,
