@@ -139,6 +139,8 @@ async def test_an_analysis_is_taken_from_a_server_with_standing(
     )
     await _on()
     me = await _me()
+    # (One network is enough in this test; the next one is about agreement.)
+    monkeypatch.setattr(open_analysis, "NETWORKS", 1)
     giver = Other("Giver")
     giver.analysis = {
         "version": 1,
@@ -250,6 +252,127 @@ async def test_an_analysis_is_taken_from_a_server_with_standing(
     # Taking turned off: nothing more is asked for.
     put = await owner.put(URL, json={"take": False}, headers=CSRF)
     assert put.status_code == 200 and put.json()["take"] is False
+
+
+async def test_with_no_analysis_of_our_own_three_networks_must_agree(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    sonic_dir: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A server that has analysed nothing can't check what it's given, so it holds each
+    server's numbers apart until servers on three unrelated networks gave numbers alike;
+    a server saying something else isn't believed, and can't put its numbers in another's
+    place by using the same audio id."""
+    from humpback.db.models import NetworkAnalysisOffer
+
+    _owner, _mine, sid = await _library(app, plex, folder)
+    keys = await _recordings(sid, Paranoid_Android=PARANOID, Karma_Police=KARMA)
+    await _on()
+    me = await _me()
+    others = [Other(name) for name in ("One", "Two", "Liar", "Three")]
+    one, two, liar, three = others
+    nets = {o.address: f"10.{n}.0.0/16" for n, o in enumerate(others)}
+
+    async def network_of(address: str) -> str | None:
+        return nets.get(address)
+
+    monkeypatch.setattr(standing, "network_of", network_of)
+    for other, paranoid, karma in (
+        (one, [1, 0, 0, 0], [0, 1, 0, 0]),
+        (two, [0.98, 0.05, 0, 0], [0, 1, 0.02, 0]),
+        (liar, [0, 0, 0, 1], [0, 0, 1, 0]),
+        (three, [0.99, 0, 0.04, 0], [0, 0, 0, 1]),
+    ):
+        other.analysis = {
+            "version": 1,
+            "models": MODELS,
+            # (The same audio id from all of them: the very same file.)
+            "items": {PARANOID: _item(paranoid, "same:1"), KARMA: _item(karma, "same:2")},
+        }
+        other.census = _figures(
+            other, _ids(1, 10), analysis={"version": 1, "models": MODELS, "tracks": 2}
+        )
+
+    async def offers() -> dict[int, set[str]]:
+        async with get_sessionmaker()() as db:
+            out: dict[int, set[str]] = {}
+            for row in await db.scalars(select(NetworkAnalysisOffer)):
+                out.setdefault(row.rating_key, set()).add(row.key_id)
+            return out
+
+    async with get_sessionmaker()() as db, _net(one, two, liar) as http:
+        for other in (one, two, liar):
+            await open_network.add(db, http, me, other.address)
+        await db.commit()
+    for other in (one, two, liar):
+        await _stands(other)
+
+    async def takes(*asked: Other) -> int:
+        """Each server asked as after a meeting."""
+        rng = random.Random(1)  # noqa: S311
+        got = 0
+        async with _net(*others) as http:
+            for other in asked:
+                async with get_sessionmaker()() as db:
+                    row = await db.get(OpenServer, other.id)
+                    assert row is not None
+                    got += await open_analysis.take(db, http, get_settings(), me, row, rng)
+                    await db.commit()
+                open_network.places = open_network.rounds.Places()
+        return got
+
+    async def meets() -> int:
+        """Rounds, so each server's record of itself is here."""
+        got = 0
+        async with _net(*others) as http:
+            for seed in range(8):  # (two neighbours a round: others with another seed)
+                async with get_sessionmaker()() as db:
+                    out = await open_network.round_(
+                        db,
+                        http,
+                        get_settings(),
+                        me,
+                        random.Random(seed),  # noqa: S311
+                    )
+                    for row in await db.scalars(select(OpenServer)):
+                        row.busy_until = None
+                    await db.commit()
+                open_network.places = open_network.rounds.Places()
+                got += out["analysis"]
+        return got
+
+    assert await meets() + await takes(one, two, liar) == 0
+    # Three servers gave, but only two alike: held, and nothing goes by it.
+    assert await _rows(sid) == {}
+    held = await offers()
+    assert held[keys["Paranoid Android"]] == {one.id, two.id, liar.id}
+
+    # A third network gives numbers like the first two's for one track: that one is
+    # believed, with the numbers most like the others'. The other track stays held.
+    async with get_sessionmaker()() as db, _net(*others) as http:
+        await open_network.add(db, http, me, three.address)
+        await db.commit()
+    await _stands(three)
+    assert await meets() + await takes(three) == 1
+    rows = await _rows(sid)
+    assert set(rows) == {keys["Paranoid Android"]}
+    assert rows[keys["Paranoid Android"]].audio_id == "same:1"
+    assert (await _given(sid))[keys["Paranoid Android"]] in {one.id, two.id, three.id}
+    held = await offers()
+    assert set(held) == {keys["Karma Police"]}
+    numbers = sonic_file.network_numbers(
+        sonic_file.network_file(get_settings().data_dir), "effnet_track", ["same:1"]
+    )
+    assert numbers["same:1"][1][0] > 0.9  # (not the liar's)
+
+    # Two servers on one network count once.
+    nets[three.address] = nets[one.address]
+    async with get_sessionmaker()() as db:
+        own = await open_analysis.own_library.find(db)
+        assert own is not None
+        assert await open_analysis.agree(db, get_settings().data_dir, own) == 0
 
 
 async def test_this_server_gives_its_own_analysis(

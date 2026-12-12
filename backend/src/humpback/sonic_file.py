@@ -137,6 +137,20 @@ def network_write(path: Path, rows: list[tuple[str, str, str, bytes]]) -> None:
         db.close()
 
 
+def network_rename(path: Path, was: str, now: str) -> None:
+    """A track's numbers in the open network's file, under another audio id (what was
+    under that one goes)."""
+    if not path.exists():
+        return
+    db = sqlite3.connect(path, timeout=30)
+    try:
+        db.execute("DELETE FROM vectors WHERE audio_id = ?", (now,))
+        db.execute("UPDATE vectors SET audio_id = ? WHERE audio_id = ?", (now, was))
+        db.commit()
+    finally:
+        db.close()
+
+
 def network_drop(path: Path, audio_ids: list[str]) -> None:
     """Take tracks' numbers out of the open network's file."""
     if not audio_ids or not path.exists():

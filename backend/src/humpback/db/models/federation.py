@@ -26,6 +26,7 @@ __all__ = [
     "GigRecord",
     "MapRecord",
     "NetworkAnalysis",
+    "NetworkAnalysisOffer",
     "NetworkFilled",
     "NetworkPopularity",
     "NetworkText",
@@ -231,6 +232,26 @@ class NetworkAnalysis(Base):
     rating_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     key_id: Mapped[str] = mapped_column(String(32), index=True)  # the server that gave it
     audio_id: Mapped[str] = mapped_column(Text)
+    got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class NetworkAnalysisOffer(Base):
+    """What one server of the open network gave as a track's sound analysis, before it's
+    believed: with an analysis of our own to check against later, the first is; with
+    none, only once servers on several unrelated networks gave numbers alike
+    (humpback.federation.open_analysis.agree). The numbers are in DATA_DIR/sonic/network.db
+    under the giver's key and the audio id."""
+
+    __tablename__ = "network_analysis_offers"
+
+    server_id: Mapped[int] = mapped_column(
+        ForeignKey("plex_servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    rating_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    key_id: Mapped[str] = mapped_column(String(32), primary_key=True, index=True)
+    audio_id: Mapped[str] = mapped_column(Text)
+    measures: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    styles: Mapped[list[Any]] = mapped_column(JSONB, default=list)
     got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 

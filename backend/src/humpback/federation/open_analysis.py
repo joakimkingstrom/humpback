@@ -18,6 +18,10 @@ levelling long before their own analyser gets there (or with no analyser at all)
   for says which recordings the asker has; that's the price of not fetching everything.
 - **Matched by the recording**, not the file: another master of the same recording is
   taken as that recording, if its length is within a few seconds.
+- **Believed when**: a server that has analysed music of its own believes one giver with
+  standing, since it will check (below). One that has analysed nothing can't check, so it
+  holds what it's given (`network_analysis_offers`) until servers with standing on
+  `standing.AGREE` unrelated networks gave numbers alike for the track (`agree`).
 - **Until our own**: what's given stands in until this server's analyser has heard the
   track. Then the two are compared (`check`): given numbers that are no more like the
   track than any other track is are a mismatch against the server that gave them, counted
@@ -51,6 +55,7 @@ from humpback.config import Settings
 from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import (
     NetworkAnalysis,
+    NetworkAnalysisOffer,
     OpenServer,
     Peer,
     PlexServer,
@@ -79,6 +84,8 @@ READ_AT_MOST = 2_000_000  # ...and of an answer with analysis
 OTHERS = 50  # tracks of our own a given analysis is held up against
 RIGHT = 0.1  # the share of them that may be more like the track for it to count as right
 WRONG = 0.5  # ...and from where it's a mismatch
+NETWORKS = standing.AGREE  # unrelated networks that must agree, with no analysis of our own
+ALIKE = 0.9  # how alike (cosine) two servers' numbers for a track must be to agree
 LEAST_OTHERS = 10  # with fewer tracks of our own to hold it against, nothing is said
 _MBID = r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 
@@ -432,6 +439,16 @@ async def take(
         if mine[1] is not None and seconds and abs(mine[1] - seconds) > CLOSE_S:
             continue
         ask.append(mbid)
+    # (What this server gave before and is still held isn't asked for again.)
+    held = set(
+        await db.scalars(
+            select(NetworkAnalysisOffer.rating_key).where(
+                NetworkAnalysisOffer.server_id == own.id,
+                NetworkAnalysisOffer.key_id == server.key_id,
+            )
+        )
+    )
+    ask = [mbid for mbid in ask if not set(want[mbid][0]) <= held]
     going_by = {kind: models[kind] for kind in KINDS if kind in models} if version else {}
     kept = 0
     done = 0
@@ -448,7 +465,8 @@ async def take(
             break
         if given.version != there.version or given.models != there.models:
             break
-        kept += await _keep(db, settings.data_dir, own, server, given, set(part), want, going_by)
+        await _keep(db, settings.data_dir, own, server, given, set(part), want, going_by)
+        kept += await agree(db, settings.data_dir, own)
         done = start + len(part)
         if not version:
             # Nothing of our own to go by: this server's way of analysing is ours from now.
@@ -472,7 +490,6 @@ async def _keep(
     going_by: dict[str, str],
 ) -> int:
     rows: list[dict[str, Any]] = []
-    who: list[dict[str, Any]] = []
     numbers: list[tuple[str, str, str, bytes]] = []
     for item in given.items:
         if item.id not in asked or item.id not in want:
@@ -488,12 +505,14 @@ async def _keep(
         ]
         if KINDS[0] not in {kind for kind, _ in mine}:
             continue  # (nothing to tell what sounds alike by: not worth a row)
-        numbers.extend((item.audio_id, kind, given.models[kind], data) for kind, data in mine)
+        held_as = _held_as(server.key_id, item.audio_id)
+        numbers.extend((held_as, kind, given.models[kind], data) for kind, data in mine)
         for key in keys_here:
             rows.append(
                 {
                     "server_id": own.id,
                     "rating_key": key,
+                    "key_id": server.key_id,
                     "audio_id": item.audio_id,
                     "measures": analysis._measures(item.measures),
                     "styles": [[style[:200], round(score, 4)] for style, score in item.styles][
@@ -501,24 +520,136 @@ async def _keep(
                     ],
                 }
             )
-            who.append(
-                {
-                    "server_id": own.id,
-                    "rating_key": key,
-                    "key_id": server.key_id,
-                    "audio_id": item.audio_id,
-                }
-            )
     if not rows:
         return 0
     await asyncio.to_thread(sonic_file.network_write, sonic_file.network_file(data_dir), numbers)
-    # (A track analysed meanwhile, by our own analyser, keeps what it has.)
-    await db.execute(insert(TrackAnalysis).values(rows).on_conflict_do_nothing())
-    await db.execute(insert(NetworkAnalysis).values(who).on_conflict_do_nothing())
-    await db.execute(
-        insert(SonicImport).values(server_id=own.id, imported_at=utcnow()).on_conflict_do_nothing()
-    )
+    await db.execute(insert(NetworkAnalysisOffer).values(rows).on_conflict_do_nothing())
+    await db.flush()
     return len(rows)
+
+
+def _held_as(key_id: str, audio_id: str) -> str:
+    """What a giver's numbers are kept under until they're believed: the giver's own key
+    with the audio id, so no server's numbers can take the place of another's."""
+    return f"{key_id}|{audio_id}"
+
+
+async def has_own(db: AsyncSession, own: PlexServer) -> bool:
+    """Whether this server's own analyser has analysed any of its music."""
+    found = await db.get(SonicImport, own.id)
+    return bool(found is not None and found.matched and found.analysis_version)
+
+
+def _cosine(a: Any, b: Any) -> float:
+    if a.shape != b.shape:
+        return 0.0
+    size = float(np.linalg.norm(a) * np.linalg.norm(b))
+    return float(a @ b) / size if size else 0.0
+
+
+async def agree(db: AsyncSession, data_dir: Path, own: PlexServer) -> int:
+    """Believe what's held where it can be: with an analysis of our own, any one giver
+    with standing (it's checked once our analyser has the track); with none, the numbers
+    most like the others' where givers with standing on `standing.AGREE` unrelated networks
+    gave numbers alike. Returns how many tracks got an analysis. The caller commits."""
+    offers = list(
+        await db.scalars(
+            select(NetworkAnalysisOffer)
+            .where(NetworkAnalysisOffer.server_id == own.id)
+            .order_by(NetworkAnalysisOffer.rating_key, NetworkAnalysisOffer.got_at)
+        )
+    )
+    if not offers:
+        return 0
+    now = utcnow()
+    givers = {
+        s.key_id: s
+        for s in await db.scalars(
+            select(OpenServer).where(OpenServer.key_id.in_({o.key_id for o in offers}))
+        )
+        if standing.has_standing(s, now)
+    }
+    need = 1 if await has_own(db, own) else NETWORKS
+    nets = (
+        {key: await standing.network_of(s.address) for key, s in givers.items()} if need > 1 else {}
+    )
+    by_track: dict[int, list[NetworkAnalysisOffer]] = {}
+    for offer in offers:
+        if offer.key_id in givers:
+            by_track.setdefault(offer.rating_key, []).append(offer)
+    file = sonic_file.network_file(data_dir)
+    numbers: dict[str, tuple[str, Any]] = {}
+    if need > 1:
+        ids = [_held_as(o.key_id, o.audio_id) for held in by_track.values() for o in held]
+        numbers = await asyncio.to_thread(sonic_file.network_numbers, file, KINDS[0], ids)
+    done = 0
+    for rating_key, held in by_track.items():
+        chosen: NetworkAnalysisOffer | None = None
+        if need == 1:
+            chosen = held[0]
+        elif len({nets.get(o.key_id) for o in held} - {None}) >= need:
+            best = 0.0
+            for one in held:
+                mine = numbers.get(_held_as(one.key_id, one.audio_id))
+                if mine is None:
+                    continue
+                alike: dict[str, float] = {}
+                for other in held:
+                    theirs = numbers.get(_held_as(other.key_id, other.audio_id))
+                    net = nets.get(other.key_id)
+                    if theirs is None or net is None or theirs[0] != mine[0]:
+                        continue
+                    near = _cosine(mine[1], theirs[1])
+                    if near >= ALIKE:
+                        alike[net] = max(alike.get(net, 0.0), near)
+                if len(alike) >= need and sum(alike.values()) / len(alike) > best:
+                    best, chosen = sum(alike.values()) / len(alike), one
+        if chosen is None:
+            continue
+        analysed = await db.get(TrackAnalysis, (own.id, rating_key))
+        if analysed is None:
+            # (Under the audio's own id from now on, as our own numbers are.)
+            await asyncio.to_thread(
+                sonic_file.network_rename,
+                file,
+                _held_as(chosen.key_id, chosen.audio_id),
+                chosen.audio_id,
+            )
+            db.add(
+                TrackAnalysis(
+                    server_id=own.id,
+                    rating_key=rating_key,
+                    audio_id=chosen.audio_id,
+                    measures=chosen.measures,
+                    styles=chosen.styles,
+                )
+            )
+            db.add(
+                NetworkAnalysis(
+                    server_id=own.id,
+                    rating_key=rating_key,
+                    key_id=chosen.key_id,
+                    audio_id=chosen.audio_id,
+                )
+            )
+            done += 1
+        # (Believed, or analysed here meanwhile: what was held for the track goes.)
+        await db.execute(
+            delete(NetworkAnalysisOffer).where(
+                NetworkAnalysisOffer.server_id == own.id,
+                NetworkAnalysisOffer.rating_key == rating_key,
+            )
+        )
+    if done:
+        await db.execute(
+            insert(SonicImport)
+            .values(server_id=own.id, imported_at=utcnow())
+            .on_conflict_do_nothing()
+        )
+    await db.flush()
+    if done or need == 1:
+        await _tidy_numbers(db, data_dir, own.id)
+    return done
 
 
 # --- once our own analyser has heard a track ---------------------------------------------------
@@ -614,6 +745,14 @@ async def _tidy_numbers(db: AsyncSession, data_dir: Path, server_id: int) -> Non
             select(NetworkAnalysis.audio_id).where(NetworkAnalysis.server_id == server_id)
         )
     )
+    used |= {
+        _held_as(key_id, audio_id)
+        for key_id, audio_id in await db.execute(
+            select(NetworkAnalysisOffer.key_id, NetworkAnalysisOffer.audio_id).where(
+                NetworkAnalysisOffer.server_id == server_id
+            )
+        )
+    }
     await asyncio.to_thread(sonic_file.network_drop, file, sorted(held - used))
 
 
@@ -621,6 +760,8 @@ async def forget(db: AsyncSession, data_dir: Path, key_id: str | None = None) ->
     """Take out what a server gave (it was stopped), or with no server what all of them
     gave: the tracks are as if never analysed, until our own analyser or another server
     has them. The caller commits."""
+    held = delete(NetworkAnalysisOffer)
+    await db.execute(held.where(NetworkAnalysisOffer.key_id == key_id) if key_id else held)
     which = select(NetworkAnalysis.server_id, NetworkAnalysis.rating_key)
     if key_id is not None:
         which = which.where(NetworkAnalysis.key_id == key_id)

@@ -257,6 +257,11 @@ async def read_sonic_file(timestamp: int | None = None) -> None:
         from humpback.federation import open_analysis
 
         await open_analysis.tidy(db, settings.data_dir)
+        from humpback import own_library as own_library_
+
+        own_ = await own_library_.find(db)
+        if own_ is not None:
+            await open_analysis.agree(db, settings.data_dir, own_)
         await db.commit()
         done = await sonic_file.read(db, settings.sonic_db, settings.data_dir)
         for server_id, matched in done.items():
