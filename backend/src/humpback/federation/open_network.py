@@ -77,7 +77,7 @@ places = rounds.Places()
 
 BUDGET_KEY = "open_network.budget"
 USED_KEY = "open_network.used"
-MB_A_DAY = 100  # what this server gives servers of the open network a day, unless changed
+MB_A_DAY = 1000  # what this server gives servers of the open network a day, unless changed
 MOST_MB = 100_000
 
 
