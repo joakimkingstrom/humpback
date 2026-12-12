@@ -11,7 +11,7 @@ import { errorMessage } from '../api/client'
 import { usePlayerSettings } from '../api/hooks'
 import { useActiveServer, useArtists } from '../api/library'
 import { HERO_LOGO, heroBase, heroMostZoom, heroPosition, heroStart, heroSteps, heroWindow, type HeroSize } from '../components/heroSize'
-import { FilePicker, Slider } from '../components/controls'
+import { FilePicker } from '../components/controls'
 import { Dialog } from '../components/Dialog'
 import { Segmented } from '../components/Segmented'
 import { Tooltip } from '../components/Tooltip'
@@ -290,17 +290,6 @@ function HeaderPreview({
       />
       {seen && (movable || most > 1) && (
         <div className="space-y-2 text-sm">
-          {view.zoom > 1 && (
-            <Slider
-              label="Left to right"
-              value={Math.round(view.across * 100)}
-              min={0}
-              max={100}
-              step={1}
-              format={(v) => (v <= 0 ? 'The left' : v >= 100 ? 'The right' : v === 50 ? 'The middle' : `${v}% across`)}
-              onChange={(v) => onView({ ...view, across: v / 100 })}
-            />
-          )}
           <p className="text-xs text-muted">
             Drag the picture to choose the part that shows. It’s chosen for the standard size: the taller sizes grow from there, equally up
             and down, and past an edge of the picture only the other way.

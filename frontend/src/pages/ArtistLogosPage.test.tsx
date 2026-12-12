@@ -190,15 +190,13 @@ it('searches the web for a header picture, zooms in and chooses the part that sh
   expect(zoom).toHaveAttribute('aria-valuetext', '2.00×')
   expect(picture.style.width).toBe('200%')
   expect(picture.style.left).toBe('-50%')
-  fireEvent.change(screen.getByLabelText(/Left to right/), { target: { value: '0' } })
-  expect(picture.style.left).toBe('0%')
   // Dragged to the left and far up: further across the picture, and its bottom.
   const preview = screen.getByTestId('header-preview')
   Object.defineProperty(preview, 'clientWidth', { value: 600 })
   fireEvent.pointerDown(preview, { clientX: 300, clientY: 50, pointerId: 1 })
   fireEvent.pointerMove(preview, { clientX: 0, clientY: -2000, pointerId: 1 })
   fireEvent.pointerUp(preview, { pointerId: 1 })
-  expect(picture.style.left).toBe('-50%')
+  expect(picture.style.left).toBe('-100%')
   expect(changes(calls)).toEqual([])
 
   // Saved: the picture, then what shows of it.
@@ -206,7 +204,7 @@ it('searches the web for a header picture, zooms in and chooses the part that sh
   expect(await screen.findByText('One you found.')).toBeInTheDocument()
   expect(changes(calls)).toEqual([
     { call: 'PUT /api/servers/1/library/artists/99/fanart/background', body: { token: 'tok-1' } },
-    { call: 'PUT /api/servers/1/library/artists/99/fanart/background/spot', body: { spot: 1, zoom: 2, across: 0.5 } },
+    { call: 'PUT /api/servers/1/library/artists/99/fanart/background/spot', body: { spot: 1, zoom: 2, across: 0.75 } },
   ])
   // What it has now is the whole picture kept; and back to how it is by itself.
   await waitFor(() =>
