@@ -11,27 +11,27 @@ export type Transform = Schemas['Transform']
 const PAGE = 60
 
 export const artworkKeys = {
-  all: (serverId: number) => ['servers', serverId, 'artwork'] as const,
-  artists: (serverId: number, q: string, status: ArtworkStatus | null, sort: ArtistSort = 'name') =>
-    ['servers', serverId, 'artwork', 'artists', { q, status, sort }] as const,
-  artist: (serverId: number, key: number) => ['servers', serverId, 'artwork', 'artist', key] as const,
-  candidates: (serverId: number, key: number, source: CandidateSource) =>
-    ['servers', serverId, 'artwork', 'candidates', key, source] as const,
+  all: (libraryId: number) => ['servers', libraryId, 'artwork'] as const,
+  artists: (libraryId: number, q: string, status: ArtworkStatus | null, sort: ArtistSort = 'name') =>
+    ['servers', libraryId, 'artwork', 'artists', { q, status, sort }] as const,
+  artist: (libraryId: number, key: number) => ['servers', libraryId, 'artwork', 'artist', key] as const,
+  candidates: (libraryId: number, key: number, source: CandidateSource) =>
+    ['servers', libraryId, 'artwork', 'candidates', key, source] as const,
   fonts: ['artwork', 'fonts'] as const,
   fanartKey: ['admin', 'fanart'] as const,
 }
 
 export type ArtistSort = 'name' | 'added' | 'changed'
 
-export function useArtworkArtists(serverId: number, q: string, status: ArtworkStatus | null, sort: ArtistSort = 'name') {
+export function useArtworkArtists(libraryId: number, q: string, status: ArtworkStatus | null, sort: ArtistSort = 'name') {
   return useInfiniteQuery({
-    queryKey: artworkKeys.artists(serverId, q, status, sort),
+    queryKey: artworkKeys.artists(libraryId, q, status, sort),
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
       unwrap(
-        api.GET('/api/servers/{server_id}/artwork/artists', {
+        api.GET('/api/libraries/{library_id}/artwork/artists', {
           params: {
-            path: { server_id: serverId },
+            path: { library_id: libraryId },
             query: { offset: pageParam, limit: PAGE, sort, ...(q ? { q } : {}), ...(status ? { status } : {}) },
           },
         }),
@@ -45,25 +45,27 @@ export function useArtworkArtists(serverId: number, q: string, status: ArtworkSt
 }
 
 /** One artist and their artwork: for changing their picture from their own page. */
-export function useArtworkArtist(serverId: number, key: number) {
+export function useArtworkArtist(libraryId: number, key: number) {
   return useQuery({
-    queryKey: artworkKeys.artist(serverId, key),
+    queryKey: artworkKeys.artist(libraryId, key),
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/artwork/artists/{rating_key}', { params: { path: { server_id: serverId, rating_key: key } } }),
+        api.GET('/api/libraries/{library_id}/artwork/artists/{rating_key}', {
+          params: { path: { library_id: libraryId, rating_key: key } },
+        }),
       ),
   })
 }
 
-export function useCandidates(serverId: number, key: number, source: CandidateSource, enabled: boolean) {
+export function useCandidates(libraryId: number, key: number, source: CandidateSource, enabled: boolean) {
   return useQuery({
-    queryKey: artworkKeys.candidates(serverId, key, source),
+    queryKey: artworkKeys.candidates(libraryId, key, source),
     enabled,
     staleTime: 10 * 60_000,
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/artwork/artists/{rating_key}/candidates', {
-          params: { path: { server_id: serverId, rating_key: key }, query: { source } },
+        api.GET('/api/libraries/{library_id}/artwork/artists/{rating_key}/candidates', {
+          params: { path: { library_id: libraryId, rating_key: key }, query: { source } },
         }),
       ),
   })
@@ -118,55 +120,55 @@ export function fontPreviewUrl(family: string, text?: string) {
   return `/api/artwork/fonts/preview.png?${params}`
 }
 
-export function useSetArtworkStatus(serverId: number) {
+export function useSetArtworkStatus(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ key, status }: { key: number; status: ArtworkStatus }) =>
       unwrap(
-        api.PUT('/api/servers/{server_id}/artwork/artists/{rating_key}/status', {
-          params: { path: { server_id: serverId, rating_key: key } },
+        api.PUT('/api/libraries/{library_id}/artwork/artists/{rating_key}/status', {
+          params: { path: { library_id: libraryId, rating_key: key } },
           body: { status },
         }),
       ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: artworkKeys.all(serverId) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: artworkKeys.all(libraryId) }),
   })
 }
 
 /** Mark every "To do" artist as done or custom. */
-export function useBulkArtworkStatus(serverId: number) {
+export function useBulkArtworkStatus(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (status: Schemas['ArtworkBulkStatusIn']['status']) =>
       unwrap(
-        api.POST('/api/servers/{server_id}/artwork/artists/bulk-status', {
-          params: { path: { server_id: serverId } },
+        api.POST('/api/libraries/{library_id}/artwork/artists/bulk-status', {
+          params: { path: { library_id: libraryId } },
           body: { status },
         }),
       ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: artworkKeys.all(serverId) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: artworkKeys.all(libraryId) }),
   })
 }
 
-export function useUploadImage(serverId: number) {
+export function useUploadImage(libraryId: number) {
   return useMutation({
     mutationFn: (file: File) =>
-      postRaw<Schemas['UploadOut']>(`/api/servers/${serverId}/artwork/uploads`, file, file.type || 'application/octet-stream'),
+      postRaw<Schemas['UploadOut']>(`/api/libraries/${libraryId}/artwork/uploads`, file, file.type || 'application/octet-stream'),
   })
 }
 
-export function useApplyArtwork(serverId: number) {
+export function useApplyArtwork(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ key, source, transform }: { key: number; source: SourceSpec; transform: Transform }) =>
       unwrap(
-        api.POST('/api/servers/{server_id}/artwork/artists/{rating_key}/apply', {
-          params: { path: { server_id: serverId, rating_key: key } },
+        api.POST('/api/libraries/{library_id}/artwork/artists/{rating_key}/apply', {
+          params: { path: { library_id: libraryId, rating_key: key } },
           body: { source, transform },
         }),
       ),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: artworkKeys.all(serverId) })
-      void qc.invalidateQueries({ queryKey: libraryKeys.library(serverId) })
+      void qc.invalidateQueries({ queryKey: artworkKeys.all(libraryId) })
+      void qc.invalidateQueries({ queryKey: libraryKeys.library(libraryId) })
     },
   })
 }
@@ -175,7 +177,7 @@ export function useApplyArtwork(serverId: number) {
  * A preview of the poster for the current source and settings, as an object URL.
  * Requests are debounced while sliders move, and stale ones are dropped.
  */
-export function usePreview(serverId: number, key: number, source: SourceSpec | null, transform: Transform) {
+export function usePreview(libraryId: number, key: number, source: SourceSpec | null, transform: Transform) {
   const [state, setState] = useState<{ url: string | null; loading: boolean; error: string | null }>({
     url: null,
     loading: false,
@@ -190,7 +192,7 @@ export function usePreview(serverId: number, key: number, source: SourceSpec | n
     const timer = window.setTimeout(async () => {
       setState((s) => ({ ...s, loading: true, error: null }))
       try {
-        const res = await fetch(`/api/servers/${serverId}/artwork/artists/${key}/preview`, {
+        const res = await fetch(`/api/libraries/${libraryId}/artwork/artists/${key}/preview`, {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'content-type': 'application/json', 'X-Humpback': '1' },
@@ -213,7 +215,7 @@ export function usePreview(serverId: number, key: number, source: SourceSpec | n
       window.clearTimeout(timer)
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [serverId, key, body])
+  }, [libraryId, key, body])
 
   return body ? state : { url: null, loading: false, error: null }
 }
@@ -236,19 +238,19 @@ export function useSetFanartKey() {
 export type ArtworkJob = Schemas['ArtworkJobOut']
 
 /** Recent artwork jobs; polls while one is queued or running, and refreshes the list after. */
-export function useArtworkJobs(serverId: number, enabled = true) {
+export function useArtworkJobs(libraryId: number, enabled = true) {
   const qc = useQueryClient()
   return useQuery({
-    queryKey: [...artworkKeys.all(serverId), 'jobs'],
+    queryKey: [...artworkKeys.all(libraryId), 'jobs'],
     enabled,
     queryFn: async () => {
-      const jobs = await unwrap(api.GET('/api/servers/{server_id}/artwork/jobs', { params: { path: { server_id: serverId } } }))
-      const previous = qc.getQueryData<ArtworkJob[]>([...artworkKeys.all(serverId), 'jobs'])
+      const jobs = await unwrap(api.GET('/api/libraries/{library_id}/artwork/jobs', { params: { path: { library_id: libraryId } } }))
+      const previous = qc.getQueryData<ArtworkJob[]>([...artworkKeys.all(libraryId), 'jobs'])
       const wasActive = previous?.some((j) => j.status === 'queued' || j.status === 'running')
       if (wasActive && !jobs.some((j) => j.status === 'queued' || j.status === 'running')) {
-        void qc.invalidateQueries({ queryKey: [...artworkKeys.all(serverId), 'artists'] })
-        void qc.invalidateQueries({ queryKey: [...artworkKeys.all(serverId), 'albums'] })
-        void qc.invalidateQueries({ queryKey: libraryKeys.library(serverId) })
+        void qc.invalidateQueries({ queryKey: [...artworkKeys.all(libraryId), 'artists'] })
+        void qc.invalidateQueries({ queryKey: [...artworkKeys.all(libraryId), 'albums'] })
+        void qc.invalidateQueries({ queryKey: libraryKeys.library(libraryId) })
       }
       return jobs
     },
@@ -256,67 +258,68 @@ export function useArtworkJobs(serverId: number, enabled = true) {
   })
 }
 
-export function useStartFanartJob(serverId: number) {
+export function useStartFanartJob(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: Schemas['FanartJobIn']) =>
-      unwrap(api.POST('/api/servers/{server_id}/artwork/jobs/fanart', { params: { path: { server_id: serverId } }, body })),
-    onSuccess: () => qc.invalidateQueries({ queryKey: [...artworkKeys.all(serverId), 'jobs'] }),
+      unwrap(api.POST('/api/libraries/{library_id}/artwork/jobs/fanart', { params: { path: { library_id: libraryId } }, body })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: [...artworkKeys.all(libraryId), 'jobs'] }),
   })
 }
 
 /** Text logos of their names for many artists (one font and colour, or a random pick). */
-export function useStartTextJob(serverId: number) {
+export function useStartTextJob(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: Schemas['TextJobIn']) =>
-      unwrap(api.POST('/api/servers/{server_id}/artwork/jobs/text', { params: { path: { server_id: serverId } }, body })),
-    onSuccess: () => qc.invalidateQueries({ queryKey: [...artworkKeys.all(serverId), 'jobs'] }),
+      unwrap(api.POST('/api/libraries/{library_id}/artwork/jobs/text', { params: { path: { library_id: libraryId } }, body })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: [...artworkKeys.all(libraryId), 'jobs'] }),
   })
 }
 
-export function useFolderSettings(serverId: number) {
+export function useFolderSettings(libraryId: number) {
   return useQuery({
-    queryKey: [...artworkKeys.all(serverId), 'folder'],
-    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/artwork/folder', { params: { path: { server_id: serverId } } })),
+    queryKey: [...artworkKeys.all(libraryId), 'folder'],
+    queryFn: () => unwrap(api.GET('/api/libraries/{library_id}/artwork/folder', { params: { path: { library_id: libraryId } } })),
     // The worker checks the mapping: look again until it has.
     refetchInterval: (query) => (query.state.data?.checking ? 1500 : false),
   })
 }
 
-export function useSetFolderSettings(serverId: number) {
+export function useSetFolderSettings(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: Schemas['FolderSettingsIn']) =>
-      unwrap(api.PUT('/api/servers/{server_id}/artwork/folder', { params: { path: { server_id: serverId } }, body })),
-    onSuccess: (data) => qc.setQueryData([...artworkKeys.all(serverId), 'folder'], data),
+      unwrap(api.PUT('/api/libraries/{library_id}/artwork/folder', { params: { path: { library_id: libraryId } }, body })),
+    onSuccess: (data) => qc.setQueryData([...artworkKeys.all(libraryId), 'folder'], data),
   })
 }
 
-export function useStartExport(serverId: number) {
+export function useStartExport(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: () => unwrap(api.POST('/api/servers/{server_id}/artwork/jobs/export', { params: { path: { server_id: serverId } } })),
-    onSuccess: () => qc.invalidateQueries({ queryKey: [...artworkKeys.all(serverId), 'jobs'] }),
+    mutationFn: () => unwrap(api.POST('/api/libraries/{library_id}/artwork/jobs/export', { params: { path: { library_id: libraryId } } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: [...artworkKeys.all(libraryId), 'jobs'] }),
   })
 }
 
-export function useUploadPack(serverId: number) {
+export function useUploadPack(libraryId: number) {
   return useMutation({
-    mutationFn: (file: File) => postRaw<Schemas['ImportPreviewOut']>(`/api/servers/${serverId}/artwork/imports`, file, 'application/zip'),
+    mutationFn: (file: File) =>
+      postRaw<Schemas['ImportPreviewOut']>(`/api/libraries/${libraryId}/artwork/imports`, file, 'application/zip'),
   })
 }
 
-export function useApplyPack(serverId: number) {
+export function useApplyPack(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ importId, items }: { importId: string; items: Schemas['ImportItemIn'][] }) =>
       unwrap(
-        api.POST('/api/servers/{server_id}/artwork/imports/{import_id}/apply', {
-          params: { path: { server_id: serverId, import_id: importId } },
+        api.POST('/api/libraries/{library_id}/artwork/imports/{import_id}/apply', {
+          params: { path: { library_id: libraryId, import_id: importId } },
           body: { items },
         }),
       ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: [...artworkKeys.all(serverId), 'jobs'] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: [...artworkKeys.all(libraryId), 'jobs'] }),
   })
 }

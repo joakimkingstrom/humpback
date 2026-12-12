@@ -69,7 +69,7 @@ function renderPage(responses: Record<string, unknown>, page: ReactNode = <Liste
   responses = {
     'GET /api/listens/plex': [],
     // (A Plex server is connected: its plays and skips have settings here.)
-    'GET /api/servers': [{ id: 1, kind: 'plex', name: 'Home', machine_identifier: 'home', music_section_keys: ['1'] }],
+    'GET /api/libraries': [{ id: 1, kind: 'plex', name: 'Home', machine_identifier: 'home', music_section_keys: ['1'] }],
     'GET /api/listens/imports/listenbrainz': { available: true, username: null, active: null, last: null },
     'GET /api/listens/listenbrainz': {
       connected: false,
@@ -161,7 +161,7 @@ describe('Plays from Plex', () => {
       'GET /api/listens/lastfm': { available: false, username: null, active: null, last: null },
       'GET /api/listens/plex': [
         {
-          server_id: 1,
+          library_id: 1,
           server_name: 'Home',
           via_owner: true,
           checked_at: '2026-11-18T12:00:00Z',
@@ -170,7 +170,7 @@ describe('Plays from Plex', () => {
           listens: 41746,
         },
         {
-          server_id: 2,
+          library_id: 2,
           server_name: 'Cabin',
           via_owner: false,
           checked_at: '2026-11-18T12:00:00Z',

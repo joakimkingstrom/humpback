@@ -92,8 +92,8 @@ class Call:
         return Reader(self.db, self.us, self.user.id)
 
     @property
-    def server_id(self) -> int:
-        return self.us.server_id
+    def library_id(self) -> int:
+        return self.us.library_id
 
     def get(self, name: str) -> str | None:
         found = self.params.get(name)
@@ -184,7 +184,7 @@ async def _connection(db: AsyncSession, user: User) -> UserServer:
     if own is None:
         raise Failed(0, "Humpback has no music folder set up yet: there's nothing to play.")
     us: UserServer | None = await db.scalar(
-        select(UserServer).where(UserServer.user_id == user.id, UserServer.server_id == own.id)
+        select(UserServer).where(UserServer.user_id == user.id, UserServer.library_id == own.id)
     )
     if us is None:  # (someone who came after its last scan)
         us = await own_library.connect(db, own, user)
@@ -282,13 +282,13 @@ async def music_folders(c: Call) -> dict[str, Any]:
 async def scan_status(c: Call) -> dict[str, Any]:
     scanning = await c.db.scalar(
         select(FileScan.id).where(
-            FileScan.server_id == c.server_id,
+            FileScan.library_id == c.library_id,
             FileScan.kind == "scan",
             FileScan.status.in_(("queued", "running")),
         )
     )
     count = await c.db.scalar(
-        select(func.count()).select_from(Track).where(Track.server_id == c.server_id)
+        select(func.count()).select_from(Track).where(Track.library_id == c.library_id)
     )
     return {"scanStatus": {"scanning": scanning is not None, "count": int(count or 0)}}
 
@@ -339,7 +339,7 @@ async def get_artists(c: Call) -> dict[str, Any]:
 @method("getIndexes")
 async def get_indexes(c: Call) -> dict[str, Any]:
     changed = await c.db.scalar(
-        select(func.max(Artist.last_seen_at)).where(Artist.server_id == c.server_id)
+        select(func.max(Artist.last_seen_at)).where(Artist.library_id == c.library_id)
     )
     return {
         "indexes": {
@@ -443,13 +443,13 @@ async def get_genres(c: Call) -> dict[str, Any]:
         .join(ItemTag, ItemTag.tag_id == Tag.id)
         .join(
             Album,
-            (Album.server_id == ItemTag.server_id) & (Album.rating_key == ItemTag.rating_key),
+            (Album.library_id == ItemTag.library_id) & (Album.rating_key == ItemTag.rating_key),
         )
         .outerjoin(
             Track,
-            (Track.server_id == Album.server_id) & (Track.album_rating_key == Album.rating_key),
+            (Track.library_id == Album.library_id) & (Track.album_rating_key == Album.rating_key),
         )
-        .where(Tag.server_id == c.server_id, Tag.kind == "genre")
+        .where(Tag.library_id == c.library_id, Tag.kind == "genre")
         .group_by(Tag.name)
         .order_by(func.lower(Tag.name))
     )
@@ -466,7 +466,7 @@ async def get_genres(c: Call) -> dict[str, Any]:
 @method("getArtistInfo", "getArtistInfo2")
 async def artist_info(c: Call) -> dict[str, Any]:
     kind, key = parse(c.need("id"))
-    artist = await c.db.get(Artist, (c.server_id, key)) if kind == "artist" else None
+    artist = await c.db.get(Artist, (c.library_id, key)) if kind == "artist" else None
     info = {
         "biography": artist.summary if artist else None,
         "musicBrainzId": artist.mbid if artist else None,
@@ -477,7 +477,7 @@ async def artist_info(c: Call) -> dict[str, Any]:
 @method("getAlbumInfo", "getAlbumInfo2")
 async def album_info(c: Call) -> dict[str, Any]:
     kind, key = parse(c.need("id"))
-    album = await c.db.get(Album, (c.server_id, key)) if kind == "album" else None
+    album = await c.db.get(Album, (c.library_id, key)) if kind == "album" else None
     return {
         "albumInfo": {
             "notes": album.summary if album else None,
@@ -522,7 +522,7 @@ async def album_list(c: Call) -> dict[str, Any]:
         year = Album.year if first <= last else Album.year.desc()
         query = query.order_by(year, sort_key(Album), Album.rating_key)
     elif kind == "byGenre":
-        has = shapes.tagged(c.server_id, c.need("genre"))
+        has = shapes.tagged(c.library_id, c.need("genre"))
         query = query.where(Album.rating_key.in_(has) | Album.artist_rating_key.in_(has)).order_by(
             sort_key(Album), Album.rating_key
         )
@@ -538,7 +538,7 @@ def _in_genre(c: Call, query: Any) -> Any:
     genre = c.get("genre")
     if not genre:
         return query
-    has = shapes.tagged(c.server_id, genre)
+    has = shapes.tagged(c.library_id, genre)
     return query.where(Track.album_rating_key.in_(has) | Track.artist_rating_key.in_(has))
 
 
@@ -666,10 +666,10 @@ async def _a_track(c: Call, value: str) -> int | None:
         select(Track.rating_key)
         .join(
             TrackAnalysis,
-            (TrackAnalysis.server_id == Track.server_id)
+            (TrackAnalysis.library_id == Track.library_id)
             & (TrackAnalysis.rating_key == Track.rating_key),
         )
-        .where(Track.server_id == c.server_id, column == key)
+        .where(Track.library_id == c.library_id, column == key)
         .order_by(func.random())
         .limit(1)
     )
@@ -678,7 +678,7 @@ async def _a_track(c: Call, value: str) -> int | None:
 
 async def _alike(c: Call, key: int, count: int) -> list[tuple[int, float]]:
     return await sonic_file.sounds_like(
-        c.db, c.settings.data_dir, c.server_id, key, KIND, max(1, count)
+        c.db, c.settings.data_dir, c.library_id, key, KIND, max(1, count)
     )
 
 
@@ -714,7 +714,7 @@ async def sonic_path(c: Call) -> dict[str, Any]:
     _, start = parse(c.need("startSongId"), "track")
     _, end = parse(c.need("endSongId"), "track")
     count = max(2, c.number("count", 25, MOST))
-    way = await OwnEars(c.db, c.settings.data_dir, c.server_id, c.user.id).path(start, end)
+    way = await OwnEars(c.db, c.settings.data_dir, c.library_id, c.user.id).path(start, end)
     if way is None:
         raise Failed(70, "Humpback hasn't analysed both of those tracks' sound (yet).")
     keys = [start, *evenly(way, count - 2), end]
@@ -722,7 +722,7 @@ async def sonic_path(c: Call) -> dict[str, Any]:
         (
             await c.db.execute(
                 select(TrackAnalysis.rating_key, TrackAnalysis.audio_id).where(
-                    TrackAnalysis.server_id == c.server_id, TrackAnalysis.rating_key.in_(keys)
+                    TrackAnalysis.library_id == c.library_id, TrackAnalysis.rating_key.in_(keys)
                 )
             )
         ).all()
@@ -744,11 +744,11 @@ async def sonic_path(c: Call) -> dict[str, Any]:
 
 
 async def _playlist(c: Call, row: OwnPlaylist, entries: bool = False) -> dict[str, Any]:
-    keys = await own_playlists.track_keys(c.db, c.server_id, c.user.id, row.id)
+    keys = await own_playlists.track_keys(c.db, c.library_id, c.user.id, row.id)
     songs = await shapes.songs_by_keys(c.reader, keys) if entries else None
     length = await c.db.scalar(
         select(func.sum(Track.duration_ms)).where(
-            Track.server_id == c.server_id, Track.rating_key.in_(keys)
+            Track.library_id == c.library_id, Track.rating_key.in_(keys)
         )
     )
     return {
@@ -770,7 +770,7 @@ async def _my_playlist(c: Call, key: int) -> OwnPlaylist:
     row: OwnPlaylist | None = await c.db.scalar(
         select(OwnPlaylist).where(
             OwnPlaylist.id == key,
-            OwnPlaylist.server_id == c.server_id,
+            OwnPlaylist.library_id == c.library_id,
             OwnPlaylist.user_id == c.user.id,
         )
     )
@@ -787,7 +787,7 @@ def _tracks(values: list[str]) -> list[int]:
 async def get_playlists(c: Call) -> dict[str, Any]:
     rows = await c.db.scalars(
         select(OwnPlaylist)
-        .where(OwnPlaylist.server_id == c.server_id, OwnPlaylist.user_id == c.user.id)
+        .where(OwnPlaylist.library_id == c.library_id, OwnPlaylist.user_id == c.user.id)
         .order_by(func.lower(OwnPlaylist.title))
     )
     return {"playlists": {"playlist": [await _playlist(c, row) for row in rows.all()]}}
@@ -806,13 +806,13 @@ async def create_playlist(c: Call) -> dict[str, Any]:
     keys = _tracks(c.every("songId"))
     if existing := c.get("playlistId"):
         _, key = parse(existing, "playlist")
-        await own_playlists.clear(c.db, c.server_id, c.user.id, key)
-        await own_playlists.add(c.db, c.server_id, c.user.id, key, keys)
+        await own_playlists.clear(c.db, c.library_id, c.user.id, key)
+        await own_playlists.add(c.db, c.library_id, c.user.id, key, keys)
         if name := c.get("name"):
             row = await _my_playlist(c, key)
-            await own_playlists.rename(c.db, c.server_id, c.user.id, key, name, row.summary)
+            await own_playlists.rename(c.db, c.library_id, c.user.id, key, name, row.summary)
     else:
-        key = await own_playlists.create(c.db, c.server_id, c.user.id, c.need("name"), keys)
+        key = await own_playlists.create(c.db, c.library_id, c.user.id, c.need("name"), keys)
     await c.db.commit()
     return {"playlist": await _playlist(c, await _my_playlist(c, key), entries=True)}
 
@@ -825,7 +825,7 @@ async def update_playlist(c: Call) -> None:
     if name is not None or comment is not None:
         await own_playlists.rename(
             c.db,
-            c.server_id,
+            c.library_id,
             c.user.id,
             key,
             name or row.title,
@@ -835,15 +835,15 @@ async def update_playlist(c: Call) -> None:
     added = _tracks(c.every("songIdToAdd"))
     if gone or added:
         kept = [int(k) for i, k in enumerate(row.track_keys) if i not in gone]
-        await own_playlists.clear(c.db, c.server_id, c.user.id, key)
-        await own_playlists.add(c.db, c.server_id, c.user.id, key, [*kept, *added])
+        await own_playlists.clear(c.db, c.library_id, c.user.id, key)
+        await own_playlists.add(c.db, c.library_id, c.user.id, key, [*kept, *added])
     await c.db.commit()
 
 
 @method("deletePlaylist")
 async def delete_playlist(c: Call) -> None:
     _, key = parse(c.need("id"), "playlist")
-    await own_playlists.delete(c.db, c.server_id, c.user.id, key, c.settings.data_dir)
+    await own_playlists.delete(c.db, c.library_id, c.user.id, key, c.settings.data_dir)
     await c.db.commit()
 
 
@@ -854,7 +854,7 @@ async def _rate(c: Call, key: int, rating: float | None) -> None:
     client = client_for(c.settings, c.http, c.us)
     try:
         await set_rating(
-            c.db, client, user_id=c.user.id, server_id=c.server_id, rating_key=key, rating=rating
+            c.db, client, user_id=c.user.id, library_id=c.library_id, rating_key=key, rating=rating
         )
     except NotRateable as exc:
         raise Failed(70, "Nothing here to rate with that id") from exc
@@ -880,7 +880,7 @@ async def unstar(c: Call) -> None:
     """The star taken away: the five-star rating cleared (any other rating isn't a star,
     and stays)."""
     for key in _starrable(c):
-        state = await c.db.get(UserItemState, (c.user.id, c.server_id, key))
+        state = await c.db.get(UserItemState, (c.user.id, c.library_id, key))
         if state is not None and state.user_rating is not None and state.user_rating >= STAR:
             await _rate(c, key, None)
 
@@ -904,7 +904,7 @@ async def scrobble(c: Call) -> None:
     heard_at = await own_plays.placed(
         c.db,
         c.settings,
-        c.server_id,
+        c.library_id,
         own_plays.Where(
             client=own_plays.app_name(c.get("c")),
             address=c.request.client.host if c.request.client else None,
@@ -915,7 +915,7 @@ async def scrobble(c: Call) -> None:
         if i < len(times) and times[i].isdigit():
             at = dt.datetime.fromtimestamp(int(times[i]) / 1000, dt.UTC)
         ref = f"subsonic:{key}:{int(at.timestamp())}"
-        if await own_plays.heard(c.db, c.server_id, c.user.id, key, at, ref, heard_at):
+        if await own_plays.heard(c.db, c.library_id, c.user.id, key, at, ref, heard_at):
             first = min(first, at) if first else at
     await c.db.commit()
     if first is None:
@@ -946,7 +946,7 @@ async def stream(c: Call) -> Response:
     _, key = parse(c.need("id"), "track")
     track = await visible_track(c.db, c.user, c.us, key)
     client = LibraryClient(
-        c.settings, c.request.app.state.stream_http, c.us.server_id, c.us.user_id
+        c.settings, c.request.app.state.stream_http, c.us.library_id, c.us.user_id
     )
     whole = c.request.url.path.removesuffix(".view").endswith("/download")
     target = None if whole else _target(c, track)
@@ -974,16 +974,16 @@ async def cover_art(c: Call) -> Response:
         path = f"/playlists/{row.id}/composite" if row.pictured_at else None
     elif kind == "artist":
         path = await c.db.scalar(
-            select(Artist.thumb).where(Artist.server_id == c.server_id, Artist.rating_key == key)
+            select(Artist.thumb).where(Artist.library_id == c.library_id, Artist.rating_key == key)
         )
     else:
         if kind == "track":
-            track = await c.db.get(Track, (c.server_id, key))
+            track = await c.db.get(Track, (c.library_id, key))
             path = track.thumb if track else None
             key = (track.album_rating_key if track else None) or 0
         path = (
             await c.db.scalar(
-                select(Album.thumb).where(Album.server_id == c.server_id, Album.rating_key == key)
+                select(Album.thumb).where(Album.library_id == c.library_id, Album.rating_key == key)
             )
             or path
         )
@@ -999,7 +999,7 @@ async def cover_art(c: Call) -> Response:
 
 
 async def _words(c: Call, track: Track) -> tuple[bool, list[dict[str, Any]]]:
-    kind, lines = await _file_lyrics(c.db, c.server_id, track.rating_key)
+    kind, lines = await _file_lyrics(c.db, c.library_id, track.rating_key)
     synced = kind in ("word", "synced")
     return synced, [
         {"start": line.time_ms, "value": line.text} if synced else {"value": line.text}

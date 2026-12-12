@@ -102,16 +102,16 @@ _MIXES = """
            CAST(measures->>'key_strength' AS float8), CAST(measures->>'tempo_bpm' AS float8),
            CAST(measures->>'tempo_strength' AS float8)
     FROM track_analyses
-    WHERE server_id = :server_id AND rating_key = ANY(:keys)
+    WHERE library_id = :library_id AND rating_key = ANY(:keys)
 """
 
 
-async def mixes(db: AsyncSession, server_id: int, keys: list[int]) -> dict[int, Mix]:
+async def mixes(db: AsyncSession, library_id: int, keys: list[int]) -> dict[int, Mix]:
     """The Mix of each of these tracks that has been analysed."""
     out: dict[int, Mix] = {}
     for start in range(0, len(keys), 20_000):
         rows = await db.execute(
-            text(_MIXES), {"server_id": server_id, "keys": keys[start : start + 20_000]}
+            text(_MIXES), {"library_id": library_id, "keys": keys[start : start + 20_000]}
         )
         for key, *measured in rows.all():
             found = mix(*measured)

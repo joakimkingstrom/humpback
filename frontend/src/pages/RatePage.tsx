@@ -93,12 +93,12 @@ export function RatePage() {
           </Link>
         </p>
       </div>
-      {blocker ?? <Rater serverId={active!.id} />}
+      {blocker ?? <Rater libraryId={active!.id} />}
     </>
   )
 }
 
-function Rater({ serverId }: { serverId: number }) {
+function Rater({ libraryId }: { libraryId: number }) {
   const [settings, setSettings] = useState<Settings>(loadSettings)
   // On a phone the game opens with how it works and a Start tap (which also lets iPhones
   // play the music); elsewhere it starts straight away.
@@ -124,12 +124,12 @@ function Rater({ serverId }: { serverId: number }) {
         ? 'obscure'
         : 'known'
       : settings.order
-  const queue = useRateQueue(serverId, settings.kind, settings.pool, order, keep, settings.tag)
-  const genres = useTags(serverId, 'genre')
-  const styles = useTags(serverId, 'style')
-  const moods = useTags(serverId, 'mood')
-  const rateMutation = useRate(serverId)
-  const undoMutation = useUndoRating(serverId)
+  const queue = useRateQueue(libraryId, settings.kind, settings.pool, order, keep, settings.tag)
+  const genres = useTags(libraryId, 'genre')
+  const styles = useTags(libraryId, 'style')
+  const moods = useTags(libraryId, 'mood')
+  const rateMutation = useRate(libraryId)
+  const undoMutation = useUndoRating(libraryId)
   const [overrides, setOverrides] = useState<Overrides>({})
   const [error, setError] = useState<string | null>(null)
   const [canUndo, setCanUndo] = useState(false)
@@ -183,7 +183,7 @@ function Rater({ serverId }: { serverId: number }) {
     })
   }
 
-  const props: ViewProps = { serverId, queue, overrides, rate, settings }
+  const props: ViewProps = { libraryId, queue, overrides, rate, settings }
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -309,7 +309,7 @@ function Rater({ serverId }: { serverId: number }) {
         )
       ) : settings.layout === 'swipe' && settings.game && phone && !gameStarted ? (
         <GameIntro
-          serverId={serverId}
+          libraryId={libraryId}
           mode={settings.kind}
           firstKey={props.queue.items[0]?.rating_key ?? null}
           onStart={() => {
@@ -332,7 +332,7 @@ function Rater({ serverId }: { serverId: number }) {
 }
 
 type ViewProps = {
-  serverId: number
+  libraryId: number
   queue: ReturnType<typeof useRateQueue>
   overrides: Overrides
   rate: RateFn
@@ -372,7 +372,7 @@ function writeFlag(key: string) {
 }
 
 function SwipeView({
-  serverId,
+  libraryId,
   queue,
   overrides,
   rate,
@@ -388,11 +388,11 @@ function SwipeView({
   const [unplayable, setUnplayable] = useState(0)
   const skippedInARow = useRef(0)
   const gameSettings = useGameSettings()
-  const playlistAdd = useAddToGamePlaylist(serverId)
+  const playlistAdd = useAddToGamePlaylist(libraryId)
   const round = useIntroRound({
     settings: gameSettings,
     active: game,
-    serverId,
+    libraryId,
     mode: settings.kind,
     ratingKey: item.rating_key,
     nextKey: next?.rating_key ?? null,
@@ -417,9 +417,9 @@ function SwipeView({
   const nextKey = next?.rating_key ?? null
   useEffect(() => {
     if (!autoplay) return
-    void playSample(serverId, settings.kind, item.rating_key)
-    if (nextKey !== null) void fetchSample(serverId, settings.kind, nextKey).catch(() => undefined)
-  }, [autoplay, serverId, settings.kind, item.rating_key, nextKey])
+    void playSample(libraryId, settings.kind, item.rating_key)
+    if (nextKey !== null) void fetchSample(libraryId, settings.kind, nextKey).catch(() => undefined)
+  }, [autoplay, libraryId, settings.kind, item.rating_key, nextKey])
   // Leaving the card view stops whatever plays.
   useEffect(() => () => stopAudio(), [])
   const cardRef = useRef<HTMLDivElement>(null)
@@ -547,7 +547,7 @@ function SwipeView({
             {/* In the game the next card is a puzzle too: hidden like a new round. */}
             <div className={`overflow-hidden ${next.kind === 'artist' ? 'rounded-full' : 'rounded-lg'}`}>
               <Artwork
-                serverId={serverId}
+                libraryId={libraryId}
                 path={next.thumb}
                 title={game ? '?' : next.title}
                 size={400}
@@ -573,7 +573,7 @@ function SwipeView({
         >
           <div className={`overflow-hidden ${item.kind === 'artist' ? 'rounded-full' : 'rounded-lg'}`}>
             <Artwork
-              serverId={serverId}
+              libraryId={libraryId}
               path={item.thumb}
               title={game && !round.reveal.title ? '?' : item.title}
               size={600}
@@ -613,7 +613,7 @@ function SwipeView({
                 <span className="ml-auto">
                   {/* Play keeps playing: every next card's track too, until stopped. */}
                   <PlayButton
-                    serverId={serverId}
+                    libraryId={libraryId}
                     ratingKey={item.rating_key}
                     title={item.title}
                     size="size-8"
@@ -621,7 +621,7 @@ function SwipeView({
                     onPlay={() =>
                       // Already on (this card's clip ended): play it again; otherwise switch on,
                       // which plays this card and the ones after it.
-                      settings.autoplay ? void playSample(serverId, settings.kind, item.rating_key) : setAutoplay(true)
+                      settings.autoplay ? void playSample(libraryId, settings.kind, item.rating_key) : setAutoplay(true)
                     }
                     onStop={() => setAutoplay(false)}
                   />
@@ -673,7 +673,7 @@ function SwipeView({
       {guessing ? (
         <GuessBox
           key={item.rating_key}
-          serverId={serverId}
+          libraryId={libraryId}
           mode={settings.kind}
           targetTitle={item.title}
           feedback={round.feedback}
@@ -717,7 +717,7 @@ const SONGS_PER_PAGE = 15
 const ROW_MIN = 40
 const ROW_MAX = 60
 
-function SongsGrid({ serverId, queue, overrides, rate }: ViewProps) {
+function SongsGrid({ libraryId, queue, overrides, rate }: ViewProps) {
   const ref = useRef<HTMLDivElement>(null)
   const [rowHeight, setRowHeight] = useState(ROW_MAX)
   const [skipped, setSkipped] = useState<Set<number>>(new Set())
@@ -786,7 +786,7 @@ function SongsGrid({ serverId, queue, overrides, rate }: ViewProps) {
               }}
             >
               <Artwork
-                serverId={serverId}
+                libraryId={libraryId}
                 path={item.thumb}
                 title={item.title}
                 size={96}
@@ -804,7 +804,7 @@ function SongsGrid({ serverId, queue, overrides, rate }: ViewProps) {
                 <span className="text-xs text-muted tabular-nums">{formatCount(item.plays)} plays</span>
               </Tooltip>
               <span className="hidden w-10 text-right text-xs text-muted tabular-nums md:block">{formatDuration(item.duration_ms)}</span>
-              <PlayButton serverId={serverId} ratingKey={item.rating_key} title={item.title} size="size-7" />
+              <PlayButton libraryId={libraryId} ratingKey={item.rating_key} title={item.title} size="size-7" />
               <StarRating label={`Rate ${item.title}`} value={value} onChange={(rating) => rate(item.rating_key, rating)} />
               <button
                 type="button"
@@ -879,16 +879,16 @@ function NextBar({ onNext, label }: { onNext: () => void; label: string }) {
   )
 }
 
-function AlbumRater({ serverId, queue, overrides, rate }: ViewProps) {
+function AlbumRater({ libraryId, queue, overrides, rate }: ViewProps) {
   const item = queue.items[0]
-  const album = useAlbum(serverId, item.rating_key)
+  const album = useAlbum(libraryId, item.rating_key)
   const value = current(item, overrides)
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,20rem)_1fr]">
         <div className="space-y-3">
           <CoverRating label={`Rate ${item.title}`} value={value} onChange={(r) => rate(item.rating_key, r)}>
-            <Artwork serverId={serverId} path={item.thumb} title={item.title} size={600} className="w-full" />
+            <Artwork libraryId={libraryId} path={item.thumb} title={item.title} size={600} className="w-full" />
           </CoverRating>
           <div>
             <h2 className="text-2xl font-bold leading-tight">{item.title}</h2>
@@ -943,9 +943,9 @@ function Biography({ text }: { text: string }) {
   )
 }
 
-function ArtistRater({ serverId, queue, overrides, rate }: ViewProps) {
+function ArtistRater({ libraryId, queue, overrides, rate }: ViewProps) {
   const item = queue.items[0]
-  const artist = useArtist(serverId, item.rating_key)
+  const artist = useArtist(libraryId, item.rating_key)
   const value = current(item, overrides)
   const albums = artist.data ? [...artist.data.albums].sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0)).slice(0, 6) : []
   return (
@@ -953,7 +953,7 @@ function ArtistRater({ serverId, queue, overrides, rate }: ViewProps) {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,16rem)_1fr]">
         <div className="space-y-3">
           <CoverRating label={`Rate ${item.title}`} value={value} onChange={(r) => rate(item.rating_key, r)}>
-            <Artwork serverId={serverId} path={item.thumb} title={item.title} size={600} round className="w-full" />
+            <Artwork libraryId={libraryId} path={item.thumb} title={item.title} size={600} round className="w-full" />
           </CoverRating>
           <h2 className="text-2xl font-bold leading-tight">{item.title}</h2>
           <StarRating label={`Rate the artist ${item.title}`} value={value} size="size-7" onChange={(r) => rate(item.rating_key, r)} />
@@ -971,7 +971,7 @@ function ArtistRater({ serverId, queue, overrides, rate }: ViewProps) {
                 <ul className="grid grid-cols-3 gap-3 sm:grid-cols-6">
                   {albums.map((al) => (
                     <li key={al.rating_key} className="min-w-0 space-y-1.5">
-                      <Artwork serverId={serverId} path={al.thumb} title={al.title} size={256} className="w-full" />
+                      <Artwork libraryId={libraryId} path={al.thumb} title={al.title} size={256} className="w-full" />
                       <p className="truncate text-sm font-medium">{al.title}</p>
                       <StarRating
                         label={`Rate ${al.title}`}

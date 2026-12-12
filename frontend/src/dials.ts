@@ -24,8 +24,8 @@ export function sameDials(a: Partial<DialValues>, b: Partial<DialValues>): boole
 /** The dials to show, and whether Energy goes by the tracks' own sound yet. Heaviness has only
  * our own analysis of the tracks to go on, so it shows once that's in use (or when it's
  * already turned, so it can be turned back). */
-export function useDials(serverId: number | undefined, value: Partial<DialValues>): { dials: DialInfo[]; bySound: boolean } {
-  const taught = useSonicStatus(serverId).data?.dials ?? []
+export function useDials(libraryId: number | undefined, value: Partial<DialValues>): { dials: DialInfo[]; bySound: boolean } {
+  const taught = useSonicStatus(libraryId).data?.dials ?? []
   return {
     dials: DIALS.filter((d) => d.name !== 'heavy' || taught.includes('heavy') || (value.heavy ?? 0) !== 0),
     bySound: taught.includes('energy'),
@@ -36,8 +36,8 @@ export type OwnDialInfo = { slug: string; label: string; positions: string[] }
 
 /** The server's own dials (made on the Sonic page) that are in use, as dials to turn: each
  * from its two ends' names. */
-export function useOwnDials(serverId: number | undefined): OwnDialInfo[] {
-  const made = useSonicStatus(serverId).data?.own_dials ?? []
+export function useOwnDials(libraryId: number | undefined): OwnDialInfo[] {
+  const made = useSonicStatus(libraryId).data?.own_dials ?? []
   return made.map((d) => {
     const [l, h] = [d.low.toLowerCase(), d.high.toLowerCase()]
     return { slug: d.slug, label: `${d.low} to ${h}`, positions: [`Very ${l}`, `More ${l}`, 'Any', `More ${h}`, `Very ${h}`] }

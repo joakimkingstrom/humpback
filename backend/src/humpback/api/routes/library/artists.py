@@ -76,7 +76,7 @@ from humpback.worker import enqueue_band_members
 
 @router.get("/library/artists", response_model=ArtistPage)
 async def list_artists(
-    server_id: int,
+    library_id: int,
     db: DbDep,
     user: UserDep,
     q: str | None = Query(default=None, max_length=200),
@@ -85,13 +85,13 @@ async def list_artists(
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=60, ge=1, le=200),
 ) -> ArtistPage:
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     state, cond, where = visible(Artist, user.id, us)
     filters: list[ColumnElement[bool]] = list(where)
     if q:
         filters.append(Artist.title.ilike(like_pattern(q), escape="\\"))
     if tag is not None:
-        filters.append(artist_has_tag(us.server_id, tag))
+        filters.append(artist_has_tag(us.library_id, tag))
 
     if sort == "country":
         return await _artists_by_country(db, user.id, us, filters, offset, limit)
@@ -145,7 +145,7 @@ async def _artists_by_country(
             .order_by(name_order, Artist.rating_key)
         )
     ).all()
-    found, _pending = await countries_for(db, us.server_id, [ArtistKey(*r) for r in everyone])
+    found, _pending = await countries_for(db, us.library_id, [ArtistKey(*r) for r in everyone])
     # The name order above is kept within a country (the sort is stable).
     ordered = sorted(
         (r[0] for r in everyone),
@@ -172,7 +172,7 @@ async def _artists_by_country(
 
 @router.get("/library/artists/index", response_model=list[AlbumIndexEntry])
 async def artist_index(
-    server_id: int,
+    library_id: int,
     db: DbDep,
     user: UserDep,
     q: str | None = Query(default=None, max_length=200),
@@ -182,7 +182,7 @@ async def artist_index(
     """Where each letter starts in Library → Artists by name, for the same search and
     filter: its position in the list, and how many artists are under it. Nothing for the
     other sorts (they have no such order)."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     if sort != "title":
         return []
     state, cond, where = visible(Artist, user.id, us)
@@ -190,7 +190,7 @@ async def artist_index(
     if q:
         filters.append(Artist.title.ilike(like_pattern(q), escape="\\"))
     if tag is not None:
-        filters.append(artist_has_tag(us.server_id, tag))
+        filters.append(artist_has_tag(us.library_id, tag))
     name = func.coalesce(Artist.title_sort, Artist.title)
     rows = await db.execute(
         select(name).join(state, cond).where(*filters).order_by(func.lower(name), Artist.rating_key)
@@ -200,11 +200,11 @@ async def artist_index(
 
 @router.get("/library/artists/{rating_key}/neighbours", response_model=ArtistNeighboursOut)
 async def artist_neighbours(
-    server_id: int, rating_key: int, db: DbDep, user: UserDep
+    library_id: int, rating_key: int, db: DbDep, user: UserDep
 ) -> ArtistNeighboursOut:
     """The artists just before and after this one, by name as the library lists them (to
     step through artist pages)."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     state, cond, where = visible(Artist, user.id, us)
     name = func.lower(func.coalesce(Artist.title_sort, Artist.title))
     here = (
@@ -237,11 +237,11 @@ async def artist_neighbours(
 
 @router.get("/library/artists/{rating_key}/appears-on", response_model=AppearsOnOut)
 async def get_artist_appears_on(
-    server_id: int, rating_key: int, db: DbDep, user: UserDep
+    library_id: int, rating_key: int, db: DbDep, user: UserDep
 ) -> AppearsOnOut:
     """Others' albums the artist is on: compilations of several artists, and songs that credit
     them as a guest (in the track artist, or in the title: "Song (feat. Them)")."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     a_state, a_cond, a_where = visible(Artist, user.id, us)
     artist = await db.scalar(
         select(Artist).join(a_state, a_cond).where(*a_where, Artist.rating_key == rating_key)
@@ -284,7 +284,7 @@ async def get_artist_appears_on(
     known = frozenset(
         k
         for k in await db.scalars(
-            select(Artist.name_key).where(Artist.server_id == us.server_id).distinct()
+            select(Artist.name_key).where(Artist.library_id == us.library_id).distinct()
         )
         if k
     )
@@ -303,11 +303,11 @@ async def get_artist_appears_on(
             .outerjoin(
                 Artist,
                 and_(
-                    Artist.server_id == Album.server_id,
+                    Artist.library_id == Album.library_id,
                     Artist.rating_key == Album.artist_rating_key,
                 ),
             )
-            .where(Album.server_id == us.server_id, Album.rating_key.in_(list(songs)))
+            .where(Album.library_id == us.library_id, Album.rating_key.in_(list(songs)))
         )
     ).all()
     albums = [
@@ -329,11 +329,11 @@ async def get_artist_appears_on(
 
 @router.get("/library/artists/{rating_key}/covers", response_model=ArtistCoversOut)
 async def get_artist_covers(
-    server_id: int, rating_key: int, db: DbDep, user: UserDep
+    library_id: int, rating_key: int, db: DbDep, user: UserDep
 ) -> ArtistCoversOut:
     """The artist's covers of other people's songs, and their songs others covered, as Cover
     songs found them in the library."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     a_state, a_cond, a_where = visible(Artist, user.id, us)
     artist = await db.scalar(
         select(Artist).join(a_state, a_cond).where(*a_where, Artist.rating_key == rating_key)
@@ -343,7 +343,7 @@ async def get_artist_covers(
     key = normalise_artist(artist.title)
     t_state, t_cond, t_where = visible(Track, user.id, us)
     with_album = and_(
-        Album.server_id == Track.server_id, Album.rating_key == Track.album_rating_key
+        Album.library_id == Track.library_id, Album.rating_key == Track.album_rating_key
     )
     decided = (SongCover.status == "cover", settled())
 
@@ -510,11 +510,11 @@ async def get_artist_covers(
 
 @router.get("/library/artists/{rating_key}/members", response_model=BandMembersOut)
 async def get_artist_members(
-    server_id: int, rating_key: int, db: DbDep, user: UserDep
+    library_id: int, rating_key: int, db: DbDep, user: UserDep
 ) -> BandMembersOut:
     """A band's members, current ones first, with a short Wikipedia summary and photo each.
     Looked up by the worker the first time (and once a month): "looking" until then."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     a_state, a_cond, a_where = visible(Artist, user.id, us)
     artist = await db.scalar(
         select(Artist).join(a_state, a_cond).where(*a_where, Artist.rating_key == rating_key)
@@ -586,14 +586,14 @@ async def band_member_photo(mbid: str, user: UserDep, settings: SettingsDep) -> 
 
 @router.get("/library/artists/{rating_key}", response_model=ArtistDetail)
 async def get_artist(
-    server_id: int,
+    library_id: int,
     rating_key: int,
     db: DbDep,
     user: UserDep,
     settings: SettingsDep,
     tz: TzQuery = "UTC",
 ) -> ArtistDetail:
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     state, cond, where = visible(Artist, user.id, us)
     row = (
         await db.execute(
@@ -610,7 +610,7 @@ async def get_artist(
         await db.scalars(
             select(SimilarArtist.name)
             .where(
-                SimilarArtist.server_id == us.server_id,
+                SimilarArtist.library_id == us.library_id,
                 SimilarArtist.artist_rating_key == rating_key,
             )
             .order_by(SimilarArtist.position)
@@ -628,7 +628,7 @@ async def get_artist(
 
     listens = await stats.item_listens(db, user.id, _zone(tz), {normalise_artist(artist.title)})
     top_tracks = await _top_tracks(db, user.id, us, rating_key)
-    titles = await _title_norms(db, us.server_id, [t.rating_key for t in top_tracks])
+    titles = await _title_norms(db, us.library_id, [t.rating_key for t in top_tracks])
     await _with_covers(db, user.id, us, top_tracks)
     summary = artist_summary(row)
     summary.plays = max(summary.plays, listens.listens)
@@ -638,7 +638,7 @@ async def get_artist(
     fanart: ArtistFanartOut | None
     mbid = artist.mbid
     if not mbid:
-        found = await db.get(ArtistArtwork, (artist.server_id, artist.rating_key))
+        found = await db.get(ArtistArtwork, (artist.library_id, artist.rating_key))
         mbid = found.mbid if found else None
     if not (await get_fanart_api_key(db, settings))[0]:
         # (Which part of the picture shows goes for the library's own picture too.)
@@ -658,7 +658,7 @@ async def get_artist(
             else None
         )
     about, about_looking = await about_for(
-        db, "artist", mbid, artist.summary, (artist.server_id, artist.rating_key)
+        db, "artist", mbid, artist.summary, (artist.library_id, artist.rating_key)
     )
     return ArtistDetail(
         **summary.model_dump(),
@@ -669,21 +669,21 @@ async def get_artist(
         fanart=fanart,
         country=await artist_country(
             db,
-            us.server_id,
+            us.library_id,
             ArtistKey(artist.rating_key, artist.title, artist.mbid, artist.name_key),
         ),
-        tags=await _tags_for(db, us.server_id, rating_key),
+        tags=await _tags_for(db, us.library_id, rating_key),
         similar=[SimilarArtistOut(name=n, rating_key=in_library.get(n.lower())) for n in names],
         albums=await _albums_with_lyrics(
             db,
             user,
-            us.server_id,
+            us.library_id,
             await _albums(db, user.id, us, Album.artist_rating_key == rating_key),
         ),
         top_tracks=await _with_lyrics(
             db,
             user,
-            us.server_id,
+            us.library_id,
             await _with_seen_live(
                 db, user.id, _with_listens(top_tracks, titles, listens), artist.title
             ),
@@ -703,21 +703,21 @@ _ARTIST_LINKS = text(
                greatest(s.view_count, s.listens) AS plays
         FROM artists a
         JOIN user_item_state s
-          ON s.user_id = :user_id AND s.server_id = a.server_id AND s.rating_key = a.rating_key
-        WHERE a.server_id = :server_id AND a.section_key = ANY(:sections)
+          ON s.user_id = :user_id AND s.library_id = a.library_id AND s.rating_key = a.rating_key
+        WHERE a.library_id = :library_id AND a.section_key = ANY(:sections)
     ),
     edges AS (
         SELECT sa.artist_rating_key AS a, m.rating_key AS b
         FROM similar_artists sa
         JOIN mine m ON m.name = lower(sa.name)
-        WHERE sa.server_id = :server_id
+        WHERE sa.library_id = :library_id
           AND sa.artist_rating_key IN (SELECT rating_key FROM mine)
           AND m.rating_key <> sa.artist_rating_key
     ),
     sonic AS (
         SELECT n.artist_rating_key AS a, n.neighbour_rating_key AS b
         FROM sonic_neighbours n
-        WHERE n.server_id = :server_id
+        WHERE n.library_id = :library_id
           AND n.artist_rating_key IN (SELECT rating_key FROM mine)
           AND n.neighbour_rating_key IN (SELECT rating_key FROM mine)
     ),
@@ -731,10 +731,10 @@ _ARTIST_LINKS = text(
     LEFT JOIN links l ON l.k = m.rating_key
     WHERE EXISTS (
         SELECT 1 FROM similar_artists x
-        WHERE x.server_id = :server_id AND x.artist_rating_key = m.rating_key
+        WHERE x.library_id = :library_id AND x.artist_rating_key = m.rating_key
     ) OR EXISTS (
         -- (A server with sonic analysis knows every artist: one with no links is an island.)
-        SELECT 1 FROM sonic_scans x WHERE x.server_id = :server_id AND x.links > 0
+        SELECT 1 FROM sonic_scans x WHERE x.library_id = :library_id AND x.links > 0
     )
     GROUP BY m.rating_key, m.title, m.thumb, m.plays
     """
@@ -743,7 +743,7 @@ _ARTIST_LINKS = text(
 
 @router.get("/library/artist-links", response_model=list[ArtistLinksOut])
 async def artist_links(
-    server_id: int,
+    library_id: int,
     db: DbDep,
     user: UserDep,
     order: Literal["islands", "hubs"] = "hubs",
@@ -751,12 +751,16 @@ async def artist_links(
 ) -> list[ArtistLinksOut]:
     """Islands: the artists with the fewest similar artists in the library (the ones played
     most first); hubs: the most. For Play's home."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     rows = list(
         (
             await db.execute(
                 _ARTIST_LINKS,
-                {"user_id": user.id, "server_id": us.server_id, "sections": us.music_section_keys},
+                {
+                    "user_id": user.id,
+                    "library_id": us.library_id,
+                    "sections": us.music_section_keys,
+                },
             )
         ).all()
     )
@@ -774,7 +778,7 @@ async def artist_links(
 
 @router.get("/library/artists/{rating_key}/sounds-like", response_model=list[SimilarArtistOut])
 async def sounds_like(
-    server_id: int,
+    library_id: int,
     rating_key: int,
     db: DbDep,
     user: UserDep,
@@ -782,14 +786,14 @@ async def sounds_like(
     """Artists in the library that sound like this one, closest first, by our own analysis
     (humpback.sonic_artists); none while there's none. (Similar artists, by listeners, are
     the artist's own.)"""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     state, cond, where = visible(Artist, user.id, us)
     near = await db.execute(
         select(Artist.rating_key, Artist.title)
         .join(state, cond)
         .join(
             SonicNeighbour,
-            (SonicNeighbour.server_id == Artist.server_id)
+            (SonicNeighbour.library_id == Artist.library_id)
             & (SonicNeighbour.neighbour_rating_key == Artist.rating_key),
         )
         .where(*where, SonicNeighbour.artist_rating_key == rating_key)

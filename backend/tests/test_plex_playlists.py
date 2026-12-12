@@ -26,7 +26,7 @@ async def test_plex_playlists(app: FastAPI, plex: FakePlex) -> None:
         "items": [300],
     }
     lib.playlists[902] = {"token": "srv-friend", "title": "Not mine", "items": [300]}
-    base = f"/api/servers/{sid}/playlists"
+    base = f"/api/libraries/{sid}/playlists"
 
     listed = (await owner.get(f"{base}/plex")).json()
     assert [(p["key"], p["title"], p["smart"], p["tracks"]) for p in listed] == [
@@ -35,7 +35,7 @@ async def test_plex_playlists(app: FastAPI, plex: FakePlex) -> None:
     ]
     assert listed[1]["picture"] == "/playlists/900/composite/1700000000"
     # Its picture comes through the image proxy (a playlist's composite is allowed).
-    image = await owner.get(f"/api/servers/{sid}/image", params={"path": listed[1]["picture"]})
+    image = await owner.get(f"/api/libraries/{sid}/image", params={"path": listed[1]["picture"]})
     assert image.status_code != 400
 
     # A smart one plays as it is; a regular one comes in, the same playlist, in its order.

@@ -21,7 +21,7 @@ async def test_first_user_becomes_admin_and_connects_server(app: FastAPI, plex: 
     me = await client.get("/api/auth/me")
     assert me.json()["username"] == "owner"
 
-    available = (await client.get("/api/servers/available")).json()
+    available = (await client.get("/api/libraries/available")).json()
     assert available == [
         {
             "machine_identifier": "home-machine",
@@ -35,7 +35,7 @@ async def test_first_user_becomes_admin_and_connects_server(app: FastAPI, plex: 
     ]
 
     resp = await client.post(
-        "/api/servers", json={"machine_identifier": "home-machine"}, headers=CSRF
+        "/api/libraries", json={"machine_identifier": "home-machine"}, headers=CSRF
     )
     assert resp.status_code == 200, resp.text
     server = resp.json()["server"]
@@ -44,11 +44,11 @@ async def test_first_user_becomes_admin_and_connects_server(app: FastAPI, plex: 
     assert server["music_section_keys"] == ["3"]  # the only music library is auto-selected
     assert "srv-owner" not in resp.text
 
-    sections = (await client.get(f"/api/servers/{server['id']}/sections")).json()
+    sections = (await client.get(f"/api/libraries/{server['id']}/sections")).json()
     assert sections == [{"key": "3", "title": "Music", "selected": True}]
 
     bad = await client.put(
-        f"/api/servers/{server['id']}/sections", json={"keys": ["1"]}, headers=CSRF
+        f"/api/libraries/{server['id']}/sections", json={"keys": ["1"]}, headers=CSRF
     )
     assert bad.status_code == 422  # a movie library isn't a music library
 
@@ -68,28 +68,28 @@ async def test_connecting_plex_in_the_browser_for_the_app(app: FastAPI, plex: Fa
 
 async def test_each_account_has_its_own_connections(app: FastAPI, plex: FakePlex) -> None:
     owner, _ = await sign_in(app, plex, "owner-token")
-    await owner.post("/api/servers", json={"machine_identifier": "home-machine"}, headers=CSRF)
+    await owner.post("/api/libraries", json={"machine_identifier": "home-machine"}, headers=CSRF)
     friend, admitted = await sign_in(app, plex, "friend-token")
     assert admitted["status"] == "ok"
     assert admitted["user"]["is_admin"] is False
 
     # Friend connects the shared server with their own token.
     resp = await friend.post(
-        "/api/servers", json={"machine_identifier": "home-machine"}, headers=CSRF
+        "/api/libraries", json={"machine_identifier": "home-machine"}, headers=CSRF
     )
     assert resp.status_code == 200
-    friend_server_id = resp.json()["server"]["id"]
+    friend_library_id = resp.json()["server"]["id"]
     assert resp.json()["server"]["is_owner"] is False
 
     # The library has one number for both; each has their own connection to it, and
     # leaving it is only one's own doing.
-    owner_servers = (await owner.get("/api/servers")).json()
-    assert [(s["id"], s["is_owner"]) for s in owner_servers] == [(friend_server_id, True)]
+    owner_servers = (await owner.get("/api/libraries")).json()
+    assert [(s["id"], s["is_owner"]) for s in owner_servers] == [(friend_library_id, True)]
     assert (
-        await friend.delete(f"/api/servers/{friend_server_id}", headers=CSRF)
+        await friend.delete(f"/api/libraries/{friend_library_id}", headers=CSRF)
     ).status_code == 204
-    assert (await friend.get(f"/api/servers/{friend_server_id}/sections")).status_code == 404
-    assert [s["id"] for s in (await owner.get("/api/servers")).json()] == [friend_server_id]
+    assert (await friend.get(f"/api/libraries/{friend_library_id}/sections")).status_code == 404
+    assert [s["id"] for s in (await owner.get("/api/libraries")).json()] == [friend_library_id]
 
     # Non-admins can't reach admin endpoints.
     assert (await friend.get("/api/admin/users")).status_code == 403
@@ -123,7 +123,7 @@ async def test_csrf_and_logout(app: FastAPI, plex: FakePlex) -> None:
 
 async def test_unauthenticated_and_health(app: FastAPI) -> None:
     client = client_for(app)
-    assert (await client.get("/api/servers")).status_code == 401
+    assert (await client.get("/api/libraries")).status_code == 401
     assert (await client.post("/api/auth/plex/check", headers=CSRF)).json()["status"] == "expired"
 
     health = await client.get("/api/health")

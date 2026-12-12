@@ -12,13 +12,13 @@ const WHAT: Record<GameMode, string> = { track: 'the track', album: 'the album i
  * lets the phone play the music; the first song is prepared while this is read.)
  */
 export function GameIntro({
-  serverId,
+  libraryId,
   mode,
   firstKey,
   onStart,
   onCancel,
 }: {
-  serverId: number
+  libraryId: number
   mode: GameMode
   firstKey: number | null
   onStart: () => void
@@ -26,8 +26,8 @@ export function GameIntro({
 }) {
   const settings = useGameSettings()
   useEffect(() => {
-    if (firstKey !== null) void fetchRound(serverId, mode, firstKey).catch(() => undefined)
-  }, [serverId, mode, firstKey])
+    if (firstKey !== null) void fetchRound(libraryId, mode, firstKey).catch(() => undefined)
+  }, [libraryId, mode, firstKey])
   const seconds = settings.round_seconds
   const guesses = settings.max_guesses
   return (
@@ -104,7 +104,7 @@ export function RoundClock({ elapsed, length, loading }: { elapsed: number; leng
  * you type or tap the field.
  */
 export function GuessBox({
-  serverId,
+  libraryId,
   mode,
   targetTitle,
   feedback,
@@ -114,7 +114,7 @@ export function GuessBox({
   onGuess,
   onGiveUp,
 }: {
-  serverId: number
+  libraryId: number
   mode: GameMode
   /** Song mode: the card's artist, once the round shows it. */
   revealedArtist?: GameSearchItem | null
@@ -153,9 +153,9 @@ export function GuessBox({
 
   const nameKind: GameMode = mode === 'album' ? 'album' : 'artist'
   // From two letters ("U2"; the server matches the start of names until three).
-  const names = useGameSearch(serverId, nameKind, text, null, text.length >= 2 && !(mode === 'track' && artist))
+  const names = useGameSearch(libraryId, nameKind, text, null, text.length >= 2 && !(mode === 'track' && artist))
   const songs = useGameSearch(
-    serverId,
+    libraryId,
     'track',
     text,
     artist?.rating_key ?? null,
@@ -202,7 +202,7 @@ export function GuessBox({
           {nameResults.map((item) => (
             <GuessRow
               key={`n${item.rating_key}`}
-              serverId={serverId}
+              libraryId={libraryId}
               item={item}
               picture={pictures}
               disabled={checking}
@@ -211,7 +211,7 @@ export function GuessBox({
             />
           ))}
           {songResults.map((item) => (
-            <GuessRow key={`s${item.rating_key}`} serverId={serverId} item={item} picture={pictures} disabled={checking} onPick={pick} />
+            <GuessRow key={`s${item.rating_key}`} libraryId={libraryId} item={item} picture={pictures} disabled={checking} onPick={pick} />
           ))}
         </ul>
       )}
@@ -269,14 +269,14 @@ export function GuessBox({
 }
 
 function GuessRow({
-  serverId,
+  libraryId,
   item,
   picture,
   disabled,
   onPick,
   hint,
 }: {
-  serverId: number
+  libraryId: number
   item: GameSearchItem
   picture: boolean
   disabled: boolean
@@ -293,7 +293,7 @@ function GuessRow({
       >
         {picture && (
           <Artwork
-            serverId={serverId}
+            libraryId={libraryId}
             path={item.thumb}
             title={item.title}
             size={64}

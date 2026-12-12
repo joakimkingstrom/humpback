@@ -115,7 +115,7 @@ export function MapPage() {
             </Card>
           )}
         </div>
-        <AreaDetail range={range} area={area} serverId={active?.id ?? null} />
+        <AreaDetail range={range} area={area} libraryId={active?.id ?? null} />
       </div>
     </div>
   )
@@ -133,8 +133,8 @@ function AreaLink({ current, onClick, children }: { current: boolean; onClick: (
   )
 }
 
-function AreaDetail({ range, area, serverId }: { range: string; area: MapArea; serverId: number | null }) {
-  const detail = usePlaceDetail(range, area, serverId)
+function AreaDetail({ range, area, libraryId }: { range: string; area: MapArea; libraryId: number | null }) {
+  const detail = usePlaceDetail(range, area, libraryId)
   if (detail.isPending) return <Spinner />
   if (detail.isError) return <Notice tone="error">{errorMessage(detail.error)}</Notice>
   const d = detail.data
@@ -167,8 +167,8 @@ function AreaDetail({ range, area, serverId }: { range: string; area: MapArea; s
       </Card>
       {d.listens > 0 && (
         <>
-          <TopList title="Top artists" items={d.top_artists} kind="artist" serverId={serverId} compared={false} by="listens" />
-          <TopList title="Top tracks" items={d.top_tracks} kind="track" serverId={serverId} compared={false} by="listens" />
+          <TopList title="Top artists" items={d.top_artists} kind="artist" libraryId={libraryId} compared={false} by="listens" />
+          <TopList title="Top tracks" items={d.top_tracks} kind="track" libraryId={libraryId} compared={false} by="listens" />
         </>
       )}
     </div>

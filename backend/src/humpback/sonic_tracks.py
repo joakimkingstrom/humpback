@@ -129,7 +129,7 @@ async def _ask(client: AnyClient, keys: list[int]) -> list[list[Near]]:
 
 
 async def _artist_tracks(
-    db: AsyncSession, server_id: int, artist_key: int, sections: list[str]
+    db: AsyncSession, library_id: int, artist_key: int, sections: list[str]
 ) -> tuple[list[int], list[int]]:
     """An artist's tracks album by album (oldest album first), and those anyone has played
     or rated highly, the most played first."""
@@ -138,10 +138,11 @@ async def _artist_tracks(
             select(Track.rating_key)
             .outerjoin(
                 Album,
-                (Album.server_id == Track.server_id) & (Album.rating_key == Track.album_rating_key),
+                (Album.library_id == Track.library_id)
+                & (Album.rating_key == Track.album_rating_key),
             )
             .where(
-                Track.server_id == server_id,
+                Track.library_id == library_id,
                 Track.artist_rating_key == artist_key,
                 Track.section_key.in_(sections),
             )
@@ -161,7 +162,7 @@ async def _artist_tracks(
         await db.execute(
             select(UserItemState.rating_key)
             .where(
-                UserItemState.server_id == server_id,
+                UserItemState.library_id == library_id,
                 UserItemState.item_type == "track",
                 UserItemState.rating_key.in_(ordered),
             )
@@ -173,7 +174,7 @@ async def _artist_tracks(
     return ordered, list(favourites)
 
 
-async def _remember(db: AsyncSession, server_id: int, keys: set[int]) -> dict[int, int]:
+async def _remember(db: AsyncSession, library_id: int, keys: set[int]) -> dict[int, int]:
     """Note what these tracks are (as the library has them now), and give their rows' ids.
     Tracks the library doesn't have are left out."""
     if not keys:
@@ -191,19 +192,20 @@ async def _remember(db: AsyncSession, server_id: int, keys: set[int]) -> dict[in
             )
             .outerjoin(
                 Album,
-                (Album.server_id == Track.server_id) & (Album.rating_key == Track.album_rating_key),
+                (Album.library_id == Track.library_id)
+                & (Album.rating_key == Track.album_rating_key),
             )
             .outerjoin(
                 Artist,
-                (Artist.server_id == Track.server_id)
+                (Artist.library_id == Track.library_id)
                 & (Artist.rating_key == Track.artist_rating_key),
             )
-            .where(Track.server_id == server_id, Track.rating_key.in_(keys))
+            .where(Track.library_id == library_id, Track.rating_key.in_(keys))
         )
     ).all()
     rows = [
         {
-            "server_id": server_id,
+            "library_id": library_id,
             "rating_key": key,
             "mbid": mbid,
             "file_path": path,
@@ -218,7 +220,7 @@ async def _remember(db: AsyncSession, server_id: int, keys: set[int]) -> dict[in
     for i in range(0, len(rows), 2000):
         new = insert(PlexSonicTrack).values(rows[i : i + 2000])
         kept = new.on_conflict_do_update(
-            index_elements=[PlexSonicTrack.server_id, PlexSonicTrack.rating_key],
+            index_elements=[PlexSonicTrack.library_id, PlexSonicTrack.rating_key],
             set_={
                 name: new.excluded[name]
                 for name in ("mbid", "file_path", "artist", "album", "title", "duration_ms")
@@ -231,13 +233,13 @@ async def _remember(db: AsyncSession, server_id: int, keys: set[int]) -> dict[in
 async def harvest_artist(
     db: AsyncSession,
     client: AnyClient,
-    server_id: int,
+    library_id: int,
     artist_key: int,
     sections: list[str],
 ) -> tuple[int, int]:
     """Ask about one artist's tracks and keep the answers. Returns how many tracks were asked
     about and how many different neighbours they brought."""
-    ordered, favourites = await _artist_tracks(db, server_id, artist_key, sections)
+    ordered, favourites = await _artist_tracks(db, library_id, artist_key, sections)
     batch = first_batch(ordered, favourites)
     most = max(len(batch), math.ceil(len(ordered) * CEILING))
     answers: dict[int, list[Near]] = {}
@@ -252,7 +254,7 @@ async def harvest_artist(
             break
         batch = spread(left, min(len(batch), room))
 
-    ids = await _remember(db, server_id, set(answers) | seen)
+    ids = await _remember(db, library_id, set(answers) | seen)
     now = dt.datetime.now(dt.UTC)
     asked = [ids[k] for k in answers if k in ids]
     if asked:
@@ -281,9 +283,9 @@ async def harvest_artist(
     }
     await db.execute(
         insert(PlexTrackHarvest)
-        .values(server_id=server_id, artist_rating_key=artist_key, **done)
+        .values(library_id=library_id, artist_rating_key=artist_key, **done)
         .on_conflict_do_update(
-            index_elements=[PlexTrackHarvest.server_id, PlexTrackHarvest.artist_rating_key],
+            index_elements=[PlexTrackHarvest.library_id, PlexTrackHarvest.artist_rating_key],
             set_=done,
         )
     )
@@ -291,13 +293,13 @@ async def harvest_artist(
     return len(answers), len(seen)
 
 
-async def due(db: AsyncSession, server_id: int, sections: list[str]) -> list[int]:
+async def due(db: AsyncSession, library_id: int, sections: list[str]) -> list[int]:
     """The artists to ask about: those never done, and those with many more tracks since."""
     counts = (
         await db.execute(
             select(Track.artist_rating_key, func.count())
             .where(
-                Track.server_id == server_id,
+                Track.library_id == library_id,
                 Track.section_key.in_(sections),
                 Track.artist_rating_key.is_not(None),
             )
@@ -308,7 +310,7 @@ async def due(db: AsyncSession, server_id: int, sections: list[str]) -> list[int
         (
             await db.execute(
                 select(PlexTrackHarvest.artist_rating_key, PlexTrackHarvest.tracks).where(
-                    PlexTrackHarvest.server_id == server_id
+                    PlexTrackHarvest.library_id == library_id
                 )
             )
         ).all()
@@ -325,24 +327,24 @@ async def harvest(
     db: AsyncSession,
     http: httpx.AsyncClient,
     settings: Settings,
-    server_id: int,
+    library_id: int,
     budget: dt.timedelta = BUDGET,
 ) -> tuple[int, int]:
     """Go through a server's artists that are due, for as long as `budget` allows. Returns
     how many artists were done and how many are left. Nothing is asked of a server whose
     artist scan found no sonic analysis (humpback.sonic)."""
-    scanned = await db.get(SonicScan, server_id)
-    us = await _connection(db, server_id)
+    scanned = await db.get(SonicScan, library_id)
+    us = await _connection(db, library_id)
     if us is None or scanned is None or not scanned.links:
         return 0, 0
     sections = list(us.music_section_keys)
-    artists = await due(db, server_id, sections)
+    artists = await due(db, library_id, sections)
     client = client_for(settings, http, us)
     until = time.monotonic() + budget.total_seconds()
     done = 0
     for key in artists:
         if time.monotonic() >= until:
             break
-        await harvest_artist(db, client, server_id, key, sections)
+        await harvest_artist(db, client, library_id, key, sections)
         done += 1
     return done, len(artists) - done

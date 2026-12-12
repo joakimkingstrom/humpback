@@ -124,7 +124,7 @@ from humpback.worker import enqueue_popularity_recompute
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 
-@router.get("/servers", response_model=list[AdminServerOut])
+@router.get("/libraries", response_model=list[AdminServerOut])
 async def list_all_servers(db: DbDep, _: AdminDep) -> list[AdminServerOut]:
     rows = await db.execute(
         select(Library, func.count(UserServer.id))
@@ -144,17 +144,17 @@ async def list_all_servers(db: DbDep, _: AdminDep) -> list[AdminServerOut]:
     ]
 
 
-@router.put("/servers/{server_id}", response_model=AdminServerOut)
+@router.put("/libraries/{library_id}", response_model=AdminServerOut)
 async def update_server(
-    server_id: int, body: AdminServerIn, db: DbDep, _: AdminDep
+    library_id: int, body: AdminServerIn, db: DbDep, _: AdminDep
 ) -> AdminServerOut:
-    server = await db.get(Library, server_id)
+    server = await db.get(Library, library_id)
     if server is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Server not found")
     server.approved = body.approved
     await db.commit()
     count = await db.scalar(
-        select(func.count(UserServer.id)).where(UserServer.server_id == server.id)
+        select(func.count(UserServer.id)).where(UserServer.library_id == server.id)
     )
     return AdminServerOut(
         id=server.id,
@@ -295,16 +295,16 @@ async def put_library(body: LibrarySettings, db: DbDep, _: AdminDep) -> LibraryS
 async def preview_popularity(
     db: DbDep,
     admin: AdminDep,
-    server_id: int,
+    library_id: int,
     artist_top_n: int = Query(ge=1, le=50),
     limit: int = Query(default=20, ge=1, le=50),
 ) -> list[PopularityPreviewItem]:
     """Your top artists if artist popularity used `artist_top_n`, with their current rank."""
-    us = await get_user_server(db, admin, server_id)
+    us = await get_user_server(db, admin, library_id)
     rows = await preview_artist_ranking(
         db,
         user_id=admin.id,
-        server_id=us.server_id,
+        library_id=us.library_id,
         sections=us.music_section_keys,
         artist_top_n=artist_top_n,
         limit=limit,

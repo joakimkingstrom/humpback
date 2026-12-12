@@ -44,7 +44,7 @@ async def test_public_links(app: FastAPI, plex: FakePlex) -> None:
     on = {"enabled": True, "expiry": "never", "bandwidth_mb": 2000}
     assert (await owner.put("/api/admin/sharing", json=on, headers=CSRF)).status_code == 422
     shared = {"kind": "album", "rating_key": 200, "expiry": "never"}
-    url = f"/api/servers/{sid}/shares"
+    url = f"/api/libraries/{sid}/shares"
     assert (await owner.post(url, json=shared, headers=CSRF)).status_code == 403
     origins.add("https://music.example.org")
     turned = await owner.put("/api/admin/sharing", json=on, headers=CSRF)
@@ -88,7 +88,7 @@ async def test_public_links(app: FastAPI, plex: FakePlex) -> None:
     assert [(x["title"], x["plays"]) for x in listed] == [("OK Computer", 2)]
 
     # Nothing else works without logging in.
-    assert (await stranger.get(f"/api/servers/{sid}/player/tracks/300/stream")).status_code == 401
+    assert (await stranger.get(f"/api/libraries/{sid}/player/tracks/300/stream")).status_code == 401
     assert (await stranger.get("/api/shares")).status_code == 401
     assert (await stranger.get("/api/s/not-a-token")).status_code == 404
 
@@ -114,7 +114,7 @@ async def test_links_made_under_another_key_are_still_listed(app: FastAPI, plex:
     on = {"enabled": True, "expiry": "never", "bandwidth_mb": 2000}
     assert (await owner.put("/api/admin/sharing", json=on, headers=CSRF)).status_code == 200
     made = await owner.post(
-        f"/api/servers/{sid}/shares",
+        f"/api/libraries/{sid}/shares",
         json={"kind": "album", "rating_key": 200, "expiry": "never"},
         headers=CSRF,
     )
@@ -138,7 +138,7 @@ async def test_a_link_ends(app: FastAPI, plex: FakePlex) -> None:
     on = {"enabled": True, "expiry": "7", "bandwidth_mb": None}
     await owner.put("/api/admin/sharing", json=on, headers=CSRF)
     body = {"kind": "song", "rating_key": 304, "expiry": "1"}
-    link = (await owner.post(f"/api/servers/{sid}/shares", json=body, headers=CSRF)).json()
+    link = (await owner.post(f"/api/libraries/{sid}/shares", json=body, headers=CSRF)).json()
     assert link["subtitle"] == "Portishead" and link["expires_at"] is not None
     stranger = client_for(app)
     assert (await stranger.get(f"/api/s/{link['token']}")).json()["tracks"][0][
@@ -194,7 +194,7 @@ async def test_mix_tapes(app: FastAPI, plex: FakePlex) -> None:
     look = {"title": "For Ana", "note": "winter 2026", "message": "x Sam", "hand": "shadows"}
     picture = "data:image/png;base64," + base64.b64encode(sample_image()).decode()
     tape = {"kind": "tape", "rating_key": playlist_id, "songs": [304, 300], "look": look}
-    url = f"/api/servers/{sid}/shares"
+    url = f"/api/libraries/{sid}/shares"
     made = await owner.post(url, json={**tape, "picture": picture}, headers=CSRF)
     assert made.status_code == 201, made.text
     link = made.json()
@@ -280,7 +280,7 @@ async def test_a_mix_in_a_font_of_its_own(
         db.add(playlist)
         await db.commit()
         playlist_id = playlist.id
-    url = f"/api/servers/{sid}/shares"
+    url = f"/api/libraries/{sid}/shares"
     tape = {"kind": "tape", "rating_key": playlist_id, "songs": [304, 300]}
     bad = {**tape, "look": {"title": "For Ana", "hand": "font:../../etc"}}
     assert (await owner.post(url, json=bad, headers=CSRF)).status_code == 422
@@ -322,7 +322,7 @@ async def test_a_links_numbers(
     on = {"enabled": True, "expiry": "never", "bandwidth_mb": None}
     await owner.put("/api/admin/sharing", json=on, headers=CSRF)
     shared = {"kind": "album", "rating_key": 200, "expiry": "never"}
-    link = (await owner.post(f"/api/servers/{sid}/shares", json=shared, headers=CSRF)).json()
+    link = (await owner.post(f"/api/libraries/{sid}/shares", json=shared, headers=CSRF)).json()
     page = f"/api/s/{link['token']}"
 
     def someone(address: str) -> httpx.AsyncClient:

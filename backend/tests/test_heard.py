@@ -21,7 +21,7 @@ def test_the_share() -> None:
 
 async def test_heard_so_far(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    url = f"/api/servers/{sid}/library/heard"
+    url = f"/api/libraries/{sid}/library/heard"
     before = (await owner.get(url)).json()
     # Six tracks, but Karma Police twice (an original and a remaster): five songs.
     assert before["songs"] == 5

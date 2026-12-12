@@ -110,7 +110,7 @@ async def test_overview_and_activity(app: FastAPI, plex: FakePlex) -> None:
         )
         await db.commit()
 
-    params = {"range": "7d", "tz": "UTC", "server_id": sid}
+    params = {"range": "7d", "tz": "UTC", "library_id": sid}
     week = (await owner.get("/api/stats/overview", params=params)).json()
     assert week["totals"] == {"listens": 5, "listening_ms": 5 * 215_000, "artists": 3, "tracks": 3}
     assert week["previous"]["listens"] == 3
@@ -141,7 +141,7 @@ async def test_overview_and_activity(app: FastAPI, plex: FakePlex) -> None:
     everything = (await owner.get("/api/stats/overview", params={"range": "all"})).json()
     assert everything["totals"]["listens"] == 8
     assert everything["previous"] is None
-    assert everything["top_artists"][0]["rating_key"] is None  # no server_id: no links
+    assert everything["top_artists"][0]["rating_key"] is None  # no library_id: no links
 
     act = (await owner.get("/api/stats/activity", params={"range": "7d", "tz": "UTC"})).json()
     assert act["bucket"] == "day"
@@ -171,7 +171,7 @@ async def test_stats_are_private(app: FastAPI, plex: FakePlex) -> None:
     assert mine["top_artists"] == []
     # A library the friend has no connection to isn't theirs to link to.
     assert (
-        await friend.get("/api/stats/overview", params={"range": "all", "server_id": sid + 999})
+        await friend.get("/api/stats/overview", params={"range": "all", "library_id": sid + 999})
     ).status_code == 404
 
 
@@ -192,7 +192,7 @@ async def test_your_listens_on_artist_and_album_pages(app: FastAPI, plex: FakePl
     )
 
     artist = (
-        await owner.get(f"/api/servers/{sid}/library/artists/100", params={"tz": "UTC"})
+        await owner.get(f"/api/libraries/{sid}/library/artists/100", params={"tz": "UTC"})
     ).json()
     mine = artist["your_listens"]
     assert mine["listens"] == 5
@@ -213,14 +213,14 @@ async def test_your_listens_on_artist_and_album_pages(app: FastAPI, plex: FakePl
         "Lucky": 0,
     }
 
-    album = (await owner.get(f"/api/servers/{sid}/library/albums/200")).json()
+    album = (await owner.get(f"/api/libraries/{sid}/library/albums/200")).json()
     assert album["your_listens"]["listens"] == 4  # not the OKNOTOK play
     assert {t["title"]: t["listens"] for t in album["tracks"]} == {
         "Paranoid Android": 2,
         "Karma Police": 1,
     }
 
-    nothing = (await owner.get(f"/api/servers/{sid}/library/albums/203")).json()["your_listens"]
+    nothing = (await owner.get(f"/api/libraries/{sid}/library/albums/203")).json()["your_listens"]
     assert nothing == {
         "listens": 0,
         "first_at": None,
@@ -249,7 +249,7 @@ async def test_top_lists_by_listening_time(app: FastAPI, plex: FakePlex) -> None
         await refresh_listen_counts(db, user_id)
         await db.commit()
 
-    params = {"range": "7d", "tz": "UTC", "server_id": sid}
+    params = {"range": "7d", "tz": "UTC", "library_id": sid}
     by_listens = (await owner.get("/api/stats/overview", params=params)).json()
     assert [(a["name"], a["listens"]) for a in by_listens["top_artists"]] == [
         ("Short Songs", 3),
@@ -292,9 +292,9 @@ async def test_listens_behind_a_chart(app: FastAPI, plex: FakePlex) -> None:
     assert names(week) == ["Airbag", "Idioteque", "Lucky"]
 
     # The artist page gives the keys to filter on; an album page adds its album key.
-    artist = (await owner.get(f"/api/servers/{sid}/library/artists/100")).json()["your_listens"]
+    artist = (await owner.get(f"/api/libraries/{sid}/library/artists/100")).json()["your_listens"]
     assert artist["artist_keys"] == ["radiohead"] and artist["album_key"] is None
-    album = (await owner.get(f"/api/servers/{sid}/library/albums/200")).json()["your_listens"]
+    album = (await owner.get(f"/api/libraries/{sid}/library/albums/200")).json()["your_listens"]
     assert album["album_key"] == "ok computer"
     by_album = await owner.get(
         "/api/listens", params={"artist": album["artist_keys"], "album": album["album_key"]}

@@ -133,14 +133,14 @@ it('plays an album, hands over to the next song, and tells Plex', async () => {
   const create = requests.find((r) => r.method === 'POST' && r.path.endsWith('/player/queues'))!
   expect(create.body).toEqual({ kind: 'album', key: 200, shuffle: false })
   expect(create.player).toMatch(/^[A-Za-z0-9-]{8,64}$/)
-  expect(e.getPlayerState()).toMatchObject({ status: 'playing', index: 0, label: 'OK Computer', serverId: 5 })
+  expect(e.getPlayerState()).toMatchObject({ status: 'playing', index: 0, label: 'OK Computer', libraryId: 5 })
   const audio = document.querySelectorAll('audio') // (not in the page: the engine keeps its own)
   expect(audio).toHaveLength(0)
   expect(requests.some((r) => r.path.endsWith('/timeline') && (r.body as { state: string }).state === 'playing')).toBe(true)
 
   // The song ends: the next one plays, and Plex hears the first one stopped at its end.
   const el = (HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement
-  expect(el.src).toContain('/api/servers/5/player/tracks/300/stream?player=')
+  expect(el.src).toContain('/api/libraries/5/player/tracks/300/stream?player=')
   el.dispatchEvent(new Event('ended'))
   await flush()
   expect(playingSrc(e)).toBe(301)
@@ -221,7 +221,7 @@ it('stops and closes, and comes back paused after a reload', async () => {
   e.seek(42)
   e.pause()
   const kept = JSON.parse(localStorage.getItem('humpback-player')!)
-  expect(kept).toMatchObject({ serverId: 5, queueId: 77, itemId: 501, position: 42, label: 'OK Computer' })
+  expect(kept).toMatchObject({ libraryId: 5, queueId: 77, itemId: 501, position: 42, label: 'OK Computer' })
 
   // A reload: the same queue, at the same song and place, paused.
   vi.resetModules()
@@ -231,7 +231,7 @@ it('stops and closes, and comes back paused after a reload', async () => {
   expect(e.getPlayerState()).toMatchObject({ status: 'paused', index: 1, position: 42, queueId: 77 })
 
   e.stop()
-  expect(e.getPlayerState()).toMatchObject({ status: 'idle', items: [], serverId: null })
+  expect(e.getPlayerState()).toMatchObject({ status: 'idle', items: [], libraryId: null })
   expect(JSON.parse(localStorage.getItem('humpback-player')!).queueId).toBeUndefined()
 })
 
@@ -849,7 +849,7 @@ it('plays each track as its now-playing screen while on AirPlay, from where it w
   const e = await engine()
   await e.start(5, { kind: 'album', key: 200 })
   const deck = () => e.playingElement()
-  expect(deck().src).toContain('/api/servers/5/player/tracks/300/stream?player=')
+  expect(deck().src).toContain('/api/libraries/5/player/tracks/300/stream?player=')
   await e.setAirPlayScreen(true)
   await flush()
   // A lossless file (FLAC): the screen with its sound as ALAC.
@@ -860,7 +860,7 @@ it('plays each track as its now-playing screen while on AirPlay, from where it w
   expect(deck().src).toBe('http://music.local/api/cast/tv/KEY/301.mp4?l=1')
   // Off again: the stream, as before.
   await e.setAirPlayScreen(false)
-  expect(deck().src).toContain('/api/servers/5/player/tracks/301/stream?player=')
+  expect(deck().src).toContain('/api/libraries/5/player/tracks/301/stream?player=')
 })
 
 it('levels loudness by the volume where there is no Web Audio: down, never up past full', async () => {

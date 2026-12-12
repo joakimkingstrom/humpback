@@ -38,20 +38,20 @@ async def post(client: httpx.AsyncClient, url: str, **more: Any) -> httpx.Respon
 async def _analysed(plex: FakePlex, tmp_path: Path, nearest: dict[int, list[int]]) -> int:
     """The library analysed (Secret Song sounding just like Paranoid Android), and Plex
     asked for these tracks' nearest."""
-    server_id = await _folder()
+    library_id = await _folder()
     path = tmp_path / "sonic.db"
     results_file(path, SOUNDS | {305: [1, 0, 0, 0]})
     plex.library.nearest = {101: [102], **nearest}
     async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
-        assert await sonic_file.read(db, path, get_settings().data_dir) == {server_id: 5}
-        await sonic.scan(db, http, get_settings(), server_id)
-        await sonic_tracks.harvest(db, http, get_settings(), server_id)
-    return server_id
+        assert await sonic_file.read(db, path, get_settings().data_dir) == {library_id: 5}
+        await sonic.scan(db, http, get_settings(), library_id)
+        await sonic_tracks.harvest(db, http, get_settings(), library_id)
+    return library_id
 
 
 async def test_which_follows_better(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
     owner, sid = await owner_with_library(app, plex)
-    url = f"/api/servers/{sid}/sonic/follow"
+    url = f"/api/libraries/{sid}/sonic/follow"
     assert (await post(owner, f"{url}/next")).json() is None  # nothing analysed yet
     assert (await owner.get(url)).json() == []
 
@@ -99,8 +99,8 @@ async def test_which_follows_better(app: FastAPI, plex: FakePlex, tmp_path: Path
     assert odd["pick"]["title"] != "Secret Song"
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(text("SELECT id FROM users ORDER BY id LIMIT 1"))
-        server_id = await _folder()
-        (result,) = await sonic_rounds.follow_results(db, user_id, server_id, genre_least=1)
+        library_id = await _folder()
+        (result,) = await sonic_rounds.follow_results(db, user_id, library_id, genre_least=1)
     assert [(g, t.ours, t.plex, t.both, t.neither) for g, t in result.genres] == [
         ("Alternative", 1, 1, 1, 1),
         ("Rock", 1, 1, 1, 1),
@@ -119,7 +119,7 @@ async def test_rounds_lean_towards_known_tracks(
 ) -> None:
     """Of two tracks a round could be about, the one played a lot and rated comes up more."""
     await owner_with_library(app, plex)
-    server_id = await _analysed(plex, tmp_path, {300: [304, 305], 304: [303, 300]})
+    library_id = await _analysed(plex, tmp_path, {300: [304, 305], 304: [303, 300]})
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(text("SELECT id FROM users ORDER BY id LIMIT 1"))
         await db.execute(
@@ -140,7 +140,7 @@ async def test_rounds_lean_towards_known_tracks(
         about: list[int] = []
         for _ in range(60):
             found = await sonic_rounds.next_follow(
-                db, get_settings().data_dir, user_id, server_id, "effnet_track"
+                db, get_settings().data_dir, user_id, library_id, "effnet_track"
             )
             assert found is not None
             about.append(found.rating_key)
@@ -153,7 +153,7 @@ async def test_no_round_when_they_agree(app: FastAPI, plex: FakePlex, tmp_path: 
     # Plex's first pick by another artist is Secret Song, and so is ours; the second place
     # has Glory Box for ours and nothing for Plex.
     await _analysed(plex, tmp_path, {300: [305]})
-    assert (await post(owner, f"/api/servers/{sid}/sonic/follow/next")).json() is None
+    assert (await post(owner, f"/api/libraries/{sid}/sonic/follow/next")).json() is None
 
 
 async def test_only_the_owner(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
@@ -161,7 +161,7 @@ async def test_only_the_owner(app: FastAPI, plex: FakePlex, tmp_path: Path) -> N
     friend = await signed_in(app, "friend", admin=owner)
     sid = await connection(friend)
     await run_queued_syncs()
-    url = f"/api/servers/{sid}/sonic"
+    url = f"/api/libraries/{sid}/sonic"
     assert (await post(friend, f"{url}/follow/next")).status_code == 403
     assert (await friend.get(f"{url}/follow")).status_code == 403
     assert (await post(friend, f"{url}/heavier/next")).status_code == 403
@@ -174,7 +174,7 @@ async def test_only_the_owner(app: FastAPI, plex: FakePlex, tmp_path: Path) -> N
 
 async def test_which_is_heavier(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
     owner, sid = await owner_with_own_library(app)
-    url = f"/api/servers/{sid}/sonic/heavier"
+    url = f"/api/libraries/{sid}/sonic/heavier"
     assert (await post(owner, f"{url}/next")).json() is None  # nothing analysed yet
     await _analysed(plex, tmp_path, {})
 
@@ -184,9 +184,9 @@ async def test_which_is_heavier(app: FastAPI, plex: FakePlex, tmp_path: Path) ->
     assert (await post(owner, f"{url}/{found['id']}", json={"pick": "b"})).status_code == 409
     # The dial's own lists are drawn from the whole library; the pairs from rock only.
     async with get_sessionmaker()() as db:
-        server_id = await _folder()
-        everything = await sonic_rounds._sample(db, server_id, 10, rock=False)
-        rock = await sonic_rounds._sample(db, server_id, 10)
+        library_id = await _folder()
+        everything = await sonic_rounds._sample(db, library_id, 10, rock=False)
+        rock = await sonic_rounds._sample(db, library_id, 10)
     assert 304 in {key for key, _ in everything} and 304 not in {key for key, _ in rock}
     # Rock of every kind only: Portishead's Glory Box (trip hop) is never asked about.
     for _ in range(12):
@@ -225,7 +225,7 @@ async def test_tracks_get_their_place_on_a_dial(
     """Once a dial is good enough, every analysed track has a place on it from -1 to 1 by
     rank; a dial that isn't has none."""
     owner, sid = await owner_with_own_library(app)
-    server_id = await _analysed(plex, tmp_path, {})
+    library_id = await _analysed(plex, tmp_path, {})
 
     class Taught(sonic_rounds.Dial):
         def scores(self, measures: Any, vectors: Any, ids: list[str]) -> Any:
@@ -239,7 +239,7 @@ async def test_tracks_get_their_place_on_a_dial(
     monkeypatch.setattr(sonic_rounds, "taught", taught)
     data_dir = get_settings().data_dir
     async with get_sessionmaker()() as db:
-        assert await sonic_dials.place(db, data_dir, server_id) == {"heavy": 5, "energy": 0}
+        assert await sonic_dials.place(db, data_dir, library_id) == {"heavy": 5, "energy": 0}
         places = dict(
             (
                 await db.execute(
@@ -249,8 +249,8 @@ async def test_tracks_get_their_place_on_a_dial(
         )
         assert places == {300: -1.0, 301: -0.5, 303: 0.0, 304: 0.5, 305: 1.0}
         # Nothing new: nothing's worked out again.
-        assert await sonic_dials.place(db, data_dir, server_id) == {}
-    url = f"/api/servers/{sid}/sonic"
+        assert await sonic_dials.place(db, data_dir, library_id) == {}
+    url = f"/api/libraries/{sid}/sonic"
     assert (await owner.get(f"{url}/heavier")).json()["placed"] == 5
     assert (await owner.get(url)).json()["dials"] == ["heavy"]  # the dial's in use
     assert (await owner.get(f"{url}/tracks/304")).json()["heavy"] == 0.5
@@ -260,7 +260,7 @@ async def test_tracks_get_their_place_on_a_dial(
     await post(owner, f"{url}/heavier/{found['id']}", json={"pick": "a"})
     good.sets = [("measures", 0.6)]
     async with get_sessionmaker()() as db:
-        assert await sonic_dials.place(db, data_dir, server_id) == {"heavy": 0}
+        assert await sonic_dials.place(db, data_dir, library_id) == {"heavy": 0}
         assert (
             await db.scalar(text("SELECT count(*) FROM track_analyses WHERE heavy IS NOT NULL"))
             == 0
@@ -273,7 +273,7 @@ async def test_the_dials_are_drawn_along_each_track(
     """When CLAP's numbers alone are good enough for a dial, every analysed track gets the
     dial along it, a digit for every ten seconds; when they aren't, it's taken away."""
     owner, sid = await owner_with_own_library(app)
-    server_id = await _analysed(plex, tmp_path, {})
+    library_id = await _analysed(plex, tmp_path, {})
     path = tmp_path / "sonic.db"
     # (The results file has three stretches a track, all zeros: give two tracks some shape.)
     file = sqlite3.connect(path)
@@ -295,9 +295,9 @@ async def test_the_dials_are_drawn_along_each_track(
     monkeypatch.setattr(sonic_rounds, "taught", taught)
     data_dir = get_settings().data_dir
     async with get_sessionmaker()() as db:
-        assert await sonic_dials.draw(db, data_dir, path, server_id) == {"heavy": 0, "energy": 5}
-        assert await sonic_dials.draw(db, data_dir, path, server_id) == {}  # (nothing new)
-    url = f"/api/servers/{sid}/sonic"
+        assert await sonic_dials.draw(db, data_dir, path, library_id) == {"heavy": 0, "energy": 5}
+        assert await sonic_dials.draw(db, data_dir, path, library_id) == {}  # (nothing new)
+    url = f"/api/libraries/{sid}/sonic"
     curves = (await owner.get(f"{url}/tracks/300")).json()["curves"]
     assert set(curves) == {"energy"}
     assert len(curves["energy"]) == 3 and curves["energy"][0] == "0" and curves["energy"][2] == "9"
@@ -309,7 +309,7 @@ async def test_the_dials_are_drawn_along_each_track(
     await post(owner, f"{url}/heavier/{found['id']}", json={"pick": "a"})
     good.clap = (0.6, good.clap[1])  # type: ignore[index]
     async with get_sessionmaker()() as db:
-        assert await sonic_dials.draw(db, data_dir, path, server_id) == {"energy": 0}
+        assert await sonic_dials.draw(db, data_dir, path, library_id) == {"energy": 0}
     assert (await owner.get(f"{url}/tracks/300")).json()["curves"] == {}
 
 
@@ -412,8 +412,8 @@ async def test_a_dial_of_your_own(app: FastAPI, plex: FakePlex, tmp_path: Path) 
     """The owner makes a dial up: two ends with names, and artists that stand for each. It
     has a first guess at once, rounds of its own, and every track gets its place on it."""
     owner, sid = await owner_with_own_library(app)
-    server_id = await _analysed(plex, tmp_path, {})
-    url = f"/api/servers/{sid}/sonic"
+    library_id = await _analysed(plex, tmp_path, {})
+    url = f"/api/libraries/{sid}/sonic"
     assert (await owner.get(f"{url}/dials")).json() == []
     same = {"low": "Dark", "high": " dark "}
     assert (await post(owner, f"{url}/dials", json=same)).status_code == 422
@@ -439,10 +439,10 @@ async def test_a_dial_of_your_own(app: FastAPI, plex: FakePlex, tmp_path: Path) 
     # Radiohead that sounds nothing like it.
     data_dir = get_settings().data_dir
     async with get_sessionmaker()() as db:
-        assert (await sonic_dials.place(db, data_dir, server_id))[slug] == 5
+        assert (await sonic_dials.place(db, data_dir, library_id))[slug] == 5
         rows = await db.execute(text("SELECT rating_key, own FROM track_analyses"))
         places = {key: own[slug] for key, own in rows}
-        assert await sonic_dials.place(db, data_dir, server_id) == {}  # (nothing new)
+        assert await sonic_dials.place(db, data_dir, library_id) == {}  # (nothing new)
     # (Secret Song sounds just like Paranoid Android, so they share a place.)
     assert len(places) == 5 and places[300] == places[305]
     assert places[304] < min(places[301], places[303])

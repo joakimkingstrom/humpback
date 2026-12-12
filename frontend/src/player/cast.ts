@@ -169,7 +169,7 @@ type Media = { url: string; cover: string | null; content_type: string }
 
 function media(server: number, ratingKey: number): Promise<Media> {
   return unwrap(
-    api.POST('/api/servers/{server_id}/cast/media', { params: { path: { server_id: server } }, body: { rating_key: ratingKey } }),
+    api.POST('/api/libraries/{library_id}/cast/media', { params: { path: { library_id: server } }, body: { rating_key: ratingKey } }),
   )
 }
 
@@ -178,9 +178,9 @@ const remote: Remote = {
   async load(item: QueueItem, at: number, autoplay: boolean) {
     const session = cast()?.CastContext.getInstance().getCurrentSession()
     const c = chrome()?.cast
-    const serverId = getPlayerState().serverId
-    if (!session || !c || serverId === null) throw new Error('Not casting')
-    const m = await media(serverId, item.rating_key)
+    const libraryId = getPlayerState().libraryId
+    if (!session || !c || libraryId === null) throw new Error('Not casting')
+    const m = await media(libraryId, item.rating_key)
     const info = new c.media.MediaInfo(m.url, m.content_type)
     const meta = new c.media.MusicTrackMediaMetadata()
     meta.title = item.title

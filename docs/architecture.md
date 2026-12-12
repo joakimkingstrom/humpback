@@ -97,15 +97,15 @@ The tables as first planned; `db/models.py` has them all as they are now.
 - `libraries`: machine identifier, name, owner account id
 - `user_servers`: user ↔ server, encrypted access token, `is_owner`, preferred connection URI, selected music section(s)
 - `server_settings`: library path mapping (Plex path → container path), capability flags
-- `artists`, `albums`, `tracks`: keyed by `(server_id, rating_key)`; title, sort title, parent keys, MBID/guid, year, duration, summary, popularity (tracks: Plex `ratingCount`; albums/artists: derived from their tracks), thumb path, `raw jsonb`
+- `artists`, `albums`, `tracks`: keyed by `(library_id, rating_key)`; title, sort title, parent keys, MBID/guid, year, duration, summary, popularity (tracks: Plex `ratingCount`; albums/artists: derived from their tracks), thumb path, `raw jsonb`
 - `tags` + `item_tags`: genres/moods/styles (normalised, per server)
-- `similar_artists`: `(server_id, artist_key, similar_name, similar_key nullable, source)`
-- `user_item_state`: `(user_id, server_id, item_type, rating_key)` → user_rating, view_count, last_viewed_at
+- `similar_artists`: `(library_id, artist_key, similar_name, similar_key nullable, source)`
+- `user_item_state`: `(user_id, library_id, item_type, rating_key)` → user_rating, view_count, last_viewed_at
 - `rating_events`: append-only log (enables undo and history)
 - `artist_artwork`: status (todo/custom/done), source, transform settings jsonb, image hash, updated_by
 - `playlists`: owner, server, Plex playlist key, name, `definition jsonb`, schedule, last build result
 - `sync_runs`: job bookkeeping and progress for the UI
-- `listens`: one row per play per user: time, artist/album/track names as played, MBIDs, duration, source + source reference, matched `(server_id, track rating_key)` (nullable), `duplicate_of`, ListenBrainz submission status
+- `listens`: one row per play per user: time, artist/album/track names as played, MBIDs, duration, source + source reference, matched `(library_id, track rating_key)` (nullable), `duplicate_of`, ListenBrainz submission status
 - `listen_imports`: import jobs (Last.fm, ListenBrainz) with resumable cursor, progress and counts
 - `user_integrations`: per-user Last.fm username, encrypted ListenBrainz token, scrobbling on/off
 
@@ -125,7 +125,7 @@ A name and a password (Argon2id), or a passkey. Sessions are server-side.
 
 ### Security requirements
 - **Tokens never reach the browser.** Plex and plex.tv tokens are encrypted at rest (AES-GCM, key from `APP_SECRET_KEY`) and only used by the backend.
-- **Image proxy only for allowed Plex paths.** `/api/servers/{id}/image?path=/library/metadata/123/thumb/…` checks session ↔ server, accepts only `/library/…` and `/photo/:/transcode` paths, and resizes through Plex's transcoder. No "fetch any URL" endpoint.
+- **Image proxy only for allowed Plex paths.** `/api/libraries/{id}/image?path=/library/metadata/123/thumb/…` checks session ↔ server, accepts only `/library/…` and `/photo/:/transcode` paths, and resizes through Plex's transcoder. No "fetch any URL" endpoint.
 - **Safe outbound fetcher** for fanart.tv, search results and user-provided URLs: http(s) only, DNS resolution checked against private/loopback/link-local ranges (blocks requests into the internal network, i.e. SSRF), max size (e.g. 15 MB), content-type sniffing with Pillow, timeouts everywhere.
 - **Scrobble servers people set themselves** (Libre.fm and other GNU FM servers, ListenBrainz-compatible ones like Maloja) may be on the home network, so they don't go through the public-only fetcher. Instead every request's host is checked (`history/scrobblers.server_address`: not this machine, link-local or cloud metadata addresses, or Humpback's own services) and connected to at the address checked (`artwork/fetch.GuardedTransport`), so a name that later points elsewhere (DNS rebinding) gets nothing.
 - **Uploads:** size limit, re-encoded through Pillow (strips anything that isn't an image), stored under random names.

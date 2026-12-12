@@ -135,10 +135,10 @@ async def test_releases(app: FastAPI, plex: FakePlex, web: dict[str, int]) -> No
         await db.commit()
 
     # Nothing read yet: the coverage says so.
-    first = (await owner.get(f"/api/servers/{sid}/releases/missing")).json()
+    first = (await owner.get(f"/api/libraries/{sid}/releases/missing")).json()
     assert first["artists"] == []
     assert first["coverage"] == {"artists": 3, "with_mbid": 3, "checked": 0}
-    before = (await owner.get(f"/api/servers/{sid}/releases/new")).json()
+    before = (await owner.get(f"/api/libraries/{sid}/releases/new")).json()
     assert (before["following"], before["following_with_mbid"], before["following_read"]) == (
         1,
         1,
@@ -160,7 +160,7 @@ async def test_releases(app: FastAPI, plex: FakePlex, web: dict[str, int]) -> No
         assert await releases.to_check(db, now + dt.timedelta(days=2)) == [RADIOHEAD]
         assert len(await releases.to_check(db, now + dt.timedelta(days=15))) == 3
 
-    missing = (await owner.get(f"/api/servers/{sid}/releases/missing")).json()
+    missing = (await owner.get(f"/api/libraries/{sid}/releases/missing")).json()
     assert missing["coverage"] == {"artists": 3, "with_mbid": 3, "checked": 3}
     assert missing["total_artists"] == 2
     assert [
@@ -176,7 +176,7 @@ async def test_releases(app: FastAPI, plex: FakePlex, web: dict[str, int]) -> No
     # Other kinds on request; nothing that isn't out yet.
     everything = (
         await owner.get(
-            f"/api/servers/{sid}/releases/missing",
+            f"/api/libraries/{sid}/releases/missing",
             params=[("kind", k) for k in releases.KINDS] + [("q", "radio")],
         )
     ).json()
@@ -189,11 +189,11 @@ async def test_releases(app: FastAPI, plex: FakePlex, web: dict[str, int]) -> No
         "Long Ago",
         "A Fresh One",
     ]
-    paged = (await owner.get(f"/api/servers/{sid}/releases/missing", params={"limit": 1})).json()
+    paged = (await owner.get(f"/api/libraries/{sid}/releases/missing", params={"limit": 1})).json()
     assert ([a["name"] for a in paged["artists"]], paged["total_artists"]) == (["Portishead"], 2)
 
     # New: the followed artist's last 90 days and what's coming, not Portishead (not followed).
-    new = (await owner.get(f"/api/servers/{sid}/releases/new")).json()
+    new = (await owner.get(f"/api/libraries/{sid}/releases/new")).json()
     items = new["items"]
     assert [(r["title"], r["upcoming"], r["in_library"], r["artist"]["name"]) for r in items] == [
         ("Still to Come", True, False, "Radiohead"),
@@ -201,7 +201,7 @@ async def test_releases(app: FastAPI, plex: FakePlex, web: dict[str, int]) -> No
     ]  # fmt: skip
     assert (new["following"], new["new_days"]) == (1, 90)
     assert (new["following_with_mbid"], new["following_read"]) == (1, 1)
-    albums_only = await owner.get(f"/api/servers/{sid}/releases/new", params={"kind": "album"})
+    albums_only = await owner.get(f"/api/libraries/{sid}/releases/new", params={"kind": "album"})
     assert [r["title"] for r in albums_only.json()["items"]] == ["A Fresh One"]
     assert new["settings"] == {"kinds": ["album", "ep"], "follow_rating": 8, "follow_top": 50}
 
@@ -213,17 +213,17 @@ async def test_releases(app: FastAPI, plex: FakePlex, web: dict[str, int]) -> No
         assert resp.status_code == 200, resp.text
 
     await settings(kinds=["single", "album"], follow_rating=0, follow_top=0)
-    nobody = (await owner.get(f"/api/servers/{sid}/releases/new")).json()
+    nobody = (await owner.get(f"/api/libraries/{sid}/releases/new")).json()
     assert (nobody["following"], nobody["items"]) == (0, [])
     async with get_sessionmaker()() as db:
         later = dt.datetime.now(dt.UTC) + dt.timedelta(days=2)
         assert await releases.to_check(db, later) == []  # nobody followed: not read daily
     singles = (
-        await owner.get(f"/api/servers/{sid}/releases/missing", params={"q": "radio"})
+        await owner.get(f"/api/libraries/{sid}/releases/missing", params={"q": "radio"})
     ).json()
     assert singles["artists"][0]["releases"][0]["title"] == "Creep"
     await settings(kinds=["album"], follow_rating=6, follow_top=50)
-    fresh = (await owner.get(f"/api/servers/{sid}/releases/new")).json()
+    fresh = (await owner.get(f"/api/libraries/{sid}/releases/new")).json()
     assert [r["title"] for r in fresh["items"]] == ["A Fresh One"]
     assert (await owner.put(
         "/api/auth/me/preferences", json={"releases": {"follow_top": -1}}, headers=CSRF
@@ -231,22 +231,24 @@ async def test_releases(app: FastAPI, plex: FakePlex, web: dict[str, int]) -> No
 
     # Hiding one: gone from both lists, back with include_hidden, and shown again.
     kid_a = "00000002-0000-4000-8000-000000000000"
-    hid = await owner.put(f"/api/servers/{sid}/releases/hidden/{kid_a}", headers=CSRF)
+    hid = await owner.put(f"/api/libraries/{sid}/releases/hidden/{kid_a}", headers=CSRF)
     assert hid.status_code == 204
-    again = await owner.put(f"/api/servers/{sid}/releases/hidden/{kid_a}", headers=CSRF)
+    again = await owner.put(f"/api/libraries/{sid}/releases/hidden/{kid_a}", headers=CSRF)
     assert again.status_code == 204
-    after = (await owner.get(f"/api/servers/{sid}/releases/missing", params={"q": "radio"})).json()
+    after = (
+        await owner.get(f"/api/libraries/{sid}/releases/missing", params={"q": "radio"})
+    ).json()
     assert "Kid A" not in [r["title"] for r in after["artists"][0]["releases"]]
     shown = (
         await owner.get(
-            f"/api/servers/{sid}/releases/missing", params={"q": "radio", "include_hidden": True}
+            f"/api/libraries/{sid}/releases/missing", params={"q": "radio", "include_hidden": True}
         )
     ).json()
     assert {r["title"]: r["hidden"] for r in shown["artists"][0]["releases"]}["Kid A"] is True
-    await owner.delete(f"/api/servers/{sid}/releases/hidden/{kid_a}", headers=CSRF)
-    back = (await owner.get(f"/api/servers/{sid}/releases/missing", params={"q": "radio"})).json()
+    await owner.delete(f"/api/libraries/{sid}/releases/hidden/{kid_a}", headers=CSRF)
+    back = (await owner.get(f"/api/libraries/{sid}/releases/missing", params={"q": "radio"})).json()
     assert "Kid A" in [r["title"] for r in back["artists"][0]["releases"]]
-    bad = await owner.put(f"/api/servers/{sid}/releases/hidden/not-an-id", headers=CSRF)
+    bad = await owner.put(f"/api/libraries/{sid}/releases/hidden/not-an-id", headers=CSRF)
     assert bad.status_code == 422
 
     # Covers come through the server; none is a cacheable 404.
@@ -266,7 +268,7 @@ async def test_releases(app: FastAPI, plex: FakePlex, web: dict[str, int]) -> No
     assert (await owner.get("/api/releases/nope/cover")).status_code == 422
 
     # Another server's id isn't yours.
-    assert (await owner.get(f"/api/servers/{sid + 99}/releases/new")).status_code == 404
+    assert (await owner.get(f"/api/libraries/{sid + 99}/releases/new")).status_code == 404
 
 
 @pytest.mark.db

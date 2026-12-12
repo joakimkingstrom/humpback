@@ -66,7 +66,7 @@ def cached_path(settings: Settings, track: Track, target: Target) -> Path:
     # The part key changes when the file does (Plex puts its time in it).
     part = hashlib.sha256((track.part_key or "").encode()).hexdigest()[:10]
     name = f"{track.rating_key}-{part}-{target}{_suffix(target)}"
-    return transcodes_dir(settings) / str(track.server_id) / name
+    return transcodes_dir(settings) / str(track.library_id) / name
 
 
 def codec_args(target: Target) -> list[str]:

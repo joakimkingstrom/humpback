@@ -77,8 +77,8 @@ async def test_about_an_artist_and_an_album(
     owner, sid = await owner_with_own_library(app)
     await change("albums", 200, mbid=RELEASE)
     await change("artists", 101, summary="Their own words.")
-    artist = f"/api/servers/{sid}/library/artists/100"
-    album = f"/api/servers/{sid}/library/albums/200"
+    artist = f"/api/libraries/{sid}/library/artists/100"
+    album = f"/api/libraries/{sid}/library/albums/200"
     # Not looked up yet: the worker is asked to, and the page is told to ask again.
     first = (await owner.get(artist)).json()
     assert (first["summary"], first["about"], first["about_looking"]) == (None, None, True)
@@ -108,7 +108,7 @@ async def test_about_an_artist_and_an_album(
     assert queued == [("artist", BAND), ("album", RELEASE)]
 
     # One with a text of its own is left alone: nothing is asked.
-    own = (await owner.get(f"/api/servers/{sid}/library/artists/101")).json()
+    own = (await owner.get(f"/api/libraries/{sid}/library/artists/101")).json()
     assert (own["summary"], own["about"], own["about_looking"]) == ("Their own words.", None, False)
 
     # After a month it's asked again; what's held is shown meanwhile.
@@ -198,8 +198,8 @@ async def test_other_sources_and_their_order(
     async with get_sessionmaker()() as db:
         await set_lastfm_api_key(db, get_settings(), "a-key")
         await db.commit()
-    artist = f"/api/servers/{sid}/library/artists/100"
-    album = f"/api/servers/{sid}/library/albums/200"
+    artist = f"/api/libraries/{sid}/library/artists/100"
+    album = f"/api/libraries/{sid}/library/albums/200"
     await worker.look_up_about.func(kind="artist", mbid=BAND)
     await worker.look_up_about.func(kind="album", mbid=RELEASE)
     assert asked == [

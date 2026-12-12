@@ -97,7 +97,7 @@ async def test_scan_and_compare(app: FastAPI, plex: FakePlex, music: Path) -> No
     from humpback.worker import scan_music_files
 
     owner, sid = await owner_with_library(app, plex)
-    base = f"/api/servers/{sid}/files"
+    base = f"/api/libraries/{sid}/files"
 
     summary = (await owner.get(f"{base}/summary")).json()
     assert (summary["mapped"], summary["files"]) == (False, 0)
@@ -105,7 +105,7 @@ async def test_scan_and_compare(app: FastAPI, plex: FakePlex, music: Path) -> No
 
     # The mapping alone (without saving artist.jpg).
     resp = await owner.put(
-        f"/api/servers/{sid}/artwork/folder",
+        f"/api/libraries/{sid}/artwork/folder",
         json={"enabled": False, "plex_prefix": "/m", "local_prefix": str(music)},
         headers=CSRF,
     )
@@ -168,7 +168,7 @@ async def test_scan_and_compare(app: FastAPI, plex: FakePlex, music: Path) -> No
     friend, _ = await sign_in(app, plex, "friend-token")
     friend_sid = await connect(friend)
     await run_queued_syncs()
-    assert (await friend.get(f"/api/servers/{friend_sid}/files/summary")).status_code == 403
+    assert (await friend.get(f"/api/libraries/{friend_sid}/files/summary")).status_code == 403
 
 
 @pytest.mark.db
@@ -178,7 +178,7 @@ async def test_editing_tags_with_history_and_undo(
     from humpback.worker import apply_tag_changes
 
     owner, sid = await owner_with_files(app, music)
-    base = f"/api/servers/{sid}/files"
+    base = f"/api/libraries/{sid}/files"
     album = (await owner.get(f"{base}/albums/200")).json()
     files = {t["rating_key"]: t["file_id"] for t in album["tracks"]}
 
@@ -338,9 +338,9 @@ async def test_writing_plex_metadata_in_bulk(app: FastAPI, plex: FakePlex, music
     from humpback.worker import apply_tag_changes, scan_music_files
 
     owner, sid = await owner_with_library(app, plex)
-    base = f"/api/servers/{sid}/files"
+    base = f"/api/libraries/{sid}/files"
     await owner.put(
-        f"/api/servers/{sid}/artwork/folder",
+        f"/api/libraries/{sid}/artwork/folder",
         json={"enabled": False, "plex_prefix": "/m", "local_prefix": str(music)},
         headers=CSRF,
     )
@@ -535,7 +535,7 @@ async def test_applying_a_musicbrainz_release(
     from humpback.worker import apply_tag_changes, scan_music_files
 
     owner, sid = await owner_with_files(app, music)
-    base = f"/api/servers/{sid}/files"
+    base = f"/api/libraries/{sid}/files"
     scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
     await scan_music_files.func(scan_id=scan["id"])
 
@@ -623,9 +623,9 @@ async def test_tag_editing_tab(
     from humpback.worker import apply_tag_changes, scan_music_files
 
     owner, sid = await owner_with_library(app, plex)
-    base = f"/api/servers/{sid}/files"
+    base = f"/api/libraries/{sid}/files"
     await owner.put(
-        f"/api/servers/{sid}/artwork/folder",
+        f"/api/libraries/{sid}/artwork/folder",
         json={"enabled": False, "plex_prefix": "/m", "local_prefix": str(music)},
         headers=CSRF,
     )
@@ -782,7 +782,7 @@ async def test_writing_your_ratings_to_files(app: FastAPI, plex: FakePlex, music
     from humpback.worker import apply_tag_changes, scan_music_files
 
     owner, sid = await owner_with_files(app, music)
-    base = f"/api/servers/{sid}/files"
+    base = f"/api/libraries/{sid}/files"
     await owner.put(f"{base}/settings", json={"tag_editing": True}, headers=CSRF)
     scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
     await scan_music_files.func(scan_id=scan["id"])
@@ -906,9 +906,9 @@ async def test_identifying_files_by_sound(
 
     acoustid = FakeAcoustId(plex.router)
     owner, sid = await owner_with_library(app, plex)
-    base = f"/api/servers/{sid}/files"
+    base = f"/api/libraries/{sid}/files"
     await owner.put(
-        f"/api/servers/{sid}/artwork/folder",
+        f"/api/libraries/{sid}/artwork/folder",
         json={"enabled": False, "plex_prefix": "/m", "local_prefix": str(music)},
         headers=CSRF,
     )
@@ -1029,7 +1029,7 @@ async def test_tags_an_older_scan_couldnt_read(
     for name in ("300.flac", "301.flac"):  # tagged from another release before
         tag_flac(music / name, releasecountry="XW", musicbrainz_releasetrackid="old-track")
     owner, sid = await owner_with_files(app, music)
-    base = f"/api/servers/{sid}/files"
+    base = f"/api/libraries/{sid}/files"
     await owner.put(f"{base}/settings", json={"tag_editing": True}, headers=CSRF)
     scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
     await scan_music_files.func(scan_id=scan["id"])
@@ -1204,7 +1204,7 @@ async def test_renaming_files_and_moving_them_back(
 
     (music / "300.lrc").write_text("[00:01] lyrics")
     owner, sid = await owner_with_files(app, music)
-    base = f"/api/servers/{sid}/files"
+    base = f"/api/libraries/{sid}/files"
     scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
     await scan_music_files.func(scan_id=scan["id"])
 
@@ -1354,7 +1354,7 @@ async def test_nfo_files_on_album_and_artist_pages(
     from humpback.worker import scan_music_files
 
     owner, sid = await owner_with_files(app, music)
-    base = f"/api/servers/{sid}/files"
+    base = f"/api/libraries/{sid}/files"
     # The usual layout: Artist/Album/files, artist.nfo and album.nfo in their folders.
     album = music / "Radiohead" / "OK Computer"
     album.mkdir(parents=True)
@@ -1387,7 +1387,7 @@ async def test_nfo_files_on_album_and_artist_pages(
 
     # The pages show the review and the biography where the library has no text of its
     # own, named as the folder's, and nothing is looked up at a source.
-    library = f"/api/servers/{sid}/library"
+    library = f"/api/libraries/{sid}/library"
     page = (await owner.get(f"{library}/albums/200")).json()
     assert (page["summary"], page["about_looking"]) == (None, False)
     assert page["about"] == {
@@ -1465,7 +1465,7 @@ async def test_album_artwork_in_files_and_folders(
     folder_cover = picture_bytes(1200, 1200, "JPEG", "green")
     (music / "cover.jpg").write_bytes(folder_cover)
     owner, sid = await owner_with_files(app, music)
-    base = f"/api/servers/{sid}/files"
+    base = f"/api/libraries/{sid}/files"
     scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
     await scan_music_files.func(scan_id=scan["id"])
 
@@ -1605,7 +1605,7 @@ async def test_a_scan_says_what_it_is_doing_and_stops_at_any_step(
 
     owner, sid = await owner_with_files(app, music)
     (music / "cover.jpg").write_bytes(picture_bytes(1200, 1200, "JPEG", "green"))
-    base = f"/api/servers/{sid}/files"
+    base = f"/api/libraries/{sid}/files"
     steps: list[tuple[str, int, int]] = []
     stop_at: str | None = None
     reporter = scan_module._reporter
@@ -1664,9 +1664,9 @@ async def test_unknown_files_by_folder(app: FastAPI, plex: FakePlex) -> None:
         us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))
         assert us is not None
         for path in ("A/one.mp3", "A/two.mp3", "A/B/three.mp3", "loose.mp3"):
-            db.add(MediaFile(server_id=us.server_id, path=path, size=1, mtime=1.0, tags={}))
+            db.add(MediaFile(library_id=us.library_id, path=path, size=1, mtime=1.0, tags={}))
         await db.commit()
-    base = f"/api/servers/{sid}/files/unknown"
+    base = f"/api/libraries/{sid}/files/unknown"
     found = (await owner.get(base, params={"kind": "missing"})).json()
     assert found["total"] == 4
     assert [(f["folder"], f["files"]) for f in found["folders"]] == [
@@ -1698,14 +1698,14 @@ async def test_unknown_files_by_music_folder(app: FastAPI, plex: FakePlex) -> No
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
         us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))
         assert us is not None
-        first = MusicFolder(server_id=us.server_id, path="/music", name="Music", position=0)
-        more = MusicFolder(server_id=us.server_id, path="/more", name="More", position=1)
+        first = MusicFolder(library_id=us.library_id, path="/music", name="Music", position=0)
+        more = MusicFolder(library_id=us.library_id, path="/more", name="More", position=1)
         db.add_all([first, more])
         await db.flush()
         for folder, path in ((first, "A/one.mp3"), (more, "A/two.mp3"), (more, "A/three.mp3")):
             db.add(
                 MediaFile(
-                    server_id=us.server_id,
+                    library_id=us.library_id,
                     folder_id=folder.id,
                     path=path,
                     size=1,
@@ -1715,7 +1715,7 @@ async def test_unknown_files_by_music_folder(app: FastAPI, plex: FakePlex) -> No
             )
         await db.commit()
         ids = (first.id, more.id)
-    base = f"/api/servers/{sid}/files/unknown"
+    base = f"/api/libraries/{sid}/files/unknown"
     found = (await owner.get(base, params={"kind": "missing"})).json()
     assert found["folders"] == [
         {"folder": "A", "files": 1, "music_folder": ids[0], "music_folder_name": "Music"},

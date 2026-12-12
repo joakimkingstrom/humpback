@@ -46,11 +46,11 @@ const STATUS_LABEL: Record<string, string> = {
 
 export function GigRow({
   show,
-  serverId,
+  libraryId,
   ticketPill = true,
 }: {
   show: LiveShow
-  serverId: number | null
+  libraryId: number | null
   /** The "Got a ticket" pill (not in a list of gigs you've got tickets for). */
   ticketPill?: boolean
 }) {
@@ -93,7 +93,7 @@ export function GigRow({
           {show.artists.map((a, i) => (
             <span key={a.name}>
               {i > 0 && ', '}
-              {a.server_id === serverId && a.rating_key != null ? (
+              {a.library_id === libraryId && a.rating_key != null ? (
                 <Link
                   to={`/library/artists/${a.rating_key}`}
                   className={a.headliner ? 'font-semibold hover:underline' : 'font-normal hover:underline'}

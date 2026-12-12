@@ -48,12 +48,12 @@ function plural(n: number, one: string, many: string) {
 export function LibraryStatsPage() {
   const { active, blocker } = useLibraryServer()
   if (blocker) return blocker
-  return <Stats serverId={active!.id} />
+  return <Stats libraryId={active!.id} />
 }
 
-function Stats({ serverId }: { serverId: number }) {
-  const stats = useLibraryStats(serverId)
-  const heard = useHeardSoFar(serverId)
+function Stats({ libraryId }: { libraryId: number }) {
+  const stats = useLibraryStats(libraryId)
+  const heard = useHeardSoFar(libraryId)
   if (stats.isPending) return <Spinner />
   if (stats.isError) return <Notice tone="error">{errorMessage(stats.error)}</Notice>
   const s = stats.data
@@ -81,16 +81,16 @@ function Stats({ serverId }: { serverId: number }) {
         />
       </div>
       <Growth growth={s.growth} className="min-w-0" />
-      <Countries serverId={serverId} />
-      <SeenLive serverId={serverId} />
-      <CoverStats serverId={serverId} />
+      <Countries libraryId={libraryId} />
+      <SeenLive libraryId={libraryId} />
+      <CoverStats libraryId={libraryId} />
       {/* Side by side on a wide screen: the file types at the left, the decades taking two thirds (all of it when there are no file types). */}
       <div className="flex flex-col gap-6 lg:flex-row">
-        <FileTypes serverId={serverId} className="min-w-0 lg:flex-1" />
-        <Decades serverId={serverId} decades={s.decades} undated={s.undated_albums} className="min-w-0 lg:flex-[2]" />
+        <FileTypes libraryId={libraryId} className="min-w-0 lg:flex-1" />
+        <Decades libraryId={libraryId} decades={s.decades} undated={s.undated_albums} className="min-w-0 lg:flex-[2]" />
       </div>
-      <Words serverId={serverId} />
-      <Colours serverId={serverId} />
+      <Words libraryId={libraryId} />
+      <Colours libraryId={libraryId} />
     </div>
   )
 }
@@ -171,8 +171,8 @@ function songs(n: number) {
 /** The library's songs by type of file: the four most common each their own colour, the
  * rest together as "Other" (named in the legend), with how much room each takes, and how
  * many files in all in the middle. */
-function FileTypes({ serverId, className }: { serverId: number; className?: string }) {
-  const types = useFileTypes(serverId)
+function FileTypes({ libraryId, className }: { libraryId: number; className?: string }) {
+  const types = useFileTypes(libraryId)
   if (!types.data?.length) return null
   const name = (format: string) => (format ? format.toUpperCase() : 'Unknown')
   const named = types.data.filter((t) => t.format).slice(0, SLOTS.length)
@@ -221,15 +221,15 @@ function FileTypes({ serverId, className }: { serverId: number; className?: stri
 /** Cover songs: the artists with the most covers, the ones others cover most, and the songs
  * with the most covers. Only as complete as the lookups (Settings → Services), so it says how
  * many songs were looked up. Nothing until a cover is found. */
-function CoverStats({ serverId }: { serverId: number }) {
-  const stats = useCoverStats(serverId)
+function CoverStats({ libraryId }: { libraryId: number }) {
+  const stats = useCoverStats(libraryId)
   if (!stats.data || stats.data.covers === 0) return null
   const c = stats.data
   const artists = (list: typeof c.most_covered, note: (a: (typeof list)[number]) => string) => (
     <ol className="space-y-2">
       {list.map((a) => (
         <li key={a.name} className="flex items-center gap-3">
-          <Artwork serverId={serverId} path={a.thumb} title={a.name} size={64} round className="size-9 shrink-0 text-xs" />
+          <Artwork libraryId={libraryId} path={a.thumb} title={a.name} size={64} round className="size-9 shrink-0 text-xs" />
           <span className="min-w-0 flex-1 text-sm">
             {a.rating_key ? (
               <Link to={`/library/artists/${a.rating_key}`} className="block truncate font-medium hover:underline">
@@ -292,8 +292,8 @@ function CoverStats({ serverId }: { serverId: number }) {
 
 /** How much of the library has been seen live (most people: very little, so it's a number,
  * not a chart), and the artists with the highest share of their songs seen live. */
-function SeenLive({ serverId }: { serverId: number }) {
-  const seen = useSeenLive(serverId)
+function SeenLive({ libraryId }: { libraryId: number }) {
+  const seen = useSeenLive(libraryId)
   if (seen.isPending)
     return (
       <Card title="Seen live">
@@ -368,7 +368,7 @@ function SeenLive({ serverId }: { serverId: number }) {
                         style={{ height: `${Math.max(2, (a.seen / a.tracks) * 100)}%` }}
                       />
                     </span>
-                    <Artwork serverId={serverId} path={a.thumb} title={a.title} size={96} round className="mt-2 size-14 text-xs" />
+                    <Artwork libraryId={libraryId} path={a.thumb} title={a.title} size={96} round className="mt-2 size-14 text-xs" />
                     <span className="mt-1.5 block w-full truncate text-xs font-medium group-hover:underline">{a.title}</span>
                     <span className="block text-[11px] tabular-nums text-muted">
                       {formatCount(a.seen)} of {formatCount(a.tracks)}
@@ -390,11 +390,11 @@ function SeenLive({ serverId }: { serverId: number }) {
   )
 }
 
-function Countries({ serverId }: { serverId: number }) {
-  const countries = useArtistCountries(serverId)
+function Countries({ libraryId }: { libraryId: number }) {
+  const countries = useArtistCountries(libraryId)
   const [area, setArea] = useState<MapArea>({ level: 'world' })
   const code = area.level === 'country' ? area.country : null
-  const artists = useCountryArtists(serverId, code)
+  const artists = useCountryArtists(libraryId, code)
   if (countries.isPending)
     return (
       <Card title="Where artists are from">
@@ -461,7 +461,7 @@ function Countries({ serverId }: { serverId: number }) {
           {artists.data.map((a) => (
             <li key={a.rating_key}>
               <Link to={`/library/artists/${a.rating_key}`} className="group block">
-                <Artwork serverId={serverId} path={a.thumb} title={a.title} round className="w-full group-hover:opacity-85" />
+                <Artwork libraryId={libraryId} path={a.thumb} title={a.title} round className="w-full group-hover:opacity-85" />
                 <div className="mt-1 truncate text-center text-xs font-medium">{a.title}</div>
               </Link>
             </li>
@@ -502,19 +502,19 @@ function Growth({ growth, className }: { growth: Schemas['GrowthPoint'][]; class
 }
 
 function Decades({
-  serverId,
+  libraryId,
   decades,
   undated,
   className,
 }: {
-  serverId: number
+  libraryId: number
   decades: Schemas['DecadeCount'][]
   undated: number
   className?: string
 }) {
   const [decade, setDecade] = useState<number | null>(null)
   const [year, setYear] = useState<number | null>(null)
-  const released = useReleased(serverId, year !== null ? { year } : decade !== null ? { decade } : null)
+  const released = useReleased(libraryId, year !== null ? { year } : decade !== null ? { decade } : null)
   const albums = (n: number) => plural(n, 'album', 'albums')
 
   let chart
@@ -559,7 +559,7 @@ function Decades({
           {released.data.albums.map((a) => (
             <li key={a.rating_key}>
               <Link to={`/library/albums/${a.rating_key}`} className="group block">
-                <Artwork serverId={serverId} path={a.thumb} title={a.title} className="w-full group-hover:opacity-85" />
+                <Artwork libraryId={libraryId} path={a.thumb} title={a.title} className="w-full group-hover:opacity-85" />
                 <div className="mt-1 truncate text-xs font-medium">{a.title}</div>
               </Link>
               <div className="truncate text-xs text-muted">{a.artist_title}</div>
@@ -607,10 +607,10 @@ function Decades({
   )
 }
 
-function Colours({ serverId }: { serverId: number }) {
-  const colours = useColours(serverId)
+function Colours({ libraryId }: { libraryId: number }) {
+  const colours = useColours(libraryId)
   const [chosen, setChosen] = useState<ColourName | null>(null)
-  const covers = useColourFamily(serverId, chosen)
+  const covers = useColourFamily(libraryId, chosen)
   if (colours.isPending)
     return (
       <Card title="Cover colours">
@@ -672,7 +672,7 @@ function Colours({ serverId }: { serverId: number }) {
                       className="group block"
                       title={`${a.title}${a.artist_title ? ` · ${a.artist_title}` : ''}`}
                     >
-                      <Artwork serverId={serverId} path={a.thumb} title={a.title} size={128} className="w-full group-hover:opacity-85" />
+                      <Artwork libraryId={libraryId} path={a.thumb} title={a.title} size={128} className="w-full group-hover:opacity-85" />
                       <div className="mt-1 h-1.5 rounded-full" style={{ background: a.hex }} aria-hidden />
                     </Link>
                   </li>
@@ -695,10 +695,10 @@ const WORD_KINDS: [WordKind, string][] = [
   ['artist', 'Artists'],
 ]
 
-function Words({ serverId }: { serverId: number }) {
+function Words({ libraryId }: { libraryId: number }) {
   const [kind, setKind] = useState<WordKind>('track')
   const [picked, setPicked] = useState<{ word: string; count: number } | null>(null)
-  const words = useWords(serverId, kind)
+  const words = useWords(libraryId, kind)
   const shown = words.data ?? []
   const what = WORD_KINDS.find(([k]) => k === kind)![1].toLowerCase()
   return (
@@ -716,15 +716,15 @@ function Words({ serverId }: { serverId: number }) {
         The 100 most common words in {what}' names, sized by how many names they're in. Words like "the", "and" or "remastered" are left out
         (in several languages).{kind === 'track' && ' Click a word for a playlist of its tracks.'}
       </p>
-      {picked && <SongsAbout serverId={serverId} word={picked.word} count={picked.count} onClose={() => setPicked(null)} />}
+      {picked && <SongsAbout libraryId={libraryId} word={picked.word} count={picked.count} onClose={() => setPicked(null)} />}
     </Card>
   )
 }
 
 /** "Songs about <word>": a smart playlist of every song with the word in its title (found
  * again at each weekly refresh), made straight away or adjusted in the builder first. */
-function SongsAbout({ serverId, word, count, onClose }: { serverId: number; word: string; count: number; onClose: () => void }) {
-  const save = useSavePlaylist(serverId, null)
+function SongsAbout({ libraryId, word, count, onClose }: { libraryId: number; word: string; count: number; onClose: () => void }) {
+  const save = useSavePlaylist(libraryId, null)
   const navigate = useNavigate()
   const name = `Tracks about ${word}`
   return (

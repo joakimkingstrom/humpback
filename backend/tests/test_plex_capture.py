@@ -82,7 +82,7 @@ async def test_owner_connection_captures_everyones_plays(app: FastAPI, plex: Fak
     status = (await owner.get("/api/listens/plex")).json()
     assert [
         (
-            s["server_id"],
+            s["library_id"],
             s["server_name"],
             s["via_owner"],
             s["backfilled"],
@@ -110,7 +110,7 @@ async def test_shared_users_own_connection_when_owner_is_absent(
     plex.library.play(1, 300, T)
     plex.library.play(2, 304, T + 600)
     owner, friend, sid = await owner_and_friend(app, plex)
-    assert (await owner.delete(f"/api/servers/{sid}", headers=CSRF)).status_code == 204
+    assert (await owner.delete(f"/api/libraries/{sid}", headers=CSRF)).status_code == 204
 
     await capture()  # now through the friend's connection, which only sees their plays
     assert [(a, t) for _, a, t in await plex_listens()] == [("Portishead", "Glory Box")]

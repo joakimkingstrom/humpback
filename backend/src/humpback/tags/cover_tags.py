@@ -21,7 +21,7 @@ FIELD = "originalartist"
 ID_FIELD = "musicbrainz_originalartistid"
 
 
-async def plan(db: AsyncSession, server_id: int) -> list[Planned]:
+async def plan(db: AsyncSession, library_id: int) -> list[Planned]:
     """Every file whose original artist tag should change."""
     rows = await db.execute(
         select(
@@ -35,10 +35,10 @@ async def plan(db: AsyncSession, server_id: int) -> list[Planned]:
         )
         .join(
             Track,
-            (Track.server_id == MediaFile.server_id) & (Track.rating_key == MediaFile.rating_key),
+            (Track.library_id == MediaFile.library_id) & (Track.rating_key == MediaFile.rating_key),
         )
         .where(
-            MediaFile.server_id == server_id,
+            MediaFile.library_id == library_id,
             MediaFile.error.is_(None),
             Track.cover_of.is_not(None),
         )

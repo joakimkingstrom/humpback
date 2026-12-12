@@ -83,7 +83,7 @@ def _first_tag(kind: str) -> Any:
         .select_from(ItemTag)
         .join(Tag, ItemTag.tag_id == Tag.id)
         .where(
-            ItemTag.server_id == Album.server_id,
+            ItemTag.library_id == Album.library_id,
             ItemTag.rating_key == Album.rating_key,
             Tag.kind == kind,
         )
@@ -109,11 +109,11 @@ async def upsert_items(
         return
     stmt = insert(model).values(rows)
     if only_new:
-        stmt = stmt.on_conflict_do_nothing(index_elements=["server_id", "rating_key"])
+        stmt = stmt.on_conflict_do_nothing(index_elements=["library_id", "rating_key"])
     else:
-        columns = rows[0].keys() - {"server_id", "rating_key"}
+        columns = rows[0].keys() - {"library_id", "rating_key"}
         stmt = stmt.on_conflict_do_update(
-            index_elements=["server_id", "rating_key"],
+            index_elements=["library_id", "rating_key"],
             set_={c: stmt.excluded[c] for c in columns},
         )
     await db.execute(stmt)
@@ -123,9 +123,9 @@ async def upsert_states(db: AsyncSession, rows: list[dict[str, Any]]) -> None:
     if not rows:
         return
     stmt = insert(UserItemState).values(rows)
-    columns = rows[0].keys() - {"user_id", "server_id", "rating_key"}
+    columns = rows[0].keys() - {"user_id", "library_id", "rating_key"}
     stmt = stmt.on_conflict_do_update(
-        index_elements=["user_id", "server_id", "rating_key"],
+        index_elements=["user_id", "library_id", "rating_key"],
         set_={c: stmt.excluded[c] for c in columns},
     )
     await db.execute(stmt)
@@ -155,8 +155,8 @@ class Sync:
     _tag_ids: dict[tuple[str, str], int] = field(default_factory=dict)
 
     @property
-    def server_id(self) -> int:
-        return self.us.server_id
+    def library_id(self) -> int:
+        return self.us.library_id
 
     # --- bookkeeping ----------------------------------------------------------------
 
@@ -173,9 +173,9 @@ class Sync:
         return row
 
     async def _library_section(self, section: str) -> LibrarySection:
-        row = await self.db.get(LibrarySection, (self.server_id, section))
+        row = await self.db.get(LibrarySection, (self.library_id, section))
         if row is None:
-            row = LibrarySection(server_id=self.server_id, section_key=section)
+            row = LibrarySection(library_id=self.library_id, section_key=section)
             self.db.add(row)
         return row
 
@@ -203,13 +203,13 @@ class Sync:
         for item in items:
             if "ratingKey" not in item:
                 continue
-            row = build(item, self.server_id, section, self.started)
+            row = build(item, self.library_id, section, self.started)
             rows[row["rating_key"]] = row
             states[row["rating_key"]] = state_row(
                 item,
                 item_type=item_type,
                 user_id=self.us.user_id,
-                server_id=self.server_id,
+                library_id=self.library_id,
                 section_key=section,
                 seen=self.started,
             )
@@ -253,11 +253,11 @@ class Sync:
         missing = sorted({p for p in pairs if p not in self._tag_ids})
         if missing:
             values = insert(Tag).values(
-                [{"server_id": self.server_id, "kind": k, "name": n} for k, n in missing]
+                [{"library_id": self.library_id, "kind": k, "name": n} for k, n in missing]
             )
             # DO UPDATE (not DO NOTHING) so RETURNING also yields already-existing tags.
             upsert = values.on_conflict_do_update(
-                index_elements=["server_id", "kind", "name"], set_={"name": values.excluded.name}
+                index_elements=["library_id", "kind", "name"], set_={"name": values.excluded.name}
             ).returning(Tag.id, Tag.kind, Tag.name)
             for tag_id, kind, name in (await self.db.execute(upsert)).all():
                 self._tag_ids[(kind, name)] = tag_id
@@ -268,12 +268,14 @@ class Sync:
             return
         keys = list(items)
         await self.db.execute(
-            delete(ItemTag).where(ItemTag.server_id == self.server_id, ItemTag.rating_key.in_(keys))
+            delete(ItemTag).where(
+                ItemTag.library_id == self.library_id, ItemTag.rating_key.in_(keys)
+            )
         )
         tagged = {key: tags_of(item) for key, item in items.items()}
         ids = await self._tag_ids_for(p for pairs in tagged.values() for p in pairs)
         tag_rows = [
-            {"server_id": self.server_id, "rating_key": key, "tag_id": ids[pair]}
+            {"library_id": self.library_id, "rating_key": key, "tag_id": ids[pair]}
             for key, pairs in tagged.items()
             for pair in pairs
         ]
@@ -283,7 +285,7 @@ class Sync:
             await self.db.execute(
                 update(Album)
                 .where(
-                    Album.server_id == self.server_id,
+                    Album.library_id == self.library_id,
                     Album.rating_key.in_(keys),
                     Album.release_type != RELEASE_TYPE,
                 )
@@ -293,13 +295,13 @@ class Sync:
         if item_type == "artist":
             await self.db.execute(
                 delete(SimilarArtist).where(
-                    SimilarArtist.server_id == self.server_id,
+                    SimilarArtist.library_id == self.library_id,
                     SimilarArtist.artist_rating_key.in_(keys),
                 )
             )
             similar_rows = [
                 {
-                    "server_id": self.server_id,
+                    "library_id": self.library_id,
                     "artist_rating_key": key,
                     "position": pos,
                     "name": name,
@@ -360,11 +362,11 @@ class Sync:
     # --- removal of deleted items -------------------------------------------------------
 
     async def _sweep(self, section: str, library_section: LibrarySection) -> None:
-        sid = self.server_id
+        sid = self.library_id
         await self.db.execute(
             delete(UserItemState).where(
                 UserItemState.user_id == self.us.user_id,
-                UserItemState.server_id == sid,
+                UserItemState.library_id == sid,
                 UserItemState.section_key == section,
                 UserItemState.seen_at < self.started,
             )
@@ -373,28 +375,28 @@ class Sync:
             return
         for model in (Track, Album, Artist):
             stale = select(model.rating_key).where(
-                model.server_id == sid,
+                model.library_id == sid,
                 model.section_key == section,
                 model.last_seen_at < self.started,
             )
             await self.db.execute(
-                delete(ItemTag).where(ItemTag.server_id == sid, ItemTag.rating_key.in_(stale))
+                delete(ItemTag).where(ItemTag.library_id == sid, ItemTag.rating_key.in_(stale))
             )
             await self.db.execute(
                 delete(UserItemState).where(
-                    UserItemState.server_id == sid, UserItemState.rating_key.in_(stale)
+                    UserItemState.library_id == sid, UserItemState.rating_key.in_(stale)
                 )
             )
             if model is Artist:
                 await self.db.execute(
                     delete(SimilarArtist).where(
-                        SimilarArtist.server_id == sid,
+                        SimilarArtist.library_id == sid,
                         SimilarArtist.artist_rating_key.in_(stale),
                     )
                 )
             result = await self.db.execute(
                 delete(model).where(
-                    model.server_id == sid,
+                    model.library_id == sid,
                     model.section_key == section,
                     model.last_seen_at < self.started,
                 )
@@ -402,7 +404,7 @@ class Sync:
             self.stats[f"{model.__tablename__}_removed"] += int(getattr(result, "rowcount", 0) or 0)
         await self.db.execute(
             delete(Tag).where(
-                Tag.server_id == sid,
+                Tag.library_id == sid,
                 ~exists().where(ItemTag.tag_id == Tag.id),
             )
         )
@@ -499,7 +501,7 @@ async def run_sync(
         )
         for section in list(us.music_section_keys):
             await sync.sync_section(section)
-        await recompute_popularity(db, us.server_id)
+        await recompute_popularity(db, us.library_id)
         run.status = "succeeded"
         run.error = None
     except Exception as exc:  # report every failure on the run, then stop

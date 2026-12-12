@@ -72,7 +72,7 @@ async def test_previews(app: FastAPI, plex: FakePlex, songs: dict[str, bytes]) -
     lib = plex.library
     lib.part_files = {300: songs["starts_soon"], 301: songs["silent_intro"]}
     owner, sid = await owner_with_own_library(app)
-    base = f"/api/servers/{sid}/tracks"
+    base = f"/api/libraries/{sid}/tracks"
 
     resp = await owner.get(f"{base}/300/preview")
     assert resp.status_code == 200, resp.text
@@ -104,7 +104,7 @@ async def test_previews(app: FastAPI, plex: FakePlex, songs: dict[str, bytes]) -
     # Someone else gets previews of the same library.
     friend = await signed_in(app, "friend", admin=owner)
     friend_sid = await connection(friend)
-    theirs = await friend.get(f"/api/servers/{friend_sid}/tracks/300/preview")
+    theirs = await friend.get(f"/api/libraries/{friend_sid}/tracks/300/preview")
     assert theirs.status_code == 200
 
 
@@ -113,7 +113,7 @@ async def test_guess_the_intro(app: FastAPI, plex: FakePlex, songs: dict[str, by
     lib = plex.library
     lib.part_files = {300: songs["starts_soon"], 301: songs["silent_intro"]}
     owner, sid = await owner_with_own_library(app)
-    base = f"/api/servers/{sid}/game"
+    base = f"/api/libraries/{sid}/game"
 
     async def round_(mode: str, key: int) -> dict:
         resp = await owner.get(f"{base}/round", params={"mode": mode, "rating_key": key})
@@ -191,7 +191,7 @@ async def test_guess_the_intro(app: FastAPI, plex: FakePlex, songs: dict[str, by
 async def test_previews_survive_plex_errors(app: FastAPI, plex: FakePlex) -> None:
     plex.library.part_files = {300: b"this is not audio"}
     owner, sid = await owner_with_own_library(app)
-    resp = await owner.get(f"/api/servers/{sid}/tracks/300/preview")
+    resp = await owner.get(f"/api/libraries/{sid}/tracks/300/preview")
     assert resp.status_code == 502
     assert "couldn't be read" in resp.json()["detail"]
 
@@ -204,7 +204,7 @@ async def test_songs_to_rate_by(app: FastAPI, plex: FakePlex, songs: dict[str, b
 
     async def sample(mode: str, key: int) -> dict:
         resp = await owner.get(
-            f"/api/servers/{sid}/rate/sample", params={"mode": mode, "rating_key": key}
+            f"/api/libraries/{sid}/rate/sample", params={"mode": mode, "rating_key": key}
         )
         assert resp.status_code == 200, resp.text
         body: dict = resp.json()
@@ -231,7 +231,7 @@ async def test_game_extras(app: FastAPI, plex: FakePlex, songs: dict[str, bytes]
     lib = plex.library
     lib.part_files = {300: songs["starts_soon"], 303: songs["starts_soon"]}
     owner, sid = await owner_with_own_library(app)
-    base = f"/api/servers/{sid}/game"
+    base = f"/api/libraries/{sid}/game"
 
     album = (await owner.get(f"{base}/round", params={"mode": "album", "rating_key": 200})).json()
     assert album["song_title"] == "Paranoid Android"
@@ -388,7 +388,7 @@ async def test_a_compilation_version_is_right(app: FastAPI, plex: FakePlex) -> N
 
     async def check(target: int, guess: int) -> dict:
         resp = await owner.post(
-            f"/api/servers/{sid}/game/check",
+            f"/api/libraries/{sid}/game/check",
             json={"mode": "track", "target": target, "guess": guess},
             headers=CSRF,
         )

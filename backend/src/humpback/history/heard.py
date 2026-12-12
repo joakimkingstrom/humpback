@@ -31,25 +31,25 @@ _HEARD = """
         SELECT bool_or(greatest(coalesce(s.view_count, 0), coalesce(s.listens, 0)) > 0) AS heard
         FROM tracks t
         JOIN user_item_state s
-          ON s.user_id = :user_id AND s.server_id = t.server_id AND s.rating_key = t.rating_key
+          ON s.user_id = :user_id AND s.library_id = t.library_id AND s.rating_key = t.rating_key
         WHERE {where}
-        GROUP BY t.server_id, t.artist_rating_key, t.title_norm
+        GROUP BY t.library_id, t.artist_rating_key, t.title_norm
     ) songs
 """
 
 
 async def heard_so_far(
-    db: AsyncSession, user_id: int, server_id: int | None = None, sections: list[str] | None = None
+    db: AsyncSession, user_id: int, library_id: int | None = None, sections: list[str] | None = None
 ) -> tuple[int, int]:
     """(songs heard, songs) in one server's libraries, or in everything the person can see."""
-    key = ("songs", user_id, server_id, tuple(sections or []))
+    key = ("songs", user_id, library_id, tuple(sections or []))
     if (known := _kept.get(key)) is not None:
         return known
     where = "true"
     params: dict[str, Any] = {"user_id": user_id}
-    if server_id is not None:
-        where = "t.server_id = :server_id AND t.section_key = ANY(:sections)"
-        params |= {"server_id": server_id, "sections": sections or []}
+    if library_id is not None:
+        where = "t.library_id = :library_id AND t.section_key = ANY(:sections)"
+        params |= {"library_id": library_id, "sections": sections or []}
     row = (await db.execute(text(_HEARD.format(where=where)), params)).one()
     return _kept.put(key, (int(row.heard), int(row.songs)))
 
@@ -68,20 +68,20 @@ _HEARD_ITEMS = """
            count(*) FILTER (WHERE EXISTS (
                SELECT 1 FROM tracks t
                JOIN user_item_state ts
-                 ON ts.user_id = :user_id AND ts.server_id = t.server_id
+                 ON ts.user_id = :user_id AND ts.library_id = t.library_id
                 AND ts.rating_key = t.rating_key
-               WHERE t.server_id = i.server_id AND t.{link} = i.rating_key
+               WHERE t.library_id = i.library_id AND t.{link} = i.rating_key
                  AND greatest(coalesce(ts.view_count, 0), coalesce(ts.listens, 0)) > 0
            )) AS heard
     FROM {table} i
     JOIN user_item_state s
-      ON s.user_id = :user_id AND s.server_id = i.server_id AND s.rating_key = i.rating_key
-    WHERE i.server_id = :server_id AND i.section_key = ANY(:sections)
+      ON s.user_id = :user_id AND s.library_id = i.library_id AND s.rating_key = i.rating_key
+    WHERE i.library_id = :library_id AND i.section_key = ANY(:sections)
 """
 
 
 async def heard_items(
-    db: AsyncSession, user_id: int, server_id: int, sections: list[str], kind: str
+    db: AsyncSession, user_id: int, library_id: int, sections: list[str], kind: str
 ) -> tuple[int, int]:
     """(heard, all) of the artists or albums you can see: heard when any of their tracks was
     played (Plex's count or the history's, scrobbles included)."""
@@ -89,10 +89,10 @@ async def heard_items(
         "artist": ("artists", "artist_rating_key"),
         "album": ("albums", "album_rating_key"),
     }[kind]
-    key = (kind, user_id, server_id, tuple(sections))
+    key = (kind, user_id, library_id, tuple(sections))
     if (known := _kept.get(key)) is not None:
         return known
-    params = {"user_id": user_id, "server_id": server_id, "sections": sections}
+    params = {"user_id": user_id, "library_id": library_id, "sections": sections}
     query = text(_HEARD_ITEMS.format(table=table, link=link))
     row = (await db.execute(query, params)).one()
     return _kept.put(key, (int(row.heard), int(row.items)))

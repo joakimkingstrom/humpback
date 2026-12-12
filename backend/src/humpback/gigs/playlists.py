@@ -235,10 +235,10 @@ _MATCH = text(
     SELECT DISTINCT ON (t.title_norm) t.title_norm, t.rating_key
     FROM tracks t
     JOIN user_item_state s
-      ON s.user_id = :user_id AND s.server_id = t.server_id AND s.rating_key = t.rating_key
-    LEFT JOIN artists ar ON ar.server_id = t.server_id AND ar.rating_key = t.artist_rating_key
-    LEFT JOIN albums al ON al.server_id = t.server_id AND al.rating_key = t.album_rating_key
-    WHERE t.server_id = :server_id AND t.section_key = ANY(:sections)
+      ON s.user_id = :user_id AND s.library_id = t.library_id AND s.rating_key = t.rating_key
+    LEFT JOIN artists ar ON ar.library_id = t.library_id AND ar.rating_key = t.artist_rating_key
+    LEFT JOIN albums al ON al.library_id = t.library_id AND al.rating_key = t.album_rating_key
+    WHERE t.library_id = :library_id AND t.section_key = ANY(:sections)
       AND t.title_norm = ANY(:titles)
       AND (t.artist_key = :artist OR ar.name_key = :artist
            OR t.artist_rating_key = CAST(:artist_rating_key AS bigint))
@@ -256,7 +256,7 @@ async def _match(
         _MATCH,
         {
             "user_id": us.user_id,
-            "server_id": us.server_id,
+            "library_id": us.library_id,
             "sections": list(us.music_section_keys),
             "titles": titles,
             "artist": normalise_artist(artist),
@@ -390,7 +390,7 @@ async def _mbids(db: AsyncSession, servers: list[UserServer], names: list[str]) 
     keys = [normalise_artist(n) for n in names]
     rows = await db.execute(
         select(Artist.name_key, Artist.mbid).where(
-            Artist.server_id.in_([us.server_id for us in servers]),
+            Artist.library_id.in_([us.library_id for us in servers]),
             Artist.name_key.in_(keys),
             Artist.mbid.is_not(None),
         )

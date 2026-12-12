@@ -277,7 +277,7 @@ async def test_live_shows_flow(app: FastAPI, plex: FakePlex) -> None:
     ]
     # The artist's page lists their gigs; the library marks artists with any. (The path's
     # server is the user's link to it, as the app sends it, not the server's own ID.)
-    sid = (await owner.get("/api/servers")).json()[0]["id"]
+    sid = (await owner.get("/api/libraries")).json()[0]["id"]
     portishead = (await owner.get(f"/api/live/artists/{sid}/101/gigs")).json()
     assert [g["name"] for g in portishead] == ["Way Out West 2027"]
     assert (await owner.get(f"/api/live/artists/{sid}/102/gigs")).json() == []
@@ -1280,7 +1280,7 @@ async def test_hidden_gigs(app: FastAPI, plex: FakePlex) -> None:
         ("Radiohead, second night", True, False)
     ]
     assert all(a["shows"] <= others for a in shows["artists"])
-    sid = (await owner.get("/api/servers")).json()[0]["id"]
+    sid = (await owner.get("/api/libraries")).json()[0]["id"]
     gigs = (await owner.get(f"/api/live/artists/{sid}/100/gigs")).json()
     assert gigs  # (the first night)
     assert "Radiohead, second night" not in [g["name"] for g in gigs]

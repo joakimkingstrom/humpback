@@ -14,7 +14,7 @@ const item = {
   duration_ms: 300_000,
 }
 const state = {
-  serverId: 5,
+  libraryId: 5,
   status: 'playing',
   items: [item, { ...item, item_id: 501, rating_key: 301, title: 'Roads' }],
   index: 0,

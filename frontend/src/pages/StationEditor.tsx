@@ -54,17 +54,17 @@ const BLANK: RadioStationIn = {
 export function StationEditorPage() {
   const { active, blocker } = useLibraryServer()
   const { id } = useParams()
-  const serverId = active?.id ?? 0
-  const stations = useRadioStations(blocker ? null : serverId)
+  const libraryId = active?.id ?? 0
+  const stations = useRadioStations(blocker ? null : libraryId)
   if (blocker) return blocker
   const isNew = id === 'new'
   if (!isNew && stations.isPending) return <Spinner />
   const found = isNew ? null : stations.data?.find((s) => s.id === Number(id))
   if (!isNew && !found) return <Notice tone="error">There's no such station.</Notice>
-  return <Editor key={found?.id ?? 'new'} serverId={serverId} id={found?.id ?? null} start={found ?? BLANK} />
+  return <Editor key={found?.id ?? 'new'} libraryId={libraryId} id={found?.id ?? null} start={found ?? BLANK} />
 }
 
-function Editor({ serverId, id, start }: { serverId: number; id: number | null; start: RadioStationIn }) {
+function Editor({ libraryId, id, start }: { libraryId: number; id: number | null; start: RadioStationIn }) {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [d, setD] = useState<RadioStationIn>(() => ({
@@ -86,19 +86,19 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
   const [error, setError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const put = (patch: Partial<RadioStationIn>) => setD((x) => ({ ...x, ...patch }))
-  const { dials } = useDials(serverId, d.dials)
-  const ownDials = useOwnDials(serverId)
+  const { dials } = useDials(libraryId, d.dials)
+  const ownDials = useOwnDials(libraryId)
   const own = d.own_dials ?? {}
-  const instruments = useHasInstruments(serverId, instrumentOf(d.instrument))
+  const instruments = useHasInstruments(libraryId, instrumentOf(d.instrument))
   const needsPick = ['playlist', 'artist', 'album', 'song'].includes(d.source.kind) && d.source.ref == null
 
   const save = async () => {
     setBusy(true)
     setError(null)
     try {
-      if (id === null) await createStation(serverId, d)
-      else await updateStation(serverId, id, d)
-      await qc.invalidateQueries({ queryKey: radioKeys.stations(serverId) })
+      if (id === null) await createStation(libraryId, d)
+      else await updateStation(libraryId, id, d)
+      await qc.invalidateQueries({ queryKey: radioKeys.stations(libraryId) })
       navigate('/play/radios')
     } catch (e) {
       setError(errorMessage(e))
@@ -109,8 +109,8 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
     if (id === null) return
     setBusy(true)
     try {
-      await deleteStation(serverId, id)
-      await qc.invalidateQueries({ queryKey: radioKeys.stations(serverId) })
+      await deleteStation(libraryId, id)
+      await qc.invalidateQueries({ queryKey: radioKeys.stations(libraryId) })
       navigate('/play/radios')
     } catch (e) {
       setError(errorMessage(e))
@@ -140,7 +140,7 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
           </Field>
           <Field title="Picture" about="Its name, in one of the playlist image looks.">
             <PicturePick
-              serverId={serverId}
+              libraryId={libraryId}
               name={d.name}
               seed={d.picture}
               preset={d.picture_preset}
@@ -157,7 +157,7 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
               onChange={(kind) => put({ source: { kind } })}
               className="flex-wrap"
             />
-            <SourcePick serverId={serverId} source={d.source} onChange={(source) => put({ source })} />
+            <SourcePick libraryId={libraryId} source={d.source} onChange={(source) => put({ source })} />
           </Field>
           <Field title="DJ">
             <Segmented
@@ -175,13 +175,13 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
               about="Only tracks Humpback’s own analysis hears it in; those with more of it come up more. A guess: it finds where an instrument stands out most, and can’t yet say whether a track has it at all."
             >
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <InstrumentPick serverId={serverId} value={instrumentOf(d.instrument)} onChange={(instrument) => put({ instrument })} />
+                <InstrumentPick libraryId={libraryId} value={instrumentOf(d.instrument)} onChange={(instrument) => put({ instrument })} />
               </div>
             </Field>
           )}
           <Field title="Leave out" about="It never plays these.">
-            <LeaveOut serverId={serverId} value={d.left_out} onChange={(left_out) => put({ left_out })} />
-            <Without serverId={serverId} value={d.without ?? []} onChange={(without) => put({ without })} />
+            <LeaveOut libraryId={libraryId} value={d.left_out} onChange={(left_out) => put({ left_out })} />
+            <Without libraryId={libraryId} value={d.without ?? []} onChange={(without) => put({ without })} />
           </Field>
           <Field title="Dials" about="Which way it leans (you can turn them while it plays, too).">
             <div className={dialGrid(dials.length + ownDials.length)}>
@@ -261,7 +261,7 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
         </form>
         <aside className="space-y-3 self-start lg:sticky lg:top-20">
           <StationArt
-            serverId={serverId}
+            libraryId={libraryId}
             name={d.name || 'A station'}
             seed={d.picture}
             preset={d.picture_preset}
@@ -284,7 +284,7 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
           <Button
             className="w-full"
             disabled={needsPick}
-            onClick={() => void startStation(serverId, { id, name: d.name || 'A station', spec: d, rules: d.rules })}
+            onClick={() => void startStation(libraryId, { id, name: d.name || 'A station', spec: d, rules: d.rules })}
           >
             ▶ Try it
           </Button>
@@ -295,8 +295,8 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
 }
 
 /** The look it's drawn in: the chosen preset, or the server's default. */
-function useLook(serverId: number, preset: number | null): ArtPreset | null {
-  const presets = useArtPresets(serverId).data ?? []
+function useLook(libraryId: number, preset: number | null): ArtPreset | null {
+  const presets = useArtPresets(libraryId).data ?? []
   return presets.find((p) => p.id === preset) ?? presets.find((p) => p.is_default) ?? presets[0] ?? null
 }
 
@@ -320,21 +320,21 @@ function useSettled(name: string): string {
 
 /** The picture as it'll be: its name in its look. */
 function StationArt({
-  serverId,
+  libraryId,
   name: typed,
   seed,
   preset,
   colours,
 }: {
-  serverId: number
+  libraryId: number
   name: string
   seed: number
   preset: number | null
   colours: string[] | null
 }) {
   const name = useSettled(typed)
-  const look = useLook(serverId, preset)
-  const image = useArtPreview(serverId, look ? art(look, name, seed, 600, colours) : null)
+  const look = useLook(libraryId, preset)
+  const image = useArtPreview(libraryId, look ? art(look, name, seed, 600, colours) : null)
   return (
     <div className="aspect-square w-full overflow-hidden rounded-xl bg-surface-2 shadow">
       {image.data && <img src={image.data.image} alt="" className="size-full object-cover" />}
@@ -345,14 +345,14 @@ function StationArt({
 /** Its look (one of the playlist image presets), another picture in it, and its colours (the
  * look's, changed: back to the look's own when another look is picked). */
 function PicturePick({
-  serverId,
+  libraryId,
   name: typed,
   seed,
   preset,
   colours,
   onChange,
 }: {
-  serverId: number
+  libraryId: number
   name: string
   seed: number
   preset: number | null
@@ -360,8 +360,8 @@ function PicturePick({
   onChange: (patch: { picture?: number; picture_preset?: number | null; picture_colours?: string[] | null }) => void
 }) {
   const name = useSettled(typed)
-  const presets = useArtPresets(serverId).data ?? []
-  const look = useLook(serverId, preset)
+  const presets = useArtPresets(libraryId).data ?? []
+  const look = useLook(libraryId, preset)
   const shown = colours ?? look?.style.colors ?? []
   return (
     <div className="space-y-3">
@@ -370,7 +370,7 @@ function PicturePick({
           {presets.map((p) => (
             <LookTile
               key={p.id}
-              serverId={serverId}
+              libraryId={libraryId}
               look={p}
               name={name}
               seed={seed}
@@ -431,7 +431,7 @@ function PicturePick({
 }
 
 function LookTile({
-  serverId,
+  libraryId,
   look,
   name,
   seed,
@@ -439,7 +439,7 @@ function LookTile({
   on,
   onPick,
 }: {
-  serverId: number
+  libraryId: number
   look: ArtPreset
   name: string
   seed: number
@@ -447,7 +447,7 @@ function LookTile({
   on: boolean
   onPick: () => void
 }) {
-  const image = useArtPreview(serverId, art(look, name, seed, 240, colours))
+  const image = useArtPreview(libraryId, art(look, name, seed, 240, colours))
   return (
     <Tooltip content={look.name}>
       <button
@@ -488,12 +488,12 @@ function Check({ label, about, checked, onChange }: { label: string; about: stri
 
 // --- picking what it plays from, and what it leaves out ---------------------------------------
 
-function SourcePick({ serverId, source, onChange }: { serverId: number; source: Source; onChange: (s: Source) => void }) {
+function SourcePick({ libraryId, source, onChange }: { libraryId: number; source: Source; onChange: (s: Source) => void }) {
   const [q, setQ] = useState('')
   const term = q.trim()
-  const search = usePlaylistSearch(serverId, ['artist', 'song'].includes(source.kind) ? term : '')
-  const albums = useLibraryAlbums(serverId, source.kind === 'album' ? term : '', 'artist', null, null)
-  const playlists = usePlaylists(serverId)
+  const search = usePlaylistSearch(libraryId, ['artist', 'song'].includes(source.kind) ? term : '')
+  const albums = useLibraryAlbums(libraryId, source.kind === 'album' ? term : '', 'artist', null, null)
+  const playlists = usePlaylists(libraryId)
   if (source.kind === 'library' || source.kind === 'rediscover' || source.kind === 'unheard') return null
   if (source.kind === 'playlist') {
     const options = (playlists.data ?? []).map((p) => ({ value: p.id, label: p.name }))
@@ -549,8 +549,8 @@ type Heard = { name: string; much: number }
 /** What's heard in the tracks it never plays: an instrument, talking (skits, introductions)
  * or a live audience, from how much of the track up. From Humpback's own analysis, so
  * there's nothing to choose until it has listened for them. */
-function Without({ serverId, value, onChange }: { serverId: number; value: Heard[]; onChange: (v: Heard[]) => void }) {
-  const known = useInstruments(serverId).data ?? []
+function Without({ libraryId, value, onChange }: { libraryId: number; value: Heard[]; onChange: (v: Heard[]) => void }) {
+  const known = useInstruments(libraryId).data ?? []
   if (known.length === 0 && value.length === 0) return null
   const left = known.filter((i) => !value.some((w) => w.name === i.name))
   return (
@@ -591,12 +591,12 @@ function Without({ serverId, value, onChange }: { serverId: number; value: Heard
   )
 }
 
-function LeaveOut({ serverId, value, onChange }: { serverId: number; value: LeftOut[]; onChange: (v: LeftOut[]) => void }) {
+function LeaveOut({ libraryId, value, onChange }: { libraryId: number; value: LeftOut[]; onChange: (v: LeftOut[]) => void }) {
   const [kind, setKind] = useState<LeftOut['kind']>('artist')
   const [q, setQ] = useState('')
   const term = q.trim().toLowerCase()
-  const search = usePlaylistSearch(serverId, kind === 'artist' ? q.trim() : '')
-  const tags = useTags(serverId, kind === 'artist' ? 'genre' : kind)
+  const search = usePlaylistSearch(libraryId, kind === 'artist' ? q.trim() : '')
+  const tags = useTags(libraryId, kind === 'artist' ? 'genre' : kind)
   const already = new Set(value.map((x) => `${x.kind}:${x.key}`))
   const found: Found[] = (
     kind === 'artist'

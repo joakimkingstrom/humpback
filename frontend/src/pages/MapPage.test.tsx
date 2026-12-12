@@ -14,7 +14,7 @@ beforeEach(() => {
     if (!url.pathname.startsWith('/api/'))
       // The map's shapes: an empty world is enough here.
       return json({ type: 'Topology', objects: { countries: { type: 'GeometryCollection', geometries: [] } }, arcs: [] })
-    if (url.pathname === '/api/servers')
+    if (url.pathname === '/api/libraries')
       return json([
         {
           id: 1,
@@ -51,7 +51,7 @@ beforeEach(() => {
             listens: 5,
             listening_ms: 0,
             previous_rank: null,
-            rating_key: url.searchParams.get('server_id') === '1' ? 100 : null,
+            rating_key: url.searchParams.get('library_id') === '1' ? 100 : null,
             thumb: null,
           },
         ],

@@ -30,7 +30,7 @@ function setup(folderImages: unknown[]) {
   vi.stubGlobal('fetch', fetch)
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <AlbumArtworkCard serverId={1} albumKey={200} canWrite />
+      <AlbumArtworkCard libraryId={1} albumKey={200} canWrite />
     </QueryClientProvider>,
   )
   return fetch
@@ -72,7 +72,7 @@ describe('Album artwork in the files', () => {
     fireEvent.click(screen.getByRole('button', { name: "the tracks' cover" }))
     await vi.waitFor(async () => {
       const post = fetch.mock.calls.find(([r]) => r.method === 'POST')
-      expect(new URL(post![0].url).pathname).toBe('/api/servers/1/files/albums/200/artwork/folder')
+      expect(new URL(post![0].url).pathname).toBe('/api/libraries/1/files/albums/200/artwork/folder')
       expect(await post![0].clone().json()).toEqual({ source: 'embedded', sha1: SHA, name: 'cover.jpg' })
     })
   })

@@ -57,15 +57,15 @@ beforeEach(() => {
     const url = new URL(input.url)
     const json = (body: unknown, status = 200) =>
       new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-    if (url.pathname === '/api/servers/1/files/duplicates/latest') return json(latest)
-    if (url.pathname === '/api/servers/1/files/duplicates' && input.method === 'POST') {
+    if (url.pathname === '/api/libraries/1/files/duplicates/latest') return json(latest)
+    if (url.pathname === '/api/libraries/1/files/duplicates' && input.method === 'POST') {
       latest = { ...found(new Date().toISOString()), job: { ...found('').job, status: 'running', progress: { done: 10, total: 40 } } }
       return json(
         { id: 5, status: 'queued', progress: {}, stats: {}, error: null, created_at: '2026-11-24T10:00:00Z', finished_at: null },
         201,
       )
     }
-    if (url.pathname === '/api/servers/1/files/duplicates/4/apply')
+    if (url.pathname === '/api/libraries/1/files/duplicates/4/apply')
       return json(
         {
           id: 9,
@@ -96,7 +96,7 @@ function renderDialog(canWrite = true) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <DuplicatesDialog serverId={1} canWrite={canWrite} onClose={() => {}} />
+        <DuplicatesDialog libraryId={1} canWrite={canWrite} onClose={() => {}} />
       </MemoryRouter>
     </QueryClientProvider>,
   )

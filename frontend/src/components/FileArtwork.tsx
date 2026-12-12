@@ -23,11 +23,21 @@ function kb(bytes: number) {
   return bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB` : `${Math.round(bytes / 1000)} KB`
 }
 
-function Picture({ serverId, sha1, caption, warn }: { serverId: number; sha1: string | null | undefined; caption: string; warn?: string }) {
+function Picture({
+  libraryId,
+  sha1,
+  caption,
+  warn,
+}: {
+  libraryId: number
+  sha1: string | null | undefined
+  caption: string
+  warn?: string
+}) {
   return (
     <figure className="w-32 space-y-1">
       {sha1 ? (
-        <img src={pictureUrl(serverId, sha1)} alt="" className="size-32 rounded-lg bg-surface-2 object-cover" />
+        <img src={pictureUrl(libraryId, sha1)} alt="" className="size-32 rounded-lg bg-surface-2 object-cover" />
       ) : (
         <span aria-hidden className="block size-32 rounded-lg bg-surface-2" />
       )}
@@ -43,17 +53,27 @@ function Picture({ serverId, sha1, caption, warn }: { serverId: number; sha1: st
  * An album's artwork in the files: the folder's cover.jpg (and the like) and the covers in
  * its songs, side by side; put one cover in every song, or save a cover.jpg.
  */
-export function AlbumArtworkCard({ serverId, albumKey, canWrite }: { serverId: number; albumKey: number; canWrite: boolean }) {
-  const art = useAlbumArtwork(serverId, albumKey)
+export function AlbumArtworkCard({ libraryId, albumKey, canWrite }: { libraryId: number; albumKey: number; canWrite: boolean }) {
+  const art = useAlbumArtwork(libraryId, albumKey)
   if (!art.data || art.data.songs === 0) return null
   return (
     <Card title="Artwork in the files" collapsible="album-artwork">
-      <ArtworkBody serverId={serverId} albumKey={albumKey} art={art.data} canWrite={canWrite} />
+      <ArtworkBody libraryId={libraryId} albumKey={albumKey} art={art.data} canWrite={canWrite} />
     </Card>
   )
 }
 
-function ArtworkBody({ serverId, albumKey, art, canWrite }: { serverId: number; albumKey: number; art: AlbumArtwork; canWrite: boolean }) {
+function ArtworkBody({
+  libraryId,
+  albumKey,
+  art,
+  canWrite,
+}: {
+  libraryId: number
+  albumKey: number
+  art: AlbumArtwork
+  canWrite: boolean
+}) {
   const covers = art.folder_images.filter((i) => i.kind === 'cover' && i.sha1 && !i.error)
   const sources: [string, string][] = [
     ...covers.map((i): [string, string] => [`folder:${i.path}`, i.path.split('/').at(-1) ?? i.path]),
@@ -61,8 +81,8 @@ function ArtworkBody({ serverId, albumKey, art, canWrite }: { serverId: number; 
   ]
   const [source, setSource] = useState(sources[0]?.[0] ?? '')
   const [maxPx, setMaxPx] = useState(1000)
-  const embed = useEmbedCover(serverId, albumKey)
-  const save = useSaveFolderCover(serverId, albumKey)
+  const embed = useEmbedCover(libraryId, albumKey)
+  const save = useSaveFolderCover(libraryId, albumKey)
   const mostUsed = art.covers[0]
   const hasFolderCover = covers.length > 0
   const allSame = art.covers.length === 1 && art.without_cover === 0
@@ -77,7 +97,7 @@ function ArtworkBody({ serverId, albumKey, art, canWrite }: { serverId: number; 
               art.folder_images.map((i) => (
                 <Picture
                   key={i.path}
-                  serverId={serverId}
+                  libraryId={libraryId}
                   sha1={i.sha1}
                   caption={`${i.path.split('/').at(-1)}${i.width ? ` · ${i.width}×${i.height}` : ''} · ${kb(i.size)}`}
                   warn={i.error ?? undefined}
@@ -94,7 +114,7 @@ function ArtworkBody({ serverId, albumKey, art, canWrite }: { serverId: number; 
             {art.covers.map((c) => (
               <Picture
                 key={c.sha1}
-                serverId={serverId}
+                libraryId={libraryId}
                 sha1={c.sha1}
                 caption={`${c.files} of ${art.songs} ${art.songs === 1 ? 'track' : 'tracks'}${c.width ? ` · ${c.width}×${c.height}` : ''} · ${kb(c.bytes)}`}
                 warn={c.oversized ? 'Bigger than album covers are kept at' : undefined}
@@ -185,9 +205,9 @@ function ArtworkBody({ serverId, albumKey, art, canWrite }: { serverId: number; 
 }
 
 /** Library-wide: songs without covers, covers too big for players (and shrinking them). */
-export function ArtworkSummaryCard({ serverId, canWrite }: { serverId: number; canWrite: boolean }) {
-  const summary = useArtworkSummary(serverId)
-  const shrink = useShrinkCovers(serverId)
+export function ArtworkSummaryCard({ libraryId, canWrite }: { libraryId: number; canWrite: boolean }) {
+  const summary = useArtworkSummary(libraryId)
+  const shrink = useShrinkCovers(libraryId)
   const [maxPx, setMaxPx] = useState(1000)
   const s = summary.data
   if (!s || s.songs === 0) return null

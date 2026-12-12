@@ -27,7 +27,7 @@ beforeEach(() => {
         return json({ id: 1, kind: 'artist', title: 'Budgie', into_title: 'Budgie', created_at: '2026-12-12T10:00:00Z' }, 201)
       }
       if (url === '/api/auth/me') return json({ id: 1, username: 'me', is_admin: admin })
-      if (url === '/api/servers') return json([{ id: 5, name: 'Music', kind: 'own', music_section_keys: ['1'] }])
+      if (url === '/api/libraries') return json([{ id: 5, name: 'Music', kind: 'own', music_section_keys: ['1'] }])
       if (url === '/api/merges/candidates') return json({ item: other, candidates: at.searchParams.get('q') ? [] : [budgie] })
       if (url === '/api/merges')
         return json({ merges: [{ id: 3, kind: 'album', title: 'The Stage', into_title: 'The Stage', created_at: '2026-12-12T10:00:00Z' }] })
@@ -52,7 +52,7 @@ function show(path = '/library/artists', extra: React.ReactNode = null) {
   )
 }
 
-const open = () => act(() => openQuickMenu({ kind: 'artist', serverId: 5, key: 195, title: 'Budgie' }, { x: 10, y: 10 }))
+const open = () => act(() => openQuickMenu({ kind: 'artist', libraryId: 5, key: 195, title: 'Budgie' }, { x: 10, y: 10 }))
 
 it('merges an artist with the one chosen, keeping the version picked', async () => {
   show()
@@ -94,7 +94,7 @@ it('has no merge in Play, nor for someone who isn’t an admin', async () => {
 })
 
 it('lists what was merged, to take back', async () => {
-  show('/settings', <MergedCard serverId={5} />)
+  show('/settings', <MergedCard libraryId={5} />)
   fireEvent.click(await screen.findByRole('button', { name: 'Take back merging The Stage into The Stage' }))
   await waitFor(() => expect(sent).toEqual([{ method: 'DELETE', url: '/api/merges/3', body: null }]))
 })

@@ -35,9 +35,9 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: Request) => {
       const url = new URL(input.url)
-      if (url.pathname === '/api/servers/1/library/artists/100') return json(artist(100, 'Various Artists', ''))
-      if (url.pathname === '/api/servers/1/library/artists/200') return json(artist(200, 'Chet Baker', 'An American trumpeter.'))
-      if (url.pathname === '/api/servers/1/library/search')
+      if (url.pathname === '/api/libraries/1/library/artists/100') return json(artist(100, 'Various Artists', ''))
+      if (url.pathname === '/api/libraries/1/library/artists/200') return json(artist(200, 'Chet Baker', 'An American trumpeter.'))
+      if (url.pathname === '/api/libraries/1/library/search')
         return json({
           artists:
             url.searchParams.get('q') === 'Chet Baker'
@@ -50,7 +50,7 @@ beforeEach(() => {
           songs: [],
         })
       if (url.pathname.endsWith('/members')) return json({ status: 'none', members: [] })
-      if (url.pathname === '/api/servers/1/library/albums/300')
+      if (url.pathname === '/api/libraries/1/library/albums/300')
         return json({
           rating_key: 300,
           title: 'Jazz After Dinner',
@@ -61,7 +61,7 @@ beforeEach(() => {
           user_rating: null,
           plays: 0,
         })
-      if (url.pathname === '/api/servers/1/sonic/tracks/500')
+      if (url.pathname === '/api/libraries/1/sonic/tracks/500')
         return json({
           audio_id: 'flac-md5:1',
           measures: { key: 'A', mode: 'minor', key_strength: 0.8, tempo_bpm: 119.6, tempo_strength: 0.4 },
@@ -74,7 +74,7 @@ beforeEach(() => {
           curves: {},
           instruments: [{ name: 'Trumpet', share: 0.5, along: '0099' }],
         })
-      if (url.pathname.startsWith('/api/servers/1/sonic/tracks/')) return new Response('{}', { status: 404 })
+      if (url.pathname.startsWith('/api/libraries/1/sonic/tracks/')) return new Response('{}', { status: 404 })
       return json({})
     }),
   )
@@ -88,7 +88,7 @@ function show(it: QueueItem) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <About serverId={1} item={it} />
+        <About libraryId={1} item={it} />
       </MemoryRouter>
     </QueryClientProvider>,
   )

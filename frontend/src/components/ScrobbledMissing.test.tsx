@@ -18,7 +18,7 @@ beforeEach(() => {
           sent.push(await input.json())
           return new Response(null, { status: 204 })
         }
-        return json([{ key: 'muse', name: 'Muse', hidden: true, server_id: null, rating_key: null, linked_to: null }])
+        return json([{ key: 'muse', name: 'Muse', hidden: true, library_id: null, rating_key: null, linked_to: null }])
       }
       if (url.pathname === '/api/stats/missing-artists')
         return json([
@@ -40,7 +40,7 @@ afterEach(() => {
 const show = () =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <ScrobbledMissing serverId={1} />
+      <ScrobbledMissing libraryId={1} />
     </QueryClientProvider>,
   )
 
@@ -61,7 +61,7 @@ it('hides one, links one to a library artist, and shows them again', async () =>
   fireEvent.click(screen.getByRole('button', { name: 'Link British Sea Power to an artist in your library' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Sea Power' }))
   await waitFor(() =>
-    expect(sent.at(-1)).toEqual({ key: 'british sea power', name: 'British Sea Power', choice: 'link', server_id: 1, rating_key: 140 }),
+    expect(sent.at(-1)).toEqual({ key: 'british sea power', name: 'British Sea Power', choice: 'link', library_id: 1, rating_key: 140 }),
   )
 
   fireEvent.click(await screen.findByRole('button', { name: 'Hidden and linked (1)' }))

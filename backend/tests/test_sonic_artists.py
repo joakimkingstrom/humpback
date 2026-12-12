@@ -49,15 +49,15 @@ async def test_sounds_like_on_a_library_of_our_own(
     app: FastAPI, plex: FakePlex, tmp_path: Path
 ) -> None:
     owner, sid = await owner_with_library(app, plex)
-    server_id = await _folder()
+    library_id = await _folder()
     path = tmp_path / "sonic.db"
     # Radiohead (100) has 300 and 301, Portishead (101) 304, the third artist (102) 305.
     vectors = {300: [1, 0, 0, 0], 301: [1, 0.1, 0, 0], 304: [0.9, 0.3, 0, 0], 305: [0.2, 1, 0, 0]}
     results_file(path, vectors)
     data_dir = get_settings().data_dir
-    assert await _read(path) == {server_id: 4}
+    assert await _read(path) == {library_id: 4}
     numbers(data_dir, {f"flac-md5:{key:032x}": vector for key, vector in vectors.items()})
-    url = f"/api/servers/{sid}/library/artists/100/sounds-like"
+    url = f"/api/libraries/{sid}/library/artists/100/sounds-like"
     async with get_sessionmaker()() as db:
         # A Plex server's are Plex's to say: nothing is worked out for it.
         assert await sonic_artists.scan_due(db, data_dir) == {}
@@ -65,7 +65,7 @@ async def test_sounds_like_on_a_library_of_our_own(
         await db.execute(update(Library).values(kind="own"))
         await db.execute(update(UserServer).values(connection_kind="own"))
         await db.commit()
-        assert await sonic_artists.scan_due(db, data_dir) == {server_id: 6}
+        assert await sonic_artists.scan_due(db, data_dir) == {library_id: 6}
         links = await db.execute(
             select(
                 SonicNeighbour.artist_rating_key,
@@ -83,7 +83,7 @@ async def test_sounds_like_on_a_library_of_our_own(
         assert await sonic_artists.scan_due(db, data_dir, later) == {}
         await db.execute(update(SonicImport).values(imported_at=later))
         await db.commit()
-        assert await sonic_artists.scan_due(db, data_dir, later) == {server_id: 6}
+        assert await sonic_artists.scan_due(db, data_dir, later) == {library_id: 6}
         assert (await db.scalar(select(SonicScan.links))) == 6
     # The artist's page: the closest first.
     near = (await owner.get(url)).json()

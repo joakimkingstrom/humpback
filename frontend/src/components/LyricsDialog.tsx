@@ -47,12 +47,12 @@ const LOOKUP_MODES: { value: LyricsLookupMode; label: string }[] = [
 ]
 
 export function LyricsPanel({
-  serverId,
+  libraryId,
   albums,
   canWrite,
   jobId: startJob = null,
 }: {
-  serverId: number
+  libraryId: number
   /** Album keys; empty for the whole library. */
   albums: number[]
   canWrite: boolean
@@ -70,7 +70,7 @@ export function LyricsPanel({
   const [stopping, setStopping] = useState<'stop' | 'cancel' | null>(null)
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [undoWritten, setUndoWritten] = useState(true)
-  const plan = useLyricsPlan(serverId, jobId, to, overwrite)
+  const plan = useLyricsPlan(libraryId, jobId, to, overwrite)
   const nowhere = !to.sidecar && !to.lyricsfile && !to.embedded
 
   const start = async () => {
@@ -79,7 +79,7 @@ export function LyricsPanel({
     setWritten(null)
     try {
       const write = asFound && canWrite ? { ...to, overwrite } : null
-      setJobId((await bulk.lookUpLyrics(serverId, albums, mode, write)).id)
+      setJobId((await bulk.lookUpLyrics(libraryId, albums, mode, write)).id)
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -90,7 +90,7 @@ export function LyricsPanel({
     setWriting(true)
     setError(null)
     try {
-      setWritten(await bulk.writeLyrics(serverId, jobId!, to, overwrite))
+      setWritten(await bulk.writeLyrics(libraryId, jobId!, to, overwrite))
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -103,7 +103,7 @@ export function LyricsPanel({
     setConfirmCancel(false)
     setError(null)
     try {
-      await bulk.stopLyrics(serverId, jobId!, cancel, undoWritten)
+      await bulk.stopLyrics(libraryId, jobId!, cancel, undoWritten)
       await plan.refetch()
     } catch (e) {
       setError(errorMessage(e))
@@ -357,17 +357,17 @@ export function LyricsPanel({
 
 /** The lyrics panel for some albums (Library → Edit → Tags). */
 export function LyricsDialog({
-  serverId,
+  libraryId,
   albums,
   canWrite,
   onClose,
 }: {
-  serverId: number
+  libraryId: number
   albums: number[]
   canWrite: boolean
   onClose: () => void
 }) {
-  const refresh = useRefreshFiles(serverId)
+  const refresh = useRefreshFiles(libraryId)
   const what = albums.length ? `${formatCount(albums.length)} ${albums.length === 1 ? 'album' : 'albums'}` : 'the whole library'
   return (
     <Dialog
@@ -378,7 +378,7 @@ export function LyricsDialog({
         onClose()
       }}
     >
-      <LyricsPanel serverId={serverId} albums={albums} canWrite={canWrite} />
+      <LyricsPanel libraryId={libraryId} albums={albums} canWrite={canWrite} />
     </Dialog>
   )
 }

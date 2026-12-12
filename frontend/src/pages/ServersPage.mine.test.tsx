@@ -27,10 +27,10 @@ beforeEach(() => {
       const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
       if (input.method !== 'GET') sent.push(`${input.method} ${url.pathname}`)
       if (url.pathname === '/api/auth/me') return json({ id: 2, username: 'friend', plex: true, is_admin: admin, preferences: {} })
-      if (url.pathname === '/api/servers') return json([server])
+      if (url.pathname === '/api/libraries') return json([server])
       if (url.pathname === '/api/own-library/import/7/mine') return json({ tracks: 40, matched: 30, ratings: 12, played: 1 })
-      if (url.pathname === '/api/servers/7/sections') return json([])
-      if (url.pathname === '/api/servers/7/sync')
+      if (url.pathname === '/api/libraries/7/sections') return json([])
+      if (url.pathname === '/api/libraries/7/sync')
         return json({
           active: null,
           last: null,

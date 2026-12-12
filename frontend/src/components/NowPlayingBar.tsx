@@ -84,12 +84,12 @@ export function NowPlayingBar() {
   const [mini, setMini] = useMiniPlayer()
   const item = current()
   // What's fixed at the foot of the page (the background's button) moves up above the bar.
-  const barShown = Boolean(item) && player.serverId !== null && !mini
+  const barShown = Boolean(item) && player.libraryId !== null && !mini
   useEffect(() => {
     document.documentElement.style.setProperty('--np-bottom', barShown ? `${BAR_HEIGHT}px` : '0px')
     return () => document.documentElement.style.setProperty('--np-bottom', '0px')
   }, [barShown])
-  if (!item || player.serverId === null) {
+  if (!item || player.libraryId === null) {
     // Nothing playing (a radio that couldn't start, say): the message on its own.
     return player.error ? (
       <div className="fixed bottom-4 left-4 z-30 max-md:hidden">
@@ -148,10 +148,10 @@ function Frame({
   const frac = player.duration ? player.position / player.duration : 0
   // The song's curve along the top edge, as in now playing, while the pointer's on it (else the
   // plain line, as in the mini player's ring, and while there's no curve).
-  const levels = useLevels(player.serverId, item.rating_key)
+  const levels = useLevels(player.libraryId, item.rating_key)
   const curve = useMemo(() => rise(heights(levels.data ?? []), 1000), [levels.data])
   // (Beta, when it's turned on and the track's been analysed: the sound curve's bars.)
-  const sound = useSoundCurves(player.serverId, item.rating_key)
+  const sound = useSoundCurves(player.libraryId, item.rating_key)
   const bars = useMemo(() => soundBars(levels.data ?? [], sound), [levels.data, sound])
   // (Not while the bar grows out of the mini player: the curve is drawn for the whole bar.)
   const curvable = Boolean(curve) && !isMini && !mini && !moving
@@ -231,7 +231,7 @@ function Frame({
   }, [mini])
 
   const busy = player.status === 'playing' || player.status === 'loading'
-  const src = imageUrl(player.serverId!, item.thumb, 320)
+  const src = imageUrl(player.libraryId!, item.thumb, 320)
   return (
     <section
       ref={frame}
@@ -244,7 +244,7 @@ function Frame({
         className="pop-bar absolute inset-0 overflow-hidden border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
       >
         <div ref={parts} className="absolute left-[78px] top-0 flex h-[76px] items-center gap-4 pr-4">
-          <SongText item={item} serverId={player.serverId} />
+          <SongText item={item} libraryId={player.libraryId} />
           <Controls player={player} />
           <div className="flex flex-1 items-center justify-end gap-1">
             <MoarButton />
@@ -342,10 +342,10 @@ function PlayPauseGlyph({ busy }: { busy: boolean }) {
 /** The track's title over its artist and album (links to them); to their right its stars (as
  * tall as MOAR!), and its format after them: those only while the words fit beside them (on a
  * narrower window, or a longer title, they make way rather than cut the words short). */
-function SongText({ item, serverId }: { item: QueueItem; serverId: number | null }) {
-  const stars = serverId !== null && (
+function SongText({ item, libraryId }: { item: QueueItem; libraryId: number | null }) {
+  const stars = libraryId !== null && (
     <RateStars
-      serverId={serverId}
+      libraryId={libraryId}
       ratingKey={item.rating_key}
       value={item.user_rating}
       label={`Rate ${item.title}`}
@@ -381,10 +381,10 @@ function SongText({ item, serverId }: { item: QueueItem; serverId: number | null
       <div ref={words} className="min-w-0">
         <div
           className="truncate text-sm font-semibold"
-          {...(serverId !== null
+          {...(libraryId !== null
             ? menuProps({
                 kind: 'song',
-                serverId,
+                libraryId,
                 key: item.rating_key,
                 title: item.title,
                 artist: item.artist,
@@ -403,8 +403,8 @@ function SongText({ item, serverId }: { item: QueueItem; serverId: number | null
             <Link
               to={`/library/artists/${item.artist_rating_key}`}
               className={link}
-              {...(serverId !== null
-                ? menuProps({ kind: 'artist', serverId, key: item.artist_rating_key, title: item.artist ?? 'Artist' })
+              {...(libraryId !== null
+                ? menuProps({ kind: 'artist', libraryId, key: item.artist_rating_key, title: item.artist ?? 'Artist' })
                 : {})}
             >
               {item.artist}
@@ -420,10 +420,10 @@ function SongText({ item, serverId }: { item: QueueItem; serverId: number | null
                 <Link
                   to={`/library/albums/${item.album_rating_key}`}
                   className={link}
-                  {...(serverId !== null
+                  {...(libraryId !== null
                     ? menuProps({
                         kind: 'album',
-                        serverId,
+                        libraryId,
                         key: item.album_rating_key,
                         title: item.album,
                         artist: item.artist,

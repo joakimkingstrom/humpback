@@ -492,14 +492,14 @@ function Shows({ settings }: { settings: LiveSettings }) {
             <h2 className="text-sm font-semibold text-muted">{label}</h2>
             <ul className="divide-y divide-border overflow-hidden pop-card rounded-2xl border border-border bg-surface">
               {list.map((show) => (
-                <GigRow key={show.id} show={show} serverId={active?.id ?? null} />
+                <GigRow key={show.id} show={show} libraryId={active?.id ?? null} />
               ))}
             </ul>
           </section>
         ))
       )}
 
-      <HiddenGigs shows={shows.data.hidden ?? []} serverId={active?.id ?? null} />
+      <HiddenGigs shows={shows.data.hidden ?? []} libraryId={active?.id ?? null} />
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted">
         {settings.sources.includes('jambase') && (
@@ -528,7 +528,7 @@ function Shows({ settings }: { settings: LiveSettings }) {
 }
 
 /** The gigs you hid, folded away at the bottom, each with Unhide. */
-function HiddenGigs({ shows, serverId }: { shows: LiveShow[]; serverId: number | null }) {
+function HiddenGigs({ shows, libraryId }: { shows: LiveShow[]; libraryId: number | null }) {
   const [open, setOpen] = useState(false)
   if (shows.length === 0) return null
   return (
@@ -559,7 +559,7 @@ function HiddenGigs({ shows, serverId }: { shows: LiveShow[]; serverId: number |
           aria-label="Hidden gigs"
         >
           {shows.map((show) => (
-            <GigRow key={show.id} show={show} serverId={serverId} />
+            <GigRow key={show.id} show={show} libraryId={libraryId} />
           ))}
         </ul>
       )}

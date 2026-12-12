@@ -6,46 +6,48 @@ import type { SourceSpec } from './artwork'
 
 export type AlbumCover = Schemas['AlbumCoverOut']
 // The list's filter, as the API defines it (`show`).
-export type CoverFilter = NonNullable<NonNullable<paths['/api/servers/{server_id}/artwork/albums']['get']['parameters']['query']>['show']>
+export type CoverFilter = NonNullable<
+  NonNullable<paths['/api/libraries/{library_id}/artwork/albums']['get']['parameters']['query']>['show']
+>
 // Low resolution: under this many pixels on the shorter side.
 export type LowPx = 600 | 1000 | 1500
 export type CoverSort = 'name' | 'added' | 'changed' | 'smallest'
 export type CoverSource = 'coverartarchive' | 'deezer' | 'itunes' | 'tidal' | 'fanart' | 'search'
 
 const keys = {
-  all: (serverId: number) => ['servers', serverId, 'artwork', 'albums'] as const,
-  list: (serverId: number, show: CoverFilter, q: string, lowPx: LowPx, sort: CoverSort | null) =>
-    ['servers', serverId, 'artwork', 'albums', 'list', { show, q, lowPx, sort }] as const,
-  candidates: (serverId: number, key: number, source: CoverSource, q: string) =>
-    ['servers', serverId, 'artwork', 'albums', 'candidates', key, source, q] as const,
+  all: (libraryId: number) => ['servers', libraryId, 'artwork', 'albums'] as const,
+  list: (libraryId: number, show: CoverFilter, q: string, lowPx: LowPx, sort: CoverSort | null) =>
+    ['servers', libraryId, 'artwork', 'albums', 'list', { show, q, lowPx, sort }] as const,
+  candidates: (libraryId: number, key: number, source: CoverSource, q: string) =>
+    ['servers', libraryId, 'artwork', 'albums', 'candidates', key, source, q] as const,
   tidal: ['admin', 'tidal'] as const,
 }
 
 /** One album and its cover (owners), as the list has it: to change it from the album's page. */
-export function useAlbumCover(serverId: number, key: number, enabled = true) {
+export function useAlbumCover(libraryId: number, key: number, enabled = true) {
   return useQuery({
-    queryKey: [...keys.all(serverId), 'one', key],
+    queryKey: [...keys.all(libraryId), 'one', key],
     enabled,
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/artwork/albums/{rating_key}', {
-          params: { path: { server_id: serverId, rating_key: key } },
+        api.GET('/api/libraries/{library_id}/artwork/albums/{rating_key}', {
+          params: { path: { library_id: libraryId, rating_key: key } },
         }),
       ),
   })
 }
 
 /** Albums and their covers: by default the ones most in need of a better cover. */
-export function useAlbumCovers(serverId: number, show: CoverFilter, q: string, lowPx: LowPx = 600, sort: CoverSort | null = null) {
+export function useAlbumCovers(libraryId: number, show: CoverFilter, q: string, lowPx: LowPx = 600, sort: CoverSort | null = null) {
   return useInfiniteQuery({
-    queryKey: keys.list(serverId, show, q, lowPx, sort),
+    queryKey: keys.list(libraryId, show, q, lowPx, sort),
     initialPageParam: 0,
     placeholderData: keepPreviousData,
     queryFn: ({ pageParam }) =>
       unwrap(
-        api.GET('/api/servers/{server_id}/artwork/albums', {
+        api.GET('/api/libraries/{library_id}/artwork/albums', {
           params: {
-            path: { server_id: serverId },
+            path: { library_id: libraryId },
             query: { show, q: q || undefined, low_px: lowPx, sort: sort ?? undefined, offset: pageParam, limit: 60 },
           },
         }),
@@ -60,22 +62,22 @@ export function useAlbumCovers(serverId: number, show: CoverFilter, q: string, l
 }
 
 /** The sources usable here (Tidal and fanart.tv once set up, web search while it answers). */
-export function useCoverSources(serverId: number) {
+export function useCoverSources(libraryId: number) {
   return useQuery({
-    queryKey: [...keys.all(serverId), 'sources'],
+    queryKey: [...keys.all(libraryId), 'sources'],
     staleTime: 5 * 60_000,
-    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/artwork/albums/sources', { params: { path: { server_id: serverId } } })),
+    queryFn: () => unwrap(api.GET('/api/libraries/{library_id}/artwork/albums/sources', { params: { path: { library_id: libraryId } } })),
   })
 }
 
-export function useCoverCandidates(serverId: number, key: number, source: CoverSource, q = '') {
+export function useCoverCandidates(libraryId: number, key: number, source: CoverSource, q = '') {
   return useQuery({
-    queryKey: keys.candidates(serverId, key, source, q),
+    queryKey: keys.candidates(libraryId, key, source, q),
     staleTime: 10 * 60_000,
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/artwork/albums/{rating_key}/candidates', {
-          params: { path: { server_id: serverId, rating_key: key }, query: { source, q: q || undefined } },
+        api.GET('/api/libraries/{library_id}/artwork/albums/{rating_key}/candidates', {
+          params: { path: { library_id: libraryId, rating_key: key }, query: { source, q: q || undefined } },
         }),
       ),
   })
@@ -85,7 +87,7 @@ type Preview = { url: string | null; width: number | null; height: number | null
 const EMPTY: Preview = { url: null, width: null, height: null, loading: false, error: null }
 
 /** The cover as it would be saved, with its size. */
-export function useCoverPreview(serverId: number, key: number, source: SourceSpec | null, square: boolean) {
+export function useCoverPreview(libraryId: number, key: number, source: SourceSpec | null, square: boolean) {
   const [state, setState] = useState<Preview>(EMPTY)
   const body = source ? JSON.stringify({ source, square }) : null
   useEffect(() => {
@@ -95,7 +97,7 @@ export function useCoverPreview(serverId: number, key: number, source: SourceSpe
     const timer = window.setTimeout(async () => {
       setState((s) => ({ ...s, loading: true, error: null }))
       try {
-        const res = await fetch(`/api/servers/${serverId}/artwork/albums/${key}/preview`, {
+        const res = await fetch(`/api/libraries/${libraryId}/artwork/albums/${key}/preview`, {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'content-type': 'application/json', 'X-Humpback': '1' },
@@ -119,21 +121,21 @@ export function useCoverPreview(serverId: number, key: number, source: SourceSpe
       window.clearTimeout(timer)
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [serverId, key, body])
+  }, [libraryId, key, body])
   return body ? state : EMPTY
 }
 
-export function useApplyCover(serverId: number) {
+export function useApplyCover(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ key, source, square }: { key: number; source: SourceSpec; square: boolean }) =>
       unwrap(
-        api.POST('/api/servers/{server_id}/artwork/albums/{rating_key}/apply', {
-          params: { path: { server_id: serverId, rating_key: key } },
+        api.POST('/api/libraries/{library_id}/artwork/albums/{rating_key}/apply', {
+          params: { path: { library_id: libraryId, rating_key: key } },
           body: { source, square },
         }),
       ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.all(serverId) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.all(libraryId) }),
   })
 }
 
@@ -141,42 +143,42 @@ export type BestOutcome = Schemas['AlbumBestOut']
 export type BestSource = NonNullable<Schemas['BestCoversJobIn']['sources']>[number]
 
 /** The best match (this very album, at least 1000 × 1000) found and saved to Plex. */
-export function useApplyBest(serverId: number) {
+export function useApplyBest(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (key: number) =>
       unwrap(
-        api.POST('/api/servers/{server_id}/artwork/albums/{rating_key}/best', {
-          params: { path: { server_id: serverId, rating_key: key } },
+        api.POST('/api/libraries/{library_id}/artwork/albums/{rating_key}/best', {
+          params: { path: { library_id: libraryId, rating_key: key } },
         }),
       ),
     onSuccess: (out) => {
-      if (out.outcome === 'applied') void qc.invalidateQueries({ queryKey: keys.all(serverId) })
+      if (out.outcome === 'applied') void qc.invalidateQueries({ queryKey: keys.all(libraryId) })
     },
   })
 }
 
 /** The best match for every album the list shows (a background artwork job). */
-export function useStartBestCovers(serverId: number) {
+export function useStartBestCovers(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: Schemas['BestCoversJobIn']) =>
-      unwrap(api.POST('/api/servers/{server_id}/artwork/albums/best', { params: { path: { server_id: serverId } }, body })),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['servers', serverId, 'artwork', 'jobs'] }),
+      unwrap(api.POST('/api/libraries/{library_id}/artwork/albums/best', { params: { path: { library_id: libraryId } }, body })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['servers', libraryId, 'artwork', 'jobs'] }),
   })
 }
 
-export function useKeepCover(serverId: number) {
+export function useKeepCover(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ key, kept }: { key: number; kept: boolean }) =>
       unwrap(
-        api.PUT('/api/servers/{server_id}/artwork/albums/{rating_key}/keep', {
-          params: { path: { server_id: serverId, rating_key: key } },
+        api.PUT('/api/libraries/{library_id}/artwork/albums/{rating_key}/keep', {
+          params: { path: { library_id: libraryId, rating_key: key } },
           body: { kept },
         }),
       ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.all(serverId) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.all(libraryId) }),
   })
 }
 

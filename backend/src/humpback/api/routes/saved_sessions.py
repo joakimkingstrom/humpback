@@ -23,7 +23,7 @@ from humpback.api.schemas import (
 )
 from humpback.db.models import SavedSession, utcnow
 
-router = APIRouter(prefix="/api/servers/{server_id}/player/sessions", tags=["player"])
+router = APIRouter(prefix="/api/libraries/{library_id}/player/sessions", tags=["player"])
 
 KEEP = dt.timedelta(days=7)
 MOST = 20  # per account and server: the oldest go
@@ -45,9 +45,9 @@ def _out(s: SavedSession) -> SavedSessionOut:
 
 
 @router.get("", response_model=list[SavedSessionOut])
-async def list_sessions(server_id: int, db: DbDep, user: UserDep) -> list[SavedSessionOut]:
+async def list_sessions(library_id: int, db: DbDep, user: UserDep) -> list[SavedSessionOut]:
     """The saved sessions, newest first (older than a week: gone)."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     await db.execute(
         delete(SavedSession).where(
             SavedSession.user_id == user.id, SavedSession.created_at < utcnow() - KEEP
@@ -64,9 +64,9 @@ async def list_sessions(server_id: int, db: DbDep, user: UserDep) -> list[SavedS
 
 @router.post("", response_model=SavedSessionOut, status_code=status.HTTP_201_CREATED)
 async def save_session(
-    server_id: int, body: SavedSessionIn, db: DbDep, user: UserDep
+    library_id: int, body: SavedSessionIn, db: DbDep, user: UserDep
 ) -> SavedSessionOut:
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     s = SavedSession(
         user_id=user.id,
         user_server_id=us.id,
@@ -99,9 +99,9 @@ async def save_session(
 
 
 @router.delete("/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_session(server_id: int, session_id: int, db: DbDep, user: UserDep) -> None:
+async def delete_session(library_id: int, session_id: int, db: DbDep, user: UserDep) -> None:
     """Forget one (resuming one does too, from the client)."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     result = await db.execute(
         delete(SavedSession).where(
             SavedSession.id == session_id,

@@ -40,7 +40,7 @@ EVERY_YEARS = 10  # number ones 10, 20, 30... years ago
 NUMBER_ONE_REACH = dt.timedelta(days=400)
 
 
-async def _library(db: DbDep, server_id: int, on: dt.date) -> list[TodayLibraryOut]:
+async def _library(db: DbDep, library_id: int, on: dt.date) -> list[TodayLibraryOut]:
     day = month_day(on)
     found: list[tuple[TodayLibraryOut, int]] = []
     # Albums: Plex gives 1 January when only the year is known, so not on that day.
@@ -59,12 +59,12 @@ async def _library(db: DbDep, server_id: int, on: dt.date) -> list[TodayLibraryO
             .outerjoin(
                 Artist,
                 and_(
-                    Artist.server_id == Album.server_id,
+                    Artist.library_id == Album.library_id,
                     Artist.rating_key == Album.artist_rating_key,
                 ),
             )
             .where(
-                Album.server_id == server_id,
+                Album.library_id == library_id,
                 Album.released.is_not(None),
                 func.to_char(Album.released, "MM-DD") == day,
                 Album.released < on,
@@ -98,7 +98,7 @@ async def _library(db: DbDep, server_id: int, on: dt.date) -> list[TodayLibraryO
             ArtistDay.day,
         )
         .join(ArtistDay, ArtistDay.mbid == Artist.mbid)
-        .where(Artist.server_id == server_id, ArtistDay.month_day == day, ArtistDay.day < on)
+        .where(Artist.library_id == library_id, ArtistDay.month_day == day, ArtistDay.day < on)
     )
     seen_artists: set[tuple[int, str]] = set()
     for key, name, thumb, pop, kind, when in artist_rows.all():
@@ -170,7 +170,7 @@ async def _in_library(
         (
             await db.execute(
                 select(Track.rating_key, Track.album_rating_key).where(
-                    Track.server_id == us.server_id, Track.rating_key.in_(keys)
+                    Track.library_id == us.library_id, Track.rating_key.in_(keys)
                 )
             )
         ).all()
@@ -203,11 +203,11 @@ async def _in_library(
 async def today(
     db: DbDep,
     user: UserDep,
-    server_id: int,
+    library_id: int,
     date: Annotated[dt.date | None, Query(description="The browser's day.")] = None,
 ) -> TodayOut:
     """What happened on this day (the browser's), in your library and in music."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     on = date or dt.date.today()
     day = month_day(on)
     prefs = Preferences.model_validate(user.preferences or {})
@@ -231,7 +231,7 @@ async def today(
     await _in_library(db, user.id, us, number_ones)
     return TodayOut(
         day=day,
-        library=await _library(db, us.server_id, on),
+        library=await _library(db, us.library_id, on),
         number_ones=number_ones,
         events=sorted(
             (

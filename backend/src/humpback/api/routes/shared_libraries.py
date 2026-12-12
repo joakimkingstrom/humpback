@@ -122,7 +122,7 @@ async def _track(db: AsyncSession, key: int) -> tuple[int, Track]:
     track = (
         await db.scalar(
             select(Track).where(
-                Track.server_id == own.id,
+                Track.library_id == own.id,
                 Track.section_key == own_library.SECTION,
                 Track.rating_key == key,
                 Track.part_key.is_not(None),
@@ -179,7 +179,7 @@ async def play(
     if read is None or grant is None or peer is None or grant.what != serving.WHAT:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This link no longer plays")
     _, key, target = read
-    server_id, track = await _track(db, key)
+    library_id, track = await _track(db, key)
     if serving.over_allowance(grant, peer):
         raise _used_up(peer)
     byte_range = request.headers.get("range")
@@ -190,7 +190,7 @@ async def play(
         await db.execute(serving.sent(grant_id, 0, started=byte_range in (None, "", "bytes=0-")))
         await db.commit()
         await release(db)  # (converting can take a while)
-        client = LibraryClient(settings, http, server_id, 0)
+        client = LibraryClient(settings, http, library_id, 0)
         if target is not None:
             resp = await stream_converted(settings, client, track, target, byte_range)  # type: ignore[arg-type]
         else:
@@ -269,7 +269,7 @@ async def redirect(
 ) -> RedirectResponse:
     """Where a track with no file here is played from: the paired server that shares it
     with this person, with a link asked for on their behalf. Their app goes straight there."""
-    found = await shared.source(db, user.id, track.server_id, track.rating_key)
+    found = await shared.source(db, user.id, track.library_id, track.rating_key)
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This track has no file")
     peer, item = found

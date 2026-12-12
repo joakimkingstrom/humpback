@@ -62,7 +62,7 @@ export function GigStats() {
               <li key={a.name} className="flex items-center gap-3">
                 <span className="w-5 shrink-0 text-right text-xs text-muted tabular-nums">{i + 1}</span>
                 <span className="min-w-0 flex-1 truncate">
-                  {a.rating_key != null && a.server_id === active?.id ? (
+                  {a.rating_key != null && a.library_id === active?.id ? (
                     <Link to={`/library/artists/${a.rating_key}`} className="hover:underline">
                       {a.name}
                     </Link>

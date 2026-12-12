@@ -100,12 +100,12 @@ describe('Editing tags', () => {
       const url = new URL(input.url)
       const json = (body: unknown, status = 200) =>
         new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-      if (url.pathname === '/api/servers/1/files/albums/200')
+      if (url.pathname === '/api/libraries/1/files/albums/200')
         return json({ scanned: true, tracks: [row(300, 11, 'Airbag', 1), row(301, 12, 'Paranoid Android', 2, { artist: 'radiohead' })] })
-      if (url.pathname === '/api/servers/1/files/summary')
+      if (url.pathname === '/api/libraries/1/files/summary')
         return json({ mapped: true, tag_editing: true, files: 2, matched: 2, errors: 0, active: null, last: null })
-      if (url.pathname === '/api/servers/1/files/changes') return json(history)
-      if (url.pathname === '/api/servers/1/files/edits' || url.pathname === '/api/servers/1/files/undo')
+      if (url.pathname === '/api/libraries/1/files/changes') return json(history)
+      if (url.pathname === '/api/libraries/1/files/edits' || url.pathname === '/api/libraries/1/files/undo')
         return json({ ...history[0], id: 8, status: 'queued', changes: [] }, 201)
       return json({ detail: 'Not found' }, 404)
     })
@@ -113,7 +113,7 @@ describe('Editing tags', () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter>
-          <AlbumFiles serverId={1} albumKey={200} />
+          <AlbumFiles libraryId={1} albumKey={200} />
         </MemoryRouter>
       </QueryClientProvider>,
     )
@@ -162,22 +162,22 @@ describe('Editing tags', () => {
       const url = new URL(input.url)
       const json = (body: unknown, status = 200) =>
         new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-      if (url.pathname === '/api/servers/1/files/albums/200')
+      if (url.pathname === '/api/libraries/1/files/albums/200')
         return json({
           scanned: true,
           tracks: [row(300, 11, 'Airbag', 1, { label: 'Parlophone' }), row(301, 12, 'Paranoid Android', 2, { label: 'Parlophone' })],
         })
-      if (url.pathname === '/api/servers/1/files/summary')
+      if (url.pathname === '/api/libraries/1/files/summary')
         return json({ mapped: true, tag_editing: true, files: 2, matched: 2, errors: 0, active: null, last: null })
-      if (url.pathname === '/api/servers/1/files/changes') return json([])
-      if (url.pathname === '/api/servers/1/files/edits') return json({ ...history[0], id: 8, status: 'queued', changes: [] }, 201)
+      if (url.pathname === '/api/libraries/1/files/changes') return json([])
+      if (url.pathname === '/api/libraries/1/files/edits') return json({ ...history[0], id: 8, status: 'queued', changes: [] }, 201)
       return json({ detail: 'Not found' }, 404)
     })
     vi.stubGlobal('fetch', fetch)
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter>
-          <AlbumFiles serverId={1} albumKey={200} />
+          <AlbumFiles libraryId={1} albumKey={200} />
         </MemoryRouter>
       </QueryClientProvider>,
     )

@@ -42,7 +42,7 @@ describe('Renaming files', () => {
     const onClose = vi.fn()
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <RenameFiles serverId={1} scope="album" scopeKey={200} canWrite onClose={onClose} />
+        <RenameFiles libraryId={1} scope="album" scopeKey={200} canWrite onClose={onClose} />
       </QueryClientProvider>,
     )
     const field = screen.getByRole('textbox', { name: 'Template' })

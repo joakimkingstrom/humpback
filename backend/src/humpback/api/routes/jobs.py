@@ -44,12 +44,12 @@ MODELS: dict[str, Any] = {
 }
 
 
-async def _owns_server(db: DbDep, user: User, server_id: int) -> bool:
+async def _owns_server(db: DbDep, user: User, library_id: int) -> bool:
     return (
         await db.scalar(
             select(UserServer.id).where(
                 UserServer.user_id == user.id,
-                UserServer.server_id == server_id,
+                UserServer.library_id == library_id,
                 UserServer.is_owner.is_(True),
             )
         )
@@ -60,7 +60,9 @@ async def _owns_server(db: DbDep, user: User, server_id: int) -> bool:
 async def _job(db: DbDep, user: User, kind: str, job_id: int) -> Any:
     job = await db.get(MODELS[kind], job_id)
     allowed = job is not None and (
-        job.user_id == user.id if kind == "imports" else await _owns_server(db, user, job.server_id)
+        job.user_id == user.id
+        if kind == "imports"
+        else await _owns_server(db, user, job.library_id)
     )
     if not allowed:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
@@ -74,7 +76,7 @@ def _job_out(job: Job) -> JobOut:
         what=job.what,
         subkind=job.subkind,
         status=job.status,
-        server_id=job.server_id,
+        library_id=job.library_id,
         created_at=job.created_at,
         started_at=job.started_at,
         finished_at=job.finished_at,

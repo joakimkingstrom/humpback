@@ -11,7 +11,7 @@ export type TracksView = components['schemas']['TracksView']
 /** A further sort (a shift-clicked header). */
 export type SortKey = components['schemas']['TracksSortKey']
 export type ColumnId = components['schemas']['TracksColumn']['id']
-type Query = NonNullable<operations['list_tracks_api_servers__server_id__library_tracks_get']['parameters']['query']>
+type Query = NonNullable<operations['list_tracks_api_libraries__library_id__library_tracks_get']['parameters']['query']>
 export type TrackSort = NonNullable<Query['sort']>
 
 export const PAGE = 100
@@ -32,18 +32,18 @@ export type TrackFilters = {
   covers?: 'only' | 'none' | 'originals'
 }
 
-function fetchTracks(serverId: number, query: Query) {
-  return unwrap(api.GET('/api/servers/{server_id}/library/tracks', { params: { path: { server_id: serverId }, query } }))
+function fetchTracks(libraryId: number, query: Query) {
+  return unwrap(api.GET('/api/libraries/{library_id}/library/tracks', { params: { path: { library_id: libraryId }, query } }))
 }
 
 const trackKeys = {
-  all: (serverId: number) => ['servers', serverId, 'library', 'tracks'] as const,
+  all: (libraryId: number) => ['servers', libraryId, 'library', 'tracks'] as const,
 }
 
 /** The pages with these rows in them (and always the first: it has the total and the file
  * types), keyed by page number. */
 export function useTrackPages(
-  serverId: number,
+  libraryId: number,
   filters: TrackFilters,
   sort: TrackSort,
   desc: boolean,
@@ -54,8 +54,8 @@ export function useTrackPages(
   const then = further.map((k) => (k.desc ? `${k.sort}:desc` : k.sort))
   const results = useQueries({
     queries: wanted.map((page) => ({
-      queryKey: [...trackKeys.all(serverId), filters, sort, desc, then, page],
-      queryFn: () => fetchTracks(serverId, { ...filters, sort, desc, then, offset: page * PAGE, limit: PAGE }),
+      queryKey: [...trackKeys.all(libraryId), filters, sort, desc, then, page],
+      queryFn: () => fetchTracks(libraryId, { ...filters, sort, desc, then, offset: page * PAGE, limit: PAGE }),
       staleTime: 60_000,
     })),
   })
@@ -78,15 +78,15 @@ export function useTrackPages(
 /** The versions of the songs opened in the table (live, demo, remastered…), each without the
  * one listed: by the listed one's key. */
 export function useTrackVersions(
-  serverId: number,
+  libraryId: number,
   ratingKeys: number[],
   filters: TrackFilters,
 ): { rows: Map<number, TrackRow[]>; loading: Set<number> } {
   const results = useQueries({
     queries: ratingKeys.map((key) => ({
       // (Under the list's filters: the ones its count counted.)
-      queryKey: [...trackKeys.all(serverId), 'versions', key, filters],
-      queryFn: () => fetchTracks(serverId, { ...filters, versions_of: key, limit: 200 }),
+      queryKey: [...trackKeys.all(libraryId), 'versions', key, filters],
+      queryFn: () => fetchTracks(libraryId, { ...filters, versions_of: key, limit: 200 }),
       staleTime: 60_000,
     })),
   })

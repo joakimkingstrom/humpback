@@ -36,22 +36,22 @@ def resolved(pairs: dict[str, str]) -> dict[str, str]:
     return out
 
 
-async def of(db: AsyncSession, server_id: int) -> dict[str, dict[str, str]]:
+async def of(db: AsyncSession, library_id: int) -> dict[str, dict[str, str]]:
     """A library's merges, for the read: by kind, the identity each merged one is now."""
     pairs: dict[str, dict[str, str]] = {"artist": {}, "album": {}}
     for kind, identity, into in await db.execute(
         select(OwnMerge.kind, OwnMerge.identity, OwnMerge.into).where(
-            OwnMerge.server_id == server_id
+            OwnMerge.library_id == library_id
         )
     ):
         pairs.setdefault(kind, {})[identity] = into
     return {kind: resolved(found) for kind, found in pairs.items()}
 
 
-async def _identity(db: AsyncSession, server_id: int, kind: Kind, key: int) -> str:
+async def _identity(db: AsyncSession, library_id: int, kind: Kind, key: int) -> str:
     identity = await db.scalar(
         select(OwnItem.identity).where(
-            OwnItem.server_id == server_id, OwnItem.kind == kind, OwnItem.id == key
+            OwnItem.library_id == library_id, OwnItem.kind == kind, OwnItem.id == key
         )
     )
     if identity is None:
@@ -59,7 +59,7 @@ async def _identity(db: AsyncSession, server_id: int, kind: Kind, key: int) -> s
     return identity
 
 
-async def merge(db: AsyncSession, server_id: int, kind: Kind, away: int, keep: int) -> OwnMerge:
+async def merge(db: AsyncSession, library_id: int, kind: Kind, away: int, keep: int) -> OwnMerge:
     """`away` is part of `keep` from the next read on (the caller has the library read)."""
     if away == keep:
         raise CantMerge("Choose two different ones.")
@@ -68,26 +68,26 @@ async def merge(db: AsyncSession, server_id: int, kind: Kind, away: int, keep: i
         (
             await db.execute(
                 select(model.rating_key, model.title).where(
-                    model.server_id == server_id, model.rating_key.in_([away, keep])
+                    model.library_id == library_id, model.rating_key.in_([away, keep])
                 )
             )
         ).all()
     )
     if len(titles) < 2:
         raise CantMerge("That isn't in the library.")
-    identity = await _identity(db, server_id, kind, away)
-    into = await _identity(db, server_id, kind, keep)
+    identity = await _identity(db, library_id, kind, away)
+    into = await _identity(db, library_id, kind, keep)
     # (The other way round before: that one is taken back, so the two don't go in a ring.)
     await db.execute(
         delete(OwnMerge).where(
-            OwnMerge.server_id == server_id,
+            OwnMerge.library_id == library_id,
             OwnMerge.kind == kind,
             OwnMerge.identity.in_([identity, into]),
             OwnMerge.into.in_([identity, into]),
         )
     )
     row = OwnMerge(
-        server_id=server_id,
+        library_id=library_id,
         kind=kind,
         identity=identity,
         into=into,
@@ -99,10 +99,10 @@ async def merge(db: AsyncSession, server_id: int, kind: Kind, away: int, keep: i
     return row
 
 
-async def take_back(db: AsyncSession, server_id: int, merge_id: int) -> bool:
+async def take_back(db: AsyncSession, library_id: int, merge_id: int) -> bool:
     found = await db.execute(
         delete(OwnMerge)
-        .where(OwnMerge.server_id == server_id, OwnMerge.id == merge_id)
+        .where(OwnMerge.library_id == library_id, OwnMerge.id == merge_id)
         .returning(OwnMerge.id)
     )
     return found.first() is not None

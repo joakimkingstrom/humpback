@@ -77,17 +77,17 @@ def nearest(
     return out
 
 
-async def scan(db: AsyncSession, data_dir: Path, server_id: int) -> int:
+async def scan(db: AsyncSession, data_dir: Path, library_id: int) -> int:
     """Work out a server's artists' neighbours from our own analysis, and keep them. Returns
     how many links were found."""
     rows = await db.execute(
         select(Track.artist_rating_key, TrackAnalysis.audio_id)
         .join(
             TrackAnalysis,
-            (TrackAnalysis.server_id == Track.server_id)
+            (TrackAnalysis.library_id == Track.library_id)
             & (TrackAnalysis.rating_key == Track.rating_key),
         )
-        .where(Track.server_id == server_id, Track.artist_rating_key.is_not(None))
+        .where(Track.library_id == library_id, Track.artist_rating_key.is_not(None))
     )
     tracks: dict[int, list[str]] = {}
     for artist, audio_id in rows:
@@ -95,19 +95,19 @@ async def scan(db: AsyncSession, data_dir: Path, server_id: int) -> int:
             tracks.setdefault(artist, []).append(audio_id)
     found = await asyncio.to_thread(nearest, data_dir, tracks) if tracks else {}
     links = [
-        {"server_id": server_id, "artist_rating_key": a, "neighbour_rating_key": b, "rank": rank}
+        {"library_id": library_id, "artist_rating_key": a, "neighbour_rating_key": b, "rank": rank}
         for a, near in found.items()
         for rank, b in enumerate(near)
     ]
-    await db.execute(delete(SonicNeighbour).where(SonicNeighbour.server_id == server_id))
+    await db.execute(delete(SonicNeighbour).where(SonicNeighbour.library_id == library_id))
     for start in range(0, len(links), 5000):
         await db.execute(insert(SonicNeighbour).values(links[start : start + 5000]))
     now = dt.datetime.now(dt.UTC)
     await db.execute(
         insert(SonicScan)
-        .values(server_id=server_id, scanned_at=now, artists=len(found), links=len(links))
+        .values(library_id=library_id, scanned_at=now, artists=len(found), links=len(links))
         .on_conflict_do_update(
-            index_elements=[SonicScan.server_id],
+            index_elements=[SonicScan.library_id],
             set_={"scanned_at": now, "artists": len(found), "links": len(links)},
         )
     )
@@ -122,13 +122,13 @@ async def scan_due(
     last worked out, a day ago or more (or never). Returns the links found, by server."""
     now = now or dt.datetime.now(dt.UTC)
     rows = await db.execute(
-        select(SonicImport.server_id, SonicImport.imported_at, SonicScan.scanned_at)
-        .join(Library, Library.id == SonicImport.server_id)
-        .outerjoin(SonicScan, SonicScan.server_id == SonicImport.server_id)
+        select(SonicImport.library_id, SonicImport.imported_at, SonicScan.scanned_at)
+        .join(Library, Library.id == SonicImport.library_id)
+        .outerjoin(SonicScan, SonicScan.library_id == SonicImport.library_id)
         .where(Library.kind == "own")
     )
     out: dict[int, int] = {}
-    for server_id, imported_at, scanned_at in rows.all():
+    for library_id, imported_at, scanned_at in rows.all():
         if scanned_at is None or (imported_at > scanned_at and now - scanned_at >= EVERY):
-            out[server_id] = await scan(db, data_dir, server_id)
+            out[library_id] = await scan(db, data_dir, library_id)
     return out

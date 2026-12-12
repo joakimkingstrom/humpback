@@ -40,7 +40,7 @@ export type Repeat = 'off' | 'all' | 'one'
 export type Status = 'idle' | 'loading' | 'playing' | 'paused'
 
 export type PlayerState = {
-  serverId: number | null
+  libraryId: number | null
   queueId: number | null
   version: number
   /** Part of the queue, in order, around the playing song. */
@@ -107,7 +107,7 @@ const PRELOAD_LEFT_S = 30
 const WINDOW = 30
 
 type Saved = {
-  serverId: number
+  libraryId: number
   queueId: number
   itemId: number
   position: number
@@ -145,7 +145,7 @@ function loadGuestDj(): GuestDj | null {
 }
 
 let state: PlayerState = {
-  serverId: null,
+  libraryId: null,
   queueId: null,
   version: 1,
   items: [],
@@ -688,14 +688,14 @@ export function streamTarget(item: QueueItem): Target | null {
 // AirPlay: an Apple TV fetches what it plays itself (it can't sign in), and shows a video's
 // picture. So while AirPlay is on, each track is its now-playing screen (a still video, by a
 // signed key); a speaker just plays its sound.
-let tv: { serverId: number; base: string } | null = null
+let tv: { libraryId: number; base: string } | null = null
 let tvWanted = false
 
 /** Where a deck gets a track from: its now-playing screen while AirPlay is on, else the stream. */
 function sourceFor(item: QueueItem): string {
-  if (tv && tv.serverId === state.serverId)
+  if (tv && tv.libraryId === state.libraryId)
     return `${tv.base}/${item.rating_key}.mp4${isLossless((item.codec ?? '').toLowerCase()) ? '?l=1' : ''}`
-  return streamUrl(state.serverId!, item.rating_key, streamTarget(item))
+  return streamUrl(state.libraryId!, item.rating_key, streamTarget(item))
 }
 
 /** The playing track again, from where it is (its source has changed). */
@@ -721,12 +721,12 @@ export async function setAirPlayScreen(on: boolean): Promise<void> {
     }
     return
   }
-  const serverId = state.serverId
-  if (serverId === null || tv?.serverId === serverId) return
+  const libraryId = state.libraryId
+  if (libraryId === null || tv?.libraryId === libraryId) return
   try {
-    const base = await airplayBase(serverId)
-    if (!tvWanted || state.serverId !== serverId) return
-    tv = { serverId, base }
+    const base = await airplayBase(libraryId)
+    if (!tvWanted || state.libraryId !== libraryId) return
+    tv = { libraryId, base }
     reloadPlaying()
   } catch {
     // (no key: the sound only, as before)
@@ -839,7 +839,7 @@ const retried = new Set<number>()
 async function cantPlay(): Promise<void> {
   const item = current()
   const deck = playing()
-  if (item && state.serverId !== null && !retried.has(item.item_id)) {
+  if (item && state.libraryId !== null && !retried.has(item.item_id)) {
     retried.add(item.item_id)
     const at = state.position
     const wasPlaying = state.status === 'playing' || state.status === 'loading'
@@ -872,7 +872,7 @@ async function advance(step: 1 | -1, fade?: { out: number; in: number }): Promis
       await topUp(true)
       if (state.items[state.index + 1]) return playIndex(state.index + 1, { fade })
     }
-    if (state.repeat === 'all' && source && state.serverId !== null) return start(state.serverId, source, state.label)
+    if (state.repeat === 'all' && source && state.libraryId !== null) return start(state.libraryId, source, state.label)
     if (await autoplay()) return
   }
   if (step === 1) finish()
@@ -884,18 +884,18 @@ async function advance(step: 1 | -1, fade?: { out: number; in: number }): Promis
  * track. Not after a radio, nor tracks picked one by one. Whether it did. */
 async function autoplay(): Promise<boolean> {
   const item = current()
-  const serverId = state.serverId
+  const libraryId = state.libraryId
   const was = source
-  if (!options.autoplay || !item || serverId === null || !was || was.kind === 'songs') return false
+  if (!options.autoplay || !item || libraryId === null || !was || was.kind === 'songs') return false
   if (was.kind === 'album' && was.key && options.albums !== 'radio') {
-    const album = await fetchAlbumNeighbour(serverId, was.key, options.albums, true).catch(() => null)
+    const album = await fetchAlbumNeighbour(libraryId, was.key, options.albums, true).catch(() => null)
     if (album) {
       autoStarting = true
-      await start(serverId, { kind: 'album', key: album.rating_key }, album.title)
+      await start(libraryId, { kind: 'album', key: album.rating_key }, album.title)
       return true
     }
   }
-  await startItemRadio(serverId, 'song', item.rating_key, item.title, true)
+  await startItemRadio(libraryId, 'song', item.rating_key, item.title, true)
   return state.station !== null // (nothing for it to play: it just ends)
 }
 
@@ -914,9 +914,9 @@ async function windowAround(itemId: number, force = false) {
   const i = state.items.findIndex((x) => x.item_id === itemId)
   const near = i < 3 || i > state.items.length - 6
   if (!force && !near) return
-  if (state.serverId === null || state.queueId === null) return
+  if (state.libraryId === null || state.queueId === null) return
   try {
-    const q = await fetchQueue(state.serverId, state.queueId, itemId, WINDOW)
+    const q = await fetchQueue(state.libraryId, state.queueId, itemId, WINDOW)
     take(q, itemId)
   } catch {
     // (not fatal: the songs already known still play)
@@ -948,14 +948,14 @@ export function setPlayerOptions(next: PlayerOptions) {
 
 /** Start playing something: songs, an album, a playlist or an artist. (A
  * station starts with `startStation`.) */
-export async function start(serverId: number, what: QueueSource, label: string | null = null): Promise<void> {
+export async function start(libraryId: number, what: QueueSource, label: string | null = null): Promise<void> {
   keepBefore()
   if (state.status !== 'idle' && current()) timeline('stopped')
   source = what
   djDone.clear()
   const radio = false
   set({
-    serverId,
+    libraryId,
     status: 'loading',
     label,
     error: null,
@@ -969,7 +969,7 @@ export async function start(serverId: number, what: QueueSource, label: string |
   })
   autoStarting = false
   try {
-    const q = await createQueue(serverId, what)
+    const q = await createQueue(libraryId, what)
     take(q, null)
     await playIndex(state.index)
   } catch (error) {
@@ -1020,7 +1020,7 @@ export type Resumable = {
 /** Carry on a saved session: Plex's queue if Plex still has it (a radio goes on), at the same
  * song and the same place in it; if it's gone, the saved songs, from the one that was playing.
  * A station of Humpback's goes on from where it was, keeping a few songs ahead again. */
-export async function resumeSession(serverId: number, s: Resumable): Promise<void> {
+export async function resumeSession(libraryId: number, s: Resumable): Promise<void> {
   keepBefore()
   if (state.status !== 'idle' && current()) timeline('stopped')
   source = s.station ? null : s.source
@@ -1029,7 +1029,7 @@ export async function resumeSession(serverId: number, s: Resumable): Promise<voi
   radioIds = []
   const radio = Boolean(st)
   set({
-    serverId,
+    libraryId,
     status: 'loading',
     label: s.label,
     error: null,
@@ -1042,7 +1042,7 @@ export async function resumeSession(serverId: number, s: Resumable): Promise<voi
     autoplayed: false,
   })
   try {
-    const q = await fetchQueue(serverId, s.queueId, s.itemId, WINDOW)
+    const q = await fetchQueue(libraryId, s.queueId, s.itemId, WINDOW)
     if (!q.items.some((x) => x.item_id === s.itemId)) throw new Error('gone')
     take(q, s.itemId)
   } catch {
@@ -1052,7 +1052,7 @@ export async function resumeSession(serverId: number, s: Resumable): Promise<voi
         source = songs
         set({ radio: false })
       }
-      take(await createQueue(serverId, songs), null)
+      take(await createQueue(libraryId, songs), null)
     } catch (error) {
       set({ status: state.items.length ? 'paused' : 'idle', station: null, radio: false, error: errorMessage(error) })
       return
@@ -1065,16 +1065,16 @@ export async function resumeSession(serverId: number, s: Resumable): Promise<voi
 
 /** What played before what's playing was started, to go back to (a mistaken tap on a radio,
  * say): kept in this tab only. */
-let before: (Resumable & { serverId: number }) | null = null
+let before: (Resumable & { libraryId: number }) | null = null
 const KEEP_BEFORE = 50
 
 /** Something new is starting: keep what's loaded now (the queue, the track and the place in it,
  * a station's history) to go back to. With nothing loaded, the one kept before stays. */
 function keepBefore() {
   const item = current()
-  if (!item || state.serverId === null || state.queueId === null) return
+  if (!item || state.libraryId === null || state.queueId === null) return
   before = {
-    serverId: state.serverId,
+    libraryId: state.libraryId,
     queueId: state.queueId,
     itemId: item.item_id,
     position: Math.floor(state.position),
@@ -1093,7 +1093,7 @@ export async function goBack(): Promise<void> {
   if (!b) return
   before = null
   set({ previous: null })
-  await resumeSession(b.serverId, b)
+  await resumeSession(b.libraryId, b)
 }
 
 // --- stations (Humpback's own radio) ---------------------------------------------------
@@ -1101,7 +1101,7 @@ export async function goBack(): Promise<void> {
 /** Start one of Humpback's stations (or a draft of one): its first few songs, and it keeps
  * a few ahead as it plays. */
 export async function startStation(
-  serverId: number,
+  libraryId: number,
   station: { id: number | null; name: string; spec: StationSpec; rules: StationRules },
   autoplayed = false,
 ): Promise<void> {
@@ -1112,7 +1112,7 @@ export async function startStation(
   radioIds = []
   const playing: PlayingStation = { ...station, spec: specOf(station.spec), startedAt: Date.now() }
   set({
-    serverId,
+    libraryId,
     status: 'loading',
     label: station.name,
     error: null,
@@ -1124,10 +1124,10 @@ export async function startStation(
     autoplayed,
   })
   try {
-    const songs = await fetchRadioNext(serverId, playing.spec, [], AHEAD, 0)
+    const songs = await fetchRadioNext(libraryId, playing.spec, [], AHEAD, 0)
     if (!songs.length) throw new Error(`${station.name} has nothing to play (is everything left out?).`)
     const keys = songs.map((x) => x.rating_key)
-    const q = await createQueue(serverId, { kind: 'songs', rating_keys: keys })
+    const q = await createQueue(libraryId, { kind: 'songs', rating_keys: keys })
     radioPlayed = keys
     radioIds = q.items.map((x) => x.item_id)
     const bridges = new Set(songs.filter((x) => x.bridge).map((x) => x.rating_key))
@@ -1154,7 +1154,7 @@ export async function startStation(
 /** An artist's, an album's or a track's radio: a station that starts there and goes on to
  * what sounds like it. It isn't kept: its dials can be turned while it plays. */
 export function startItemRadio(
-  serverId: number,
+  libraryId: number,
   kind: 'artist' | 'album' | 'song',
   key: number,
   title: string,
@@ -1169,7 +1169,7 @@ export function startItemRadio(
     instrument: null,
     without: [],
   }
-  return startStation(serverId, { id: null, name: `${title} radio`, spec, rules: { queue: 'shown', skip: true, back: true } }, autoplayed)
+  return startStation(libraryId, { id: null, name: `${title} radio`, spec, rules: { queue: 'shown', skip: true, back: true } }, autoplayed)
 }
 
 let topping: Promise<void> | null = null
@@ -1177,10 +1177,10 @@ let topping: Promise<void> | null = null
 function topUp(force = false): Promise<void> {
   if (topping) return topping
   const st = state.station
-  if (!st || state.serverId === null || state.queueId === null || !current()) return Promise.resolve()
+  if (!st || state.libraryId === null || state.queueId === null || !current()) return Promise.resolve()
   const ahead = state.items.length - state.index - 1
   if (ahead >= AHEAD && !force) return Promise.resolve()
-  const [serverId, queueId, playingId] = [state.serverId, state.queueId, current()!.item_id]
+  const [libraryId, queueId, playingId] = [state.libraryId, state.queueId, current()!.item_id]
   topping = (async () => {
     try {
       // What it has played and what's in the queue (MOAR!'s and yours too), the last the
@@ -1188,11 +1188,11 @@ function topUp(force = false): Promise<void> {
       const inQueue = state.items.map((x) => x.rating_key)
       const history = [...radioPlayed.filter((k) => !inQueue.includes(k)), ...inQueue]
       const elapsed = (Date.now() - st.startedAt) / 1000 + Math.max(0, ahead) * 240
-      const songs = await fetchRadioNext(serverId, st.spec, history, Math.max(1, AHEAD - Math.max(0, ahead)), elapsed)
+      const songs = await fetchRadioNext(libraryId, st.spec, history, Math.max(1, AHEAD - Math.max(0, ahead)), elapsed)
       if (!songs.length || state.queueId !== queueId) return
       const had = new Set(state.items.map((x) => x.item_id))
       const keys = songs.map((x) => x.rating_key)
-      const q = await addToQueue(serverId, queueId, keys, null)
+      const q = await addToQueue(libraryId, queueId, keys, null)
       const added = q.items.filter((x) => !had.has(x.item_id) && keys.includes(x.rating_key))
       const bridges = new Set(songs.filter((x) => x.bridge).map((x) => x.rating_key))
       radioPlayed.push(...keys)
@@ -1222,11 +1222,11 @@ export function tuneStation(turned: Partial<Pick<StationSpec, 'dials' | 'own_dia
   if (!st) return Promise.resolve()
   set({ station: { ...st, spec: { ...st.spec, ...turned } } })
   tuning = tuning.then(async () => {
-    const [serverId, queueId, item] = [state.serverId, state.queueId, current()]
-    if (serverId === null || queueId === null || !item) return
+    const [libraryId, queueId, item] = [state.libraryId, state.queueId, current()]
+    if (libraryId === null || queueId === null || !item) return
     const drop = state.items.slice(state.index + 2).filter((x) => radioIds.includes(x.item_id))
     try {
-      for (const x of drop) await removeFromQueue(serverId, queueId, x.item_id)
+      for (const x of drop) await removeFromQueue(libraryId, queueId, x.item_id)
     } catch {
       // (what couldn't be taken out stays)
     }
@@ -1247,14 +1247,14 @@ const djDone = new Set<number>()
  * go in right after it, on the way to the next of yours. */
 async function djAfter(item: QueueItem): Promise<void> {
   const dj = state.guestDj
-  if (!dj || state.station || state.serverId === null || state.queueId === null) return
+  if (!dj || state.station || state.libraryId === null || state.queueId === null) return
   if (djDone.has(item.item_id) || state.dj.includes(item.item_id) || state.moar.includes(item.item_id)) return
   djDone.add(item.item_id)
-  const [serverId, queueId] = [state.serverId, state.queueId]
+  const [libraryId, queueId] = [state.libraryId, state.queueId]
   const at = state.items.findIndex((x) => x.item_id === item.item_id)
   const next = state.items.slice(at + 1).find((x) => !state.dj.includes(x.item_id) && !state.moar.includes(x.item_id))
   try {
-    const { songs, close } = await fetchGuestDj(serverId, {
+    const { songs, close } = await fetchGuestDj(libraryId, {
       dj,
       after: item.rating_key,
       next: next?.rating_key ?? null,
@@ -1265,7 +1265,7 @@ async function djAfter(item: QueueItem): Promise<void> {
     if (!songs.length) return
     const had = new Set(state.items.map((x) => x.item_id))
     const keys = songs.map((x) => x.rating_key)
-    const q = await addToQueue(serverId, queueId, keys, item.item_id)
+    const q = await addToQueue(libraryId, queueId, keys, item.item_id)
     const added = q.items.filter((x) => !had.has(x.item_id) && keys.includes(x.rating_key)).map((x) => x.item_id)
     set({ version: q.version, total: q.total, dj: [...state.dj, ...added] })
     await windowAround(current()?.item_id ?? item.item_id, true)
@@ -1304,14 +1304,14 @@ let djChange: Promise<void> = Promise.resolve()
 
 /** Takes the DJ's tracks after the playing one out of the queue. */
 async function dropDjTracks(): Promise<void> {
-  const [serverId, queueId, item] = [state.serverId, state.queueId, current()]
-  if (serverId === null || queueId === null || !item) return
+  const [libraryId, queueId, item] = [state.libraryId, state.queueId, current()]
+  if (libraryId === null || queueId === null || !item) return
   const drop = state.items.slice(state.index + 1).filter((x) => state.dj.includes(x.item_id))
   if (!drop.length) return
   const gone = new Set<number>()
   try {
     for (const x of drop) {
-      await removeFromQueue(serverId, queueId, x.item_id)
+      await removeFromQueue(libraryId, queueId, x.item_id)
       gone.add(x.item_id)
     }
   } catch {
@@ -1327,17 +1327,17 @@ async function dropDjTracks(): Promise<void> {
 /** Songs right after the playing one (in this order), or at the end of the queue; with
  * nothing playing, they play. */
 export async function queueSongs(
-  serverId: number,
+  libraryId: number,
   ratingKeys: number[],
   where: 'next' | 'end',
   label: string | null = null,
 ): Promise<void> {
   const item = current()
-  if (!item || state.serverId !== serverId || state.queueId === null || !ratingKeys.length) {
-    return start(serverId, { kind: 'songs', rating_keys: ratingKeys }, label)
+  if (!item || state.libraryId !== libraryId || state.queueId === null || !ratingKeys.length) {
+    return start(libraryId, { kind: 'songs', rating_keys: ratingKeys }, label)
   }
   try {
-    const q = await addToQueue(serverId, state.queueId, ratingKeys, where === 'next' ? item.item_id : null)
+    const q = await addToQueue(libraryId, state.queueId, ratingKeys, where === 'next' ? item.item_id : null)
     set({ version: q.version, total: q.total })
     await windowAround(item.item_id, true)
     if (decks) spare().itemId = null // (what's next may have changed)
@@ -1350,18 +1350,18 @@ export async function queueSongs(
  * playing song and any MOAR! added before it, in that order. */
 export async function moar(): Promise<void> {
   const item = current()
-  if (!item || state.serverId === null || state.queueId === null) return
-  const [serverId, queueId] = [state.serverId, state.queueId]
+  if (!item || state.libraryId === null || state.queueId === null) return
+  const [libraryId, queueId] = [state.libraryId, state.queueId]
   let after = item.item_id
   for (let i = state.index + 1; i < state.items.length && state.moar.includes(state.items[i].item_id); i++) after = state.items[i].item_id
   try {
     const pick = await fetchMoar(
-      serverId,
+      libraryId,
       item.rating_key,
       state.items.map((x) => x.rating_key),
     )
     const had = new Set(state.items.map((x) => x.item_id))
-    const q = await addToQueue(serverId, queueId, [pick.rating_key], after)
+    const q = await addToQueue(libraryId, queueId, [pick.rating_key], after)
     const added = q.items.find((x) => x.rating_key === pick.rating_key && !had.has(x.item_id))
     set({ version: q.version, total: q.total, moar: added ? [...state.moar, added.item_id] : state.moar })
     await windowAround(item.item_id, true)
@@ -1432,9 +1432,9 @@ export function canEditQueue(player: { station: PlayingStation | null } = state)
 
 /** Takes a track out of the queue (not the one playing). What it was and where, for Undo. */
 export async function removeQueueItem(itemId: number): Promise<{ ratingKey: number; after: number | null } | null> {
-  const [serverId, queueId, item] = [state.serverId, state.queueId, current()]
+  const [libraryId, queueId, item] = [state.libraryId, state.queueId, current()]
   const i = state.items.findIndex((x) => x.item_id === itemId)
-  if (serverId === null || queueId === null || !item || i < 0 || itemId === item.item_id || !canEditQueue()) return null
+  if (libraryId === null || queueId === null || !item || i < 0 || itemId === item.item_id || !canEditQueue()) return null
   const gone = state.items[i]
   const after = i > 0 ? state.items[i - 1].item_id : null
   // (Gone at once; put back if Plex says no.)
@@ -1445,7 +1445,7 @@ export async function removeQueueItem(itemId: number): Promise<{ ratingKey: numb
     total: Math.max(0, state.total - 1),
   })
   try {
-    await removeFromQueue(serverId, queueId, itemId)
+    await removeFromQueue(libraryId, queueId, itemId)
   } catch (error) {
     if (state.queueId === queueId) set({ items: was, index: was.findIndex((x) => x.item_id === item.item_id), total: state.total + 1 })
     throw error
@@ -1459,9 +1459,9 @@ export async function removeQueueItem(itemId: number): Promise<{ ratingKey: numb
 
 /** Puts a track back (Undo): after the item it was after (null: the start). */
 export async function putBackInQueue(ratingKey: number, after: number | null): Promise<void> {
-  const [serverId, queueId, item] = [state.serverId, state.queueId, current()]
-  if (serverId === null || queueId === null || !item) return
-  const q = await addToQueue(serverId, queueId, [ratingKey], after)
+  const [libraryId, queueId, item] = [state.libraryId, state.queueId, current()]
+  if (libraryId === null || queueId === null || !item) return
+  const q = await addToQueue(libraryId, queueId, [ratingKey], after)
   set({ version: q.version, total: q.total })
   await windowAround(item.item_id, true)
   if (decks) spare().itemId = null
@@ -1488,8 +1488,8 @@ export async function removeWithUndo(itemId: number): Promise<void> {
 
 /** Moves a track (not the one playing) to after another (null: the start). */
 export async function moveQueueItem(itemId: number, after: number | null): Promise<void> {
-  const [serverId, queueId, item] = [state.serverId, state.queueId, current()]
-  if (serverId === null || queueId === null || !item || itemId === item.item_id || itemId === after || !canEditQueue()) return
+  const [libraryId, queueId, item] = [state.libraryId, state.queueId, current()]
+  if (libraryId === null || queueId === null || !item || itemId === item.item_id || itemId === after || !canEditQueue()) return
   const from = state.items.findIndex((x) => x.item_id === itemId)
   if (from < 0) return
   // (In its place at once; as Plex has it after.)
@@ -1498,7 +1498,7 @@ export async function moveQueueItem(itemId: number, after: number | null): Promi
   const items = [...rest.slice(0, to), state.items[from], ...rest.slice(to)]
   set({ items, index: items.findIndex((x) => x.item_id === item.item_id) })
   try {
-    const q = await moveInQueue(serverId, queueId, itemId, after)
+    const q = await moveInQueue(libraryId, queueId, itemId, after)
     set({ version: q.version })
   } finally {
     if (state.queueId === queueId) await windowAround(item.item_id, true)
@@ -1564,10 +1564,10 @@ function radioRepeat(radio: boolean): Repeat {
 }
 
 export async function toggleShuffle() {
-  if (state.serverId === null || state.queueId === null || state.radio) return
+  if (state.libraryId === null || state.queueId === null || state.radio) return
   const item = current()
   try {
-    const q = await shuffleQueue(state.serverId, state.queueId, !state.shuffled)
+    const q = await shuffleQueue(state.libraryId, state.queueId, !state.shuffled)
     take(q, item?.item_id ?? null)
     if (decks) spare().itemId = null // (what's next has changed)
   } catch (error) {
@@ -1583,7 +1583,7 @@ export function stop() {
   radioPlayed = []
   radioIds = []
   set({
-    serverId: null,
+    libraryId: null,
     queueId: null,
     items: [],
     index: -1,
@@ -1618,15 +1618,15 @@ export function dismissError() {
 export async function restore(): Promise<void> {
   const s = loadSaved()
   const carry = carriesOn()
-  if (state.queueId !== null || !s.serverId || !s.queueId || !s.itemId) return
+  if (state.queueId !== null || !s.libraryId || !s.queueId || !s.itemId) return
   set({
-    serverId: s.serverId,
+    libraryId: s.libraryId,
     label: s.label ?? null,
     station: s.station ?? null,
     radio: Boolean(s.station),
   })
   try {
-    const q = await fetchQueue(s.serverId, s.queueId, s.itemId, WINDOW)
+    const q = await fetchQueue(s.libraryId, s.queueId, s.itemId, WINDOW)
     take(q, s.itemId)
     const item = current()
     if (!item || item.item_id !== s.itemId) throw new Error('gone')
@@ -1674,10 +1674,10 @@ function carriesOn(): boolean {
 let lastSaved = 0
 function remember() {
   const item = current()
-  if (!item || state.serverId === null || state.queueId === null) return
+  if (!item || state.libraryId === null || state.queueId === null) return
   lastSaved = Date.now()
   const s: Saved = {
-    serverId: state.serverId,
+    libraryId: state.libraryId,
     queueId: state.queueId,
     itemId: item.item_id,
     position: state.position,
@@ -1695,9 +1695,9 @@ function remember() {
 let lastTimeline = 0
 function timeline(kind: 'playing' | 'paused' | 'stopped' | 'buffering', at?: number) {
   const item = current()
-  if (!item || state.serverId === null || state.queueId === null) return
+  if (!item || state.libraryId === null || state.queueId === null) return
   lastTimeline = Date.now()
-  void sendTimeline(state.serverId, {
+  void sendTimeline(state.libraryId, {
     queue_id: state.queueId,
     item_id: item.item_id,
     rating_key: item.rating_key,
@@ -1716,8 +1716,8 @@ setInterval(() => {
 }, 1_000)
 
 function mediaSession(item: QueueItem) {
-  if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined' || state.serverId === null) return
-  const art = imageUrl(state.serverId, item.thumb, 512)
+  if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined' || state.libraryId === null) return
+  const art = imageUrl(state.libraryId, item.thumb, 512)
   navigator.mediaSession.metadata = new MediaMetadata({
     title: item.title,
     artist: item.artist ?? '',

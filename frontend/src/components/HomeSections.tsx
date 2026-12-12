@@ -27,9 +27,9 @@ function Tile({ label, value, note }: { label: string; value: string; note?: str
 }
 
 /** This week and month at a glance, with the last 30 days' listens day by day. */
-export function YourListening({ serverId }: { serverId: number | null }) {
-  const week = useStatsOverview('7d', serverId)
-  const month = useStatsOverview('30d', serverId)
+export function YourListening({ libraryId }: { libraryId: number | null }) {
+  const week = useStatsOverview('7d', libraryId)
+  const month = useStatsOverview('30d', libraryId)
   const activity = useStatsActivity('30d')
   if (week.isPending || month.isPending)
     return (
@@ -104,7 +104,7 @@ export function YourListening({ serverId }: { serverId: number | null }) {
 // Artist rows are one line, album rows two: six artists fill the card beside five albums.
 const TOP_ROWS = { artist: 6, album: 5 } as const
 
-function TopList({ serverId, items, kind }: { serverId: number | null; items: Schemas['TopItemOut'][]; kind: 'artist' | 'album' }) {
+function TopList({ libraryId, items, kind }: { libraryId: number | null; items: Schemas['TopItemOut'][]; kind: 'artist' | 'album' }) {
   const max = Math.max(1, ...items.map((i) => i.listens))
   return (
     <ol className="space-y-2">
@@ -113,9 +113,9 @@ function TopList({ serverId, items, kind }: { serverId: number | null; items: Sc
         const body = (
           <>
             <span className="w-4 shrink-0 text-right text-xs text-muted tabular-nums">{i + 1}</span>
-            {serverId !== null && (
+            {libraryId !== null && (
               <Artwork
-                serverId={serverId}
+                libraryId={libraryId}
                 path={item.thumb}
                 title={item.name}
                 size={64}
@@ -149,31 +149,31 @@ function TopList({ serverId, items, kind }: { serverId: number | null; items: Sc
 }
 
 /** The month's top artists and albums. */
-export function TopThisMonth({ serverId }: { serverId: number | null }) {
-  const month = useStatsOverview('30d', serverId)
+export function TopThisMonth({ libraryId }: { libraryId: number | null }) {
+  const month = useStatsOverview('30d', libraryId)
   const m = month.data
   if (!m?.top_artists?.length) return null
   return (
     <>
       <Card title="Top artists · 30 days">
-        <TopList serverId={serverId} items={m.top_artists} kind="artist" />
+        <TopList libraryId={libraryId} items={m.top_artists} kind="artist" />
       </Card>
       <Card title="Top albums · 30 days">
-        <TopList serverId={serverId} items={m.top_albums} kind="album" />
+        <TopList libraryId={libraryId} items={m.top_albums} kind="album" />
       </Card>
     </>
   )
 }
 
 /** Albums or artists most recently added to Plex. */
-export function RecentlyAdded({ serverId }: { serverId: number }) {
+export function RecentlyAdded({ libraryId }: { libraryId: number }) {
   const [kind, setKind] = useState<'album' | 'artist'>('album')
   const recent = useQuery({
-    queryKey: ['servers', serverId, 'library', 'recent', kind],
+    queryKey: ['servers', libraryId, 'library', 'recent', kind],
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/library/recent', {
-          params: { path: { server_id: serverId }, query: { kind, limit: 12 } },
+        api.GET('/api/libraries/{library_id}/library/recent', {
+          params: { path: { library_id: libraryId }, query: { kind, limit: 12 } },
         }),
       ),
   })
@@ -203,7 +203,7 @@ export function RecentlyAdded({ serverId }: { serverId: number }) {
             <li key={item.rating_key}>
               <Link to={`/library/${kind === 'album' ? 'albums' : 'artists'}/${item.rating_key}`} className="group block">
                 <Artwork
-                  serverId={serverId}
+                  libraryId={libraryId}
                   path={item.thumb}
                   title={item.title}
                   round={kind === 'artist'}
@@ -222,7 +222,7 @@ export function RecentlyAdded({ serverId }: { serverId: number }) {
 
 /** The next few gigs from the Gigs page (when a place is set). */
 /** The gigs you've got tickets for; when there are none, the gigs coming up near you. */
-export function UpcomingGigs({ serverId }: { serverId: number | null }) {
+export function UpcomingGigs({ libraryId }: { libraryId: number | null }) {
   const settings = useLiveSettings()
   const placed = Boolean(settings.data?.place_name)
   const starred = useLiveShows({ starred: true }, false)
@@ -240,7 +240,7 @@ export function UpcomingGigs({ serverId }: { serverId: number | null }) {
       <Card title="Gigs you've got tickets for" action={allGigs}>
         <ul className="-mx-3 divide-y divide-border">
           {ticketed.slice(0, 4).map((show) => (
-            <GigRow key={show.id} show={show} serverId={serverId} ticketPill={false} />
+            <GigRow key={show.id} show={show} libraryId={libraryId} ticketPill={false} />
           ))}
         </ul>
         {ticketed.length > 4 && (
@@ -276,7 +276,7 @@ export function UpcomingGigs({ serverId }: { serverId: number | null }) {
       ) : (
         <ul className="-mx-3 divide-y divide-border">
           {list.slice(0, 4).map((show) => (
-            <GigRow key={show.id} show={show} serverId={serverId} />
+            <GigRow key={show.id} show={show} libraryId={libraryId} />
           ))}
         </ul>
       )}
@@ -311,8 +311,8 @@ function useRowsThatFit(area: RefObject<HTMLDivElement | null>, list: RefObject<
   return { rows, minHeight: MIN_RATINGS * (rowHeight + RATING_GAP) - RATING_GAP }
 }
 
-export function LatestRatings({ serverId }: { serverId: number }) {
-  const rated = useRated(serverId, null)
+export function LatestRatings({ libraryId }: { libraryId: number }) {
+  const rated = useRated(libraryId, null)
   const items = rated.data?.pages?.[0]?.items ?? []
   const area = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLUListElement>(null)
@@ -337,7 +337,7 @@ export function LatestRatings({ serverId }: { serverId: number }) {
             return (
               <li key={`${item.kind}-${item.rating_key}`} className="flex items-center gap-2">
                 <Artwork
-                  serverId={serverId}
+                  libraryId={libraryId}
                   path={item.thumb}
                   title={item.title}
                   size={64}
@@ -400,8 +400,8 @@ function TicketIcon() {
   )
 }
 
-export function OnThisDay({ serverId }: { serverId: number | null }) {
-  const day = useOnThisDay(serverId)
+export function OnThisDay({ libraryId }: { libraryId: number | null }) {
+  const day = useOnThisDay(libraryId)
   const years = day.data?.years.slice(0, 4) ?? []
   if (years.length === 0) return null
   const now = Number(day.data!.date.slice(0, 4))
@@ -413,9 +413,9 @@ export function OnThisDay({ serverId }: { serverId: number | null }) {
           const [top, ...others] = y.artists
           return (
             <li key={y.year} className="flex gap-3">
-              {serverId !== null && y.album_thumb ? (
+              {libraryId !== null && y.album_thumb ? (
                 <Link to={`/library/albums/${y.album_rating_key}`} className="shrink-0" title={y.album ?? undefined}>
-                  <Artwork serverId={serverId} path={y.album_thumb} title={y.album ?? ''} size={96} className="size-12" />
+                  <Artwork libraryId={libraryId} path={y.album_thumb} title={y.album ?? ''} size={96} className="size-12" />
                 </Link>
               ) : (
                 <span className="flex size-12 shrink-0 items-center justify-center rounded-md bg-surface-2 font-display text-sm font-bold text-muted">

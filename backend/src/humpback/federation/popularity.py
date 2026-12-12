@@ -59,7 +59,7 @@ def bucket(mbid: str) -> int:
 def _filled(own: Library) -> Any:
     """Our tracks whose number is the network's."""
     return select(NetworkFilled.rating_key).where(
-        NetworkFilled.server_id == own.id, NetworkFilled.kind == KIND
+        NetworkFilled.library_id == own.id, NetworkFilled.kind == KIND
     )
 
 
@@ -68,7 +68,7 @@ def _wanted(own: Library) -> Any:
     return (
         select(Track.mbid)
         .where(
-            Track.server_id == own.id,
+            Track.library_id == own.id,
             Track.mbid.is_not(None),
             Track.popularity.is_(None) | Track.rating_key.in_(_filled(own)),
         )
@@ -124,7 +124,7 @@ async def give(
     rows = await db.execute(
         select(Track.mbid, func.max(Track.popularity))
         .where(
-            Track.server_id == own.id,
+            Track.library_id == own.id,
             Track.mbid.is_not(None),
             Track.popularity.is_not(None),
             Track.rating_key.not_in(_filled(own)),
@@ -300,7 +300,7 @@ async def apply(db: AsyncSession, now: dt.datetime | None = None) -> int:
     marks: list[dict[str, Any]] = []
     for key, mbid, has in await db.execute(
         select(Track.rating_key, Track.mbid, Track.popularity).where(
-            Track.server_id == own.id,
+            Track.library_id == own.id,
             Track.mbid.is_not(None),
             Track.popularity.is_(None) | Track.rating_key.in_(_filled(own)),
         )
@@ -309,7 +309,7 @@ async def apply(db: AsyncSession, now: dt.datetime | None = None) -> int:
         if value is None:
             continue
         if has is None:
-            marks.append({"server_id": own.id, "rating_key": key, "kind": KIND})
+            marks.append({"library_id": own.id, "rating_key": key, "kind": KIND})
         if has != value:
             changes.append({"key": key, "value": value})
     for start in range(0, len(marks), 5000):
@@ -320,7 +320,7 @@ async def apply(db: AsyncSession, now: dt.datetime | None = None) -> int:
         conn = await db.connection()
         await conn.execute(
             update(Track.__table__)  # type: ignore[arg-type]
-            .where(Track.server_id == own.id, Track.rating_key == bindparam("key"))
+            .where(Track.library_id == own.id, Track.rating_key == bindparam("key"))
             .values(popularity=bindparam("value")),
             changes,
         )

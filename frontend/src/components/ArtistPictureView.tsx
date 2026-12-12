@@ -17,12 +17,12 @@ type Artist = { rating_key: number; title: string; thumb: string | null | undefi
  * (for the owner; for anyone else there's nothing to open).
  */
 export function ArtistPictureView({
-  serverId,
+  libraryId,
   artist,
   children,
   className = '',
 }: {
-  serverId: number
+  libraryId: number
   artist: Artist
   children: ReactNode
   className?: string
@@ -62,9 +62,9 @@ export function ArtistPictureView({
           fill={finding}
         >
           {finding ? (
-            <FindPicture serverId={serverId} artistKey={artist.rating_key} onBack={artist.thumb ? () => setFinding(false) : close} />
+            <FindPicture libraryId={libraryId} artistKey={artist.rating_key} onBack={artist.thumb ? () => setFinding(false) : close} />
           ) : (
-            <Large serverId={serverId} artist={artist} onFind={owner ? () => setFinding(true) : null} />
+            <Large libraryId={libraryId} artist={artist} onFind={owner ? () => setFinding(true) : null} />
           )}
         </Dialog>
       )}
@@ -73,8 +73,8 @@ export function ArtistPictureView({
 }
 
 /** The picture as big as fits, and the way to a better one. */
-function Large({ serverId, artist, onFind }: { serverId: number; artist: Artist; onFind: (() => void) | null }) {
-  const src = artist.thumb ? imageUrl(serverId, artist.thumb, 1000) : null
+function Large({ libraryId, artist, onFind }: { libraryId: number; artist: Artist; onFind: (() => void) | null }) {
+  const src = artist.thumb ? imageUrl(libraryId, artist.thumb, 1000) : null
   return (
     <div className="space-y-4">
       {src && <img src={src} alt={artist.title} className="aspect-square w-full rounded-lg object-contain" />}
@@ -90,23 +90,23 @@ function Large({ serverId, artist, onFind }: { serverId: number; artist: Artist;
 }
 
 /** The artist pictures page's editor, for this artist: back goes to the large picture. */
-function FindPicture({ serverId, artistKey, onBack }: { serverId: number; artistKey: number; onBack: () => void }) {
+function FindPicture({ libraryId, artistKey, onBack }: { libraryId: number; artistKey: number; onBack: () => void }) {
   const qc = useQueryClient()
   const me = useMe()
-  const artist = useArtworkArtist(serverId, artistKey)
+  const artist = useArtworkArtist(libraryId, artistKey)
   if (artist.isPending) return <Spinner />
   if (artist.isError) return <Notice tone="error">{errorMessage(artist.error)}</Notice>
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <ArtistEditor
-        serverId={serverId}
+        libraryId={libraryId}
         artist={artist.data}
         isAdmin={Boolean(me.data?.is_admin)}
         back="The picture"
         onBack={onBack}
         className="flex-1"
         // The artist's page shows the new picture too.
-        onSaved={() => void qc.invalidateQueries({ queryKey: libraryKeys.library(serverId) })}
+        onSaved={() => void qc.invalidateQueries({ queryKey: libraryKeys.library(libraryId) })}
       />
     </div>
   )

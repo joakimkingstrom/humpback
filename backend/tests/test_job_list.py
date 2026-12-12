@@ -18,9 +18,9 @@ async def test_jobs_and_what_they_wait_for(app: FastAPI, plex: FakePlex) -> None
 
     owner, _ = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
-        server_id = await db.scalar(select(UserServer.server_id).where(UserServer.is_owner))
-        dupes = FileScan(server_id=server_id, kind="dupes", status="running", params={})
-        scan = FileScan(server_id=server_id, kind="scan", status="queued", params={})
+        library_id = await db.scalar(select(UserServer.library_id).where(UserServer.is_owner))
+        dupes = FileScan(library_id=library_id, kind="dupes", status="running", params={})
+        scan = FileScan(library_id=library_id, kind="scan", status="queued", params={})
         db.add_all([dupes, scan])
         await db.commit()
         await enqueue_duplicates(dupes)
@@ -87,12 +87,12 @@ async def test_jobs_a_stopped_worker_left_running_are_closed(app: FastAPI, plex:
     await owner_with_own_library(app)
     long_ago = dt.datetime.now(dt.UTC) - dt.timedelta(minutes=20)
     async with get_sessionmaker()() as db:
-        server_id = await db.scalar(select(UserServer.server_id).where(UserServer.is_owner))
+        library_id = await db.scalar(select(UserServer.library_id).where(UserServer.is_owner))
         cut_off = TagChangeSet(
-            server_id=server_id, description="Identified by sound: 2 files", status="running",
+            library_id=library_id, description="Identified by sound: 2 files", status="running",
             stop_requested="stop", updated_at=long_ago,
         )  # fmt: skip
-        fresh = TagChangeSet(server_id=server_id, description="Just started", status="running")
+        fresh = TagChangeSet(library_id=library_id, description="Just started", status="running")
         db.add_all([cut_off, fresh])
         await db.flush()
         db.add_all(
@@ -101,9 +101,9 @@ async def test_jobs_a_stopped_worker_left_running_are_closed(app: FastAPI, plex:
                 TagChange(change_set_id=cut_off.id, path="b.flac", field="title"),
             ]
         )
-        gone = FileScan(server_id=server_id, kind="identify", status="running", params={},
+        gone = FileScan(library_id=library_id, kind="identify", status="running", params={},
                         updated_at=long_ago)  # fmt: skip
-        busy = FileScan(server_id=server_id, kind="scan", status="running", params={},
+        busy = FileScan(library_id=library_id, kind="scan", status="running", params={},
                         updated_at=long_ago)  # fmt: skip
         db.add_all([gone, busy])
         await db.commit()

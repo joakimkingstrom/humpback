@@ -32,7 +32,7 @@ class JobOut(BaseModel):
     what: str
     subkind: str | None = Field(description="scan, identify, lyrics, fanart, lastfm...")
     status: str = Field(description="queued, running, succeeded, failed, applied, partial...")
-    server_id: int | None
+    library_id: int | None
     created_at: dt.datetime
     started_at: dt.datetime | None
     finished_at: dt.datetime | None

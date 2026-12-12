@@ -60,47 +60,47 @@ async def _library(app: FastAPI, plex: FakePlex) -> int:
         }
     await owner_with_library(app, plex)
     async with get_sessionmaker()() as db:
-        server_id = await db.scalar(text("SELECT server_id FROM user_servers LIMIT 1"))
-    assert isinstance(server_id, int)
-    return server_id
+        library_id = await db.scalar(text("SELECT library_id FROM user_servers LIMIT 1"))
+    assert isinstance(library_id, int)
+    return library_id
 
 
-async def _harvest(server_id: int) -> tuple[int, int]:
+async def _harvest(library_id: int) -> tuple[int, int]:
     async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
-        return await sonic_tracks.harvest(db, http, get_settings(), server_id)
+        return await sonic_tracks.harvest(db, http, get_settings(), library_id)
 
 
-async def _asked(server_id: int) -> dict[int, int]:
+async def _asked(library_id: int) -> dict[int, int]:
     async with get_sessionmaker()() as db:
         rows = await db.execute(
             select(PlexTrackHarvest.artist_rating_key, PlexTrackHarvest.asked).where(
-                PlexTrackHarvest.server_id == server_id
+                PlexTrackHarvest.library_id == library_id
             )
         )
         return {key: asked for key, asked in rows}
 
 
 async def test_nothing_without_sonic_analysis(app: FastAPI, plex: FakePlex) -> None:
-    server_id = await _library(app, plex)
+    library_id = await _library(app, plex)
     plex.library.requests.clear()
-    assert await _harvest(server_id) == (0, 0)
+    assert await _harvest(library_id) == (0, 0)
     # The artist scan found nothing either: still nothing is asked.
     async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
-        await sonic.scan(db, http, get_settings(), server_id)
-    assert await _harvest(server_id) == (0, 0)
-    assert await _asked(server_id) == {}
+        await sonic.scan(db, http, get_settings(), library_id)
+    assert await _harvest(library_id) == (0, 0)
+    assert await _asked(library_id) == {}
 
 
 async def test_a_few_tracks_when_they_all_sound_alike(app: FastAPI, plex: FakePlex) -> None:
-    server_id = await _library(app, plex)
+    library_id = await _library(app, plex)
     radiohead = [300, 301, 302, 303, *MORE]
     plex.library.nearest = {101: [102]} | {k: [304, 305, 300] for k in radiohead}
     plex.library.nearest[304] = [300, 301]
     async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
-        await sonic.scan(db, http, get_settings(), server_id)
-    assert await _harvest(server_id) == (3, 0)
+        await sonic.scan(db, http, get_settings(), library_id)
+    assert await _harvest(library_id) == (3, 0)
     # Radiohead's 34 tracks: three asked about, and that was enough.
-    assert await _asked(server_id) == {100: 3, 101: 1, 102: 1}
+    assert await _asked(library_id) == {100: 3, 101: 1, 102: 1}
 
     async with get_sessionmaker()() as db:
         glory_box = (
@@ -138,12 +138,12 @@ async def test_a_few_tracks_when_they_all_sound_alike(app: FastAPI, plex: FakePl
 
     # Done: nothing more is asked, until an artist has many more tracks.
     plex.library.requests.clear()
-    assert await _harvest(server_id) == (0, 0)
+    assert await _harvest(library_id) == (0, 0)
     assert not [r for r in plex.library.requests if "nearest" in str(r)]
 
 
 async def test_more_tracks_when_the_answers_keep_changing(app: FastAPI, plex: FakePlex) -> None:
-    server_id = await _library(app, plex)
+    library_id = await _library(app, plex)
     radiohead = [300, 301, 302, 303, *MORE]
     # Every track's nearest are two others no other track is given.
     plex.library.nearest = {101: [102]} | {
@@ -151,18 +151,18 @@ async def test_more_tracks_when_the_answers_keep_changing(app: FastAPI, plex: Fa
         for i, k in enumerate(radiohead)
     }
     async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
-        await sonic.scan(db, http, get_settings(), server_id)
-    assert await _harvest(server_id) == (3, 0)
+        await sonic.scan(db, http, get_settings(), library_id)
+    assert await _harvest(library_id) == (3, 0)
     # Up to the ceiling: 40% of 34 tracks.
-    assert (await _asked(server_id))[100] == 14
+    assert (await _asked(library_id))[100] == 14
 
 
 async def test_it_stops_when_its_time_is_up(app: FastAPI, plex: FakePlex) -> None:
-    server_id = await _library(app, plex)
+    library_id = await _library(app, plex)
     plex.library.nearest = {101: [102], 304: [300]}
     async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
-        await sonic.scan(db, http, get_settings(), server_id)
+        await sonic.scan(db, http, get_settings(), library_id)
         assert await sonic_tracks.harvest(
-            db, http, get_settings(), server_id, budget=dt.timedelta(0)
+            db, http, get_settings(), library_id, budget=dt.timedelta(0)
         ) == (0, 3)
-    assert await _harvest(server_id) == (3, 0)
+    assert await _harvest(library_id) == (3, 0)

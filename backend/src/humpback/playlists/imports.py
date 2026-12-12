@@ -253,11 +253,12 @@ async def match(
             .join(state, cond)
             .outerjoin(
                 Album,
-                (Album.server_id == Track.server_id) & (Album.rating_key == Track.album_rating_key),
+                (Album.library_id == Track.library_id)
+                & (Album.rating_key == Track.album_rating_key),
             )
             .outerjoin(
                 album_artist,
-                (album_artist.server_id == Track.server_id)
+                (album_artist.library_id == Track.library_id)
                 & (album_artist.rating_key == Track.artist_rating_key),
             )
             .where(*where, Track.title_norm.in_(keys[start : start + 500]))

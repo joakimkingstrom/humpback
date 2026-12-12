@@ -49,7 +49,7 @@ async def test_video_covers(
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
         us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))
         assert us is not None
-        server = await db.get(Library, us.server_id)
+        server = await db.get(Library, us.library_id)
         assert server is not None
         # OK Computer's songs in a disc folder under the video; OKNOTOK's elsewhere.
         for key, path in (
@@ -58,7 +58,7 @@ async def test_video_covers(
         ):
             db.add(
                 MediaFile(
-                    server_id=server.id, path=path, size=1, mtime=1.0, tags={}, rating_key=key
+                    library_id=server.id, path=path, size=1, mtime=1.0, tags={}, rating_key=key
                 )
             )
         await db.commit()
@@ -67,16 +67,16 @@ async def test_video_covers(
         copy = video_folder(tmp_path / "data", server.id) / (video.stored or "")
         assert copy.read_bytes() == b"0123456789" * 10
 
-    artist = (await owner.get(f"/api/servers/{sid}/library/artists/100")).json()
+    artist = (await owner.get(f"/api/libraries/{sid}/library/artists/100")).json()
     videos = {a["rating_key"]: a["video"] for a in artist["albums"]}
-    assert videos == {200: f"/api/servers/{sid}/library/albums/200/video", 201: None}
-    whole = await owner.get(f"/api/servers/{sid}/library/albums/200/video")
+    assert videos == {200: f"/api/libraries/{sid}/library/albums/200/video", 201: None}
+    whole = await owner.get(f"/api/libraries/{sid}/library/albums/200/video")
     assert (whole.status_code, whole.headers["content-type"]) == (200, "video/mp4")
     part = await owner.get(
-        f"/api/servers/{sid}/library/albums/200/video", headers={"Range": "bytes=0-3"}
+        f"/api/libraries/{sid}/library/albums/200/video", headers={"Range": "bytes=0-3"}
     )
     assert (part.status_code, part.content) == (206, b"0123")
-    assert (await owner.get(f"/api/servers/{sid}/library/albums/201/video")).status_code == 404
+    assert (await owner.get(f"/api/libraries/{sid}/library/albums/201/video")).status_code == 404
 
     # Gone from the folder: forgotten, and its copy deleted.
     (ok / "cover.mp4").unlink()
@@ -86,5 +86,5 @@ async def test_video_covers(
         await scan_videos(db, server, root, walk_all(root).videos)
         assert list(await db.scalars(select(FolderVideo))) == []
     assert not copy.exists()
-    album = (await owner.get(f"/api/servers/{sid}/library/albums/200")).json()
+    album = (await owner.get(f"/api/libraries/{sid}/library/albums/200")).json()
     assert album["video"] is None

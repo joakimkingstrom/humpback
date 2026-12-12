@@ -240,9 +240,9 @@ async def plex_capture_status(db: DbDep, user: UserDep) -> list[PlexCaptureOut]:
     counts = dict(
         (
             await db.execute(
-                select(Listen.server_id, func.count())
+                select(Listen.library_id, func.count())
                 .where(Listen.user_id == user.id, Listen.source.in_(("plex", "own")))
-                .group_by(Listen.server_id)
+                .group_by(Listen.library_id)
             )
         ).all()
     )
@@ -253,7 +253,7 @@ async def plex_capture_status(db: DbDep, user: UserDep) -> list[PlexCaptureOut]:
             if us.is_owner
             else await db.scalar(
                 select(UserServer).where(
-                    UserServer.server_id == us.server_id, UserServer.is_owner.is_(True)
+                    UserServer.library_id == us.library_id, UserServer.is_owner.is_(True)
                 )
             )
         )
@@ -266,7 +266,7 @@ async def plex_capture_status(db: DbDep, user: UserDep) -> list[PlexCaptureOut]:
         complete = bool(sections) and len(current) == len(sections)
         out.append(
             PlexCaptureOut(
-                server_id=us.server_id,
+                library_id=us.library_id,
                 server_name=us.server.name,
                 via_owner=owner is not None,
                 checked_at=(
@@ -276,7 +276,7 @@ async def plex_capture_status(db: DbDep, user: UserDep) -> list[PlexCaptureOut]:
                 ),
                 backfilled=complete and all(c.backfilled_at for c in current),
                 error=next((c.last_error for c in current if c.last_error), None),
-                listens=counts.get(us.server_id, 0),
+                listens=counts.get(us.library_id, 0),
             )
         )
     return out

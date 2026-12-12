@@ -21,14 +21,14 @@ SEARCH_EACH = 6  # results of each kind
 
 @router.get("/library/search", response_model=LibrarySearchOut)
 async def search_library(
-    server_id: int,
+    library_id: int,
     db: DbDep,
     user: UserDep,
     q: Annotated[str, Query(min_length=1, max_length=200)],
 ) -> LibrarySearchOut:
     """Artists, albums and songs whose names contain the text (names starting with it first,
     then the most popular), for the header's search."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     like = like_pattern(q.strip())
     starts = f"{like[1:]}"  # the text, then anything
 
@@ -59,7 +59,8 @@ async def search_library(
             .outerjoin(
                 owner,
                 and_(
-                    owner.server_id == Album.server_id, owner.rating_key == Album.artist_rating_key
+                    owner.library_id == Album.library_id,
+                    owner.rating_key == Album.artist_rating_key,
                 ),
             )
             .where(*al_where, Album.title.ilike(like, escape="\\"))
@@ -79,14 +80,14 @@ async def search_library(
             .outerjoin(
                 song_artist,
                 and_(
-                    song_artist.server_id == Track.server_id,
+                    song_artist.library_id == Track.library_id,
                     song_artist.rating_key == Track.artist_rating_key,
                 ),
             )
             .outerjoin(
                 song_album,
                 and_(
-                    song_album.server_id == Track.server_id,
+                    song_album.library_id == Track.library_id,
                     song_album.rating_key == Track.album_rating_key,
                 ),
             )

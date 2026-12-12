@@ -220,7 +220,7 @@ def best(files: list[MediaFile], sounds: dict[int, Sound] | None = None) -> Medi
     )
 
 
-async def sounds_of(db: AsyncSession, server_id: int, files: list[MediaFile]) -> dict[int, Sound]:
+async def sounds_of(db: AsyncSession, library_id: int, files: list[MediaFile]) -> dict[int, Sound]:
     """What the analysis measured of each file Plex knows, by file id (none for a file not
     analysed, or analysed before these were measured)."""
     by_key = {f.rating_key: f.id for f in files if f.rating_key is not None}
@@ -229,7 +229,7 @@ async def sounds_of(db: AsyncSession, server_id: int, files: list[MediaFile]) ->
     for start in range(0, len(keys), 20_000):
         rows = await db.execute(
             select(TrackAnalysis.rating_key, TrackAnalysis.measures).where(
-                TrackAnalysis.server_id == server_id,
+                TrackAnalysis.library_id == library_id,
                 TrackAnalysis.rating_key.in_(keys[start : start + 20_000]),
             )
         )
@@ -353,14 +353,14 @@ async def run_duplicates(db: AsyncSession, settings: Settings, job_id: int) -> N
     job.status, job.started_at, job.updated_at = "running", now, now
     await db.commit()
     try:
-        server = await db.get(Library, job.server_id)
+        server = await db.get(Library, job.library_id)
         if server is None or not server.local_path_prefix:
             raise DuplicatesError("Set up the music folder first (Settings → Library).")
         roots = await music_folders.resolved(db, server)
         files = list(
             await db.scalars(
                 select(MediaFile).where(
-                    MediaFile.server_id == job.server_id, MediaFile.error.is_(None)
+                    MediaFile.library_id == job.library_id, MediaFile.error.is_(None)
                 )
             )
         )
@@ -380,7 +380,7 @@ async def run_duplicates(db: AsyncSession, settings: Settings, job_id: int) -> N
             await db.commit()
             if problem:
                 break
-        sounds = await sounds_of(db, job.server_id, todo)
+        sounds = await sounds_of(db, job.library_id, todo)
         result: list[DupeGroup] = []
         for group in groups:
             found_groups: list[tuple[list[MediaFile], float | None]]

@@ -23,7 +23,7 @@ beforeEach(() => {
     switch (url.pathname) {
       case '/api/auth/me':
         return json({ id: 1, username: 'owner', email: null, thumb_url: null, is_admin: true })
-      case '/api/servers':
+      case '/api/libraries':
         return json([
           {
             id: 1,
@@ -36,19 +36,19 @@ beforeEach(() => {
             music_section_keys: ['3'],
           },
         ])
-      case '/api/servers/1/sync':
+      case '/api/libraries/1/sync':
         return json({
           active: null,
           last: null,
           last_sync_at: null,
           counts: { artists: 1, albums: 1, tracks: 2, rated_tracks: 0, plays: 0 },
         })
-      case '/api/servers/1/artwork/artists':
+      case '/api/libraries/1/artwork/artists':
         return json({ items: [radiohead, portishead, sigur], total: 3, counts: { none: 3 } })
       case '/api/artwork/fonts':
         return json([{ name: 'Sans serif', fonts: ['Anton', 'Oswald'] }])
-      case '/api/servers/1/artwork/jobs/text':
-      case '/api/servers/1/artwork/jobs/fanart':
+      case '/api/libraries/1/artwork/jobs/text':
+      case '/api/libraries/1/artwork/jobs/fanart':
         return json(
           {
             id: 6,
@@ -63,12 +63,12 @@ beforeEach(() => {
           },
           201,
         )
-      case '/api/servers/1/artwork/artists/100/candidates':
+      case '/api/libraries/1/artwork/artists/100/candidates':
         return json({
           candidates: [
             {
               token: 'tok-1',
-              thumb: '/api/servers/1/artwork/image?t=tok-1',
+              thumb: '/api/libraries/1/artwork/image?t=tok-1',
               label: 'HD logo · 30 likes',
               likes: 30,
               width: null,
@@ -77,15 +77,15 @@ beforeEach(() => {
           ],
           note: null,
         })
-      case '/api/servers/1/artwork/artists/100/preview':
+      case '/api/libraries/1/artwork/artists/100/preview':
         return new Response(new Blob(['jpeg']), { headers: { 'content-type': 'image/jpeg' } })
-      case '/api/servers/1/artwork/artists/bulk-status':
+      case '/api/libraries/1/artwork/artists/bulk-status':
         return json({ changed: 1 })
-      case '/api/servers/1/artwork/artists/100/status':
+      case '/api/libraries/1/artwork/artists/100/status':
         return new Response(null, { status: 204 })
-      case '/api/servers/1/artwork/jobs':
+      case '/api/libraries/1/artwork/jobs':
         return json([])
-      case '/api/servers/1/artwork/imports':
+      case '/api/libraries/1/artwork/imports':
         return json({
           import_id: 'abc',
           matched: 1,
@@ -102,7 +102,7 @@ beforeEach(() => {
             { index: 1, artist_name: 'Unknown Band', mbid: null, image: '/img/1', match: null, matched_by: null },
           ],
         })
-      case '/api/servers/1/artwork/imports/abc/apply':
+      case '/api/libraries/1/artwork/imports/abc/apply':
         return json({
           id: 5,
           kind: 'import',
@@ -114,9 +114,9 @@ beforeEach(() => {
           finished_at: null,
           download: null,
         })
-      case '/api/servers/1/artwork/folder':
+      case '/api/libraries/1/artwork/folder':
         return json({ enabled: false, plex_prefix: null, local_prefix: null, plex_root: '/music', example: null })
-      case '/api/servers/1/artwork/artists/100/apply':
+      case '/api/libraries/1/artwork/artists/100/apply':
         return json({ ...radiohead, status: 'done', source: 'fanart', applied_at: '2026-11-18T12:00:00Z' })
       default:
         return json({ detail: 'Not found' }, 404)
@@ -150,13 +150,13 @@ describe('ArtworkPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Radiohead' }))
     fireEvent.click(await screen.findByRole('button', { name: 'HD logo · 30 likes' }))
     expect(await screen.findByAltText('New image for Radiohead')).toHaveAttribute('src', 'blob:preview')
-    expect(bodiesFor('/api/servers/1/artwork/artists/100/preview')[0]).toEqual({
+    expect(bodiesFor('/api/libraries/1/artwork/artists/100/preview')[0]).toEqual({
       source: { kind: 'candidate', token: 'tok-1' },
       transform: expect.objectContaining({ fit: true, invert: false }),
     })
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Invert' }))
-    await vi.waitFor(() => expect(bodiesFor('/api/servers/1/artwork/artists/100/preview').at(-1)?.transform.invert).toBe(true))
+    await vi.waitFor(() => expect(bodiesFor('/api/libraries/1/artwork/artists/100/preview').at(-1)?.transform.invert).toBe(true))
 
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Saved.')).toBeInTheDocument()
@@ -164,15 +164,15 @@ describe('ArtworkPage', () => {
 
   it('exports the library and history, and previews a logo pack and applies the matched artists (Export / import)', async () => {
     renderPage(<LibraryExportCard />)
-    expect(await screen.findByRole('link', { name: 'Songs (CSV)' })).toHaveAttribute('href', '/api/servers/1/export/tracks.csv')
+    expect(await screen.findByRole('link', { name: 'Songs (CSV)' })).toHaveAttribute('href', '/api/libraries/1/export/tracks.csv')
     cleanup()
     renderPage(<HistoryExportCard />)
     expect(await screen.findByRole('link', { name: 'Download all listens' })).toHaveAttribute('href', '/api/listens/export.jsonl')
     cleanup()
     renderPage(
       <>
-        <LogoPackImport serverId={1} />
-        <LogoPackExport serverId={1} />
+        <LogoPackImport libraryId={1} />
+        <LogoPackExport libraryId={1} />
       </>,
     )
     const input = await screen.findByLabelText('Import a pack (.zip)')
@@ -204,7 +204,7 @@ describe('ArtworkPage', () => {
         fetchMock.mock.calls
           .map(([input]) => input)
           .filter(
-            (input): input is Request => typeof input !== 'string' && new URL(input.url).pathname === '/api/servers/1/artwork/jobs/text',
+            (input): input is Request => typeof input !== 'string' && new URL(input.url).pathname === '/api/libraries/1/artwork/jobs/text',
           )
           .map((r) => r.clone().json()),
       )

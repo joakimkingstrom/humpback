@@ -76,8 +76,8 @@ def previews_dir(settings: Settings) -> Path:
     return settings.data_dir / "previews"
 
 
-def clip_path(settings: Settings, server_id: int, rating_key: int) -> Path:
-    return previews_dir(settings) / str(server_id) / f"{rating_key}.m4a"
+def clip_path(settings: Settings, library_id: int, rating_key: int) -> Path:
+    return previews_dir(settings) / str(library_id) / f"{rating_key}.m4a"
 
 
 def leading_silence_ms(log_text: str) -> int:
@@ -246,9 +246,9 @@ async def get_clip(
     track: Track,
 ) -> Clip:
     """The track's cached clip, made (and its intro measured) the first time."""
-    path = clip_path(settings, track.server_id, track.rating_key)
-    async with _locks.setdefault((track.server_id, track.rating_key), asyncio.Lock()):
-        intro = await db.get(TrackIntro, (track.server_id, track.rating_key))
+    path = clip_path(settings, track.library_id, track.rating_key)
+    async with _locks.setdefault((track.library_id, track.rating_key), asyncio.Lock()):
+        intro = await db.get(TrackIntro, (track.library_id, track.rating_key))
         if intro is not None and await asyncio.to_thread(path.exists):
             return Clip(path, intro.leading_silence_ms)
         if not track.part_key:
@@ -262,14 +262,14 @@ async def get_clip(
             log.warning("preview of %s failed: %s", track.rating_key, exc)
             raise PreviewError("The preview couldn't be made.") from exc
         stmt = insert(TrackIntro).values(
-            server_id=track.server_id,
+            library_id=track.library_id,
             rating_key=track.rating_key,
             leading_silence_ms=silence,
             analysed_at=dt.datetime.now(dt.UTC),
         )
         await db.execute(
             stmt.on_conflict_do_update(
-                index_elements=[TrackIntro.server_id, TrackIntro.rating_key],
+                index_elements=[TrackIntro.library_id, TrackIntro.rating_key],
                 set_={
                     "leading_silence_ms": stmt.excluded.leading_silence_ms,
                     "analysed_at": stmt.excluded.analysed_at,

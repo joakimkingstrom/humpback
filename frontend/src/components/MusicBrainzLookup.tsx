@@ -46,7 +46,7 @@ const input = `min-w-0 flex-1 ${fieldClass}`
  * the release's tags as one edit (undo it from the history).
  */
 export function MusicBrainzLookup({
-  serverId,
+  libraryId,
   albumKey,
   album,
   artist,
@@ -55,7 +55,7 @@ export function MusicBrainzLookup({
   onClose,
   releaseId,
 }: {
-  serverId: number
+  libraryId: number
   albumKey: number
   album: string
   artist: string
@@ -75,7 +75,7 @@ export function MusicBrainzLookup({
     >
       {release ? (
         <ReleaseMatch
-          serverId={serverId}
+          libraryId={libraryId}
           albumKey={albumKey}
           release={release}
           canWrite={canWrite}
@@ -84,7 +84,7 @@ export function MusicBrainzLookup({
         />
       ) : (
         <ReleaseSearch
-          serverId={serverId}
+          libraryId={libraryId}
           albumKey={albumKey}
           search={search}
           onSearch={setSearch}
@@ -96,12 +96,12 @@ export function MusicBrainzLookup({
   )
 }
 
-function Cover({ serverId, id, className }: { serverId: number; id: string; className: string }) {
+function Cover({ libraryId, id, className }: { libraryId: number; id: string; className: string }) {
   const [failed, setFailed] = useState(false)
   if (failed) return <span aria-hidden className={`${className} shrink-0 rounded-md bg-surface-2`} />
   return (
     <img
-      src={mbCoverUrl(serverId, id)}
+      src={mbCoverUrl(libraryId, id)}
       alt=""
       loading="lazy"
       onError={() => setFailed(true)}
@@ -118,12 +118,12 @@ function releaseFacts(r: MbRelease): string {
 }
 
 function ReleaseRow({
-  serverId,
+  libraryId,
   release: r,
   badge,
   onPick,
 }: {
-  serverId: number
+  libraryId: number
   release: MbRelease
   badge?: string
   onPick: (release: MbRelease) => void
@@ -135,7 +135,7 @@ function ReleaseRow({
         onClick={() => onPick(r)}
         className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-surface-2"
       >
-        <Cover serverId={serverId} id={r.id} className="size-14" />
+        <Cover libraryId={libraryId} id={r.id} className="size-14" />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">
             {r.title}
@@ -151,17 +151,17 @@ function ReleaseRow({
 }
 
 /** Releases the album's files sound like (identified by AcoustID), or a way to find out. */
-function SoundsLike({ serverId, albumKey, onPick }: { serverId: number; albumKey: number; onPick: (release: MbRelease) => void }) {
-  const suggested = useMbSuggested(serverId, albumKey)
-  const status = useIdentifyStatus(serverId)
-  const start = useStartIdentify(serverId)
+function SoundsLike({ libraryId, albumKey, onPick }: { libraryId: number; albumKey: number; onPick: (release: MbRelease) => void }) {
+  const suggested = useMbSuggested(libraryId, albumKey)
+  const status = useIdentifyStatus(libraryId)
+  const start = useStartIdentify(libraryId)
   if (suggested.data?.length)
     return (
       <section className="space-y-1">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">Sounds like</h3>
         <ul className="space-y-1" aria-label="Releases these files sound like">
           {suggested.data.map((r) => (
-            <ReleaseRow key={r.id} serverId={serverId} release={r} badge={`${r.score}% of your files`} onPick={onPick} />
+            <ReleaseRow key={r.id} libraryId={libraryId} release={r} badge={`${r.score}% of your files`} onPick={onPick} />
           ))}
         </ul>
       </section>
@@ -184,14 +184,14 @@ function SoundsLike({ serverId, albumKey, onPick }: { serverId: number; albumKey
 }
 
 function ReleaseSearch({
-  serverId,
+  libraryId,
   albumKey,
   search,
   onSearch,
   fileCount,
   onPick,
 }: {
-  serverId: number
+  libraryId: number
   albumKey: number
   search: { album: string; artist: string }
   onSearch: (search: { album: string; artist: string }) => void
@@ -199,7 +199,7 @@ function ReleaseSearch({
   onPick: (release: MbRelease) => void
 }) {
   const [form, setForm] = useState(search)
-  const results = useMbSearch(serverId, search)
+  const results = useMbSearch(libraryId, search)
   const submit = (e: FormEvent) => {
     e.preventDefault()
     onSearch({ ...form })
@@ -227,7 +227,7 @@ function ReleaseSearch({
           </Button>
         </div>
       </form>
-      <SoundsLike serverId={serverId} albumKey={albumKey} onPick={onPick} />
+      <SoundsLike libraryId={libraryId} albumKey={albumKey} onPick={onPick} />
       {results.isError && <Notice tone="error">{errorMessage(results.error)}</Notice>}
       {results.isFetching && !results.data && (
         <div className="flex justify-center py-6">
@@ -240,7 +240,7 @@ function ReleaseSearch({
           {results.data.map((r) => (
             <ReleaseRow
               key={r.id}
-              serverId={serverId}
+              libraryId={libraryId}
               release={r}
               badge={r.track_count === fileCount ? `${fileCount} tracks, like your files` : undefined}
               onPick={onPick}
@@ -254,14 +254,14 @@ function ReleaseSearch({
 }
 
 function ReleaseMatch({
-  serverId,
+  libraryId,
   albumKey,
   release,
   canWrite,
   onBack,
   onWritten,
 }: {
-  serverId: number
+  libraryId: number
   albumKey: number
   release: MbRelease
   canWrite: boolean
@@ -272,8 +272,8 @@ function ReleaseMatch({
   const [groups, setGroups] = useState(() => new Set(GROUPS.map((g) => g.label)))
   const fields = GROUPS.filter((g) => groups.has(g.label)).flatMap((g) => g.fields)
   const body: MbApply | null = fields.length ? { release_id: release.id, mapping, fields } : null
-  const preview = useMbPreview(serverId, albumKey, body)
-  const apply = useMbApply(serverId, albumKey)
+  const preview = useMbPreview(libraryId, albumKey, body)
+  const apply = useMbApply(libraryId, albumKey)
   const data = preview.data
 
   const toggle = (label: string) =>
@@ -297,7 +297,7 @@ function ReleaseMatch({
   return (
     <div className="space-y-4 text-sm">
       <div className="flex items-center gap-3">
-        <Cover serverId={serverId} id={release.id} className="size-16" />
+        <Cover libraryId={libraryId} id={release.id} className="size-16" />
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">{release.title}</p>
           <p className="truncate text-xs text-muted">{release.artist}</p>

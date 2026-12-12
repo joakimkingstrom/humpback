@@ -6,14 +6,14 @@ import { itemId, playedPin, useSidebar } from '../player/sidebar'
 
 /** Keeps "Recently played" (Play's sidebar): each album, playlist or radio started is put
  * first, once it plays (what autoplay starts only when the setting says). Nothing to draw. */
-export function RememberPlays({ serverId }: { serverId: number }) {
+export function RememberPlays({ libraryId }: { libraryId: number }) {
   const player = usePlayer()
-  const playlists = usePlaylists(serverId)
+  const playlists = usePlaylists(libraryId)
   const sidebar = useSidebar()
   const keepAutoplayed = usePlayerSettings().autoplay_recent
   const item = current()
   const pin =
-    player.status === 'playing' && player.serverId === serverId && (!player.autoplayed || keepAutoplayed)
+    player.status === 'playing' && player.libraryId === libraryId && (!player.autoplayed || keepAutoplayed)
       ? playedPin(
           playingSource(),
           player.station,

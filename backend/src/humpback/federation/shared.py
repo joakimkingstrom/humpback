@@ -285,16 +285,16 @@ async def settle(db: AsyncSession) -> None:
             text(
                 f"""
                 INSERT INTO user_item_state
-                    (user_id, server_id, rating_key, item_type, section_key, view_count,
+                    (user_id, library_id, rating_key, item_type, section_key, view_count,
                      skip_count, seen_at)
-                SELECT DISTINCT ps.user_id, i.server_id, i.rating_key, :kind, i.section_key,
+                SELECT DISTINCT ps.user_id, i.library_id, i.rating_key, :kind, i.section_key,
                        0, 0, now()
                 FROM {table} i
                 JOIN shared_items si
-                  ON si.server_id = i.server_id AND si.rating_key = i.rating_key
+                  ON si.library_id = i.library_id AND si.rating_key = i.rating_key
                 JOIN peer_shares ps ON ps.peer_id = si.peer_id AND ps.accepted_at IS NOT NULL
-                WHERE i.server_id = :sid AND i.section_key = :section
-                ON CONFLICT (user_id, server_id, rating_key) DO UPDATE
+                WHERE i.library_id = :sid AND i.section_key = :section
+                ON CONFLICT (user_id, library_id, rating_key) DO UPDATE
                     SET section_key = EXCLUDED.section_key
                     WHERE user_item_state.section_key <> EXCLUDED.section_key
                 """  # noqa: S608 - (the table is one of the three named here)
@@ -307,14 +307,14 @@ async def settle(db: AsyncSession) -> None:
         text(
             """
             DELETE FROM user_item_state s
-            WHERE s.server_id = :sid AND s.section_key = :section
+            WHERE s.library_id = :sid AND s.section_key = :section
               AND EXISTS (
                 SELECT 1 FROM shared_items si
-                WHERE si.server_id = s.server_id AND si.rating_key = s.rating_key)
+                WHERE si.library_id = s.library_id AND si.rating_key = s.rating_key)
               AND NOT EXISTS (
                 SELECT 1 FROM shared_items si
                 JOIN peer_shares ps ON ps.peer_id = si.peer_id AND ps.accepted_at IS NOT NULL
-                WHERE si.server_id = s.server_id AND si.rating_key = s.rating_key
+                WHERE si.library_id = s.library_id AND si.rating_key = s.rating_key
                   AND ps.user_id = s.user_id)
             """
         ),
@@ -323,25 +323,25 @@ async def settle(db: AsyncSession) -> None:
     # Items no paired server has any more. (A rating or plays someone has on one stay, as
     # for our own music: it's the same item if it comes back.)
     for model in (Track, Album, Artist):
-        sourced = select(SharedItem.rating_key).where(SharedItem.server_id == sid)
+        sourced = select(SharedItem.rating_key).where(SharedItem.library_id == sid)
         gone = (
-            model.server_id == sid,
+            model.library_id == sid,
             model.section_key == SECTION,
             model.rating_key.not_in(sourced),
         )
         stale = select(model.rating_key).where(*gone)
         await db.execute(
-            delete(ItemTag).where(ItemTag.server_id == sid, ItemTag.rating_key.in_(stale))
+            delete(ItemTag).where(ItemTag.library_id == sid, ItemTag.rating_key.in_(stale))
         )
         if model is Track:  # (its sound analysis came from that server too)
             await db.execute(
                 delete(TrackAnalysis).where(
-                    TrackAnalysis.server_id == sid, TrackAnalysis.rating_key.in_(stale)
+                    TrackAnalysis.library_id == sid, TrackAnalysis.rating_key.in_(stale)
                 )
             )
         await db.execute(
             delete(UserItemState).where(
-                UserItemState.server_id == sid,
+                UserItemState.library_id == sid,
                 UserItemState.rating_key.in_(stale),
                 UserItemState.user_rating.is_(None),
                 UserItemState.view_count == 0,
@@ -350,12 +350,12 @@ async def settle(db: AsyncSession) -> None:
         )
         await db.execute(delete(model).where(*gone))
     # The section, for those with something in it.
-    section = insert(LibrarySection).values(server_id=sid, section_key=SECTION, title=TITLE)
+    section = insert(LibrarySection).values(library_id=sid, section_key=SECTION, title=TITLE)
     await db.execute(section.on_conflict_do_nothing())
     having = set(
         await db.scalars(select(PeerShare.user_id).where(PeerShare.accepted_at.is_not(None)))
     )
-    for us in await db.scalars(select(UserServer).where(UserServer.server_id == sid)):
+    for us in await db.scalars(select(UserServer).where(UserServer.library_id == sid)):
         if us.user_id not in having:
             us.without_shared = False  # (nothing to leave out: the next one shared shows)
         keys = [key for key in us.music_section_keys if key != SECTION]
@@ -402,7 +402,7 @@ async def _sections(db: AsyncSession, model: Any, sid: int, keys: list[int]) -> 
                 (
                     await db.execute(
                         select(model.rating_key, model.section_key).where(
-                            model.server_id == sid,
+                            model.library_id == sid,
                             model.rating_key.in_(keys[start : start + CHUNK * 5]),
                         )
                     )
@@ -455,7 +455,7 @@ async def sync(
 
     def common(key: int, item: _Item) -> dict[str, Any]:
         return {
-            "server_id": sid,
+            "library_id": sid,
             "rating_key": key,
             "section_key": SECTION,
             "mbid": item.mbid,
@@ -546,7 +546,7 @@ async def sync(
         seen.add(key)
         values.append(
             {
-                "server_id": sid,
+                "library_id": sid,
                 "rating_key": key,
                 "peer_id": pid,
                 "kind": kind,
@@ -559,7 +559,7 @@ async def sync(
         stmt = insert(SharedItem).values(values[start : start + CHUNK * 2])
         await db.execute(
             stmt.on_conflict_do_update(
-                index_elements=["server_id", "rating_key", "peer_id"],
+                index_elements=["library_id", "rating_key", "peer_id"],
                 set_={
                     "kind": stmt.excluded.kind,
                     "remote_key": stmt.excluded.remote_key,
@@ -648,7 +648,7 @@ async def refresh(
 
 
 async def source(
-    db: AsyncSession, user_id: int, server_id: int, rating_key: int
+    db: AsyncSession, user_id: int, library_id: int, rating_key: int
 ) -> tuple[Peer, SharedItem] | None:
     """Where a track with no file here is played from, for this person: a paired server
     that has it and shares its library with them."""
@@ -658,7 +658,7 @@ async def source(
             .join(SharedItem, SharedItem.peer_id == Peer.id)
             .join(PeerShare, PeerShare.peer_id == Peer.id)
             .where(
-                SharedItem.server_id == server_id,
+                SharedItem.library_id == library_id,
                 SharedItem.rating_key == rating_key,
                 SharedItem.kind == "track",
                 PeerShare.user_id == user_id,

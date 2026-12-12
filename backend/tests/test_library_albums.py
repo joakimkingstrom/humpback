@@ -15,7 +15,7 @@ pytestmark = pytest.mark.db
 
 async def test_library_albums(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    base = f"/api/servers/{sid}/library/albums"
+    base = f"/api/libraries/{sid}/library/albums"
 
     async def albums(**params: Any) -> dict[str, Any]:
         resp = await owner.get(base, params=params)
@@ -48,7 +48,7 @@ async def test_library_albums(app: FastAPI, plex: FakePlex) -> None:
     newest = await albums(sort="newest")
     assert [a["year"] for a in newest["items"]] == [2020, 2017, 1997, 1994]
     # A genre: the album's own, or its artist's.
-    listed = (await owner.get(f"/api/servers/{sid}/library/tags")).json()
+    listed = (await owner.get(f"/api/libraries/{sid}/library/tags")).json()
     tags = {t["name"]: t["id"] for t in listed}
     rock = await albums(tag=tags["Rock"])
     # OK Computer's own, OKNOTOK by Radiohead's, Secret Album by Secret Band's.
@@ -68,14 +68,14 @@ async def test_track_lists_for_the_crate(app: FastAPI, plex: FakePlex) -> None:
     """Albums' track lists, in the order asked, each in album order; albums someone can't
     see (or that don't exist) are left out."""
     owner, sid = await owner_with_own_library(app)
-    every = (await owner.get(f"/api/servers/{sid}/library/albums")).json()["items"]
+    every = (await owner.get(f"/api/libraries/{sid}/library/albums")).json()["items"]
     keys = {a["title"]: a["rating_key"] for a in every}
     asked = [keys["OK Computer"], keys["Dummy"], 999_999]
-    resp = await owner.get(f"/api/servers/{sid}/library/tracklists", params={"albums": asked})
+    resp = await owner.get(f"/api/libraries/{sid}/library/tracklists", params={"albums": asked})
     assert resp.status_code == 200, resp.text
     found = resp.json()["albums"]
     assert [a["rating_key"] for a in found] == asked[:2]
-    album = (await owner.get(f"/api/servers/{sid}/library/albums/{keys['OK Computer']}")).json()
+    album = (await owner.get(f"/api/libraries/{sid}/library/albums/{keys['OK Computer']}")).json()
     assert [t["title"] for t in found[0]["tracks"]] == [t["title"] for t in album["tracks"]]
     assert set(found[0]["tracks"][0]) == {"rating_key", "title", "duration_ms", "disc", "number"}
     assert [t["rating_key"] for t in found[0]["tracks"]] == [
@@ -85,7 +85,7 @@ async def test_track_lists_for_the_crate(app: FastAPI, plex: FakePlex) -> None:
     assert found[0]["studio"] == album["studio"]
     too_many = {"albums": list(range(61))}
     assert (
-        await owner.get(f"/api/servers/{sid}/library/tracklists", params=too_many)
+        await owner.get(f"/api/libraries/{sid}/library/tracklists", params=too_many)
     ).status_code == 422
 
 
@@ -95,7 +95,7 @@ async def test_where_each_letter_starts(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
 
     async def index(**params: Any) -> list[tuple[str, int, int]]:
-        resp = await owner.get(f"/api/servers/{sid}/library/albums/index", params=params)
+        resp = await owner.get(f"/api/libraries/{sid}/library/albums/index", params=params)
         assert resp.status_code == 200, resp.text
         return [(e["label"], e["position"], e["count"]) for e in resp.json()]
 
@@ -120,7 +120,7 @@ async def test_where_albums_stand_among_those_played(app: FastAPI, plex: FakePle
     from humpback.db.models import UserItemState
 
     owner, sid = await owner_with_own_library(app)
-    base = f"/api/servers/{sid}/library/albums"
+    base = f"/api/libraries/{sid}/library/albums"
     async with get_sessionmaker()() as db:
         for key, plays in ((200, 10), (201, 3), (202, 1)):  # the fourth, Secret Album, isn't played
             await db.execute(
@@ -164,11 +164,11 @@ async def test_where_each_letter_starts_among_the_artists(app: FastAPI, plex: Fa
     owner, sid = await owner_with_own_library(app)
 
     async def index(**params: Any) -> list[tuple[str, int, int]]:
-        resp = await owner.get(f"/api/servers/{sid}/library/artists/index", params=params)
+        resp = await owner.get(f"/api/libraries/{sid}/library/artists/index", params=params)
         assert resp.status_code == 200, resp.text
         return [(e["label"], e["position"], e["count"]) for e in resp.json()]
 
-    listed = (await owner.get(f"/api/servers/{sid}/library/artists")).json()["items"]
+    listed = (await owner.get(f"/api/libraries/{sid}/library/artists")).json()["items"]
     found = await index()
     # Every letter is where the list has its first artist of it.
     assert found and sum(count for _, _, count in found) == len(listed)

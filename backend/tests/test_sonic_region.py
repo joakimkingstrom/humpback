@@ -88,10 +88,10 @@ async def test_a_playlist_of_a_sound(
     """Portishead, and what sounds like them: found by the tracks' audio, the artists it
     mustn't sound like passed on, and the playlist's rules still applying."""
     owner, sid = await owner_with_own_library(app)
-    server_id = await _folder()
+    library_id = await _folder()
     path = tmp_path / "sonic.db"
     results_file(path, {k: [1, 0, 0, 0] for k in (300, 301, 303, 304, 305)})
-    assert await _read(path) == {server_id: 5}
+    assert await _read(path) == {library_id: 5}
     asked: list[tuple[Any, ...]] = []
 
     def near_these(

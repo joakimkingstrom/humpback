@@ -28,19 +28,19 @@ const KINDS: [Kind, string][] = [
 
 /** Unsplash: search, choose a photo (Unsplash is told), each credited to its photographer. */
 function UnsplashPhotos({
-  serverId,
+  libraryId,
   chosen,
   onChoose,
 }: {
-  serverId: number
+  libraryId: number
   chosen: string | null
   onChoose: (photo: UnsplashPhoto) => void
 }) {
   const [typed, setTyped] = useState('')
   const [page, setPage] = useState(1)
   const q = useSettled(typed.trim(), 500)
-  const found = useUnsplashSearch(serverId, q, page)
-  const told = useUnsplashChosen(serverId)
+  const found = useUnsplashSearch(libraryId, q, page)
+  const told = useUnsplashChosen(libraryId)
   return (
     <div className="space-y-2">
       <input
@@ -118,26 +118,26 @@ function UnsplashPhotos({
 }
 
 /** A server-drawn image for a playlist, settling a moment after the last change. */
-function useImage(serverId: number, body: Schemas['ArtPreviewIn'] | null) {
+function useImage(libraryId: number, body: Schemas['ArtPreviewIn'] | null) {
   const settled = useSettled(JSON.stringify(body))
   const parsed = useMemo(() => JSON.parse(settled) as Schemas['ArtPreviewIn'] | null, [settled])
-  return useArtPreview(serverId, parsed)
+  return useArtPreview(libraryId, parsed)
 }
 
 function PresetTile({
-  serverId,
+  libraryId,
   preset,
   title,
   on,
   onPick,
 }: {
-  serverId: number
+  libraryId: number
   preset: ArtPreset
   title: string
   on: boolean
   onPick: () => void
 }) {
-  const image = useImage(serverId, { style: preset.style, title: title || 'Your playlist', seed: 0, size: 160, name_on_image: true })
+  const image = useImage(libraryId, { style: preset.style, title: title || 'Your playlist', seed: 0, size: 160, name_on_image: true })
   return (
     <button
       type="button"
@@ -156,30 +156,30 @@ function PresetTile({
 /** "3. Save to Plex" → Image: one of the server's presets (its colours changed for this
  * playlist if wanted, and for an artist photo, a photo chosen or random), an upload, or none. */
 export function PlaylistImagePicker({
-  serverId,
+  libraryId,
   title,
   art,
   onChange,
   artistKey,
 }: {
-  serverId: number
+  libraryId: number
   title: string
   art: PlaylistArt
   onChange: (art: PlaylistArt) => void
   /** The playlist's main artist (for an artist photo), if known. */
   artistKey: number | null
 }) {
-  const presets = useArtPresets(serverId)
-  const upload = useUploadPlaylistImage(serverId)
+  const presets = useArtPresets(libraryId)
+  const upload = useUploadPlaylistImage(libraryId)
   const file = useRef<HTMLInputElement>(null)
   const set = (patch: Partial<PlaylistArt>) => onChange({ ...art, ...patch })
   const list = presets.data ?? []
   const preset = list.find((p) => p.id === art.preset_id) ?? list.find((p) => (art.gigs ? p.for_gigs : p.is_default)) ?? list[0]
   const style: ArtStyle | null = preset ? { ...preset.style, ...(art.colors ? { colors: art.colors } : {}) } : null
   const isPhoto = art.kind === 'preset' && style?.background === 'artist'
-  const photos = useArtistPhotos(serverId, isPhoto ? artistKey : null)
+  const photos = useArtistPhotos(libraryId, isPhoto ? artistKey : null)
   const image = useImage(
-    serverId,
+    libraryId,
     style && art.kind !== 'none' && (art.kind !== 'upload' || art.upload) && (art.kind !== 'photo' || art.unsplash)
       ? {
           style,
@@ -207,7 +207,7 @@ export function PlaylistImagePicker({
             {list.map((p) => (
               <PresetTile
                 key={p.id}
-                serverId={serverId}
+                libraryId={libraryId}
                 preset={p}
                 title={title}
                 on={p.id === preset?.id}
@@ -295,7 +295,7 @@ export function PlaylistImagePicker({
       )}
       {kind === 'photo' && (
         <UnsplashPhotos
-          serverId={serverId}
+          libraryId={libraryId}
           chosen={art.unsplash?.id ?? null}
           onChoose={(photo) =>
             set({

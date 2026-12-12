@@ -26,13 +26,13 @@ const WORDS: Record<TasteKind, { one: string; many: string }> = {
  * year by year. */
 export function TastePage() {
   const { active } = useActiveServer()
-  const serverId = active && active.music_section_keys.length > 0 ? active.id : null
+  const libraryId = active && active.music_section_keys.length > 0 ? active.id : null
   const [params, setParams] = useSearchParams()
   const kind: TasteKind = params.get('by') === 'style' ? 'style' : params.get('by') === 'mood' ? 'mood' : 'genre'
   const words = WORDS[kind]
-  const taste = useTaste(serverId, kind)
+  const taste = useTaste(libraryId, kind)
 
-  if (serverId === null) return <Notice tone="warn">Choose a music library first: genres and release years come from it.</Notice>
+  if (libraryId === null) return <Notice tone="warn">Choose a music library first: genres and release years come from it.</Notice>
   if (taste.isPending) return <Spinner />
   if (taste.isError) return <Notice tone="error">{errorMessage(taste.error)}</Notice>
   const t = taste.data

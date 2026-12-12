@@ -46,7 +46,7 @@ def _spots(along: str, low: int, high: int) -> list[int]:
 
 async def _draw(
     db: AsyncSession,
-    server_id: int,
+    library_id: int,
     name: str,
     kind: str,
     had: set[str],
@@ -58,7 +58,7 @@ async def _draw(
         low, high = (SURE, 9) if kind == "sure" else (SAYS_YES - 1, SURE - 1)
         rows = await db.execute(
             select(TrackInstrument.audio_id, TrackInstrument.along)
-            .where(TrackInstrument.server_id == server_id, TrackInstrument.name == name)
+            .where(TrackInstrument.library_id == library_id, TrackInstrument.name == name)
             .order_by(func.random())
             .limit(TRIED)
         )
@@ -72,7 +72,7 @@ async def _draw(
         # Where another instrument is at its clearest: the likeliest to be mistaken for it.
         rows = await db.execute(
             select(TrackInstrument.audio_id, TrackInstrument.along)
-            .where(TrackInstrument.server_id == server_id, TrackInstrument.name != name)
+            .where(TrackInstrument.library_id == library_id, TrackInstrument.name != name)
             .order_by(func.random())
             .limit(TRIED)
         )
@@ -80,18 +80,18 @@ async def _draw(
             spots = _spots(along, SURE, 9)
             if audio not in had and spots:
                 at = rng.choice(spots)
-                return audio, at, await _guess(db, server_id, name, audio, at)
+                return audio, at, await _guess(db, library_id, name, audio, at)
         return None
     tracks = (
         select(TrackAnalysis.audio_id, func.max(Track.duration_ms))
         .join(
             Track,
             and_(
-                Track.server_id == TrackAnalysis.server_id,
+                Track.library_id == TrackAnalysis.library_id,
                 Track.rating_key == TrackAnalysis.rating_key,
             ),
         )
-        .where(TrackAnalysis.server_id == server_id)
+        .where(TrackAnalysis.library_id == library_id)
         .group_by(TrackAnalysis.audio_id)
         .order_by(func.random())
         .limit(TRIED)
@@ -101,16 +101,16 @@ async def _draw(
         if any_audio in had or stretches < 1:
             continue
         at = rng.randrange(1, stretches - 1) if stretches > 2 else 0
-        return any_audio, at, await _guess(db, server_id, name, any_audio, at)
+        return any_audio, at, await _guess(db, library_id, name, any_audio, at)
     return None
 
 
-async def _guess(db: AsyncSession, server_id: int, name: str, audio: str, at: int) -> int:
+async def _guess(db: AsyncSession, library_id: int, name: str, audio: str, at: int) -> int:
     """What the analysis says of the instrument in a stretch: its digit there, 0 for a
     track it doesn't hear it in at all."""
     along = await db.scalar(
         select(TrackInstrument.along).where(
-            TrackInstrument.server_id == server_id,
+            TrackInstrument.library_id == library_id,
             TrackInstrument.audio_id == audio,
             TrackInstrument.name == name,
         )
@@ -121,7 +121,7 @@ async def _guess(db: AsyncSession, server_id: int, name: str, audio: str, at: in
 async def next_round(
     db: AsyncSession,
     user_id: int,
-    server_id: int,
+    library_id: int,
     name: str,
     rng: random.Random | None = None,
 ) -> SonicHearRound | None:
@@ -130,7 +130,7 @@ async def next_round(
     rng = rng or random.Random()  # noqa: S311 (a game's draw)
     mine = (
         SonicHearRound.user_id == user_id,
-        SonicHearRound.server_id == server_id,
+        SonicHearRound.library_id == library_id,
         SonicHearRound.name == name,
     )
     await db.execute(delete(SonicHearRound).where(*mine, SonicHearRound.heard.is_(None)))
@@ -140,7 +140,7 @@ async def next_round(
     first = rng.choices(kinds, weights=[share for _, share in SHARES], k=1)[0]
     drawn = None
     for kind in [first, *(k for k in kinds if k != first)]:
-        drawn = await _draw(db, server_id, name, kind, had, rng)
+        drawn = await _draw(db, library_id, name, kind, had, rng)
         if drawn is not None:
             break
     if drawn is None:
@@ -149,7 +149,7 @@ async def next_round(
     audio, at, guess = drawn
     key = await db.scalar(
         select(func.min(TrackAnalysis.rating_key)).where(
-            TrackAnalysis.server_id == server_id, TrackAnalysis.audio_id == audio
+            TrackAnalysis.library_id == library_id, TrackAnalysis.audio_id == audio
         )
     )
     if key is None:
@@ -157,7 +157,7 @@ async def next_round(
         return None
     found = SonicHearRound(
         user_id=user_id,
-        server_id=server_id,
+        library_id=library_id,
         name=name,
         rating_key=key,
         audio_id=audio,
@@ -179,12 +179,12 @@ class Tally:
     missed: int = 0  # ...where the listener heard it
 
 
-async def results(db: AsyncSession, user_id: int, server_id: int, name: str) -> Tally:
+async def results(db: AsyncSession, user_id: int, library_id: int, name: str) -> Tally:
     rows = await db.execute(
         select(SonicHearRound.guess, SonicHearRound.heard, func.count())
         .where(
             SonicHearRound.user_id == user_id,
-            SonicHearRound.server_id == server_id,
+            SonicHearRound.library_id == library_id,
             SonicHearRound.name == name,
             SonicHearRound.heard.is_not(None),
         )

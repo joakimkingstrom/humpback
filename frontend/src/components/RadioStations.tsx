@@ -6,8 +6,8 @@ import { Tooltip } from './Tooltip'
 import { Spinner } from './ui'
 
 /** Your stations (Humpback's own radio), as tiles: a click plays, the pencil edits. */
-export function YourStations({ serverId, large = false }: { serverId: number; large?: boolean }) {
-  const stations = useRadioStations(serverId)
+export function YourStations({ libraryId, large = false }: { libraryId: number; large?: boolean }) {
+  const stations = useRadioStations(libraryId)
   if (stations.isPending) return <Spinner />
   const list = stations.data ?? []
   return (
@@ -16,14 +16,14 @@ export function YourStations({ serverId, large = false }: { serverId: number; la
     >
       {list.map((st) => (
         <li key={st.id}>
-          <StationTile serverId={serverId} station={st} />
+          <StationTile libraryId={libraryId} station={st} />
         </li>
       ))}
     </ul>
   )
 }
 
-export function StationTile({ serverId, station: st }: { serverId: number; station: RadioStation }) {
+export function StationTile({ libraryId, station: st }: { libraryId: number; station: RadioStation }) {
   const navigate = useNavigate()
   const player = usePlayer()
   const playing = player.station?.id === st.id && player.status !== 'idle'
@@ -32,12 +32,12 @@ export function StationTile({ serverId, station: st }: { serverId: number; stati
       {/* Its picture plays it (its name's on it); below, as an album's, its name and what it is. */}
       <button
         type="button"
-        onClick={() => void startStation(serverId, { id: st.id, name: st.name, spec: st, rules: st.rules })}
+        onClick={() => void startStation(libraryId, { id: st.id, name: st.name, spec: st, rules: st.rules })}
         aria-label={`Play ${st.name}`}
         data-click="play"
         className="pop-art relative block aspect-square w-full overflow-hidden rounded-xl bg-surface-2 text-left text-white shadow"
       >
-        <img src={stationPicture(serverId, st, 400)} alt="" className="absolute inset-0 size-full object-cover" draggable={false} />
+        <img src={stationPicture(libraryId, st, 400)} alt="" className="absolute inset-0 size-full object-cover" draggable={false} />
         <span className="absolute bottom-3 right-3 flex size-10 items-center justify-center rounded-full bg-accent text-on-accent opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
           <svg viewBox="0 0 12 12" className="ml-0.5 size-3.5" aria-hidden>
             <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />

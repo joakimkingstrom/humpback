@@ -46,7 +46,7 @@ function Year({ year, again = false }: { year: number; again?: boolean }) {
 /** One of your library's: the album or artist, what happened and how long ago (round
  * anniversaries in the accent). In a year's column (`column`), the column says the year and how
  * long ago. */
-function Mine({ serverId, item, column = false }: { serverId: number; item: LibraryItem; column?: boolean }) {
+function Mine({ libraryId, item, column = false }: { libraryId: number; item: LibraryItem; column?: boolean }) {
   const album = item.kind === 'album'
   const round = item.years % 10 === 0
   return (
@@ -56,7 +56,7 @@ function Mine({ serverId, item, column = false }: { serverId: number; item: Libr
         className="flex items-center gap-3 rounded-lg p-1.5 hover:bg-surface-2"
       >
         <img
-          src={imageUrl(serverId, item.thumb, 96) ?? undefined}
+          src={imageUrl(libraryId, item.thumb, 96) ?? undefined}
           alt=""
           loading="lazy"
           className={`size-10 shrink-0 bg-surface-2 object-cover ${album ? 'rounded' : 'rounded-full'}`}
@@ -189,19 +189,19 @@ function From({ sources }: { sources: (keyof typeof SOURCES)[] }) {
 /** A Today in music widget: today's, once it's in (`nothing`: what it says when there's
  * none); its list scrolls in its card, and where it's `from` stays at the card's bottom. */
 function Today({
-  serverId,
+  libraryId,
   has,
   nothing,
   from,
   children,
 }: {
-  serverId: number
+  libraryId: number
   has: (t: Schemas['TodayOut']) => boolean
   nothing: string
   from?: (keyof typeof SOURCES)[]
   children: (t: Schemas['TodayOut']) => ReactNode
 }) {
-  const found = useToday(serverId)
+  const found = useToday(libraryId)
   if (found.isPending) return <Spinner small />
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
   const today = found.data
@@ -291,22 +291,22 @@ const released = (t: Schemas['TodayOut']) => t.library.filter((x) => x.kind === 
 const people = (t: Schemas['TodayOut']) => t.library.filter((x) => x.kind !== 'album')
 
 /** Released on this day: your library's albums that came out on this day, newest first. */
-export function TodayReleases({ serverId }: { serverId: number }) {
+export function TodayReleases({ libraryId }: { libraryId: number }) {
   const wide = useWide()
   return (
-    <Today serverId={serverId} has={(t) => released(t).length > 0} nothing="None of your albums came out on this day.">
+    <Today libraryId={libraryId} has={(t) => released(t).length > 0} nothing="None of your albums came out on this day.">
       {(t) =>
         wide ? (
           <Years
             items={released(t)}
             label="Released on this day"
             round
-            item={(x) => <Mine key={x.rating_key} serverId={serverId} item={x} column />}
+            item={(x) => <Mine key={x.rating_key} libraryId={libraryId} item={x} column />}
           />
         ) : (
           <ul aria-label="Released on this day">
             {released(t).map((x) => (
-              <Mine key={x.rating_key} serverId={serverId} item={x} />
+              <Mine key={x.rating_key} libraryId={libraryId} item={x} />
             ))}
           </ul>
         )
@@ -316,11 +316,11 @@ export function TodayReleases({ serverId }: { serverId: number }) {
 }
 
 /** Births and deaths: your artists born, formed, split up or died on this day, newest first. */
-export function TodayPeople({ serverId }: { serverId: number }) {
+export function TodayPeople({ libraryId }: { libraryId: number }) {
   const wide = useWide()
   return (
     <Today
-      serverId={serverId}
+      libraryId={libraryId}
       has={(t) => people(t).length > 0}
       nothing="None of your artists were born, formed, split up or died on this day."
       from={['wikidata', 'musicbrainz']}
@@ -331,12 +331,12 @@ export function TodayPeople({ serverId }: { serverId: number }) {
             items={people(t)}
             label="Births and deaths"
             round
-            item={(x) => <Mine key={`${x.kind}-${x.rating_key}`} serverId={serverId} item={x} column />}
+            item={(x) => <Mine key={`${x.kind}-${x.rating_key}`} libraryId={libraryId} item={x} column />}
           />
         ) : (
           <ul aria-label="Births and deaths">
             {people(t).map((x) => (
-              <Mine key={`${x.kind}-${x.rating_key}`} serverId={serverId} item={x} />
+              <Mine key={`${x.kind}-${x.rating_key}`} libraryId={libraryId} item={x} />
             ))}
           </ul>
         )
@@ -347,11 +347,11 @@ export function TodayPeople({ serverId }: { serverId: number }) {
 
 /** Number ones: the charts' number ones 10, 20, 30... years ago, newest first, linked to your
  * library where they're in it. */
-export function TodayNumberOnes({ serverId }: { serverId: number }) {
+export function TodayNumberOnes({ libraryId }: { libraryId: number }) {
   const wide = useWide()
   return (
     <Today
-      serverId={serverId}
+      libraryId={libraryId}
       has={(t) => t.number_ones.length > 0}
       nothing="No number ones found for this day. To choose the charts, edit the page and click the cog."
       from={['wikipedia']}
@@ -372,11 +372,11 @@ export function TodayNumberOnes({ serverId }: { serverId: number }) {
 }
 
 /** On this day in music: what happened, and films about music out on this day, newest first. */
-export function TodayMore({ serverId }: { serverId: number }) {
+export function TodayMore({ libraryId }: { libraryId: number }) {
   const wide = useWide()
   return (
     <Today
-      serverId={serverId}
+      libraryId={libraryId}
       has={(t) => t.events.length + t.films.length > 0}
       nothing="Nothing found for this day."
       from={['wikipedia', 'wikidata']}

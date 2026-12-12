@@ -22,7 +22,7 @@ pytestmark = pytest.mark.db
 
 async def test_new_music_gets_logos_covers_and_lyrics(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    url = f"/api/servers/{sid}/new-music"
+    url = f"/api/libraries/{sid}/new-music"
     off = (await owner.get(url)).json()
     assert (off["logos"], off["covers"], off["lyrics"], off["since"]) == (False, False, False, None)
     assert (off["fanart_ready"], off["folder_ready"], off["tag_editing"]) == (False, True, False)
@@ -40,17 +40,17 @@ async def test_new_music_gets_logos_covers_and_lyrics(app: FastAPI, plex: FakePl
     since = dt.datetime.fromisoformat(on["since"])
 
     async with get_sessionmaker()() as db:
-        server_id = await db.scalar(select(Library.id))
-        assert server_id is not None
+        library_id = await db.scalar(select(Library.id))
+        assert library_id is not None
         # What was in the library already isn't new.
-        assert await new_music.act(db, get_settings(), server_id) == {}
+        assert await new_music.act(db, get_settings(), library_id) == {}
         # The library gains an album (and its artist).
         later = since + dt.timedelta(minutes=5)
         await db.execute(update(Album).where(Album.rating_key == 200).values(first_seen_at=later))
         await db.execute(update(Artist).where(Artist.rating_key == 100).values(first_seen_at=later))
         await db.commit()
 
-        done = await new_music.act(db, get_settings(), server_id)
+        done = await new_music.act(db, get_settings(), library_id)
         assert done == {"artists": 1, "albums": 1, "fanart": 1, "covers": 1, "lyrics": 1}
         jobs = {j.kind: j.params for j in await db.scalars(select(ArtworkJob))}
         assert jobs["fanart"] == {"rating_keys": [100]}
@@ -65,13 +65,13 @@ async def test_new_music_gets_logos_covers_and_lyrics(app: FastAPI, plex: FakePl
         assert note.detail == "Radiohead · OK Computer. Getting logos, best covers and lyrics."
         assert note.link == "/settings/about/jobs"
         # Done once: the next sync finds nothing new.
-        assert await new_music.act(db, get_settings(), server_id) == {}
+        assert await new_music.act(db, get_settings(), library_id) == {}
 
     # Only the server's owner chooses.
     friend = await signed_in(app, "friend", admin=owner)
 
     friend_sid = await connection(friend)
-    assert (await friend.get(f"/api/servers/{friend_sid}/new-music")).status_code == 403
+    assert (await friend.get(f"/api/libraries/{friend_sid}/new-music")).status_code == 403
 
 
 async def test_what_cant_be_done_is_said(app: FastAPI, plex: FakePlex) -> None:
@@ -82,16 +82,18 @@ async def test_what_cant_be_done_is_said(app: FastAPI, plex: FakePlex) -> None:
         await db.commit()
     body = {"logos": True, "covers": False, "lyrics": True, "lyrics_write": {"sidecar": True}}
     since = dt.datetime.fromisoformat(
-        (await owner.put(f"/api/servers/{sid}/new-music", json=body, headers=CSRF)).json()["since"]
+        (await owner.put(f"/api/libraries/{sid}/new-music", json=body, headers=CSRF)).json()[
+            "since"
+        ]
     )
     async with get_sessionmaker()() as db:
-        server_id = await db.scalar(select(Library.id))
-        assert server_id is not None
+        library_id = await db.scalar(select(Library.id))
+        assert library_id is not None
         later = since + dt.timedelta(minutes=1)
         await db.execute(update(Album).where(Album.rating_key == 202).values(first_seen_at=later))
         await db.execute(update(Artist).where(Artist.rating_key == 101).values(first_seen_at=later))
         await db.commit()
-        done = await new_music.act(db, get_settings(), server_id)
+        done = await new_music.act(db, get_settings(), library_id)
         assert done == {"artists": 1, "albums": 1, "lyrics": 1}
         lookup = await db.scalar(select(FileScan).where(FileScan.kind == "lyrics"))
         assert lookup is not None and "write" not in lookup.params

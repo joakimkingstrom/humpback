@@ -122,7 +122,7 @@ function jitterOf(key: number): Jitter {
  * slider move through the albums; clicking one brings it to the front, and clicking the
  * front one (or Enter) opens it. */
 export function AlbumFlow({
-  serverId,
+  libraryId,
   albums,
   total,
   mode,
@@ -133,7 +133,7 @@ export function AlbumFlow({
   wide = false,
   onWide,
 }: {
-  serverId: number
+  libraryId: number
   /** Every album of the list, in order; one not fetched yet is `null` (a blank sleeve until
    * it arrives). */
   albums: (FlowAlbum | null)[]
@@ -561,7 +561,7 @@ export function AlbumFlow({
     }
     return out
   }, [mode, albums, range, flipped])
-  const lists = useTracklists(serverId, batches)
+  const lists = useTracklists(libraryId, batches)
   const listsSettled = lists.every((q) => !q.isPending)
   // A flipped album's back, when its track list arrives: shown at once, not on the next move.
   useLayoutEffect(() => {
@@ -577,7 +577,7 @@ export function AlbumFlow({
   /** An album's back, once its colour and track list are known (drawn once, then kept). */
   // (Flipped and brought close, it's drawn three times as big: its text sharp.)
   const backOf = (a: FlowAlbum, big = false): string | null => {
-    const key = `${serverId}:${a.rating_key}${big ? ':big' : ''}`
+    const key = `${libraryId}:${a.rating_key}${big ? ':big' : ''}`
     if (backCache.has(key)) return backCache.get(key)!
     const colour = colours.get(a.rating_key)
     if (!colour || !listsSettled) return null
@@ -824,7 +824,7 @@ export function AlbumFlow({
               <Sleeve
                 key={a.rating_key}
                 index={i}
-                serverId={serverId}
+                libraryId={libraryId}
                 album={a}
                 mode={mode}
                 wear={mode === 'crate' ? wearLevel(a.plays, a.play_rank) : 0}
@@ -856,7 +856,7 @@ export function AlbumFlow({
         {turned && flipped !== null && albums[flipped] && (
           <BackSongs
             key={albums[flipped]!.rating_key}
-            serverId={serverId}
+            libraryId={libraryId}
             album={albums[flipped]!}
             tracks={tracks.get(albums[flipped]!.rating_key) ?? []}
             sleeve={sleeveOf}
@@ -901,7 +901,7 @@ export function AlbumFlow({
             className="max-w-full truncate font-display text-lg font-semibold hover:underline"
             {...menuProps({
               kind: 'album',
-              serverId,
+              libraryId,
               key: album.rating_key,
               title: album.title,
               artist: album.artist_title,
@@ -921,7 +921,7 @@ export function AlbumFlow({
                 <Link
                   to={`/library/artists/${album.artist_rating_key}`}
                   className="hover:text-text hover:underline"
-                  {...menuProps({ kind: 'artist', serverId, key: album.artist_rating_key, title: album.artist_title })}
+                  {...menuProps({ kind: 'artist', libraryId, key: album.artist_rating_key, title: album.artist_title })}
                 >
                   {album.artist_title}
                 </Link>
@@ -952,7 +952,7 @@ export function AlbumFlow({
         </p>
         {loaded && (
           <RateStars
-            serverId={serverId}
+            libraryId={libraryId}
             ratingKey={album.rating_key}
             value={album.user_rating ?? null}
             label={`Rate ${album.title}`}
@@ -986,7 +986,7 @@ export function AlbumFlow({
  * its top edge. */
 const Sleeve = memo(function Sleeve({
   index,
-  serverId,
+  libraryId,
   album,
   mode,
   wear,
@@ -997,7 +997,7 @@ const Sleeve = memo(function Sleeve({
   onColour,
 }: {
   index: number
-  serverId: number
+  libraryId: number
   album: FlowAlbum
   mode: FlowMode
   wear: number
@@ -1008,7 +1008,7 @@ const Sleeve = memo(function Sleeve({
   register: (i: number, part: keyof Parts, node: HTMLElement | null) => void
   onColour: (key: number, colour: Rgb) => void
 }) {
-  const src = imageUrl(serverId, album.thumb, 512)
+  const src = imageUrl(libraryId, album.thumb, 512)
   const tone = colour ?? NO_COLOUR
   const overlay = !sealed && wear ? wearOverlay(album.rating_key, wear) : null
   // Still sealed: in plastic a little bigger than the album, each with its own kind of sleeve and reflection.
@@ -1087,14 +1087,14 @@ function recordLook(a: FlowAlbum): string {
 }
 
 function BackSongs({
-  serverId,
+  libraryId,
   album,
   tracks,
   sleeve,
   index,
   stage,
 }: {
-  serverId: number
+  libraryId: number
   album: FlowAlbum
   tracks: { title: string; rating_key?: number }[]
   sleeve: (index: number) => HTMLElement | null
@@ -1135,7 +1135,7 @@ function BackSongs({
             role="listitem"
             aria-label={`Play ${t.title}`}
             onPointerDown={(e) => e.stopPropagation()}
-            onClick={() => void play(serverId, { kind: 'album', key: album.rating_key, start_rating_key: t.rating_key }, album.title)}
+            onClick={() => void play(libraryId, { kind: 'album', key: album.rating_key, start_rating_key: t.rating_key }, album.title)}
             className="pointer-events-auto absolute rounded-sm hover:bg-white/15 focus-visible:bg-white/15 focus-visible:outline-2 focus-visible:outline-white"
             style={{ left: pct(x - 5), top: pct(y - 12), width: pct(width + 8), height: pct(Math.max(14, row - 1)) }}
           />

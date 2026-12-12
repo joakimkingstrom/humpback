@@ -87,7 +87,7 @@ def app_name(name: str | None) -> str | None:
 
 
 async def placed(
-    db: AsyncSession, settings: Settings, server_id: int, where: Where | None
+    db: AsyncSession, settings: Settings, library_id: int, where: Where | None
 ) -> dict[str, Any]:
     """What a listen says about where it was heard, as a Plex play does: the player, the
     address, home network or not, and the place (the server's own for home-network plays)."""
@@ -103,7 +103,7 @@ async def placed(
 
     geo = geo_lookup(settings)
     network = "wan" if ip.is_global else "lan"
-    place = await Placer(db, geo).place(server_id, str(ip), network)
+    place = await Placer(db, geo).place(library_id, str(ip), network)
     return {
         **out,
         "address": str(ip)[:64],
@@ -115,13 +115,13 @@ async def placed(
 
 
 async def _states(
-    db: AsyncSession, server_id: int, user_id: int, keys: list[int | None], **values: Any
+    db: AsyncSession, library_id: int, user_id: int, keys: list[int | None], **values: Any
 ) -> None:
     await db.execute(
         update(UserItemState)
         .where(
             UserItemState.user_id == user_id,
-            UserItemState.server_id == server_id,
+            UserItemState.library_id == library_id,
             UserItemState.rating_key.in_([k for k in keys if k is not None]),
         )
         .values(**values)
@@ -130,7 +130,7 @@ async def _states(
 
 async def _listen(
     db: AsyncSession,
-    server_id: int,
+    library_id: int,
     user_id: int,
     key: int,
     started: dt.datetime,
@@ -143,13 +143,13 @@ async def _listen(
             select(Track, Album, Artist)
             .outerjoin(
                 Album,
-                and_(Album.server_id == server_id, Album.rating_key == Track.album_rating_key),
+                and_(Album.library_id == library_id, Album.rating_key == Track.album_rating_key),
             )
             .outerjoin(
                 Artist,
-                and_(Artist.server_id == server_id, Artist.rating_key == Track.artist_rating_key),
+                and_(Artist.library_id == library_id, Artist.rating_key == Track.artist_rating_key),
             )
-            .where(Track.server_id == server_id, Track.rating_key == key)
+            .where(Track.library_id == library_id, Track.rating_key == key)
         )
     ).first()
     if row is None:
@@ -174,7 +174,7 @@ async def _listen(
             artist_mbid=artist.mbid if artist and not track.original_title else None,
             release_mbid=album.mbid if album else None,
             recording_mbid=track.mbid,
-            server_id=server_id,
+            library_id=library_id,
             rating_key=key,
             source_ref=ref,
             **(heard_at or {}),
@@ -186,7 +186,7 @@ async def _listen(
         return False
     await _states(
         db,
-        server_id,
+        library_id,
         user_id,
         [key, track.album_rating_key, track.artist_rating_key],
         view_count=UserItemState.view_count + 1,
@@ -197,7 +197,7 @@ async def _listen(
 
 async def heard(
     db: AsyncSession,
-    server_id: int,
+    library_id: int,
     user_id: int,
     key: int,
     started: dt.datetime,
@@ -207,7 +207,7 @@ async def heard(
     """A play told whole, by an app that keeps count itself (the Subsonic API's scrobble):
     in the history and on the track, as one the player here reported is. `heard_at`: where
     (`placed`)."""
-    return await _listen(db, server_id, user_id, key, started, ref, heard_at)
+    return await _listen(db, library_id, user_id, key, started, ref, heard_at)
 
 
 _PLACE = ("client", "address", "network", "location", "country_code", "continent_code")
@@ -215,7 +215,7 @@ _PLACE = ("client", "address", "network", "location", "country_code", "continent
 
 async def _seen(
     db: AsyncSession,
-    server_id: int,
+    library_id: int,
     user_id: int,
     session_key: str,
     key: int,
@@ -236,7 +236,7 @@ async def _seen(
     seen: int | None = await db.scalar(
         insert(PlaySession)
         .values(
-            server_id=server_id,
+            library_id=library_id,
             user_id=user_id,
             session_key=session_key[:64],
             rating_key=key,
@@ -252,7 +252,7 @@ async def _seen(
 
 async def told(
     db: AsyncSession,
-    server_id: int,
+    library_id: int,
     user_id: int,
     queue_id: int,
     item_id: int,
@@ -264,7 +264,7 @@ async def told(
     """What the player says it's playing, and where in it. Returns when the play started,
     the moment it becomes one (the caller commits, then has the history follow up).
     `heard_at`: where it's playing (`placed`), kept with the play."""
-    queue = await own_queues.queue_row(db, server_id, user_id, queue_id, change=True)
+    queue = await own_queues.queue_row(db, library_id, user_id, queue_id, change=True)
     key = next((int(k) for i, k in queue.items if int(i) == item_id), None)
     if key is None:
         return None
@@ -276,14 +276,14 @@ async def told(
         if other and playing and not playing.get("counted") and left >= SKIP_AFTER_MS:
             await _states(
                 db,
-                server_id,
+                library_id,
                 user_id,
                 [playing.get("track")],
                 skip_count=UserItemState.skip_count + 1,
             )
         started = now - dt.timedelta(milliseconds=time_ms)
         seen = await _seen(
-            db, server_id, user_id, f"own:{queue_id}:{item_id}", key, started, playing, heard_at
+            db, library_id, user_id, f"own:{queue_id}:{item_id}", key, started, playing, heard_at
         )
         playing = {
             "item": item_id,
@@ -312,7 +312,7 @@ async def told(
         playing["counted"] = True
         started = dt.datetime.fromisoformat(playing["started"])
         ref = f"own:{queue_id}:{item_id}:{int(started.timestamp())}"
-        if await _listen(db, server_id, user_id, key, started, ref, heard_at):
+        if await _listen(db, library_id, user_id, key, started, ref, heard_at):
             counted = started
     queue.playing = playing
     if queue.selected_item_id != item_id:

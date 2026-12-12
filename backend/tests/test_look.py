@@ -60,7 +60,7 @@ def test_a_scope_is_all_that_is_walked(tmp_path: Path) -> None:
 
 async def _titles(sid: int) -> set[str]:
     async with get_sessionmaker()() as db:
-        return set(await db.scalars(select(Track.title).where(Track.server_id == sid)))
+        return set(await db.scalars(select(Track.title).where(Track.library_id == sid)))
 
 
 async def _looked() -> list[FileScan]:
@@ -102,7 +102,7 @@ async def test_new_music_is_found_without_reading_the_whole_folder(
         1, 1, len(before) + 1,
     )  # fmt: skip
     assert await _titles(sid) == before | {"Silence"}
-    albums = (await owner.get(f"/api/servers/{mine}/library/albums")).json()
+    albums = (await owner.get(f"/api/libraries/{mine}/library/albums")).json()
     assert "Third" in {a["title"] for a in albums["items"]}
 
     # Read once more at the next look (files may have been arriving still): nothing new,

@@ -34,12 +34,12 @@ URL = "/api/federation/said"
 async def _artists(sid: int) -> dict[str, int]:
     async with get_sessionmaker()() as db:
         await db.execute(
-            text("UPDATE artists SET mbid = :m WHERE server_id = :s AND title = 'Portishead'"),
+            text("UPDATE artists SET mbid = :m WHERE library_id = :s AND title = 'Portishead'"),
             {"m": PORTISHEAD, "s": sid},
         )
         await db.commit()
         rows = await db.execute(
-            text("SELECT title, rating_key FROM artists WHERE server_id = :s"), {"s": sid}
+            text("SELECT title, rating_key FROM artists WHERE library_id = :s"), {"s": sid}
         )
         return dict(rows.all())  # type: ignore[arg-type]
 
@@ -49,7 +49,7 @@ async def _similar(sid: int, key: int) -> list[str]:
         return list(
             await db.scalars(
                 select(SimilarArtist.name)
-                .where(SimilarArtist.server_id == sid, SimilarArtist.artist_rating_key == key)
+                .where(SimilarArtist.library_id == sid, SimilarArtist.artist_rating_key == key)
                 .order_by(SimilarArtist.position)
             )
         )
@@ -61,9 +61,10 @@ async def _tags(sid: int, kind: str) -> list[tuple[str, str]]:
             text(
                 "SELECT coalesce(a.title, b.title), t.name FROM item_tags i"
                 " JOIN tags t ON t.id = i.tag_id"
-                " LEFT JOIN artists a ON a.server_id = i.server_id AND a.rating_key = i.rating_key"
-                " LEFT JOIN albums b ON b.server_id = i.server_id AND b.rating_key = i.rating_key"
-                " WHERE i.server_id = :s AND t.kind = :k ORDER BY 1, 2"
+                " LEFT JOIN artists a"
+                " ON a.library_id = i.library_id AND a.rating_key = i.rating_key"
+                " LEFT JOIN albums b ON b.library_id = i.library_id AND b.rating_key = i.rating_key"
+                " WHERE i.library_id = :s AND t.kind = :k ORDER BY 1, 2"
             ),
             {"s": sid, "k": kind},
         )
@@ -84,7 +85,7 @@ async def test_names_several_servers_say_are_filled_in(
     async with get_sessionmaker()() as db:
         db.add(
             SimilarArtist(
-                server_id=sid, artist_rating_key=artists["Portishead"], position=0, name="Tricky"
+                library_id=sid, artist_rating_key=artists["Portishead"], position=0, name="Tricky"
             )
         )
         await db.commit()

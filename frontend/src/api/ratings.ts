@@ -24,7 +24,7 @@ type QueueState = {
  * already shown is sent back as `exclude`, so nothing repeats within a session.
  */
 export function useRateQueue(
-  serverId: number,
+  libraryId: number,
   kind: RateKind,
   pool: RatePool,
   order: RateOrder,
@@ -33,7 +33,7 @@ export function useRateQueue(
   /** Only items with this genre. */
   tagId: number | null = null,
 ) {
-  const key = `${serverId}|${kind}|${pool}|${order}|${tagId ?? ''}`
+  const key = `${libraryId}|${kind}|${pool}|${order}|${tagId ?? ''}`
   const [state, setState] = useState<QueueState>({ key: '', items: [], exhausted: false, error: null })
   // Bumped when a request finishes without changing the queue (e.g. settings changed while
   // it was in flight), so the effect below looks again.
@@ -49,8 +49,8 @@ export function useRateQueue(
     let changed = false
     try {
       const page = await unwrap(
-        api.POST('/api/servers/{server_id}/rate/queue', {
-          params: { path: { server_id: serverId } },
+        api.POST('/api/libraries/{library_id}/rate/queue', {
+          params: { path: { library_id: libraryId } },
           body: { kind, pool, order, exclude: [...shown].slice(-5000), limit: PAGE, tag_id: tagId },
         }),
       )
@@ -73,7 +73,7 @@ export function useRateQueue(
       inFlight.current = false
       if (!changed) setTick((t) => t + 1)
     }
-  }, [key, serverId, kind, pool, order, tagId])
+  }, [key, libraryId, kind, pool, order, tagId])
 
   const current = state.key === key ? state : { key, items: [], exhausted: false, error: null }
 
@@ -107,20 +107,20 @@ export function useRateQueue(
   }
 }
 
-export function useRate(serverId: number) {
+export function useRate(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: { rating_key: number; rating: number | null }) =>
-      unwrap(api.POST('/api/servers/{server_id}/ratings', { params: { path: { server_id: serverId } }, body })),
-    onSuccess: () => qc.invalidateQueries({ queryKey: libraryKeys.library(serverId) }),
+      unwrap(api.POST('/api/libraries/{library_id}/ratings', { params: { path: { library_id: libraryId } }, body })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: libraryKeys.library(libraryId) }),
   })
 }
 
-export function useUndoRating(serverId: number) {
+export function useUndoRating(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: () => unwrap(api.POST('/api/servers/{server_id}/ratings/undo', { params: { path: { server_id: serverId } } })),
-    onSuccess: () => qc.invalidateQueries({ queryKey: libraryKeys.library(serverId) }),
+    mutationFn: () => unwrap(api.POST('/api/libraries/{library_id}/ratings/undo', { params: { path: { library_id: libraryId } } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: libraryKeys.library(libraryId) }),
   })
 }
 
@@ -130,14 +130,14 @@ const RATED_PAGE = 60
 
 /** Everything you've rated, most recently rated first. (Under the library key, so a new
  * rating refreshes it.) */
-export function useRated(serverId: number, kind: RatedKind | null) {
+export function useRated(libraryId: number, kind: RatedKind | null) {
   return useInfiniteQuery({
-    queryKey: [...libraryKeys.library(serverId), 'rated', kind] as const,
+    queryKey: [...libraryKeys.library(libraryId), 'rated', kind] as const,
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
       unwrap(
-        api.GET('/api/servers/{server_id}/ratings', {
-          params: { path: { server_id: serverId }, query: { kind: kind ?? undefined, offset: pageParam, limit: RATED_PAGE } },
+        api.GET('/api/libraries/{library_id}/ratings', {
+          params: { path: { library_id: libraryId }, query: { kind: kind ?? undefined, offset: pageParam, limit: RATED_PAGE } },
         }),
       ),
     getNextPageParam: (last, pages) => {
@@ -148,29 +148,29 @@ export function useRated(serverId: number, kind: RatedKind | null) {
 }
 
 /** Undo your latest rating of one item (repeatable: steps further back). */
-export function useUndoItem(serverId: number) {
+export function useUndoItem(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (ratingKey: number) =>
       unwrap(
-        api.POST('/api/servers/{server_id}/ratings/{rating_key}/undo', {
-          params: { path: { server_id: serverId, rating_key: ratingKey } },
+        api.POST('/api/libraries/{library_id}/ratings/{rating_key}/undo', {
+          params: { path: { library_id: libraryId, rating_key: ratingKey } },
         }),
       ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: libraryKeys.library(serverId) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: libraryKeys.library(libraryId) }),
   })
 }
 
 /** Your rating of one track, album or artist (the quick menu's stars). Under the library key,
  * so a new rating anywhere refreshes it. */
-export function useItemRating(serverId: number, ratingKey: number | null) {
+export function useItemRating(libraryId: number, ratingKey: number | null) {
   return useQuery({
-    queryKey: [...libraryKeys.library(serverId), 'rating', ratingKey] as const,
+    queryKey: [...libraryKeys.library(libraryId), 'rating', ratingKey] as const,
     enabled: ratingKey !== null,
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/ratings/{rating_key}', {
-          params: { path: { server_id: serverId, rating_key: ratingKey! } },
+        api.GET('/api/libraries/{library_id}/ratings/{rating_key}', {
+          params: { path: { library_id: libraryId, rating_key: ratingKey! } },
         }),
       ),
   })

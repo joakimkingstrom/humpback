@@ -47,7 +47,7 @@ async def refresh_public_addresses(
         owner = await db.scalar(
             select(User)
             .join(UserServer, UserServer.user_id == User.id)
-            .where(UserServer.server_id == server.id, UserServer.is_owner.is_(True))
+            .where(UserServer.library_id == server.id, UserServer.is_owner.is_(True))
             .limit(1)
         )
         if owner is None:
@@ -74,21 +74,21 @@ class Placer:
         self._geo = geo
         self._servers: dict[int, Place | None] = {}
 
-    async def server_place(self, server_id: int | None) -> Place | None:
-        if server_id is None:
+    async def server_place(self, library_id: int | None) -> Place | None:
+        if library_id is None:
             return None
-        if server_id not in self._servers:
-            server = await self._db.get(Library, server_id)
-            self._servers[server_id] = self._geo.place(server.public_address) if server else None
-        return self._servers[server_id]
+        if library_id not in self._servers:
+            server = await self._db.get(Library, library_id)
+            self._servers[library_id] = self._geo.place(server.public_address) if server else None
+        return self._servers[library_id]
 
     async def place(
-        self, server_id: int | None, address: str | None, network: str | None
+        self, library_id: int | None, address: str | None, network: str | None
     ) -> Place | None:
         if network == "lan":
-            return await self.server_place(server_id)
+            return await self.server_place(library_id)
         return self._geo.place(address) or (
-            await self.server_place(server_id) if _is_private(address) else None
+            await self.server_place(library_id) if _is_private(address) else None
         )
 
 
@@ -118,7 +118,7 @@ async def fill_places(db: AsyncSession, settings: Settings) -> int:
         while True:
             rows = (
                 await db.execute(
-                    select(model.id, model.server_id, model.address, model.network)
+                    select(model.id, model.library_id, model.address, model.network)
                     .where(
                         model.id > after,
                         model.country_code.is_(None),
@@ -131,8 +131,8 @@ async def fill_places(db: AsyncSession, settings: Settings) -> int:
             if not rows:
                 break
             after = rows[-1][0]
-            for row_id, server_id, address, network in rows:
-                place = await placer.place(server_id, address, network)
+            for row_id, library_id, address, network in rows:
+                place = await placer.place(library_id, address, network)
                 values: dict[str, Any]
                 if place is not None and place.country_code:
                     values = {

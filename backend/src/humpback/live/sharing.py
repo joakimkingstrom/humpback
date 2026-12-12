@@ -155,11 +155,11 @@ async def _values(db: AsyncSession, user_id: int, gig: OwnGig) -> dict[str, Any]
         performers.append(
             {"name": name, "headliner": position == 0} | ({"mbid": known} if known else {})
         )
-        for server_id, rating_key in found.refs if found else []:
-            mine[(server_id, rating_key)] = {
+        for library_id, rating_key in found.refs if found else []:
+            mine[(library_id, rating_key)] = {
                 "name": found.name if found else name,
                 "headliner": position == 0,
-                "server_id": server_id,
+                "library_id": library_id,
                 "rating_key": rating_key,
             }
     live = await db.get(LiveSettings, user_id)

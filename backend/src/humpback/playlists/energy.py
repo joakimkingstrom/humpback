@@ -113,18 +113,18 @@ _WORDS = """
     SELECT it.rating_key, t.kind, t.name
     FROM item_tags it
     JOIN tags t ON t.id = it.tag_id
-    WHERE it.server_id = :server_id AND it.rating_key = ANY(:keys)
+    WHERE it.library_id = :library_id AND it.rating_key = ANY(:keys)
       AND t.kind IN ('mood', 'style', 'genre')
 """
 
 
-async def energies(db: AsyncSession, server_id: int, keys: list[int]) -> dict[int, float]:
+async def energies(db: AsyncSession, library_id: int, keys: list[int]) -> dict[int, float]:
     """The energy of each of these items (tracks, albums, artists) that has one."""
     if not keys:
         return {}
     words: dict[int, list[tuple[str, str]]] = defaultdict(list)
     for key, kind, name in await db.execute(
-        text(_WORDS), {"server_id": server_id, "keys": list(set(keys))}
+        text(_WORDS), {"library_id": library_id, "keys": list(set(keys))}
     ):
         words[key].append((kind, name))
     out: dict[int, float] = {}

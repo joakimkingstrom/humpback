@@ -141,7 +141,7 @@ async def test_today_in_music(
     await owner.put("/api/auth/me/preferences", json=prefs, headers=CSRF)
 
     on = f"{YEAR}-05-21"
-    first = (await owner.get("/api/today", params={"server_id": sid, "date": on})).json()
+    first = (await owner.get("/api/today", params={"library_id": sid, "date": on})).json()
     assert first["pending"] is True
     # Your library's straight away: OK Computer came out on 21 May 1997.
     assert [(x["kind"], x["title"], x["years"]) for x in first["library"]] == [
@@ -153,7 +153,7 @@ async def test_today_in_music(
     assert done["events"] == 1 and done["films"] == 1 and done["artists"] == 1
     assert done["number_ones"] == 5  # three weeks on Billboard, one each on the others
 
-    body = (await owner.get("/api/today", params={"server_id": sid, "date": on})).json()
+    body = (await owner.get("/api/today", params={"library_id": sid, "date": on})).json()
     assert body["pending"] is False
     assert {(x["kind"], x["title"], x["year"]) for x in body["library"]} == {
         ("album", "OK Computer", 1997),
@@ -183,7 +183,7 @@ async def test_today_in_music(
 
     # Only the charts someone picks.
     await owner.put("/api/auth/me/preferences", json=prefs | {"today_charts": ["se"]}, headers=CSRF)
-    body = (await owner.get("/api/today", params={"server_id": sid, "date": on})).json()
+    body = (await owner.get("/api/today", params={"library_id": sid, "date": on})).json()
     assert body["charts"] == ["se"] and {n["chart"] for n in body["number_ones"]} <= {"se"}
 
 

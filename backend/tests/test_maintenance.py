@@ -49,7 +49,7 @@ async def test_old_task_records_go_but_the_latest_stay(app: FastAPI, plex: FakeP
 
         def scan(kind: str, status: str, at: dt.datetime) -> FileScan:
             return FileScan(
-                server_id=server.id, kind=kind, status=status, finished_at=at, updated_at=at
+                library_id=server.id, kind=kind, status=status, finished_at=at, updated_at=at
             )
 
         # One sync run, kept (the latest).
@@ -104,7 +104,7 @@ async def test_edits_leave_tag_history_after_90_days(app: FastAPI, plex: FakePle
         for description, (status, at) in edits.items():
             done = status in ("applied", "partial")
             change_set = TagChangeSet(
-                server_id=server.id,
+                library_id=server.id,
                 description=description,
                 status=status,
                 applied_at=at if done else None,

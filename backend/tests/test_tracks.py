@@ -22,7 +22,7 @@ pytestmark = pytest.mark.db
 
 async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    url = f"/api/servers/{sid}/library/tracks"
+    url = f"/api/libraries/{sid}/library/tracks"
 
     # (Every version a row of its own here: listing each song once is tested below.)
     async def titles(**params: Any) -> list[str]:
@@ -105,7 +105,9 @@ async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
     tags = {
         t["name"]: t["id"]
         for kind in ("genre", "mood")
-        for t in (await owner.get(f"/api/servers/{sid}/library/tags", params={"kind": kind})).json()
+        for t in (
+            await owner.get(f"/api/libraries/{sid}/library/tags", params={"kind": kind})
+        ).json()
     }
     assert await titles(tag=tags["Trip Hop"]) == ["Glory Box"]
     assert len(await titles(tag=tags["Rock"])) == 5
@@ -120,7 +122,7 @@ async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
         for key, kind in ((304, "synced"), (300, None), (301, "word"), (303, "instrumental")):
             db.add(
                 MediaFile(
-                    server_id=us.server_id,
+                    library_id=us.library_id,
                     path=f"{key}.flac",
                     size=1,
                     mtime=1.0,
@@ -155,14 +157,14 @@ async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
     friend = await signed_in(app, "friend", admin=owner)
     friend_sid = await connection(friend)
     theirs = (
-        await friend.get(f"/api/servers/{friend_sid}/library/tracks", params={"versions": "all"})
+        await friend.get(f"/api/libraries/{friend_sid}/library/tracks", params={"versions": "all"})
     ).json()
     assert theirs["total"] == 6
 
 
 async def test_each_song_once_with_its_versions(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    url = f"/api/servers/{sid}/library/tracks"
+    url = f"/api/libraries/{sid}/library/tracks"
 
     # Karma Police (OK Computer, 1997) and its 2017 remaster: one row, the oldest, with 2.
     page = (await owner.get(url)).json()
@@ -217,14 +219,16 @@ async def test_covers_marked(app: FastAPI, plex: FakePlex) -> None:
         )  # fmt: skip
         await db.commit()
         await take_in.covers_everywhere(db)
-    rows = (await owner.get(f"/api/servers/{sid}/library/tracks", params={"sort": "title"})).json()
+    rows = (
+        await owner.get(f"/api/libraries/{sid}/library/tracks", params={"sort": "title"})
+    ).json()
     marked = {r["title"]: r["cover_of"] for r in rows["items"]}
     assert marked["Glory Box"] == {"artist": "Radiohead", "title": "Karma Police"}
     assert marked["Paranoid Android"] is None
 
     # Filtered: the covers, the rest, and the originals of the library's covers.
     async def titles(which: str) -> list[str]:
-        url = f"/api/servers/{sid}/library/tracks"
+        url = f"/api/libraries/{sid}/library/tracks"
         got = await owner.get(url, params={"covers": which, "sort": "title"})
         return [r["title"] for r in got.json()["items"]]
 
@@ -243,16 +247,16 @@ async def test_the_listed_version_by_its_albums_kind(app: FastAPI, plex: FakePle
     from humpback.db.models import Album, ItemTag, Library, Tag
 
     owner, sid = await owner_with_own_library(app)
-    url = f"/api/servers/{sid}/library/tracks"
+    url = f"/api/libraries/{sid}/library/tracks"
     async with get_sessionmaker()() as db:
-        server_id = await db.scalar(select(Library.id))
-        assert server_id is not None
+        library_id = await db.scalar(select(Library.id))
+        assert library_id is not None
         # The remaster's album: live, and older than OK Computer.
         await db.execute(update(Album).where(Album.rating_key == 201).values(year=1990))
-        live = Tag(server_id=server_id, kind="subformat", name="Live")
+        live = Tag(library_id=library_id, kind="subformat", name="Live")
         db.add(live)
         await db.flush()
-        db.add(ItemTag(server_id=server_id, rating_key=201, tag_id=live.id))
+        db.add(ItemTag(library_id=library_id, rating_key=201, tag_id=live.id))
         await db.commit()
     page = (await owner.get(url)).json()["items"]
     karma = next(t for t in page if t["title"].startswith("Karma Police"))
@@ -281,7 +285,7 @@ async def test_a_rating_shows_at_once(app: FastAPI, plex: FakePlex) -> None:
     from tests.fakes import CSRF
 
     owner, sid = await owner_with_own_library(app)
-    url = f"/api/servers/{sid}/library/tracks"
+    url = f"/api/libraries/{sid}/library/tracks"
 
     async def rated_at_least_four(sort: str = "artist") -> set[int]:
         got = (await owner.get(url, params={"rating": 4, "sort": sort})).json()
@@ -292,7 +296,7 @@ async def test_a_rating_shows_at_once(app: FastAPI, plex: FakePlex) -> None:
     assert 303 not in before
     assert await rated_at_least_four("title") == before  # (the same list, sorted again)
     rated = await owner.post(
-        f"/api/servers/{sid}/ratings", json={"rating_key": 303, "rating": 10}, headers=CSRF
+        f"/api/libraries/{sid}/ratings", json={"rating_key": 303, "rating": 10}, headers=CSRF
     )
     assert rated.status_code == 200, rated.text
     assert await rated_at_least_four() == before | {303}
@@ -338,7 +342,7 @@ async def test_sorted_by_plays_in_the_last_30_days(app: FastAPI, plex: FakePlex)
         )
         await db.commit()
 
-    url = f"/api/servers/{sid}/library/tracks"
+    url = f"/api/libraries/{sid}/library/tracks"
     page = (await owner.get(url, params={"sort": "recent", "desc": True})).json()
     top = [(t["title"], t["recent_plays"]) for t in page["items"]][:3]
     # (Karma Police before Glory Box at one each: then by artist, as every sort goes on.)
@@ -365,7 +369,7 @@ async def test_sorted_by_the_albums_artist(app: FastAPI, plex: FakePlex) -> None
     from humpback.db.models import Album, Artist, Library, Track
 
     owner, sid = await owner_with_own_library(app)
-    url = f"/api/servers/{sid}/library/tracks"
+    url = f"/api/libraries/{sid}/library/tracks"
     async with get_sessionmaker()() as db:
         for key, by in ((300, "Radiohead feat. Zed"), (301, "Radiohead (featuring Abe)")):
             await db.execute(update(Track).where(Track.rating_key == key).values(original_title=by))
@@ -401,10 +405,10 @@ async def test_sorted_by_the_albums_artist(app: FastAPI, plex: FakePlex) -> None
     # with Radiohead's (after OK Computer, which is older); by its own artist as written, so
     # "Zed feat. Radiohead" goes under Z.
     async with get_sessionmaker()() as db:
-        server_id = await db.scalar(select(Library.id))
+        library_id = await db.scalar(select(Library.id))
         db.add(
             Artist(
-                server_id=server_id,
+                library_id=library_id,
                 rating_key=199,
                 section_key="3",
                 title="Various Artists",

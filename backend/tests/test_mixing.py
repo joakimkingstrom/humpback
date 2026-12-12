@@ -88,18 +88,18 @@ def test_the_radio_leans_towards_what_follows_well() -> None:
 async def test_reads_the_tracks_keys_and_tempos(app: FastAPI, plex: FakePlex) -> None:
     _, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
-        server_id = sid
+        library_id = sid
         db.add_all([
-            TrackAnalysis(server_id=server_id, rating_key=300, audio_id="a", measures={
+            TrackAnalysis(library_id=library_id, rating_key=300, audio_id="a", measures={
                 "key": "A", "mode": "minor", "key_strength": 0.9,
                 "tempo_bpm": 120.0, "tempo_strength": 0.6,
             }),
-            TrackAnalysis(server_id=server_id, rating_key=301, audio_id="b",
+            TrackAnalysis(library_id=library_id, rating_key=301, audio_id="b",
                           measures={"tempo_bpm": 97.5, "tempo_strength": 0.3}),
-            TrackAnalysis(server_id=server_id, rating_key=303, audio_id="c", measures={}),
+            TrackAnalysis(library_id=library_id, rating_key=303, audio_id="c", measures={}),
         ])  # fmt: skip
         await db.commit()
-        found = await mixes(db, server_id, [300, 301, 303, 304])
+        found = await mixes(db, library_id, [300, 301, 303, 304])
     assert found == {
         300: Mix(wheel=0, key_sure=1.0, bpm=120.0, tempo_sure=1.0),
         301: Mix(bpm=97.5, tempo_sure=pytest.approx(0.5)),

@@ -74,7 +74,7 @@ async def _refresh_soon() -> None:
 async def stories(
     db: DbDep,
     user: UserDep,
-    server_id: int,
+    library_id: int,
     about: Literal["all", "artists"] = "all",
     limit: Annotated[int, Query(ge=1, le=100)] = 40,
 ) -> NewsOut:
@@ -82,7 +82,7 @@ async def stories(
     your library first and marked (`about=artists`: only those)."""
     if not await enabled(db):
         return NewsOut(enabled=False, stories=[])
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     preferences = Preferences.model_validate(user.preferences or {})
     left_out = preferences.news_left_out
     unwanted = {normalise_artist(name) for name in preferences.news_no_artists}
@@ -102,10 +102,10 @@ async def stories(
         .join(
             UserItemState,
             (UserItemState.user_id == user.id)
-            & (UserItemState.server_id == Artist.server_id)
+            & (UserItemState.library_id == Artist.library_id)
             & (UserItemState.rating_key == Artist.rating_key),
         )
-        .where(Artist.server_id == us.server_id, Artist.section_key.in_(us.music_section_keys))
+        .where(Artist.library_id == us.library_id, Artist.section_key.in_(us.music_section_keys))
     )
     names = {normalise_artist(t): (k, t) for k, t in artists.all() if t}
     out: list[NewsStoryOut] = []

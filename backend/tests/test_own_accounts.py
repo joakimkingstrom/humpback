@@ -61,7 +61,7 @@ async def test_the_first_account_can_be_made_without_plex(app: FastAPI, clean_db
         )
         assert again.status_code == 409
         # No plex.tv behind it: there are no Plex servers to offer (and that isn't a sign-out).
-        assert (await first.get("/api/servers/available")).json() == []
+        assert (await first.get("/api/libraries/available")).json() == []
 
     async with _visitor(app) as back:
         bad = await back.post(
@@ -178,7 +178,7 @@ async def test_a_plex_account_is_connected_to_an_account_with_a_password(
             json={"username": "kim", "password": PASSWORD},
             headers=CSRF,
         )
-        assert (await kim.get("/api/servers/available")).json() == []
+        assert (await kim.get("/api/libraries/available")).json() == []
 
         async def connect(token: str) -> dict[str, Any]:
             started = await kim.post("/api/auth/plex/pin", json={}, headers=CSRF)
@@ -196,6 +196,6 @@ async def test_a_plex_account_is_connected_to_an_account_with_a_password(
         me = (await kim.get("/api/auth/me")).json()
         # Still the same account, by its own name, now with Plex's servers to connect.
         assert (me["username"], me["plex"], me["has_password"]) == ("kim", True, True)
-        assert (await kim.get("/api/servers/available")).json() != []
+        assert (await kim.get("/api/libraries/available")).json() != []
         again = await kim.post("/api/auth/plex/pin", json={}, headers=CSRF)
         assert again.status_code == 409

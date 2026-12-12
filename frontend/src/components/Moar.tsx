@@ -17,7 +17,7 @@ export function MoarButton({ big = false }: { big?: boolean }) {
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(false)
   const caret = useRef<HTMLButtonElement>(null)
-  if (player.serverId === null) return null
+  if (player.libraryId === null) return null
   const tip = moar_mode === 'artist' ? 'Another track by this artist, next' : 'A track that sounds like this one, next'
   return (
     <span className={`pop-btn inline-flex shrink-0 items-stretch rounded-full bg-accent text-on-accent ${busy ? 'opacity-70' : ''}`}>
@@ -58,17 +58,17 @@ export function MoarButton({ big = false }: { big?: boolean }) {
           </svg>
         </button>
       </Tooltip>
-      {open && <MoarSettings serverId={player.serverId} anchor={caret} onClose={() => setOpen(false)} />}
+      {open && <MoarSettings libraryId={player.libraryId} anchor={caret} onClose={() => setOpen(false)} />}
     </span>
   )
 }
 
 function MoarSettings({
-  serverId,
+  libraryId,
   anchor,
   onClose,
 }: {
-  serverId: number
+  libraryId: number
   anchor: React.RefObject<HTMLButtonElement | null>
   onClose: () => void
 }) {
@@ -77,7 +77,7 @@ function MoarSettings({
   const qc = useQueryClient()
   const box = useRef<HTMLDivElement>(null)
   const [pick, setPick] = useState(settings.moar_pick)
-  const seen = useQuery({ queryKey: ['player', serverId, 'moar-seen'], queryFn: () => fetchMoarSeen(serverId) })
+  const seen = useQuery({ queryKey: ['player', libraryId, 'moar-seen'], queryFn: () => fetchMoarSeen(libraryId) })
   const put = (patch: Partial<typeof settings>) => save.mutate({ player: { ...settings, ...patch } })
 
   // The slider is saved once it stops moving.
@@ -172,8 +172,8 @@ function MoarSettings({
           <button
             type="button"
             onClick={async () => {
-              await forgetMoar(serverId)
-              void qc.invalidateQueries({ queryKey: ['player', serverId, 'moar-seen'] })
+              await forgetMoar(libraryId)
+              void qc.invalidateQueries({ queryKey: ['player', libraryId, 'moar-seen'] })
             }}
             className="shrink-0 font-medium text-accent hover:underline"
           >

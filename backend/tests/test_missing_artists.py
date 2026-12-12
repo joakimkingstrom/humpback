@@ -28,14 +28,14 @@ async def test_scrobbled_not_in_the_library(app: FastAPI, plex: FakePlex) -> Non
         (when + dt.timedelta(days=1), "Florence and the Machine", "Lungs", "Dog Days"),
     ]
     await add(user_id, plays)
-    got = (await owner.get("/api/stats/missing-artists", params={"server_id": sid})).json()
+    got = (await owner.get("/api/stats/missing-artists", params={"library_id": sid})).json()
     assert [(a["name"], a["listens"]) for a in got] == [
         ("Massive Attack", 5),
         ("Muse", 3),
         ("Florence and the Machine", 1),
     ]
     one = (
-        await owner.get("/api/stats/missing-artists", params={"server_id": sid, "limit": 1})
+        await owner.get("/api/stats/missing-artists", params={"library_id": sid, "limit": 1})
     ).json()
     assert [a["name"] for a in one] == ["Massive Attack"]
 
@@ -58,7 +58,7 @@ async def test_hide_link_and_clear(app: FastAPI, plex: FakePlex) -> None:
         ],
     )
     url = "/api/stats/missing-artists"
-    got = (await owner.get(url, params={"server_id": sid})).json()
+    got = (await owner.get(url, params={"library_id": sid})).json()
     keys = {a["name"]: a["key"] for a in got}
     assert set(keys) == {"Muse", "Portishead Live"}
 
@@ -71,13 +71,13 @@ async def test_hide_link_and_clear(app: FastAPI, plex: FakePlex) -> None:
         "key": keys["Portishead Live"],
         "name": "Portishead Live",
         "choice": "link",
-        "server_id": sid,
+        "library_id": sid,
         "rating_key": 101,
     }
     assert (await owner.put(choose, json=link, headers=CSRF)).status_code == 204
-    assert (await owner.get(url, params={"server_id": sid})).json() == []
+    assert (await owner.get(url, params={"library_id": sid})).json() == []
     choices = (await owner.get(choose)).json()
-    assert {(c["name"], c["hidden"], c["linked_to"], c["server_id"]) for c in choices} == {
+    assert {(c["name"], c["hidden"], c["linked_to"], c["library_id"]) for c in choices} == {
         ("Muse", True, None, None),
         ("Portishead Live", False, "Portishead", sid),
     }
@@ -87,7 +87,7 @@ async def test_hide_link_and_clear(app: FastAPI, plex: FakePlex) -> None:
         glory_box = await db.scalar(
             text(
                 "SELECT s.listens FROM user_item_state s JOIN tracks t"
-                " ON t.server_id = s.server_id AND t.rating_key = s.rating_key"
+                " ON t.library_id = s.library_id AND t.rating_key = s.rating_key"
                 " WHERE s.user_id = :u AND t.title = 'Glory Box'"
             ),
             {"u": user_id},
@@ -102,4 +102,4 @@ async def test_hide_link_and_clear(app: FastAPI, plex: FakePlex) -> None:
     for name in ("Muse", "Portishead Live"):
         clear = {"key": keys[name], "name": name, "choice": "clear"}
         assert (await owner.put(choose, json=clear, headers=CSRF)).status_code == 204
-    assert len((await owner.get(url, params={"server_id": sid})).json()) == 2
+    assert len((await owner.get(url, params={"library_id": sid})).json()) == 2

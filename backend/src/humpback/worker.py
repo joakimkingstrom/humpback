@@ -88,8 +88,8 @@ async def sync_library(run_id: int) -> None:
         us = await db.get(UserServer, run.user_server_id) if run else None
     if run is not None and run.status == "succeeded" and us is not None:
         await enqueue_listen_counts([us.user_id])  # new or changed items to match
-        await enqueue_new_music(us.server_id)  # logos, covers and lyrics for what's new
-        await enqueue_sonic_scans([us.server_id], only_new=True)  # (a first one, at once)
+        await enqueue_new_music(us.library_id)  # logos, covers and lyrics for what's new
+        await enqueue_sonic_scans([us.library_id], only_new=True)  # (a first one, at once)
         await schedule_play_capture()  # Plex's play history, for the import
 
 
@@ -151,7 +151,7 @@ async def enqueue_today_refresh(days: list[str] | None = None) -> None:
 
 
 @app.task(queue="maintenance")
-async def scan_sonic_neighbours(server_id: int) -> None:
+async def scan_sonic_neighbours(library_id: int) -> None:
     """Ask Plex for each of a server's artists' sonic neighbours (humpback.sonic)."""
     from humpback import sonic
 
@@ -159,14 +159,14 @@ async def scan_sonic_neighbours(server_id: int) -> None:
         httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
         get_sessionmaker()() as db,
     ):
-        links = await sonic.scan(db, http, get_settings(), server_id)
-    log.info("server %s: %s sonic neighbour links", server_id, links)
+        links = await sonic.scan(db, http, get_settings(), library_id)
+    log.info("server %s: %s sonic neighbour links", library_id, links)
     if links:
-        await enqueue_track_neighbours(server_id)
+        await enqueue_track_neighbours(library_id)
 
 
 @app.task(queue="maintenance")
-async def harvest_track_neighbours(server_id: int) -> None:
+async def harvest_track_neighbours(library_id: int) -> None:
     """Take Plex's nearest tracks for a sample of each artist's tracks, a few minutes' worth
     at a time (humpback.sonic_tracks): queued after each artist scan, and by itself until
     every artist is done."""
@@ -176,23 +176,23 @@ async def harvest_track_neighbours(server_id: int) -> None:
         httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
         get_sessionmaker()() as db,
     ):
-        done, left = await sonic_tracks.harvest(db, http, get_settings(), server_id)
+        done, left = await sonic_tracks.harvest(db, http, get_settings(), library_id)
     if done:
-        log.info("server %s: track neighbours for %s artists, %s to go", server_id, done, left)
+        log.info("server %s: track neighbours for %s artists, %s to go", library_id, done, left)
     if done and left:
-        await enqueue_track_neighbours(server_id)
+        await enqueue_track_neighbours(library_id)
 
 
-async def enqueue_track_neighbours(server_id: int) -> None:
+async def enqueue_track_neighbours(library_id: int) -> None:
     try:
         await harvest_track_neighbours.configure(
-            queueing_lock=f"track-neighbours-{server_id}", lock=f"track-neighbours-{server_id}"
-        ).defer_async(server_id=server_id)
+            queueing_lock=f"track-neighbours-{library_id}", lock=f"track-neighbours-{library_id}"
+        ).defer_async(library_id=library_id)
     except AlreadyEnqueued:
         pass
 
 
-async def enqueue_sonic_scans(server_ids: list[int], *, only_new: bool = False) -> None:
+async def enqueue_sonic_scans(library_ids: list[int], *, only_new: bool = False) -> None:
     """Queue a scan for these servers (`only_new`: only those never scanned)."""
     from humpback.db.models import SonicScan
 
@@ -200,15 +200,15 @@ async def enqueue_sonic_scans(server_ids: list[int], *, only_new: bool = False) 
         async with get_sessionmaker()() as db:
             done = set(
                 await db.scalars(
-                    select(SonicScan.server_id).where(SonicScan.server_id.in_(server_ids))
+                    select(SonicScan.library_id).where(SonicScan.library_id.in_(library_ids))
                 )
             )
-        server_ids = [k for k in server_ids if k not in done]
-    for server_id in server_ids:
+        library_ids = [k for k in library_ids if k not in done]
+    for library_id in library_ids:
         try:
             await scan_sonic_neighbours.configure(
-                queueing_lock=f"sonic-{server_id}", lock=f"sonic-{server_id}"
-            ).defer_async(server_id=server_id)
+                queueing_lock=f"sonic-{library_id}", lock=f"sonic-{library_id}"
+            ).defer_async(library_id=library_id)
         except AlreadyEnqueued:
             pass
 
@@ -252,21 +252,21 @@ async def read_sonic_file(timestamp: int | None = None) -> None:
             await open_analysis.agree(db, settings.data_dir, own_)
         await db.commit()
         done = await sonic_file.read(db, settings.sonic_db, settings.data_dir)
-        for server_id, matched in done.items():
-            log.info("server %s: %s tracks with our own sonic analysis", server_id, matched)
-        for server_id in list(await db.scalars(select(SonicImport.server_id))):
-            placed = await sonic_dials.place(db, settings.data_dir, server_id)
+        for library_id, matched in done.items():
+            log.info("server %s: %s tracks with our own sonic analysis", library_id, matched)
+        for library_id in list(await db.scalars(select(SonicImport.library_id))):
+            placed = await sonic_dials.place(db, settings.data_dir, library_id)
             for dial, tracks in placed.items():
-                log.info("server %s: %s tracks placed on the %s dial", server_id, tracks, dial)
-            drawn = await sonic_dials.draw(db, settings.data_dir, settings.sonic_db, server_id)
+                log.info("server %s: %s tracks placed on the %s dial", library_id, tracks, dial)
+            drawn = await sonic_dials.draw(db, settings.data_dir, settings.sonic_db, library_id)
             for dial, tracks in drawn.items():
-                log.info("server %s: the %s dial drawn along %s tracks", server_id, dial, tracks)
-            heard = await sonic_instruments.hear(db, settings.sonic_db, server_id)
+                log.info("server %s: the %s dial drawn along %s tracks", library_id, dial, tracks)
+            heard = await sonic_instruments.hear(db, settings.sonic_db, library_id)
             if heard is not None:
-                log.info("server %s: instruments heard in tracks %s times", server_id, heard)
+                log.info("server %s: instruments heard in tracks %s times", library_id, heard)
         # (Which artists sound like which, for a library of our own: Plex isn't asked.)
-        for server_id, links in (await sonic_artists.scan_due(db, settings.data_dir)).items():
-            log.info("server %s: %s sonic neighbour links from our own analysis", server_id, links)
+        for library_id, links in (await sonic_artists.scan_due(db, settings.data_dir)).items():
+            log.info("server %s: %s sonic neighbour links from our own analysis", library_id, links)
     # (For "sounds like these artists": worked out here so nobody waits for it.)
     await asyncio.to_thread(sonic_file.surroundings, settings.data_dir, sonic_region.KIND)
 
@@ -577,21 +577,21 @@ async def refresh_shared_libraries(timestamp: int | None = None) -> None:
 
 
 @app.task(queue="maintenance", lock="new-music")
-async def act_on_new_music(server_id: int) -> None:
+async def act_on_new_music(library_id: int) -> None:
     """After a sync: the owner's automatic actions for artists and albums new in Plex (see
     humpback.new_music)."""
     from humpback import new_music
 
     async with get_sessionmaker()() as db:
-        done = await new_music.act(db, get_settings(), server_id)
+        done = await new_music.act(db, get_settings(), library_id)
     if done:
-        log.info("new music on server %s: %s", server_id, done)
+        log.info("new music on server %s: %s", library_id, done)
 
 
-async def enqueue_new_music(server_id: int) -> None:
+async def enqueue_new_music(library_id: int) -> None:
     try:
-        await act_on_new_music.configure(queueing_lock=f"new-music-{server_id}").defer_async(
-            server_id=server_id
+        await act_on_new_music.configure(queueing_lock=f"new-music-{library_id}").defer_async(
+            library_id=library_id
         )
     except AlreadyEnqueued:
         pass
@@ -620,7 +620,7 @@ async def enqueue_sync(db: AsyncSession, us: UserServer, kind: str, trigger: str
     await db.commit()
     try:
         await sync_library.configure(
-            lock=f"sync-server-{us.server_id}", queueing_lock=f"sync-us-{us.id}"
+            lock=f"sync-server-{us.library_id}", queueing_lock=f"sync-us-{us.id}"
         ).defer_async(run_id=run.id)
     except AlreadyEnqueued:
         run.status = "failed"
@@ -634,8 +634,8 @@ async def recompute_all_popularity() -> None:
     """Re-score albums and artists on every server after the popularity settings change."""
     async with get_sessionmaker()() as db:
         settings = await get_library_settings(db)
-        for server_id in list(await db.scalars(select(Library.id))):
-            await recompute_popularity(db, server_id, settings)
+        for library_id in list(await db.scalars(select(Library.id))):
+            await recompute_popularity(db, library_id, settings)
             await db.commit()
 
 
@@ -719,7 +719,7 @@ async def capture_connections(db: AsyncSession) -> list[UserServer]:
         synced.setdefault(row.user_server_id, set()).add(row.section_key)
     by_server: dict[int, list[UserServer]] = {}
     for us in connections:
-        by_server.setdefault(us.server_id, []).append(us)
+        by_server.setdefault(us.library_id, []).append(us)
     chosen = []
     for group in by_server.values():
         owners = [us for us in group if us.is_owner]
@@ -774,7 +774,7 @@ async def schedule_play_capture() -> int:
     for us in connections:
         try:
             await capture_plex_plays.configure(
-                lock=f"capture-server-{us.server_id}", queueing_lock=f"capture-us-{us.id}"
+                lock=f"capture-server-{us.library_id}", queueing_lock=f"capture-us-{us.id}"
             ).defer_async(user_server_id=us.id)
             queued += 1
         except AlreadyEnqueued:
@@ -877,7 +877,7 @@ async def enqueue_artwork_job(job: ArtworkJob) -> None:
     """Queue an artwork job. One runs per server at a time."""
     try:
         await artwork_job.configure(
-            lock=f"artwork-server-{job.server_id}", queueing_lock=f"artwork-job-{job.id}"
+            lock=f"artwork-server-{job.library_id}", queueing_lock=f"artwork-job-{job.id}"
         ).defer_async(job_id=job.id)
     except AlreadyEnqueued:
         pass
@@ -936,54 +936,54 @@ async def refresh_playlists(timestamp: int) -> None:
 
 
 @app.task(queue="artwork")
-async def save_artist_folder(server_id: int, rating_key: int) -> None:
+async def save_artist_folder(library_id: int, rating_key: int) -> None:
     async with get_sessionmaker()() as db:
-        await write_queued_folder(db, get_settings().data_dir, server_id, rating_key)
+        await write_queued_folder(db, get_settings().data_dir, library_id, rating_key)
 
 
 @app.task(queue="artwork", queueing_lock="artist-jpg")
-async def write_artist_pictures(server_id: int) -> None:
+async def write_artist_pictures(library_id: int) -> None:
     """Every artist's current picture as artist.jpg in their folder (humpback.artist_jpg)."""
     from humpback import artist_jpg
 
     async with get_sessionmaker()() as db:
-        server = await db.get(Library, server_id)
+        server = await db.get(Library, library_id)
         if server is not None:
             await artist_jpg.write_all(db, server, get_settings().data_dir)
 
 
-async def enqueue_artist_pictures(server_id: int) -> None:
+async def enqueue_artist_pictures(library_id: int) -> None:
     try:
-        await write_artist_pictures.configure(lock=f"folders-{server_id}").defer_async(
-            server_id=server_id
+        await write_artist_pictures.configure(lock=f"folders-{library_id}").defer_async(
+            library_id=library_id
         )
     except AlreadyEnqueued:
         pass
 
 
-async def enqueue_folder_save(server_id: int, rating_key: int) -> None:
+async def enqueue_folder_save(library_id: int, rating_key: int) -> None:
     """Write a queued image as artist.jpg (a newer image for the same artist replaces it)."""
     try:
         await save_artist_folder.configure(
-            lock=f"folders-{server_id}", queueing_lock=f"folder-{server_id}-{rating_key}"
-        ).defer_async(server_id=server_id, rating_key=rating_key)
+            lock=f"folders-{library_id}", queueing_lock=f"folder-{library_id}-{rating_key}"
+        ).defer_async(library_id=library_id, rating_key=rating_key)
     except AlreadyEnqueued:
         pass
 
 
 @app.task(queue="artwork")
-async def check_artist_folders(server_id: int) -> None:
+async def check_artist_folders(library_id: int) -> None:
     async with get_sessionmaker()() as db:
-        server = await db.get(Library, server_id)
+        server = await db.get(Library, library_id)
         if server is not None:
             await check_folder_mapping(db, server)
 
 
-async def enqueue_folder_check(server_id: int) -> None:
+async def enqueue_folder_check(library_id: int) -> None:
     try:
         await check_artist_folders.configure(
-            lock=f"folders-{server_id}", queueing_lock=f"folder-check-{server_id}"
-        ).defer_async(server_id=server_id)
+            lock=f"folders-{library_id}", queueing_lock=f"folder-check-{library_id}"
+        ).defer_async(library_id=library_id)
     except AlreadyEnqueued:
         pass
 
@@ -993,7 +993,7 @@ async def scan_music_files(scan_id: int) -> None:
     async with get_sessionmaker()() as db:
         await run_file_scan(db, scan_id)
         scan = await db.get(FileScan, scan_id, populate_existing=True)
-        server = await db.get(Library, scan.server_id) if scan else None
+        server = await db.get(Library, scan.library_id) if scan else None
     if scan is not None and scan.status == "succeeded" and server and server.kind == "own":
         # (A library of our own: what the scan found new gets the actions on import.)
         await enqueue_new_music(server.id)
@@ -1002,7 +1002,7 @@ async def scan_music_files(scan_id: int) -> None:
 async def enqueue_file_scan(scan: FileScan) -> None:
     try:
         await scan_music_files.configure(
-            lock=f"folders-{scan.server_id}", queueing_lock=f"file-scan-{scan.id}"
+            lock=f"folders-{scan.library_id}", queueing_lock=f"file-scan-{scan.id}"
         ).defer_async(scan_id=scan.id)
     except AlreadyEnqueued:
         pass
@@ -1022,7 +1022,7 @@ async def schedule_due_folder_scans(now: dt.datetime | None = None) -> int | Non
         busy = await db.scalar(
             select(FileScan.id)
             .where(
-                FileScan.server_id == own.id,
+                FileScan.library_id == own.id,
                 FileScan.kind.in_(("scan", "quick")),
                 FileScan.status.in_(("queued", "running")),
             )
@@ -1035,7 +1035,7 @@ async def schedule_due_folder_scans(now: dt.datetime | None = None) -> int | Non
         if not due:
             return None
         scan = FileScan(
-            server_id=own.id,
+            library_id=own.id,
             folder_id=None if everything else due[0],
             status="queued",
             params={"by": "schedule"},
@@ -1070,7 +1070,7 @@ async def look_at_music_folders() -> list[int]:
         busy = await db.scalar(
             select(FileScan.id)
             .where(
-                FileScan.server_id == own.id,
+                FileScan.library_id == own.id,
                 FileScan.kind.in_(("scan", look.KIND)),
                 FileScan.status.in_(("queued", "running")),
             )
@@ -1108,7 +1108,7 @@ async def enqueue_identify(job: FileScan) -> None:
     """Identify files by sound. Reads files only, so it may run beside scans and edits."""
     try:
         await identify_music_files.configure(
-            lock=f"identify-{job.server_id}", queueing_lock=f"identify-{job.id}"
+            lock=f"identify-{job.library_id}", queueing_lock=f"identify-{job.id}"
         ).defer_async(job_id=job.id)
     except AlreadyEnqueued:
         pass
@@ -1126,7 +1126,7 @@ async def enqueue_rename_plan(job: FileScan) -> None:
     """A dry run of renaming files (reads folders; waits for scans and edits)."""
     try:
         await plan_renames.configure(
-            lock=f"folders-{job.server_id}", queueing_lock=f"rename-{job.id}"
+            lock=f"folders-{job.library_id}", queueing_lock=f"rename-{job.id}"
         ).defer_async(job_id=job.id)
     except AlreadyEnqueued:
         pass
@@ -1144,7 +1144,7 @@ async def enqueue_duplicates(job: FileScan) -> None:
     """Finding duplicate files (fingerprints the candidates; waits for scans and edits)."""
     try:
         await find_duplicates.configure(
-            lock=f"folders-{job.server_id}", queueing_lock=f"dupes-{job.id}"
+            lock=f"folders-{job.library_id}", queueing_lock=f"dupes-{job.id}"
         ).defer_async(job_id=job.id)
     except AlreadyEnqueued:
         pass
@@ -1165,7 +1165,7 @@ async def enqueue_lyrics_lookup(job: FileScan) -> None:
     """Looking up lyrics (mostly waiting on LRCLIB: its own lock, so scans aren't held up)."""
     try:
         await look_up_lyrics.configure(
-            lock=f"lyrics-{job.server_id}", queueing_lock=f"lyrics-{job.id}"
+            lock=f"lyrics-{job.library_id}", queueing_lock=f"lyrics-{job.id}"
         ).defer_async(job_id=job.id)
     except AlreadyEnqueued:
         pass
@@ -1184,7 +1184,7 @@ async def enqueue_tag_changes(change_set: TagChangeSet) -> None:
     """Apply an edit. One file job per server at a time (scans and edits don't overlap)."""
     try:
         await apply_tag_changes.configure(
-            lock=f"folders-{change_set.server_id}", queueing_lock=f"tag-set-{change_set.id}"
+            lock=f"folders-{change_set.library_id}", queueing_lock=f"tag-set-{change_set.id}"
         ).defer_async(set_id=change_set.id)
     except AlreadyEnqueued:
         pass

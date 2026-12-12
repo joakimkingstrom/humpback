@@ -86,15 +86,15 @@ function Title({ nfo }: { nfo: Nfo }) {
 
 /** What the album's album.nfo says, and its MusicBrainz release ready to apply. */
 export function AlbumNfo({
-  serverId,
+  libraryId,
   albumKey,
   onApplyRelease,
 }: {
-  serverId: number
+  libraryId: number
   albumKey: number
   onApplyRelease: (releaseId: string) => void
 }) {
-  const nfo = useAlbumNfo(serverId, albumKey)
+  const nfo = useAlbumNfo(libraryId, albumKey)
   if (!nfo.data) return null
   const d = nfo.data.data
   const release = typeof d.musicbrainz_albumid === 'string' ? d.musicbrainz_albumid : null
@@ -138,8 +138,8 @@ export function AlbumNfo({
 }
 
 /** What the artist's artist.nfo says. */
-export function ArtistNfo({ serverId, artistKey }: { serverId: number; artistKey: number }) {
-  const nfo = useArtistNfo(serverId, artistKey)
+export function ArtistNfo({ libraryId, artistKey }: { libraryId: number; artistKey: number }) {
+  const nfo = useArtistNfo(libraryId, artistKey)
   if (!nfo.data) return null
   const d = nfo.data.data
   const mbid = typeof d.musicbrainz_artistid === 'string' ? d.musicbrainz_artistid : null

@@ -4,7 +4,7 @@ import { gigPlaces, mapStyle, pinCount, pinOffsets, placeName } from './gigMap'
 
 const gig = (id: number, venue: string, lat: number | null, lon: number | null): Gig => ({
   id, date: `2020-01-0${id}`, name: null, venue, city: 'London', country: 'GB', latitude: lat, longitude: lon,
-  place_precision: lat == null ? null : 'venue', notes: null, artists: [{ name: 'X', server_id: null, rating_key: null }],
+  place_precision: lat == null ? null : 'venue', notes: null, artists: [{ name: 'X', library_id: null, rating_key: null }],
   setlists: [], source: 'manual', url: null,
 }) // prettier-ignore
 

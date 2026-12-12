@@ -113,7 +113,7 @@ async def test_converted_streams(
 ) -> None:
     plex.library.part_files = {300: files["cd"], 301: files["hires"]}
     owner, sid = await owner_with_own_library(app)
-    base = f"/api/servers/{sid}/player/tracks"
+    base = f"/api/libraries/{sid}/player/tracks"
 
     # AAC at a bitrate: an MP4 file, in ranges.
     aac = await owner.get(f"{base}/300/stream", params={"player": PLAYER, "t": "aac128"})
@@ -185,7 +185,7 @@ async def test_shared_links_are_capped(
     assert turned.json()["quality"] == "128"
     link = (
         await owner.post(
-            f"/api/servers/{sid}/shares",
+            f"/api/libraries/{sid}/shares",
             json={"kind": "album", "rating_key": 200, "expiry": "never"},
             headers=CSRF,
         )
@@ -228,7 +228,7 @@ async def test_airplay_screen(
     # (Google Fonts out of reach: the screen uses Pillow's own font.)
     plex.router.get(url__regex=r"https://fonts\.(google|googleapis|gstatic)\.com/.*").respond(404)
     owner, sid = await owner_with_own_library(app)
-    made = await owner.post(f"/api/servers/{sid}/airplay", headers=CSRF)
+    made = await owner.post(f"/api/libraries/{sid}/airplay", headers=CSRF)
     assert made.status_code == 200, made.text
     base = made.json()["base"].removeprefix("http://testserver")
     assert base.startswith("/api/cast/tv/")

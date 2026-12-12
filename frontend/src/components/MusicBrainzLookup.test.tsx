@@ -72,7 +72,7 @@ describe('MusicBrainz lookup', () => {
     const onClose = vi.fn()
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <MusicBrainzLookup serverId={1} albumKey={200} album="OK Computer" artist="Radiohead" fileCount={2} canWrite onClose={onClose} />
+        <MusicBrainzLookup libraryId={1} albumKey={200} album="OK Computer" artist="Radiohead" fileCount={2} canWrite onClose={onClose} />
       </QueryClientProvider>,
     )
     // Searched straight away with the album and artist.
@@ -124,7 +124,7 @@ describe('MusicBrainz lookup', () => {
     vi.stubGlobal('fetch', fetch)
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <MusicBrainzLookup serverId={1} albumKey={200} album="OK Computer" artist="Radiohead" fileCount={2} canWrite onClose={() => {}} />
+        <MusicBrainzLookup libraryId={1} albumKey={200} album="OK Computer" artist="Radiohead" fileCount={2} canWrite onClose={() => {}} />
       </QueryClientProvider>,
     )
     fireEvent.click(await screen.findByRole('button', { name: 'Identify these files by sound' }))

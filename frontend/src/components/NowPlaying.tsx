@@ -67,12 +67,12 @@ export function NowPlaying() {
   useEffect(() => {
     if (!item && view.open) closeNowPlaying()
   }, [item, view.open])
-  if (!shown || !item || player.serverId === null) return null
+  if (!shown || !item || player.libraryId === null) return null
   return (
     <View
       player={player}
       item={item}
-      serverId={player.serverId}
+      libraryId={player.libraryId}
       open={view.open}
       from={view.from}
       panel={view.panel}
@@ -84,7 +84,7 @@ export function NowPlaying() {
 function View({
   player,
   item,
-  serverId,
+  libraryId,
   open,
   from,
   panel,
@@ -92,7 +92,7 @@ function View({
 }: {
   player: PlayerState
   item: QueueItem
-  serverId: number
+  libraryId: number
   open: boolean
   from: DOMRect | null
   panel: 'about' | 'lyrics' | null
@@ -105,7 +105,7 @@ function View({
   // (No movement for those who'd rather not, or where the browser can't animate.)
   const still =
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true || typeof HTMLElement.prototype.animate !== 'function'
-  const art = imageUrl(serverId, item.thumb, 1200)
+  const art = imageUrl(libraryId, item.thumb, 1200)
 
   // In: slides up while the bar's cover grows into the big one. Out: the other way round.
   useLayoutEffect(() => {
@@ -224,7 +224,7 @@ function View({
         style={{ right: panel ? pw + 16 : 16 }}
       >
         <Tucked>
-          <KaraokeButton serverId={serverId} item={item} />
+          <KaraokeButton libraryId={libraryId} item={item} />
           <VolumeButton player={player} />
           <RoundButton label={right ? 'The cover on the left' : 'The cover on the right'} onClick={swapSides}>
             <path d="M7 7h10M7 7l3-3M7 7l3 3M17 17H7M17 17l-3-3M17 17l-3 3" />
@@ -256,7 +256,7 @@ function View({
             {/* (Another album: the cover's the right way up again.) */}
             <Cover
               key={item.album_rating_key ?? item.rating_key}
-              serverId={serverId}
+              libraryId={libraryId}
               item={item}
               art={art}
               player={player}
@@ -264,7 +264,7 @@ function View({
             />
           </div>
           <InfoScaled scale={sizes.info} box={infoBox}>
-            <Info serverId={serverId} item={item} player={player} panel={panel} />
+            <Info libraryId={libraryId} item={item} player={player} panel={panel} />
           </InfoScaled>
         </div>
       </div>
@@ -294,7 +294,7 @@ function View({
           </button>
         </Tooltip>
       </div>
-      {shownTab && <Panel serverId={serverId} item={item} player={player} tab={panel ?? shownTab} open={panel !== null} />}
+      {shownTab && <Panel libraryId={libraryId} item={item} player={player} tab={panel ?? shownTab} open={panel !== null} />}
     </div>
   )
 }
@@ -329,10 +329,10 @@ function fly(a: DOMRect, b: DOMRect, src: string, big: HTMLElement, easing: stri
  * a slider under it, a click mutes or unmutes, and the arrow keys change it. */
 /** Karaoke and sing-along: a microphone that opens either (or says why it can't: the song has
  * no timed lyrics). */
-function KaraokeButton({ serverId, item }: { serverId: number; item: QueueItem }) {
+function KaraokeButton({ libraryId, item }: { libraryId: number; item: QueueItem }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
-  const kind = useLyrics(serverId, item.rating_key).data?.kind
+  const kind = useLyrics(libraryId, item.rating_key).data?.kind
   const can = kind === 'word' || kind === 'synced'
   useEffect(() => {
     if (!open) return
@@ -569,13 +569,13 @@ function RoundButton({ label, onClick, children }: { label: string; onClick: () 
 // --- the cover, and its back: the track list ------------------------------------------------
 
 function Cover({
-  serverId,
+  libraryId,
   item,
   art,
   player,
   mode,
 }: {
-  serverId: number
+  libraryId: number
   item: QueueItem
   art: string | null
   player: PlayerState
@@ -605,7 +605,7 @@ function Cover({
           if (!(e.target as HTMLElement).closest('[data-song]')) onFlip(false)
         }}
       >
-        {flipped && <TrackList serverId={serverId} item={item} player={player} sleeve={Boolean(back)} />}
+        {flipped && <TrackList libraryId={libraryId} item={item} player={player} sleeve={Boolean(back)} />}
       </div>
     </div>
   )
@@ -631,12 +631,12 @@ const ALBUM_BACK_TOLD = 'humpback-album-back-told'
 /** The album's songs (when an album plays), or what the queue has; on a station that keeps
  * what's next to itself (its rules), the back of the album the track is from, saying so. */
 function TrackList({
-  serverId,
+  libraryId,
   item,
   player,
   sleeve = false,
 }: {
-  serverId: number
+  libraryId: number
   item: QueueItem
   player: PlayerState
   sleeve?: boolean
@@ -647,7 +647,7 @@ function TrackList({
   const fromAlbum = secret || (player.items.length > 0 && player.items.every((x) => x.album_rating_key === item.album_rating_key))
   // Why it's the album's back, in a popup until it's closed; or never again, once asked.
   const [told, setTold] = useState(() => secret && !localStorage.getItem(ALBUM_BACK_TOLD))
-  const album = useAlbum(serverId, fromAlbum && item.album_rating_key ? item.album_rating_key : 0)
+  const album = useAlbum(libraryId, fromAlbum && item.album_rating_key ? item.album_rating_key : 0)
   const rows: { key: number; title: string; sub: string | null; ms: number | null; itemId: number | null }[] =
     fromAlbum && album.data
       ? album.data.tracks.map((t) => ({
@@ -677,7 +677,7 @@ function TrackList({
     const q = row.itemId !== null ? player.items.find((x) => x.item_id === row.itemId) : undefined
     return {
       kind: 'song',
-      serverId,
+      libraryId,
       key: row.key,
       title: row.title,
       artist: q?.artist ?? item.artist,
@@ -691,7 +691,7 @@ function TrackList({
   const playable = !secret && (!player.station || player.station.rules.skip)
   const play = (row: (typeof rows)[number]) => {
     if (row.itemId !== null) return jumpTo(row.itemId)
-    void start(serverId, { kind: 'songs', rating_keys: rows.map((r) => r.key), start_rating_key: row.key }, item.album)
+    void start(libraryId, { kind: 'songs', rating_keys: rows.map((r) => r.key), start_rating_key: row.key }, item.album)
   }
   return (
     <div className="relative flex h-full flex-col p-5 text-left">
@@ -806,19 +806,19 @@ function Barcode({ seed }: { seed: number }) {
 // --- the song, and the controls -------------------------------------------------------------
 
 function Info({
-  serverId,
+  libraryId,
   item,
   player,
   panel,
 }: {
-  serverId: number
+  libraryId: number
   item: QueueItem
   player: PlayerState
   panel: 'about' | 'lyrics' | null
 }) {
   const navigate = useNavigate()
   const settings = usePlayerSettings()
-  const lyrics = useLyrics(serverId, item.rating_key)
+  const lyrics = useLyrics(libraryId, item.rating_key)
   const busy = player.status === 'playing' || player.status === 'loading'
   const go = (to: string) => {
     closeNowPlaying()
@@ -834,7 +834,7 @@ function Info({
           className="font-display text-4xl font-bold leading-tight tracking-tight lg:text-5xl"
           {...menuProps({
             kind: 'song',
-            serverId,
+            libraryId,
             key: item.rating_key,
             title: item.title,
             artist: item.artist,
@@ -854,7 +854,7 @@ function Info({
               onClick={() => go(`/library/artists/${item.artist_rating_key}`)}
               data-click="open"
               className="hover:text-text hover:underline"
-              {...menuProps({ kind: 'artist', serverId, key: item.artist_rating_key, title: item.artist ?? 'Artist' })}
+              {...menuProps({ kind: 'artist', libraryId, key: item.artist_rating_key, title: item.artist ?? 'Artist' })}
             >
               {item.artist}
             </button>
@@ -872,7 +872,7 @@ function Info({
                   className="hover:text-text hover:underline"
                   {...menuProps({
                     kind: 'album',
-                    serverId,
+                    libraryId,
                     key: item.album_rating_key,
                     title: item.album,
                     artist: item.artist,
@@ -891,7 +891,7 @@ function Info({
         </p>
         <div className="mt-3 flex min-w-0 items-center gap-2">
           <RateStars
-            serverId={serverId}
+            libraryId={libraryId}
             ratingKey={item.rating_key}
             value={item.user_rating}
             label={`Rate ${item.title}`}
@@ -1168,12 +1168,12 @@ function Progress({ player }: { player: PlayerState }) {
   const length = player.duration
   const shown = drag ?? player.position
   const item = player.items[player.index]
-  const levels = useLevels(player.serverId, item?.rating_key)
+  const levels = useLevels(player.libraryId, item?.rating_key)
   // Where the pointer is along it (a line there).
   const [hover, setHover] = useState<number | null>(null)
   const curve = useMemo(() => outline(heights(levels.data ?? []), 1000), [levels.data])
   // (Beta, when it's turned on and the track's been analysed: the sound curve's bars.)
-  const sound = useSoundCurves(player.serverId, item?.rating_key)
+  const sound = useSoundCurves(player.libraryId, item?.rating_key)
   const bars = useMemo(() => soundBars(levels.data ?? [], sound), [levels.data, sound])
   const done = length ? Math.min(1, shown / length) : 0
   const at = (x: number) => {
@@ -1271,13 +1271,13 @@ function Progress({ player }: { player: PlayerState }) {
 // --- About and Lyrics ------------------------------------------------------------------------
 
 function Panel({
-  serverId,
+  libraryId,
   item,
   player,
   tab,
   open,
 }: {
-  serverId: number
+  libraryId: number
   item: QueueItem
   player: PlayerState
   tab: 'about' | 'lyrics'
@@ -1309,7 +1309,7 @@ function Panel({
           ))}
         </div>
         <div className="relative min-h-0 flex-1 overflow-y-auto px-5 pb-6">
-          {tab === 'about' ? <About serverId={serverId} item={item} /> : <LyricsView serverId={serverId} item={item} player={player} />}
+          {tab === 'about' ? <About libraryId={libraryId} item={item} /> : <LyricsView libraryId={libraryId} item={item} player={player} />}
         </div>
       </FlagArea>
     </aside>

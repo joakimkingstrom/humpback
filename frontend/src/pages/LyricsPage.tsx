@@ -16,12 +16,12 @@ export function LyricsPage() {
   const { active, blocker } = useLibraryServer()
   if (blocker) return blocker
   if (!active!.is_owner) return <Notice>Only the server's owner can add lyrics to its music files.</Notice>
-  return <Lyrics serverId={active!.id} />
+  return <Lyrics libraryId={active!.id} />
 }
 
-function Lyrics({ serverId }: { serverId: number }) {
-  const summary = useFilesSummary(serverId)
-  const latest = useLatestLyricsLookup(serverId)
+function Lyrics({ libraryId }: { libraryId: number }) {
+  const summary = useFilesSummary(libraryId)
+  const latest = useLatestLyricsLookup(libraryId)
   if (summary.isPending || latest.isPending) return <Spinner />
   if (summary.isError) return <Notice tone="error">{errorMessage(summary.error)}</Notice>
   if (!summary.data.mapped || summary.data.files === 0)
@@ -36,7 +36,7 @@ function Lyrics({ serverId }: { serverId: number }) {
     )
   return (
     <div className="space-y-4">
-      <Coverage serverId={serverId} />
+      <Coverage libraryId={libraryId} />
       <Card title="Get lyrics">
         <p className="mb-4 text-sm text-muted">
           From LRCLIB, a free and open collection of lyrics, for every track in the library. Nothing is written until you say so, and the
@@ -48,7 +48,7 @@ function Lyrics({ serverId }: { serverId: number }) {
         </p>
         <LyricsPanel
           key={latest.data?.id ?? 'new'}
-          serverId={serverId}
+          libraryId={libraryId}
           albums={[]}
           canWrite={summary.data.tag_editing}
           jobId={latest.data?.id ?? null}
@@ -58,8 +58,8 @@ function Lyrics({ serverId }: { serverId: number }) {
   )
 }
 
-function Coverage({ serverId }: { serverId: number }) {
-  const coverage = useLyricsCoverage(serverId)
+function Coverage({ libraryId }: { libraryId: number }) {
+  const coverage = useLyricsCoverage(libraryId)
   if (coverage.isPending) return <Spinner />
   if (coverage.isError) return <Notice tone="error">{errorMessage(coverage.error)}</Notice>
   const c = coverage.data

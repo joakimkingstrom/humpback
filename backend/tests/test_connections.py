@@ -53,7 +53,7 @@ async def test_open_streams_hold_no_connection(
     on = {"enabled": True, "expiry": "never", "bandwidth_mb": 2000}
     assert (await owner.put("/api/admin/sharing", json=on, headers=CSRF)).status_code == 200
     made = await owner.post(
-        f"/api/servers/{sid}/shares",
+        f"/api/libraries/{sid}/shares",
         json={"kind": "album", "rating_key": 200, "expiry": "never"},
         headers=CSRF,
     )
@@ -74,7 +74,7 @@ async def test_open_streams_hold_no_connection(
             route.side_effect = lambda _request: httpx.Response(200, content=file())
 
     stranger = client_for(app)
-    mine = f"/api/servers/{sid}/player/tracks/300/stream"
+    mine = f"/api/libraries/{sid}/player/tracks/300/stream"
     shared = f"/api/s/{made.json()['token']}/tracks/0/stream"
     streams = [
         *(asyncio.create_task(owner.get(mine, params={"player": PLAYER})) for _ in range(3)),
@@ -91,7 +91,7 @@ async def test_open_streams_hold_no_connection(
                 assert not any(s.done() for s in streams), "a stream ended before its time"
         # Six tracks playing, two connections: the rest of the app answers all the same.
         assert (await owner.get("/api/auth/me")).status_code == 200
-        assert (await owner.get(f"/api/servers/{sid}/library/tracks")).status_code == 200
+        assert (await owner.get(f"/api/libraries/{sid}/library/tracks")).status_code == 200
     finally:
         finish.set()
     for resp in await asyncio.gather(*streams):

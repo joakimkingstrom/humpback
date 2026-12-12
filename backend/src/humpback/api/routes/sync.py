@@ -19,7 +19,7 @@ from humpback.db.models import (
 from humpback.library_client import CONNECTION as OWN
 from humpback.worker import ACTIVE, enqueue_sync
 
-router = APIRouter(prefix="/api/servers/{server_id}/sync", tags=["sync"])
+router = APIRouter(prefix="/api/libraries/{library_id}/sync", tags=["sync"])
 
 
 def run_out(run: SyncRun | None) -> SyncRunOut | None:
@@ -32,7 +32,7 @@ async def library_counts(db: DbDep, user_id: int, us: UserServer) -> LibraryCoun
     s = UserItemState
     visible = (
         s.user_id == user_id,
-        s.server_id == us.server_id,
+        s.library_id == us.library_id,
         s.section_key.in_(us.music_section_keys),
     )
     by_type = dict(
@@ -60,8 +60,8 @@ async def library_counts(db: DbDep, user_id: int, us: UserServer) -> LibraryCoun
 
 
 @router.get("", response_model=SyncStatusOut)
-async def sync_status(server_id: int, db: DbDep, user: UserDep) -> SyncStatusOut:
-    us = await get_user_server(db, user, server_id)
+async def sync_status(library_id: int, db: DbDep, user: UserDep) -> SyncStatusOut:
+    us = await get_user_server(db, user, library_id)
     recent = list(
         await db.scalars(
             select(SyncRun)
@@ -87,7 +87,7 @@ async def sync_status(server_id: int, db: DbDep, user: UserDep) -> SyncStatusOut
     if not us.is_owner:
         owner_full_sync_at = await db.scalar(
             select(func.min(LibrarySection.last_owner_full_sync_at)).where(
-                LibrarySection.server_id == us.server_id,
+                LibrarySection.library_id == us.library_id,
                 LibrarySection.section_key.in_(us.music_section_keys),
             )
         )
@@ -108,8 +108,8 @@ async def sync_status(server_id: int, db: DbDep, user: UserDep) -> SyncStatusOut
     status_code=status.HTTP_202_ACCEPTED,
     dependencies=[rate_limit("sync", 10, 60)],
 )
-async def start_sync(server_id: int, body: SyncIn, db: DbDep, user: UserDep) -> SyncRunOut:
-    us = await get_user_server(db, user, server_id)
+async def start_sync(library_id: int, body: SyncIn, db: DbDep, user: UserDep) -> SyncRunOut:
+    us = await get_user_server(db, user, library_id)
     if not us.music_section_keys:
         raise HTTPException(status.HTTP_409_CONFLICT, "Pick a music library first")
     if us.connection_kind == OWN:

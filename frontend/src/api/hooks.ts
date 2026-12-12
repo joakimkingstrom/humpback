@@ -52,17 +52,17 @@ export function useHealth() {
 export function useServers() {
   return useQuery({
     queryKey: keys.servers,
-    queryFn: () => unwrap(api.GET('/api/servers')),
+    queryFn: () => unwrap(api.GET('/api/libraries')),
   })
 }
 
 /** Everything (your music and the libraries shared with you, as one) or only your own. All
  * that's been asked of the library is asked again: it's another library now. */
-export function useShowShared(serverId: number) {
+export function useShowShared(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (shown: boolean) =>
-      unwrap(api.PUT('/api/servers/{server_id}/shared', { params: { path: { server_id: serverId } }, body: { shown } })),
+      unwrap(api.PUT('/api/libraries/{library_id}/shared', { params: { path: { library_id: libraryId } }, body: { shown } })),
     onSuccess: () => qc.invalidateQueries(),
   })
 }
@@ -173,8 +173,8 @@ export type ImportPart = NonNullable<Schemas['OwnImportIn']['parts']>[number]
 export function useImportFromPlex() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ serverId, parts }: { serverId: number; parts: ImportPart[] }) =>
-      unwrap(api.POST('/api/own-library/import/{server_id}', { params: { path: { server_id: serverId } }, body: { parts } })),
+    mutationFn: ({ libraryId, parts }: { libraryId: number; parts: ImportPart[] }) =>
+      unwrap(api.POST('/api/own-library/import/{library_id}', { params: { path: { library_id: libraryId } }, body: { parts } })),
     onSuccess: () => qc.invalidateQueries(),
   })
 }
@@ -184,8 +184,8 @@ export function useImportFromPlex() {
 export function useImportMineFromPlex() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (serverId: number) =>
-      unwrap(api.POST('/api/own-library/import/{server_id}/mine', { params: { path: { server_id: serverId } } })),
+    mutationFn: (libraryId: number) =>
+      unwrap(api.POST('/api/own-library/import/{library_id}/mine', { params: { path: { library_id: libraryId } } })),
     onSuccess: () => qc.invalidateQueries(),
   })
 }
@@ -204,7 +204,7 @@ export function useLastImport(enabled = true) {
 export function useAvailableServers() {
   return useQuery({
     queryKey: keys.available,
-    queryFn: () => unwrap(api.GET('/api/servers/available')),
+    queryFn: () => unwrap(api.GET('/api/libraries/available')),
   })
 }
 
@@ -213,7 +213,7 @@ export function useConnectServer() {
   return useMutation({
     mutationFn: (machineIdentifier: string) =>
       unwrap(
-        api.POST('/api/servers', {
+        api.POST('/api/libraries', {
           body: { machine_identifier: machineIdentifier },
         }),
       ),
@@ -226,33 +226,33 @@ export function useDisconnectServer() {
   return useMutation({
     mutationFn: (id: number) =>
       unwrap(
-        api.DELETE('/api/servers/{server_id}', {
-          params: { path: { server_id: id } },
+        api.DELETE('/api/libraries/{library_id}', {
+          params: { path: { library_id: id } },
         }),
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.servers }),
   })
 }
 
-export function useSections(serverId: number) {
+export function useSections(libraryId: number) {
   return useQuery({
-    queryKey: keys.sections(serverId),
+    queryKey: keys.sections(libraryId),
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/sections', {
-          params: { path: { server_id: serverId } },
+        api.GET('/api/libraries/{library_id}/sections', {
+          params: { path: { library_id: libraryId } },
         }),
       ),
   })
 }
 
-export function useSelectSections(serverId: number) {
+export function useSelectSections(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (sectionKeys: string[]) =>
       unwrap(
-        api.PUT('/api/servers/{server_id}/sections', {
-          params: { path: { server_id: serverId } },
+        api.PUT('/api/libraries/{library_id}/sections', {
+          params: { path: { library_id: libraryId } },
           body: { keys: sectionKeys },
         }),
       ),
@@ -265,7 +265,7 @@ export function useSelectSections(serverId: number) {
 export function useAdminServers() {
   return useQuery({
     queryKey: keys.adminServers,
-    queryFn: () => unwrap(api.GET('/api/admin/servers')),
+    queryFn: () => unwrap(api.GET('/api/admin/libraries')),
   })
 }
 
@@ -274,8 +274,8 @@ export function useApproveServer() {
   return useMutation({
     mutationFn: ({ id, approved }: { id: number; approved: boolean }) =>
       unwrap(
-        api.PUT('/api/admin/servers/{server_id}', {
-          params: { path: { server_id: id } },
+        api.PUT('/api/admin/libraries/{library_id}', {
+          params: { path: { library_id: id } },
           body: { approved },
         }),
       ),
@@ -338,16 +338,16 @@ export function useUpdateLibrarySettings() {
   })
 }
 
-export function usePopularityPreview(serverId: number | null, artistTopN: number) {
+export function usePopularityPreview(libraryId: number | null, artistTopN: number) {
   return useQuery({
-    queryKey: [...keys.librarySettings, 'preview', serverId, artistTopN],
-    enabled: serverId !== null && artistTopN >= 1 && artistTopN <= 50,
+    queryKey: [...keys.librarySettings, 'preview', libraryId, artistTopN],
+    enabled: libraryId !== null && artistTopN >= 1 && artistTopN <= 50,
     queryFn: () =>
       unwrap(
         api.GET('/api/admin/library/preview', {
           params: {
             query: {
-              server_id: serverId!,
+              library_id: libraryId!,
               artist_top_n: artistTopN,
               limit: 15,
             },

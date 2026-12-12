@@ -85,7 +85,9 @@ async def test_on_this_day_and_taste(app: FastAPI, plex: FakePlex) -> None:
         ],
     )
 
-    day = (await owner.get("/api/stats/on-this-day", params={"tz": "UTC", "server_id": sid})).json()
+    day = (
+        await owner.get("/api/stats/on-this-day", params={"tz": "UTC", "library_id": sid})
+    ).json()
     assert [(y["year"], y["listens"]) for y in day["years"]] == [
         (years_ago(1).year, 4),
         (years_ago(3).year, 1),  # the day before doesn't count
@@ -107,7 +109,7 @@ async def test_on_this_day_and_taste(app: FastAPI, plex: FakePlex) -> None:
     bad = await owner.get("/api/stats/on-this-day", params={"tz": "Nowhere/Special"})
     assert bad.status_code == 422
 
-    taste = (await owner.get("/api/stats/taste", params={"server_id": sid, "tz": "UTC"})).json()
+    taste = (await owner.get("/api/stats/taste", params={"library_id": sid, "tz": "UTC"})).json()
     this_year = dt.datetime.now(dt.UTC).year
     assert taste["years"] == [years_ago(3).year, years_ago(1).year, this_year]
     assert taste["listens"] == [2, 4, 1]
@@ -123,13 +125,13 @@ async def test_on_this_day_and_taste(app: FastAPI, plex: FakePlex) -> None:
     for kind, name in (("style", "Art Rock"), ("mood", "Melancholy")):
         tags = (
             await owner.get(
-                "/api/stats/taste", params={"server_id": sid, "tz": "UTC", "kind": kind}
+                "/api/stats/taste", params={"library_id": sid, "tz": "UTC", "kind": kind}
             )
         ).json()
         assert [(g["name"], g["shares"]) for g in tags["genres"]] == [(name, [0.0, 1.0, 0.0])]
         assert tags["genre_matched"] == [0, 3, 0]
         assert tags["decades"] == taste["decades"]  # the same either way
-    bad = await owner.get("/api/stats/taste", params={"server_id": sid, "kind": "colour"})
+    bad = await owner.get("/api/stats/taste", params={"library_id": sid, "kind": "colour"})
     assert bad.status_code == 422
     # Karma Police is on OK Computer (1997) and its 2017 reissue: the earliest counts.
     assert [(d["name"], d["shares"]) for d in taste["decades"]] == [("1990s", [1.0, 1.0, 1.0])]
@@ -155,7 +157,7 @@ async def test_rediscover_and_forgotten_playlist(app: FastAPI, plex: FakePlex) -
     await set_state(user_id, 301, user_rating=2.0, view_count=6)
     # Paranoid Android: loved and played recently (in the fake library) - nothing to say.
 
-    found = (await owner.get("/api/stats/rediscover", params={"server_id": sid})).json()
+    found = (await owner.get("/api/stats/rediscover", params={"library_id": sid})).json()
     forgotten = found["forgotten"]
     assert forgotten["total"] == 1
     [song] = forgotten["items"]
@@ -180,29 +182,29 @@ async def test_rediscover_and_forgotten_playlist(app: FastAPI, plex: FakePlex) -
     assert keys(await preview(owner, sid, forgotten=True, rules={"tags": [rock]})) == []
 
     # Hidden songs leave Rediscover and the playlist, and can be shown again.
-    hidden = f"/api/stats/rediscover/hidden/{{}}?server_id={sid}"
+    hidden = f"/api/stats/rediscover/hidden/{{}}?library_id={sid}"
     assert (await owner.put(hidden.format(304), headers=CSRF)).status_code == 204
     assert (await owner.put(hidden.format(304), headers=CSRF)).status_code == 204  # still hidden
-    after = (await owner.get("/api/stats/rediscover", params={"server_id": sid})).json()
+    after = (await owner.get("/api/stats/rediscover", params={"library_id": sid})).json()
     assert after["forgotten"] == {"total": 0, "items": []}
     assert keys(await preview(owner, sid, forgotten=True)) == []
     listed = (
-        await owner.get("/api/stats/rediscover", params={"server_id": sid, "include_hidden": True})
+        await owner.get("/api/stats/rediscover", params={"library_id": sid, "include_hidden": True})
     ).json()
     assert [(s["title"], s["hidden"]) for s in listed["forgotten"]["items"]] == [
         ("Glory Box", True)
     ]
     # Hiding any release hides the song; showing any release shows it again.
     await owner.put(hidden.format(302), headers=CSRF)  # Karma Police (Remastered)
-    after = (await owner.get("/api/stats/rediscover", params={"server_id": sid})).json()
+    after = (await owner.get("/api/stats/rediscover", params={"library_id": sid})).json()
     assert after["disliked"]["items"] == []
     assert (await owner.delete(hidden.format(301), headers=CSRF)).status_code == 204
     await owner.delete(hidden.format(304), headers=CSRF)
-    back = (await owner.get("/api/stats/rediscover", params={"server_id": sid})).json()
+    back = (await owner.get("/api/stats/rediscover", params={"library_id": sid})).json()
     assert [s["title"] for s in back["disliked"]["items"]] == ["Karma Police"]
     assert [s["title"] for s in back["forgotten"]["items"]] == ["Glory Box"]
     assert back["forgotten"]["items"][0]["artist_rating_key"] == 101  # (for its menu)
-    other = await owner.put(f"/api/stats/rediscover/hidden/304?server_id={sid + 9}", headers=CSRF)
+    other = await owner.put(f"/api/stats/rediscover/hidden/304?library_id={sid + 9}", headers=CSRF)
     assert other.status_code == 404
 
 
@@ -238,7 +240,7 @@ async def test_gigs_on_this_day(app: FastAPI, plex: FakePlex) -> None:
         db.add_all([on_the_day, another_day, this_year])
         await db.commit()
 
-    found = (await owner.get("/api/stats/on-this-day", params={"server_id": sid})).json()
+    found = (await owner.get("/api/stats/on-this-day", params={"library_id": sid})).json()
     years = {y["year"]: y for y in found["years"]}
     assert today.year not in years  # this year's doesn't count
     five = years[today.year - 5]

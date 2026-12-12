@@ -29,12 +29,12 @@ def poster_path(data_dir: Path, key: int) -> Path:
     return data_dir / "own-playlists" / f"{key}.jpg"
 
 
-async def _mine(db: AsyncSession, server_id: int, user_id: int, key: int) -> OwnPlaylist:
+async def _mine(db: AsyncSession, library_id: int, user_id: int, key: int) -> OwnPlaylist:
     found: OwnPlaylist | None = await db.scalar(
         select(OwnPlaylist)
         .where(
             OwnPlaylist.id == key,
-            OwnPlaylist.server_id == server_id,
+            OwnPlaylist.library_id == library_id,
             OwnPlaylist.user_id == user_id,
         )
         .with_for_update()
@@ -44,77 +44,79 @@ async def _mine(db: AsyncSession, server_id: int, user_id: int, key: int) -> Own
     return found
 
 
-async def _real(db: AsyncSession, server_id: int, keys: list[int]) -> list[int]:
+async def _real(db: AsyncSession, library_id: int, keys: list[int]) -> list[int]:
     """Those of `keys` that are tracks of the library, in the order given."""
     known = set(
         await db.scalars(
-            select(Track.rating_key).where(Track.server_id == server_id, Track.rating_key.in_(keys))
+            select(Track.rating_key).where(
+                Track.library_id == library_id, Track.rating_key.in_(keys)
+            )
         )
     )
     return [k for k in keys if k in known]
 
 
 async def create(
-    db: AsyncSession, server_id: int, user_id: int, title: str, keys: list[int]
+    db: AsyncSession, library_id: int, user_id: int, title: str, keys: list[int]
 ) -> int:
-    item = OwnItem(server_id=server_id, kind="playlist", identity=uuid.uuid4().hex)
+    item = OwnItem(library_id=library_id, kind="playlist", identity=uuid.uuid4().hex)
     db.add(item)
     await db.flush()
     db.add(
         OwnPlaylist(
             id=item.id,
-            server_id=server_id,
+            library_id=library_id,
             user_id=user_id,
             title=title[:200],
-            track_keys=await _real(db, server_id, keys),
+            track_keys=await _real(db, library_id, keys),
         )
     )
     await db.flush()
     return int(item.id)
 
 
-async def add(db: AsyncSession, server_id: int, user_id: int, key: int, keys: list[int]) -> None:
-    playlist = await _mine(db, server_id, user_id, key)
-    playlist.track_keys = [*playlist.track_keys, *await _real(db, server_id, keys)]
+async def add(db: AsyncSession, library_id: int, user_id: int, key: int, keys: list[int]) -> None:
+    playlist = await _mine(db, library_id, user_id, key)
+    playlist.track_keys = [*playlist.track_keys, *await _real(db, library_id, keys)]
     playlist.updated_at = utcnow()
 
 
-async def clear(db: AsyncSession, server_id: int, user_id: int, key: int) -> None:
-    playlist = await _mine(db, server_id, user_id, key)
+async def clear(db: AsyncSession, library_id: int, user_id: int, key: int) -> None:
+    playlist = await _mine(db, library_id, user_id, key)
     playlist.track_keys = []
     playlist.updated_at = utcnow()
 
 
 async def rename(
-    db: AsyncSession, server_id: int, user_id: int, key: int, title: str, summary: str | None
+    db: AsyncSession, library_id: int, user_id: int, key: int, title: str, summary: str | None
 ) -> None:
-    playlist = await _mine(db, server_id, user_id, key)
+    playlist = await _mine(db, library_id, user_id, key)
     playlist.title, playlist.summary = title[:200], summary or None
     playlist.updated_at = utcnow()
 
 
-async def delete(db: AsyncSession, server_id: int, user_id: int, key: int, data_dir: Path) -> None:
-    playlist = await _mine(db, server_id, user_id, key)
+async def delete(db: AsyncSession, library_id: int, user_id: int, key: int, data_dir: Path) -> None:
+    playlist = await _mine(db, library_id, user_id, key)
     await db.delete(playlist)
     poster_path(data_dir, key).unlink(missing_ok=True)
 
 
-async def track_keys(db: AsyncSession, server_id: int, user_id: int, key: int) -> list[int]:
+async def track_keys(db: AsyncSession, library_id: int, user_id: int, key: int) -> list[int]:
     """Its tracks, in order (those still in the library)."""
-    playlist = await _mine(db, server_id, user_id, key)
-    return await _real(db, server_id, [int(k) for k in playlist.track_keys])
+    playlist = await _mine(db, library_id, user_id, key)
+    return await _real(db, library_id, [int(k) for k in playlist.track_keys])
 
 
-async def pictured(db: AsyncSession, server_id: int, user_id: int, key: int) -> None:
-    playlist = await _mine(db, server_id, user_id, key)
+async def pictured(db: AsyncSession, library_id: int, user_id: int, key: int) -> None:
+    playlist = await _mine(db, library_id, user_id, key)
     playlist.pictured_at = utcnow()
 
 
-async def listed(db: AsyncSession, server_id: int, user_id: int) -> list[dict[str, Any]]:
+async def listed(db: AsyncSession, library_id: int, user_id: int) -> list[dict[str, Any]]:
     """The person's playlists, as Plex lists them."""
     rows = await db.scalars(
         select(OwnPlaylist)
-        .where(OwnPlaylist.server_id == server_id, OwnPlaylist.user_id == user_id)
+        .where(OwnPlaylist.library_id == library_id, OwnPlaylist.user_id == user_id)
         .order_by(func.lower(OwnPlaylist.title))
     )
     out = []
@@ -122,7 +124,7 @@ async def listed(db: AsyncSession, server_id: int, user_id: int) -> list[dict[st
         keys = [int(k) for k in playlist.track_keys]
         length = await db.scalar(
             select(func.sum(Track.duration_ms)).where(
-                Track.server_id == server_id, Track.rating_key.in_(keys)
+                Track.library_id == library_id, Track.rating_key.in_(keys)
             )
         )
         stamp = int(playlist.pictured_at.timestamp()) if playlist.pictured_at else None

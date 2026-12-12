@@ -114,7 +114,7 @@ function useKept<T extends string | number>(key: string, initial: T, allowed: re
 
 /** Library → Edit → Album covers (server owners): the albums down the left third, the
  * preview and (glued to the bottom of the window) the covers found on the rest. */
-export function AlbumCovers({ serverId }: { serverId: number }) {
+export function AlbumCovers({ libraryId }: { libraryId: number }) {
   const [show, setShow] = useState<CoverFilter>('needs')
   const [query, setQuery] = useState('')
   const [lowPx, setLowPx] = useKept<LowPx>('cover-low-px', 600, LOW_LIMITS)
@@ -122,7 +122,7 @@ export function AlbumCovers({ serverId }: { serverId: number }) {
   const sort: CoverSort = chosenSort === 'auto' ? (show === 'all' ? 'name' : 'smallest') : chosenSort
   const [selected, setSelected] = useState<AlbumCover | null>(null)
   const q = useDeferredValue(query.trim())
-  const albums = useAlbumCovers(serverId, show, q, lowPx, sort)
+  const albums = useAlbumCovers(libraryId, show, q, lowPx, sort)
   const { ref: fillRef, style: fillStyle } = useFillHeight<HTMLDivElement>()
   const items = albums.data?.pages.flatMap((p) => p.items) ?? []
   const counts = albums.data?.pages[0]?.counts ?? {}
@@ -191,7 +191,7 @@ export function AlbumCovers({ serverId }: { serverId: number }) {
         </div>
         {((show !== 'all' && (albums.data?.pages[0]?.total ?? 0) > 0) || ticked.selected.size > 0) && (
           <BestMatches
-            serverId={serverId}
+            libraryId={libraryId}
             show={show === 'all' ? 'needs' : show}
             q={q}
             lowPx={lowPx}
@@ -235,7 +235,7 @@ export function AlbumCovers({ serverId }: { serverId: number }) {
                   onClick={() => setSelected(a)}
                   className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2 text-left text-sm"
                 >
-                  <Artwork serverId={serverId} path={a.thumb} title={a.title} size={96} className="size-10 shrink-0" />
+                  <Artwork libraryId={libraryId} path={a.thumb} title={a.title} size={96} className="size-10 shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{a.title}</span>
                     <span className="block truncate text-xs text-muted">
@@ -271,7 +271,13 @@ export function AlbumCovers({ serverId }: { serverId: number }) {
         <p className="px-1 text-xs text-muted">Low resolution: under {lowPx} pixels on the shorter side.</p>
       </section>
       {current ? (
-        <CoverEditor key={current.rating_key} serverId={serverId} album={current} onBack={() => setSelected(null)} onSaved={setSelected} />
+        <CoverEditor
+          key={current.rating_key}
+          libraryId={libraryId}
+          album={current}
+          onBack={() => setSelected(null)}
+          onSaved={setSelected}
+        />
       ) : (
         <Card>
           <p className="text-sm text-muted">Pick an album to find it a better cover.</p>
@@ -284,14 +290,14 @@ export function AlbumCovers({ serverId }: { serverId: number }) {
 /** One album's cover: now and a new one side by side, the sources below, and Save to Plex.
  * On this page, and from an album's own page (`back` names where Back goes, always shown). */
 export function CoverEditor({
-  serverId,
+  libraryId,
   album,
   onBack,
   onSaved,
   back,
   className = '',
 }: {
-  serverId: number
+  libraryId: number
   album: AlbumCover
   onBack: () => void
   onSaved: (album: AlbumCover) => void
@@ -301,8 +307,8 @@ export function CoverEditor({
   const me = useMe()
   const savePreferences = useSetPreferences()
   const opensOn = me.data?.preferences?.cover_source ?? 'deezer'
-  const usable = useUsableSources(serverId)
-  const uploads = useCoverSources(serverId).data?.upload ?? true
+  const usable = useUsableSources(libraryId)
+  const uploads = useCoverSources(libraryId).data?.upload ?? true
   const tabs = TABS.filter(([key]) => (key === 'upload' ? uploads : usable.includes(key)))
   // In your order (others after them, as listed).
   const savedOrder = (me.data?.preferences?.cover_tabs ?? []) as Tab[]
@@ -319,11 +325,11 @@ export function CoverEditor({
   const [squareChoice, setSquare] = useState<boolean | null>(null)
   const square = squareChoice ?? squarePref
   const [notice, setNotice] = useState<string | null>(null)
-  const preview = useCoverPreview(serverId, album.rating_key, source, square)
-  const apply = useApplyCover(serverId)
-  const best = useApplyBest(serverId)
+  const preview = useCoverPreview(libraryId, album.rating_key, source, square)
+  const apply = useApplyCover(libraryId)
+  const best = useApplyBest(libraryId)
   const [found, setFound] = useState<BestOutcome | null>(null)
-  const keep = useKeepCover(serverId)
+  const keep = useKeepCover(libraryId)
   const choose = (spec: SourceSpec) => {
     setNotice(null)
     setSource(spec)
@@ -333,17 +339,17 @@ export function CoverEditor({
 
   const results =
     tab === 'upload' ? (
-      <CoverUpload serverId={serverId} onUploaded={(id) => choose({ kind: 'upload', upload_id: id })} />
+      <CoverUpload libraryId={libraryId} onUploaded={(id) => choose({ kind: 'upload', upload_id: id })} />
     ) : tab === 'search' ? (
       <WebSearch
-        serverId={serverId}
+        libraryId={libraryId}
         album={album}
         selected={source?.kind === 'candidate' ? (source.token ?? null) : null}
         onChoose={(token) => choose({ kind: 'candidate', token })}
       />
     ) : (
       <CoverGrid
-        serverId={serverId}
+        libraryId={libraryId}
         album={album}
         source={tab}
         selected={source?.kind === 'candidate' ? (source.token ?? null) : null}
@@ -410,13 +416,13 @@ export function CoverEditor({
               image={
                 album.thumb
                   ? {
-                      src: imageUrl(serverId, album.thumb, 1000)!,
+                      src: imageUrl(libraryId, album.thumb, 1000)!,
                       alt: `Current cover of ${album.title}`,
                     }
                   : null
               }
             >
-              <Artwork serverId={serverId} path={album.thumb} title={album.title} size={1000} className="w-full" />
+              <Artwork libraryId={libraryId} path={album.thumb} title={album.title} size={1000} className="w-full" />
             </Zoomable>
             <figcaption className="text-center text-sm text-muted">
               Now
@@ -596,12 +602,12 @@ const BEST_SOURCES: [BestSource, string][] = [
 // Needing nothing set up: what's offered until the server says which are usable.
 const OPEN_SOURCES: CoverSource[] = ['deezer', 'itunes', 'coverartarchive']
 
-function useUsableSources(serverId: number): CoverSource[] {
-  return useCoverSources(serverId).data?.sources ?? OPEN_SOURCES
+function useUsableSources(libraryId: number): CoverSource[] {
+  return useCoverSources(libraryId).data?.sources ?? OPEN_SOURCES
 }
 
 function BestMatches({
-  serverId,
+  libraryId,
   show,
   q,
   lowPx,
@@ -609,7 +615,7 @@ function BestMatches({
   ticked,
   onStarted,
 }: {
-  serverId: number
+  libraryId: number
   show: Exclude<CoverFilter, 'all'>
   q: string
   lowPx: LowPx
@@ -620,11 +626,11 @@ function BestMatches({
 }) {
   const count = ticked.length || listed
   const upgrade = !ticked.length && show === 'ok'
-  const jobs = useArtworkJobs(serverId)
-  const start = useStartBestCovers(serverId)
+  const jobs = useArtworkJobs(libraryId)
+  const start = useStartBestCovers(libraryId)
   const me = useMe()
   const savePreferences = useSetPreferences()
-  const usable = useUsableSources(serverId)
+  const usable = useUsableSources(libraryId)
   const offered = BEST_SOURCES.filter(([key]) => usable.includes(key))
   const saved = me.data?.preferences?.best_cover_sources ?? BEST_SOURCES.map(([k]) => k)
   const [chosen, setChosen] = useState<BestSource[] | null>(null)
@@ -736,7 +742,7 @@ function BestMatches({
 }
 
 function CoverGrid({
-  serverId,
+  libraryId,
   album,
   source,
   query = '',
@@ -744,7 +750,7 @@ function CoverGrid({
   selected,
   onChoose,
 }: {
-  serverId: number
+  libraryId: number
   album: AlbumCover
   source: CoverSource
   query?: string
@@ -753,7 +759,7 @@ function CoverGrid({
   selected: string | null
   onChoose: (token: string) => void
 }) {
-  const found = useCoverCandidates(serverId, album.rating_key, source, query)
+  const found = useCoverCandidates(libraryId, album.rating_key, source, query)
   if (found.isPending)
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-muted">
@@ -802,12 +808,12 @@ function CoverGrid({
 }
 
 function WebSearch({
-  serverId,
+  libraryId,
   album,
   selected,
   onChoose,
 }: {
-  serverId: number
+  libraryId: number
   album: AlbumCover
   selected: string | null
   onChoose: (token: string) => void
@@ -836,7 +842,7 @@ function WebSearch({
         </Button>
       </form>
       <CoverGrid
-        serverId={serverId}
+        libraryId={libraryId}
         album={album}
         source="search"
         query={query === start ? '' : query}
@@ -848,8 +854,8 @@ function WebSearch({
   )
 }
 
-function CoverUpload({ serverId, onUploaded }: { serverId: number; onUploaded: (id: string) => void }) {
-  const upload = useUploadImage(serverId)
+function CoverUpload({ libraryId, onUploaded }: { libraryId: number; onUploaded: (id: string) => void }) {
+  const upload = useUploadImage(libraryId)
   return (
     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
       <FilePicker

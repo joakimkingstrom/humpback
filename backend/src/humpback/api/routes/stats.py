@@ -83,13 +83,13 @@ async def overview(
     user: UserDep,
     range: RangeQuery = "30d",
     tz: TzQuery = "UTC",
-    server_id: Annotated[int | None, Query(description="Link top items to this server.")] = None,
+    library_id: Annotated[int | None, Query(description="Link top items to this server.")] = None,
     by: Annotated[
         stats.TopBy, Query(description="Rank top lists by listens or by time.")
     ] = "listens",
 ) -> StatsOverviewOut:
     period, zone = _period(range, tz)
-    library = await get_user_server(db, user, server_id) if server_id is not None else None
+    library = await get_user_server(db, user, library_id) if library_id is not None else None
 
     totals = await stats.totals(db, user.id, period.start, period.end)
     previous = (
@@ -105,7 +105,7 @@ async def overview(
                 db, user.id, kind, period.previous_start, period.start, items, by
             )
         if library is not None:
-            await stats.link_library(db, user.id, library.server_id, kind, items)
+            await stats.link_library(db, user.id, library.library_id, kind, items)
         tops[kind] = items
 
     days = await stats.listening_days(db, user.id, zone)
@@ -138,12 +138,12 @@ async def overview(
 async def missing_artists(
     db: DbDep,
     user: UserDep,
-    server_id: int,
+    library_id: int,
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
 ) -> list[ScrobbledArtistOut]:
     """The artists you've listened to most (scrobbles included) who aren't in the library."""
-    library = await get_user_server(db, user, server_id)
-    found = await stats.missing_artists(db, user.id, library.server_id, limit)
+    library = await get_user_server(db, user, library_id)
+    found = await stats.missing_artists(db, user.id, library.library_id, limit)
     return [
         ScrobbledArtistOut(
             key=a.key, name=a.name, listens=a.listens, last_listened_at=a.last_listened_at
@@ -161,7 +161,7 @@ async def scrobbled_choices(db: DbDep, user: UserDep) -> list[ScrobbledChoiceOut
         .outerjoin(
             Artist,
             and_(
-                Artist.server_id == ScrobbledArtistChoice.server_id,
+                Artist.library_id == ScrobbledArtistChoice.library_id,
                 Artist.rating_key == ScrobbledArtistChoice.rating_key,
             ),
         )
@@ -169,7 +169,7 @@ async def scrobbled_choices(db: DbDep, user: UserDep) -> list[ScrobbledChoiceOut
         .order_by(ScrobbledArtistChoice.chosen_at.desc())
     )
     # (Only a library the person is connected to.)
-    mine = set(await db.scalars(select(UserServer.server_id).where(UserServer.user_id == user.id)))
+    mine = set(await db.scalars(select(UserServer.library_id).where(UserServer.user_id == user.id)))
     out: list[ScrobbledChoiceOut] = []
     for c, title in rows.all():
         out.append(
@@ -177,7 +177,7 @@ async def scrobbled_choices(db: DbDep, user: UserDep) -> list[ScrobbledChoiceOut
                 key=c.artist_key,
                 name=c.name,
                 hidden=c.hidden,
-                server_id=c.server_id if c.server_id in mine else None,
+                library_id=c.library_id if c.library_id in mine else None,
                 rating_key=c.rating_key,
                 linked_to=title,
             )
@@ -194,30 +194,30 @@ async def choose_scrobbled(body: ScrobbledChoiceIn, db: DbDep, user: UserDep) ->
         if found is not None:
             await db.delete(found)
     else:
-        server_id = rating_key = to_key = None
+        library_id = rating_key = to_key = None
         if body.choice == "link":
-            if body.server_id is None or body.rating_key is None:
+            if body.library_id is None or body.rating_key is None:
                 raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which artist?")
-            us = await get_user_server(db, user, body.server_id)
+            us = await get_user_server(db, user, body.library_id)
             artist = await db.scalar(
                 select(Artist)
                 .join(
                     UserItemState,
                     and_(
                         UserItemState.user_id == user.id,
-                        UserItemState.server_id == Artist.server_id,
+                        UserItemState.library_id == Artist.library_id,
                         UserItemState.rating_key == Artist.rating_key,
                     ),
                 )
-                .where(Artist.server_id == us.server_id, Artist.rating_key == body.rating_key)
+                .where(Artist.library_id == us.library_id, Artist.rating_key == body.rating_key)
             )
             if artist is None:
                 raise HTTPException(status.HTTP_404_NOT_FOUND, "Artist not found")
-            server_id, rating_key, to_key = us.server_id, artist.rating_key, artist.name_key
+            library_id, rating_key, to_key = us.library_id, artist.rating_key, artist.name_key
         values = {
             "name": body.name,
             "hidden": body.choice == "hide",
-            "server_id": server_id,
+            "library_id": library_id,
             "rating_key": rating_key,
             "to_key": to_key,
             "chosen_at": dt.datetime.now(dt.UTC),
@@ -250,17 +250,17 @@ async def activity(
 async def skips(
     db: DbDep,
     user: UserDep,
-    server_id: int,
+    library_id: int,
     range: RangeQuery = "30d",
     tz: TzQuery = "UTC",
     kind: Literal["artist", "track"] = "track",
 ) -> SkipsOut:
     """Most skipped tracks or artists (from the plays noted as they played)."""
     period, _ = _period(range, tz)
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     threshold = load_preferences(user).skip_threshold
     found = await stats.skipped(
-        db, user.id, us.server_id, kind, period.start, period.end, threshold
+        db, user.id, us.library_id, kind, period.start, period.end, threshold
     )
     return SkipsOut(
         threshold=threshold,
@@ -276,22 +276,22 @@ SKIP_RATE_MIN_PLAYS = 5
 async def skip_rate(
     db: DbDep,
     user: UserDep,
-    server_id: int,
+    library_id: int,
     range: RangeQuery = "30d",
     tz: TzQuery = "UTC",
 ) -> SkipRateOut:
     """The share of Plex plays skipped, and the artists skipped most often relative to how
     much they're played (only artists with a few plays, so one skip isn't 100%)."""
     period, _ = _period(range, tz)
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     threshold = load_preferences(user).skip_threshold
     skips, plays = await stats.skip_totals(
-        db, user.id, us.server_id, period.start, period.end, threshold
+        db, user.id, us.library_id, period.start, period.end, threshold
     )
     artists = await stats.skipped(
         db,
         user.id,
-        us.server_id,
+        us.library_id,
         "artist",
         period.start,
         period.end,
@@ -345,19 +345,19 @@ async def place_detail(
     tz: TzQuery = "UTC",
     continent: AreaCode = None,
     country: AreaCode = None,
-    server_id: Annotated[int | None, Query(description="Link top items to this server.")] = None,
+    library_id: Annotated[int | None, Query(description="Link top items to this server.")] = None,
 ) -> PlaceDetailOut:
     """Listens, top artists and songs (and, for a country, its cities) for an area: the
     whole world, a continent or a country."""
     period, _ = _period(range, tz)
-    library = await get_user_server(db, user, server_id) if server_id is not None else None
+    library = await get_user_server(db, user, library_id) if library_id is not None else None
     found = await places.area_detail(
         db, user.id, period.start, period.end, continent=continent, country=country
     )
     if library is not None:
         # Linked to the library, for their pictures and links.
-        await stats.link_library(db, user.id, library.server_id, "artist", found.artists)
-        await stats.link_library(db, user.id, library.server_id, "track", found.tracks)
+        await stats.link_library(db, user.id, library.library_id, "artist", found.artists)
+        await stats.link_library(db, user.id, library.library_id, "track", found.tracks)
     return PlaceDetailOut(
         listens=found.listens,
         listening_ms=found.listening_ms,

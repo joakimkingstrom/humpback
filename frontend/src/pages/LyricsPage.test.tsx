@@ -13,7 +13,7 @@ beforeEach(() => {
     vi.fn(async (input: Request) => {
       const path = new URL(input.url).pathname
       const body: Record<string, unknown> = {
-        '/api/servers': [
+        '/api/libraries': [
           {
             id: 1,
             machine_identifier: 'm',
@@ -25,14 +25,22 @@ beforeEach(() => {
             music_section_keys: ['3'],
           },
         ],
-        '/api/servers/1/sync': {
+        '/api/libraries/1/sync': {
           active: null,
           last: null,
           last_sync_at: null,
           counts: { artists: 2, albums: 1, tracks: 4, rated_tracks: 0, plays: 0 },
         },
-        '/api/servers/1/files/summary': { mapped: true, tag_editing: true, files: 1000, matched: 990, errors: 0, active: null, last: null },
-        '/api/servers/1/files/lyrics/coverage': {
+        '/api/libraries/1/files/summary': {
+          mapped: true,
+          tag_editing: true,
+          files: 1000,
+          matched: 990,
+          errors: 0,
+          active: null,
+          last: null,
+        },
+        '/api/libraries/1/files/lyrics/coverage': {
           files: 1000,
           word: 50,
           synced: 300,
@@ -41,7 +49,7 @@ beforeEach(() => {
           none: 400,
           unchecked: 80,
         },
-        '/api/servers/1/files/lyrics/latest': latest,
+        '/api/libraries/1/files/lyrics/latest': latest,
       }
       return new Response(JSON.stringify(body[path] ?? { detail: 'Not found' }), {
         status: path in body ? 200 : 404,

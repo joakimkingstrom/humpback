@@ -40,11 +40,11 @@ def _zone(name: str) -> ZoneInfo:
 
 @router.get("/on-this-day", response_model=OnThisDayOut)
 async def on_this_day(
-    db: DbDep, user: UserDep, tz: TzQuery = "UTC", server_id: int | None = None
+    db: DbDep, user: UserDep, tz: TzQuery = "UTC", library_id: int | None = None
 ) -> OnThisDayOut:
-    """What you played on today's date in earlier years (artists linked to `server_id`)."""
+    """What you played on today's date in earlier years (artists linked to `library_id`)."""
     tzinfo = _zone(tz)
-    library = (await get_user_server(db, user, server_id)).server_id if server_id else None
+    library = (await get_user_server(db, user, library_id)).library_id if library_id else None
     today = dt.datetime.now(tzinfo).date()
     years = {y.year: y for y in await insights.on_this_day(db, user.id, library, tzinfo, today)}
     # The gigs that day, also in years with nothing played.
@@ -73,15 +73,15 @@ async def on_this_day(
 async def taste(
     db: DbDep,
     user: UserDep,
-    server_id: int,
+    library_id: int,
     tz: TzQuery = "UTC",
     kind: insights.TagKind = "genre",
 ) -> TasteOut:
     """Your genres (or styles, or moods: the artists' in Plex) and the decades your music is
     from, per year you listened. The `genres` fields hold whichever kind was asked for."""
     tzinfo = _zone(tz)
-    us = await get_user_server(db, user, server_id)
-    found = await insights.taste(db, user.id, us.server_id, tzinfo, tag_kind=kind)
+    us = await get_user_server(db, user, library_id)
+    found = await insights.taste(db, user.id, us.library_id, tzinfo, tag_kind=kind)
     return TasteOut(
         years=found.years,
         listens=found.listens,
@@ -95,17 +95,17 @@ async def taste(
 
 @router.get("/rediscover", response_model=RediscoverOut)
 async def rediscover(
-    db: DbDep, user: UserDep, server_id: int, include_hidden: bool = False
+    db: DbDep, user: UserDep, library_id: int, include_hidden: bool = False
 ) -> RediscoverOut:
     """Songs whose ratings and plays disagree: loved but forgotten or hardly played, and
     played a lot but rated low. Songs you've hidden only with `include_hidden`."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     sections = list(us.music_section_keys)
     lists: dict[str, RediscoverListOut] = {}
     kinds: tuple[insights.RediscoverKind, ...] = ("forgotten", "unplayed", "disliked")
     for kind in kinds:
         songs, total = await insights.rediscover(
-            db, user.id, us.server_id, sections, kind, include_hidden=include_hidden
+            db, user.id, us.library_id, sections, kind, include_hidden=include_hidden
         )
         lists[kind] = RediscoverListOut(
             total=total, items=[RediscoverSongOut(**asdict(s)) for s in songs]
@@ -123,16 +123,16 @@ async def rediscover(
 
 
 @router.put("/rediscover/hidden/{rating_key}", status_code=status.HTTP_204_NO_CONTENT)
-async def hide_song(db: DbDep, user: UserDep, server_id: int, rating_key: int) -> None:
+async def hide_song(db: DbDep, user: UserDep, library_id: int, rating_key: int) -> None:
     """Hide a song from Rediscover (and the forgotten favourites playlist)."""
-    us = await get_user_server(db, user, server_id)
-    await insights.hide_song(db, user.id, us.server_id, rating_key, hide=True)
+    us = await get_user_server(db, user, library_id)
+    await insights.hide_song(db, user.id, us.library_id, rating_key, hide=True)
     await db.commit()
 
 
 @router.delete("/rediscover/hidden/{rating_key}", status_code=status.HTTP_204_NO_CONTENT)
-async def show_song(db: DbDep, user: UserDep, server_id: int, rating_key: int) -> None:
+async def show_song(db: DbDep, user: UserDep, library_id: int, rating_key: int) -> None:
     """Show a hidden song in Rediscover again (whichever release of it was hidden)."""
-    us = await get_user_server(db, user, server_id)
-    await insights.hide_song(db, user.id, us.server_id, rating_key, hide=False)
+    us = await get_user_server(db, user, library_id)
+    await insights.hide_song(db, user.id, us.library_id, rating_key, hide=False)
     await db.commit()

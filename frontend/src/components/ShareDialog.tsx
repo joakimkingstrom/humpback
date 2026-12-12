@@ -23,7 +23,7 @@ import { Button, Notice } from './ui'
  * then the link to copy, the page it opens, and Revoke. An album or a song; or a mix tape or a
  * CD (`mix`: its songs and look, made from the playlist `ratingKey`). */
 export function ShareDialog({
-  serverId,
+  libraryId,
   kind,
   ratingKey,
   title,
@@ -31,7 +31,7 @@ export function ShareDialog({
   mix,
   onClose,
 }: {
-  serverId: number
+  libraryId: number
   kind: ShareKind
   ratingKey: number
   title: string
@@ -147,7 +147,7 @@ export function ShareDialog({
                   setBusy(true)
                   setError(null)
                   try {
-                    setMade(await makeShareLink(serverId, kind, ratingKey, lasts, mix))
+                    setMade(await makeShareLink(libraryId, kind, ratingKey, lasts, mix))
                     void qc.invalidateQueries({ queryKey: sharingKeys.links(false) })
                   } catch (e) {
                     setError(errorMessage(e))

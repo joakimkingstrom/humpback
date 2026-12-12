@@ -23,11 +23,11 @@ type List = Schemas['RediscoverListOut']
 export function PlayRediscoverPage() {
   const { active, blocker } = useLibraryServer()
   if (blocker) return blocker
-  return <Lists serverId={active!.id} />
+  return <Lists libraryId={active!.id} />
 }
 
-function Lists({ serverId }: { serverId: number }) {
-  const found = useRediscover(serverId)
+function Lists({ libraryId }: { libraryId: number }) {
+  const found = useRediscover(libraryId)
   if (found.isPending) return <Spinner />
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
   const r = found.data
@@ -39,14 +39,14 @@ function Lists({ serverId }: { serverId: number }) {
         <p className="mt-1 max-w-2xl text-sm text-muted">Tracks you rated highly and haven&rsquo;t been playing.</p>
       </div>
       <Tracks
-        serverId={serverId}
+        libraryId={libraryId}
         title="Forgotten favourites"
         intro={`Rated ${loved} or more, but not played for a year.`}
         list={r.forgotten}
         empty="None: you keep coming back to the tracks you love."
       />
       <Tracks
-        serverId={serverId}
+        libraryId={libraryId}
         title="Loved but hardly played"
         intro={`Rated ${loved} or more, played ${r.hardly_played === 1 ? 'once' : `${r.hardly_played} times`} at most.`}
         list={r.unplayed}
@@ -56,12 +56,12 @@ function Lists({ serverId }: { serverId: number }) {
   )
 }
 
-function Tracks({ serverId, title, intro, list, empty }: { serverId: number; title: string; intro: string; list: List; empty: string }) {
+function Tracks({ libraryId, title, intro, list, empty }: { libraryId: number; title: string; intro: string; list: List; empty: string }) {
   const player = usePlayer()
   const keys = list.items.map((s) => s.rating_key)
-  const nowKey = player.serverId === serverId ? player.items[player.index]?.rating_key : null
+  const nowKey = player.libraryId === libraryId ? player.items[player.index]?.rating_key : null
   const play = (from?: number, shuffle = false) =>
-    void start(serverId, { kind: 'songs', rating_keys: keys, start_rating_key: from, shuffle }, title)
+    void start(libraryId, { kind: 'songs', rating_keys: keys, start_rating_key: from, shuffle }, title)
   return (
     <section className="space-y-3" aria-label={title}>
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -106,7 +106,7 @@ function Tracks({ serverId, title, intro, list, empty }: { serverId: number; tit
           {list.items.map((s, i) => (
             <Row
               key={s.rating_key}
-              serverId={serverId}
+              libraryId={libraryId}
               song={s}
               index={i}
               now={nowKey === s.rating_key}
@@ -121,14 +121,14 @@ function Tracks({ serverId, title, intro, list, empty }: { serverId: number; tit
 }
 
 function Row({
-  serverId,
+  libraryId,
   song: s,
   index,
   now,
   songs,
   onPlay,
 }: {
-  serverId: number
+  libraryId: number
   song: Song
   index: number
   now: boolean
@@ -137,7 +137,7 @@ function Row({
 }) {
   const target: MenuTarget = {
     kind: 'song',
-    serverId,
+    libraryId,
     key: s.rating_key,
     title: s.title,
     artist: s.artist,
@@ -159,7 +159,7 @@ function Row({
       >
         <span className="w-6 shrink-0 text-right text-xs text-muted tabular-nums">{index + 1}</span>
         <img
-          src={imageUrl(serverId, s.thumb, 96) ?? undefined}
+          src={imageUrl(libraryId, s.thumb, 96) ?? undefined}
           alt=""
           className="size-10 shrink-0 rounded bg-surface-2 object-cover"
           loading="lazy"
@@ -174,7 +174,7 @@ function Row({
         <span className="block">{s.last_played_at ? `last ${formatDate(s.last_played_at)}` : 'never played'}</span>
       </span>
       <RateStars
-        serverId={serverId}
+        libraryId={libraryId}
         ratingKey={s.rating_key}
         value={s.rating}
         label={`Rate ${s.title}`}

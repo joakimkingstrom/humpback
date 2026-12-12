@@ -15,7 +15,7 @@ beforeEach(() => {
       switch (url.pathname) {
         case '/api/auth/me':
           return json({ id: 1, username: 'me', email: null, thumb_url: null, is_admin: false })
-        case '/api/servers':
+        case '/api/libraries':
           return json([
             {
               id: 1,
@@ -28,14 +28,14 @@ beforeEach(() => {
               music_section_keys: ['3'],
             },
           ])
-        case '/api/servers/1/sync':
+        case '/api/libraries/1/sync':
           return json({
             active: null,
             last: null,
             last_sync_at: null,
             counts: { artists: 3, albums: 4, tracks: 6, rated_tracks: 0, plays: 0 },
           })
-        case '/api/servers/1/library/stats':
+        case '/api/libraries/1/library/stats':
           return json({
             artists: 3,
             albums: 4,
@@ -50,14 +50,14 @@ beforeEach(() => {
             ],
             undated_albums: 1,
           })
-        case '/api/servers/1/library/stats/released':
+        case '/api/libraries/1/library/stats/released':
           if (url.searchParams.get('year'))
             return json({
               buckets: Array.from({ length: 13 }, (_, m) => ({ decade: m, albums: m === 5 ? 1 : 0 })),
               albums: [{ rating_key: 200, title: 'OK Computer', thumb: null, released: '1997-05-21', artist_title: 'Radiohead', plays: 3 }],
             })
           return json({ buckets: Array.from({ length: 10 }, (_, i) => ({ decade: 1990 + i, albums: i === 7 ? 2 : 0 })), albums: [] })
-        case '/api/servers/1/library/stats/countries':
+        case '/api/libraries/1/library/stats/countries':
           return json({
             countries: [
               { country_code: 'GB', artists: 2 },
@@ -66,9 +66,9 @@ beforeEach(() => {
             unknown: 4,
             pending: 3,
           })
-        case '/api/servers/1/library/stats/countries/SE':
+        case '/api/libraries/1/library/stats/countries/SE':
           return json([{ rating_key: 105, title: 'The Knife', thumb: null, popularity: null, user_rating: null, plays: 0, album_count: 1 }])
-        case '/api/servers/1/library/stats/colours':
+        case '/api/libraries/1/library/stats/colours':
           return json({
             families: [
               { name: 'red', albums: 1, hex: '#c81e1e' },
@@ -78,9 +78,9 @@ beforeEach(() => {
             albums: 3,
             waiting: 1,
           })
-        case '/api/servers/1/library/stats/colours/blue':
+        case '/api/libraries/1/library/stats/colours/blue':
           return json([{ rating_key: 200, title: 'OK Computer', thumb: null, artist_title: 'Radiohead', hex: '#2850c8' }])
-        case '/api/servers/1/library/stats/file-types':
+        case '/api/libraries/1/library/stats/file-types':
           return json([
             { format: 'flac', tracks: 600, bytes: 18_000_000_000, sized: 600 },
             { format: 'mp3', tracks: 300, bytes: 2_400_000_000, sized: 300 },
@@ -89,7 +89,7 @@ beforeEach(() => {
             { format: 'opus', tracks: 12, bytes: 60_000_000, sized: 12 },
             { format: '', tracks: 8, bytes: 0, sized: 0 },
           ])
-        case '/api/servers/1/library/stats/seen-live':
+        case '/api/libraries/1/library/stats/seen-live':
           return json({
             tracks: 1234,
             seen: 9,
@@ -99,7 +99,7 @@ beforeEach(() => {
             artists_seen: 12,
             artists: [{ rating_key: 100, title: 'Radiohead', thumb: null, tracks: 40, seen: 8 }],
           })
-        case '/api/servers/1/library/stats/covers':
+        case '/api/libraries/1/library/stats/covers':
           return json({
             songs: 1000,
             checked: 400,
@@ -108,7 +108,7 @@ beforeEach(() => {
             most_covered: [{ name: 'Nine Inch Nails', rating_key: null, thumb: null, songs: 4, artists: 3 }],
             most_versions: [{ title: 'Hurt', artist: 'Nine Inch Nails', artist_rating_key: null, versions: 4, artists: 3 }],
           })
-        case '/api/servers/1/library/stats/words':
+        case '/api/libraries/1/library/stats/words':
           return json([
             { word: 'Love', count: 40 },
             { word: 'Karma', count: 2 },
@@ -160,7 +160,7 @@ describe('Library stats', () => {
         (vi.mocked(fetch).mock.calls as [Request | string][])
           .map(([r]) => r)
           .filter(
-            (r): r is Request => typeof r !== 'string' && r.method === 'POST' && new URL(r.url).pathname === '/api/servers/1/playlists',
+            (r): r is Request => typeof r !== 'string' && r.method === 'POST' && new URL(r.url).pathname === '/api/libraries/1/playlists',
           )
           .map((r) => r.clone().json()),
       )

@@ -38,10 +38,10 @@ export function TvPage() {
       onMouseMove={wake}
       onDoubleClick={full}
     >
-      {!state || !item || state.serverId === null ? (
+      {!state || !item || state.libraryId === null ? (
         <Waiting connected={Boolean(state)} />
       ) : (
-        <Showing state={state} serverId={state.serverId} t={t} />
+        <Showing state={state} libraryId={state.libraryId} t={t} />
       )}
       <div
         className={`absolute right-5 top-5 flex items-center gap-2 transition-opacity ${awake ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
@@ -81,9 +81,9 @@ export function TvPage() {
   )
 }
 
-function Showing({ state, serverId, t }: { state: TvState; serverId: number; t: number }) {
+function Showing({ state, libraryId, t }: { state: TvState; libraryId: number; t: number }) {
   const item = state.item!
-  const covers = useCovers(serverId, item)
+  const covers = useCovers(libraryId, item)
   const k = state.karaoke
   return (
     <>
@@ -101,16 +101,16 @@ function Showing({ state, serverId, t }: { state: TvState; serverId: number; t: 
           <SingAlong key={item.item_id} lines={k.lines} t={t + k.nudge} />
         )
       ) : (
-        <NowPlaying state={state} serverId={serverId} t={t} />
+        <NowPlaying state={state} libraryId={libraryId} t={t} />
       )}
     </>
   )
 }
 
 /** What's playing, as on Humpback's Chromecast receiver: the cover, the track, the time. */
-function NowPlaying({ state, serverId, t }: { state: TvState; serverId: number; t: number }) {
+function NowPlaying({ state, libraryId, t }: { state: TvState; libraryId: number; t: number }) {
   const item = state.item!
-  const cover = imageUrl(serverId, item.thumb, 1200)
+  const cover = imageUrl(libraryId, item.thumb, 1200)
   const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
   return (
     <div className="absolute inset-0 flex items-center gap-[6vw] px-[8vw]">

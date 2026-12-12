@@ -38,56 +38,61 @@ export type RadioStationIn = StationSpec & {
 // The server draws station pictures 120 to 1000 pixels wide (and refuses anything smaller).
 const SMALLEST = 120
 export function stationPicture(
-  serverId: number,
+  libraryId: number,
   st: Pick<RadioStation, 'id' | 'name' | 'picture' | 'picture_preset' | 'picture_colours'>,
   size = 300,
 ): string {
   size = Math.max(size, SMALLEST)
   const v = encodeURIComponent(`${st.picture}.${st.picture_preset ?? 'd'}.${(st.picture_colours ?? []).join('')}.${st.name}`)
-  return `/api/servers/${serverId}/radio/stations/${st.id}/picture?size=${size}&v=${v}`
+  return `/api/libraries/${libraryId}/radio/stations/${st.id}/picture?size=${size}&v=${v}`
 }
 export type RadioSong = Schemas['RadioSong']
 
-export const radioKeys = { stations: (serverId: number) => ['servers', serverId, 'radio', 'stations'] as const }
+export const radioKeys = { stations: (libraryId: number) => ['servers', libraryId, 'radio', 'stations'] as const }
 
-export function useRadioStations(serverId: number | null) {
+export function useRadioStations(libraryId: number | null) {
   return useQuery({
-    queryKey: radioKeys.stations(serverId ?? 0),
+    queryKey: radioKeys.stations(libraryId ?? 0),
     queryFn: () =>
-      unwrap(api.GET('/api/servers/{server_id}/radio/stations', { params: { path: { server_id: serverId! } } })) as Promise<RadioStation[]>,
-    enabled: serverId !== null && serverId > 0,
+      unwrap(api.GET('/api/libraries/{library_id}/radio/stations', { params: { path: { library_id: libraryId! } } })) as Promise<
+        RadioStation[]
+      >,
+    enabled: libraryId !== null && libraryId > 0,
     staleTime: 5 * 60_000,
   })
 }
 
-export function createStation(serverId: number, body: RadioStationIn): Promise<RadioStation> {
+export function createStation(libraryId: number, body: RadioStationIn): Promise<RadioStation> {
   return unwrap(
-    api.POST('/api/servers/{server_id}/radio/stations', { params: { path: { server_id: serverId } }, body }),
+    api.POST('/api/libraries/{library_id}/radio/stations', { params: { path: { library_id: libraryId } }, body }),
   ) as Promise<RadioStation>
 }
 
-export function updateStation(serverId: number, id: number, body: RadioStationIn): Promise<RadioStation> {
+export function updateStation(libraryId: number, id: number, body: RadioStationIn): Promise<RadioStation> {
   return unwrap(
-    api.PUT('/api/servers/{server_id}/radio/stations/{station_id}', { params: { path: { server_id: serverId, station_id: id } }, body }),
+    api.PUT('/api/libraries/{library_id}/radio/stations/{station_id}', {
+      params: { path: { library_id: libraryId, station_id: id } },
+      body,
+    }),
   ) as Promise<RadioStation>
 }
 
-export function deleteStation(serverId: number, id: number): Promise<void> {
+export function deleteStation(libraryId: number, id: number): Promise<void> {
   return unwrap(
-    api.DELETE('/api/servers/{server_id}/radio/stations/{station_id}', { params: { path: { server_id: serverId, station_id: id } } }),
+    api.DELETE('/api/libraries/{library_id}/radio/stations/{station_id}', { params: { path: { library_id: libraryId, station_id: id } } }),
   ).then(() => undefined)
 }
 
 export function fetchRadioNext(
-  serverId: number,
+  libraryId: number,
   station: StationSpec,
   history: number[],
   count: number,
   elapsedS: number,
 ): Promise<RadioSong[]> {
   return unwrap(
-    api.POST('/api/servers/{server_id}/radio/next', {
-      params: { path: { server_id: serverId } },
+    api.POST('/api/libraries/{library_id}/radio/next', {
+      params: { path: { library_id: libraryId } },
       body: { station, history: history.slice(-500), count, elapsed_s: Math.max(0, Math.round(elapsedS)) },
     }),
   ).then((r) => r.songs)
@@ -98,10 +103,10 @@ export type GuestDj = Schemas['GuestDjIn']['dj']
 /** A DJ on what's playing (not a station): its tracks to go right after `after` (one of yours
  * that just started), on the way to `next` (the next of yours). `close`: the bridge put none in
  * because the two already sound close enough (not because it found nothing). */
-export function fetchGuestDj(serverId: number, body: Schemas['GuestDjIn']): Promise<{ songs: RadioSong[]; close: boolean }> {
+export function fetchGuestDj(libraryId: number, body: Schemas['GuestDjIn']): Promise<{ songs: RadioSong[]; close: boolean }> {
   return unwrap(
-    api.POST('/api/servers/{server_id}/radio/dj', {
-      params: { path: { server_id: serverId } },
+    api.POST('/api/libraries/{library_id}/radio/dj', {
+      params: { path: { library_id: libraryId } },
       body: { ...body, avoid: body.avoid?.slice(-2000) },
     }),
   ).then((r) => ({ songs: r.songs, close: r.close ?? false }))

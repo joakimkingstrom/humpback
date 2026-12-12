@@ -73,11 +73,11 @@ _TRACKS = """
                row_number() OVER (song ORDER BY al.year NULLS LAST, t.rating_key) AS release
         FROM tracks t
         JOIN user_item_state s
-          ON s.user_id = :user_id AND s.server_id = t.server_id AND s.rating_key = t.rating_key
-        LEFT JOIN albums al ON al.server_id = t.server_id AND al.rating_key = t.album_rating_key
+          ON s.user_id = :user_id AND s.library_id = t.library_id AND s.rating_key = t.rating_key
+        LEFT JOIN albums al ON al.library_id = t.library_id AND al.rating_key = t.album_rating_key
         LEFT JOIN artists ar
-          ON ar.server_id = t.server_id AND ar.rating_key = t.artist_rating_key
-        WHERE t.server_id = :server_id AND t.section_key = ANY(:sections)
+          ON ar.library_id = t.library_id AND ar.rating_key = t.artist_rating_key
+        WHERE t.library_id = :library_id AND t.section_key = ANY(:sections)
         WINDOW song AS (PARTITION BY t.artist_rating_key, t.title_norm)
     ) songs
     WHERE release = 1
@@ -89,9 +89,9 @@ _ALBUMS = """
            al.critic_rating, s.user_rating, greatest(s.view_count, s.listens) AS plays
     FROM albums al
     JOIN user_item_state s
-      ON s.user_id = :user_id AND s.server_id = al.server_id AND s.rating_key = al.rating_key
-    LEFT JOIN artists ar ON ar.server_id = al.server_id AND ar.rating_key = al.artist_rating_key
-    WHERE al.server_id = :server_id AND al.section_key = ANY(:sections)
+      ON s.user_id = :user_id AND s.library_id = al.library_id AND s.rating_key = al.rating_key
+    LEFT JOIN artists ar ON ar.library_id = al.library_id AND ar.rating_key = al.artist_rating_key
+    WHERE al.library_id = :library_id AND al.section_key = ANY(:sections)
 """
 _ARTISTS = """
     SELECT ar.rating_key, ar.title, ar.rating_key AS artist_key, NULL::text AS subtitle,
@@ -101,8 +101,8 @@ _ARTISTS = """
            greatest(s.view_count, s.listens) AS plays
     FROM artists ar
     JOIN user_item_state s
-      ON s.user_id = :user_id AND s.server_id = ar.server_id AND s.rating_key = ar.rating_key
-    WHERE ar.server_id = :server_id AND ar.section_key = ANY(:sections)
+      ON s.user_id = :user_id AND s.library_id = ar.library_id AND s.rating_key = ar.rating_key
+    WHERE ar.library_id = :library_id AND ar.section_key = ANY(:sections)
       AND lower(btrim(ar.title)) NOT IN ('various artists', 'various', 'va')
 """
 _BASE: dict[str, str] = {"track": _TRACKS, "album": _ALBUMS, "artist": _ARTISTS}
@@ -112,12 +112,12 @@ _BASE: dict[str, str] = {"track": _TRACKS, "album": _ALBUMS, "artist": _ARTISTS}
 _TAG_FILTER = """
     AND EXISTS (
         SELECT 1 FROM item_tags it
-        WHERE it.server_id = :server_id AND it.tag_id = :tag_id
+        WHERE it.library_id = :library_id AND it.tag_id = :tag_id
           AND (
               it.rating_key IN (items.rating_key, items.album_rating_key, items.artist_key)
               OR it.rating_key IN (
                   SELECT al.rating_key FROM albums al
-                  WHERE al.server_id = :server_id AND al.artist_rating_key = items.rating_key
+                  WHERE al.library_id = :library_id AND al.artist_rating_key = items.rating_key
               )
           )
     )
@@ -174,7 +174,7 @@ async def build_queue(
     db: AsyncSession,
     *,
     user_id: int,
-    server_id: int,
+    library_id: int,
     sections: list[str],
     kind: Kind,
     pool: Pool,
@@ -206,7 +206,7 @@ async def build_queue(
         query,
         {
             "user_id": user_id,
-            "server_id": server_id,
+            "library_id": library_id,
             "sections": sections,
             "exclude": exclude,
             "fetch": fetch,

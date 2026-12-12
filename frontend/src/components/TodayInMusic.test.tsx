@@ -62,10 +62,10 @@ it("asks for the browser's day; each widget shows its own", async () => {
   vi.stubGlobal('fetch', fetch)
   shown(
     <>
-      <TodayReleases serverId={1} />
-      <TodayPeople serverId={1} />
-      <TodayNumberOnes serverId={1} />
-      <TodayMore serverId={1} />
+      <TodayReleases libraryId={1} />
+      <TodayPeople libraryId={1} />
+      <TodayNumberOnes libraryId={1} />
+      <TodayMore libraryId={1} />
     </>,
   )
   const released = await screen.findByRole('list', { name: 'Released on this day' })
@@ -96,7 +96,7 @@ it('says when it is still looking', async () => {
     'fetch',
     vi.fn(async () => json({ ...TODAY, library: [], number_ones: [], events: [], pending: true })),
   )
-  shown(<TodayMore serverId={1} />)
+  shown(<TodayMore libraryId={1} />)
   expect(await screen.findByText(/Looking up today in music history/)).toBeTruthy()
 })
 
@@ -155,9 +155,9 @@ it('goes sideways where the widget is wider than a third: a column for each year
   // Two thirds of the page.
   shown(
     <RoomOf.Provider value={{ width: 900, height: 400, share: 0.66 }}>
-      <TodayNumberOnes serverId={1} />
-      <TodayMore serverId={1} />
-      <TodayReleases serverId={1} />
+      <TodayNumberOnes libraryId={1} />
+      <TodayMore libraryId={1} />
+      <TodayReleases libraryId={1} />
     </RoomOf.Provider>,
   )
   const years = await screen.findByRole('list', { name: 'Number ones' })
@@ -186,7 +186,7 @@ it('stays a list at a third of the page', async () => {
   )
   shown(
     <RoomOf.Provider value={{ width: 480, height: 400, share: 0.32 }}>
-      <TodayNumberOnes serverId={1} />
+      <TodayNumberOnes libraryId={1} />
     </RoomOf.Provider>,
   )
   const list = await screen.findByRole('list', { name: 'Number ones' })

@@ -10,16 +10,16 @@ export type TagKind = 'genre' | 'mood' | 'style' | 'country'
 export type TagSort = 'plays' | 'rating' | 'year' | 'name'
 
 export const libraryKeys = {
-  sync: (serverId: number) => ['servers', serverId, 'sync'] as const,
-  library: (serverId: number) => ['servers', serverId, 'library'] as const,
-  artists: (serverId: number, q: string, sort: ArtistSort, tag: number | null) =>
-    ['servers', serverId, 'library', 'artists', { q, sort, tag }] as const,
-  albums: (serverId: number, q: string, sort: AlbumSort, tag: number | null, type: string | null) =>
-    ['servers', serverId, 'library', 'albums', { q, sort, tag, type }] as const,
-  tags: (serverId: number, kind: TagKind) => ['servers', serverId, 'library', 'tags', kind] as const,
-  tag: (serverId: number, id: number, sort: TagSort) => ['servers', serverId, 'library', 'tag', id, sort] as const,
-  artist: (serverId: number, key: number) => ['servers', serverId, 'library', 'artist', key] as const,
-  album: (serverId: number, key: number) => ['servers', serverId, 'library', 'album', key] as const,
+  sync: (libraryId: number) => ['servers', libraryId, 'sync'] as const,
+  library: (libraryId: number) => ['servers', libraryId, 'library'] as const,
+  artists: (libraryId: number, q: string, sort: ArtistSort, tag: number | null) =>
+    ['servers', libraryId, 'library', 'artists', { q, sort, tag }] as const,
+  albums: (libraryId: number, q: string, sort: AlbumSort, tag: number | null, type: string | null) =>
+    ['servers', libraryId, 'library', 'albums', { q, sort, tag, type }] as const,
+  tags: (libraryId: number, kind: TagKind) => ['servers', libraryId, 'library', 'tags', kind] as const,
+  tag: (libraryId: number, id: number, sort: TagSort) => ['servers', libraryId, 'library', 'tag', id, sort] as const,
+  artist: (libraryId: number, key: number) => ['servers', libraryId, 'library', 'artist', key] as const,
+  album: (libraryId: number, key: number) => ['servers', libraryId, 'library', 'album', key] as const,
 }
 
 /** Whether a Plex server is connected at all (Plex's own settings show only then). */
@@ -36,23 +36,23 @@ export function useActiveServer() {
 }
 
 /** Plex artwork through the backend's image proxy (which adds the user's own token). */
-export function imageUrl(serverId: number, path: string | null | undefined, size = 256) {
+export function imageUrl(libraryId: number, path: string | null | undefined, size = 256) {
   if (!path) return null
   const params = new URLSearchParams({ path, size: String(size) })
-  return `/api/servers/${serverId}/image?${params}`
+  return `/api/libraries/${libraryId}/image?${params}`
 }
 
-export function useSyncStatus(serverId: number | null) {
+export function useSyncStatus(libraryId: number | null) {
   const qc = useQueryClient()
   return useQuery({
-    queryKey: libraryKeys.sync(serverId ?? 0),
-    enabled: serverId !== null,
+    queryKey: libraryKeys.sync(libraryId ?? 0),
+    enabled: libraryId !== null,
     queryFn: async () => {
-      const data = await unwrap(api.GET('/api/servers/{server_id}/sync', { params: { path: { server_id: serverId! } } }))
+      const data = await unwrap(api.GET('/api/libraries/{library_id}/sync', { params: { path: { library_id: libraryId! } } }))
       // A sync just finished: library data may have changed.
-      const previous = qc.getQueryData<Schemas['SyncStatusOut']>(libraryKeys.sync(serverId!))
+      const previous = qc.getQueryData<Schemas['SyncStatusOut']>(libraryKeys.sync(libraryId!))
       if (previous?.active && !data.active) {
-        void qc.invalidateQueries({ queryKey: libraryKeys.library(serverId!) })
+        void qc.invalidateQueries({ queryKey: libraryKeys.library(libraryId!) })
       }
       return data
     },
@@ -61,31 +61,31 @@ export function useSyncStatus(serverId: number | null) {
   })
 }
 
-export function useStartSync(serverId: number) {
+export function useStartSync(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (kind: 'full' | 'incremental') =>
       unwrap(
-        api.POST('/api/servers/{server_id}/sync', {
-          params: { path: { server_id: serverId } },
+        api.POST('/api/libraries/{library_id}/sync', {
+          params: { path: { library_id: libraryId } },
           body: { kind },
         }),
       ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: libraryKeys.sync(serverId) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: libraryKeys.sync(libraryId) }),
   })
 }
 
 const PAGE = 60
 
-export function useArtists(serverId: number, q: string, sort: ArtistSort, tag: number | null) {
+export function useArtists(libraryId: number, q: string, sort: ArtistSort, tag: number | null) {
   return useInfiniteQuery({
-    queryKey: libraryKeys.artists(serverId, q, sort, tag),
+    queryKey: libraryKeys.artists(libraryId, q, sort, tag),
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
       unwrap(
-        api.GET('/api/servers/{server_id}/library/artists', {
+        api.GET('/api/libraries/{library_id}/library/artists', {
           params: {
-            path: { server_id: serverId },
+            path: { library_id: libraryId },
             query: { q: q || undefined, sort, tag: tag ?? undefined, offset: pageParam, limit: PAGE },
           },
         }),
@@ -97,16 +97,16 @@ export function useArtists(serverId: number, q: string, sort: ArtistSort, tag: n
 
 /** Every album with its artist (Library → Albums), a page at a time, with how many of each
  * release type the other filters leave. */
-export function useLibraryAlbums(serverId: number, q: string, sort: AlbumSort, tag: number | null, type: string | null) {
+export function useLibraryAlbums(libraryId: number, q: string, sort: AlbumSort, tag: number | null, type: string | null) {
   return useInfiniteQuery({
-    queryKey: libraryKeys.albums(serverId, q, sort, tag, type),
+    queryKey: libraryKeys.albums(libraryId, q, sort, tag, type),
     initialPageParam: 0,
     staleTime: WINDOW_STALE,
     queryFn: ({ pageParam }) =>
       unwrap(
-        api.GET('/api/servers/{server_id}/library/albums', {
+        api.GET('/api/libraries/{library_id}/library/albums', {
           params: {
-            path: { server_id: serverId },
+            path: { library_id: libraryId },
             query: { q: q || undefined, sort, tag: tag ?? undefined, release_type: type ?? undefined, offset: pageParam, limit: PAGE },
           },
         }),
@@ -118,16 +118,16 @@ export function useLibraryAlbums(serverId: number, q: string, sort: AlbumSort, t
 
 /** Where each letter (by artist or title) or decade (newest or oldest) starts in Library → Albums,
  * for the same search, filters and sort: for jumping there. Empty for the other sorts. */
-export function useAlbumIndex(serverId: number, q: string, sort: AlbumSort, tag: number | null, type: string | null, enabled = true) {
+export function useAlbumIndex(libraryId: number, q: string, sort: AlbumSort, tag: number | null, type: string | null, enabled = true) {
   return useQuery({
-    queryKey: [...libraryKeys.albums(serverId, q, sort, tag, type), 'index'] as const,
+    queryKey: [...libraryKeys.albums(libraryId, q, sort, tag, type), 'index'] as const,
     enabled,
     staleTime: 5 * 60_000,
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/library/albums/index', {
+        api.GET('/api/libraries/{library_id}/library/albums/index', {
           params: {
-            path: { server_id: serverId },
+            path: { library_id: libraryId },
             query: { q: q || undefined, sort, tag: tag ?? undefined, release_type: type ?? undefined },
           },
         }),
@@ -151,7 +151,7 @@ const WINDOW_SETTLE = 120
  * fetched once they've been in view for a moment. Pages are fetched by offset, so a far-off
  * position takes one request, not one for every page before it. */
 export function useAlbumWindow(
-  serverId: number,
+  libraryId: number,
   q: string,
   sort: AlbumSort,
   tag: number | null,
@@ -160,12 +160,12 @@ export function useAlbumWindow(
   initial: number[] = [],
 ) {
   const { items, want } = useWindow<AlbumItem>(
-    libraryKeys.albums(serverId, q, sort, tag, type),
+    libraryKeys.albums(libraryId, q, sort, tag, type),
     (offset) =>
       unwrap(
-        api.GET('/api/servers/{server_id}/library/albums', {
+        api.GET('/api/libraries/{library_id}/library/albums', {
           params: {
-            path: { server_id: serverId },
+            path: { library_id: libraryId },
             query: { q: q || undefined, sort, tag: tag ?? undefined, release_type: type ?? undefined, offset, limit: PAGE },
           },
         }),
@@ -180,13 +180,13 @@ type ArtistListPage = Schemas['ArtistPage']
 type ArtistItem = ArtistListPage['items'][number]
 
 /** The artists of Library → Artists by position, as `useAlbumWindow` has the albums. */
-export function useArtistWindow(serverId: number, q: string, sort: ArtistSort, tag: number | null, first: ArtistListPage | undefined) {
+export function useArtistWindow(libraryId: number, q: string, sort: ArtistSort, tag: number | null, first: ArtistListPage | undefined) {
   return useWindow<ArtistItem>(
-    libraryKeys.artists(serverId, q, sort, tag),
+    libraryKeys.artists(libraryId, q, sort, tag),
     (offset) =>
       unwrap(
-        api.GET('/api/servers/{server_id}/library/artists', {
-          params: { path: { server_id: serverId }, query: { q: q || undefined, sort, tag: tag ?? undefined, offset, limit: PAGE } },
+        api.GET('/api/libraries/{library_id}/library/artists', {
+          params: { path: { library_id: libraryId }, query: { q: q || undefined, sort, tag: tag ?? undefined, offset, limit: PAGE } },
         }),
       ),
     first,
@@ -195,15 +195,15 @@ export function useArtistWindow(serverId: number, q: string, sort: ArtistSort, t
 
 /** Where each letter starts in Library → Artists by name, for the same search and filter.
  * Empty for the other sorts. */
-export function useArtistIndex(serverId: number, q: string, sort: ArtistSort, tag: number | null, enabled = true) {
+export function useArtistIndex(libraryId: number, q: string, sort: ArtistSort, tag: number | null, enabled = true) {
   return useQuery({
-    queryKey: [...libraryKeys.artists(serverId, q, sort, tag), 'index'] as const,
+    queryKey: [...libraryKeys.artists(libraryId, q, sort, tag), 'index'] as const,
     enabled,
     staleTime: 5 * 60_000,
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/library/artists/index', {
-          params: { path: { server_id: serverId }, query: { q: q || undefined, sort, tag: tag ?? undefined } },
+        api.GET('/api/libraries/{library_id}/library/artists/index', {
+          params: { path: { library_id: libraryId }, query: { q: q || undefined, sort, tag: tag ?? undefined } },
         }),
       ),
   })
@@ -252,13 +252,13 @@ function useWindow<T>(
   return { items, want }
 }
 
-export function useTags(serverId: number, kind: TagKind) {
+export function useTags(libraryId: number, kind: TagKind) {
   return useQuery({
-    queryKey: libraryKeys.tags(serverId, kind),
+    queryKey: libraryKeys.tags(libraryId, kind),
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/library/tags', {
-          params: { path: { server_id: serverId }, query: { kind, limit: 40 } },
+        api.GET('/api/libraries/{library_id}/library/tags', {
+          params: { path: { library_id: libraryId }, query: { kind, limit: 40 } },
         }),
       ),
     staleTime: 5 * 60_000,
@@ -266,14 +266,14 @@ export function useTags(serverId: number, kind: TagKind) {
 }
 
 /** The artists before and after one, by name (stepping through artist pages). */
-export function useArtistNeighbours(serverId: number, key: number) {
+export function useArtistNeighbours(libraryId: number, key: number) {
   return useQuery({
-    queryKey: [...libraryKeys.artist(serverId, key), 'neighbours'],
+    queryKey: [...libraryKeys.artist(libraryId, key), 'neighbours'],
     staleTime: 5 * 60_000,
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/library/artists/{rating_key}/neighbours', {
-          params: { path: { server_id: serverId, rating_key: key } },
+        api.GET('/api/libraries/{library_id}/library/artists/{rating_key}/neighbours', {
+          params: { path: { library_id: libraryId, rating_key: key } },
         }),
       ),
   })
@@ -285,40 +285,40 @@ function whileLooking(query: { state: { data?: { about_looking?: boolean }; data
 }
 
 /** (A key of 0 asks for nothing: for when there's none.) */
-export function useArtist(serverId: number, key: number) {
-  return useQuery({ enabled: key > 0, ...artistQuery(serverId, key), refetchInterval: whileLooking })
+export function useArtist(libraryId: number, key: number) {
+  return useQuery({ enabled: key > 0, ...artistQuery(libraryId, key), refetchInterval: whileLooking })
 }
 
-function artistQuery(serverId: number, key: number) {
+function artistQuery(libraryId: number, key: number) {
   return {
-    queryKey: libraryKeys.artist(serverId, key),
+    queryKey: libraryKeys.artist(libraryId, key),
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/library/artists/{rating_key}', {
-          params: { path: { server_id: serverId, rating_key: key }, query: { tz: localTimeZone() } },
+        api.GET('/api/libraries/{library_id}/library/artists/{rating_key}', {
+          params: { path: { library_id: libraryId, rating_key: key }, query: { tz: localTimeZone() } },
         }),
       ),
   }
 }
 
 /** Fetch the artists a step away ahead of time, so the arrows open their pages at once. */
-export function useArtistsAhead(serverId: number, keys: (number | undefined)[]) {
+export function useArtistsAhead(libraryId: number, keys: (number | undefined)[]) {
   const qc = useQueryClient()
   const wanted = keys.filter((k): k is number => !!k).join(',')
   useEffect(() => {
     for (const key of wanted ? wanted.split(',').map(Number) : [])
-      void qc.prefetchQuery({ ...artistQuery(serverId, key), staleTime: 60_000 })
-  }, [qc, serverId, wanted])
+      void qc.prefetchQuery({ ...artistQuery(libraryId, key), staleTime: 60_000 })
+  }, [qc, libraryId, wanted])
 }
 
 /** Artists in the library that sound like this one, by the sound analysis. */
-export function useArtistSoundsLike(serverId: number, key: number) {
+export function useArtistSoundsLike(libraryId: number, key: number) {
   return useQuery({
-    queryKey: [...libraryKeys.artist(serverId, key), 'sounds-like'],
+    queryKey: [...libraryKeys.artist(libraryId, key), 'sounds-like'],
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/library/artists/{rating_key}/sounds-like', {
-          params: { path: { server_id: serverId, rating_key: key } },
+        api.GET('/api/libraries/{library_id}/library/artists/{rating_key}/sounds-like', {
+          params: { path: { library_id: libraryId, rating_key: key } },
         }),
       ),
     staleTime: 60 * 60_000,
@@ -326,14 +326,14 @@ export function useArtistSoundsLike(serverId: number, key: number) {
 }
 
 /** Every release of a song by the same artist (remasters, live, demos…), oldest first. */
-export function useSongVersions(serverId: number, key: number | null) {
+export function useSongVersions(libraryId: number, key: number | null) {
   return useQuery({
-    queryKey: [...libraryKeys.library(serverId), 'versions', key],
+    queryKey: [...libraryKeys.library(libraryId), 'versions', key],
     enabled: key !== null,
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/library/tracks/{rating_key}/versions', {
-          params: { path: { server_id: serverId, rating_key: key! } },
+        api.GET('/api/libraries/{library_id}/library/tracks/{rating_key}/versions', {
+          params: { path: { library_id: libraryId, rating_key: key! } },
         }),
       ),
   })
@@ -341,13 +341,13 @@ export function useSongVersions(serverId: number, key: number | null) {
 
 /** A band's members, current ones first (asked again every few seconds while the worker looks
  * them up). */
-export function useArtistMembers(serverId: number, key: number) {
+export function useArtistMembers(libraryId: number, key: number) {
   return useQuery({
-    queryKey: [...libraryKeys.library(serverId), 'artist-members', key],
+    queryKey: [...libraryKeys.library(libraryId), 'artist-members', key],
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/library/artists/{rating_key}/members', {
-          params: { path: { server_id: serverId, rating_key: key } },
+        api.GET('/api/libraries/{library_id}/library/artists/{rating_key}/members', {
+          params: { path: { library_id: libraryId, rating_key: key } },
         }),
       ),
     refetchInterval: (query) => (query.state.data?.status === 'looking' ? 4000 : false),
@@ -355,26 +355,26 @@ export function useArtistMembers(serverId: number, key: number) {
 }
 
 /** The artist's covers, and their songs others covered, in the library (Cover songs). */
-export function useArtistCovers(serverId: number, key: number) {
+export function useArtistCovers(libraryId: number, key: number) {
   return useQuery({
-    queryKey: [...libraryKeys.library(serverId), 'artist-covers', key],
+    queryKey: [...libraryKeys.library(libraryId), 'artist-covers', key],
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/library/artists/{rating_key}/covers', {
-          params: { path: { server_id: serverId, rating_key: key } },
+        api.GET('/api/libraries/{library_id}/library/artists/{rating_key}/covers', {
+          params: { path: { library_id: libraryId, rating_key: key } },
         }),
       ),
   })
 }
 
 /** Others' albums the artist is on: compilations, and songs crediting them as a guest. */
-export function useArtistAppearsOn(serverId: number, key: number) {
+export function useArtistAppearsOn(libraryId: number, key: number) {
   return useQuery({
-    queryKey: [...libraryKeys.library(serverId), 'artist-appears-on', key],
+    queryKey: [...libraryKeys.library(libraryId), 'artist-appears-on', key],
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/library/artists/{rating_key}/appears-on', {
-          params: { path: { server_id: serverId, rating_key: key } },
+        api.GET('/api/libraries/{library_id}/library/artists/{rating_key}/appears-on', {
+          params: { path: { library_id: libraryId, rating_key: key } },
         }),
       ),
   })
@@ -382,14 +382,14 @@ export function useArtistAppearsOn(serverId: number, key: number) {
 
 /** For a cover: the library's songs with its song's title by other artists, to choose its
  * original from. */
-export function useCoverOriginals(serverId: number, key: number, enabled = true) {
+export function useCoverOriginals(libraryId: number, key: number, enabled = true) {
   return useQuery({
-    queryKey: [...libraryKeys.library(serverId), 'originals', key],
+    queryKey: [...libraryKeys.library(libraryId), 'originals', key],
     enabled,
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/library/tracks/{rating_key}/originals', {
-          params: { path: { server_id: serverId, rating_key: key } },
+        api.GET('/api/libraries/{library_id}/library/tracks/{rating_key}/originals', {
+          params: { path: { library_id: libraryId, rating_key: key } },
         }),
       ),
   })
@@ -397,58 +397,59 @@ export function useCoverOriginals(serverId: number, key: number, enabled = true)
 
 /** Admins: what a track is, by hand, for everyone: a cover after all (its original not in the
  * library), not a cover, or forgotten (Cover songs look it up again). */
-export function useMarkCover(serverId: number, key: number) {
+export function useMarkCover(libraryId: number, key: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (mark: 'cover' | 'not' | 'forget') => {
-      const params = { path: { server_id: serverId, rating_key: key } }
+      const params = { path: { library_id: libraryId, rating_key: key } }
       return unwrap(
         mark === 'forget'
-          ? api.DELETE('/api/servers/{server_id}/library/tracks/{rating_key}/original', { params })
-          : api.PUT('/api/servers/{server_id}/library/tracks/{rating_key}/original', {
+          ? api.DELETE('/api/libraries/{library_id}/library/tracks/{rating_key}/original', { params })
+          : api.PUT('/api/libraries/{library_id}/library/tracks/{rating_key}/original', {
               params,
               body: { rating_key: null, cover: mark === 'cover' },
             }),
       )
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: libraryKeys.library(serverId) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: libraryKeys.library(libraryId) }),
   })
 }
 
 /** Choose a cover's original among them (admins), or none. */
-export function useChooseOriginal(serverId: number, key: number) {
+export function useChooseOriginal(libraryId: number, key: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (ratingKey: number | null) =>
       unwrap(
-        api.PUT('/api/servers/{server_id}/library/tracks/{rating_key}/original', {
-          params: { path: { server_id: serverId, rating_key: key } },
+        api.PUT('/api/libraries/{library_id}/library/tracks/{rating_key}/original', {
+          params: { path: { library_id: libraryId, rating_key: key } },
           body: { rating_key: ratingKey, cover: true },
         }),
       ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: libraryKeys.library(serverId) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: libraryKeys.library(libraryId) }),
   })
 }
 
 /** Artists, albums and songs whose names contain the text (the header's search). */
-export function useLibrarySearch(serverId: number | null, q: string) {
+export function useLibrarySearch(libraryId: number | null, q: string) {
   return useQuery({
-    queryKey: ['servers', serverId, 'library', 'search', q],
-    enabled: serverId !== null && q.length > 0,
+    queryKey: ['servers', libraryId, 'library', 'search', q],
+    enabled: libraryId !== null && q.length > 0,
     placeholderData: (previous) => previous,
-    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/library/search', { params: { path: { server_id: serverId! }, query: { q } } })),
+    queryFn: () =>
+      unwrap(api.GET('/api/libraries/{library_id}/library/search', { params: { path: { library_id: libraryId! }, query: { q } } })),
   })
 }
 
 /** (A key of 0 asks for nothing: for when there's none.) */
-export function useAlbum(serverId: number, key: number) {
+export function useAlbum(libraryId: number, key: number) {
   return useQuery({
     enabled: key > 0,
-    queryKey: libraryKeys.album(serverId, key),
+    queryKey: libraryKeys.album(libraryId, key),
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/library/albums/{rating_key}', {
-          params: { path: { server_id: serverId, rating_key: key }, query: { tz: localTimeZone() } },
+        api.GET('/api/libraries/{library_id}/library/albums/{rating_key}', {
+          params: { path: { library_id: libraryId, rating_key: key }, query: { tz: localTimeZone() } },
         }),
       ),
     refetchInterval: whileLooking,
@@ -456,13 +457,13 @@ export function useAlbum(serverId: number, key: number) {
 }
 
 /** A genre's, style's or mood's page: its artists and albums, and related tags. */
-export function useTag(serverId: number, id: number, sort: TagSort) {
+export function useTag(libraryId: number, id: number, sort: TagSort) {
   return useQuery({
-    queryKey: libraryKeys.tag(serverId, id, sort),
+    queryKey: libraryKeys.tag(libraryId, id, sort),
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/library/tags/{tag_id}', {
-          params: { path: { server_id: serverId, tag_id: id }, query: { sort } },
+        api.GET('/api/libraries/{library_id}/library/tags/{tag_id}', {
+          params: { path: { library_id: libraryId, tag_id: id }, query: { sort } },
         }),
       ),
     placeholderData: keepPreviousData,
@@ -471,12 +472,14 @@ export function useTag(serverId: number, id: number, sort: TagSort) {
 
 /** Albums' track lists (for the backs of the sleeves in the crate), asked for in batches of
  * up to 60 albums; kept for the session. */
-export function useTracklists(serverId: number, batches: number[][]) {
+export function useTracklists(libraryId: number, batches: number[][]) {
   return useQueries({
     queries: batches.map((albums) => ({
-      queryKey: [...libraryKeys.library(serverId), 'tracklists', albums] as const,
+      queryKey: [...libraryKeys.library(libraryId), 'tracklists', albums] as const,
       queryFn: () =>
-        unwrap(api.GET('/api/servers/{server_id}/library/tracklists', { params: { path: { server_id: serverId }, query: { albums } } })),
+        unwrap(
+          api.GET('/api/libraries/{library_id}/library/tracklists', { params: { path: { library_id: libraryId }, query: { albums } } }),
+        ),
       staleTime: Infinity,
     })),
   })

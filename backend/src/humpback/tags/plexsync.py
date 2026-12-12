@@ -88,7 +88,7 @@ def plan_file(tags: dict[str, Any], plex: dict[str, Any], fields: set[str]) -> d
 
 async def plan(
     db: AsyncSession,
-    server_id: int,
+    library_id: int,
     scope: Scope,
     key: int | None,
     fields: set[str],
@@ -117,29 +117,29 @@ async def plan(
         )
         .join(
             Track,
-            (Track.server_id == MediaFile.server_id) & (Track.rating_key == MediaFile.rating_key),
+            (Track.library_id == MediaFile.library_id) & (Track.rating_key == MediaFile.rating_key),
         )
         .outerjoin(
             track_artist,
-            (track_artist.server_id == Track.server_id)
+            (track_artist.library_id == Track.library_id)
             & (track_artist.rating_key == Track.artist_rating_key),
         )
         .outerjoin(
             Album,
-            (Album.server_id == Track.server_id) & (Album.rating_key == Track.album_rating_key),
+            (Album.library_id == Track.library_id) & (Album.rating_key == Track.album_rating_key),
         )
         .outerjoin(
             album_artist,
-            (album_artist.server_id == Album.server_id)
+            (album_artist.library_id == Album.library_id)
             & (album_artist.rating_key == Album.artist_rating_key),
         )
         .outerjoin(
             UserItemState,
             (UserItemState.user_id == (user_id if "rating" in fields else -1))
-            & (UserItemState.server_id == Track.server_id)
+            & (UserItemState.library_id == Track.library_id)
             & (UserItemState.rating_key == Track.rating_key),
         )
-        .where(MediaFile.server_id == server_id, MediaFile.error.is_(None))
+        .where(MediaFile.library_id == library_id, MediaFile.error.is_(None))
         .order_by(MediaFile.path)
     )
     if scope == "artist":
@@ -150,7 +150,7 @@ async def plan(
     genres: dict[int, list[str]] = {}
     if "genre" in fields:
         album_keys = {row.album_key for row in rows if row.album_key is not None}
-        conditions = [ItemTag.server_id == server_id, Tag.kind == "genre"]
+        conditions = [ItemTag.library_id == library_id, Tag.kind == "genre"]
         if len(album_keys) < 30_000:  # otherwise all of them, filtered below
             conditions.append(ItemTag.rating_key.in_(album_keys))
         tag_rows = await db.execute(

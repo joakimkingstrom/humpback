@@ -44,7 +44,7 @@ describe('Importing a playlist', () => {
   it('previews the matches, lets tracks be left out, and makes it in Plex', async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <PlaylistImport serverId={1} />
+        <PlaylistImport libraryId={1} />
       </QueryClientProvider>,
     )
     const input = screen.getByLabelText('A playlist file')
@@ -65,7 +65,7 @@ describe('Importing a playlist', () => {
   it('reads a Spotify playlist link the same way', async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <PlaylistImport serverId={1} />
+        <PlaylistImport libraryId={1} />
       </QueryClientProvider>,
     )
     fireEvent.change(screen.getByLabelText('Spotify or Tidal playlist link'), {
@@ -80,7 +80,7 @@ describe('Importing a playlist', () => {
   it('reads a Tidal link from Tidal', async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <PlaylistImport serverId={1} />
+        <PlaylistImport libraryId={1} />
       </QueryClientProvider>,
     )
     const url = 'https://tidal.com/browse/playlist/0d5165ae-81e3-4864-ab7c-2cd0b03f3f1b'
@@ -88,7 +88,7 @@ describe('Importing a playlist', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Read it' }))
     expect(await screen.findByRole('textbox', { name: 'Name' })).toHaveValue('Tidal Sunday')
     const sent = fetchMock.mock.calls.map(([r]) => r).find((r): r is Request => typeof r !== 'string')!
-    expect(new URL(sent.url).pathname).toBe('/api/servers/1/playlists/import/tidal')
+    expect(new URL(sent.url).pathname).toBe('/api/libraries/1/playlists/import/tidal')
     expect(await sent.clone().json()).toEqual({ url })
   })
 })

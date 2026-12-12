@@ -33,21 +33,21 @@ def checked(folder: str) -> str:
     return str(path)
 
 
-async def of(db: AsyncSession, server_id: int) -> list[MusicFolder]:
+async def of(db: AsyncSession, library_id: int) -> list[MusicFolder]:
     """A library's folders, the first first (the one whose file is kept when two folders
     have the same track)."""
     return list(
         await db.scalars(
             select(MusicFolder)
-            .where(MusicFolder.server_id == server_id)
+            .where(MusicFolder.library_id == library_id)
             .order_by(MusicFolder.position, MusicFolder.id)
         )
     )
 
 
-def within(model: Any, server_id: int, folder_id: int | None) -> ColumnElement[bool]:
+def within(model: Any, library_id: int, folder_id: int | None) -> ColumnElement[bool]:
     """The rows of a files' table that are one folder's (None: a Plex server's one)."""
-    return and_(model.server_id == server_id, model.folder_id.is_not_distinct_from(folder_id))
+    return and_(model.library_id == library_id, model.folder_id.is_not_distinct_from(folder_id))
 
 
 async def roots(db: AsyncSession, server: Library) -> dict[int | None, str]:
@@ -167,13 +167,13 @@ async def act_on_new(db: AsyncSession, server: Library, folder_id: int, on: bool
     await db.flush()
 
 
-async def last_scans(db: AsyncSession, server_id: int) -> dict[int, dt.datetime]:
+async def last_scans(db: AsyncSession, library_id: int) -> dict[int, dt.datetime]:
     """When each folder was last scanned through (by a scan of it, or of them all)."""
     rows = (
         await db.execute(
             select(FileScan.folder_id, func.max(FileScan.finished_at))
             .where(
-                FileScan.server_id == server_id,
+                FileScan.library_id == library_id,
                 FileScan.kind == "scan",
                 FileScan.status == "succeeded",
             )
@@ -182,7 +182,7 @@ async def last_scans(db: AsyncSession, server_id: int) -> dict[int, dt.datetime]
     ).all()
     whole = next((at for folder_id, at in rows if folder_id is None), None)
     out: dict[int, dt.datetime] = {}
-    for folder in await of(db, server_id):
+    for folder in await of(db, library_id):
         own = next((at for folder_id, at in rows if folder_id == folder.id), None)
         # (A folder added after the last scan of them all wasn't in it.)
         if whole is not None and whole < folder.created_at:
@@ -205,7 +205,7 @@ async def due(
     rows = (
         await db.execute(
             select(FileScan.folder_id, func.max(FileScan.created_at))
-            .where(FileScan.server_id == server.id, FileScan.kind == "scan")
+            .where(FileScan.library_id == server.id, FileScan.kind == "scan")
             .group_by(FileScan.folder_id)
         )
     ).all()
@@ -323,10 +323,10 @@ async def add(
         if mine.is_relative_to(theirs) or theirs.is_relative_to(mine):
             raise NotAFolder(f"That folder and {other.path} are inside one another.")
     last = await db.scalar(
-        select(func.max(MusicFolder.position)).where(MusicFolder.server_id == server.id)
+        select(func.max(MusicFolder.position)).where(MusicFolder.library_id == server.id)
     )
     row = MusicFolder(
-        server_id=server.id,
+        library_id=server.id,
         path=path,
         name=(name or "").strip() or name_of(path),
         position=0 if last is None else last + 1,

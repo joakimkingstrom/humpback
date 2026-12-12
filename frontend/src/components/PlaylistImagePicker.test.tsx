@@ -26,14 +26,14 @@ beforeEach(() => {
   fetchMock.mockImplementation(async (input: Request) => {
     const url = new URL(input.url)
     const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
-    if (url.pathname === '/api/servers/1/playlist-art/presets')
+    if (url.pathname === '/api/libraries/1/playlist-art/presets')
       return json([
         { id: 1, name: 'Amber night', style, is_default: true, for_gigs: false },
         { id: 2, name: 'Artist photo', style: { ...style, background: 'artist' }, is_default: false, for_gigs: true },
       ])
-    if (url.pathname === '/api/servers/1/playlist-art/artist-photos')
-      return json([{ url: 'https://assets.fanart.tv/fanart/music/a.jpg', thumb: '/api/servers/1/playlist-art/artist-photo?url=a' }])
-    if (url.pathname === '/api/servers/1/playlist-art/preview') {
+    if (url.pathname === '/api/libraries/1/playlist-art/artist-photos')
+      return json([{ url: 'https://assets.fanart.tv/fanart/music/a.jpg', thumb: '/api/libraries/1/playlist-art/artist-photo?url=a' }])
+    if (url.pathname === '/api/libraries/1/playlist-art/preview') {
       const body = await input.clone().json()
       const long = body.title.length > 40
       return json({
@@ -60,7 +60,7 @@ function Picker({ title, artistKey = 100 }: { title: string; artistKey?: number 
   const [art, setArt] = useState<PlaylistArt>({ kind: 'preset', gigs: false, seed: 0, name_on_upload: true })
   return (
     <PlaylistImagePicker
-      serverId={1}
+      libraryId={1}
       title={title}
       art={art}
       artistKey={artistKey}
@@ -111,9 +111,9 @@ it('finds photos on Unsplash, credits them, and tells Unsplash which is chosen',
   fetchMock.mockImplementation(async (input: Request) => {
     const url = new URL(input.url)
     const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
-    if (url.pathname === '/api/servers/1/playlist-art/presets')
+    if (url.pathname === '/api/libraries/1/playlist-art/presets')
       return json([{ id: 1, name: 'Amber night', style, is_default: true, for_gigs: false }])
-    if (url.pathname === '/api/servers/1/playlist-art/unsplash')
+    if (url.pathname === '/api/libraries/1/playlist-art/unsplash')
       return json({
         configured: true,
         pages: 1,
@@ -130,8 +130,8 @@ it('finds photos on Unsplash, credits them, and tells Unsplash which is chosen',
           },
         ],
       })
-    if (url.pathname === '/api/servers/1/playlist-art/unsplash/chosen') return new Response(null, { status: 204 })
-    if (url.pathname === '/api/servers/1/playlist-art/preview')
+    if (url.pathname === '/api/libraries/1/playlist-art/unsplash/chosen') return new Response(null, { status: 204 })
+    if (url.pathname === '/api/libraries/1/playlist-art/preview')
       return json({ image: 'data:image/jpeg;base64,AAAA', fits: true, shown: 'NIGHT', rows: 1, font_px: 200, photos: 0 })
     return json([])
   })
@@ -140,7 +140,7 @@ it('finds photos on Unsplash, credits them, and tells Unsplash which is chosen',
   fireEvent.change(screen.getByRole('searchbox', { name: 'Search Unsplash' }), { target: { value: 'night road' } })
   fireEvent.click(await screen.findByRole('button', { name: 'a night road' }, { timeout: 2000 }))
   expect(changes.at(-1)).toMatchObject({ kind: 'photo', unsplash: { id: 'abc', photographer: 'A Photographer' } })
-  await vi.waitFor(() => expect(calls('/api/servers/1/playlist-art/unsplash/chosen')).toHaveLength(1))
+  await vi.waitFor(() => expect(calls('/api/libraries/1/playlist-art/unsplash/chosen')).toHaveLength(1))
   expect(await screen.findByText((_, el) => el?.textContent === 'Photo by A Photographer on Unsplash')).toBeInTheDocument()
 })
 

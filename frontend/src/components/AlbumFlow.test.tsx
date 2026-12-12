@@ -50,7 +50,7 @@ function renderFlow(
         <Routes>
           <Route
             path="/library/albums"
-            element={<AlbumFlow serverId={1} albums={list} total={120} mode={mode} want={want} remember={remember} />}
+            element={<AlbumFlow libraryId={1} albums={list} total={120} mode={mode} want={want} remember={remember} />}
           />
           <Route path="/library/albums/:key" element={<p>the album page</p>} />
         </Routes>
@@ -121,8 +121,8 @@ it('brings a clicked album to the front, and opens the one in front', () => {
 
 it('asks for the track lists of the albums in the crate, for the backs of the sleeves', async () => {
   renderFlow('crate')
-  await vi.waitFor(() => expect(asked.some((u) => u.pathname === '/api/servers/1/library/tracklists')).toBe(true))
-  const lists = asked.find((u) => u.pathname === '/api/servers/1/library/tracklists')!
+  await vi.waitFor(() => expect(asked.some((u) => u.pathname === '/api/libraries/1/library/tracklists')).toBe(true))
+  const lists = asked.find((u) => u.pathname === '/api/libraries/1/library/tracklists')!
   expect(lists.searchParams.getAll('albums').slice(0, 3)).toEqual(['500', '501', '502'])
   // Wear: shown under the album in the crate.
   expect(screen.getByText('1990 · 12 plays')).toBeInTheDocument()
@@ -175,7 +175,7 @@ it('jumps to a letter, lighting the one the album in front is under', () => {
             path="/library/albums"
             element={
               <AlbumFlow
-                serverId={1}
+                libraryId={1}
                 albums={listOf(albums)}
                 total={120}
                 mode="crate"
@@ -213,7 +213,7 @@ it('pops out the narrower jumps under a letter with many albums, a moment after 
             path="/library/albums"
             element={
               <AlbumFlow
-                serverId={1}
+                libraryId={1}
                 albums={listOf(albums)}
                 total={120}
                 mode="crate"
@@ -364,7 +364,7 @@ it('goes straight back to where it was, before the album there has arrived', () 
         <Routes>
           <Route
             path="/library/albums"
-            element={<AlbumFlow serverId={1} albums={listOf(more)} total={120} mode="stage" want={vi.fn()} remember="long-list" />}
+            element={<AlbumFlow libraryId={1} albums={listOf(more)} total={120} mode="stage" want={vi.fn()} remember="long-list" />}
           />
         </Routes>
       </MemoryRouter>

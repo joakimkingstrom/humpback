@@ -26,7 +26,7 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: Request) => {
       const url = new URL(input.url).pathname
-      if (url === '/api/servers')
+      if (url === '/api/libraries')
         return json([
           {
             id: 1,
@@ -40,8 +40,8 @@ beforeEach(() => {
             last_connected_at: null,
           },
         ])
-      if (url === '/api/servers/1/sync') return json({ active: null, last: { status: 'succeeded' }, counts: {} })
-      if (url === '/api/servers/1/mixes')
+      if (url === '/api/libraries/1/sync') return json({ active: null, last: { status: 'succeeded' }, counts: {} })
+      if (url === '/api/libraries/1/mixes')
         return json([
           {
             id: 3,

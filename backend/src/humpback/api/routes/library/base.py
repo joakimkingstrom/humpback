@@ -10,7 +10,7 @@ from fastapi import APIRouter
 
 from humpback.api.schemas import ArtistSummary
 
-router = APIRouter(prefix="/api/servers/{server_id}", tags=["library"])
+router = APIRouter(prefix="/api/libraries/{library_id}", tags=["library"])
 photos_router = APIRouter(prefix="/api/band-member-photos", tags=["library"])
 
 ArtistSort = Literal["title", "popularity", "plays", "rating", "added", "country"]

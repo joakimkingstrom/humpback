@@ -151,12 +151,12 @@ async def test_a_dials_first_guess_from_the_words_at_its_ends(
     """The worker asks the analyser for the words at each dial's ends, reads their numbers
     back, and the dial has its places from them before anyone has answered."""
     owner, sid = await owner_with_own_library(app)
-    server_id = await _folder()
+    library_id = await _folder()
     path = tmp_path / "sonic.db"
     data_dir = get_settings().data_dir
     results_file(path, SOUNDS)
     async with get_sessionmaker()() as db:
-        assert await sonic_file.read(db, path, data_dir) == {server_id: 4}
+        assert await sonic_file.read(db, path, data_dir) == {library_id: 4}
         await sonic_settings.write(db, path, data_dir)
     asked = json.loads((tmp_path / "words.json").read_text())["dial"]
     assert asked["heavy|low|0"] == "soft" and asked["heavy|high|1"] == "heavy music"
@@ -164,7 +164,7 @@ async def test_a_dials_first_guess_from_the_words_at_its_ends(
     assert len(asked) == 2 * 2 * len(sonic_words.TEMPLATES)
     # Not worked out yet: no guess, no places.
     async with get_sessionmaker()() as db:
-        assert await sonic_dials.place(db, data_dir, server_id) == {"heavy": 0, "energy": 0}
+        assert await sonic_dials.place(db, data_dir, library_id) == {"heavy": 0, "energy": 0}
 
     # The analyser has worked out heavy's (soft sounds like Lucky, heavy like Paranoid Android).
     con = sqlite3.connect(path)
@@ -183,12 +183,12 @@ async def test_a_dials_first_guess_from_the_words_at_its_ends(
         await sonic_settings.write(db, path, data_dir)
         assert sonic_words.start(data_dir, "heavy") is not None
         assert sonic_words.start(data_dir, "energy") is None
-        assert await sonic_dials.place(db, data_dir, server_id) == {"heavy": 4}
+        assert await sonic_dials.place(db, data_dir, library_id) == {"heavy": 4}
         rows = await db.execute(text("SELECT rating_key, heavy FROM track_analyses"))
         places = dict(rows.all())
-        assert await sonic_dials.place(db, data_dir, server_id) == {}  # (nothing new)
+        assert await sonic_dials.place(db, data_dir, library_id) == {}  # (nothing new)
     assert places[300] == 1.0 and places[303] == -1.0 and places[303] < places[301] < places[304]
-    url = f"/api/servers/{sid}/sonic"
+    url = f"/api/libraries/{sid}/sonic"
     assert (await owner.get(url)).json()["dials"] == ["heavy"]
     result = (await owner.get(f"{url}/heavier")).json()
     assert (result["guess"], result["guess_from"], result["placed"]) == (True, "words", 4)

@@ -15,21 +15,21 @@ const DEFAULT_FIELDS = FIELDS.filter((f) => f !== 'rating')
  * check what would change, then write it as one edit (undo it as a whole from the history).
  */
 export function PlexSync({
-  serverId,
+  libraryId,
   scope,
   scopeKey,
   canWrite,
   onWritten,
 }: {
-  serverId: number
+  libraryId: number
   scope: PlexSyncRequest['scope']
   scopeKey?: number
   canWrite: boolean
   onWritten?: () => void
 }) {
   const [fields, setFields] = useState<Set<SyncField>>(new Set(DEFAULT_FIELDS))
-  const preview = usePlexSyncPreview(serverId)
-  const write = usePlexSync(serverId)
+  const preview = usePlexSyncPreview(libraryId)
+  const write = usePlexSync(libraryId)
   const request: PlexSyncRequest = { scope, key: scopeKey ?? null, fields: FIELDS.filter((f) => fields.has(f)) }
   const toggle = (field: SyncField) => {
     preview.reset()

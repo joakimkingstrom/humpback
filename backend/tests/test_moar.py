@@ -29,7 +29,7 @@ def test_deep_cuts_to_favourites() -> None:
 @pytest.mark.db
 async def test_moar_by_the_artist(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    url = f"/api/servers/{sid}/player/moar"
+    url = f"/api/libraries/{sid}/player/moar"
 
     async def moar(exclude: list[int] | None = None) -> Any:
         return await owner.post(
@@ -71,7 +71,7 @@ async def test_moar_that_sounds_alike(app: FastAPI, plex: FakePlex, tmp_path: Pa
     assert (
         await owner.put("/api/auth/me/preferences", json=prefs, headers=CSRF)
     ).status_code == 200
-    url = f"/api/servers/{sid}/player/moar"
+    url = f"/api/libraries/{sid}/player/moar"
     # Only Karma Police sounds like Paranoid Android.
     got = await owner.post(url, json={"rating_key": 300}, headers=CSRF)
     assert got.status_code == 200 and got.json()["title"].startswith("Karma Police"), got.text

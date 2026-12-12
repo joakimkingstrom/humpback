@@ -138,11 +138,11 @@ class UserServer(TimestampMixin, Base):
     """A user's connection to a Plex server, using that user's own server access token."""
 
     __tablename__ = "user_servers"
-    __table_args__ = (UniqueConstraint("user_id", "server_id"),)
+    __table_args__ = (UniqueConstraint("user_id", "library_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    server_id: Mapped[int] = mapped_column(
+    library_id: Mapped[int] = mapped_column(
         ForeignKey("libraries.id", ondelete="CASCADE"), index=True
     )
     # Server access token, encrypted (purpose "user_server.access_token").

@@ -44,7 +44,7 @@ def test_similarity() -> None:
 
 def media(n: int, path: str, fmt: str, size: int, **tags: Any) -> MediaFile:
     return MediaFile(
-        id=n, server_id=1, path=path, size=size, mtime=1.0, format=fmt, duration_ms=200_000,
+        id=n, library_id=1, path=path, size=size, mtime=1.0, format=fmt, duration_ms=200_000,
         tags=tags, rating_key=None,
     )  # fmt: skip
 
@@ -160,16 +160,18 @@ async def test_finding_and_removing_duplicates(
     shutil.move(music / "other.flac", music / "other" / "Paranoid Android.flac")
 
     owner, sid = await owner_with_files(app, music)
-    base = f"/api/servers/{sid}/files"
+    base = f"/api/libraries/{sid}/files"
     assert (await owner.get(f"{base}/duplicates/latest")).json() is None
     scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
     await scan_music_files.func(scan_id=scan["id"])
 
     # Our own analysis has measured the FLAC (Plex's track 300), and found nothing up high.
     async with get_sessionmaker()() as db:
-        server_id = await db.scalar(select(Library.id))
+        library_id = await db.scalar(select(Library.id))
         measures = {"cutoff_hz": 16_100.4, "crest_db": 12.0, "clipped_share": 0.0}
-        db.add(TrackAnalysis(server_id=server_id, rating_key=300, audio_id="x", measures=measures))
+        db.add(
+            TrackAnalysis(library_id=library_id, rating_key=300, audio_id="x", measures=measures)
+        )
         await db.commit()
 
     job = (await owner.post(f"{base}/duplicates", headers=CSRF)).json()

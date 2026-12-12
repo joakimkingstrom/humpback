@@ -45,7 +45,7 @@ from humpback.library.queries import VARIOUS, like_pattern, plays_of, visible
 from humpback.tags.lyrics_kinds import Kind, best
 from humpback.tags.read import LYRICS_READER
 
-router = APIRouter(prefix="/api/servers/{server_id}", tags=["library"])
+router = APIRouter(prefix="/api/libraries/{library_id}", tags=["library"])
 
 TrackSort = Literal[
     "title",
@@ -81,7 +81,7 @@ LYRICS_OF = {
 }
 
 
-def _recent_plays(user_id: int, server_id: int, keys: Sequence[int] | None = None) -> Any:
+def _recent_plays(user_id: int, library_id: int, keys: Sequence[int] | None = None) -> Any:
     """(track, how often it was listened to in the last RECENT_DAYS days): the person's history
     (Plex plays and imports) matched to the library as the play counts are
     (`history.listen_counts`): by title and track or album artist, an artist scrobbled under
@@ -112,10 +112,12 @@ def _recent_plays(user_id: int, server_id: int, keys: Sequence[int] | None = Non
     found = (
         select(track.rating_key, func.sum(heard.c.n).label("n"))
         .select_from(heard)
-        .join(track, and_(track.server_id == server_id, track.title_norm == heard.c.track_key))
+        .join(track, and_(track.library_id == library_id, track.title_norm == heard.c.track_key))
         .outerjoin(
             artist,
-            and_(artist.server_id == track.server_id, artist.rating_key == track.artist_rating_key),
+            and_(
+                artist.library_id == track.library_id, artist.rating_key == track.artist_rating_key
+            ),
         )
         .where(or_(heard.c.artist_key == track.artist_key, heard.c.artist_key == artist.name_key))
         .group_by(track.rating_key)
@@ -126,7 +128,7 @@ def _recent_plays(user_id: int, server_id: int, keys: Sequence[int] | None = Non
 def _has_lyrics(kinds: tuple[str, ...]) -> ColumnElement[bool]:
     """Its files (read for lyrics) have lyrics of one of these kinds."""
     return exists().where(
-        MediaFile.server_id == Track.server_id,
+        MediaFile.library_id == Track.library_id,
         MediaFile.rating_key == Track.rating_key,
         MediaFile.reader >= LYRICS_READER,
         MediaFile.error.is_(None),
@@ -134,7 +136,7 @@ def _has_lyrics(kinds: tuple[str, ...]) -> ColumnElement[bool]:
     )
 
 
-def _covers_filter(which: str, server_id: int) -> ColumnElement[bool]:
+def _covers_filter(which: str, library_id: int) -> ColumnElement[bool]:
     """Tracks → Covers: a track that's a cover; or the original of a cover in the library
     (the cover's original, keyed as tracks are, is this track, and the cover is a track here)."""
     if which in ("only", "none"):
@@ -153,7 +155,7 @@ def _covers_filter(which: str, server_id: int) -> ColumnElement[bool]:
         SongCover.original_artist_key == Track.artist_key,
         SongCover.original_title_norm == Track.title_norm,
         exists().where(
-            cover.server_id == server_id,
+            cover.library_id == library_id,
             cover.artist_key == SongCover.artist_key,
             cover.title_norm == SongCover.title_norm,
         ),
@@ -162,7 +164,7 @@ def _covers_filter(which: str, server_id: int) -> ColumnElement[bool]:
 
 @router.get("/library/tracks", response_model=TrackListPage)
 async def list_tracks(
-    server_id: int,
+    library_id: int,
     db: DbDep,
     user: UserDep,
     q: str | None = Query(default=None, max_length=200),
@@ -219,7 +221,7 @@ async def list_tracks(
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Can't sort by {asked!r}")
         column, _, how = asked.partition(":")
         further.append((column, how == "desc"))
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     state, cond, where = visible(Track, user.id, us)
     plays = plays_of(state)
     last_played = func.greatest(state.last_viewed_at, state.last_listened_at)
@@ -243,7 +245,7 @@ async def list_tracks(
                 "live"
             ),
         )
-        .where(Album.server_id == us.server_id)
+        .where(Album.library_id == us.library_id)
         .cte("al")
         .prefix_with("MATERIALIZED")
     )
@@ -254,7 +256,7 @@ async def list_tracks(
             func.lower(func.coalesce(Artist.title_sort, Artist.title)).label("sort_name"),
             func.lower(func.btrim(Artist.title)).in_(sorted(VARIOUS)).label("various"),
         )
-        .where(Artist.server_id == us.server_id)
+        .where(Artist.library_id == us.library_id)
         .cte("ar")
         .prefix_with("MATERIALIZED")
     )
@@ -262,7 +264,7 @@ async def list_tracks(
 
     # (Only worked out for the whole library when that's what it's sorted by.)
     recent = (
-        _recent_plays(user.id, us.server_id).cte("recent").prefix_with("MATERIALIZED")
+        _recent_plays(user.id, us.library_id).cte("recent").prefix_with("MATERIALIZED")
         if sort == "recent" or any(column == "recent" for column, _ in further)
         else None
     )
@@ -291,7 +293,7 @@ async def list_tracks(
         )
     for tag_id in tag:
         tagged = select(ItemTag.rating_key).where(
-            ItemTag.server_id == us.server_id, ItemTag.tag_id == tag_id
+            ItemTag.library_id == us.library_id, ItemTag.tag_id == tag_id
         )
         filters.append(
             or_(
@@ -321,7 +323,7 @@ async def list_tracks(
     elif lyrics is not None:
         filters.append(_has_lyrics(LYRICS_OF[lyrics]))
     if covers is not None:
-        filters.append(_covers_filter(covers, us.server_id))
+        filters.append(_covers_filter(covers, us.library_id))
 
     # A song: its artist and its title without any suffix (each track on its own without one).
     # (Only told apart, never put in order, so compared as bytes: quicker to sort by.)
@@ -474,14 +476,14 @@ async def list_tracks(
                 .outerjoin(
                     Album,
                     and_(
-                        Album.server_id == Track.server_id,
+                        Album.library_id == Track.library_id,
                         Album.rating_key == Track.album_rating_key,
                     ),
                 )
                 .outerjoin(
                     Artist,
                     and_(
-                        Artist.server_id == Track.server_id,
+                        Artist.library_id == Track.library_id,
                         Artist.rating_key == Track.artist_rating_key,
                     ),
                 )
@@ -492,7 +494,7 @@ async def list_tracks(
     rows = [by_key[key] for key in keys if key in by_key]
 
     # How often each was played lately.
-    lately = dict((await db.execute(_recent_plays(user.id, us.server_id, keys))).all())
+    lately = dict((await db.execute(_recent_plays(user.id, us.library_id, keys))).all())
 
     # Each row's genres: its album's, else its artist's.
     owners = {r[0].album_rating_key for r in rows} | {r[0].artist_rating_key for r in rows}
@@ -501,7 +503,7 @@ async def list_tracks(
         select(ItemTag.rating_key, Tag.name)
         .join(Tag, Tag.id == ItemTag.tag_id)
         .where(
-            ItemTag.server_id == us.server_id,
+            ItemTag.library_id == us.library_id,
             ItemTag.rating_key.in_(owners),
             Tag.kind == "genre",
         )
@@ -515,7 +517,7 @@ async def list_tracks(
     found: dict[int, Kind | None] = {}
     lyric_rows = await db.execute(
         select(MediaFile.rating_key, MediaFile.lyrics).where(
-            MediaFile.server_id == us.server_id,
+            MediaFile.library_id == us.library_id,
             MediaFile.rating_key.in_(keys),
             MediaFile.reader >= LYRICS_READER,
             MediaFile.error.is_(None),
@@ -539,7 +541,7 @@ async def list_tracks(
             ),
         )
         .where(
-            Track.server_id == us.server_id,
+            Track.library_id == us.library_id,
             Track.rating_key.in_(keys),
             or_(SongCover.artist_key.is_not(None), Track.cover_of.is_not(None)),
         )
@@ -554,7 +556,7 @@ async def list_tracks(
         theirs, joined, seen = visible(one, user.id, us)
         types = (
             select(Track.file_format.label("name"))
-            .where(Track.server_id == us.server_id, Track.file_format.is_not(None))
+            .where(Track.library_id == us.library_id, Track.file_format.is_not(None))
             .distinct()
             .subquery()
         )

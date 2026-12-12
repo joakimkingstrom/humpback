@@ -168,13 +168,13 @@ async def _library(db: AsyncSession) -> int | None:
     counts = dict(
         (
             await db.execute(
-                select(TrackAnalysis.server_id, func.count()).group_by(TrackAnalysis.server_id)
+                select(TrackAnalysis.library_id, func.count()).group_by(TrackAnalysis.library_id)
             )
         ).all()
     )
     if own is not None and counts.get(own.id):
         return own.id
-    return max(counts, key=lambda server_id: counts[server_id]) if counts else None
+    return max(counts, key=lambda library_id: counts[library_id]) if counts else None
 
 
 def pack(shares: Any) -> bytes:
@@ -194,9 +194,9 @@ async def make(
     """Make this server's record, sign it and keep it. The caller commits."""
     now = now or utcnow()
     kept: dict[str, Any] = {"made": now.isoformat(), "from": me.id, "record": None}
-    server_id = await _library(db)
+    library_id = await _library(db)
     counted = None
-    if server_id is not None:
+    if library_id is not None:
         albums = {
             audio_id: int(album or 0)
             for audio_id, album in (
@@ -204,10 +204,10 @@ async def make(
                     select(TrackAnalysis.audio_id, Track.album_rating_key)
                     .join(
                         Track,
-                        (Track.server_id == TrackAnalysis.server_id)
+                        (Track.library_id == TrackAnalysis.library_id)
                         & (Track.rating_key == TrackAnalysis.rating_key),
                     )
-                    .where(TrackAnalysis.server_id == server_id)
+                    .where(TrackAnalysis.library_id == library_id)
                 )
             ).all()
         }

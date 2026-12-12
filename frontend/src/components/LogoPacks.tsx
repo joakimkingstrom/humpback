@@ -24,9 +24,9 @@ function JobProgress({ job, label }: { job: Schemas['ArtworkJobOut']; label: str
 }
 
 /** Export the images of artists marked Done or Custom as a zip (server owners only). */
-export function LogoPackExport({ serverId, plain }: { serverId: number; plain?: boolean }) {
-  const jobs = useArtworkJobs(serverId)
-  const exportJob = useStartExport(serverId)
+export function LogoPackExport({ libraryId, plain }: { libraryId: number; plain?: boolean }) {
+  const jobs = useArtworkJobs(libraryId)
+  const exportJob = useStartExport(libraryId)
   const latestExport = jobs.data?.find((j) => j.kind === 'export')
   return (
     <Card title="Export artist logos" plain={plain}>
@@ -58,10 +58,10 @@ export function LogoPackExport({ serverId, plain }: { serverId: number; plain?: 
 }
 
 /** Import a logo pack: preview the matches, then apply the chosen ones (server owners only). */
-export function LogoPackImport({ serverId, plain }: { serverId: number; plain?: boolean }) {
-  const jobs = useArtworkJobs(serverId)
-  const upload = useUploadPack(serverId)
-  const applyPack = useApplyPack(serverId)
+export function LogoPackImport({ libraryId, plain }: { libraryId: number; plain?: boolean }) {
+  const jobs = useArtworkJobs(libraryId)
+  const upload = useUploadPack(libraryId)
+  const applyPack = useApplyPack(libraryId)
   const [chosen, setChosen] = useState<Set<number>>(new Set())
   const latestImport = jobs.data?.find((j) => j.kind === 'import')
   const preview = upload.data

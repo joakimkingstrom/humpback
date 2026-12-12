@@ -125,13 +125,13 @@ class MetadataSuggestion(Base):
 
     __tablename__ = "metadata_suggestions"
     __table_args__ = (
-        Index("uq_metadata_suggestions", "server_id", "rating_key", "field", unique=True),
+        Index("uq_metadata_suggestions", "library_id", "rating_key", "field", unique=True),
         Index("ix_metadata_suggestions_state", "state", "field"),
         Index("ix_metadata_suggestions_group", "state", "field", "change", "peer_id"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     rating_key: Mapped[int] = mapped_column(BigInteger)
     kind: Mapped[str] = mapped_column(String(10))  # album | artist | track
     field: Mapped[str] = mapped_column(String(20))

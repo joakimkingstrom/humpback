@@ -88,12 +88,12 @@ FANART_FOR = 24 * 3600  # seconds an artist's fanart.tv list is kept (in memory)
 _fanart: dict[str, tuple[float, list[str]]] = {}
 
 
-async def presets(db: AsyncSession, server_id: int) -> list[PlaylistArtPreset]:
+async def presets(db: AsyncSession, library_id: int) -> list[PlaylistArtPreset]:
     """A server's presets, in order: the starter set the first time."""
     found = list(
         await db.scalars(
             select(PlaylistArtPreset)
-            .where(PlaylistArtPreset.server_id == server_id)
+            .where(PlaylistArtPreset.library_id == library_id)
             .order_by(PlaylistArtPreset.position, PlaylistArtPreset.id)
         )
     )
@@ -102,19 +102,19 @@ async def presets(db: AsyncSession, server_id: int) -> list[PlaylistArtPreset]:
     for i, (name, style, default, gigs) in enumerate(STARTERS):
         db.add(
             PlaylistArtPreset(
-                server_id=server_id, name=name, style=style.model_dump(), position=i,
+                library_id=library_id, name=name, style=style.model_dump(), position=i,
                 is_default=default, for_gigs=gigs,
             )
         )  # fmt: skip
     await db.commit()
-    return await presets(db, server_id)
+    return await presets(db, library_id)
 
 
 async def default_preset(
-    db: AsyncSession, server_id: int, *, gigs: bool = False
+    db: AsyncSession, library_id: int, *, gigs: bool = False
 ) -> PlaylistArtPreset:
     """The preset for one-click playlists (or gig playlists)."""
-    found = await presets(db, server_id)
+    found = await presets(db, library_id)
     chosen = next((p for p in found if (p.for_gigs if gigs else p.is_default)), None)
     return chosen or found[0]
 
@@ -333,22 +333,22 @@ def read_upload(settings: Settings, upload_id: str) -> bytes | None:
         return None
 
 
-async def style_for(db: AsyncSession, server_id: int, art: PlaylistArt) -> ArtStyle:
+async def style_for(db: AsyncSession, library_id: int, art: PlaylistArt) -> ArtStyle:
     """The style a playlist's image is drawn in: its preset (or the default), its colours."""
     preset = await db.get(PlaylistArtPreset, art.preset_id) if art.preset_id else None
-    if preset is None or preset.server_id != server_id:
-        preset = await default_preset(db, server_id, gigs=art.gigs)
+    if preset is None or preset.library_id != library_id:
+        preset = await default_preset(db, library_id, gigs=art.gigs)
     style = ArtStyle.model_validate(preset.style)
     if art.colors:
         style = style.model_copy(update={"colors": art.colors})
     return style
 
 
-async def artist_mbid(db: AsyncSession, server_id: int, artist_key: int | None) -> str | None:
+async def artist_mbid(db: AsyncSession, library_id: int, artist_key: int | None) -> str | None:
     if artist_key is None:
         return None
     mbid = await db.scalar(
-        select(Artist.mbid).where(Artist.server_id == server_id, Artist.rating_key == artist_key)
+        select(Artist.mbid).where(Artist.library_id == library_id, Artist.rating_key == artist_key)
     )
     return mbid if mbid and musicbrainz.MBID.fullmatch(mbid) else None
 
@@ -409,7 +409,7 @@ async def apply(
     art = PlaylistArt.model_validate(playlist.art or {})
     if art.kind == "none" or playlist.playlist_key is None:
         return
-    style = await style_for(db, us.server_id, art)
+    style = await style_for(db, us.library_id, art)
     upload = read_upload(settings, art.upload) if art.kind == "upload" and art.upload else None
     if art.kind == "photo" and art.unsplash is not None:
         upload = await picture(http, art.unsplash.url)
@@ -417,7 +417,7 @@ async def apply(
     artist = art.artist_key or main_artist(songs)
     mbid = None
     if style.background == "artist" and upload is None:
-        mbid = await artist_mbid(db, us.server_id, artist)
+        mbid = await artist_mbid(db, us.library_id, artist)
     inputs = json.dumps(
         [playlist.playlist_key, playlist.name, style.model_dump(), art.seed, art.kind,
          art.upload, art.name_on_upload, art.photo, thumbs, mbid,

@@ -84,7 +84,7 @@ afterEach(() => {
 const show = (card: 'folders' | 'pictures' = 'folders') =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      {card === 'folders' ? <FoldersCard serverId={7} /> : <PicturesCard serverId={7} />}
+      {card === 'folders' ? <FoldersCard libraryId={7} /> : <PicturesCard libraryId={7} />}
     </QueryClientProvider>,
   )
 
@@ -209,5 +209,5 @@ it('saves chosen pictures as artist.jpg, and writes the current ones', async () 
   await vi.waitFor(() => expect(save).toHaveAttribute('aria-checked', 'true'))
   fireEvent.click(screen.getByRole('button', { name: 'Write now' }))
   expect(await screen.findByText(/3 written, 4 already there, 1 skipped/)).toBeTruthy()
-  expect(asked).toEqual(['PUT /api/servers/7/artwork/folder', 'POST /api/own-library/artist-pictures'])
+  expect(asked).toEqual(['PUT /api/libraries/7/artwork/folder', 'POST /api/own-library/artist-pictures'])
 })

@@ -103,7 +103,7 @@ export function PlaylistsPage() {
       <p className="mb-4 text-sm text-muted">
         Playlists built from artists, tracks, and genres, saved to the library under your own account.
       </p>
-      {blocker ?? <Playlists serverId={active!.id} />}
+      {blocker ?? <Playlists libraryId={active!.id} />}
     </>
   )
 }
@@ -202,16 +202,16 @@ const CARD_VIEWS: [CardView, string][] = [
 ]
 
 /** Import (folded away), with how the playlists are shown on its row, then the playlists. */
-function Playlists({ serverId }: { serverId: number }) {
+function Playlists({ libraryId }: { libraryId: number }) {
   const [view, setView] = useStoredChoice<CardView>('playlists-view', ['covers', 'details'], 'covers')
   return (
     <div className="space-y-6">
       <PlaylistImport
-        serverId={serverId}
+        libraryId={libraryId}
         extra={<Segmented label="Show the playlists as" value={view} options={CARD_VIEWS} onChange={setView} size="sm" />}
       />
-      <PlaylistList serverId={serverId} view={view} />
-      <PlexPlaylists serverId={serverId} />
+      <PlaylistList libraryId={libraryId} view={view} />
+      <PlexPlaylists libraryId={libraryId} />
     </div>
   )
 }
@@ -225,13 +225,13 @@ function imageHasName(p: Playlist) {
 }
 
 /** The playlist's image: the one uploaded to Plex, else a few of its album covers. */
-function PlaylistPicture({ serverId, playlist, className = '' }: { serverId: number; playlist: Playlist; className?: string }) {
+function PlaylistPicture({ libraryId, playlist, className = '' }: { libraryId: number; playlist: Playlist; className?: string }) {
   const covers = (playlist.last_result as Result).covers ?? []
   const applied = playlist.art?.applied
   if (applied)
     return (
       <img
-        src={`/api/servers/${serverId}/playlists/${playlist.id}/image?v=${applied}`}
+        src={`/api/libraries/${libraryId}/playlists/${playlist.id}/image?v=${applied}`}
         alt=""
         loading="lazy"
         className={`aspect-square object-cover ${className}`}
@@ -241,14 +241,14 @@ function PlaylistPicture({ serverId, playlist, className = '' }: { serverId: num
     return (
       <span className={`grid aspect-square grid-cols-2 overflow-hidden ${className}`} aria-hidden>
         {covers.slice(0, 4).map((c) => (
-          <img key={c} src={imageUrl(serverId, c, 200) ?? undefined} alt="" loading="lazy" className="size-full object-cover" />
+          <img key={c} src={imageUrl(libraryId, c, 200) ?? undefined} alt="" loading="lazy" className="size-full object-cover" />
         ))}
       </span>
     )
   if (covers.length > 0)
     return (
       <img
-        src={imageUrl(serverId, covers[0], 400) ?? undefined}
+        src={imageUrl(libraryId, covers[0], 400) ?? undefined}
         alt=""
         loading="lazy"
         className={`aspect-square object-cover ${className}`}
@@ -337,9 +337,9 @@ function Icon({ name, className = 'size-4' }: { name: keyof typeof ICONS; classN
 
 /** Your other playlists in Plex (made in Plex or Plexamp, or imported from a file or a link):
  * to play, and (not in Play) a regular one brought into Humpback to edit. */
-function PlexPlaylists({ serverId }: { serverId: number }) {
-  const found = usePlexPlaylists(serverId)
-  const adopt = useAdoptPlexPlaylist(serverId)
+function PlexPlaylists({ libraryId }: { libraryId: number }) {
+  const found = usePlexPlaylists(libraryId)
+  const adopt = useAdoptPlexPlaylist(libraryId)
   const play = usePlayMode()
   const [error, setError] = useState<string | null>(null)
   if (!found.data?.length) return null
@@ -355,8 +355,8 @@ function PlexPlaylists({ serverId }: { serverId: number }) {
       {error && <Notice tone="error">{error}</Notice>}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="Other playlists">
         {found.data.map((p: PlexPlaylist) => {
-          const pic = imageUrl(serverId, p.picture, 400)
-          const go = () => void start(serverId, { kind: 'playlist', key: p.key }, p.title)
+          const pic = imageUrl(libraryId, p.picture, 400)
+          const go = () => void start(libraryId, { kind: 'playlist', key: p.key }, p.title)
           return (
             <li key={p.key} className="pop-art group relative overflow-hidden rounded-2xl bg-surface-2">
               <button type="button" onClick={go} aria-label={`Play ${p.title}`} className="block w-full">
@@ -414,7 +414,7 @@ function PlexPlaylists({ serverId }: { serverId: number }) {
 
 /** Details, edit, rebuild and delete: icon buttons with tooltips. */
 function PlaylistActions({
-  serverId,
+  libraryId,
   playlist,
   onInfo,
   onDelete,
@@ -422,7 +422,7 @@ function PlaylistActions({
   className,
   buttonClass,
 }: {
-  serverId: number
+  libraryId: number
   playlist: Playlist
   onInfo: () => void
   onDelete: () => void
@@ -430,7 +430,7 @@ function PlaylistActions({
   className: string
   buttonClass: string
 }) {
-  const rebuild = useRebuildPlaylist(serverId)
+  const rebuild = useRebuildPlaylist(libraryId)
   const building = playlist.status === 'queued' || playlist.status === 'running'
   return (
     <div className={className}>
@@ -474,7 +474,7 @@ function songsAndLength(result: Result) {
 
 /** What doesn't fit on a card: the description, the setlists' songs, when it's rebuilt, the
  * artists, and the M3U8 downloads. */
-function PlaylistInfo({ serverId, playlist, onClose }: { serverId: number; playlist: Playlist; onClose: () => void }) {
+function PlaylistInfo({ libraryId, playlist, onClose }: { libraryId: number; playlist: Playlist; onClose: () => void }) {
   const result = playlist.last_result as Result
   return (
     <Dialog
@@ -485,7 +485,7 @@ function PlaylistInfo({ serverId, playlist, onClose }: { serverId: number; playl
     >
       <div className="space-y-4 text-sm">
         <div className="flex items-start gap-4">
-          <PlaylistPicture serverId={serverId} playlist={playlist} className="pop-art pop-thin w-24 shrink-0 rounded-lg" />
+          <PlaylistPicture libraryId={libraryId} playlist={playlist} className="pop-art pop-thin w-24 shrink-0 rounded-lg" />
           <div className="min-w-0 space-y-2">
             {playlist.description && <p className="leading-relaxed">{playlist.description}</p>}
             <StatusBadge playlist={playlist} />
@@ -519,13 +519,13 @@ function PlaylistInfo({ serverId, playlist, onClose }: { serverId: number; playl
             <>
               <dt className="text-muted">Download (M3U8)</dt>
               <dd>
-                <a href={`/api/servers/${serverId}/playlists/${playlist.id}/export.m3u8`} download className="text-accent underline">
+                <a href={`/api/libraries/${libraryId}/playlists/${playlist.id}/export.m3u8`} download className="text-accent underline">
                   Whole file paths
                 </a>
                 {' · '}
                 <Tooltip content="Paths relative to your music folder: save the file in that folder.">
                   <a
-                    href={`/api/servers/${serverId}/playlists/${playlist.id}/export.m3u8?paths=relative`}
+                    href={`/api/libraries/${libraryId}/playlists/${playlist.id}/export.m3u8?paths=relative`}
                     download
                     className="text-accent underline"
                   >
@@ -541,8 +541,8 @@ function PlaylistInfo({ serverId, playlist, onClose }: { serverId: number; playl
   )
 }
 
-function PlaylistList({ serverId, view }: { serverId: number; view: CardView }) {
-  const playlists = usePlaylists(serverId)
+function PlaylistList({ libraryId, view }: { libraryId: number; view: CardView }) {
+  const playlists = usePlaylists(libraryId)
   const play = usePlayMode()
   const [deleting, setDeleting] = useState<Playlist | null>(null)
   const [info, setInfo] = useState<Playlist | null>(null)
@@ -578,10 +578,10 @@ function PlaylistList({ serverId, view }: { serverId: number; view: CardView }) 
             return (
               <li key={p.id} className="pop-art group relative overflow-hidden rounded-2xl bg-surface-2">
                 <Link to={`/library/playlists/${p.id}/songs`} aria-label={`Open ${p.name}`} className="block">
-                  <PlaylistPicture serverId={serverId} playlist={p} className="w-full transition-opacity group-hover:opacity-90" />
+                  <PlaylistPicture libraryId={libraryId} playlist={p} className="w-full transition-opacity group-hover:opacity-90" />
                 </Link>
                 <PlaylistActions
-                  serverId={serverId}
+                  libraryId={libraryId}
                   playlist={p}
                   onInfo={() => setInfo(p)}
                   onDelete={() => setDeleting(p)}
@@ -621,7 +621,7 @@ function PlaylistList({ serverId, view }: { serverId: number; view: CardView }) 
                 <Card className="h-full">
                   <div className="flex gap-4">
                     <Link to={`/library/playlists/${p.id}/songs`} aria-label={`Open ${p.name}`} className="w-28 shrink-0">
-                      <PlaylistPicture serverId={serverId} playlist={p} className="pop-art pop-thin w-full rounded-lg hover:opacity-90" />
+                      <PlaylistPicture libraryId={libraryId} playlist={p} className="pop-art pop-thin w-full rounded-lg hover:opacity-90" />
                     </Link>
                     <div className="flex min-w-0 flex-1 flex-col gap-2">
                       <div className="flex items-start justify-between gap-3">
@@ -654,7 +654,7 @@ function PlaylistList({ serverId, view }: { serverId: number; view: CardView }) 
                       )}
                       <p className="text-xs text-muted">{scheduleText(p.schedule)}</p>
                       <PlaylistActions
-                        serverId={serverId}
+                        libraryId={libraryId}
                         playlist={p}
                         onInfo={() => setInfo(p)}
                         onDelete={() => setDeleting(p)}
@@ -670,14 +670,14 @@ function PlaylistList({ serverId, view }: { serverId: number; view: CardView }) 
           })}
         </ul>
       )}
-      {shownInfo && <PlaylistInfo serverId={serverId} playlist={shownInfo} onClose={() => setInfo(null)} />}
-      {deleting && <DeleteDialog serverId={serverId} playlist={deleting} onClose={() => setDeleting(null)} />}
+      {shownInfo && <PlaylistInfo libraryId={libraryId} playlist={shownInfo} onClose={() => setInfo(null)} />}
+      {deleting && <DeleteDialog libraryId={libraryId} playlist={deleting} onClose={() => setDeleting(null)} />}
     </div>
   )
 }
 
-function DeleteDialog({ serverId, playlist, onClose }: { serverId: number; playlist: Playlist; onClose: () => void }) {
-  const remove = useDeletePlaylist(serverId)
+function DeleteDialog({ libraryId, playlist, onClose }: { libraryId: number; playlist: Playlist; onClose: () => void }) {
+  const remove = useDeletePlaylist(libraryId)
   const [fromPlex, setFromPlex] = useState(playlist.playlist_key !== null)
   return (
     <Dialog title={`Delete “${playlist.name}”?`} onClose={onClose}>
@@ -716,14 +716,14 @@ function DeleteDialog({ serverId, playlist, onClose }: { serverId: number; playl
 export function PlaylistSongsPage() {
   const { active, blocker } = useLibraryServer()
   const id = Number(useParams().id)
-  return blocker ?? <PlaylistSongs serverId={active!.id} id={id} />
+  return blocker ?? <PlaylistSongs libraryId={active!.id} id={id} />
 }
 
-function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
-  const playlists = usePlaylists(serverId)
+function PlaylistSongs({ libraryId, id }: { libraryId: number; id: number }) {
+  const playlists = usePlaylists(libraryId)
   const playlist = playlists.data?.find((p) => p.id === id)
-  const songs = usePlaylistSongs(serverId, id, playlist?.last_built_at)
-  const setTracks = useSetPlaylistTracks(serverId, id)
+  const songs = usePlaylistSongs(libraryId, id, playlist?.last_built_at)
+  const setTracks = useSetPlaylistTracks(libraryId, id)
   // A change just made (one moved or taken out), shown until the playlist's own list has it.
   const [changed, setChanged] = useState<{ keys: number[]; of: unknown } | null>(null)
   // The one being dragged, and where it would go (its place among the rest).
@@ -771,7 +771,7 @@ function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
       </Link>
       <div className="flex flex-col gap-5 sm:flex-row sm:items-end">
         <PlaylistPicture
-          serverId={serverId}
+          libraryId={libraryId}
           playlist={playlist}
           className="pop-art w-40 shrink-0 self-center rounded-xl shadow-lg sm:self-auto"
         />
@@ -790,7 +790,7 @@ function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
             <span>{playlist.by_hand ? 'Made by hand' : scheduleText(playlist.schedule)}</span>
           </p>
           <PlaylistActions
-            serverId={serverId}
+            libraryId={libraryId}
             playlist={playlist}
             onInfo={() => setInfo(true)}
             onDelete={() => setDeleting(true)}
@@ -819,7 +819,7 @@ function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
                 className={`relative flex items-center gap-3 py-2 text-sm ${drag?.key === s.rating_key ? 'opacity-40' : ''}`}
                 {...menuProps(() => ({
                   kind: 'song',
-                  serverId,
+                  libraryId,
                   key: s.rating_key,
                   title: s.title,
                   artist: s.artist,
@@ -873,7 +873,13 @@ function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
                   </Tooltip>
                 )}
                 <span className="w-7 shrink-0 text-right text-xs text-muted tabular-nums">{i + 1}</span>
-                <Artwork serverId={serverId} path={s.thumb} title={s.album ?? s.title} size={96} className="size-10 shrink-0 rounded-md!" />
+                <Artwork
+                  libraryId={libraryId}
+                  path={s.thumb}
+                  title={s.album ?? s.title}
+                  size={96}
+                  className="size-10 shrink-0 rounded-md!"
+                />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{s.title}</p>
                   <p className="truncate text-xs text-muted">
@@ -881,7 +887,7 @@ function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
                       <Link
                         to={`/library/artists/${s.artist_key}`}
                         className="hover:text-text hover:underline"
-                        {...menuProps({ kind: 'artist', serverId, key: s.artist_key, title: s.artist ?? 'Artist' })}
+                        {...menuProps({ kind: 'artist', libraryId, key: s.artist_key, title: s.artist ?? 'Artist' })}
                       >
                         {s.artist}
                       </Link>
@@ -897,7 +903,7 @@ function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
                             className="hover:text-text hover:underline"
                             {...menuProps({
                               kind: 'album',
-                              serverId,
+                              libraryId,
                               key: s.album_key,
                               title: s.album,
                               artist: s.artist,
@@ -915,7 +921,7 @@ function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
                   </p>
                 </div>
                 <span className="max-sm:hidden">
-                  <RateStars serverId={serverId} ratingKey={s.rating_key} value={s.rating} label={`Rate ${s.title}`} size="size-3.5" />
+                  <RateStars libraryId={libraryId} ratingKey={s.rating_key} value={s.rating} label={`Rate ${s.title}`} size="size-3.5" />
                 </span>
                 <span className="w-10 shrink-0 text-right text-xs text-muted tabular-nums">{formatDuration(s.duration_ms)}</span>
                 {editable && shown.length > 1 && (
@@ -935,8 +941,8 @@ function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
           </ol>
         )}
       </Card>
-      {info && <PlaylistInfo serverId={serverId} playlist={playlist} onClose={() => setInfo(false)} />}
-      {deleting && <DeleteDialog serverId={serverId} playlist={playlist} onClose={() => setDeleting(false)} />}
+      {info && <PlaylistInfo libraryId={libraryId} playlist={playlist} onClose={() => setInfo(false)} />}
+      {deleting && <DeleteDialog libraryId={libraryId} playlist={playlist} onClose={() => setDeleting(false)} />}
     </div>
   )
 }
@@ -954,16 +960,16 @@ export function PlaylistEditorPage() {
         <h2 className="mt-1 text-xl font-bold tracking-tight">{playlistId === null ? 'New playlist' : 'Edit playlist'}</h2>
       </div>
       {blocker ??
-        (playlistId === null ? <Builder serverId={active!.id} initial={null} /> : <LoadPlaylist serverId={active!.id} id={playlistId} />)}
+        (playlistId === null ? <Builder libraryId={active!.id} initial={null} /> : <LoadPlaylist libraryId={active!.id} id={playlistId} />)}
     </>
   )
 }
 
-function LoadPlaylist({ serverId, id }: { serverId: number; id: number }) {
-  const playlist = usePlaylist(serverId, id)
+function LoadPlaylist({ libraryId, id }: { libraryId: number; id: number }) {
+  const playlist = usePlaylist(libraryId, id)
   if (playlist.isPending) return <Spinner />
   if (playlist.isError) return <Notice tone="error">{errorMessage(playlist.error)}</Notice>
-  return <Builder key={id} serverId={serverId} initial={playlist.data} />
+  return <Builder key={id} libraryId={libraryId} initial={playlist.data} />
 }
 
 type Draft = {
@@ -1098,7 +1104,7 @@ function definitionOf(draft: Draft): Definition | null {
   }
 }
 
-function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDetail | null }) {
+function Builder({ libraryId, initial }: { libraryId: number; initial: PlaylistDetail | null }) {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   // From History → Rediscover ("Make a playlist"): forgotten favourites, refreshed weekly.
@@ -1113,7 +1119,7 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
   })
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }))
   const definition = useDebounced(definitionOf(draft), 350)
-  const save = useSavePlaylist(serverId, initial?.id ?? null)
+  const save = useSavePlaylist(libraryId, initial?.id ?? null)
 
   const addArtists = (artists: SeedArtist[]) =>
     setDraft((d) => {
@@ -1149,7 +1155,7 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
     started.current = true
     const name = params.get('name') ?? ''
     const kind = params.get('kind') ?? 'genre'
-    fetchTagArtists(serverId, tagId)
+    fetchTagArtists(libraryId, tagId)
       .then((artists) => {
         addArtists(artists)
         setDraft((d) => ({
@@ -1168,7 +1174,7 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
       <div className="space-y-4">
         <Card title="1. Start from">
           <StartFrom
-            serverId={serverId}
+            libraryId={libraryId}
             onArtist={(a) => addArtists([a])}
             onTrack={addTrack}
             onGenre={(name, artists) => {
@@ -1218,13 +1224,13 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
               ))}
             </ul>
           )}
-          <Chosen draft={draft} serverId={serverId} set={set} />
+          <Chosen draft={draft} libraryId={libraryId} set={set} />
         </Card>
         {(draft.artists.length > 0 || draft.tracks.length > 0) && (
-          <Suggestions serverId={serverId} draft={draft} onArtist={(a) => addArtists([a])} onTrack={addTrack} />
+          <Suggestions libraryId={libraryId} draft={draft} onArtist={(a) => addArtists([a])} onTrack={addTrack} />
         )}
         <Card title="2. Keep">
-          <Rules draft={draft} set={set} serverId={serverId} />
+          <Rules draft={draft} set={set} libraryId={libraryId} />
         </Card>
         <Card title="3. Save">
           <div className="space-y-3">
@@ -1253,7 +1259,7 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
             <div className="space-y-1.5">
               <span className="block text-sm font-medium">Image</span>
               <PlaylistImagePicker
-                serverId={serverId}
+                libraryId={libraryId}
                 title={draft.name}
                 art={draft.art}
                 onChange={(art) => set({ art })}
@@ -1277,7 +1283,7 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
         </Card>
       </div>
       <div className="min-w-0 lg:sticky lg:top-4 lg:self-start">
-        <Preview serverId={serverId} definition={definition} />
+        <Preview libraryId={libraryId} definition={definition} />
       </div>
     </div>
   )
@@ -1340,22 +1346,22 @@ function foundSet(d: Draft, k: Found, on: boolean): Draft {
 }
 
 function StartFrom({
-  serverId,
+  libraryId,
   onArtist,
   onTrack,
   onGenre,
 }: {
-  serverId: number
+  libraryId: number
   onArtist: (a: SeedArtist) => void
   onTrack: (t: SeedTrack) => void
   onGenre: (name: string, artists: SeedArtist[]) => void
 }) {
   const [query, setQuery] = useState('')
   const q = useDebounced(query.trim(), 250)
-  const results = usePlaylistSearch(serverId, q)
-  const genres = useTags(serverId, 'genre')
-  const styles = useTags(serverId, 'style')
-  const moods = useTags(serverId, 'mood')
+  const results = usePlaylistSearch(libraryId, q)
+  const genres = useTags(libraryId, 'genre')
+  const styles = useTags(libraryId, 'style')
+  const moods = useTags(libraryId, 'mood')
   const [genreError, setGenreError] = useState<string | null>(null)
   const [loadingGenre, setLoadingGenre] = useState(false)
 
@@ -1371,7 +1377,7 @@ function StartFrom({
     setGenreError(null)
     setLoadingGenre(true)
     try {
-      const artists = await fetchTagArtists(serverId, id)
+      const artists = await fetchTagArtists(libraryId, id)
       if (artists.length === 0) setGenreError(`No artists found for ${name}.`)
       else onGenre(name, artists)
     } catch (e) {
@@ -1412,7 +1418,7 @@ function StartFrom({
                 {results.data.artists.map((a) => (
                   <ResultRow
                     key={a.rating_key}
-                    serverId={serverId}
+                    libraryId={libraryId}
                     thumb={a.thumb}
                     title={a.title}
                     round
@@ -1425,7 +1431,7 @@ function StartFrom({
                 {results.data.tracks.map((t) => (
                   <ResultRow
                     key={t.rating_key}
-                    serverId={serverId}
+                    libraryId={libraryId}
                     thumb={t.thumb}
                     title={t.title}
                     subtitle={t.artist}
@@ -1453,7 +1459,7 @@ function ResultGroup({ title, children }: { title: string; children: ReactNode[]
 }
 
 function ResultRow({
-  serverId,
+  libraryId,
   thumb,
   title,
   subtitle,
@@ -1461,7 +1467,7 @@ function ResultRow({
   onAdd,
   label,
 }: {
-  serverId: number
+  libraryId: number
   thumb: string | null
   title: string
   subtitle?: string | null
@@ -1477,7 +1483,7 @@ function ResultRow({
         aria-label={label}
         className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-surface-2"
       >
-        <Artwork serverId={serverId} path={thumb} title={title} size={64} round={round} className="size-8 shrink-0 text-xs" />
+        <Artwork libraryId={libraryId} path={thumb} title={title} size={64} round={round} className="size-8 shrink-0 text-xs" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm">{title}</span>
           {subtitle && <span className="block truncate text-xs text-muted">{subtitle}</span>}
@@ -1490,7 +1496,7 @@ function ResultRow({
   )
 }
 
-function Chosen({ draft, serverId, set }: { draft: Draft; serverId: number; set: (patch: Partial<Draft>) => void }) {
+function Chosen({ draft, libraryId, set }: { draft: Draft; libraryId: number; set: (patch: Partial<Draft>) => void }) {
   if (draft.artists.length === 0 && draft.tracks.length === 0)
     return hasFinder(draft) ? null : (
       <p className="mt-3 text-sm text-muted">Nothing chosen yet. Artists bring all their tracks; tracks are always included.</p>
@@ -1514,13 +1520,13 @@ function Chosen({ draft, serverId, set }: { draft: Draft; serverId: number; set:
                 label={`Remove ${a.title}`}
                 onRemove={() => set({ artists: draft.artists.filter((x) => x.rating_key !== a.rating_key) })}
               >
-                <Artwork serverId={serverId} path={a.thumb} title={a.title} size={64} round className="-ml-2 size-5 text-[10px]" />
+                <Artwork libraryId={libraryId} path={a.thumb} title={a.title} size={64} round className="-ml-2 size-5 text-[10px]" />
                 {a.title}
               </Removable>
             ))}
           </ul>
           {draft.genres.length > 0 && <p className="mt-1.5 text-xs text-muted">Started from {draft.genres.join(', ')}.</p>}
-          <SoundsLike serverId={serverId} draft={draft} set={set} />
+          <SoundsLike libraryId={libraryId} draft={draft} set={set} />
         </div>
       )}
       {draft.tracks.length > 0 && (
@@ -1557,10 +1563,10 @@ const ASTRAY: [string, string][] = [
 /** A sound of your own: also the tracks that sound like the chosen artists', by Humpback's
  * own analysis (so only once there is one), how far astray it may go, and the artists it
  * mustn't sound like. */
-function SoundsLike({ serverId, draft, set }: { serverId: number; draft: Draft; set: (patch: Partial<Draft>) => void }) {
-  const analysed = useSonicStatus(serverId).data?.available ?? false
+function SoundsLike({ libraryId, draft, set }: { libraryId: number; draft: Draft; set: (patch: Partial<Draft>) => void }) {
+  const analysed = useSonicStatus(libraryId).data?.available ?? false
   const [q, setQ] = useState('')
-  const search = usePlaylistSearch(serverId, draft.sound ? q.trim() : '')
+  const search = usePlaylistSearch(libraryId, draft.sound ? q.trim() : '')
   const sound = draft.sound
   if (!analysed && !sound) return null
   const taken = new Set([...draft.artists.map((a) => a.rating_key), ...(sound?.notArtists ?? []).map((a) => a.key)])
@@ -1645,19 +1651,19 @@ function AddChip({ children, onAdd, label }: { children: ReactNode; onAdd: () =>
 }
 
 function Suggestions({
-  serverId,
+  libraryId,
   draft,
   onArtist,
   onTrack,
 }: {
-  serverId: number
+  libraryId: number
   draft: Draft
   onArtist: (a: SeedArtist) => void
   onTrack: (t: SeedTrack) => void
 }) {
   const artistKeys = draft.artists.map((a) => a.rating_key)
   const trackKeys = draft.tracks.map((t) => t.rating_key)
-  const suggestions = useSuggestions(serverId, artistKeys, trackKeys)
+  const suggestions = useSuggestions(libraryId, artistKeys, trackKeys)
   const chosenArtists = new Set(artistKeys)
   const chosenTracks = new Set(trackKeys)
   const data = suggestions.data
@@ -1739,12 +1745,12 @@ function RuleRow({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-function Rules({ draft, set, serverId }: { draft: Draft; set: (patch: Partial<Draft>) => void; serverId: number }) {
+function Rules({ draft, set, libraryId }: { draft: Draft; set: (patch: Partial<Draft>) => void; libraryId: number }) {
   const both = draft.minRating !== null && draft.topPercent > 0
-  const instruments = useHasInstruments(serverId, draft.instrument)
+  const instruments = useHasInstruments(libraryId, draft.instrument)
   return (
     <div className="space-y-4 text-sm">
-      <TagRule serverId={serverId} tags={draft.tags} onChange={(tags) => set({ tags })} />
+      <TagRule libraryId={libraryId} tags={draft.tags} onChange={(tags) => set({ tags })} />
       <RuleRow label="Your rating at least">
         <StarRating value={draft.minRating} onChange={(minRating) => set({ minRating })} label="Minimum rating" />
         {draft.minRating === null ? (
@@ -1777,7 +1783,7 @@ function Rules({ draft, set, serverId }: { draft: Draft; set: (patch: Partial<Dr
       </RuleRow>
       {instruments && (
         <RuleRow label="Instrument (beta)">
-          <InstrumentPick serverId={serverId} value={draft.instrument} onChange={(instrument) => set({ instrument })} />
+          <InstrumentPick libraryId={libraryId} value={draft.instrument} onChange={(instrument) => set({ instrument })} />
           {draft.instrument && (
             <span className="text-xs text-muted">
               Beta: Humpback’s own guess. It finds the tracks where an instrument stands out most, and can’t yet say whether a track has it
@@ -1822,7 +1828,7 @@ function Rules({ draft, set, serverId }: { draft: Draft; set: (patch: Partial<Dr
         />
       </RuleRow>
       <DjDials
-        serverId={serverId}
+        libraryId={libraryId}
         value={draft.dials}
         onChange={(dials) => set({ dials })}
         own={draft.ownDials}
@@ -1838,10 +1844,10 @@ function Rules({ draft, set, serverId }: { draft: Draft; set: (patch: Partial<Dr
 }
 
 /** "Only songs with these genres, styles or moods" (on their album or artist). */
-function TagRule({ serverId, tags, onChange }: { serverId: number; tags: RuleTag[]; onChange: (tags: RuleTag[]) => void }) {
-  const genres = useTags(serverId, 'genre')
-  const styles = useTags(serverId, 'style')
-  const moods = useTags(serverId, 'mood')
+function TagRule({ libraryId, tags, onChange }: { libraryId: number; tags: RuleTag[]; onChange: (tags: RuleTag[]) => void }) {
+  const genres = useTags(libraryId, 'genre')
+  const styles = useTags(libraryId, 'style')
+  const moods = useTags(libraryId, 'mood')
   const have = new Set(tags.map((t) => t.id))
   const groups: [string, Schemas['TagOut'][] | undefined][] = [
     ['Genres', genres.data],
@@ -1886,8 +1892,8 @@ function TagRule({ serverId, tags, onChange }: { serverId: number; tags: RuleTag
 
 type Song = Schemas['PlaylistSong']
 
-function Preview({ serverId, definition }: { serverId: number; definition: Definition | null }) {
-  const preview = usePreview(serverId, definition)
+function Preview({ libraryId, definition }: { libraryId: number; definition: Definition | null }) {
+  const preview = usePreview(libraryId, definition)
   return (
     <Card title="Preview" action={preview.isFetching ? <Spinner small /> : undefined}>
       {definition === null ? (
@@ -1911,7 +1917,7 @@ function Preview({ serverId, definition }: { serverId: number; definition: Defin
           <ol className="max-h-[60vh] space-y-1 overflow-y-auto pr-1">
             {preview.data.songs.map((s: Song) => (
               <li key={s.rating_key} className="flex items-center gap-2">
-                <Artwork serverId={serverId} path={s.thumb} title={s.title} size={64} className="size-9 shrink-0 text-xs" />
+                <Artwork libraryId={libraryId} path={s.thumb} title={s.title} size={64} className="size-9 shrink-0 text-xs" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm">{s.title}</span>
                   <span className="block truncate text-xs text-muted">
@@ -1920,7 +1926,7 @@ function Preview({ serverId, definition }: { serverId: number; definition: Defin
                   </span>
                 </span>
                 <span className="text-xs tabular-nums text-muted">{formatDuration(s.duration_ms)}</span>
-                <PlayButton serverId={serverId} ratingKey={s.rating_key} title={s.title} size="size-7" />
+                <PlayButton libraryId={libraryId} ratingKey={s.rating_key} title={s.title} size="size-7" />
               </li>
             ))}
           </ol>

@@ -11,13 +11,13 @@ import { Card } from './ui'
  * arrow beside it goes to the release. A release by another artist than the album's (a
  * various artists compilation) is named artist first. */
 export function SongSources({
-  serverId,
+  libraryId,
   sources,
   unmatched,
   albumArtist,
   compilation,
 }: {
-  serverId: number
+  libraryId: number
   sources: Schemas['SongSource'][]
   unmatched: number
   albumArtist: string | null
@@ -54,7 +54,7 @@ export function SongSources({
                   onClick={() => toggle(s.rating_key)}
                   className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1 text-left hover:bg-surface-2/60"
                 >
-                  <Artwork serverId={serverId} path={s.thumb} title={s.title} size={96} className="size-8 shrink-0 rounded" />
+                  <Artwork libraryId={libraryId} path={s.thumb} title={s.title} size={96} className="size-8 shrink-0 rounded" />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2 text-sm">
                       <span className="truncate">

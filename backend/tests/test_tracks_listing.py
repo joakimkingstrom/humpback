@@ -55,7 +55,7 @@ def _old_release_type() -> Any:
             .select_from(ItemTag)
             .join(Tag, ItemTag.tag_id == Tag.id)
             .where(
-                ItemTag.server_id == Album.server_id,
+                ItemTag.library_id == Album.library_id,
                 ItemTag.rating_key == Album.rating_key,
                 Tag.kind == kind,
             )
@@ -103,13 +103,13 @@ async def reference(
             .outerjoin(
                 Album,
                 and_(
-                    Album.server_id == Track.server_id, Album.rating_key == Track.album_rating_key
+                    Album.library_id == Track.library_id, Album.rating_key == Track.album_rating_key
                 ),
             )
             .outerjoin(
                 Artist,
                 and_(
-                    Artist.server_id == Track.server_id,
+                    Artist.library_id == Track.library_id,
                     Artist.rating_key == Track.artist_rating_key,
                 ),
             )
@@ -127,7 +127,7 @@ async def reference(
         )
     for tag_id in tag:
         tagged = select(ItemTag.rating_key).where(
-            ItemTag.server_id == us.server_id, ItemTag.tag_id == tag_id
+            ItemTag.library_id == us.library_id, ItemTag.tag_id == tag_id
         )
         filters.append(
             or_(
@@ -157,7 +157,7 @@ async def reference(
     elif lyrics is not None:
         filters.append(_has_lyrics(LYRICS_OF[lyrics]))
     if covers is not None:
-        filters.append(_covers_filter(covers, us.server_id))
+        filters.append(_covers_filter(covers, us.library_id))
 
     song_artist = func.coalesce(Track.artist_key, sql_cast(Track.artist_rating_key, Text), "")
     song_title = func.coalesce(Track.title_core, sql_cast(Track.rating_key, Text))
@@ -343,12 +343,12 @@ FILES = [".flac", ".flac", ".mp3", ".M4A", ".ogg", "", None, ".weird.name.opus"]
 
 async def build_library(db: AsyncSession, user_id: int, us: UserServer) -> dict[str, Any]:
     """Some 400 tracks in the person's library (and a few they can't see), by the dice."""
-    dice, sid = Dice(), us.server_id
+    dice, sid = Dice(), us.library_id
     seen = {"last_seen_at": NOW}
     for key, name, sort_name in ARTISTS:
         db.add(
             Artist(
-                server_id=sid,
+                library_id=sid,
                 rating_key=key,
                 section_key="3",
                 title=name,
@@ -364,12 +364,12 @@ async def build_library(db: AsyncSession, user_id: int, us: UserServer) -> dict[
     }.items():
         for name in tag_names:
             if (kind, name) not in tags:
-                tags[(kind, name)] = Tag(server_id=sid, kind=kind, name=name)
+                tags[(kind, name)] = Tag(library_id=sid, kind=kind, name=name)
                 db.add(tags[(kind, name)])
     await db.flush()
 
     def tagged(key: int, kind: str, name: str) -> None:
-        db.add(ItemTag(server_id=sid, rating_key=key, tag_id=tags[(kind, name)].id))
+        db.add(ItemTag(library_id=sid, rating_key=key, tag_id=tags[(kind, name)].id))
 
     albums: list[tuple[int, int]] = []  # (album, its artist)
     for n, (title, year, form, subformats) in enumerate(ALBUMS * 2):
@@ -377,7 +377,7 @@ async def build_library(db: AsyncSession, user_id: int, us: UserServer) -> dict[
         albums.append((key, artist))
         db.add(
             Album(
-                server_id=sid,
+                library_id=sid,
                 rating_key=key,
                 section_key="3",
                 title=title,
@@ -414,7 +414,7 @@ async def build_library(db: AsyncSession, user_id: int, us: UserServer) -> dict[
         by = other or names[artist]
         db.add(
             Track(
-                server_id=sid,
+                library_id=sid,
                 rating_key=key,
                 title=title,
                 **seen,
@@ -444,7 +444,7 @@ async def build_library(db: AsyncSession, user_id: int, us: UserServer) -> dict[
         db.add(
             UserItemState(
                 user_id=user_id,
-                server_id=sid,
+                library_id=sid,
                 rating_key=key,
                 item_type="track",
                 section_key="3",
@@ -461,7 +461,7 @@ async def build_library(db: AsyncSession, user_id: int, us: UserServer) -> dict[
         if dice.roll(2) == 0:
             db.add(
                 MediaFile(
-                    server_id=sid,
+                    library_id=sid,
                     path=f"{key}.flac",
                     size=1,
                     mtime=1.0,
@@ -476,7 +476,7 @@ async def build_library(db: AsyncSession, user_id: int, us: UserServer) -> dict[
     for key, album in ((7901, 6004), (7902, 6008)):
         db.add(
             Track(
-                server_id=sid,
+                library_id=sid,
                 rating_key=key,
                 section_key="3",
                 title="Lone Song",
@@ -491,7 +491,7 @@ async def build_library(db: AsyncSession, user_id: int, us: UserServer) -> dict[
         db.add(
             UserItemState(
                 user_id=user_id,
-                server_id=sid,
+                library_id=sid,
                 rating_key=key,
                 item_type="track",
                 section_key="3",
@@ -515,7 +515,7 @@ async def build_library(db: AsyncSession, user_id: int, us: UserServer) -> dict[
         )
     await db.flush()
     # Each album's kind, as the sync keeps it.
-    await db.execute(update(Album).where(Album.server_id == sid).values(release_type=RELEASE_TYPE))
+    await db.execute(update(Album).where(Album.library_id == sid).values(release_type=RELEASE_TYPE))
     await db.commit()
     return {"hidden": hidden, "tags": {name: tag.id for (_, name), tag in tags.items()}}
 
@@ -598,7 +598,7 @@ async def test_the_page_lists_what_the_earlier_query_did(app: FastAPI, plex: Fak
         assert max(n for _, n in songs[0]) > 5
         assert (7901, 2) in songs[0]
 
-        url = f"/api/servers/{sid}/library/tracks"
+        url = f"/api/libraries/{sid}/library/tracks"
         first = (await owner.get(url)).json()
         assert first["formats"] == await reference_formats(db, user.id, us)
         assert first["formats"] == ["flac", "m4a", "mp3", "ogg", "opus"]

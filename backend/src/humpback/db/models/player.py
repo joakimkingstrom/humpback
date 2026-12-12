@@ -25,9 +25,9 @@ class TrackIntro(Base):
     """How a track starts, measured when its preview clip is first made."""
 
     __tablename__ = "track_intros"
-    __table_args__ = (PrimaryKeyConstraint("server_id", "rating_key"),)
+    __table_args__ = (PrimaryKeyConstraint("library_id", "rating_key"),)
 
-    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     rating_key: Mapped[int] = mapped_column(BigInteger)
     # Silence before the music starts (ms, below -40 dB).
     leading_silence_ms: Mapped[int]
@@ -117,10 +117,10 @@ class MoarAdded(Base):
     (humpback.player.moar)."""
 
     __tablename__ = "moar_added"
-    __table_args__ = (PrimaryKeyConstraint("user_id", "server_id", "rating_key"),)
+    __table_args__ = (PrimaryKeyConstraint("user_id", "library_id", "rating_key"),)
 
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     rating_key: Mapped[int] = mapped_column(BigInteger)
     added_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
 
@@ -133,7 +133,7 @@ class OwnQueue(Base):
     __table_args__ = (Index("ix_own_queues_user", "user_id", "used_at"),)
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     # Goes up with every change, as Plex's does.
     version: Mapped[int] = mapped_column(default=1)
@@ -156,10 +156,10 @@ class OwnPlaylist(Base):
     keeps for its libraries. One person's. Its id is a key from `own_items`."""
 
     __tablename__ = "own_playlists"
-    __table_args__ = (Index("ix_own_playlists_user", "user_id", "server_id"),)
+    __table_args__ = (Index("ix_own_playlists_user", "user_id", "library_id"),)
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
-    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     title: Mapped[str] = mapped_column(String(200))
     summary: Mapped[str | None] = mapped_column(Text)

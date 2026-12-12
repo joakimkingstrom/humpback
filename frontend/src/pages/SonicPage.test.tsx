@@ -89,7 +89,7 @@ beforeEach(() => {
         return json(null, 204)
       }
       switch (url.pathname) {
-        case '/api/servers':
+        case '/api/libraries':
           return json([
             {
               id: 1,
@@ -102,7 +102,7 @@ beforeEach(() => {
               music_section_keys: ['3'],
             },
           ])
-        case '/api/servers/1/sonic':
+        case '/api/libraries/1/sonic':
           return json(status)
         case '/api/auth/me':
           return json({ id: 1, is_admin: admin, preferences: {} })
@@ -112,7 +112,7 @@ beforeEach(() => {
             put.push(analyser)
           }
           return json(analyser)
-        case '/api/servers/1/sonic/compare':
+        case '/api/libraries/1/sonic/compare':
           return json({
             by: 'effnet_track',
             depth: 5,
@@ -127,7 +127,7 @@ beforeEach(() => {
               { one: 'effnet_track', other: 'clap', overlap: 0.47 },
             ],
           })
-        case '/api/servers/1/sonic/follow':
+        case '/api/libraries/1/sonic/follow':
           return json([
             {
               by: 'effnet_track',
@@ -141,7 +141,7 @@ beforeEach(() => {
               odd: [{ whose: 'plex', track: track(300, 'Radiohead', 'Lucky'), pick: track(310, 'ABBA', 'Waterloo') }],
             },
           ])
-        case '/api/servers/1/sonic/follow/next':
+        case '/api/libraries/1/sonic/follow/next':
           return json({
             id: 7,
             by: 'effnet_track',
@@ -149,9 +149,9 @@ beforeEach(() => {
             first: track(304, 'Portishead', 'Glory Box'),
             second: track(305, 'Secret Band', 'Secret Song'),
           })
-        case '/api/servers/1/sonic/follow/7':
+        case '/api/libraries/1/sonic/follow/7':
           return json({ ours: 'second' })
-        case '/api/servers/1/sonic/dials':
+        case '/api/libraries/1/sonic/dials':
           if (input.method === 'POST') {
             own = [
               {
@@ -170,33 +170,33 @@ beforeEach(() => {
             return json(own[0], 201)
           }
           return json(own)
-        case '/api/servers/1/playlists/search':
+        case '/api/libraries/1/playlists/search':
           return json({ artists: [{ rating_key: 101, title: 'Portishead' }], albums: [], tracks: [] })
-        case '/api/servers/1/sonic/heavier':
+        case '/api/libraries/1/sonic/heavier':
           return json(dial)
-        case '/api/servers/1/sonic/heavier/next':
+        case '/api/libraries/1/sonic/heavier/next':
           return json({ id: 9, a: track(300, 'Radiohead', 'Paranoid Android'), b: track(304, 'Portishead', 'Glory Box') })
-        case '/api/servers/1/player/tracks/305/levels':
+        case '/api/libraries/1/player/tracks/305/levels':
           return json({ levels: [-30, -12, -8, -20] })
-        case '/api/servers/1/sonic/instruments':
+        case '/api/libraries/1/sonic/instruments':
           return json([
             { name: 'Flute', tracks: 3 },
             { name: 'Hammond organ', tracks: 12 },
           ])
-        case '/api/servers/1/sonic/instruments/Hammond%20organ':
+        case '/api/libraries/1/sonic/instruments/Hammond%20organ':
           return json([{ track: track(300, 'Deep Purple', 'Lazy'), share: 0.6, along: '0029940' }])
-        case '/api/servers/1/sonic/instruments/Flute':
+        case '/api/libraries/1/sonic/instruments/Flute':
           return json([])
-        case '/api/servers/1/sonic/instruments/Hammond%20organ/rounds/next':
+        case '/api/libraries/1/sonic/instruments/Hammond%20organ/rounds/next':
           return json({ id: 21, track: track(301, 'Uriah Heep', 'Gypsy'), start_ms: 80_000, seconds: 10 })
-        case '/api/servers/1/sonic/instruments/Hammond%20organ/rounds/21':
+        case '/api/libraries/1/sonic/instruments/Hammond%20organ/rounds/21':
           hearAnswers += 1
           return json({ said: true })
-        case '/api/servers/1/sonic/instruments/Hammond%20organ/rounds':
+        case '/api/libraries/1/sonic/instruments/Hammond%20organ/rounds':
           return json(
             hearAnswers ? { said_yes: 4, right_yes: 3, said_no: 2, missed: 1 } : { said_yes: 0, right_yes: 0, said_no: 0, missed: 0 },
           )
-        case '/api/servers/1/sonic/heavier/9':
+        case '/api/libraries/1/sonic/heavier/9':
           return json(null, 204)
       }
       return json({ detail: 'Not found' }, 404)
@@ -277,12 +277,12 @@ it('asks which is heavier, one pair after another', async () => {
   expect(await within(card).findByText('Portishead · Glory Box')).toBeInTheDocument()
   fireEvent.click(within(card).getAllByRole('button', { name: 'Heavier' })[1])
   expect(await within(card).findByText('1 answered now')).toBeInTheDocument()
-  expect(posted.find((p) => p.path === '/api/servers/1/sonic/heavier/9')?.body).toEqual({ pick: 'b' })
-  expect(posted.filter((p) => p.path === '/api/servers/1/sonic/heavier/next?dial=heavy')).toHaveLength(2)
+  expect(posted.find((p) => p.path === '/api/libraries/1/sonic/heavier/9')?.body).toEqual({ pick: 'b' })
+  expect(posted.filter((p) => p.path === '/api/libraries/1/sonic/heavier/next?dial=heavy')).toHaveLength(2)
   // Skipping asks for another pair without answering this one.
   fireEvent.click(within(card).getByRole('button', { name: 'Skip' }))
-  await waitFor(() => expect(posted.filter((p) => p.path === '/api/servers/1/sonic/heavier/next?dial=heavy')).toHaveLength(3))
-  expect(posted.filter((p) => p.path === '/api/servers/1/sonic/heavier/9')).toHaveLength(1)
+  await waitFor(() => expect(posted.filter((p) => p.path === '/api/libraries/1/sonic/heavier/next?dial=heavy')).toHaveLength(3))
+  expect(posted.filter((p) => p.path === '/api/libraries/1/sonic/heavier/9')).toHaveLength(1)
   expect(within(card).getByText('1 answered now')).toBeInTheDocument()
 })
 
@@ -293,8 +293,8 @@ it('asks which is more energetic, for the other dial', async () => {
   expect(await within(card).findByText('Portishead · Glory Box')).toBeInTheDocument()
   fireEvent.click(within(card).getAllByRole('button', { name: 'More energetic' })[0])
   expect(await within(card).findByText('1 answered now')).toBeInTheDocument()
-  expect(posted.filter((p) => p.path === '/api/servers/1/sonic/heavier/next?dial=energy')).toHaveLength(2)
-  expect(posted.filter((p) => p.path === '/api/servers/1/sonic/heavier/next?dial=heavy')).toHaveLength(0)
+  expect(posted.filter((p) => p.path === '/api/libraries/1/sonic/heavier/next?dial=energy')).toHaveLength(2)
+  expect(posted.filter((p) => p.path === '/api/libraries/1/sonic/heavier/next?dial=heavy')).toHaveLength(0)
 })
 
 it('says when a dial is a first guess from the words at its ends', async () => {
@@ -359,7 +359,7 @@ it('asks whether an instrument is there, ten seconds at a time, and says how oft
   expect(within(card).getByText('Do you hear Hammond organ?')).toBeInTheDocument()
   fireEvent.click(within(card).getByRole('button', { name: 'No' }))
   expect(await within(card).findByText('Last one: you said no, and the analysis had said yes.')).toBeInTheDocument()
-  expect(posted.find((p) => p.path === '/api/servers/1/sonic/instruments/Hammond%20organ/rounds/21')?.body).toEqual({ heard: false })
+  expect(posted.find((p) => p.path === '/api/libraries/1/sonic/instruments/Hammond%20organ/rounds/21')?.body).toEqual({ heard: false })
   expect(await within(card).findByText('Where it said yes, you heard it in 3 of 4 (75%).')).toBeInTheDocument()
   expect(within(card).getByText('Where it said no, you heard it in 1 of 2 (50%).')).toBeInTheDocument()
   // Can't tell: another stretch, and no answer for this one.
@@ -381,7 +381,7 @@ it('makes a dial of your own from two names and a few artists, and teaches it li
   expect(within(card).getByRole('button', { name: 'Remove Portishead' })).toBeInTheDocument()
   fireEvent.click(makeIt)
   await waitFor(() =>
-    expect(posted.find((p) => p.path === '/api/servers/1/sonic/dials')?.body).toEqual({
+    expect(posted.find((p) => p.path === '/api/libraries/1/sonic/dials')?.body).toEqual({
       low: 'Dark',
       high: 'Bright',
       low_artists: [101],
@@ -393,7 +393,7 @@ it('makes a dial of your own from two names and a few artists, and teaches it li
   const mine = (await screen.findByText('Dark to Bright')).closest('section')!
   fireEvent.click(within(mine).getByRole('button', { name: 'Start' }))
   fireEvent.click((await within(mine).findAllByRole('button', { name: 'More bright' }))[0])
-  await waitFor(() => expect(posted.filter((p) => p.path === '/api/servers/1/sonic/heavier/next?dial=d1')).toHaveLength(2))
+  await waitFor(() => expect(posted.filter((p) => p.path === '/api/libraries/1/sonic/heavier/next?dial=d1')).toHaveLength(2))
   fireEvent.click(within(mine).getByRole('button', { name: 'Show the dial so far' }))
   expect(await within(mine).findByText(/A first guess, from the artists you gave it/)).toBeInTheDocument()
   expect(within(mine).getByText('The most bright in the whole library')).toBeInTheDocument()
@@ -401,5 +401,5 @@ it('makes a dial of your own from two names and a few artists, and teaches it li
   // And it can be taken away, once sure.
   fireEvent.click(within(mine).getByRole('button', { name: 'Delete the Dark to Bright dial' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Delete it' }))
-  await waitFor(() => expect(deleted).toEqual(['/api/servers/1/sonic/dials/d1']))
+  await waitFor(() => expect(deleted).toEqual(['/api/libraries/1/sonic/dials/d1']))
 })

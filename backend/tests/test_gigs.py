@@ -45,7 +45,7 @@ async def test_gigs_by_hand(app: FastAPI, plex: FakePlex) -> None:
         ("Radiohead", 100),
         ("Support Act", None),
     ]
-    assert gig["artists"][0]["server_id"] and gig["artists"][1]["server_id"] is None
+    assert gig["artists"][0]["library_id"] and gig["artists"][1]["library_id"] is None
     assert (gig["country"], gig["source"], gig["place_precision"]) == ("GB", "manual", None)
 
     future = today() + dt.timedelta(days=30)
@@ -104,7 +104,7 @@ async def test_gigs_from_live(app: FastAPI, plex: FakePlex) -> None:
         base = {
             "user_id": user_id, "name": "Radiohead", "festival": False, "status": "scheduled",
             "venue": "The O2", "city": "London", "country": "GB", "fetched_at": now,
-            "artists": [{"name": "Radiohead", "headliner": True, "server_id": sid, "rating_key": 100}],
+            "artists": [{"name": "Radiohead", "headliner": True, "library_id": sid, "rating_key": 100}],
             "performers": [{"name": "Radiohead", "headliner": True}, {"name": "Support Act", "headliner": False}],
         }  # fmt: skip
         db.add_all([
@@ -525,7 +525,7 @@ def test_gig_stats() -> None:
 
     gigs = [
         Gig(date=dt.date(2019, 10, 2), venue="Royal Albert Hall", city="London", latitude=51.5,
-            artists=[{"name": "Portishead", "rating_key": 101, "server_id": 1}, {"name": "Young Fathers"}]),
+            artists=[{"name": "Portishead", "rating_key": 101, "library_id": 1}, {"name": "Young Fathers"}]),
         Gig(date=dt.date(2019, 12, 1), venue="Royal Albert Hall", city="London",
             artists=[{"name": "Portishead"}]),
         Gig(date=dt.date(2017, 6, 24), venue="Pyramid Stage", city="Pilton",
@@ -655,22 +655,22 @@ async def test_gig_from_a_setlist_link(
     gigs = (await owner.get(f"/api/gigs/artist/{sid}/100")).json()
     assert [g["venue"] for g in gigs] == ["Worthy Farm"]
     assert (await owner.get(f"/api/gigs/artist/{sid}/101")).json() == []  # Portishead: no
-    album = (await owner.get(f"/api/servers/{sid}/library/albums/200")).json()
+    album = (await owner.get(f"/api/libraries/{sid}/library/albums/200")).json()
     assert {t["title"]: t["seen_live"] for t in album["tracks"]} == {
         "Paranoid Android": 1, "Karma Police": 1,
     }  # fmt: skip
-    remaster = (await owner.get(f"/api/servers/{sid}/library/albums/201")).json()
+    remaster = (await owner.get(f"/api/libraries/{sid}/library/albums/201")).json()
     seen = {t["title"]: t["seen_live"] for t in remaster["tracks"]}
     assert seen["Karma Police (Remastered)"] == 1  # the same song
     assert sum(seen.values()) == 1
-    artist = (await owner.get(f"/api/servers/{sid}/library/artists/100")).json()
+    artist = (await owner.get(f"/api/libraries/{sid}/library/artists/100")).json()
     top = {t["title"]: t["seen_live"] for t in artist["top_tracks"]}
     assert top["Paranoid Android"] == 1 and sum(top.values()) == len(
         [t for t in top if t.startswith(("Paranoid Android", "Karma Police"))]
     )
 
     # Library → Stats: the share of the library's songs seen live, and by artist.
-    share = (await owner.get(f"/api/servers/{sid}/library/stats/seen-live")).json()
+    share = (await owner.get(f"/api/libraries/{sid}/library/stats/seen-live")).json()
     assert (share["tracks"], share["seen"], share["setlists"]) == (6, 3, 1)
     # Artists: anyone on a gig's bill (Radiohead here; the support act isn't in the library).
     assert (share["gigs"], share["artists_seen"], share["artists_total"]) == (1, 1, 3)
@@ -678,7 +678,7 @@ async def test_gig_from_a_setlist_link(
     from humpback.api.routes import library_stats
 
     monkeypatch.setattr(library_stats, "SEEN_LIVE_MIN_TRACKS", 1)
-    share = (await owner.get(f"/api/servers/{sid}/library/stats/seen-live")).json()
+    share = (await owner.get(f"/api/libraries/{sid}/library/stats/seen-live")).json()
     assert [(a["title"], a["seen"]) for a in share["artists"]] == [("Radiohead", 3)]
     assert share["artists"][0]["tracks"] >= 3
 

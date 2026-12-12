@@ -32,7 +32,7 @@ const gig = {
   ticket_url: 'https://www.ticketmaster.se/event/radiohead',
   seller: 'Ticketmaster',
   page_url: null,
-  artists: [{ name: 'Radiohead', headliner: true, server_id: 1, rating_key: 100 }],
+  artists: [{ name: 'Radiohead', headliner: true, library_id: 1, rating_key: 100 }],
   performers: [{ name: 'Radiohead', headliner: true }],
 } as unknown as LiveShow
 
@@ -41,7 +41,7 @@ function renderRow(show: LiveShow) {
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
         <ul>
-          <GigRow show={show} serverId={1} />
+          <GigRow show={show} libraryId={1} />
         </ul>
       </MemoryRouter>
     </QueryClientProvider>,

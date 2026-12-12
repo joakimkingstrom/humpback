@@ -32,7 +32,7 @@ beforeEach(() => {
       const path = url.pathname
       asked.push(url)
       const body: Record<string, unknown> = {
-        '/api/servers': [
+        '/api/libraries': [
           {
             id: 1,
             machine_identifier: 'm',

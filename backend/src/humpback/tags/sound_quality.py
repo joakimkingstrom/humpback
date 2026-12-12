@@ -53,7 +53,7 @@ class SoundQuality:
     clipped: list[AlbumSound]  # the most clipped first
 
 
-async def sound_quality(db: AsyncSession, server_id: int) -> SoundQuality:
+async def sound_quality(db: AsyncSession, library_id: int) -> SoundQuality:
     rows = await db.execute(
         select(
             Track.album_rating_key,
@@ -63,10 +63,10 @@ async def sound_quality(db: AsyncSession, server_id: int) -> SoundQuality:
         )
         .join(
             TrackAnalysis,
-            (TrackAnalysis.server_id == Track.server_id)
+            (TrackAnalysis.library_id == Track.library_id)
             & (TrackAnalysis.rating_key == Track.rating_key),
         )
-        .where(Track.server_id == server_id, Track.album_rating_key.is_not(None))
+        .where(Track.library_id == library_id, Track.album_rating_key.is_not(None))
     )
     by_album: dict[int, list[tuple[str, float, float]]] = defaultdict(list)
     measured = 0
@@ -95,7 +95,7 @@ async def sound_quality(db: AsyncSession, server_id: int) -> SoundQuality:
 
     lowest = sorted(lossy, key=lambda a: lossy[a][1])[:MOST]
     loudest = sorted(loud, key=lambda a: -loud[a][2])[:MOST]
-    named = await _named(db, server_id, {*lowest, *loudest})
+    named = await _named(db, library_id, {*lowest, *loudest})
 
     def out(album: int, found: tuple[int, int, float]) -> AlbumSound:
         title, artist, year = named.get(album, ("", None, None))
@@ -109,7 +109,7 @@ async def sound_quality(db: AsyncSession, server_id: int) -> SoundQuality:
 
 
 async def _named(
-    db: AsyncSession, server_id: int, albums: set[int]
+    db: AsyncSession, library_id: int, albums: set[int]
 ) -> dict[int, tuple[str, str | None, int | None]]:
     if not albums:
         return {}
@@ -117,8 +117,9 @@ async def _named(
         select(Album.rating_key, Album.title, Artist.title, Album.year)
         .outerjoin(
             Artist,
-            (Artist.server_id == Album.server_id) & (Artist.rating_key == Album.artist_rating_key),
+            (Artist.library_id == Album.library_id)
+            & (Artist.rating_key == Album.artist_rating_key),
         )
-        .where(Album.server_id == server_id, Album.rating_key.in_(albums))
+        .where(Album.library_id == library_id, Album.rating_key.in_(albums))
     )
     return {key: (title, artist, year) for key, title, artist, year in rows}

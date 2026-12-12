@@ -452,7 +452,7 @@ export function Layout() {
         </div>
         <Shortcuts />
         <SwipeArrow />
-        {active && <RememberPlays serverId={active.id} />}
+        {active && <RememberPlays libraryId={active.id} />}
         <NowPlayingBar />
         <QuickMenu />
         <GetStarted />

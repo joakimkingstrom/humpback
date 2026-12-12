@@ -38,13 +38,13 @@ def rating_key(path: str) -> int | None:
     return int(found[1]) if found else None
 
 
-def kept_path(settings: Settings, server_id: int, path: str, size: int) -> Path | None:
+def kept_path(settings: Settings, library_id: int, path: str, size: int) -> Path | None:
     found = KEPT.match(path)
     if found is None:
         return None
     key, kind, version = found.groups()
     # (A folder per hundred keys: none grows to tens of thousands of files.)
-    return images_dir(settings) / str(server_id) / key[-2:] / f"{key}-{kind}-{version}-{size}.jpg"
+    return images_dir(settings) / str(library_id) / key[-2:] / f"{key}-{kind}-{version}-{size}.jpg"
 
 
 def _read(path: Path) -> bytes | None:
@@ -68,12 +68,12 @@ def _write(path: Path, data: bytes) -> None:
 
 
 async def photo(
-    settings: Settings, client: AnyClient, server_id: int, path: str, size: int
+    settings: Settings, client: AnyClient, library_id: int, path: str, size: int
 ) -> tuple[bytes, str]:
     """As `client.photo`: the kept copy when there is one, else from Plex (and kept, when
     it's a JPEG of something keepable). For a caller that has checked the person may see it:
     a kept copy isn't checked against Plex again."""
-    kept = kept_path(settings, server_id, path, size)
+    kept = kept_path(settings, library_id, path, size)
     if kept is not None:
         data = await asyncio.to_thread(_read, kept)
         if data is not None:

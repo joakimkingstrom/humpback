@@ -93,10 +93,10 @@ export function interrupted(e: unknown): boolean {
   return e instanceof Error && e.name === 'AbortError'
 }
 
-function previewInfo(serverId: number, ratingKey: number): Promise<Preview> {
+function previewInfo(libraryId: number, ratingKey: number): Promise<Preview> {
   return unwrap(
-    api.GET('/api/servers/{server_id}/tracks/{rating_key}/preview', {
-      params: { path: { server_id: serverId, rating_key: ratingKey } },
+    api.GET('/api/libraries/{library_id}/tracks/{rating_key}/preview', {
+      params: { path: { library_id: libraryId, rating_key: ratingKey } },
     }),
   )
 }
@@ -132,11 +132,11 @@ export async function playClip(key: string, preview: Preview, seconds?: number):
 }
 
 /** Fetch a song's preview and play it. */
-export async function playTrack(serverId: number, ratingKey: number): Promise<void> {
-  const key = `track:${serverId}:${ratingKey}`
+export async function playTrack(libraryId: number, ratingKey: number): Promise<void> {
+  const key = `track:${libraryId}:${ratingKey}`
   set({ key, status: 'loading', error: null })
   try {
-    const preview = await previewInfo(serverId, ratingKey)
+    const preview = await previewInfo(libraryId, ratingKey)
     if (state.key !== key) return
     await playClip(key, preview)
   } catch (e) {
@@ -146,11 +146,11 @@ export async function playTrack(serverId: number, ratingKey: number): Promise<vo
 
 /** Play the song for a rating card: the song itself, or an album's or artist's popular one
  * (avoiding silent intros). */
-export async function playSample(serverId: number, mode: GameMode, ratingKey: number): Promise<void> {
-  const key = sampleKey(serverId, mode, ratingKey)
+export async function playSample(libraryId: number, mode: GameMode, ratingKey: number): Promise<void> {
+  const key = sampleKey(libraryId, mode, ratingKey)
   set({ key, status: 'loading', error: null })
   try {
-    const sample = await fetchSample(serverId, mode, ratingKey)
+    const sample = await fetchSample(libraryId, mode, ratingKey)
     if (state.key !== key) return
     if (!sample.playable || !sample.preview) {
       set({ key: null, status: 'error', error: 'Nothing to play for this one (no audio file for it).' })
@@ -162,8 +162,8 @@ export async function playSample(serverId: number, mode: GameMode, ratingKey: nu
   }
 }
 
-export function sampleKey(serverId: number, mode: GameMode, ratingKey: number) {
-  return `sample:${serverId}:${mode}:${ratingKey}`
+export function sampleKey(libraryId: number, mode: GameMode, ratingKey: number) {
+  return `sample:${libraryId}:${mode}:${ratingKey}`
 }
 
 export function stopAudio() {

@@ -444,7 +444,7 @@ async def to_look_up(db: AsyncSession, limit: int = BATCH) -> list[str]:
     found = await db.scalars(
         select(Album.mbid)
         .where(
-            Album.server_id == own.id,
+            Album.library_id == own.id,
             Album.section_key == own_library.SECTION,
             Album.mbid.is_not(None),
             ~held.exists(),

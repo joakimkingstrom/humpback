@@ -34,7 +34,7 @@ def _session(n: int) -> dict[str, Any]:
 
 async def test_sessions(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    base = f"/api/servers/{sid}/player/sessions"
+    base = f"/api/libraries/{sid}/player/sessions"
     assert (await owner.get(base)).json() == []
 
     first = await owner.post(base, json=_session(1), headers=CSRF)
@@ -71,12 +71,12 @@ async def test_sessions(app: FastAPI, plex: FakePlex) -> None:
     assert (await owner.get(base)).json() == []
 
     # Another server (or someone else's): not found.
-    assert (await owner.get("/api/servers/99999/player/sessions")).status_code == 404
+    assert (await owner.get("/api/libraries/99999/player/sessions")).status_code == 404
 
 
 async def test_only_the_newest_are_kept(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    base = f"/api/servers/{sid}/player/sessions"
+    base = f"/api/libraries/{sid}/player/sessions"
     for n in range(22):
         assert (await owner.post(base, json=_session(n), headers=CSRF)).status_code == 201
     listed = (await owner.get(base)).json()
@@ -88,13 +88,13 @@ async def test_only_the_newest_are_kept(app: FastAPI, plex: FakePlex) -> None:
 async def test_a_session_needs_its_song(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
     body = {**_session(1), "songs": []}
-    resp = await owner.post(f"/api/servers/{sid}/player/sessions", json=body, headers=CSRF)
+    resp = await owner.post(f"/api/libraries/{sid}/player/sessions", json=body, headers=CSRF)
     assert resp.status_code == 422
 
 
 async def test_a_session_keeps_its_station(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    base = f"/api/servers/{sid}/player/sessions"
+    base = f"/api/libraries/{sid}/player/sessions"
     station = {
         "id": None,
         "name": "Your library, tuned",

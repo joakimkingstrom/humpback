@@ -17,8 +17,9 @@ export function useSetCoverSongs() {
 }
 
 /** Which files would get the original artist of the cover they are (nothing is written). */
-export function useCoverTagsPreview(serverId: number) {
+export function useCoverTagsPreview(libraryId: number) {
   return useMutation({
-    mutationFn: () => unwrap(api.POST('/api/servers/{server_id}/files/cover-tags/preview', { params: { path: { server_id: serverId } } })),
+    mutationFn: () =>
+      unwrap(api.POST('/api/libraries/{library_id}/files/cover-tags/preview', { params: { path: { library_id: libraryId } } })),
   })
 }

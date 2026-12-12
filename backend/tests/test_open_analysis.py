@@ -64,7 +64,7 @@ async def _recordings(sid: int, **titles: str) -> dict[str, int]:
     async with get_sessionmaker()() as db:
         for title, mbid in titles.items():
             await db.execute(
-                text("UPDATE tracks SET mbid = :m WHERE server_id = :s AND rating_key = :k"),
+                text("UPDATE tracks SET mbid = :m WHERE library_id = :s AND rating_key = :k"),
                 {"m": mbid, "s": sid, "k": keys[title.replace("_", " ")]},
             )
         await db.commit()
@@ -94,13 +94,13 @@ async def _round(http: Any, me: Any) -> dict[str, int]:
 
 async def _rows(sid: int) -> dict[int, TrackAnalysis]:
     async with get_sessionmaker()() as db:
-        found = await db.scalars(select(TrackAnalysis).where(TrackAnalysis.server_id == sid))
+        found = await db.scalars(select(TrackAnalysis).where(TrackAnalysis.library_id == sid))
         return {row.rating_key: row for row in found}
 
 
 async def _given(sid: int) -> dict[int, str]:
     async with get_sessionmaker()() as db:
-        found = await db.scalars(select(NetworkAnalysis).where(NetworkAnalysis.server_id == sid))
+        found = await db.scalars(select(NetworkAnalysis).where(NetworkAnalysis.library_id == sid))
         return {row.rating_key: row.key_id for row in found}
 
 

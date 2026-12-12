@@ -31,7 +31,7 @@ async def test_json_is_compressed_and_music_is_not(app: FastAPI, plex: FakePlex)
     assert small.status_code == 200 and "content-encoding" not in small.headers
 
     song = await owner.get(
-        f"/api/servers/{sid}/player/tracks/300/stream",
+        f"/api/libraries/{sid}/player/tracks/300/stream",
         params={"player": "test-player-0001"},
         headers={"Accept-Encoding": "gzip"},
     )
@@ -41,7 +41,7 @@ async def test_json_is_compressed_and_music_is_not(app: FastAPI, plex: FakePlex)
 
     keep_covers()
     cover = await owner.get(
-        f"/api/servers/{sid}/image",
+        f"/api/libraries/{sid}/image",
         params={"path": COVERS[200]},
         headers={"Accept-Encoding": "gzip"},
     )

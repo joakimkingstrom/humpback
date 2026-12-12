@@ -14,13 +14,13 @@ import { Button, Notice, Spinner } from './ui'
  * music folder is here, its files read once, and changing files allowed. Only the worker
  * touches music files, so the worker checks the folder.
  */
-export function PlexFiles({ serverId }: { serverId: number }) {
+export function PlexFiles({ libraryId }: { libraryId: number }) {
   const qc = useQueryClient()
-  const folder = useFolderSettings(serverId)
-  const save = useSetFolderSettings(serverId)
-  const summary = useFilesSummary(serverId)
-  const scan = useStartScan(serverId)
-  const allow = useSetTagEditing(serverId)
+  const folder = useFolderSettings(libraryId)
+  const save = useSetFolderSettings(libraryId)
+  const summary = useFilesSummary(libraryId)
+  const scan = useStartScan(libraryId)
+  const allow = useSetTagEditing(libraryId)
   const id = useId()
   const [form, setForm] = useState<{ plex: string; local: string } | null>(null)
   if (folder.isPending || summary.isPending) return <Spinner />
@@ -58,7 +58,7 @@ export function PlexFiles({ serverId }: { serverId: number }) {
               {
                 onSuccess: () => {
                   setForm(null)
-                  void qc.invalidateQueries({ queryKey: ['servers', serverId, 'files'] })
+                  void qc.invalidateQueries({ queryKey: ['servers', libraryId, 'files'] })
                 },
               },
             )

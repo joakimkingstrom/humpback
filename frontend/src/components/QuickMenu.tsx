@@ -58,8 +58,8 @@ export function MoreButton({ target, className = '' }: { target: MenuTarget; cla
 
 /** An artist who isn't in the library (a similar one): a click, a right click or a hold
  * opens what you can do (add them to Lidarr, look them up, find gigs). */
-export function OutsideArtist({ serverId, name, className }: { serverId: number; name: string; className: string }) {
-  const target: MenuTarget = { kind: 'outside', serverId, title: name }
+export function OutsideArtist({ libraryId, name, className }: { libraryId: number; name: string; className: string }) {
+  const target: MenuTarget = { kind: 'outside', libraryId, title: name }
   return (
     <button
       type="button"
@@ -78,10 +78,10 @@ export function OutsideArtist({ serverId, name, className }: { serverId: number;
 /** The one menu (in the layout). */
 export function QuickMenu() {
   const current = useOpenMenu()
-  const [versionsOf, setVersionsOf] = useState<{ serverId: number; key: number; title: string } | null>(null)
+  const [versionsOf, setVersionsOf] = useState<{ libraryId: number; key: number; title: string } | null>(null)
   const [shareOf, setShareOf] = useState<Shared | null>(null)
   const [lidarrOf, setLidarrOf] = useState<string | null>(null)
-  const [coverOf, setCoverOf] = useState<{ serverId: number; key: number } | null>(null)
+  const [coverOf, setCoverOf] = useState<{ libraryId: number; key: number } | null>(null)
   const [mergeOf, setMergeOf] = useState<Merging | null>(null)
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -98,10 +98,10 @@ export function QuickMenu() {
           onMerge={setMergeOf}
         />
       )}
-      {coverOf && <CoverDialog serverId={coverOf.serverId} trackKey={coverOf.key} onClose={() => setCoverOf(null)} />}
+      {coverOf && <CoverDialog libraryId={coverOf.libraryId} trackKey={coverOf.key} onClose={() => setCoverOf(null)} />}
       {mergeOf && (
         <MergeDialog
-          serverId={mergeOf.serverId}
+          libraryId={mergeOf.libraryId}
           kind={mergeOf.kind}
           itemKey={mergeOf.key}
           title={mergeOf.title}
@@ -116,7 +116,7 @@ export function QuickMenu() {
       {lidarrOf && <LidarrArtistDialog name={lidarrOf} onClose={() => setLidarrOf(null)} />}
       {versionsOf && (
         <SongVersions
-          serverId={versionsOf.serverId}
+          libraryId={versionsOf.libraryId}
           ratingKey={versionsOf.key}
           title={versionsOf.title}
           onClose={() => setVersionsOf(null)}
@@ -127,8 +127,8 @@ export function QuickMenu() {
   )
 }
 
-type Merging = { serverId: number; kind: 'artist' | 'album'; key: number; title: string }
-type Shared = { serverId: number; kind: 'album' | 'song'; ratingKey: number; title: string; subtitle?: string | null }
+type Merging = { libraryId: number; kind: 'artist' | 'album'; key: number; title: string }
+type Shared = { libraryId: number; kind: 'album' | 'song'; ratingKey: number; title: string; subtitle?: string | null }
 
 function Menu({
   at,
@@ -139,10 +139,10 @@ function Menu({
   onMerge,
 }: {
   at: Open
-  onVersions: (v: { serverId: number; key: number; title: string }) => void
+  onVersions: (v: { libraryId: number; key: number; title: string }) => void
   onShare: (s: Shared) => void
   onLidarr: (name: string) => void
-  onCover: (c: { serverId: number; key: number }) => void
+  onCover: (c: { libraryId: number; key: number }) => void
   onMerge: (m: Merging) => void
 }) {
   const t = at.target
@@ -150,7 +150,7 @@ function Menu({
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const player = usePlayer()
-  const versions = useSongVersions(t.serverId, t.kind === 'song' ? t.key : null)
+  const versions = useSongVersions(t.libraryId, t.kind === 'song' ? t.key : null)
   const lidarr = useLidarrAvailable()
   const requests = useMyRequests()
   const { sidebar } = usePlayerSettings()
@@ -159,7 +159,7 @@ function Menu({
   const sharing = useSharing()
   const me = useMe()
   const audio = useAudio()
-  const previewing = t.kind === 'song' && audio.key === `track:${t.serverId}:${t.key}` && audio.status !== 'idle'
+  const previewing = t.kind === 'song' && audio.key === `track:${t.libraryId}:${t.key}` && audio.status !== 'idle'
   // Its pages: the actions, or the playlists to add it to.
   const [page, setPage] = useState<'main' | 'addto'>('main')
   const items = menuItems(t, {
@@ -168,7 +168,7 @@ function Menu({
       sharing.data?.enabled && (t.kind === 'album' || t.kind === 'song')
         ? () =>
             onShare({
-              serverId: t.serverId,
+              libraryId: t.libraryId,
               kind: t.kind === 'album' ? 'album' : 'song',
               ratingKey: t.key,
               title: t.title,
@@ -181,10 +181,10 @@ function Menu({
         : undefined,
     pinned: pin ? pins.isPinned(pin) : false,
     togglePin: sidebar && pin ? () => pins.toggle(pin) : undefined,
-    playing: player.status !== 'idle' && player.serverId === t.serverId,
+    playing: player.status !== 'idle' && player.libraryId === t.libraryId,
     path: pathname,
     versions: (versions.data?.versions.length ?? 0) > 1,
-    preview: t.kind === 'song' ? () => (previewing ? stopAudio() : (unlockAudio(), void playTrack(t.serverId, t.key))) : undefined,
+    preview: t.kind === 'song' ? () => (previewing ? stopAudio() : (unlockAudio(), void playTrack(t.libraryId, t.key))) : undefined,
     previewing,
     queue: canEditQueue(player) && player.items[player.index] ? { playingItem: player.items[player.index].item_id } : null,
     lidarr: t.kind === 'outside' && lidarr ? () => onLidarr(t.title) : undefined,
@@ -194,12 +194,12 @@ function Menu({
       closeNowPlaying()
       navigate(to)
     },
-    showVersions: () => t.kind === 'song' && onVersions({ serverId: t.serverId, key: t.key, title: t.title }),
-    cover: t.kind === 'song' && me.data?.is_admin ? () => onCover({ serverId: t.serverId, key: t.key }) : undefined,
+    showVersions: () => t.kind === 'song' && onVersions({ libraryId: t.libraryId, key: t.key, title: t.title }),
+    cover: t.kind === 'song' && me.data?.is_admin ? () => onCover({ libraryId: t.libraryId, key: t.key }) : undefined,
     // (Not in Play: nothing there edits the library.)
     merge:
       (t.kind === 'artist' || t.kind === 'album') && me.data?.is_admin && !pathname.startsWith('/play')
-        ? () => onMerge({ serverId: t.serverId, kind: t.kind, key: t.key, title: t.title })
+        ? () => onMerge({ libraryId: t.libraryId, kind: t.kind, key: t.key, title: t.title })
         : undefined,
   })
 
@@ -239,11 +239,11 @@ function Menu({
   // Its picture: a station's own, a playlist's image (already an address of ours), or Plex's.
   const thumb =
     t.kind === 'radio'
-      ? stationPicture(t.serverId, t.station, 96)
+      ? stationPicture(t.libraryId, t.station, 96)
       : 'thumb' in t && t.thumb
         ? t.thumb.startsWith('/api/')
           ? t.thumb
-          : imageUrl(t.serverId, t.thumb, 96)
+          : imageUrl(t.libraryId, t.thumb, 96)
         : null
   const sub =
     t.kind === 'album'
@@ -332,8 +332,8 @@ function Menu({
 /** Your rating, above Play: a pick saves it, shows it a moment (with a tick), then the menu
  * closes. Half stars by the side of the star clicked, as everywhere. */
 function MenuStars({ target: t }: { target: Extract<MenuTarget, { kind: 'song' | 'album' | 'artist' }> }) {
-  const known = useItemRating(t.serverId, t.key)
-  const rate = useRate(t.serverId)
+  const known = useItemRating(t.libraryId, t.key)
+  const rate = useRate(t.libraryId)
   const [picked, setPicked] = useState<{ value: number | null } | null>(null)
   const [saved, setSaved] = useState(false)
   const value = picked ? picked.value : (known.data?.user_rating ?? null)
@@ -390,19 +390,19 @@ function MenuStars({ target: t }: { target: Extract<MenuTarget, { kind: 'song' |
  * of just this. */
 function AddTo({ target: t, onBack }: { target: Extract<MenuTarget, { kind: 'song' | 'album' }>; onBack: () => void }) {
   const qc = useQueryClient()
-  const lists = usePlaylists(t.serverId)
+  const lists = usePlaylists(t.libraryId)
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [naming, setNaming] = useState(false)
   const [name, setName] = useState('')
-  const songs = () => (t.kind === 'song' ? Promise.resolve([t.key]) : albumSongs(t.serverId, t.key))
+  const songs = () => (t.kind === 'song' ? Promise.resolve([t.key]) : albumSongs(t.libraryId, t.key))
   const run = async (to: string, add: (keys: number[]) => Promise<unknown>) => {
     setBusy(true)
     setError(null)
     try {
       await add(await songs())
-      void qc.invalidateQueries({ queryKey: playlistKeys.all(t.serverId) })
+      void qc.invalidateQueries({ queryKey: playlistKeys.all(t.libraryId) })
       setDone(to)
       window.setTimeout(closeQuickMenu, 1100)
     } catch (e) {
@@ -443,7 +443,7 @@ function AddTo({ target: t, onBack }: { target: Extract<MenuTarget, { kind: 'son
             icon="M3 6h12M3 12h12M3 18h6M17 14v6M14 17h6"
             more={false}
             disabled={busy}
-            onClick={() => void run(p.name, (keys) => addToPlaylist(t.serverId, p.id, keys))}
+            onClick={() => void run(p.name, (keys) => addToPlaylist(t.libraryId, p.id, keys))}
           >
             <span className="min-w-0 flex-1 truncate">{p.name}</span>
           </Item>
@@ -455,7 +455,7 @@ function AddTo({ target: t, onBack }: { target: Extract<MenuTarget, { kind: 'son
           onSubmit={(e) => {
             e.preventDefault()
             const n = name.trim()
-            if (n) void run(n, (keys) => newPlaylistOf(t.serverId, n, keys))
+            if (n) void run(n, (keys) => newPlaylistOf(t.libraryId, n, keys))
           }}
         >
           <input

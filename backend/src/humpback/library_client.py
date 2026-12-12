@@ -74,11 +74,11 @@ def _keep(data_dir: Path, data: bytes, sha1: str) -> None:
 
 class LibraryClient:
     def __init__(
-        self, settings: Settings, http: httpx.AsyncClient, server_id: int = 0, user_id: int = 0
+        self, settings: Settings, http: httpx.AsyncClient, library_id: int = 0, user_id: int = 0
     ) -> None:
         self._settings = settings
         self._http = http
-        self._server_id = server_id
+        self._library_id = library_id
         self._user_id = user_id
         # Where the person asking is playing (the timeline's route says): kept with a play.
         self.where: own_plays.Where | None = None
@@ -171,7 +171,7 @@ class LibraryClient:
         from humpback.db.models import Track
 
         async with get_sessionmaker()() as db:
-            track = await db.get(Track, (self._server_id, rating_key))
+            track = await db.get(Track, (self._library_id, rating_key))
             part = track.part_key if track is not None else None
         found = PART.match(part) if part else None
         if not part or not found or ".." in part:
@@ -185,7 +185,7 @@ class LibraryClient:
     ) -> dict[str, Any]:
         async with get_sessionmaker()() as db:
             made = await own_queues.create(
-                db, self._server_id, self._user_id, uri, shuffle=shuffle, start_key=start_key
+                db, self._library_id, self._user_id, uri, shuffle=shuffle, start_key=start_key
             )
             await db.commit()
             return made
@@ -195,7 +195,7 @@ class LibraryClient:
     ) -> dict[str, Any]:
         async with get_sessionmaker()() as db:
             return await own_queues.read(
-                db, self._server_id, self._user_id, queue_id, center=center, window=window
+                db, self._library_id, self._user_id, queue_id, center=center, window=window
             )
 
     async def play_queue_add(
@@ -203,7 +203,7 @@ class LibraryClient:
     ) -> dict[str, Any]:
         async with get_sessionmaker()() as db:
             out = await own_queues.add(
-                db, self._server_id, self._user_id, queue_id, uri, after=after
+                db, self._library_id, self._user_id, queue_id, uri, after=after
             )
             await db.commit()
             return out
@@ -213,20 +213,20 @@ class LibraryClient:
     ) -> dict[str, Any]:
         async with get_sessionmaker()() as db:
             out = await own_queues.move(
-                db, self._server_id, self._user_id, queue_id, item_id, after=after
+                db, self._library_id, self._user_id, queue_id, item_id, after=after
             )
             await db.commit()
             return out
 
     async def play_queue_shuffle(self, queue_id: int, on: bool, *, player: str) -> dict[str, Any]:
         async with get_sessionmaker()() as db:
-            out = await own_queues.shuffle(db, self._server_id, self._user_id, queue_id, on)
+            out = await own_queues.shuffle(db, self._library_id, self._user_id, queue_id, on)
             await db.commit()
             return out
 
     async def play_queue_remove(self, queue_id: int, item_id: int, *, player: str) -> None:
         async with get_sessionmaker()() as db:
-            await own_queues.remove(db, self._server_id, self._user_id, queue_id, item_id)
+            await own_queues.remove(db, self._library_id, self._user_id, queue_id, item_id)
             await db.commit()
 
     async def timeline(self, params: dict[str, Any], *, player: str) -> None:
@@ -237,13 +237,13 @@ class LibraryClient:
         async with get_sessionmaker()() as db:
             started = await own_plays.told(
                 db,
-                self._server_id,
+                self._library_id,
                 self._user_id,
                 queue_id,
                 item_id,
                 time_ms=int(params.get("time") or 0),
                 duration_ms=int(params.get("duration") or 0),
-                heard_at=await own_plays.placed(db, self._settings, self._server_id, self.where),
+                heard_at=await own_plays.placed(db, self._settings, self._library_id, self.where),
             )
             await db.commit()
             if started is None:
@@ -259,44 +259,46 @@ class LibraryClient:
 
     async def create_playlist(self, title: str, machine_id: str, rating_keys: list[int]) -> int:
         async with get_sessionmaker()() as db:
-            key = await own_playlists.create(db, self._server_id, self._user_id, title, rating_keys)
+            key = await own_playlists.create(
+                db, self._library_id, self._user_id, title, rating_keys
+            )
             await db.commit()
             return key
 
     async def add_to_playlist(self, key: int, machine_id: str, rating_keys: list[int]) -> None:
         async with get_sessionmaker()() as db:
-            await own_playlists.add(db, self._server_id, self._user_id, key, rating_keys)
+            await own_playlists.add(db, self._library_id, self._user_id, key, rating_keys)
             await db.commit()
 
     async def audio_playlists(self) -> list[dict[str, Any]]:
         async with get_sessionmaker()() as db:
-            return await own_playlists.listed(db, self._server_id, self._user_id)
+            return await own_playlists.listed(db, self._library_id, self._user_id)
 
     async def playlist_rating_keys(self, key: int) -> list[int]:
         async with get_sessionmaker()() as db:
-            return await own_playlists.track_keys(db, self._server_id, self._user_id, key)
+            return await own_playlists.track_keys(db, self._library_id, self._user_id, key)
 
     async def clear_playlist(self, key: int) -> None:
         async with get_sessionmaker()() as db:
-            await own_playlists.clear(db, self._server_id, self._user_id, key)
+            await own_playlists.clear(db, self._library_id, self._user_id, key)
             await db.commit()
 
     async def rename_playlist(self, key: int, title: str, summary: str | None) -> None:
         async with get_sessionmaker()() as db:
-            await own_playlists.rename(db, self._server_id, self._user_id, key, title, summary)
+            await own_playlists.rename(db, self._library_id, self._user_id, key, title, summary)
             await db.commit()
 
     async def delete_playlist(self, key: int) -> None:
         async with get_sessionmaker()() as db:
             await own_playlists.delete(
-                db, self._server_id, self._user_id, key, self._settings.data_dir
+                db, self._library_id, self._user_id, key, self._settings.data_dir
             )
             await db.commit()
 
     async def upload_poster(self, rating_key: int, image: bytes) -> None:
         """A playlist's image (an artist's or album's goes by humpback.own_pictures)."""
         async with get_sessionmaker()() as db:
-            await own_playlists.pictured(db, self._server_id, self._user_id, rating_key)
+            await own_playlists.pictured(db, self._library_id, self._user_id, rating_key)
             file = own_playlists.poster_path(self._settings.data_dir, rating_key)
             await asyncio.to_thread(file.parent.mkdir, parents=True, exist_ok=True)
             await asyncio.to_thread(file.write_bytes, image)

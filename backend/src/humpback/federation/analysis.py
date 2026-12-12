@@ -74,10 +74,10 @@ def _ours(own: Library) -> Any:
         select(Track.rating_key, TrackAnalysis)
         .join(
             TrackAnalysis,
-            (TrackAnalysis.server_id == Track.server_id)
+            (TrackAnalysis.library_id == Track.library_id)
             & (TrackAnalysis.rating_key == Track.rating_key),
         )
-        .where(Track.server_id == own.id, Track.section_key == own_library.SECTION)
+        .where(Track.library_id == own.id, Track.section_key == own_library.SECTION)
         .order_by(Track.rating_key)
     )
 
@@ -175,7 +175,7 @@ async def _drop(db: AsyncSession, own: Library, keys: list[int]) -> None:
     for start in range(0, len(keys), 5000):
         await db.execute(
             delete(TrackAnalysis).where(
-                TrackAnalysis.server_id == own.id,
+                TrackAnalysis.library_id == own.id,
                 TrackAnalysis.rating_key.in_(keys[start : start + 5000]),
             )
         )
@@ -203,11 +203,11 @@ async def fetch(
                 select(SharedItem.remote_key, SharedItem.rating_key)
                 .join(
                     Track,
-                    (Track.server_id == SharedItem.server_id)
+                    (Track.library_id == SharedItem.library_id)
                     & (Track.rating_key == SharedItem.rating_key),
                 )
                 .where(
-                    SharedItem.server_id == sid,
+                    SharedItem.library_id == sid,
                     SharedItem.peer_id == pid,
                     SharedItem.kind == "track",
                     Track.section_key == shared.SECTION,
@@ -258,7 +258,7 @@ async def fetch(
         (
             await db.execute(
                 select(TrackAnalysis.rating_key, TrackAnalysis.audio_id).where(
-                    TrackAnalysis.server_id == sid
+                    TrackAnalysis.library_id == sid
                 )
             )
         ).all()
@@ -290,7 +290,7 @@ async def fetch(
                 continue
             rows.append(
                 {
-                    "server_id": sid,
+                    "library_id": sid,
                     "rating_key": ours[item.key],
                     "audio_id": item.audio_id,
                     "measures": _measures(item.measures),
@@ -306,7 +306,7 @@ async def fetch(
             statement = insert(TrackAnalysis).values(rows)
             await db.execute(
                 statement.on_conflict_do_update(
-                    index_elements=[TrackAnalysis.server_id, TrackAnalysis.rating_key],
+                    index_elements=[TrackAnalysis.library_id, TrackAnalysis.rating_key],
                     set_={
                         column: statement.excluded[column]
                         for column in ("audio_id", "measures", "styles")
@@ -320,13 +320,13 @@ async def fetch(
     await asyncio.to_thread(sonic_file.peer_keep, file, set(wanted.values()))
     # (The dials place a server's tracks from its row here, also one with no analyser.)
     await db.execute(
-        insert(SonicImport).values(server_id=sid, imported_at=utcnow()).on_conflict_do_nothing()
+        insert(SonicImport).values(library_id=sid, imported_at=utcnow()).on_conflict_do_nothing()
     )
     analysed = (
         await db.scalar(
             select(func.count())
             .select_from(TrackAnalysis)
-            .where(TrackAnalysis.server_id == sid, TrackAnalysis.rating_key.in_(list(wanted)))
+            .where(TrackAnalysis.library_id == sid, TrackAnalysis.rating_key.in_(list(wanted)))
         )
     ) or 0
     await note(analysed, None)

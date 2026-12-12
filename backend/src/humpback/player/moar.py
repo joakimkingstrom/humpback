@@ -35,7 +35,7 @@ class Pick:
     artist: str | None
 
 
-async def seen(db: AsyncSession, user_id: int, server_id: int) -> set[int]:
+async def seen(db: AsyncSession, user_id: int, library_id: int) -> set[int]:
     """What MOAR! added for them lately (older ones are forgotten here)."""
     await db.execute(
         delete(MoarAdded).where(
@@ -45,26 +45,26 @@ async def seen(db: AsyncSession, user_id: int, server_id: int) -> set[int]:
     return set(
         await db.scalars(
             select(MoarAdded.rating_key).where(
-                MoarAdded.user_id == user_id, MoarAdded.server_id == server_id
+                MoarAdded.user_id == user_id, MoarAdded.library_id == library_id
             )
         )
     )
 
 
-async def remember(db: AsyncSession, user_id: int, server_id: int, rating_key: int) -> None:
+async def remember(db: AsyncSession, user_id: int, library_id: int, rating_key: int) -> None:
     stmt = insert(MoarAdded).values(
-        user_id=user_id, server_id=server_id, rating_key=rating_key, added_at=func.now()
+        user_id=user_id, library_id=library_id, rating_key=rating_key, added_at=func.now()
     )
     await db.execute(
         stmt.on_conflict_do_update(
-            index_elements=["user_id", "server_id", "rating_key"], set_={"added_at": func.now()}
+            index_elements=["user_id", "library_id", "rating_key"], set_={"added_at": func.now()}
         )
     )
 
 
-async def forget(db: AsyncSession, user_id: int, server_id: int) -> None:
+async def forget(db: AsyncSession, user_id: int, library_id: int) -> None:
     await db.execute(
-        delete(MoarAdded).where(MoarAdded.user_id == user_id, MoarAdded.server_id == server_id)
+        delete(MoarAdded).where(MoarAdded.user_id == user_id, MoarAdded.library_id == library_id)
     )
 
 
@@ -99,10 +99,10 @@ async def pick(
     goes by our own analysis (`own`), and falls back to the artist when the song hasn't
     been analysed."""
     rng = rng or random.Random()  # noqa: S311 - picking songs, not secrets
-    song = await db.get(Track, (us.server_id, playing))
+    song = await db.get(Track, (us.library_id, playing))
     if song is None:
         return None
-    left_out = exclude | await seen(db, user_id, us.server_id) | {playing}
+    left_out = exclude | await seen(db, user_id, us.library_id) | {playing}
     found: Pick | None = None
     if mode == "alike":
         if own is not None:
@@ -110,7 +110,7 @@ async def pick(
     if found is None:
         found = await _by_artist(db, us, user_id, song, left_out, at, rng)
     if found is not None:
-        await remember(db, user_id, us.server_id, found.rating_key)
+        await remember(db, user_id, us.library_id, found.rating_key)
     await db.commit()
     return found
 
@@ -132,7 +132,7 @@ async def _by_artist(
         titles |= set(
             await db.scalars(
                 select(Track.title_norm).where(
-                    Track.server_id == us.server_id,
+                    Track.library_id == us.library_id,
                     Track.rating_key.in_(left_out),
                     Track.artist_key == song.artist_key,
                 )
@@ -160,7 +160,7 @@ async def _by_artist(
     keys = nearest_the_spot(list(best.values()), at)
     if not keys:
         return None
-    chosen = await db.get(Track, (us.server_id, rng.choice(keys)))
+    chosen = await db.get(Track, (us.library_id, rng.choice(keys)))
     if chosen is None:
         return None
     return Pick(chosen.rating_key, chosen.title, chosen.original_title or await _artist(db, chosen))
@@ -171,7 +171,7 @@ async def _artist(db: AsyncSession, track: Track) -> str | None:
 
     if track.artist_rating_key is None:
         return None
-    artist = await db.get(Artist, (track.server_id, track.artist_rating_key))
+    artist = await db.get(Artist, (track.library_id, track.artist_rating_key))
     return artist.title if artist else None
 
 
@@ -186,7 +186,7 @@ async def _alike_ours(
     tracks = {
         t.rating_key: t
         for t in await db.scalars(
-            select(Track).where(Track.server_id == song.server_id, Track.rating_key.in_(near))
+            select(Track).where(Track.library_id == song.library_id, Track.rating_key.in_(near))
         )
     }
     titles = {song.title_norm}

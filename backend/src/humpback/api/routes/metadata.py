@@ -329,9 +329,9 @@ async def _items(db: DbDep, rows: list[MetadataSuggestion]) -> list[MetadataSugg
         keys = [row.rating_key for row in rows if row.kind == kind]
         if keys:
             for found in await db.scalars(select(model).where(model.rating_key.in_(keys))):
-                into[(found.server_id, found.rating_key)] = found
+                into[(found.library_id, found.rating_key)] = found
     owners = {
-        (a.server_id, a.rating_key): a.title
+        (a.library_id, a.rating_key): a.title
         for a in await db.scalars(
             select(Artist).where(
                 Artist.rating_key.in_(
@@ -343,7 +343,7 @@ async def _items(db: DbDep, rows: list[MetadataSuggestion]) -> list[MetadataSugg
     items = []
     for row in rows:
         held = {"album": albums, "track": tracks}.get(row.kind, artists)
-        item = held.get((row.server_id, row.rating_key))
+        item = held.get((row.library_id, row.rating_key))
         if item is None:
             continue
         kind = cast(
@@ -356,11 +356,11 @@ async def _items(db: DbDep, rows: list[MetadataSuggestion]) -> list[MetadataSugg
                 kind=kind,
                 field=row.field,
                 change=row.change,
-                server_id=row.server_id,
+                library_id=row.library_id,
                 rating_key=row.rating_key,
                 title=item.title,
                 artist=(item.original_title if kind == "track" else None)
-                or owners.get((row.server_id, item.artist_rating_key))
+                or owners.get((row.library_id, item.artist_rating_key))
                 if kind != "artist"
                 else None,
                 thumb=item.thumb,

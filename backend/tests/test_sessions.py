@@ -92,7 +92,7 @@ async def test_listens_map(app: FastAPI) -> None:
             await db.execute(
                 update(Listen)
                 .where(Listen.user_id == user_id)
-                .values(address=address, network=network, location=location, server_id=library)
+                .values(address=address, network=network, location=location, library_id=library)
             )
         await db.commit()
         assert await places.fill_places(db, get_settings()) == 2
@@ -115,7 +115,7 @@ async def test_listens_map(app: FastAPI) -> None:
     assert europe["top_artists"][0]["rating_key"] is None  # no library asked for
     linked = (
         await owner.get(
-            "/api/stats/places/detail", params={"range": "7d", "continent": "eu", "server_id": sid}
+            "/api/stats/places/detail", params={"range": "7d", "continent": "eu", "library_id": sid}
         )
     ).json()
     # Linked to the library: pictures and links.
@@ -158,7 +158,7 @@ async def test_places_are_filled_in_later(app: FastAPI, plex: FakePlex) -> None:
             await db.execute(
                 update(Listen)
                 .where(Listen.id == listen_id)
-                .values(address=address, network=network, server_id=sid)
+                .values(address=address, network=network, library_id=sid)
             )
         await db.commit()
         assert await places.fill_places(db, get_settings()) == 3

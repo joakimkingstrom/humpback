@@ -100,7 +100,7 @@ describe('Unknown files', () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter>
-          <UnknownFiles serverId={1} canWrite isAdmin />
+          <UnknownFiles libraryId={1} canWrite isAdmin />
         </MemoryRouter>
       </QueryClientProvider>,
     )

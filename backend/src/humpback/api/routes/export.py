@@ -42,7 +42,7 @@ from humpback.db.models import (
 )
 from humpback.library.queries import visible
 
-router = APIRouter(prefix="/api/servers/{server_id}/export", tags=["export"])
+router = APIRouter(prefix="/api/libraries/{library_id}/export", tags=["export"])
 
 CHUNK_ROWS = 500
 
@@ -76,20 +76,20 @@ class Scope:
     """What an export covers, captured before the request's session closes."""
 
     user_id: int
-    server_id: int
+    library_id: int
     server_name: str
     sections: tuple[str, ...]
 
     def as_user_server(self) -> UserServer:
-        return UserServer(server_id=self.server_id, music_section_keys=list(self.sections))
+        return UserServer(library_id=self.library_id, music_section_keys=list(self.sections))
 
 
-async def _scope(db: DbDep, user: User, server_id: int) -> Scope:
-    us = await get_user_server(db, user, server_id)
-    server = await db.get(Library, us.server_id)
+async def _scope(db: DbDep, user: User, library_id: int) -> Scope:
+    us = await get_user_server(db, user, library_id)
+    server = await db.get(Library, us.library_id)
     return Scope(
         user_id=user.id,
-        server_id=us.server_id,
+        library_id=us.library_id,
         server_name=server.name if server else "plex",
         sections=tuple(us.music_section_keys),
     )
@@ -113,7 +113,7 @@ def _album_tags(kind: str) -> Any:
         select(func.string_agg(Tag.name, aggregate_order_by(literal("; "), Tag.name)))
         .join(ItemTag, ItemTag.tag_id == Tag.id)
         .where(
-            ItemTag.server_id == Track.server_id,
+            ItemTag.library_id == Track.library_id,
             ItemTag.rating_key == Track.album_rating_key,
             Tag.kind == kind,
         )
@@ -139,12 +139,12 @@ def _tracks_query(scope: Scope) -> Select[Any]:
         .join(state, cond)
         .outerjoin(
             album,
-            and_(album.server_id == Track.server_id, album.rating_key == Track.album_rating_key),
+            and_(album.library_id == Track.library_id, album.rating_key == Track.album_rating_key),
         )
         .outerjoin(
             artist,
             and_(
-                artist.server_id == Track.server_id,
+                artist.library_id == Track.library_id,
                 artist.rating_key == Track.artist_rating_key,
             ),
         )
@@ -203,8 +203,8 @@ async def _csv_rows(scope: Scope) -> AsyncIterator[str]:
 
 
 @router.get("/tracks.csv", response_class=StreamingResponse)
-async def export_tracks_csv(server_id: int, db: DbDep, user: UserDep) -> StreamingResponse:
-    scope = await _scope(db, user, server_id)
+async def export_tracks_csv(library_id: int, db: DbDep, user: UserDep) -> StreamingResponse:
+    scope = await _scope(db, user, library_id)
     return StreamingResponse(
         _csv_rows(scope),
         media_type="text/csv; charset=utf-8",
@@ -255,7 +255,7 @@ async def _json_chunks(scope: Scope) -> AsyncIterator[str]:
             await db.execute(
                 select(ItemTag.rating_key, Tag.kind, Tag.name)
                 .join(Tag, Tag.id == ItemTag.tag_id)
-                .where(ItemTag.server_id == scope.server_id)
+                .where(ItemTag.library_id == scope.library_id)
                 .order_by(Tag.name)
             )
         ).all():
@@ -264,7 +264,7 @@ async def _json_chunks(scope: Scope) -> AsyncIterator[str]:
         for key, name in (
             await db.execute(
                 select(SimilarArtist.artist_rating_key, SimilarArtist.name)
-                .where(SimilarArtist.server_id == scope.server_id)
+                .where(SimilarArtist.library_id == scope.library_id)
                 .order_by(SimilarArtist.artist_rating_key, SimilarArtist.position)
             )
         ).all():
@@ -336,8 +336,8 @@ async def _json_chunks(scope: Scope) -> AsyncIterator[str]:
 
 
 @router.get("/library.json", response_class=StreamingResponse)
-async def export_library_json(server_id: int, db: DbDep, user: UserDep) -> StreamingResponse:
-    scope = await _scope(db, user, server_id)
+async def export_library_json(library_id: int, db: DbDep, user: UserDep) -> StreamingResponse:
+    scope = await _scope(db, user, library_id)
     return StreamingResponse(
         _json_chunks(scope),
         media_type="application/json",

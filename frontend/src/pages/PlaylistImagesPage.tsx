@@ -15,7 +15,7 @@ const OTHER_NAMES = [
 
 /** A preview drawn by the server, `size` px, with what it says about the name under it. */
 function Preview({
-  serverId,
+  libraryId,
   style,
   title,
   seed,
@@ -23,7 +23,7 @@ function Preview({
   className,
   note = false,
 }: {
-  serverId: number
+  libraryId: number
   style: ArtStyle
   title: string
   seed: number
@@ -34,7 +34,7 @@ function Preview({
   // Compared as text: a new object each render would never settle.
   const settled = useSettled(JSON.stringify({ style, title, seed, size }))
   const body = useMemo(() => JSON.parse(settled) as Schemas['ArtPreviewIn'], [settled])
-  const preview = useArtPreview(serverId, body)
+  const preview = useArtPreview(libraryId, body)
   return (
     <div className="space-y-1.5">
       <div className={`pop-outline relative overflow-hidden rounded-lg border border-border bg-surface-2 ${className}`}>
@@ -59,12 +59,12 @@ export function PlaylistImagesPage() {
   const { active, blocker } = useLibraryServer()
   if (blocker) return blocker
   if (!active!.is_owner) return <Notice>Only the owner of {active!.name} can change its playlist images.</Notice>
-  return <Presets serverId={active!.id} />
+  return <Presets libraryId={active!.id} />
 }
 
-function Presets({ serverId }: { serverId: number }) {
-  const presets = useArtPresets(serverId)
-  const edit = useEditArtPresets(serverId)
+function Presets({ libraryId }: { libraryId: number }) {
+  const presets = useArtPresets(libraryId)
+  const edit = useEditArtPresets(libraryId)
   const [chosenId, setChosenId] = useState<number | null>(null)
   const [draft, setDraft] = useState<{ id: number; name: string; style: ArtStyle } | null>(null)
   const [sample, setSample] = useState('Tracks for a long drive')
@@ -126,7 +126,7 @@ function Presets({ serverId }: { serverId: number }) {
                     p.id === chosen.id ? 'border-accent bg-surface-2' : 'border-transparent hover:bg-surface-2'
                   }`}
                 >
-                  <Preview serverId={serverId} style={p.style} title="Daily mix" seed={0} size={320} className="aspect-square w-full" />
+                  <Preview libraryId={libraryId} style={p.style} title="Daily mix" seed={0} size={320} className="aspect-square w-full" />
                   <span className="min-w-0 space-y-0.5 px-0.5">
                     <span className="block truncate text-sm font-medium" title={p.name}>
                       {p.name}
@@ -206,7 +206,7 @@ function Presets({ serverId }: { serverId: number }) {
             />
           </label>
           <Preview
-            serverId={serverId}
+            libraryId={libraryId}
             style={current.style}
             title={sample}
             seed={seed}
@@ -220,8 +220,8 @@ function Presets({ serverId }: { serverId: number }) {
           <div className="flex items-end gap-3 border-t border-border pt-3">
             <p className="flex-1 text-xs text-muted">As small as a list shows it: still readable?</p>
             {/* (The big one, shown small: the same picture, no more asked of the server.) */}
-            <Preview serverId={serverId} style={current.style} title={sample} seed={seed} size={600} className="size-[72px]" />
-            <Preview serverId={serverId} style={current.style} title={sample} seed={seed} size={600} className="size-11" />
+            <Preview libraryId={libraryId} style={current.style} title={sample} seed={seed} size={600} className="size-[72px]" />
+            <Preview libraryId={libraryId} style={current.style} title={sample} seed={seed} size={600} className="size-11" />
           </div>
           <div className="space-y-2 border-t border-border pt-3">
             <p className="text-sm font-medium">Other names</p>
@@ -229,7 +229,7 @@ function Presets({ serverId }: { serverId: number }) {
               {OTHER_NAMES.map((name) => (
                 <Preview
                   key={name}
-                  serverId={serverId}
+                  libraryId={libraryId}
                   style={current.style}
                   title={name}
                   seed={seed}

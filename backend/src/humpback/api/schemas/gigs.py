@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 class GigArtistOut(BaseModel):
     name: str
-    server_id: int | None = None
+    library_id: int | None = None
     rating_key: int | None = None
 
 
@@ -224,7 +224,7 @@ class SetlistFmKeyOut(BaseModel):
 class GigTopArtist(BaseModel):
     name: str
     gigs: int
-    server_id: int | None
+    library_id: int | None
     rating_key: int | None
 
 

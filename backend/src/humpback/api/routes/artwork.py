@@ -75,15 +75,15 @@ from humpback.worker import (
 )
 
 log = logging.getLogger(__name__)
-router = APIRouter(prefix="/api/servers/{server_id}/artwork", tags=["artwork"])
+router = APIRouter(prefix="/api/libraries/{library_id}/artwork", tags=["artwork"])
 fonts_router = APIRouter(prefix="/api/artwork", tags=["artwork"])
 
 MAX_UPLOAD = 15 * 1024 * 1024
 THUMB_SIZES = (160, 320, 600)
 
 
-async def owner_server(db: AsyncSession, user: User, server_id: int) -> UserServer:
-    us = await get_user_server(db, user, server_id)
+async def owner_server(db: AsyncSession, user: User, library_id: int) -> UserServer:
+    us = await get_user_server(db, user, library_id)
     if not us.is_owner:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the server's owner can do this.")
     return us
@@ -190,7 +190,7 @@ async def check_text_font(db: AsyncSession, source: art.SourceSpec) -> None:
 
 @router.get("/artists", response_model=ArtworkArtistPage)
 async def list_artists(
-    server_id: int,
+    library_id: int,
     db: DbDep,
     user: UserDep,
     q: Annotated[str | None, Query(max_length=200)] = None,
@@ -201,7 +201,7 @@ async def list_artists(
 ) -> ArtworkArtistPage:
     """The artists and their artwork, by name, the newest in Plex first (`added`), or those
     whose artwork was changed here most recently first (`changed`)."""
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     state, cond, where = visible(Artist, user.id, us)
     work = ArtistArtwork
     joined = (
@@ -209,7 +209,7 @@ async def list_artists(
         .join(state, cond)
         .outerjoin(
             work,
-            (work.server_id == Artist.server_id) & (work.rating_key == Artist.rating_key),
+            (work.library_id == Artist.library_id) & (work.rating_key == Artist.rating_key),
         )
         .where(*where)
     )
@@ -222,7 +222,7 @@ async def list_artists(
                 .join(state, cond)
                 .outerjoin(
                     work,
-                    (work.server_id == Artist.server_id) & (work.rating_key == Artist.rating_key),
+                    (work.library_id == Artist.library_id) & (work.rating_key == Artist.rating_key),
                 )
                 .where(*where)
                 .group_by(current)
@@ -275,26 +275,26 @@ def artist_out(a: Artist, w: ArtistArtwork | None) -> ArtworkArtistOut:
 
 @router.get("/artists/{rating_key}", response_model=ArtworkArtistOut)
 async def get_artist_artwork(
-    server_id: int, rating_key: int, db: DbDep, user: UserDep
+    library_id: int, rating_key: int, db: DbDep, user: UserDep
 ) -> ArtworkArtistOut:
     """One artist and their artwork: for changing their picture from their own page."""
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     artist = await get_artist(db, user, us, rating_key)
-    work = await db.get(ArtistArtwork, (artist.server_id, artist.rating_key))
+    work = await db.get(ArtistArtwork, (artist.library_id, artist.rating_key))
     return artist_out(artist, work)
 
 
 @router.post("/artists/bulk-status", response_model=ArtworkBulkStatusOut)
 async def bulk_status(
-    server_id: int, body: ArtworkBulkStatusIn, db: DbDep, user: UserDep
+    library_id: int, body: ArtworkBulkStatusIn, db: DbDep, user: UserDep
 ) -> ArtworkBulkStatusOut:
     """Mark every "To do" artist (status none) as done or custom in one go."""
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     state, cond, where = visible(Artist, user.id, us)
     work = ArtistArtwork
     todo = (
         select(
-            Artist.server_id,
+            Artist.library_id,
             Artist.rating_key,
             literal(body.status).label("status"),
             literal(user.id).label("updated_by"),
@@ -302,13 +302,13 @@ async def bulk_status(
         .join(state, cond)
         .outerjoin(
             work,
-            (work.server_id == Artist.server_id) & (work.rating_key == Artist.rating_key),
+            (work.library_id == Artist.library_id) & (work.rating_key == Artist.rating_key),
         )
         .where(*where, func.coalesce(work.status, "none") == "none")
     )
-    stmt = insert(work).from_select(["server_id", "rating_key", "status", "updated_by"], todo)
+    stmt = insert(work).from_select(["library_id", "rating_key", "status", "updated_by"], todo)
     stmt = stmt.on_conflict_do_update(
-        index_elements=[work.server_id, work.rating_key],
+        index_elements=[work.library_id, work.rating_key],
         set_={
             "status": stmt.excluded.status,
             "updated_by": stmt.excluded.updated_by,
@@ -322,9 +322,9 @@ async def bulk_status(
 
 @router.put("/artists/{rating_key}/status", status_code=status.HTTP_204_NO_CONTENT)
 async def put_status(
-    server_id: int, rating_key: int, body: ArtworkStatusIn, db: DbDep, user: UserDep
+    library_id: int, rating_key: int, body: ArtworkStatusIn, db: DbDep, user: UserDep
 ) -> Response:
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     artist = await get_artist(db, user, us, rating_key)
     await art.set_status(db, artist, body.status, user.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -332,7 +332,7 @@ async def put_status(
 
 @router.get("/artists/{rating_key}/candidates", response_model=CandidatesOut)
 async def get_candidates(
-    server_id: int,
+    library_id: int,
     rating_key: int,
     source: Literal["fanart", "search"],
     db: DbDep,
@@ -341,7 +341,7 @@ async def get_candidates(
     http: HttpDep,
     cipher: CipherDep,
 ) -> CandidatesOut:
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     artist = await get_artist(db, user, us, rating_key)
     if source == "search" and "search" in await get_cover_sources_off(db):
         raise HTTPException(status.HTTP_409_CONFLICT, "An admin has turned this source off.")
@@ -350,11 +350,11 @@ async def get_candidates(
         found, note = await art.candidates(db, http, settings, client, artist, source)
     except art.ArtworkError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
-    return candidates_out(settings, server_id, found, note)
+    return candidates_out(settings, library_id, found, note)
 
 
 def candidates_out(
-    settings: Settings, server_id: int, found: list[Candidate], note: str | None
+    settings: Settings, library_id: int, found: list[Candidate], note: str | None
 ) -> CandidatesOut:
     """Candidates as the app gets them: signed references, thumbnails through the server."""
     out = []
@@ -366,7 +366,7 @@ def candidates_out(
         out.append(
             CandidateOut(
                 token=token,
-                thumb=f"/api/servers/{server_id}/artwork/image?{thumb_query}",
+                thumb=f"/api/libraries/{library_id}/artwork/image?{thumb_query}",
                 label=c.label,
                 likes=c.likes,
                 width=c.width,
@@ -383,7 +383,7 @@ def candidates_out(
     responses={200: {"content": {"image/png": {}, "image/jpeg": {}}}},
 )
 async def candidate_image(
-    server_id: int,
+    library_id: int,
     t: Annotated[str, Query(max_length=4096)],
     db: DbDep,
     user: UserDep,
@@ -397,7 +397,7 @@ async def candidate_image(
 ) -> RawResponse:
     """A candidate's thumbnail, fetched by the server (only signed references). Search
     engines' thumbnail hosts sometimes refuse; then the full image is used instead."""
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     snapped = min(THUMB_SIZES, key=lambda s: abs(s - size))
     client = server_client(us, cipher, settings, http)
     error: Exception | None = None
@@ -427,10 +427,10 @@ async def candidate_image(
     openapi_extra={"requestBody": {"content": {"application/octet-stream": {}}, "required": True}},
 )
 async def upload(
-    server_id: int, request: Request, db: DbDep, user: UserDep, settings: SettingsDep
+    library_id: int, request: Request, db: DbDep, user: UserDep, settings: SettingsDep
 ) -> UploadOut:
     """Upload an image file (the raw bytes as the request body)."""
-    await owner_server(db, user, server_id)
+    await owner_server(db, user, library_id)
     if "upload" in await get_cover_sources_off(db):
         raise HTTPException(status.HTTP_409_CONFLICT, "An admin has turned uploads off.")
     body = bytearray()
@@ -456,7 +456,7 @@ class RenderIn(BaseModel):
     dependencies=[rate_limit("artwork-preview", limit=120, window=60)],
 )
 async def preview(
-    server_id: int,
+    library_id: int,
     rating_key: int,
     body: RenderIn,
     db: DbDep,
@@ -466,7 +466,7 @@ async def preview(
     cipher: CipherDep,
 ) -> RawResponse:
     """The poster as it would be applied (1000 x 1000 JPEG)."""
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     artist = await get_artist(db, user, us, rating_key)
     await check_text_font(db, body.source)
     try:
@@ -485,7 +485,7 @@ async def preview(
 
 @router.post("/artists/{rating_key}/apply", response_model=ArtworkArtistOut)
 async def apply(
-    server_id: int,
+    library_id: int,
     rating_key: int,
     body: RenderIn,
     db: DbDep,
@@ -495,7 +495,7 @@ async def apply(
     cipher: CipherDep,
 ) -> ArtworkArtistOut:
     """Make the rendered image the artist's poster in Plex."""
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     artist = await get_artist(db, user, us, rating_key)
     await check_text_font(db, body.source)
     client = server_client(us, cipher, settings, http)
@@ -514,7 +514,7 @@ async def apply(
     except art.ArtworkError as exc:
         raise artwork_error(exc) from exc
     if applied.folder_queued:
-        await enqueue_folder_save(artist.server_id, artist.rating_key)
+        await enqueue_folder_save(artist.library_id, artist.rating_key)
     row = applied.artwork
     return ArtworkArtistOut(
         rating_key=artist.rating_key,
@@ -533,24 +533,24 @@ async def apply(
 # --- jobs ----------------------------------------------------------------------------------
 
 
-def job_out(server_id: int, job: ArtworkJob) -> ArtworkJobOut:
+def job_out(library_id: int, job: ArtworkJob) -> ArtworkJobOut:
     out = ArtworkJobOut.model_validate(job, from_attributes=True)
     if job.kind == "export" and job.status == "succeeded" and job.result_path:
-        out.download = f"/api/servers/{server_id}/artwork/jobs/{job.id}/download"
+        out.download = f"/api/libraries/{library_id}/artwork/jobs/{job.id}/download"
     return out
 
 
 @router.get("/jobs", response_model=list[ArtworkJobOut])
-async def list_jobs(server_id: int, db: DbDep, user: UserDep) -> list[ArtworkJobOut]:
+async def list_jobs(library_id: int, db: DbDep, user: UserDep) -> list[ArtworkJobOut]:
     """Recent artwork jobs on this server, newest first."""
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     jobs = await db.scalars(
         select(ArtworkJob)
-        .where(ArtworkJob.server_id == us.server_id)
+        .where(ArtworkJob.library_id == us.library_id)
         .order_by(ArtworkJob.id.desc())
         .limit(10)
     )
-    return [job_out(server_id, j) for j in jobs]
+    return [job_out(library_id, j) for j in jobs]
 
 
 async def start_job(
@@ -558,13 +558,13 @@ async def start_job(
 ) -> ArtworkJob:
     busy = await db.scalar(
         select(ArtworkJob.id).where(
-            ArtworkJob.server_id == us.server_id, ArtworkJob.status.in_(ACTIVE)
+            ArtworkJob.library_id == us.library_id, ArtworkJob.status.in_(ACTIVE)
         )
     )
     if busy is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Another artwork job is running.")
     job = ArtworkJob(
-        server_id=us.server_id,
+        library_id=us.library_id,
         user_server_id=us.id,
         kind=kind,
         status="queued",
@@ -580,11 +580,11 @@ async def start_job(
 
 @router.post("/jobs/fanart", response_model=ArtworkJobOut, status_code=status.HTTP_201_CREATED)
 async def start_fanart_job(
-    server_id: int, body: FanartJobIn, db: DbDep, user: UserDep
+    library_id: int, body: FanartJobIn, db: DbDep, user: UserDep
 ) -> ArtworkJobOut:
     """Apply the most-liked fanart.tv logo to the given artists (or all with a status)."""
-    us = await owner_server(db, user, server_id)
-    return job_out(server_id, await start_job(db, us, "fanart", _scope(body)))
+    us = await owner_server(db, user, library_id)
+    return job_out(library_id, await start_job(db, us, "fanart", _scope(body)))
 
 
 def _scope(body: FanartJobIn) -> dict[str, object]:
@@ -599,11 +599,11 @@ def _scope(body: FanartJobIn) -> dict[str, object]:
 
 @router.post("/jobs/text", response_model=ArtworkJobOut, status_code=status.HTTP_201_CREATED)
 async def start_text_job(
-    server_id: int, body: TextJobIn, db: DbDep, user: UserDep
+    library_id: int, body: TextJobIn, db: DbDep, user: UserDep
 ) -> ArtworkJobOut:
     """Give the given artists (or those listed) a text logo of their name, in one font and
     colour or a random pick per artist from several."""
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     offered = {name for names in (await get_fonts(db)).values() for name in names}
     missing = [f for f in body.fonts if f not in offered]
     if missing:
@@ -611,7 +611,7 @@ async def start_text_job(
             status.HTTP_400_BAD_REQUEST, f"These fonts aren't offered here: {', '.join(missing)}."
         )
     params = _scope(body) | {"fonts": body.fonts, "colours": body.colours, "case": body.case}
-    return job_out(server_id, await start_job(db, us, "text", params))
+    return job_out(library_id, await start_job(db, us, "text", params))
 
 
 # --- saving to artist folders --------------------------------------------------------------
@@ -619,13 +619,13 @@ async def start_text_job(
 
 async def folder_settings(db: AsyncSession, user: User, us: UserServer) -> FolderSettingsOut:
     """The mapping, and the worker's latest check of it (only the worker sees the music)."""
-    server = await db.get(Library, us.server_id)
+    server = await db.get(Library, us.library_id)
     assert server is not None
     sample_paths = [
         p
         for p in await db.scalars(
             select(Track.file_path)
-            .where(Track.server_id == us.server_id, Track.file_path.is_not(None))
+            .where(Track.library_id == us.library_id, Track.file_path.is_not(None))
             .limit(500)
         )
         if p
@@ -648,19 +648,19 @@ async def folder_settings(db: AsyncSession, user: User, us: UserServer) -> Folde
 
 
 @router.get("/folder", response_model=FolderSettingsOut)
-async def get_folder(server_id: int, db: DbDep, user: UserDep) -> FolderSettingsOut:
-    us = await owner_server(db, user, server_id)
+async def get_folder(library_id: int, db: DbDep, user: UserDep) -> FolderSettingsOut:
+    us = await owner_server(db, user, library_id)
     return await folder_settings(db, user, us)
 
 
 @router.put("/folder", response_model=FolderSettingsOut)
 async def put_folder(
-    server_id: int, body: FolderSettingsIn, db: DbDep, user: UserDep
+    library_id: int, body: FolderSettingsIn, db: DbDep, user: UserDep
 ) -> FolderSettingsOut:
     """The music folder mapping (Plex's path -> the worker's), and whether artist.jpg is
     saved into artist folders."""
-    us = await owner_server(db, user, server_id)
-    server = await db.get(Library, us.server_id)
+    us = await owner_server(db, user, library_id)
+    server = await db.get(Library, us.library_id)
     assert server is not None
     plex_prefix = (body.plex_prefix or "").strip().rstrip("/") or None
     local_prefix = (body.local_prefix or "").strip().rstrip("/") or None
@@ -696,10 +696,10 @@ async def put_folder(
 
 
 @router.post("/jobs/export", response_model=ArtworkJobOut, status_code=status.HTTP_201_CREATED)
-async def start_export(server_id: int, db: DbDep, user: UserDep) -> ArtworkJobOut:
+async def start_export(library_id: int, db: DbDep, user: UserDep) -> ArtworkJobOut:
     """Zip the images of every artist marked Done or Custom (with a manifest)."""
-    us = await owner_server(db, user, server_id)
-    return job_out(server_id, await start_job(db, us, "export", {}))
+    us = await owner_server(db, user, library_id)
+    return job_out(library_id, await start_job(db, us, "export", {}))
 
 
 @router.get(
@@ -707,10 +707,15 @@ async def start_export(server_id: int, db: DbDep, user: UserDep) -> ArtworkJobOu
     response_class=FileResponse,
     responses={200: {"content": {"application/zip": {}}}},
 )
-async def download_export(server_id: int, job_id: int, db: DbDep, user: UserDep) -> FileResponse:
-    us = await owner_server(db, user, server_id)
+async def download_export(library_id: int, job_id: int, db: DbDep, user: UserDep) -> FileResponse:
+    us = await owner_server(db, user, library_id)
     job = await db.get(ArtworkJob, job_id)
-    if job is None or job.server_id != us.server_id or job.kind != "export" or not job.result_path:
+    if (
+        job is None
+        or job.library_id != us.library_id
+        or job.kind != "export"
+        or not job.result_path
+    ):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Export not found")
     path = Path(job.result_path)
     if not await asyncio.to_thread(path.exists):
@@ -721,8 +726,8 @@ async def download_export(server_id: int, job_id: int, db: DbDep, user: UserDep)
     )
 
 
-def _import_image(server_id: int, import_id: str, index: int) -> str:
-    return f"/api/servers/{server_id}/artwork/imports/{import_id}/image/{index}"
+def _import_image(library_id: int, import_id: str, index: int) -> str:
+    return f"/api/libraries/{library_id}/artwork/imports/{import_id}/image/{index}"
 
 
 @router.post(
@@ -732,10 +737,10 @@ def _import_image(server_id: int, import_id: str, index: int) -> str:
     openapi_extra={"requestBody": {"content": {"application/zip": {}}, "required": True}},
 )
 async def upload_pack(
-    server_id: int, request: Request, db: DbDep, user: UserDep, settings: SettingsDep
+    library_id: int, request: Request, db: DbDep, user: UserDep, settings: SettingsDep
 ) -> ImportPreviewOut:
     """Upload a logo pack (the zip as the request body) and see how it matches."""
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     folder = packs.imports_dir(settings)
     await asyncio.to_thread(folder.mkdir, parents=True, exist_ok=True)
     import_id = uuid.uuid4().hex
@@ -765,7 +770,7 @@ async def upload_pack(
                 index=m.entry.index,
                 artist_name=m.entry.artist_name,
                 mbid=m.entry.mbid,
-                image=_import_image(server_id, import_id, m.entry.index),
+                image=_import_image(library_id, import_id, m.entry.index),
                 match=(
                     ImportMatchOut(
                         rating_key=m.artist.rating_key,
@@ -791,7 +796,7 @@ async def upload_pack(
     responses={200: {"content": {"image/jpeg": {}, "image/png": {}}}},
 )
 async def pack_image(
-    server_id: int,
+    library_id: int,
     import_id: str,
     index: int,
     db: DbDep,
@@ -799,7 +804,7 @@ async def pack_image(
     settings: SettingsDep,
     size: int = 160,
 ) -> RawResponse:
-    await owner_server(db, user, server_id)
+    await owner_server(db, user, library_id)
     try:
         path = packs.pack_path(settings, import_id)
         entries = {e.index: e for e in await asyncio.to_thread(packs.read_manifest, path)}
@@ -817,7 +822,7 @@ async def pack_image(
     "/imports/{import_id}/apply", response_model=ArtworkJobOut, status_code=status.HTTP_201_CREATED
 )
 async def apply_pack(
-    server_id: int,
+    library_id: int,
     import_id: str,
     body: ImportApplyIn,
     db: DbDep,
@@ -825,7 +830,7 @@ async def apply_pack(
     settings: SettingsDep,
 ) -> ArtworkJobOut:
     """Apply the chosen pack images (entry index -> artist) in a background job."""
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     try:
         packs.pack_path(settings, import_id)
     except packs.PackError as exc:
@@ -834,4 +839,4 @@ async def apply_pack(
         "import_id": import_id,
         "items": [i.model_dump() for i in body.items],
     }
-    return job_out(server_id, await start_job(db, us, "import", params))
+    return job_out(library_id, await start_job(db, us, "import", params))

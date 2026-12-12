@@ -8,14 +8,14 @@ import { StarRating } from './StarRating'
  * shows straight away and is undone if Plex refuses it.
  */
 export function RateStars({
-  serverId,
+  libraryId,
   ratingKey,
   value,
   label,
   size,
   onRated,
 }: {
-  serverId: number
+  libraryId: number
   ratingKey: number
   value: number | null | undefined
   label: string
@@ -23,7 +23,7 @@ export function RateStars({
   /** Told the rating once it's saved. */
   onRated?: (rating: number | null) => void
 }) {
-  const rate = useRate(serverId)
+  const rate = useRate(libraryId)
   const [local, setLocal] = useState<{ value: number | null } | null>(null)
   const shown = local ? local.value : value
   return (

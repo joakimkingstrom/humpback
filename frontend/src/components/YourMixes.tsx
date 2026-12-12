@@ -8,16 +8,16 @@ import { Tooltip } from './Tooltip'
 
 /** Share → Your mix tapes and CDs: the ones saved to come back to (a click opens one to carry
  * on). */
-export function YourMixes({ serverId }: { serverId: number }) {
-  const mixes = useMixes(serverId)
+export function YourMixes({ libraryId }: { libraryId: number }) {
+  const mixes = useMixes(libraryId)
   const qc = useQueryClient()
   const remove = async (m: Mix) => {
     try {
-      await deleteMix(serverId, m.id)
+      await deleteMix(libraryId, m.id)
     } catch (e) {
       showError(errorMessage(e))
     }
-    void qc.invalidateQueries({ queryKey: mixKeys.all(serverId) })
+    void qc.invalidateQueries({ queryKey: mixKeys.all(libraryId) })
   }
   return (
     <section aria-label="Your mix tapes" className="space-y-3">
@@ -32,7 +32,7 @@ export function YourMixes({ serverId }: { serverId: number }) {
                   style={{ background: paperOf(m.look.paper), color: inkOf(m.look.ink) }}
                 >
                   {m.picture ? (
-                    <img src={mixPicture(serverId, m.id)} alt="" className="h-1/2 w-full object-cover" />
+                    <img src={mixPicture(libraryId, m.id)} alt="" className="h-1/2 w-full object-cover" />
                   ) : (
                     <span className="h-1/2" />
                   )}

@@ -63,7 +63,7 @@ async def run_identify(
     job.status, job.started_at, job.updated_at = "running", now, now
     await db.commit()
     try:
-        server = await db.get(Library, job.server_id)
+        server = await db.get(Library, job.library_id)
         if server is None or not server.local_path_prefix:
             raise IdentifyError("Set up the music folder first (Settings → Library).")
         key, _ = await get_acoustid_api_key(db, settings)
@@ -123,7 +123,7 @@ async def _identify(
         files = list(
             await db.scalars(
                 select(MediaFile).where(
-                    MediaFile.server_id == job.server_id,
+                    MediaFile.library_id == job.library_id,
                     MediaFile.id.in_(ids[start : start + BATCH]),
                 )
             )
@@ -180,7 +180,7 @@ async def forget_run(db: AsyncSession, job: FileScan) -> int:
     for start in range(0, len(ids), BATCH):
         for media in await db.scalars(
             select(MediaFile).where(
-                MediaFile.server_id == job.server_id, MediaFile.id.in_(ids[start : start + BATCH])
+                MediaFile.library_id == job.library_id, MediaFile.id.in_(ids[start : start + BATCH])
             )
         ):
             at = (media.identity or {}).get("at")

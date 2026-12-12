@@ -33,14 +33,14 @@ function dayLabel(iso: string | null): string {
 
 export function RatingsPage() {
   const { active, blocker } = useLibraryServer()
-  return blocker ?? <RatedList serverId={active!.id} />
+  return blocker ?? <RatedList libraryId={active!.id} />
 }
 
-function RatedList({ serverId }: { serverId: number }) {
+function RatedList({ libraryId }: { libraryId: number }) {
   const [kind, setKind] = useState<RatedKind | 'all'>('all')
-  const rated = useRated(serverId, kind === 'all' ? null : kind)
-  const rate = useRate(serverId)
-  const undo = useUndoItem(serverId)
+  const rated = useRated(libraryId, kind === 'all' ? null : kind)
+  const rate = useRate(libraryId)
+  const undo = useUndoItem(libraryId)
 
   const items = rated.data?.pages.flatMap((p) => p.items) ?? []
   const total = rated.data?.pages[0]?.total ?? 0
@@ -87,7 +87,7 @@ function RatedList({ serverId }: { serverId: number }) {
                 {group.items.map((item) => (
                   <RatedRow
                     key={`${item.kind}-${item.rating_key}`}
-                    serverId={serverId}
+                    libraryId={libraryId}
                     item={item}
                     onRate={(rating) => rate.mutate({ rating_key: item.rating_key, rating })}
                     onUndo={() => undo.mutate(item.rating_key)}
@@ -111,13 +111,13 @@ function RatedList({ serverId }: { serverId: number }) {
 }
 
 function RatedRow({
-  serverId,
+  libraryId,
   item,
   onRate,
   onUndo,
   undoing,
 }: {
-  serverId: number
+  libraryId: number
   item: RatedItem
   onRate: (rating: number | null) => void
   onUndo: () => void
@@ -128,7 +128,7 @@ function RatedRow({
   return (
     <li className="flex items-center gap-3 px-3 py-2">
       <Artwork
-        serverId={serverId}
+        libraryId={libraryId}
         path={item.thumb}
         title={item.title}
         size={96}

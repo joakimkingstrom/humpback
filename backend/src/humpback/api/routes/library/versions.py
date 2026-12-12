@@ -58,10 +58,10 @@ async def _song_sources(
         select(Track.title, Track.artist_key, Album)
         .join(
             Album,
-            and_(Album.server_id == Track.server_id, Album.rating_key == Track.album_rating_key),
+            and_(Album.library_id == Track.library_id, Album.rating_key == Track.album_rating_key),
         )
         .join(state, cond)
-        .where(*where, Track.server_id == us.server_id, Album.rating_key != album.rating_key)
+        .where(*where, Track.library_id == us.library_id, Album.rating_key != album.rating_key)
     )
     if own_artist:
         if album.artist_rating_key is None:
@@ -108,7 +108,7 @@ async def _song_sources(
         for key, title in (
             await db.execute(
                 select(Artist.rating_key, Artist.title).where(
-                    Artist.server_id == us.server_id,
+                    Artist.library_id == us.library_id,
                     Artist.rating_key.in_({albums[k].artist_rating_key for k in counts} - {None}),
                 )
             )
@@ -138,7 +138,7 @@ async def _song_sources(
 
 @router.get("/library/tracklists", response_model=TracklistsOut)
 async def tracklists(
-    server_id: int,
+    library_id: int,
     db: DbDep,
     user: UserDep,
     albums: Annotated[list[int], Query(max_length=60)],
@@ -147,7 +147,7 @@ async def tracklists(
     labels, in album order:
     the backs of the sleeves in Library → Albums' and the artist page's crate (a song on a
     flipped album's back plays)."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     state, cond, where = visible(Track, user.id, us)
     rows = await db.execute(
         select(
@@ -176,7 +176,7 @@ async def tracklists(
     # (The record label too, for the back.)
     labels = await db.execute(
         select(Album.rating_key, Album.studio).where(
-            Album.server_id == us.server_id, Album.rating_key.in_(list(found))
+            Album.library_id == us.library_id, Album.rating_key.in_(list(found))
         )
     )
     studios: dict[int, str | None] = {key: studio for key, studio in labels}
@@ -219,13 +219,13 @@ async def _cover_and_originals(
             .outerjoin(
                 Album,
                 and_(
-                    Album.server_id == Track.server_id, Album.rating_key == Track.album_rating_key
+                    Album.library_id == Track.library_id, Album.rating_key == Track.album_rating_key
                 ),
             )
             .outerjoin(
                 Artist,
                 and_(
-                    Artist.server_id == Track.server_id,
+                    Artist.library_id == Track.library_id,
                     Artist.rating_key == Track.artist_rating_key,
                 ),
             )
@@ -287,12 +287,12 @@ def _originals_out(
 
 @router.get("/library/tracks/{rating_key}/originals", response_model=CoverOriginalsOut)
 async def cover_originals(
-    server_id: int, rating_key: int, db: DbDep, user: UserDep
+    library_id: int, rating_key: int, db: DbDep, user: UserDep
 ) -> CoverOriginalsOut:
     """For a cover: the library's songs with its song's title by other artists, any of which
     an admin can choose as its original (MusicBrainz covers don't name one). Admins get them
     for any track, to mark it as a cover."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     _track, cover, title, songs = await _cover_and_originals(
         db, user, us, rating_key, any_track=user.is_admin
     )
@@ -301,12 +301,12 @@ async def cover_originals(
 
 @router.put("/library/tracks/{rating_key}/original", response_model=CoverOriginalsOut)
 async def choose_cover_original(
-    server_id: int, rating_key: int, body: CoverOriginalIn, db: DbDep, user: AdminDep
+    library_id: int, rating_key: int, body: CoverOriginalIn, db: DbDep, user: AdminDep
 ) -> CoverOriginalsOut:
     """Choose a cover's original among the library's songs of its title (admins), or none:
     for everyone, as Cover songs' answers are. Any track can be marked as a cover this way,
     or as not one (`cover`: false); Cover songs leave what's marked by hand."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     track, cover, title, songs = await _cover_and_originals(
         db, user, us, rating_key, any_track=True
     )
@@ -338,35 +338,35 @@ async def choose_cover_original(
         cover.original_artist_key = picked[0].artist_key
         cover.original_title_norm = picked[0].title_norm
     await db.commit()
-    await take_in.apply_covers(db, us.server_id)
+    await take_in.apply_covers(db, us.library_id)
     await db.refresh(cover)
     return _originals_out(title, cover, songs, user)
 
 
 @router.delete("/library/tracks/{rating_key}/original", response_model=CoverOriginalsOut)
 async def forget_cover_mark(
-    server_id: int, rating_key: int, db: DbDep, user: AdminDep
+    library_id: int, rating_key: int, db: DbDep, user: AdminDep
 ) -> CoverOriginalsOut:
     """Forget a track's cover marked by hand (admins): Cover songs look it up again."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     _track, cover, title, songs = await _cover_and_originals(
         db, user, us, rating_key, any_track=True
     )
     if cover is not None and cover.source == MANUAL:
         await db.delete(cover)
         await db.commit()
-        await take_in.apply_covers(db, us.server_id)
+        await take_in.apply_covers(db, us.library_id)
         cover = None
     return _originals_out(title, cover, songs, user)
 
 
 @router.get("/library/tracks/{rating_key}/versions", response_model=SongVersionsOut)
 async def song_versions(
-    server_id: int, rating_key: int, db: DbDep, user: UserDep
+    library_id: int, rating_key: int, db: DbDep, user: UserDep
 ) -> SongVersionsOut:
     """Every release of the song by the same artist: remasters, live, demo and other
     versions (the same title without its bracketed or dashed suffix), oldest first."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     state, cond, where = visible(Track, user.id, us)
     track = await db.scalar(
         select(Track).join(state, cond).where(*where, Track.rating_key == rating_key)
@@ -388,7 +388,7 @@ async def song_versions(
                 .outerjoin(
                     Album,
                     and_(
-                        Album.server_id == Track.server_id,
+                        Album.library_id == Track.library_id,
                         Album.rating_key == Track.album_rating_key,
                     ),
                 )
@@ -407,7 +407,7 @@ async def song_versions(
     )
     artist = track.original_title
     if artist is None and track.artist_rating_key is not None:
-        found = await db.get(Artist, (us.server_id, track.artist_rating_key))
+        found = await db.get(Artist, (us.library_id, track.artist_rating_key))
         artist = found.title if found else None
     return SongVersionsOut(
         title=track.title,

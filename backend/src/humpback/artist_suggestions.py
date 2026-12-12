@@ -66,7 +66,7 @@ async def suggestions(
     # for many artists: a third as many rows to read and to go through).
     rows = await db.execute(
         select(SimilarArtist.name, func.array_agg(SimilarArtist.artist_rating_key))
-        .where(SimilarArtist.server_id == us.server_id)
+        .where(SimilarArtist.library_id == us.library_id)
         .group_by(SimilarArtist.name)
     )
     for name, similar_to in rows.all():

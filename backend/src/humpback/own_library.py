@@ -106,7 +106,7 @@ async def ensure(db: AsyncSession, folder: str, name: str | None = None) -> Libr
     else:
         db.add(
             MusicFolder(
-                server_id=server.id,
+                library_id=server.id,
                 path=path,
                 name=music_folders.name_of(path),
                 scan_auto=True,
@@ -467,14 +467,14 @@ def read(
 
 
 async def _keys(
-    db: AsyncSession, server_id: int, kind: str, identities: list[str]
+    db: AsyncSession, library_id: int, kind: str, identities: list[str]
 ) -> dict[str, int]:
     """Each identity's key: the one it was given before, or a new one."""
     known = {
         identity: key
         for identity, key in await db.execute(
             select(OwnItem.identity, OwnItem.id).where(
-                OwnItem.server_id == server_id, OwnItem.kind == kind
+                OwnItem.library_id == library_id, OwnItem.kind == kind
             )
         )
     }
@@ -484,7 +484,7 @@ async def _keys(
             insert(OwnItem)
             .values(
                 [
-                    {"server_id": server_id, "kind": kind, "identity": identity}
+                    {"library_id": library_id, "kind": kind, "identity": identity}
                     for identity in new[start : start + CHUNK]
                 ]
             )
@@ -505,15 +505,15 @@ def _genres_of(tags: dict[str, Any]) -> set[str]:
     }
 
 
-async def _genres(db: AsyncSession, server_id: int, tagged: dict[int, set[str]]) -> None:
+async def _genres(db: AsyncSession, library_id: int, tagged: dict[int, set[str]]) -> None:
     """The items' genres, from their files' tags (replacing what they had). Their styles
     and moods stay: those aren't in the tags, they were brought over (humpback.own_import)."""
     keys = list(tagged)
-    genre = select(Tag.id).where(Tag.server_id == server_id, Tag.kind == "genre")
+    genre = select(Tag.id).where(Tag.library_id == library_id, Tag.kind == "genre")
     for start in range(0, len(keys), CHUNK):
         await db.execute(
             delete(ItemTag).where(
-                ItemTag.server_id == server_id,
+                ItemTag.library_id == library_id,
                 ItemTag.rating_key.in_(keys[start : start + CHUNK]),
                 ItemTag.tag_id.in_(genre),
             )
@@ -523,16 +523,16 @@ async def _genres(db: AsyncSession, server_id: int, tagged: dict[int, set[str]])
     for start in range(0, len(names), CHUNK):
         values = insert(Tag).values(
             [
-                {"server_id": server_id, "kind": "genre", "name": name}
+                {"library_id": library_id, "kind": "genre", "name": name}
                 for name in names[start : start + CHUNK]
             ]
         )
         upsert = values.on_conflict_do_update(
-            index_elements=["server_id", "kind", "name"], set_={"name": values.excluded.name}
+            index_elements=["library_id", "kind", "name"], set_={"name": values.excluded.name}
         ).returning(Tag.name, Tag.id)
         ids.update(dict((await db.execute(upsert)).all()))
     rows = [
-        {"server_id": server_id, "rating_key": key, "tag_id": ids[g.strip()[:255]]}
+        {"library_id": library_id, "rating_key": key, "tag_id": ids[g.strip()[:255]]}
         for key, genres in tagged.items()
         for g in genres
         if g.strip()
@@ -553,19 +553,21 @@ async def _store(
     """Write the rows that aren't in the library already as they are here (a scan that found
     nothing new writes nothing: a hundred thousand tracks are compared, not stored again).
     Returns the keys of the folder's items that are no longer among them."""
-    columns = [c for c in (rows[0] if rows else {}) if c not in ("server_id", "last_seen_at")]
+    columns = [c for c in (rows[0] if rows else {}) if c not in ("library_id", "last_seen_at")]
     kept: dict[int, tuple[Any, ...]] = {}
     if columns:
         for row in await db.execute(
             select(model.rating_key, *(getattr(model, c) for c in columns)).where(
-                model.server_id == sid, model.section_key == SECTION
+                model.library_id == sid, model.section_key == SECTION
             )
         ):
             kept[row[0]] = tuple(row[1:])
     else:
         kept = dict.fromkeys(
             await db.scalars(
-                select(model.rating_key).where(model.server_id == sid, model.section_key == SECTION)
+                select(model.rating_key).where(
+                    model.library_id == sid, model.section_key == SECTION
+                )
             ),
             (),
         )
@@ -605,7 +607,7 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
                     MediaFile.mtime,
                     MediaFile.duration_ms,
                     MediaFile.tags,
-                ).where(MediaFile.server_id == server.id, MediaFile.error.is_(None))
+                ).where(MediaFile.library_id == server.id, MediaFile.error.is_(None))
             )
             if folder_id in place
         ),
@@ -617,7 +619,7 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
             file_id: str(cover["sha1"])
             for file_id, cover in await db.execute(
                 select(MediaFile.id, MediaFile.cover).where(
-                    MediaFile.server_id == sid, MediaFile.cover.is_not(None)
+                    MediaFile.library_id == sid, MediaFile.cover.is_not(None)
                 )
             )
             if cover.get("sha1")
@@ -626,7 +628,9 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
     for folder_id, path, kind, sha1 in await db.execute(
         select(FolderImage.folder_id, FolderImage.path, FolderImage.kind, FolderImage.sha1)
         .where(
-            FolderImage.server_id == sid, FolderImage.sha1.is_not(None), FolderImage.error.is_(None)
+            FolderImage.library_id == sid,
+            FolderImage.sha1.is_not(None),
+            FolderImage.error.is_(None),
         )
         .order_by(FolderImage.path)
     ):
@@ -645,7 +649,7 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
 
     def common(key: int, title: str, mbid: str | None, added: float) -> dict[str, Any]:
         return {
-            "server_id": sid,
+            "library_id": sid,
             "rating_key": key,
             "section_key": SECTION,
             "mbid": mbid,
@@ -662,7 +666,7 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
         key: (portrait, art)
         for key, portrait, art in await db.execute(
             select(OwnArtistPicture.rating_key, OwnArtistPicture.thumb, OwnArtistPicture.art).where(
-                OwnArtistPicture.server_id == sid
+                OwnArtistPicture.library_id == sid
             )
         )
     }
@@ -678,7 +682,7 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
         (
             await db.execute(
                 select(OwnItem.identity, OwnItem.id).where(
-                    OwnItem.server_id == sid, OwnItem.kind == "artist", OwnItem.identity.in_(parts)
+                    OwnItem.library_id == sid, OwnItem.kind == "artist", OwnItem.identity.in_(parts)
                 )
             )
         ).all()
@@ -723,7 +727,7 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
     ]
     tracks = [
         {
-            "server_id": sid,
+            "library_id": sid,
             "rating_key": track_keys[t.identity],
             "section_key": SECTION,
             "last_seen_at": started,
@@ -758,7 +762,7 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
     had = dict(
         (
             await db.execute(
-                select(MediaFile.id, MediaFile.rating_key).where(MediaFile.server_id == sid)
+                select(MediaFile.id, MediaFile.rating_key).where(MediaFile.library_id == sid)
             )
         ).all()
     )
@@ -789,13 +793,13 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
         for start in range(0, len(stale[model]), CHUNK):
             keys = stale[model][start : start + CHUNK]
             await db.execute(
-                delete(ItemTag).where(ItemTag.server_id == sid, ItemTag.rating_key.in_(keys))
+                delete(ItemTag).where(ItemTag.library_id == sid, ItemTag.rating_key.in_(keys))
             )
             # (What someone has on it stays: a rating and plays are kept nowhere else, and
             # the item is the same item if its file comes back.)
             await db.execute(
                 delete(UserItemState).where(
-                    UserItemState.server_id == sid,
+                    UserItemState.library_id == sid,
                     UserItemState.rating_key.in_(keys),
                     UserItemState.user_rating.is_(None),
                     UserItemState.view_count == 0,
@@ -804,18 +808,18 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
             )
             gone = await db.execute(
                 delete(model).where(
-                    model.server_id == sid,
+                    model.library_id == sid,
                     model.section_key == SECTION,
                     model.rating_key.in_(keys),
                 )
             )
             removed += int(getattr(gone, "rowcount", 0) or 0)
     section = insert(LibrarySection).values(
-        server_id=sid, section_key=SECTION, title=server.name, last_owner_full_sync_at=started
+        library_id=sid, section_key=SECTION, title=server.name, last_owner_full_sync_at=started
     )
     await db.execute(
         section.on_conflict_do_update(
-            index_elements=["server_id", "section_key"],
+            index_elements=["library_id", "section_key"],
             set_={"title": server.name, "last_owner_full_sync_at": started},
         )
     )
@@ -908,14 +912,14 @@ async def keep_covers(db: AsyncSession, server: Library, data_dir: Path) -> int:
     todo: dict[str, tuple[str, str, bool]] = {}
     for sha1, folder_id, path in await db.execute(
         select(MediaFile.cover["sha1"].astext, MediaFile.folder_id, MediaFile.path).where(
-            MediaFile.server_id == server.id, MediaFile.cover.is_not(None)
+            MediaFile.library_id == server.id, MediaFile.cover.is_not(None)
         )
     ):
         if sha1 and (at := whole(folder_id, path)):
             todo.setdefault(sha1, (sha1, at, True))
     for sha1, folder_id, path in await db.execute(
         select(FolderImage.sha1, FolderImage.folder_id, FolderImage.path).where(
-            FolderImage.server_id == server.id,
+            FolderImage.library_id == server.id,
             FolderImage.sha1.is_not(None),
             FolderImage.error.is_(None),
         )
@@ -937,14 +941,14 @@ async def connect(
     is off, the library shown to them). An admin's is the owner's: the folder is theirs to
     look after."""
     us: UserServer | None = await db.scalar(
-        select(UserServer).where(UserServer.user_id == user.id, UserServer.server_id == server.id)
+        select(UserServer).where(UserServer.user_id == user.id, UserServer.library_id == server.id)
     )
     if us is not None:
         us.is_owner = user.is_admin
         return us
     us = UserServer(
         user_id=user.id,
-        server_id=server.id,
+        library_id=server.id,
         access_token_enc="",  # (no Plex to have a token for)
         connection_uri="",
         connection_kind=CONNECTION,
@@ -960,17 +964,17 @@ async def connect(
     return us
 
 
-async def connected(db: AsyncSession, server_id: int, user_id: int) -> bool:
+async def connected(db: AsyncSession, library_id: int, user_id: int) -> bool:
     return (
         await db.scalar(
             select(UserServer.id).where(
-                UserServer.server_id == server_id, UserServer.user_id == user_id
+                UserServer.library_id == library_id, UserServer.user_id == user_id
             )
         )
     ) is not None
 
 
-async def show(db: AsyncSession, server_id: int, user_id: int | None = None) -> None:
+async def show(db: AsyncSession, library_id: int, user_id: int | None = None) -> None:
     """Every item of the library shown to everyone connected to it (or to one of them): a
     row of theirs for each item they've none for yet. (The music folder's items: what a
     paired server shares is shown to those it's shared with, humpback.federation.shared.
@@ -980,31 +984,31 @@ async def show(db: AsyncSession, server_id: int, user_id: int | None = None) -> 
             text(
                 f"""
                 INSERT INTO user_item_state
-                    (user_id, server_id, rating_key, item_type, section_key, view_count,
+                    (user_id, library_id, rating_key, item_type, section_key, view_count,
                      skip_count, seen_at)
-                SELECT us.user_id, i.server_id, i.rating_key, :kind, i.section_key, 0, 0, now()
+                SELECT us.user_id, i.library_id, i.rating_key, :kind, i.section_key, 0, 0, now()
                 FROM {table} i
-                JOIN user_servers us ON us.server_id = i.server_id
-                WHERE i.server_id = :sid
+                JOIN user_servers us ON us.library_id = i.library_id
+                WHERE i.library_id = :sid
                   AND i.section_key = :section
                   AND (CAST(:uid AS integer) IS NULL OR us.user_id = :uid)
-                ON CONFLICT (user_id, server_id, rating_key) DO UPDATE
+                ON CONFLICT (user_id, library_id, rating_key) DO UPDATE
                     SET section_key = EXCLUDED.section_key
                     WHERE user_item_state.section_key <> EXCLUDED.section_key
                 """  # noqa: S608 - (the table is one of the three named here)
             ),
-            {"sid": server_id, "uid": user_id, "kind": kind, "section": SECTION},
+            {"sid": library_id, "uid": user_id, "kind": kind, "section": SECTION},
         )
 
 
-async def counts(db: AsyncSession, server_id: int) -> dict[str, int]:
+async def counts(db: AsyncSession, library_id: int) -> dict[str, int]:
     out = {}
     for name, model in (("artists", Artist), ("albums", Album), ("tracks", Track)):
         out[name] = (
             await db.scalar(
                 select(func.count())
                 .select_from(model)
-                .where(model.server_id == server_id, model.section_key == SECTION)
+                .where(model.library_id == library_id, model.section_key == SECTION)
             )
             or 0
         )

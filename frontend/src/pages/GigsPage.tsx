@@ -306,7 +306,7 @@ function GigList({ gigs }: { gigs: Gig[] }) {
           </h2>
           <ul className="divide-y divide-border overflow-hidden pop-card rounded-2xl border border-border bg-surface">
             {list.map((gig) => (
-              <GigItem key={gig.id} gig={gig} serverId={active?.id ?? null} />
+              <GigItem key={gig.id} gig={gig} libraryId={active?.id ?? null} />
             ))}
           </ul>
         </section>
@@ -315,7 +315,7 @@ function GigList({ gigs }: { gigs: Gig[] }) {
   )
 }
 
-function GigItem({ gig, serverId }: { gig: Gig; serverId: number | null }) {
+function GigItem({ gig, libraryId }: { gig: Gig; libraryId: number | null }) {
   const [editing, setEditing] = useState(false)
   const remove = useDeleteGig()
   const [ask, asking] = useConfirm()
@@ -334,7 +334,7 @@ function GigItem({ gig, serverId }: { gig: Gig; serverId: number | null }) {
           {gig.artists.map((a, i) => (
             <span key={a.name}>
               {i > 0 && ', '}
-              {a.server_id === serverId && a.rating_key != null ? (
+              {a.library_id === libraryId && a.rating_key != null ? (
                 <Link
                   to={`/library/artists/${a.rating_key}`}
                   className={i === 0 ? 'font-semibold hover:underline' : 'font-normal hover:underline'}

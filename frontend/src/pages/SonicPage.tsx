@@ -253,30 +253,30 @@ function middle(track: SonicTrack): number {
 }
 
 /** Play a track from `startMs`: for `seconds`, or until it's stopped. */
-function playFrom(serverId: number, track: SonicTrack, startMs: number, seconds?: number) {
+function playFrom(libraryId: number, track: SonicTrack, startMs: number, seconds?: number) {
   void playClip(
-    `track:${serverId}:${track.rating_key}`,
-    { rating_key: track.rating_key, url: streamUrl(serverId, track.rating_key), start_ms: Math.round(startMs), quiet_intro: false },
+    `track:${libraryId}:${track.rating_key}`,
+    { rating_key: track.rating_key, url: streamUrl(libraryId, track.rating_key), start_ms: Math.round(startMs), quiet_intro: false },
     seconds,
   ).catch(() => undefined)
 }
 
-function Listen({ serverId, track, label }: { serverId: number; track: SonicTrack; label: string }) {
+function Listen({ libraryId, track, label }: { libraryId: number; track: SonicTrack; label: string }) {
   return (
     <PlayButton
-      serverId={serverId}
+      libraryId={libraryId}
       ratingKey={track.rating_key}
       title={label}
-      onPlay={() => playFrom(serverId, track, middle(track), CLIP_SECONDS)}
+      onPlay={() => playFrom(libraryId, track, middle(track), CLIP_SECONDS)}
     />
   )
 }
 
 /** A bar to move about in a round's track: it plays on from wherever it's let go of. */
-function Seek({ serverId, track, label }: { serverId: number; track: SonicTrack; label: string }) {
-  const at = useAudioPosition(`track:${serverId}:${track.rating_key}`)
-  const levels = useLevels(serverId, track.rating_key)
-  const sound = useSoundCurves(serverId, track.rating_key)
+function Seek({ libraryId, track, label }: { libraryId: number; track: SonicTrack; label: string }) {
+  const at = useAudioPosition(`track:${libraryId}:${track.rating_key}`)
+  const levels = useLevels(libraryId, track.rating_key)
+  const sound = useSoundCurves(libraryId, track.rating_key)
   if (!track.duration_ms) return null
   return (
     <SeekBar
@@ -285,25 +285,25 @@ function Seek({ serverId, track, label }: { serverId: number; track: SonicTrack;
       length={track.duration_ms / 1000}
       levels={levels.data}
       sound={sound}
-      onSeek={(seconds) => (at === null ? playFrom(serverId, track, seconds * 1000) : seekAudio(seconds))}
+      onSeek={(seconds) => (at === null ? playFrom(libraryId, track, seconds * 1000) : seekAudio(seconds))}
     />
   )
 }
 
 /** Throw away one listening test's answers: for trying it out before much is analysed. */
 function StartOver({
-  serverId,
+  libraryId,
   test,
   question,
   then,
 }: {
-  serverId: number
+  libraryId: number
   test: 'follow' | SonicDial
   /** A dial's question, in words (the likeness rounds have their own). */
   question?: string
   then: () => void
 }) {
-  const startOver = useStartOver(serverId, test)
+  const startOver = useStartOver(libraryId, test)
   const [ask, dialog] = useConfirm()
   return (
     <>
@@ -388,26 +388,34 @@ export function SonicPart({ part }: { part: SonicPartName }) {
     return (
       <div className="space-y-4">
         {(['heavy', 'energy'] as const).map((d) => (
-          <Heavier key={d} serverId={active.id} dial={d} words={DIALS[d]} title={DIALS[d].question} collapsible={`sonic-train-${d}`} />
+          <Heavier key={d} libraryId={active.id} dial={d} words={DIALS[d]} title={DIALS[d].question} collapsible={`sonic-train-${d}`} />
         ))}
       </div>
     )
   if (part === 'dials')
     return (
       <div className="space-y-4">
-        <OwnDials serverId={active.id} />
+        <OwnDials libraryId={active.id} />
       </div>
     )
   return (
     <div className="space-y-4">
-      <IsItThere serverId={active.id} />
-      <Instruments serverId={active.id} />
+      <IsItThere libraryId={active.id} />
+      <Instruments libraryId={active.id} />
     </div>
   )
 }
 
 /** A dial's two ends as it stands: the tracks it puts at each. */
-function Ends({ serverId, words, dial }: { serverId: number; words: DialWords; dial: { heaviest: SonicTrack[]; softest: SonicTrack[] } }) {
+function Ends({
+  libraryId,
+  words,
+  dial,
+}: {
+  libraryId: number
+  words: DialWords
+  dial: { heaviest: SonicTrack[]; softest: SonicTrack[] }
+}) {
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -422,7 +430,7 @@ function Ends({ serverId, words, dial }: { serverId: number; words: DialWords; d
             <ul className="space-y-1">
               {tracks.map((t) => (
                 <li key={t.rating_key} className="flex items-center gap-2">
-                  <Listen serverId={serverId} track={t} label={name(t)} />
+                  <Listen libraryId={libraryId} track={t} label={name(t)} />
                   <span className="truncate">{name(t)}</span>
                 </li>
               ))}
@@ -437,14 +445,14 @@ function Ends({ serverId, words, dial }: { serverId: number; words: DialWords; d
 
 /** One dial's rounds, and the dial as the answers have taught it. */
 function Heavier({
-  serverId,
+  libraryId,
   dial: which,
   words,
   title,
   extra,
   collapsible,
 }: {
-  serverId: number
+  libraryId: number
   dial: SonicDial
   words: DialWords
   title: string
@@ -454,14 +462,14 @@ function Heavier({
   collapsible?: string
 }) {
   const qc = useQueryClient()
-  const next = useNextHeavier(serverId, which)
-  const answer = useAnswerHeavier(serverId)
+  const next = useNextHeavier(libraryId, which)
+  const answer = useAnswerHeavier(libraryId)
   const [round, setRound] = useState<HeavierRound | null>(null)
   const [nothing, setNothing] = useState(false)
   const [answered, setAnswered] = useState(0)
   // The dial is worked out when asked for (and again every ten answers): it takes a moment.
   const [shown, setShown] = useState(false)
-  const results = useHeavierResults(serverId, which, shown)
+  const results = useHeavierResults(libraryId, which, shown)
   const deal = () => {
     stopAudio()
     next.mutate(undefined, {
@@ -479,7 +487,7 @@ function Heavier({
         onSuccess: () => {
           const count = answered + 1
           setAnswered(count)
-          if (shown && count % 10 === 0) void qc.invalidateQueries({ queryKey: ['sonic', serverId, 'heavier', which] })
+          if (shown && count % 10 === 0) void qc.invalidateQueries({ queryKey: ['sonic', libraryId, 'heavier', which] })
           deal()
         },
       },
@@ -518,11 +526,11 @@ function Heavier({
         <div className="space-y-3">
           {(['a', 'b'] as const).map((side) => (
             <div key={side} className="flex items-center gap-3">
-              <Listen serverId={serverId} track={round[side]} label={name(round[side])} />
+              <Listen libraryId={libraryId} track={round[side]} label={name(round[side])} />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{name(round[side])}</p>
                 {round[side].album && <p className="truncate text-xs text-muted">{round[side].album}</p>}
-                <Seek serverId={serverId} track={round[side]} label={name(round[side])} />
+                <Seek libraryId={libraryId} track={round[side]} label={name(round[side])} />
               </div>
               <Button busy={busy} onClick={() => pick(side)}>
                 {words.more}
@@ -542,7 +550,7 @@ function Heavier({
       )}
       <div className="mt-4 space-y-3 border-t border-border pt-3 text-sm">
         <StartOver
-          serverId={serverId}
+          libraryId={libraryId}
           test={which}
           question={words.question}
           then={() => {
@@ -569,7 +577,7 @@ function Heavier({
               Nothing says how good it is until {formatCount(dial.needed)} answers name a track ({formatCount(dial.decided)} so far); from
               then on it has to agree with 75% of them to stay in use.
             </p>
-            <Ends serverId={serverId} words={words} dial={dial} />
+            <Ends libraryId={libraryId} words={words} dial={dial} />
           </>
         ) : dial && !best ? (
           <p className="text-muted">
@@ -610,7 +618,7 @@ function Heavier({
                   ))}
                 </tbody>
               </table>
-              <Ends serverId={serverId} words={words} dial={dial} />
+              <Ends libraryId={libraryId} words={words} dial={dial} />
             </>
           )
         )}
@@ -623,13 +631,13 @@ type PickedArtist = { key: number; name: string }
 
 /** The artists that stand for one end of a new dial. */
 function EndArtists({
-  serverId,
+  libraryId,
   end,
   chosen,
   taken,
   onChange,
 }: {
-  serverId: number
+  libraryId: number
   end: string
   chosen: PickedArtist[]
   /** Artists already standing for either end. */
@@ -637,7 +645,7 @@ function EndArtists({
   onChange: (artists: PickedArtist[]) => void
 }) {
   const [q, setQ] = useState('')
-  const search = usePlaylistSearch(serverId, q.trim())
+  const search = usePlaylistSearch(libraryId, q.trim())
   return (
     <div className="space-y-1.5">
       {chosen.length > 0 && (
@@ -681,10 +689,10 @@ function ownWords(dial: OwnDial): DialWords {
 
 /** Dials the owner makes up, beside the two everyone has: two ends with names, started off
  * from a few artists for each and taught by rounds like the others. */
-function OwnDials({ serverId }: { serverId: number }) {
-  const dials = useOwnDials(serverId)
-  const make = useMakeOwnDial(serverId)
-  const drop = useDropOwnDial(serverId)
+function OwnDials({ libraryId }: { libraryId: number }) {
+  const dials = useOwnDials(libraryId)
+  const make = useMakeOwnDial(libraryId)
+  const drop = useDropOwnDial(libraryId)
   const [ask, dialog] = useConfirm()
   const [low, setLow] = useState('')
   const [high, setHigh] = useState('')
@@ -746,7 +754,7 @@ function OwnDials({ serverId }: { serverId: number }) {
                     />
                   </label>
                   <EndArtists
-                    serverId={serverId}
+                    libraryId={libraryId}
                     end={end.value.trim().toLowerCase() || 'like this end'}
                     chosen={end.artists}
                     taken={taken}
@@ -766,7 +774,7 @@ function OwnDials({ serverId }: { serverId: number }) {
       {made.map((dial) => (
         <Heavier
           key={dial.slug}
-          serverId={serverId}
+          libraryId={libraryId}
           dial={dial.slug}
           words={ownWords(dial)}
           title={`${dial.low} to ${dial.high}`}
@@ -813,12 +821,12 @@ function OwnDials({ serverId }: { serverId: number }) {
  * clearer it is there. */
 /** Which instruments the analysis hears, and in which tracks: its own guess from words, to be
  * checked by ear before anything is built on it. */
-function Instruments({ serverId }: { serverId: number }) {
-  const found = useInstruments(serverId)
+function Instruments({ libraryId }: { libraryId: number }) {
+  const found = useInstruments(libraryId)
   const [picked, setPicked] = useState<string | null>(null)
   const instruments = found.data ?? []
   const chosen = picked ?? instruments.find((i) => i.name === 'Hammond organ')?.name ?? instruments[0]?.name ?? null
-  const tracks = useInstrumentTracks(serverId, chosen)
+  const tracks = useInstrumentTracks(libraryId, chosen)
   return (
     <Card title="Instruments list">
       <p className="mb-3 text-sm text-muted">
@@ -852,10 +860,10 @@ function Instruments({ serverId }: { serverId: number }) {
                 return (
                   <li key={t.track.rating_key} className="flex items-center gap-2">
                     <PlayButton
-                      serverId={serverId}
+                      libraryId={libraryId}
                       ratingKey={t.track.rating_key}
                       title={name(t.track)}
-                      onPlay={() => playFrom(serverId, t.track, clearest * 10_000, CLIP_SECONDS)}
+                      onPlay={() => playFrom(libraryId, t.track, clearest * 10_000, CLIP_SECONDS)}
                     />
                     <span className="min-w-0 flex-[2] truncate">{name(t.track)}</span>
                     <Along along={t.along} label={`Where it’s heard in ${name(t.track)}`} />
@@ -874,8 +882,8 @@ function Instruments({ serverId }: { serverId: number }) {
 /** Is it there? Ten seconds of a track and an instrument: say whether you hear it. The
  * stretches are picked as contrasts (what the analysis is sure of, what's at the edge, where
  * it hears other instruments, anywhere), and the answers say how often it's right. */
-function IsItThere({ serverId }: { serverId: number }) {
-  const instruments = useInstruments(serverId).data ?? []
+function IsItThere({ libraryId }: { libraryId: number }) {
+  const instruments = useInstruments(libraryId).data ?? []
   const [picked, setPicked] = useState<string | null>(null)
   const chosen = picked ?? instruments.find((i) => i.name === 'Hammond organ')?.name ?? instruments[0]?.name ?? null
   if (chosen === null) return null
@@ -898,23 +906,23 @@ function IsItThere({ serverId }: { serverId: number }) {
             }}
           />
         </div>
-        <HearRounds key={chosen} serverId={serverId} instrument={chosen} />
+        <HearRounds key={chosen} libraryId={libraryId} instrument={chosen} />
       </div>
     </Card>
   )
 }
 
-function HearRounds({ serverId, instrument }: { serverId: number; instrument: string }) {
-  const next = useNextHear(serverId, instrument)
-  const answer = useAnswerHear(serverId, instrument)
-  const startOver = useHearStartOver(serverId, instrument)
-  const results = useHearResults(serverId, instrument)
+function HearRounds({ libraryId, instrument }: { libraryId: number; instrument: string }) {
+  const next = useNextHear(libraryId, instrument)
+  const answer = useAnswerHear(libraryId, instrument)
+  const startOver = useHearStartOver(libraryId, instrument)
+  const results = useHearResults(libraryId, instrument)
   const [ask, dialog] = useConfirm()
   const [round, setRound] = useState<HearRound | null>(null)
   const [nothing, setNothing] = useState(false)
   // What the analysis had made of the last stretch answered, and what you said.
   const [last, setLast] = useState<{ heard: boolean; said: boolean } | null>(null)
-  const listen = (found: HearRound) => playFrom(serverId, found.track, found.start_ms, found.seconds)
+  const listen = (found: HearRound) => playFrom(libraryId, found.track, found.start_ms, found.seconds)
   const deal = () => {
     stopAudio()
     next.mutate(undefined, {
@@ -956,7 +964,7 @@ function HearRounds({ serverId, instrument }: { serverId: number; instrument: st
         <div className="space-y-3">
           <div className="flex items-center gap-3">
             <PlayButton
-              serverId={serverId}
+              libraryId={libraryId}
               ratingKey={round.track.rating_key}
               title={`these ten seconds of ${name(round.track)}`}
               onPlay={() => listen(round)}

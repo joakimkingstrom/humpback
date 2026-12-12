@@ -58,11 +58,11 @@ function options(file: UnknownFile): { value: string; label: string }[] {
  * MusicBrainz ID: identify them by what they sound like (AcoustID), pick the matches, preview and
  * write their tags.
  */
-export function UnknownFiles({ serverId, canWrite, isAdmin }: { serverId: number; canWrite: boolean; isAdmin: boolean }) {
+export function UnknownFiles({ libraryId, canWrite, isAdmin }: { libraryId: number; canWrite: boolean; isAdmin: boolean }) {
   const [kind, setKind] = useState<UnknownKind>('missing')
-  const files = useUnknownFiles(serverId, kind)
-  const status = useIdentifyStatus(serverId)
-  const start = useStartIdentify(serverId)
+  const files = useUnknownFiles(libraryId, kind)
+  const status = useIdentifyStatus(libraryId)
+  const start = useStartIdentify(libraryId)
   // The folder whose files are shown (one at a time: an album's folder is fixed in one go).
   // (By its music folder too: two of them can each have an "extra".)
   const [open, setOpen] = useState<string | null>(null)
@@ -190,7 +190,7 @@ export function UnknownFiles({ serverId, canWrite, isAdmin }: { serverId: number
                         {formatCount(n)} {n === 1 ? 'file' : 'files'}
                       </span>
                     </button>
-                    {shown && <FolderFiles serverId={serverId} kind={kind} folder={folder} musicFolder={root} canWrite={canWrite} />}
+                    {shown && <FolderFiles libraryId={libraryId} kind={kind} folder={folder} musicFolder={root} canWrite={canWrite} />}
                   </li>
                 )
               })}
@@ -205,19 +205,19 @@ export function UnknownFiles({ serverId, canWrite, isAdmin }: { serverId: number
 /** One folder's unknown files: the matches found for each, picked (the suggestion to start
  * with), checked, and written. */
 function FolderFiles({
-  serverId,
+  libraryId,
   kind,
   folder,
   musicFolder,
   canWrite,
 }: {
-  serverId: number
+  libraryId: number
   kind: UnknownKind
   folder: string
   musicFolder: number | null
   canWrite: boolean
 }) {
-  const files = useUnknownFiles(serverId, kind, folder, musicFolder)
+  const files = useUnknownFiles(libraryId, kind, folder, musicFolder)
   // Picked matches per file (file id -> "recording|track"); "" leaves the file alone.
   const [picked, setPicked] = useState<Record<number, string>>({})
   const [reviewing, setReviewing] = useState<IdentityChoice[] | null>(null)
@@ -273,7 +273,7 @@ function FolderFiles({
       {inFolder > list.length && (
         <p className="text-xs text-muted">The first {list.length} are listed; write these, and the next ones show.</p>
       )}
-      {reviewing && <Review serverId={serverId} choices={reviewing} onClose={() => setReviewing(null)} />}
+      {reviewing && <Review libraryId={libraryId} choices={reviewing} onClose={() => setReviewing(null)} />}
     </div>
   )
 }
@@ -320,9 +320,9 @@ function FileRow({ file, value, onChange }: { file: UnknownFile; value: string; 
   )
 }
 
-function Review({ serverId, choices, onClose }: { serverId: number; choices: IdentityChoice[]; onClose: () => void }) {
-  const preview = useIdentifyPreview(serverId, choices)
-  const apply = useIdentifyApply(serverId)
+function Review({ libraryId, choices, onClose }: { libraryId: number; choices: IdentityChoice[]; onClose: () => void }) {
+  const preview = useIdentifyPreview(libraryId, choices)
+  const apply = useIdentifyApply(libraryId)
   const data = preview.data
   return (
     <Dialog

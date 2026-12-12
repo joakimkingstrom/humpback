@@ -69,7 +69,7 @@ beforeEach(() => {
           game: { round_seconds: 30, max_guesses: 3, artist_feedback: true, playlist: 'Guess the intro', popularity: 'mixed', ...game },
         },
       })
-    if (path === '/api/servers')
+    if (path === '/api/libraries')
       return json([
         {
           id: 1,
@@ -82,32 +82,32 @@ beforeEach(() => {
           music_section_keys: ['3'],
         },
       ])
-    if (path === '/api/servers/1/sync')
+    if (path === '/api/libraries/1/sync')
       return json({
         active: null,
         last: null,
         last_sync_at: null,
         counts: { artists: 1, albums: 1, tracks: 2, rated_tracks: 0, plays: 0 },
       })
-    if (path === '/api/servers/1/rate/queue') return json([song(1, 'Airbag'), song(2, 'Paranoid Android')])
-    if (path === '/api/servers/1/library/tags') return json([])
-    if (path === '/api/servers/1/game/round') {
+    if (path === '/api/libraries/1/rate/queue') return json([song(1, 'Airbag'), song(2, 'Paranoid Android')])
+    if (path === '/api/libraries/1/library/tags') return json([])
+    if (path === '/api/libraries/1/game/round') {
       const key = Number(url.searchParams.get('rating_key'))
       return json({ playable: true, reason: null, preview: preview(key) })
     }
-    if (path === '/api/servers/1/game/search') {
+    if (path === '/api/libraries/1/game/search') {
       const kind = url.searchParams.get('kind')
       if (kind === 'artist') return json([radiohead])
       if (url.searchParams.get('artist') === '100') return json([trackHit(1, 'Airbag'), trackHit(3, 'Lucky')])
       return json([])
     }
-    if (path === '/api/servers/1/game/check') {
+    if (path === '/api/libraries/1/game/check') {
       // The answer is Airbag (1) by Radiohead (100); Lucky (3) is Radiohead too.
       const body = await input.clone().json()
       if (body.guess_kind === 'artist') return json({ correct: false, artist_correct: body.guess === 100 })
       return json({ correct: body.guess === body.target, artist_correct: [1, 3].includes(body.guess) })
     }
-    if (path === '/api/servers/1/rate/sample') {
+    if (path === '/api/libraries/1/rate/sample') {
       const key = Number(url.searchParams.get('rating_key'))
       return json({ playable: true, reason: null, preview: preview(key * 10) })
     }
@@ -173,7 +173,7 @@ describe('Guess the intro', () => {
       expect(result.points).toBeGreaterThan(20) // the seconds left, plus 3 for the artist
     })
     // The next card's song was prepared while this one played.
-    const rounds = fetchMock.mock.calls.map(([r]) => new URL(r.url)).filter((u) => u.pathname === '/api/servers/1/game/round')
+    const rounds = fetchMock.mock.calls.map(([r]) => new URL(r.url)).filter((u) => u.pathname === '/api/libraries/1/game/round')
     expect(rounds.map((u) => u.searchParams.get('rating_key'))).toEqual(expect.arrayContaining(['1', '2']))
 
     // Next card: a new round.
@@ -253,7 +253,7 @@ describe('Play tracks (while rating)', () => {
     const samples = () =>
       fetchMock.mock.calls
         .map(([r]) => new URL(r.url))
-        .filter((u) => u.pathname === '/api/servers/1/rate/sample')
+        .filter((u) => u.pathname === '/api/libraries/1/rate/sample')
         .map((u) => `${u.searchParams.get('mode')}:${u.searchParams.get('rating_key')}`)
     expect(samples()).toEqual(expect.arrayContaining(['album:1', 'album:2']))
     expect(screen.getByRole('button', { name: '▶ Play tracks' })).toHaveAttribute('aria-pressed', 'true')
@@ -273,7 +273,7 @@ describe('Playing tracks from a card', () => {
     const samples = () =>
       fetchMock.mock.calls
         .map(([r]) => new URL(r.url))
-        .filter((u) => u.pathname === '/api/servers/1/rate/sample')
+        .filter((u) => u.pathname === '/api/libraries/1/rate/sample')
         .map((u) => u.searchParams.get('rating_key'))
     fireEvent.click(await screen.findByRole('button', { name: 'Play a preview of Airbag' }))
     expect(await screen.findByRole('button', { name: 'Stop Airbag' })).toBeInTheDocument()
@@ -294,7 +294,7 @@ describe('The guess box', () => {
   it("searches the artist's tracks once the round shows the artist, without covers", async () => {
     const { GuessBox } = await import('../components/IntroGame')
     const props = {
-      serverId: 1,
+      libraryId: 1,
       mode: 'track' as const,
       targetTitle: 'Airbag',
       feedback: null,

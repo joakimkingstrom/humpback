@@ -100,7 +100,7 @@ async def wanted(db: AsyncSession, own: Library) -> set[str]:
     for model, kind in ((Artist, "artist"), (Album, "album")):
         for (mbid,) in await db.execute(
             select(model.mbid).where(
-                model.server_id == own.id,
+                model.library_id == own.id,
                 model.section_key == own_library.SECTION,
                 model.mbid.is_not(None),
                 func.coalesce(func.btrim(model.summary), "") == "",

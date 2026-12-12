@@ -33,7 +33,7 @@ describe('.nfo cards', () => {
       }),
     )
     const onApply = vi.fn()
-    wrap(<AlbumNfo serverId={1} albumKey={200} onApplyRelease={onApply} />)
+    wrap(<AlbumNfo libraryId={1} albumKey={200} onApplyRelease={onApply} />)
     expect(await screen.findByText("Your files don't say which release they are.")).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '0b6b4ba0…' })).toHaveAttribute('href', `https://musicbrainz.org/release/${RELEASE}`)
     expect(screen.getByText('Parlophone')).toBeInTheDocument()
@@ -53,7 +53,7 @@ describe('.nfo cards', () => {
         data: { musicbrainz_artistid: 'a74b1b7f-71a5-4011-9441-d0b5e4122711', born: '1985', biography: 'An English rock band.' },
       }),
     )
-    wrap(<ArtistNfo serverId={1} artistKey={100} />)
+    wrap(<ArtistNfo libraryId={1} artistKey={100} />)
     // Closed until opened, as the artist page's other file cards.
     const title = await screen.findByRole('button', { expanded: false })
     expect(screen.queryByText('An English rock band.')).toBeNull()

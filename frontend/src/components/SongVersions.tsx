@@ -11,17 +11,17 @@ import { Notice, Spinner } from './ui'
 /** Every release of a song by the same artist: the album versions, remasters, live and demo
  * versions, oldest first, each with your rating and plays, a preview, and its album. */
 export function SongVersions({
-  serverId,
+  libraryId,
   ratingKey,
   title,
   onClose,
 }: {
-  serverId: number
+  libraryId: number
   ratingKey: number
   title: string
   onClose: () => void
 }) {
-  const found = useSongVersions(serverId, ratingKey)
+  const found = useSongVersions(libraryId, ratingKey)
   const versions = found.data?.versions ?? []
   return (
     <Dialog
@@ -42,7 +42,7 @@ export function SongVersions({
           {versions.map((v) => (
             <li key={v.rating_key} className={`flex items-center gap-3 py-2 text-sm ${v.current ? 'rounded-lg bg-surface-2/60 px-2' : ''}`}>
               <Artwork
-                serverId={serverId}
+                libraryId={libraryId}
                 path={v.album_thumb}
                 title={v.album_title ?? v.title}
                 size={96}
@@ -71,14 +71,14 @@ export function SongVersions({
                 {v.plays ? `${formatCount(v.plays)}×` : ''}
               </span>
               <RateStars
-                serverId={serverId}
+                libraryId={libraryId}
                 ratingKey={v.rating_key}
                 value={v.user_rating}
                 label={`Rate ${v.title} (${v.album_title ?? ''})`}
                 size="size-4"
               />
               <span className="w-10 text-right text-xs text-muted tabular-nums">{formatDuration(v.duration_ms)}</span>
-              <PlayButton serverId={serverId} ratingKey={v.rating_key} title={v.title} size="size-7" />
+              <PlayButton libraryId={libraryId} ratingKey={v.rating_key} title={v.title} size="size-7" />
             </li>
           ))}
         </ol>

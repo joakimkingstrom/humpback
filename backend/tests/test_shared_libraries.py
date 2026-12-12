@@ -290,7 +290,7 @@ async def _job(peer: int, always: bool = False) -> None:
 
 
 async def _titles(client: httpx.AsyncClient, sid: int, what: str) -> list[str]:
-    got = await client.get(f"/api/servers/{sid}/library/{what}", params={"limit": 200})
+    got = await client.get(f"/api/libraries/{sid}/library/{what}", params={"limit": 200})
     assert got.status_code == 200, got.text
     return sorted(item["title"] for item in got.json()["items"])
 
@@ -302,7 +302,9 @@ async def test_a_friends_library_becomes_part_of_ones_own(
 ) -> None:
     owner, mine, sid = await _library(app, plex, folder)
     friend = await signed_in(app, "friend", admin=owner)
-    theirs = next(s["id"] for s in (await friend.get("/api/servers")).json() if s["kind"] == "own")
+    theirs = next(
+        s["id"] for s in (await friend.get("/api/libraries")).json() if s["kind"] == "own"
+    )
     away, peer = await _pair(owner, plex)
     library = Library(away, plex)
     shared.forget_links()
@@ -344,26 +346,28 @@ async def test_a_friends_library_becomes_part_of_ones_own(
     tracks = await _titles(owner, mine, "tracks")
     assert {"Airbag", "Everything in Its Right Place", "Human Behaviour"} <= set(tracks)
     assert tracks.count("Karma Police") == 1
-    servers = {s["id"]: s for s in (await owner.get("/api/servers")).json()}
+    servers = {s["id"]: s for s in (await owner.get("/api/libraries")).json()}
     assert servers[mine]["music_section_keys"] == ["1", "shared"]
     assert servers[mine]["shared"] == "all"
     # "Only mine": Away's music is left out (still accepted, and kept so when the catalogue
     # is read again), until it's switched back.
-    only = await owner.put(f"/api/servers/{mine}/shared", json={"shown": False}, headers=CSRF)
+    only = await owner.put(f"/api/libraries/{mine}/shared", json={"shown": False}, headers=CSRF)
     assert only.status_code == 200, only.text
     assert only.json()["shared"] == "mine" and only.json()["music_section_keys"] == ["1"]
     assert await _titles(owner, mine, "artists") == before
     await _job(peer, always=True)
     assert await _titles(owner, mine, "artists") == before
     assert (await owner.get(MINE)).json()["libraries"][0]["accepted"] is True
-    back = await owner.put(f"/api/servers/{mine}/shared", json={"shown": True}, headers=CSRF)
+    back = await owner.put(f"/api/libraries/{mine}/shared", json={"shown": True}, headers=CSRF)
     assert back.json()["shared"] == "all"
     assert await _titles(owner, mine, "artists") == sorted([*before, "Björk"])
     # Not the friend's: it wasn't shared with them.
-    nothing = await friend.put(f"/api/servers/{theirs}/shared", json={"shown": False}, headers=CSRF)
+    nothing = await friend.put(
+        f"/api/libraries/{theirs}/shared", json={"shown": False}, headers=CSRF
+    )
     assert nothing.status_code == 409
     assert (
-        next(s for s in (await friend.get("/api/servers")).json() if s["id"] == theirs)["shared"]
+        next(s for s in (await friend.get("/api/libraries")).json() if s["id"] == theirs)["shared"]
         == "none"
     )
     assert await _titles(friend, theirs, "artists") == before
@@ -372,7 +376,7 @@ async def test_a_friends_library_becomes_part_of_ones_own(
     # A track both have plays from here; one only Away has, straight from Away, with a
     # link asked for on the listener's behalf.
     keys = await _keys(sid)
-    stream = f"/api/servers/{mine}/player/tracks/{{}}/stream"
+    stream = f"/api/libraries/{mine}/player/tracks/{{}}/stream"
     ours = await owner.get(stream.format(keys["Karma Police"]), params={"player": PLAYER})
     assert ours.status_code == 200 and library.links == []
     there = await owner.get(stream.format(keys["Airbag"]), params={"player": PLAYER})
@@ -387,20 +391,20 @@ async def test_a_friends_library_becomes_part_of_ones_own(
     assert library.links[-1] == ("owner", {"track": 31, "target": "aac128"})
     # The friend can't play it: it isn't theirs to see.
     no = await friend.get(
-        f"/api/servers/{theirs}/player/tracks/{keys['Airbag']}/stream", params={"player": PLAYER}
+        f"/api/libraries/{theirs}/player/tracks/{keys['Airbag']}/stream", params={"player": PLAYER}
     )
     assert no.status_code == 404
 
     # Its pictures come from Away the first time, and are kept.
     image = await owner.get(
-        f"/api/servers/{mine}/image", params={"path": f"/own/p{peer}/{COVER}", "size": 256}
+        f"/api/libraries/{mine}/image", params={"path": f"/own/p{peer}/{COVER}", "size": 256}
     )
     assert image.status_code == 200, image.text
     assert image.headers["content-type"] == "image/jpeg"
 
     # A rating is the listener's own, kept here.
     rated = await owner.post(
-        f"/api/servers/{mine}/ratings",
+        f"/api/libraries/{mine}/ratings",
         json={"rating_key": keys["Airbag"], "rating": 10},
         headers=CSRF,
     )
@@ -427,7 +431,7 @@ async def test_a_friends_library_becomes_part_of_ones_own(
     assert await _titles(owner, mine, "artists") == before
     tracks = await _titles(owner, mine, "tracks")
     assert "Airbag" not in tracks and "Karma Police" in tracks
-    servers = {s["id"]: s for s in (await owner.get("/api/servers")).json()}
+    servers = {s["id"]: s for s in (await owner.get("/api/libraries")).json()}
     assert servers[mine]["music_section_keys"] == ["1"] and servers[mine]["shared"] == "none"
     gone = await owner.get(stream.format(keys["Airbag"]), params={"player": PLAYER})
     assert gone.status_code == 404
@@ -440,7 +444,9 @@ async def test_leaving_a_shared_library_and_ending_the_pairing(
 ) -> None:
     owner, mine, _ = await _library(app, plex, folder)
     friend = await signed_in(app, "friend", admin=owner)
-    theirs = next(s["id"] for s in (await friend.get("/api/servers")).json() if s["kind"] == "own")
+    theirs = next(
+        s["id"] for s in (await friend.get("/api/libraries")).json() if s["kind"] == "own"
+    )
     away, peer = await _pair(owner, plex)
     library = Library(away, plex)
     library.people = ["owner", "Friend"]
@@ -500,7 +506,7 @@ async def test_a_server_with_no_music_of_its_own_can_have_a_friends(
     (offer,) = (await owner.get(MINE)).json()["libraries"]
     assert (await owner.post(f"{MINE}/{offer['id']}/accept", headers=CSRF)).status_code == 200
     await _job(peer)
-    mine = next(s for s in (await owner.get("/api/servers")).json() if s["kind"] == "own")
+    mine = next(s for s in (await owner.get("/api/libraries")).json() if s["kind"] == "own")
     assert mine["music_section_keys"] == ["1", "shared"]
     assert await _titles(owner, mine["id"], "artists") == ["Björk", "Radiohead"]
     assert len(await _titles(owner, mine["id"], "tracks")) == 4
@@ -652,7 +658,9 @@ async def test_a_friends_tracks_join_what_goes_by_sound(
     async with get_sessionmaker()() as db:
         rows = {
             row.rating_key: row
-            for row in await db.scalars(select(TrackAnalysis).where(TrackAnalysis.server_id == sid))
+            for row in await db.scalars(
+                select(TrackAnalysis).where(TrackAnalysis.library_id == sid)
+            )
         }
     assert set(rows) == {
         keys["Airbag"],
@@ -678,7 +686,7 @@ async def test_a_friends_tracks_join_what_goes_by_sound(
             db, data_dir, sid, me
         ).nearest(keys["Airbag"])
         assert await OwnEars(db, data_dir, sid, other).nearest(keys["Airbag"]) == []
-    shown = await owner.get(f"/api/servers/{mine}/sonic/tracks/{keys['Airbag']}/sounds-like")
+    shown = await owner.get(f"/api/libraries/{mine}/sonic/tracks/{keys['Airbag']}/sounds-like")
     if shown.status_code == 200:
         assert shown.json()[0]["rating_key"] == keys["Everything in Its Right Place"]
 
@@ -691,7 +699,9 @@ async def test_a_friends_tracks_join_what_goes_by_sound(
     await _job(peer)
     async with get_sessionmaker()() as db:
         left = set(
-            await db.scalars(select(TrackAnalysis.rating_key).where(TrackAnalysis.server_id == sid))
+            await db.scalars(
+                select(TrackAnalysis.rating_key).where(TrackAnalysis.library_id == sid)
+            )
         )
     assert left == {keys["Airbag"], keys["Everything in Its Right Place"]}
     assert sonic_file.peer_has(sonic_file.peer_file(get_settings().data_dir, peer)) == {
@@ -708,7 +718,9 @@ async def test_a_friends_tracks_join_what_goes_by_sound(
     assert has["analysed"] == 0 and "another version" in has["analysis_note"]
     async with get_sessionmaker()() as db:
         left = set(
-            await db.scalars(select(TrackAnalysis.rating_key).where(TrackAnalysis.server_id == sid))
+            await db.scalars(
+                select(TrackAnalysis.rating_key).where(TrackAnalysis.library_id == sid)
+            )
         )
     assert left == {keys["Karma Police"]}  # (our own, from our own file)
     # The same version: taken again.
@@ -723,7 +735,7 @@ async def test_a_friends_tracks_join_what_goes_by_sound(
             await db.scalar(
                 select(func.count())
                 .select_from(TrackAnalysis)
-                .where(TrackAnalysis.server_id == sid)
+                .where(TrackAnalysis.library_id == sid)
             )
         ) == 3
         near = await sonic_file.sounds_like(

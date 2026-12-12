@@ -28,7 +28,7 @@ function renderWith(body: unknown) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <BandMembers serverId={1} artistKey={100} />
+        <BandMembers libraryId={1} artistKey={100} />
       </MemoryRouter>
     </QueryClientProvider>,
   )

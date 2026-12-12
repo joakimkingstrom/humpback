@@ -96,9 +96,9 @@ async def _folder(prefix: str | None = "/m") -> int:
             {"p": prefix},
         )
         await db.commit()
-        server_id = await db.scalar(text("SELECT id FROM libraries LIMIT 1"))
-    assert isinstance(server_id, int)
-    return server_id
+        library_id = await db.scalar(text("SELECT id FROM libraries LIMIT 1"))
+    assert isinstance(library_id, int)
+    return library_id
 
 
 async def _read(path: Path) -> dict[int, int]:
@@ -111,7 +111,7 @@ async def test_the_file_is_matched_to_the_library(
 ) -> None:
     owner, sid = await owner_with_library(app, plex)
     path = tmp_path / "sonic.db"
-    url = f"/api/servers/{sid}/sonic"
+    url = f"/api/libraries/{sid}/sonic"
 
     # No results file: nothing happens, and the status says there's nothing.
     assert await _read(path) == {}
@@ -123,8 +123,8 @@ async def test_the_file_is_matched_to_the_library(
     status = (await owner.get(url)).json()
     assert (status["available"], status["problem"]) == (False, "no-folder")
 
-    server_id = await _folder()
-    assert await _read(path) == {server_id: 4}
+    library_id = await _folder()
+    assert await _read(path) == {library_id: 4}
     status = (await owner.get(url)).json()
     assert status["available"] is True
     assert (status["tracks"], status["matched"], status["in_file"], status["unreadable"]) == (
@@ -161,19 +161,19 @@ async def test_the_file_is_matched_to_the_library(
 
 async def test_changes_in_the_file_follow(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
     owner, sid = await owner_with_own_library(app)
-    server_id = await _folder()
+    library_id = await _folder()
     path = tmp_path / "sonic.db"
-    url = f"/api/servers/{sid}/sonic"
+    url = f"/api/libraries/{sid}/sonic"
     results_file(path, SOUNDS)
-    assert await _read(path) == {server_id: 4}
-    assert await _read(path) == {server_id: 4}  # (again, with nothing changed)
+    assert await _read(path) == {library_id: 4}
+    assert await _read(path) == {library_id: 4}  # (again, with nothing changed)
 
     # Lucky's file is gone, Karma Police's remaster is analysed, and everything was analysed
     # again by a newer version: the numbers are read again.
     sounds = {k: v for k, v in SOUNDS.items() if k != 303} | {302: [0, 0, 0, 1]}
     results_file(path, sounds, version=2)
     os.utime(path, (2_000_000_000, 2_000_000_000))
-    assert await _read(path) == {server_id: 4}
+    assert await _read(path) == {library_id: 4}
     assert (await owner.get(f"{url}/tracks/303")).status_code == 404
     assert (await owner.get(f"{url}/tracks/300")).json()["measures"]["aggressive"] == 0.2
     near = (await owner.get(f"{url}/tracks/300/sounds-like")).json()
@@ -195,11 +195,11 @@ async def test_results_put_right_in_the_file_are_read_again(
     app: FastAPI, plex: FakePlex, tmp_path: Path
 ) -> None:
     owner, sid = await owner_with_own_library(app)
-    server_id = await _folder()
+    library_id = await _folder()
     path = tmp_path / "sonic.db"
-    url = f"/api/servers/{sid}/sonic"
+    url = f"/api/libraries/{sid}/sonic"
     results_file(path, SOUNDS)
-    assert await _read(path) == {server_id: 4}
+    assert await _read(path) == {library_id: 4}
 
     def put_right(revision: int | None) -> None:
         db = sqlite3.connect(path)
@@ -218,7 +218,7 @@ async def test_results_put_right_in_the_file_are_read_again(
     # track's are read again, though nothing was analysed again.
     put_right(1)
     os.utime(path, (2_000_000_000, 2_000_000_000))
-    assert await _read(path) == {server_id: 4}
+    assert await _read(path) == {library_id: 4}
     sound = (await owner.get(f"{url}/tracks/300")).json()
     assert sound["styles"][0]["style"] == "Pop---Modern Pop"
     assert "aggressive" not in sound["measures"]
@@ -231,15 +231,15 @@ async def test_only_what_you_can_see(app: FastAPI, plex: FakePlex, tmp_path: Pat
     friend, _ = await sign_in(app, plex, "friend-token")
     friend_sid = await connect(friend)
     await run_queued_syncs()
-    server_id = await _folder()
+    library_id = await _folder()
     path = tmp_path / "sonic.db"
     # Secret Song (hidden from the friend) sounds exactly like Paranoid Android.
     results_file(path, SOUNDS | {305: [1, 0, 0, 0]})
-    assert await _read(path) == {server_id: 5}
+    assert await _read(path) == {library_id: 5}
 
-    near = (await owner.get(f"/api/servers/{owner_sid}/sonic/tracks/300/sounds-like")).json()
+    near = (await owner.get(f"/api/libraries/{owner_sid}/sonic/tracks/300/sounds-like")).json()
     assert near[0]["rating_key"] == 305
-    url = f"/api/servers/{friend_sid}/sonic"
+    url = f"/api/libraries/{friend_sid}/sonic"
     near = (await friend.get(f"{url}/tracks/300/sounds-like")).json()
     assert [n["rating_key"] for n in near] == [304, 301, 303]
     assert (await friend.get(f"{url}/tracks/305")).status_code == 404
@@ -253,21 +253,21 @@ async def test_compared_with_plex(app: FastAPI, plex: FakePlex, tmp_path: Path) 
     from humpback import sonic, sonic_compare, sonic_tracks
 
     owner, sid = await owner_with_library(app, plex)
-    server_id = await _folder()
-    url = f"/api/servers/{sid}/sonic/compare"
+    library_id = await _folder()
+    url = f"/api/libraries/{sid}/sonic/compare"
     assert (await owner.get(url)).json()["tracks"] == 0  # nothing to compare yet
 
     path = tmp_path / "sonic.db"
     results_file(path, SOUNDS)
-    assert await _read(path) == {server_id: 4}
+    assert await _read(path) == {library_id: 4}
     # Plex: Paranoid Android's nearest is Glory Box (ours too), then a track that isn't
     # analysed (left out); Glory Box's nearest is Lucky (ours says Paranoid Android).
     plex.library.nearest = {101: [102], 300: [304, 302], 304: [303]}
     async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
-        await sonic.scan(db, http, get_settings(), server_id)
-        await sonic_tracks.harvest(db, http, get_settings(), server_id)
+        await sonic.scan(db, http, get_settings(), library_id)
+        await sonic_tracks.harvest(db, http, get_settings(), library_id)
         found = await sonic_compare.compare(
-            db, get_settings().data_dir, server_id, "effnet_track", depth=1, genre_least=1
+            db, get_settings().data_dir, library_id, "effnet_track", depth=1, genre_least=1
         )
     assert (found.tracks, found.overlap) == (2, 0.5)
     # (Neither names a track by the same artist here.)
@@ -281,7 +281,7 @@ async def test_compared_with_plex(app: FastAPI, plex: FakePlex, tmp_path: Path) 
     ]
     # Two each: Plex knows only one analysed track for either, so there's nothing to compare.
     async with get_sessionmaker()() as db:
-        few = await sonic_compare.compare(db, get_settings().data_dir, server_id, "clap", depth=2)
+        few = await sonic_compare.compare(db, get_settings().data_dir, library_id, "clap", depth=2)
     assert few.tracks == 0
 
     out = (await owner.get(url, params={"depth": 1})).json()
@@ -304,10 +304,10 @@ ON_THE_WAY = {
 async def test_the_way_between_two(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
     """Our own sonic path: the tracks between two, in order, without what's like neither."""
     await owner_with_own_library(app)
-    server_id = await _folder()
+    library_id = await _folder()
     path = tmp_path / "sonic.db"
     results_file(path, ON_THE_WAY)
-    assert await _read(path) == {server_id: 6}
+    assert await _read(path) == {library_id: 6}
     data = get_settings().data_dir
 
     def audio(key: int) -> str:
@@ -358,7 +358,7 @@ async def test_one_model_is_gone_by_and_the_others_are_kept(
     db.commit()
     db.close()
     await _read(path)
-    url = f"/api/servers/{sid}/sonic/tracks/300/sounds-like"
+    url = f"/api/libraries/{sid}/sonic/tracks/300/sounds-like"
     before = [n["rating_key"] for n in (await owner.get(url)).json()]
     assert len(before) == 3
 

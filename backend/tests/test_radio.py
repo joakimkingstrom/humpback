@@ -43,7 +43,7 @@ def test_the_arc_and_the_bridge() -> None:
 @pytest.mark.db
 async def test_stations(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    url = f"/api/servers/{sid}/radio/stations"
+    url = f"/api/libraries/{sid}/radio/stations"
     first = (await owner.get(url)).json()
     assert [(s["ready_made"], s["name"]) for s in first] == [
         ("library", "Your library, tuned"),
@@ -117,7 +117,7 @@ def test_a_station_leans_by_the_servers_own_dials() -> None:
 @pytest.mark.db
 async def test_next_songs(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    url = f"/api/servers/{sid}/radio/next"
+    url = f"/api/libraries/{sid}/radio/next"
     library = {"source": {"kind": "library"}, "dj": "none"}
 
     got = await owner.post(url, json={"station": library, "count": 3}, headers=CSRF)
@@ -170,7 +170,7 @@ async def test_the_bridge_leads_the_way(app: FastAPI, plex: FakePlex, tmp_path: 
         await sonic_file.read(db, tmp_path / "sonic.db", get_settings().data_dir)
     station = {"source": {"kind": "library"}, "dj": "bridge"}
     got = await owner.post(
-        f"/api/servers/{sid}/radio/next",
+        f"/api/libraries/{sid}/radio/next",
         json={"station": station, "history": [300], "count": 1},
         headers=CSRF,
     )
@@ -191,7 +191,7 @@ async def test_a_station_has_a_picture(
 
     monkeypatch.setattr(images, "font_file", font_file)
     owner, sid = await owner_with_own_library(app)
-    url = f"/api/servers/{sid}/radio/stations"
+    url = f"/api/libraries/{sid}/radio/stations"
     station = (await owner.get(url)).json()[0]
     assert station["picture_preset"] is None  # (the server's default look)
     picture = await owner.get(f"{url}/{station['id']}/picture?size=200")
@@ -201,7 +201,7 @@ async def test_a_station_has_a_picture(
     assert (await owner.get(f"{url}/{station['id']}/picture?size=200")).content == picture.content
 
     # In another look.
-    looks = (await owner.get(f"/api/servers/{sid}/playlist-art/presets")).json()
+    looks = (await owner.get(f"/api/libraries/{sid}/playlist-art/presets")).json()
     other = next(p for p in looks if not p["is_default"])
     body = {**station, "picture_preset": other["id"], "picture": 7}
     edited = await owner.put(f"{url}/{station['id']}", json=body, headers=CSRF)
@@ -236,7 +236,7 @@ async def test_not_heard_in_ten_years(
 
     owner, sid = await owner_with_own_library(app)
     user_id = (await owner.get("/api/auth/me")).json()["id"]
-    url = f"/api/servers/{sid}/radio/stations"
+    url = f"/api/libraries/{sid}/radio/stations"
     # Not listed while there's too little for it.
     assert [s["ready_made"] for s in (await owner.get(url)).json()] == [
         "library",
@@ -266,7 +266,7 @@ async def test_not_heard_in_ten_years(
             await db.scalars(
                 text(
                     "SELECT s.rating_key FROM user_item_state s JOIN tracks t"
-                    " ON t.server_id = s.server_id AND t.rating_key = s.rating_key"
+                    " ON t.library_id = s.library_id AND t.rating_key = s.rating_key"
                     " WHERE s.user_id = :u ORDER BY s.rating_key LIMIT 2"
                 ),
                 {"u": user_id},
@@ -289,7 +289,7 @@ async def test_not_heard_in_ten_years(
         "unheard",
     )
     got = await owner.post(
-        f"/api/servers/{sid}/radio/next",
+        f"/api/libraries/{sid}/radio/next",
         json={"station": {"source": {"kind": "unheard"}, "dj": "none"}, "count": 2},
         headers=CSRF,
     )

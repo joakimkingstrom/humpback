@@ -811,12 +811,12 @@ def _read_tracks(path: Path, audio_ids: list[str]) -> dict[str, tuple[dict[str, 
     return out
 
 
-async def _note(db: AsyncSession, server_id: int, **values: Any) -> None:
+async def _note(db: AsyncSession, library_id: int, **values: Any) -> None:
     values["imported_at"] = dt.datetime.now(dt.UTC)
     await db.execute(
         insert(SonicImport)
-        .values(server_id=server_id, **values)
-        .on_conflict_do_update(index_elements=[SonicImport.server_id], set_=values)
+        .values(library_id=library_id, **values)
+        .on_conflict_do_update(index_elements=[SonicImport.library_id], set_=values)
     )
     await db.commit()
 
@@ -846,7 +846,7 @@ async def import_server(
     shared: set[int] = set()
     for key, file_path, section in await db.execute(
         select(Track.rating_key, Track.file_path, Track.section_key).where(
-            Track.server_id == server.id
+            Track.library_id == server.id
         )
     ):
         if section == SHARED_SECTION:
@@ -867,7 +867,7 @@ async def import_server(
         (
             await db.execute(
                 select(TrackAnalysis.rating_key, TrackAnalysis.audio_id).where(
-                    TrackAnalysis.server_id == server.id
+                    TrackAnalysis.library_id == server.id
                 )
             )
         ).all()
@@ -878,14 +878,14 @@ async def import_server(
 
     given = set(
         await db.scalars(
-            select(NetworkAnalysis.rating_key).where(NetworkAnalysis.server_id == server.id)
+            select(NetworkAnalysis.rating_key).where(NetworkAnalysis.library_id == server.id)
         )
     )
     gone = [key for key in have if key not in wanted and key not in shared and key not in given]
     for i in range(0, len(gone), 5000):
         await db.execute(
             delete(TrackAnalysis).where(
-                TrackAnalysis.server_id == server.id,
+                TrackAnalysis.library_id == server.id,
                 TrackAnalysis.rating_key.in_(gone[i : i + 5000]),
             )
         )
@@ -900,7 +900,7 @@ async def import_server(
             return None
         rows = [
             {
-                "server_id": server.id,
+                "library_id": server.id,
                 "rating_key": key,
                 "audio_id": wanted[key],
                 "measures": known[wanted[key]][0],
@@ -911,7 +911,7 @@ async def import_server(
         statement = insert(TrackAnalysis).values(rows)
         await db.execute(
             statement.on_conflict_do_update(
-                index_elements=[TrackAnalysis.server_id, TrackAnalysis.rating_key],
+                index_elements=[TrackAnalysis.library_id, TrackAnalysis.rating_key],
                 set_={
                     name: statement.excluded[name] for name in ("audio_id", "measures", "styles")
                 },
@@ -989,13 +989,13 @@ async def read(db: AsyncSession, path: Path, data_dir: Path) -> dict[int, int]:
 
 
 async def sounds_like(
-    db: AsyncSession, data_dir: Path, server_id: int, rating_key: int, kind: str, count: int
+    db: AsyncSession, data_dir: Path, library_id: int, rating_key: int, kind: str, count: int
 ) -> list[tuple[int, float]]:
     """A server's tracks that sound most like one of them, by our own analysis: (rating key,
     how alike), the nearest first. Other copies of the same audio aren't listed."""
     audio_id = await db.scalar(
         select(TrackAnalysis.audio_id).where(
-            TrackAnalysis.server_id == server_id, TrackAnalysis.rating_key == rating_key
+            TrackAnalysis.library_id == library_id, TrackAnalysis.rating_key == rating_key
         )
     )
     if audio_id is None:
@@ -1005,7 +1005,7 @@ async def sounds_like(
     scores = dict(found)
     rows = await db.execute(
         select(func.min(TrackAnalysis.rating_key), TrackAnalysis.audio_id)
-        .where(TrackAnalysis.server_id == server_id, TrackAnalysis.audio_id.in_(scores))
+        .where(TrackAnalysis.library_id == library_id, TrackAnalysis.audio_id.in_(scores))
         .group_by(TrackAnalysis.audio_id)
     )
     out = [(key, scores[other]) for key, other in rows]

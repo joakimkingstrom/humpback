@@ -33,9 +33,9 @@ UNDO_HISTORY = dt.timedelta(days=90)
 
 # Table, and what "of each kind" is for it.
 _RECORDS = {
-    "file_scans": "server_id, kind",
+    "file_scans": "library_id, kind",
     "sync_runs": "user_server_id, kind",
-    "artwork_jobs": "server_id, kind",
+    "artwork_jobs": "library_id, kind",
 }
 FINISHED = ("succeeded", "failed", "applied", "partial", "ok", "error")
 

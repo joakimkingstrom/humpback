@@ -220,7 +220,7 @@ async def test_looking_up_and_writing_lyrics(
     plex.router.get(f"{LRCLIB}/api/search").mock(side_effect=search)
 
     owner, sid = await owner_with_files(app, music)
-    base = f"/api/servers/{sid}/files"
+    base = f"/api/libraries/{sid}/files"
     scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
     await scan_music_files.func(scan_id=scan["id"])
     # Which songs have lyrics: Karma Police's are in its tags (the broken file isn't counted).
@@ -349,7 +349,7 @@ async def test_a_library_bigger_than_a_query_can_list(
         )
         await db.execute(
             text(
-                "INSERT INTO media_files (server_id, path, size, mtime, tags, has_cover, reader) "
+                "INSERT INTO media_files (library_id, path, size, mtime, tags, has_cover, reader) "
                 "SELECT :s, 'song' || n || '.flac', 1, 1, '{}', false, 6 "
                 "FROM generate_series(1, 70000) n"
             ),
@@ -359,12 +359,13 @@ async def test_a_library_bigger_than_a_query_can_list(
         await db.execute(
             text(
                 "INSERT INTO track_lyrics"
-                " (media_file_id, server_id, status, embeddable, looked_up_at)"
-                " SELECT id, server_id, 'none', false, now() FROM media_files WHERE server_id = :s"
+                " (media_file_id, library_id, status, embeddable, looked_up_at)"
+                " SELECT id, library_id, 'none', false, now() FROM media_files"
+                " WHERE library_id = :s"
             ),
             {"s": server.id},
         )
-        job = FileScan(server_id=server.id, kind="lyrics", params={}, status="queued")
+        job = FileScan(library_id=server.id, kind="lyrics", params={}, status="queued")
         db.add(job)
         await db.commit()
         job_id = job.id
@@ -437,7 +438,7 @@ async def test_writing_lyrics_as_they_are_found(
     plex.router.get(f"{LRCLIB}/api/get").mock(side_effect=get)
     plex.router.get(f"{LRCLIB}/api/search").mock(side_effect=search)
     owner, sid = await owner_with_files(app, music)
-    base = f"/api/servers/{sid}/files"
+    base = f"/api/libraries/{sid}/files"
     scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
     await scan_music_files.func(scan_id=scan["id"])
 
@@ -503,7 +504,7 @@ async def _library_with_lyrics(app: FastAPI, plex: FakePlex, folder: Path) -> tu
     plex.router.get(f"{LRCLIB}/api/get").mock(side_effect=get)
     plex.router.get(f"{LRCLIB}/api/search").mock(side_effect=search)
     owner, sid = await owner_with_files(app, folder)
-    base = f"/api/servers/{sid}/files"
+    base = f"/api/libraries/{sid}/files"
     scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
     await scan_music_files.func(scan_id=scan["id"])
     await owner.put(f"{base}/settings", json={"tag_editing": True}, headers=CSRF)

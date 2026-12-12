@@ -21,7 +21,7 @@ TAG_KINDS: tuple[str, ...] = ("genre", "style", "mood", "country")
 
 @router.get("/library/tags", response_model=list[TagOut])
 async def list_tags(
-    server_id: int,
+    library_id: int,
     db: DbDep,
     user: UserDep,
     kind: TagKind = "genre",
@@ -29,19 +29,19 @@ async def list_tags(
 ) -> list[TagOut]:
     """Tags of the artists in your libraries (on the artist or one of their albums),
     counted by artist, most common first."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     state, cond, where = visible(Artist, user.id, us)
     # Each artist's own tags, plus their albums' tags, as (artist, tag) pairs.
     own = select(ItemTag.rating_key.label("artist_key"), ItemTag.tag_id).where(
-        ItemTag.server_id == us.server_id
+        ItemTag.library_id == us.library_id
     )
     via_albums = (
         select(Album.artist_rating_key.label("artist_key"), ItemTag.tag_id)
         .join(
             ItemTag,
-            and_(ItemTag.server_id == Album.server_id, ItemTag.rating_key == Album.rating_key),
+            and_(ItemTag.library_id == Album.library_id, ItemTag.rating_key == Album.rating_key),
         )
-        .where(Album.server_id == us.server_id, Album.artist_rating_key.is_not(None))
+        .where(Album.library_id == us.library_id, Album.artist_rating_key.is_not(None))
     )
     pairs = own.union(via_albums).subquery()
     count = func.count(Artist.rating_key)
@@ -49,10 +49,11 @@ async def list_tags(
         select(Tag.id, Tag.kind, Tag.name, count)
         .join(pairs, pairs.c.tag_id == Tag.id)
         .join(
-            Artist, and_(Artist.server_id == Tag.server_id, Artist.rating_key == pairs.c.artist_key)
+            Artist,
+            and_(Artist.library_id == Tag.library_id, Artist.rating_key == pairs.c.artist_key),
         )
         .join(state, cond)
-        .where(*where, Tag.server_id == us.server_id, Tag.kind == kind)
+        .where(*where, Tag.library_id == us.library_id, Tag.kind == kind)
         .group_by(Tag.id)
         .order_by(count.desc(), Tag.name)
         .limit(limit)
@@ -66,18 +67,18 @@ TAG_PAGE_LIMIT = 240
 
 @router.get("/library/tags/{tag_id}", response_model=TagDetail)
 async def get_tag(
-    server_id: int, tag_id: int, db: DbDep, user: UserDep, sort: TagSort = "plays"
+    library_id: int, tag_id: int, db: DbDep, user: UserDep, sort: TagSort = "plays"
 ) -> TagDetail:
     """A genre's, style's or mood's page: the artists and albums with it, and the tags
     most often found with it."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     tag = await db.get(Tag, tag_id)
-    if tag is None or tag.server_id != us.server_id or tag.kind not in TAG_KINDS:
+    if tag is None or tag.library_id != us.library_id or tag.kind not in TAG_KINDS:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Tag not found")
 
     # Artists: tagged themselves or on an album.
     state, cond, where = visible(Artist, user.id, us)
-    artist_filters = (*where, artist_has_tag(us.server_id, tag_id))
+    artist_filters = (*where, artist_has_tag(us.library_id, tag_id))
     name = func.lower(func.coalesce(Artist.title_sort, Artist.title))
     artist_orders: dict[str, list[Any]] = {
         "plays": [plays_of(state).desc(), Artist.popularity.desc().nulls_last()],
@@ -102,7 +103,7 @@ async def get_tag(
         *a_where,
         Album.rating_key.in_(
             select(ItemTag.rating_key).where(
-                ItemTag.server_id == us.server_id, ItemTag.tag_id == tag_id
+                ItemTag.library_id == us.library_id, ItemTag.tag_id == tag_id
             )
         ),
     )
@@ -123,7 +124,7 @@ async def get_tag(
             .outerjoin(
                 owner,
                 and_(
-                    owner.server_id == Album.server_id,
+                    owner.library_id == Album.library_id,
                     owner.rating_key == Album.artist_rating_key,
                 ),
             )
@@ -174,20 +175,20 @@ async def _related_tags(
         .select_from(mine)
         .join(
             other,
-            and_(other.server_id == mine.server_id, other.rating_key == mine.rating_key),
+            and_(other.library_id == mine.library_id, other.rating_key == mine.rating_key),
         )
         .join(Tag, Tag.id == other.tag_id)
         .join(
             UserItemState,
             and_(
                 UserItemState.user_id == user_id,
-                UserItemState.server_id == mine.server_id,
+                UserItemState.library_id == mine.library_id,
                 UserItemState.rating_key == mine.rating_key,
                 UserItemState.section_key.in_(us.music_section_keys),
             ),
         )
         .where(
-            mine.server_id == us.server_id,
+            mine.library_id == us.library_id,
             mine.tag_id == tag_id,
             other.tag_id != tag_id,
             Tag.kind.in_(("genre", "style", "mood")),

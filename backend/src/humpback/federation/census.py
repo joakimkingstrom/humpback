@@ -128,13 +128,13 @@ async def set_on(db: AsyncSession, on: bool) -> None:
     await put_instance_value(db, ON_KEY, {"on": bool(on)})
 
 
-async def _ids(db: AsyncSession, model: Any, server_id: int) -> list[str]:
+async def _ids(db: AsyncSession, model: Any, library_id: int) -> list[str]:
     return [
         mbid
         for mbid in await db.scalars(
             select(model.mbid)
             .where(
-                model.server_id == server_id,
+                model.library_id == library_id,
                 model.section_key == own_library.SECTION,
                 model.mbid.is_not(None),
             )
@@ -144,12 +144,12 @@ async def _ids(db: AsyncSession, model: Any, server_id: int) -> list[str]:
     ]
 
 
-async def _count(db: AsyncSession, model: Any, server_id: int) -> int:
+async def _count(db: AsyncSession, model: Any, library_id: int) -> int:
     return (
         await db.scalar(
             select(func.count())
             .select_from(model)
-            .where(model.server_id == server_id, model.section_key == own_library.SECTION)
+            .where(model.library_id == library_id, model.section_key == own_library.SECTION)
         )
         or 0
     )

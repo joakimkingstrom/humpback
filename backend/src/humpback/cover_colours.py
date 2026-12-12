@@ -183,11 +183,11 @@ async def colour_covers(
             select(Album.rating_key, Album.thumb)
             .outerjoin(
                 AlbumColour,
-                (AlbumColour.server_id == Album.server_id)
+                (AlbumColour.library_id == Album.library_id)
                 & (AlbumColour.rating_key == Album.rating_key),
             )
             .where(
-                Album.server_id == us.server_id,
+                Album.library_id == us.library_id,
                 Album.section_key.in_(us.music_section_keys),
                 Album.thumb.is_not(None),
                 (AlbumColour.thumb.is_(None))
@@ -203,7 +203,7 @@ async def colour_covers(
         try:
             client = client_for(settings, http, us)
         except Exception as exc:  # the token can't be read: reconnecting fixes it
-            log.info("Cover colours skipped for server %s: %s", us.server_id, exc)
+            log.info("Cover colours skipped for server %s: %s", us.library_id, exc)
             continue
         gate = asyncio.Semaphore(AT_ONCE)
 
@@ -217,7 +217,7 @@ async def colour_covers(
         now = dt.datetime.now(dt.UTC)
         values = [
             {
-                "server_id": us.server_id,
+                "library_id": us.library_id,
                 "rating_key": key,
                 "thumb": thumb,
                 "hex": c.hex if c else None,
@@ -234,7 +234,7 @@ async def colour_covers(
             stmt = insert(AlbumColour).values(values[start : start + 1000])
             await db.execute(
                 stmt.on_conflict_do_update(
-                    index_elements=["server_id", "rating_key"],
+                    index_elements=["library_id", "rating_key"],
                     set_={
                         c: stmt.excluded[c]
                         for c in (

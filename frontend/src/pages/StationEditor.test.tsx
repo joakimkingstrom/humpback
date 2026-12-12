@@ -41,7 +41,7 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: Request) => {
       const url = new URL(input.url)
-      if (url.pathname === '/api/servers')
+      if (url.pathname === '/api/libraries')
         return json([
           {
             id: 1,
@@ -55,31 +55,31 @@ beforeEach(() => {
             last_connected_at: null,
           },
         ])
-      if (url.pathname === '/api/servers/1/sync') return json({ active: null, last: { status: 'succeeded' }, counts: {} })
-      if (url.pathname === '/api/servers/1/radio/stations') return json([station])
-      if (url.pathname === '/api/servers/1/sonic')
+      if (url.pathname === '/api/libraries/1/sync') return json({ active: null, last: { status: 'succeeded' }, counts: {} })
+      if (url.pathname === '/api/libraries/1/radio/stations') return json([station])
+      if (url.pathname === '/api/libraries/1/sonic')
         return json({ available: true, dials: [], own_dials: [{ slug: 'sunny', low: 'Gloomy', high: 'Sunny' }] })
-      if (url.pathname === '/api/servers/1/sonic/instruments')
+      if (url.pathname === '/api/libraries/1/sonic/instruments')
         return json([
           { name: 'Hammond organ', tracks: 321 },
           { name: 'Talking', tracks: 12 },
         ])
-      if (url.pathname === '/api/servers/1/radio/stations/4' && input.method === 'PUT') {
+      if (url.pathname === '/api/libraries/1/radio/stations/4' && input.method === 'PUT') {
         const body = await input.json()
         put.push(body)
         return json({ ...station, ...body })
       }
-      if (url.pathname === '/api/servers/1/playlist-art/presets')
+      if (url.pathname === '/api/libraries/1/playlist-art/presets')
         return json([
           { id: 1, name: 'Sunset', is_default: true, style: style(['#f2ad45', '#d95926', '#3a1c4a']) },
           { id: 2, name: 'Night', is_default: false, style: style(['#112233', '#445566', '#778899']) },
         ])
-      if (url.pathname === '/api/servers/1/playlist-art/preview') {
+      if (url.pathname === '/api/libraries/1/playlist-art/preview') {
         drawn.push(await input.json())
         return json({ image: 'data:image/png;base64,AA==' })
       }
-      if (url.pathname === '/api/servers/1/library/albums') return json({ items: [], total: 0, offset: 0, limit: 60, types: {} })
-      if (url.pathname === '/api/servers/1/library/tags' && url.searchParams.get('kind') === 'style')
+      if (url.pathname === '/api/libraries/1/library/albums') return json({ items: [], total: 0, offset: 0, limit: 60, types: {} })
+      if (url.pathname === '/api/libraries/1/library/tags' && url.searchParams.get('kind') === 'style')
         return json([{ id: 31, kind: 'style', name: 'Christmas', count: 12 }])
       return json([])
     }),

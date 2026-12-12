@@ -252,7 +252,7 @@ def jpeg_size(data: bytes) -> tuple[int, int]:
 @pytest.mark.db
 async def test_artwork_editor_flow(app: FastAPI, plex: FakePlex, web: respx.MockRouter) -> None:
     owner, sid = await setup(app, plex)
-    base = f"/api/servers/{sid}/artwork"
+    base = f"/api/libraries/{sid}/artwork"
 
     page = (await owner.get(f"{base}/artists")).json()
     assert [(a["title"], a["status"], a["has_mbid"]) for a in page["items"]] == [
@@ -293,7 +293,7 @@ async def test_artwork_editor_flow(app: FastAPI, plex: FakePlex, web: respx.Mock
     # The new picture is the artist's, kept here.
     assert applied.json()["thumb"] == (await chosen_pictures("artist"))[100]
     shown = await owner.get(
-        f"/api/servers/{sid}/image", params={"path": applied.json()["thumb"], "size": 1000}
+        f"/api/libraries/{sid}/image", params={"path": applied.json()["thumb"], "size": 1000}
     )
     assert shown.status_code == 200 and jpeg_size(shown.content) == (1000, 1000)
     # Recently changed: the artist just done first.
@@ -381,13 +381,13 @@ async def test_text_logo_preview(
     }
     for _ in range(2):
         resp = await owner.post(
-            f"/api/servers/{sid}/artwork/artists/100/preview", json=body, headers=CSRF
+            f"/api/libraries/{sid}/artwork/artists/100/preview", json=body, headers=CSRF
         )
         assert resp.status_code == 200, resp.text
     assert font_file.call_count == 1  # downloaded once, then cached
     assert (tmp_path / "fonts" / "Anton.ttf").read_bytes() == b"ttf-bytes"
     applied = await owner.post(
-        f"/api/servers/{sid}/artwork/artists/100/apply", json=body, headers=CSRF
+        f"/api/libraries/{sid}/artwork/artists/100/apply", json=body, headers=CSRF
     )
     assert (applied.json()["status"], applied.json()["source"]) == ("custom", "text")
     fonts = (await owner.get("/api/artwork/fonts")).json()
@@ -471,7 +471,7 @@ async def test_text_logo_preview(
     assert group(resp.json(), "Sans serif") == ["Raleway", "Roboto"]
     assert group((await owner.get("/api/artwork/fonts")).json(), "Display")[0] == "Allerta Stencil"
     refused = await owner.post(
-        f"/api/servers/{sid}/artwork/artists/100/preview", json=body, headers=CSRF
+        f"/api/libraries/{sid}/artwork/artists/100/preview", json=body, headers=CSRF
     )
     assert refused.status_code == 400  # Anton isn't offered any more
     resp = await owner.delete("/api/admin/fonts", headers=CSRF)
@@ -486,16 +486,16 @@ async def test_only_the_owner_edits_artwork(
     owner, _ = await setup(app, plex)
     friend = await signed_in(app, "friend", admin=owner)
     fsid = await connection(friend)
-    assert (await friend.get(f"/api/servers/{fsid}/artwork/artists")).status_code == 403
-    assert (await friend.get(f"/api/servers/{fsid}/artwork/artists/100")).status_code == 403
+    assert (await friend.get(f"/api/libraries/{fsid}/artwork/artists")).status_code == 403
+    assert (await friend.get(f"/api/libraries/{fsid}/artwork/artists/100")).status_code == 403
     resp = await friend.post(
-        f"/api/servers/{fsid}/artwork/artists/100/apply",
+        f"/api/libraries/{fsid}/artwork/artists/100/apply",
         json={"source": {"kind": "current"}},
         headers=CSRF,
     )
     assert resp.status_code == 403
     bulk = await friend.post(
-        f"/api/servers/{fsid}/artwork/artists/bulk-status", json={"status": "done"}, headers=CSRF
+        f"/api/libraries/{fsid}/artwork/artists/bulk-status", json={"status": "done"}, headers=CSRF
     )
     assert bulk.status_code == 403
     assert (
@@ -508,7 +508,7 @@ async def test_bulk_fanart_job(app: FastAPI, plex: FakePlex, web: respx.MockRout
     from humpback.worker import artwork_job
 
     owner, sid = await setup(app, plex)
-    base = f"/api/servers/{sid}/artwork"
+    base = f"/api/libraries/{sid}/artwork"
     await owner.put(f"{base}/artists/102/status", json={"status": "custom"}, headers=CSRF)
 
     started = await owner.post(f"{base}/jobs/fanart", json={}, headers=CSRF)
@@ -573,7 +573,7 @@ async def test_bulk_text_logos(
         return_value=httpx.Response(200, content=b"ttf-bytes")
     )
     owner, sid = await setup(app, plex)
-    base = f"/api/servers/{sid}/artwork"
+    base = f"/api/libraries/{sid}/artwork"
     offered = [f for g in (await owner.get("/api/artwork/fonts")).json() for f in g["fonts"]]
     one, two = offered[0], offered[1]
 
@@ -639,7 +639,7 @@ async def test_export_and_import_logo_packs(
     from humpback.worker import artwork_job
 
     owner, sid = await setup(app, plex)
-    base = f"/api/servers/{sid}/artwork"
+    base = f"/api/libraries/{sid}/artwork"
     # Two artists with a picture chosen for them (one marked as made by hand).
     upload = await owner.post(
         f"{base}/uploads",
@@ -765,7 +765,7 @@ async def test_search_thumbnails_with_query_strings(
     owner, sid = await setup(app, plex)
     found = (
         await owner.get(
-            f"/api/servers/{sid}/artwork/artists/100/candidates", params={"source": "search"}
+            f"/api/libraries/{sid}/artwork/artists/100/candidates", params={"source": "search"}
         )
     ).json()
     assert len(found["candidates"]) == 2
@@ -780,7 +780,7 @@ async def test_artists_by_name_or_newest_first(
     app: FastAPI, plex: FakePlex, web: respx.MockRouter
 ) -> None:
     owner, sid = await setup(app, plex)
-    base = f"/api/servers/{sid}/artwork/artists"
+    base = f"/api/libraries/{sid}/artwork/artists"
     by_name = [a["title"] for a in (await owner.get(base)).json()["items"]]
     assert by_name == sorted(by_name, key=str.lower)
     newest = (await owner.get(base, params={"sort": "added"})).json()["items"]

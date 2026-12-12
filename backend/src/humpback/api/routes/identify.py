@@ -37,15 +37,15 @@ from humpback.tags.read import unread_fields
 from humpback.tags.write import clean
 from humpback.worker import enqueue_identify
 
-router = APIRouter(prefix="/api/servers/{server_id}/files", tags=["files"])
+router = APIRouter(prefix="/api/libraries/{library_id}/files", tags=["files"])
 LISTED = 200
 MAX_FILES = 5000
 
 
-def _unknown(server_id: int, kind: UnknownKind) -> list[ColumnElement[bool]]:
+def _unknown(library_id: int, kind: UnknownKind) -> list[ColumnElement[bool]]:
     tag = MediaFile.tags
     conditions: list[ColumnElement[bool]] = [
-        MediaFile.server_id == server_id,
+        MediaFile.library_id == library_id,
         MediaFile.error.is_(None),
     ]
     if kind == "missing":
@@ -99,7 +99,7 @@ def _folder() -> Any:
 
 @router.get("/unknown", response_model=UnknownFilesOut)
 async def unknown_files(
-    server_id: int,
+    library_id: int,
     db: DbDep,
     user: UserDep,
     kind: Annotated[UnknownKind, Query()] = "missing",
@@ -110,12 +110,12 @@ async def unknown_files(
     in, with what identifying them by sound found: the files of one folder, when asked for
     (`folder`, in the music folder `music_folder` where the library has several), else
     none."""
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     # (Named only where there are several: with one, a folder's path says it all.)
-    named = {f.id: f.name for f in await music_folders.of(db, us.server_id)}
+    named = {f.id: f.name for f in await music_folders.of(db, us.library_id)}
     if len(named) < 2:
         named = {}
-    conditions = _unknown(us.server_id, kind)
+    conditions = _unknown(us.library_id, kind)
     total = await db.scalar(select(func.count()).select_from(MediaFile).where(*conditions)) or 0
     in_folder = _folder()
     folders = [
@@ -171,11 +171,11 @@ async def unknown_files(
     return UnknownFilesOut(total=total, folders=folders, files=out)
 
 
-async def _identify_status(db: DbDep, server_id: int, configured: bool) -> IdentifyStatusOut:
+async def _identify_status(db: DbDep, library_id: int, configured: bool) -> IdentifyStatusOut:
     recent = list(
         await db.scalars(
             select(FileScan)
-            .where(FileScan.server_id == server_id, FileScan.kind == "identify")
+            .where(FileScan.library_id == library_id, FileScan.kind == "identify")
             .order_by(FileScan.id.desc())
             .limit(5)
         )
@@ -189,33 +189,33 @@ async def _identify_status(db: DbDep, server_id: int, configured: bool) -> Ident
 
 @router.get("/identify", response_model=IdentifyStatusOut)
 async def identify_status(
-    server_id: int, db: DbDep, user: UserDep, settings: SettingsDep
+    library_id: int, db: DbDep, user: UserDep, settings: SettingsDep
 ) -> IdentifyStatusOut:
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     key, _ = await get_acoustid_api_key(db, settings)
-    return await _identify_status(db, us.server_id, key is not None)
+    return await _identify_status(db, us.library_id, key is not None)
 
 
 @router.post("/identify", response_model=FileScanOut, status_code=status.HTTP_201_CREATED)
 async def start_identify(
-    server_id: int, body: IdentifyIn, db: DbDep, user: UserDep, settings: SettingsDep
+    library_id: int, body: IdentifyIn, db: DbDep, user: UserDep, settings: SettingsDep
 ) -> FileScanOut:
     """Identify files by sound (in the worker): a kind of unknown file, picked files, or an
     album's. Files identified before are only looked up again when asked."""
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     key, _ = await get_acoustid_api_key(db, settings)
     if key is None:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
             "Add an AcoustID application key first (Settings → Services).",
         )
-    query = select(MediaFile).where(MediaFile.server_id == us.server_id)
+    query = select(MediaFile).where(MediaFile.library_id == us.library_id)
     if body.kind is not None:
-        query = query.where(*_unknown(us.server_id, body.kind))
+        query = query.where(*_unknown(us.library_id, body.kind))
     elif body.album_key is not None:
         query = query.join(
             Track,
-            (Track.server_id == MediaFile.server_id) & (Track.rating_key == MediaFile.rating_key),
+            (Track.library_id == MediaFile.library_id) & (Track.rating_key == MediaFile.rating_key),
         ).where(Track.album_rating_key == body.album_key, MediaFile.error.is_(None))
     elif body.file_ids:
         query = query.where(MediaFile.id.in_(body.file_ids))
@@ -227,7 +227,7 @@ async def start_identify(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "These files have been identified.")
     active = await db.scalar(
         select(FileScan).where(
-            FileScan.server_id == us.server_id,
+            FileScan.library_id == us.library_id,
             FileScan.kind == "identify",
             FileScan.status.in_(ACTIVE),
         )
@@ -235,7 +235,7 @@ async def start_identify(
     if active is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Files are being identified already.")
     job = FileScan(
-        server_id=us.server_id,
+        library_id=us.library_id,
         kind="identify",
         params={"file_ids": ids[:MAX_FILES], "again": body.again},
         status="queued",
@@ -250,13 +250,13 @@ async def start_identify(
 
 
 async def _plan_identity(
-    db: DbDep, server_id: int, body: IdentifyApplyIn
+    db: DbDep, library_id: int, body: IdentifyApplyIn
 ) -> list[tuple[MediaFile, dict[str, Any]]]:
     files = {
         m.id: m
         for m in await db.scalars(
             select(MediaFile).where(
-                MediaFile.server_id == server_id,
+                MediaFile.library_id == library_id,
                 MediaFile.id.in_({c.file_id for c in body.choices}),
             )
         )
@@ -281,11 +281,11 @@ async def _plan_identity(
 
 @router.post("/identify/preview", response_model=IdentifyPreviewOut)
 async def identify_preview(
-    server_id: int, body: IdentifyApplyIn, db: DbDep, user: UserDep
+    library_id: int, body: IdentifyApplyIn, db: DbDep, user: UserDep
 ) -> IdentifyPreviewOut:
     """The tags the chosen matches would change (nothing is written)."""
-    us = await owner_server(db, user, server_id)
-    planned = await _plan_identity(db, us.server_id, body)
+    us = await owner_server(db, user, library_id)
+    planned = await _plan_identity(db, us.library_id, body)
     return IdentifyPreviewOut(
         files=[
             IdentifyFileChanges(
@@ -309,11 +309,11 @@ async def identify_preview(
 
 @router.post("/identify/apply", response_model=TagChangeSetOut, status_code=status.HTTP_201_CREATED)
 async def identify_apply(
-    server_id: int, body: IdentifyApplyIn, db: DbDep, user: UserDep
+    library_id: int, body: IdentifyApplyIn, db: DbDep, user: UserDep
 ) -> TagChangeSetOut:
     """Write the chosen matches' tags, as one edit (undo it from the history)."""
-    us, server = await _editable(db, user, server_id)
-    planned = await _plan_identity(db, us.server_id, body)
+    us, server = await _editable(db, user, library_id)
+    planned = await _plan_identity(db, us.library_id, body)
     if not planned:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "The files already have these tags.")
     changes = [
@@ -332,7 +332,7 @@ async def identify_apply(
     return await _queue(
         db,
         TagChangeSet(
-            server_id=server.id,
+            library_id=server.id,
             user_id=user.id,
             kind="edit",
             description=f"Identified by sound: {count} {'file' if count == 1 else 'files'}",
@@ -343,19 +343,19 @@ async def identify_apply(
 
 @router.get("/albums/{album_key}/musicbrainz/suggested", response_model=list[MbReleaseSummary])
 async def suggested_releases(
-    server_id: int, album_key: int, db: DbDep, user: UserDep
+    library_id: int, album_key: int, db: DbDep, user: UserDep
 ) -> list[MbReleaseSummary]:
     """The releases the album's files were identified on (by sound), most files first."""
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     files = list(
         await db.scalars(
             select(MediaFile)
             .join(
                 Track,
-                (Track.server_id == MediaFile.server_id)
+                (Track.library_id == MediaFile.library_id)
                 & (Track.rating_key == MediaFile.rating_key),
             )
-            .where(MediaFile.server_id == us.server_id, Track.album_rating_key == album_key)
+            .where(MediaFile.library_id == us.library_id, Track.album_rating_key == album_key)
         )
     )
     counts = _popular(files)

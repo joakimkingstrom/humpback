@@ -27,21 +27,21 @@ from humpback.tags import sound_quality as quality
 from humpback.tags.duplicates import TRASH, DuplicatesError, moves_for
 from humpback.worker import enqueue_duplicates
 
-router = APIRouter(prefix="/api/servers/{server_id}/files/duplicates", tags=["files"])
+router = APIRouter(prefix="/api/libraries/{library_id}/files/duplicates", tags=["files"])
 # A check older than this is done again before moving anything.
 FRESH_FOR = dt.timedelta(days=1)
 
 
 @router.post("", response_model=FileScanOut, status_code=status.HTTP_201_CREATED)
-async def find_duplicates(server_id: int, db: DbDep, user: UserDep) -> FileScanOut:
+async def find_duplicates(library_id: int, db: DbDep, user: UserDep) -> FileScanOut:
     """Look for duplicate files (in the worker). Nothing moves."""
-    us = await owner_server(db, user, server_id)
-    server = await db.get(Library, us.server_id)
+    us = await owner_server(db, user, library_id)
+    server = await db.get(Library, us.library_id)
     if server is None or not server.local_path_prefix:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Set up the music folder first (Settings → Library)."
         )
-    job = FileScan(server_id=us.server_id, kind="dupes", params={}, status="queued")
+    job = FileScan(library_id=us.library_id, kind="dupes", params={}, status="queued")
     db.add(job)
     await db.commit()
     await db.refresh(job)
@@ -52,20 +52,20 @@ async def find_duplicates(server_id: int, db: DbDep, user: UserDep) -> FileScanO
     return out
 
 
-async def _job(db: DbDep, server_id: int, job_id: int) -> FileScan:
+async def _job(db: DbDep, library_id: int, job_id: int) -> FileScan:
     job = await db.get(FileScan, job_id)
-    if job is None or job.server_id != server_id or job.kind != "dupes":
+    if job is None or job.library_id != library_id or job.kind != "dupes":
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
     return job
 
 
 @router.get("/latest", response_model=DuplicatesOut | None)
-async def latest_duplicates(server_id: int, db: DbDep, user: UserDep) -> DuplicatesOut | None:
+async def latest_duplicates(library_id: int, db: DbDep, user: UserDep) -> DuplicatesOut | None:
     """The last check, if there's been one."""
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     job = await db.scalar(
         select(FileScan)
-        .where(FileScan.server_id == us.server_id, FileScan.kind == "dupes")
+        .where(FileScan.library_id == us.library_id, FileScan.kind == "dupes")
         .order_by(FileScan.id.desc())
         .limit(1)
     )
@@ -73,9 +73,9 @@ async def latest_duplicates(server_id: int, db: DbDep, user: UserDep) -> Duplica
 
 
 @router.get("/{job_id}", response_model=DuplicatesOut)
-async def duplicates(server_id: int, job_id: int, db: DbDep, user: UserDep) -> DuplicatesOut:
-    us = await owner_server(db, user, server_id)
-    return _out(await _job(db, us.server_id, job_id))
+async def duplicates(library_id: int, job_id: int, db: DbDep, user: UserDep) -> DuplicatesOut:
+    us = await owner_server(db, user, library_id)
+    return _out(await _job(db, us.library_id, job_id))
 
 
 def _out(job: FileScan) -> DuplicatesOut:
@@ -95,12 +95,12 @@ def _out(job: FileScan) -> DuplicatesOut:
 
 @router.post("/{job_id}/apply", response_model=TagChangeSetOut, status_code=status.HTTP_201_CREATED)
 async def remove_duplicates(
-    server_id: int, job_id: int, body: DuplicatesApplyIn, db: DbDep, user: UserDep
+    library_id: int, job_id: int, body: DuplicatesApplyIn, db: DbDep, user: UserDep
 ) -> TagChangeSetOut:
     """Move the chosen copies (and their lyrics files) out of the library, into a hidden
     folder in the music folder, as one edit."""
-    us, server = await _editable(db, user, server_id)
-    job = await _job(db, us.server_id, job_id)
+    us, server = await _editable(db, user, library_id)
+    job = await _job(db, us.library_id, job_id)
     if job.status != "succeeded":
         raise HTTPException(status.HTTP_409_CONFLICT, "The check hasn't finished.")
     if job.params.get("applied_set_id"):
@@ -118,7 +118,7 @@ async def remove_duplicates(
     )
     out = await _queue(
         db,
-        TagChangeSet(server_id=server.id, user_id=user.id, kind="edit", description=description),
+        TagChangeSet(library_id=server.id, user_id=user.id, kind="edit", description=description),
         [
             TagChange(
                 media_file_id=m["file_id"],
@@ -132,21 +132,21 @@ async def remove_duplicates(
             for m in moves
         ],
     )
-    job = await _job(db, us.server_id, job_id)
+    job = await _job(db, us.library_id, job_id)
     job.params = {**job.params, "applied_set_id": out.id}
     await db.commit()
     return out
 
 
-quality_router = APIRouter(prefix="/api/servers/{server_id}/files/sound-quality", tags=["files"])
+quality_router = APIRouter(prefix="/api/libraries/{library_id}/files/sound-quality", tags=["files"])
 
 
 @quality_router.get("", response_model=SoundQualityOut)
-async def sound_quality(server_id: int, db: DbDep, user: UserDep) -> SoundQualityOut:
+async def sound_quality(library_id: int, db: DbDep, user: UserDep) -> SoundQualityOut:
     """Albums that don't sound as good as their format says, by our own analysis: lossless
     ones that may have been made from lossy files, and clipped ones. Nothing changes."""
-    us = await owner_server(db, user, server_id)
-    found = await quality.sound_quality(db, us.server_id)
+    us = await owner_server(db, user, library_id)
+    found = await quality.sound_quality(db, us.library_id)
     return SoundQualityOut(
         tracks=found.tracks,
         lossy=[AlbumSoundOut(**asdict(a)) for a in found.lossy],

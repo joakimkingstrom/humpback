@@ -71,7 +71,7 @@ export function SectionPicker({ server }: { server: Schemas['ServerOut'] }) {
 
 /** Your own ratings and play counts, from this Plex library to the library here (the rest of
  * what Plex knows is the admin's to bring over, for everyone). */
-function BringMine({ serverId }: { serverId: number }) {
+function BringMine({ libraryId }: { libraryId: number }) {
   const bring = useImportMineFromPlex()
   const came = bring.data
   return (
@@ -84,7 +84,7 @@ function BringMine({ serverId }: { serverId: number }) {
             again.
           </span>
         </span>
-        <Button size="sm" variant="primary" busy={bring.isPending} onClick={() => bring.mutate(serverId)}>
+        <Button size="sm" variant="primary" busy={bring.isPending} onClick={() => bring.mutate(libraryId)}>
           Bring them over
         </Button>
       </div>
@@ -148,7 +148,7 @@ export function ConnectedServer({ server }: { server: Schemas['ServerOut'] }) {
       {server.music_section_keys.length > 0 && (
         <div className="mt-5 space-y-4 border-t border-border pt-4">
           <h3 className="text-sm font-semibold">Library sync</h3>
-          <SyncPanel serverId={server.id} />
+          <SyncPanel libraryId={server.id} />
           <p className="text-sm text-muted">
             Export this library with your ratings and plays from{' '}
             <Link to="/settings/you/data/library" className="text-accent underline">
@@ -156,7 +156,7 @@ export function ConnectedServer({ server }: { server: Schemas['ServerOut'] }) {
             </Link>
             .
           </p>
-          {!admin && <BringMine serverId={server.id} />}
+          {!admin && <BringMine libraryId={server.id} />}
         </div>
       )}
       {connect.isError && (

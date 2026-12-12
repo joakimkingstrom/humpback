@@ -84,14 +84,14 @@ export function TopList({
   title,
   items,
   kind,
-  serverId,
+  libraryId,
   compared,
   by,
 }: {
   title: string
   items: Schemas['TopItemOut'][]
   kind: 'artist' | 'album' | 'track'
-  serverId: number | null
+  libraryId: number | null
   compared: boolean
   by: TopBy
 }) {
@@ -118,9 +118,9 @@ export function TopList({
             return (
               <li key={`${item.name}-${item.artist}-${i}`} className="flex items-center gap-3">
                 <span className="w-5 shrink-0 text-right text-xs text-muted tabular-nums">{i + 1}</span>
-                {serverId !== null && (
+                {libraryId !== null && (
                   <Artwork
-                    serverId={serverId}
+                    libraryId={libraryId}
                     path={item.thumb}
                     title={item.name}
                     size={96}
@@ -150,8 +150,8 @@ export function StatsPage() {
   const range = params.get('range') ?? '30d'
   const by: TopBy = params.get('by') === 'time' ? 'time' : 'listens'
   const { active } = useActiveServer()
-  const serverId = active?.id ?? null
-  const overview = useStatsOverview(range, serverId, by)
+  const libraryId = active?.id ?? null
+  const overview = useStatsOverview(range, libraryId, by)
   const activity = useStatsActivity(range)
   const [drill, setDrill] = useState<{ title: string; filter: ListenFilter } | null>(null)
 
@@ -237,21 +237,21 @@ export function StatsPage() {
         />
       </div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <TopList title="Top artists" items={o.top_artists} kind="artist" serverId={serverId} compared={compared} by={by} />
-        <TopList title="Top albums" items={o.top_albums} kind="album" serverId={serverId} compared={compared} by={by} />
-        <TopList title="Top tracks" items={o.top_tracks} kind="track" serverId={serverId} compared={compared} by={by} />
+        <TopList title="Top artists" items={o.top_artists} kind="artist" libraryId={libraryId} compared={compared} by={by} />
+        <TopList title="Top albums" items={o.top_albums} kind="album" libraryId={libraryId} compared={compared} by={by} />
+        <TopList title="Top tracks" items={o.top_tracks} kind="track" libraryId={libraryId} compared={compared} by={by} />
       </div>
 
-      {serverId !== null && (
+      {libraryId !== null && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <MostSkipped serverId={serverId} range={range} />
-          <SkipRate serverId={serverId} range={range} />
+          <MostSkipped libraryId={libraryId} range={range} />
+          <SkipRate libraryId={libraryId} range={range} />
           <Card title="Scrobbled, not in your library">
             <p className="mb-3 text-xs text-muted">
               The artists you&rsquo;ve listened to most, all time, that your library doesn&rsquo;t have. Click one for Lidarr, Last.fm or
               gigs.
             </p>
-            <ScrobbledMissing serverId={serverId} />
+            <ScrobbledMissing libraryId={libraryId} />
           </Card>
         </div>
       )}
@@ -289,8 +289,8 @@ function skipNote(skips: number, plays: number) {
   return `${formatCount(skips)} of ${formatCount(plays)} ${plays === 1 ? 'play' : 'plays'} skipped`
 }
 
-function SkipRate({ serverId, range }: { serverId: number; range: string }) {
-  const rate = useSkipRate(serverId, range)
+function SkipRate({ libraryId, range }: { libraryId: number; range: string }) {
+  const rate = useSkipRate(libraryId, range)
   const data = rate.data
   return (
     <Card title="Skip rate">
@@ -314,7 +314,7 @@ function SkipRate({ serverId, range }: { serverId: number; range: string }) {
               {data!.artists.map((artist, i) => (
                 <li key={artist.rating_key} className="flex items-center gap-3">
                   <span className="w-5 shrink-0 text-right text-xs text-muted tabular-nums">{i + 1}</span>
-                  <Artwork serverId={serverId} path={artist.thumb} title={artist.name} size={96} round className="size-9 shrink-0" />
+                  <Artwork libraryId={libraryId} path={artist.thumb} title={artist.name} size={96} round className="size-9 shrink-0" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{artist.name}</p>
                     <div className="mt-1 h-1 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
@@ -343,9 +343,9 @@ const SKIP_KINDS: [SkipKind, string][] = [
   ['artist', 'Artists'],
 ]
 
-function MostSkipped({ serverId, range }: { serverId: number; range: string }) {
+function MostSkipped({ libraryId, range }: { libraryId: number; range: string }) {
   const [kind, setKind] = useState<SkipKind>('track')
-  const skips = useSkips(serverId, range, kind)
+  const skips = useSkips(libraryId, range, kind)
   const data = skips.data
   return (
     <Card title="Most skipped" action={<Segmented label="Skipped" size="sm" value={kind} options={SKIP_KINDS} onChange={setKind} />}>
@@ -363,7 +363,7 @@ function MostSkipped({ serverId, range }: { serverId: number; range: string }) {
             <li key={item.rating_key} className="flex items-center gap-3">
               <span className="w-5 shrink-0 text-right text-xs text-muted tabular-nums">{i + 1}</span>
               <Artwork
-                serverId={serverId}
+                libraryId={libraryId}
                 path={item.thumb}
                 title={item.name}
                 size={96}

@@ -3,17 +3,17 @@ import { api, unwrap } from './client'
 
 const keys = {
   all: ['news'] as const,
-  stories: (serverId: number, about: 'all' | 'artists') => ['news', 'stories', serverId, about] as const,
+  stories: (libraryId: number, about: 'all' | 'artists') => ['news', 'stories', libraryId, about] as const,
   admin: ['news', 'admin'] as const,
   mine: ['news', 'mine'] as const,
   sources: ['news', 'sources'] as const,
 }
 
 /** The latest stories (yours first and marked; `artists`: only those). */
-export function useNews(serverId: number, about: 'all' | 'artists' = 'all') {
+export function useNews(libraryId: number, about: 'all' | 'artists' = 'all') {
   return useQuery({
-    queryKey: keys.stories(serverId, about),
-    queryFn: () => unwrap(api.GET('/api/news', { params: { query: { server_id: serverId, about } } })),
+    queryKey: keys.stories(libraryId, about),
+    queryFn: () => unwrap(api.GET('/api/news', { params: { query: { library_id: libraryId, about } } })),
     staleTime: 10 * 60_000,
   })
 }

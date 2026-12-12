@@ -31,7 +31,7 @@ const gig = {
   price_min: 65,
   price_max: 120,
   currency: 'GBP',
-  artists: [{ name: 'Radiohead', headliner: true, server_id: 1, rating_key: 100 }],
+  artists: [{ name: 'Radiohead', headliner: true, library_id: 1, rating_key: 100 }],
   performers: [{ name: 'Radiohead', headliner: true }],
 }
 let gigs: unknown[] = [gig]
@@ -47,7 +47,7 @@ beforeEach(() => {
       switch (url.pathname) {
         case '/api/auth/me':
           return json({ id: 1, username: 'me', email: null, thumb_url: null, is_admin: false })
-        case '/api/servers':
+        case '/api/libraries':
           return json([
             {
               id: 1,
@@ -60,14 +60,14 @@ beforeEach(() => {
               music_section_keys: ['3'],
             },
           ])
-        case '/api/servers/1/sync':
+        case '/api/libraries/1/sync':
           return json({
             active: null,
             last: null,
             last_sync_at: null,
             counts: { artists: 1, albums: 1, tracks: 2, rated_tracks: 0, plays: 0 },
           })
-        case '/api/servers/1/library/artists/100':
+        case '/api/libraries/1/library/artists/100':
           return json({
             rating_key: 100,
             title: 'Radiohead',
@@ -135,8 +135,8 @@ beforeEach(() => {
               source: 'setlistfm',
               url: null,
               artists: [
-                { name: 'Radiohead', server_id: 1, rating_key: 100 },
-                { name: 'Young Fathers', server_id: null, rating_key: null },
+                { name: 'Radiohead', library_id: 1, rating_key: 100 },
+                { name: 'Young Fathers', library_id: null, rating_key: null },
               ],
               setlists: [
                 {

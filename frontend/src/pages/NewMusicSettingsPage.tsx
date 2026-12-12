@@ -15,9 +15,9 @@ const WRITES: [keyof Write, string][] = [
 
 /** Common → Library → Scans (server owners): what's done when new artists and albums arrive
  * in the library, after each library sync. */
-export function NewMusicCard({ serverId }: { serverId: number }) {
-  const found = useNewMusic(serverId)
-  const save = useSetNewMusic(serverId)
+export function NewMusicCard({ libraryId }: { libraryId: number }) {
+  const found = useNewMusic(libraryId)
+  const save = useSetNewMusic(libraryId)
   if (found.isPending) return <Spinner />
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
   const now = found.data

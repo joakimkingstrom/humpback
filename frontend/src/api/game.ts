@@ -8,21 +8,21 @@ export type GameStats = Schemas['GameStatsOut']
 
 const gameKeys = {
   stats: ['game', 'stats'] as const,
-  search: (serverId: number, kind: GameMode, q: string, artist: number | null) => ['game', serverId, 'search', kind, q, artist] as const,
+  search: (libraryId: number, kind: GameMode, q: string, artist: number | null) => ['game', libraryId, 'search', kind, q, artist] as const,
 }
 
 // Rounds are prepared ahead (the next card's clip is made while this one plays): the same
 // song is used when the card comes up.
 const rounds = new Map<string, Promise<GameRound>>()
 
-export function fetchRound(serverId: number, mode: GameMode, ratingKey: number): Promise<GameRound> {
-  const key = `${serverId}:${mode}:${ratingKey}`
+export function fetchRound(libraryId: number, mode: GameMode, ratingKey: number): Promise<GameRound> {
+  const key = `${libraryId}:${mode}:${ratingKey}`
   let round = rounds.get(key)
   if (!round) {
     const get = () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/game/round', {
-          params: { path: { server_id: serverId }, query: { mode, rating_key: ratingKey } },
+        api.GET('/api/libraries/{library_id}/game/round', {
+          params: { path: { library_id: libraryId }, query: { mode, rating_key: ratingKey } },
         }),
       )
     // A hiccup (the server busy making clips, a dropped connection) gets one more try.
@@ -38,14 +38,14 @@ export function fetchRound(serverId: number, mode: GameMode, ratingKey: number):
   return round
 }
 
-export function useGameSearch(serverId: number, kind: GameMode, q: string, artist: number | null, enabled: boolean) {
+export function useGameSearch(libraryId: number, kind: GameMode, q: string, artist: number | null, enabled: boolean) {
   return useQuery({
-    queryKey: gameKeys.search(serverId, kind, q, artist),
+    queryKey: gameKeys.search(libraryId, kind, q, artist),
     enabled,
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/game/search', {
-          params: { path: { server_id: serverId }, query: { kind, q, artist: artist ?? undefined } },
+        api.GET('/api/libraries/{library_id}/game/search', {
+          params: { path: { library_id: libraryId }, query: { kind, q, artist: artist ?? undefined } },
         }),
       ),
     placeholderData: keepPreviousData,
@@ -53,28 +53,28 @@ export function useGameSearch(serverId: number, kind: GameMode, q: string, artis
   })
 }
 
-export function checkGuess(serverId: number, mode: GameMode, target: number, guess: number, guessKind?: GameMode) {
+export function checkGuess(libraryId: number, mode: GameMode, target: number, guess: number, guessKind?: GameMode) {
   return unwrap(
-    api.POST('/api/servers/{server_id}/game/check', {
-      params: { path: { server_id: serverId } },
+    api.POST('/api/libraries/{library_id}/game/check', {
+      params: { path: { library_id: libraryId } },
       body: { mode, target, guess, guess_kind: guessKind ?? null },
     }),
   )
 }
 
 /** Add the card's artist's five most popular songs to the game playlist in Plex. */
-export function useAddToGamePlaylist(serverId: number) {
+export function useAddToGamePlaylist(libraryId: number) {
   return useMutation({
     mutationFn: (body: { mode: GameMode; target: number }) =>
-      unwrap(api.POST('/api/servers/{server_id}/game/playlist', { params: { path: { server_id: serverId } }, body })),
+      unwrap(api.POST('/api/libraries/{library_id}/game/playlist', { params: { path: { library_id: libraryId } }, body })),
   })
 }
 
-export function useGamePlaylists(serverId: number | null) {
+export function useGamePlaylists(libraryId: number | null) {
   return useQuery({
-    queryKey: ['game', serverId, 'playlists'],
-    enabled: serverId !== null,
-    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/game/playlists', { params: { path: { server_id: serverId! } } })),
+    queryKey: ['game', libraryId, 'playlists'],
+    enabled: libraryId !== null,
+    queryFn: () => unwrap(api.GET('/api/libraries/{library_id}/game/playlists', { params: { path: { library_id: libraryId! } } })),
     staleTime: 60_000,
   })
 }
@@ -94,13 +94,13 @@ export function useRecordResult() {
 // A song to listen to while rating a card (prepared ahead, like game rounds).
 const samples = new Map<string, Promise<GameRound>>()
 
-export function fetchSample(serverId: number, mode: GameMode, ratingKey: number): Promise<GameRound> {
-  const key = `${serverId}:${mode}:${ratingKey}`
+export function fetchSample(libraryId: number, mode: GameMode, ratingKey: number): Promise<GameRound> {
+  const key = `${libraryId}:${mode}:${ratingKey}`
   let sample = samples.get(key)
   if (!sample) {
     sample = unwrap(
-      api.GET('/api/servers/{server_id}/rate/sample', {
-        params: { path: { server_id: serverId }, query: { mode, rating_key: ratingKey } },
+      api.GET('/api/libraries/{library_id}/rate/sample', {
+        params: { path: { library_id: libraryId }, query: { mode, rating_key: ratingKey } },
       }),
     )
     sample.catch(() => samples.delete(key))

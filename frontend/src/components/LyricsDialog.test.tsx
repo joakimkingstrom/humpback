@@ -23,8 +23,8 @@ beforeEach(() => {
     const url = new URL(input.url)
     const json = (body: unknown, status = 200) =>
       new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-    if (url.pathname === '/api/servers/1/files/lyrics' && input.method === 'POST') return json({ ...job, status: 'queued' }, 201)
-    if (url.pathname === '/api/servers/1/files/lyrics/5') {
+    if (url.pathname === '/api/libraries/1/files/lyrics' && input.method === 'POST') return json({ ...job, status: 'queued' }, 201)
+    if (url.pathname === '/api/libraries/1/files/lyrics/5') {
       const tags = url.searchParams.get('embedded') === 'true'
       if (asFound)
         return json({
@@ -95,8 +95,8 @@ beforeEach(() => {
         applied_set_id: null,
       })
     }
-    if (url.pathname === '/api/servers/1/files/lyrics/5/stop') return json({ ...job, status: 'running' })
-    if (url.pathname === '/api/servers/1/files/lyrics/5/apply')
+    if (url.pathname === '/api/libraries/1/files/lyrics/5/stop') return json({ ...job, status: 'running' })
+    if (url.pathname === '/api/libraries/1/files/lyrics/5/apply')
       return json(
         {
           id: 9,
@@ -130,7 +130,7 @@ it('looks up lyrics for the chosen albums, previews them and writes them as an e
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <LyricsDialog serverId={1} albums={[200, 201]} canWrite onClose={() => {}} />
+        <LyricsDialog libraryId={1} albums={[200, 201]} canWrite onClose={() => {}} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -142,7 +142,7 @@ it('looks up lyrics for the chosen albums, previews them and writes them as an e
   fireEvent.click(await screen.findByRole('option', { name: 'Tracks without lyrics' }))
   fireEvent.click(screen.getByRole('button', { name: 'Look up lyrics' }))
   expect(await screen.findByText('Writing changes 2 tracks: 1 .lrc, 1 .txt.')).toBeInTheDocument()
-  expect(await posted('/api/servers/1/files/lyrics')).toEqual([{ albums: [200, 201], mode: 'missing', again: false, write: null }])
+  expect(await posted('/api/libraries/1/files/lyrics')).toEqual([{ albums: [200, 201], mode: 'missing', again: false, write: null }])
   expect(screen.getByText(/Of 3 tracks; 1 already had lyrics/)).toBeInTheDocument()
   expect(screen.getByText('.txt · replaces lyrics it had · Karma police')).toBeInTheDocument()
   expect(screen.getByText('.lrc · word-synced · Please could you stop the noise')).toBeInTheDocument()
@@ -158,7 +158,7 @@ it('looks up lyrics for the chosen albums, previews them and writes them as an e
   fireEvent.click(screen.getByRole('checkbox', { name: /In each track's tags/ }))
   fireEvent.click(await screen.findByRole('button', { name: 'Write lyrics to 2 tracks' }))
   expect(await screen.findByText(/Writing lyrics to 2 tracks\. Undo it from the edit history/)).toBeInTheDocument()
-  expect(await posted('/api/servers/1/files/lyrics/5/apply')).toEqual([
+  expect(await posted('/api/libraries/1/files/lyrics/5/apply')).toEqual([
     { sidecar: true, lyricsfile: false, embedded: true, overwrite: false },
   ])
 })
@@ -167,7 +167,7 @@ it("can't write while writing to files is off", async () => {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <LyricsDialog serverId={1} albums={[]} canWrite={false} onClose={() => {}} />
+        <LyricsDialog libraryId={1} albums={[]} canWrite={false} onClose={() => {}} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -182,7 +182,7 @@ it('writes lyrics as they are found, as one edit', async () => {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <LyricsDialog serverId={1} albums={[]} canWrite onClose={() => {}} />
+        <LyricsDialog libraryId={1} albums={[]} canWrite onClose={() => {}} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -190,7 +190,7 @@ it('writes lyrics as they are found, as one edit', async () => {
   fireEvent.click(screen.getByRole('checkbox', { name: /Next to each track as a Lyricsfile/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Look up lyrics' }))
   expect(await screen.findByText(/Looking up and writing lyrics… 40 of 100 tracks · 25 files written/)).toBeInTheDocument()
-  expect(await posted('/api/servers/1/files/lyrics')).toEqual([
+  expect(await posted('/api/libraries/1/files/lyrics')).toEqual([
     { albums: [], mode: 'new', again: false, write: { sidecar: true, lyricsfile: true, embedded: false, overwrite: false } },
   ])
   expect(screen.getByText(/Lyrics are written as they're found, as one edit/)).toBeInTheDocument()
@@ -202,7 +202,7 @@ it('writes lyrics as they are found, as one edit', async () => {
   expect(within(confirm).getByText('25 files so far, undone as one edit.')).toBeInTheDocument()
   fireEvent.click(within(confirm).getByRole('checkbox', { name: /Take out the lyrics it wrote too/ }))
   fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel the lookup' }))
-  await vi.waitFor(async () => expect(await posted('/api/servers/1/files/lyrics/5/stop')).toEqual([{ cancel: true, undo: false }]))
+  await vi.waitFor(async () => expect(await posted('/api/libraries/1/files/lyrics/5/stop')).toEqual([{ cancel: true, undo: false }]))
   expect(await screen.findByText('Cancelling…')).toBeInTheDocument()
 })
 
@@ -211,7 +211,7 @@ it('stops a lookup, keeping what it found', async () => {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <LyricsDialog serverId={1} albums={[]} canWrite onClose={() => {}} />
+        <LyricsDialog libraryId={1} albums={[]} canWrite onClose={() => {}} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -219,7 +219,7 @@ it('stops a lookup, keeping what it found', async () => {
   const stopButton = await screen.findByRole('button', { name: 'Stop' })
   asFound = { running: false } // what the lookup says once it has stopped
   fireEvent.click(stopButton)
-  await vi.waitFor(async () => expect(await posted('/api/servers/1/files/lyrics/5/stop')).toEqual([{ cancel: false, undo: true }]))
+  await vi.waitFor(async () => expect(await posted('/api/libraries/1/files/lyrics/5/stop')).toEqual([{ cancel: false, undo: true }]))
   // Stopped: the lookup and where to write are offered again; no write-afterwards section
   // while "as they're found" is ticked.
   expect(await screen.findByRole('button', { name: 'Look up again' })).toBeInTheDocument()

@@ -74,7 +74,7 @@ const show = (ui: React.ReactNode) =>
   )
 
 it('lists the stories, the ones about your artists marked, each opening on its site', async () => {
-  show(<NewsList serverId={1} />)
+  show(<NewsList libraryId={1} />)
   const link = await screen.findByRole('link', { name: /Radiohead's new album/ })
   expect(link.getAttribute('href')).toBe('https://news.example.com/1')
   expect(link.getAttribute('target')).toBe('_blank')
@@ -83,7 +83,7 @@ it('lists the stories, the ones about your artists marked, each opening on its s
 })
 
 it('has a cross on a story about your artists: no more news about them', async () => {
-  show(<NewsList serverId={1} />)
+  show(<NewsList libraryId={1} />)
   fireEvent.click(await screen.findByRole('button', { name: 'No more news about Radiohead' }))
   await waitFor(() => expect(sent.at(-1)).toMatchObject(['/api/auth/me/preferences', { news_no_artists: ['Radiohead'] }]))
   expect(screen.queryByRole('button', { name: /No more news about $/ })).toBeNull()
@@ -91,7 +91,7 @@ it('has a cross on a story about your artists: no more news about them', async (
 
 it('says when news is off', async () => {
   on = false
-  show(<NewsList serverId={1} />)
+  show(<NewsList libraryId={1} />)
   expect(await screen.findByText(/Music news is off on this server/)).toBeTruthy()
 })
 

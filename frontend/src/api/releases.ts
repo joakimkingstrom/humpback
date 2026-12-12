@@ -8,37 +8,37 @@ export type NewRelease = Schemas['NewReleaseOut']
 const PAGE = 20
 
 const keys = {
-  all: (serverId: number) => ['servers', serverId, 'releases'] as const,
+  all: (libraryId: number) => ['servers', libraryId, 'releases'] as const,
 }
 
 export function useNewReleases(
-  serverId: number,
+  libraryId: number,
   kinds: ReleaseKind[],
   includeHidden: boolean,
   /** Whom you follow: a change finds other artists' releases. */
   settings: Required<Schemas['ReleaseSettings']>,
 ) {
   return useQuery({
-    queryKey: [...keys.all(serverId), 'new', kinds, includeHidden, settings.follow_rating, settings.follow_top],
+    queryKey: [...keys.all(libraryId), 'new', kinds, includeHidden, settings.follow_rating, settings.follow_top],
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/releases/new', {
-          params: { path: { server_id: serverId }, query: { kind: kinds, include_hidden: includeHidden } },
+        api.GET('/api/libraries/{library_id}/releases/new', {
+          params: { path: { library_id: libraryId }, query: { kind: kinds, include_hidden: includeHidden } },
         }),
       ),
     placeholderData: keepPreviousData,
   })
 }
 
-export function useMissingReleases(serverId: number, kinds: ReleaseKind[], q: string, includeHidden: boolean) {
+export function useMissingReleases(libraryId: number, kinds: ReleaseKind[], q: string, includeHidden: boolean) {
   return useInfiniteQuery({
-    queryKey: [...keys.all(serverId), 'missing', kinds, q, includeHidden],
+    queryKey: [...keys.all(libraryId), 'missing', kinds, q, includeHidden],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
       unwrap(
-        api.GET('/api/servers/{server_id}/releases/missing', {
+        api.GET('/api/libraries/{library_id}/releases/missing', {
           params: {
-            path: { server_id: serverId },
+            path: { library_id: libraryId },
             query: { kind: kinds, include_hidden: includeHidden, offset: pageParam, limit: PAGE, ...(q ? { q } : {}) },
           },
         }),
@@ -52,18 +52,18 @@ export function useMissingReleases(serverId: number, kinds: ReleaseKind[], q: st
 }
 
 /** Hide a release from these lists (or show it again). */
-export function useHideRelease(serverId: number) {
+export function useHideRelease(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ mbid, hide }: { mbid: string; hide: boolean }) => {
-      const params = { path: { server_id: serverId, mbid } }
+      const params = { path: { library_id: libraryId, mbid } }
       return unwrap(
         hide
-          ? api.PUT('/api/servers/{server_id}/releases/hidden/{mbid}', { params })
-          : api.DELETE('/api/servers/{server_id}/releases/hidden/{mbid}', { params }),
+          ? api.PUT('/api/libraries/{library_id}/releases/hidden/{mbid}', { params })
+          : api.DELETE('/api/libraries/{library_id}/releases/hidden/{mbid}', { params }),
       )
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.all(serverId) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.all(libraryId) }),
   })
 }
 

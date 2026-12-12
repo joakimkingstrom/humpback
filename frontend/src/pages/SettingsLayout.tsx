@@ -112,8 +112,8 @@ function Folders() {
   if (!active) return null
   return (
     <Stack>
-      {admin ? <FoldersCard serverId={active.id} /> : <OwnFolderCard server={active} title="Folders" />}
-      <Columns left={admin && <PicturesCard serverId={active.id} />} right={<NewMusicCard serverId={active.id} />} />
+      {admin ? <FoldersCard libraryId={active.id} /> : <OwnFolderCard server={active} title="Folders" />}
+      <Columns left={admin && <PicturesCard libraryId={active.id} />} right={<NewMusicCard libraryId={active.id} />} />
     </Stack>
   )
 }
@@ -122,13 +122,13 @@ function Folders() {
 function Merges() {
   const { active } = useActiveServer()
   if (!active) return null
-  return <MergedCard serverId={active.id} />
+  return <MergedCard libraryId={active.id} />
 }
 
 function Unknown() {
   const { active } = useActiveServer()
   if (!active) return null
-  return <UnknownFilesCard serverId={active.id} />
+  return <UnknownFilesCard libraryId={active.id} />
 }
 
 function Tools() {
@@ -136,12 +136,12 @@ function Tools() {
   if (!active) return null
   return (
     <Stack>
-      <Columns left={<ArtworkCard serverId={active.id} />} right={<CoverTagsCard serverId={active.id} />} />
+      <Columns left={<ArtworkCard libraryId={active.id} />} right={<CoverTagsCard libraryId={active.id} />} />
       <Card title="Logo packs">
         <p className="mb-4 text-sm text-muted">The artist logos you’ve picked, to move to another server or to share.</p>
         <div className={`${cardGrid} gap-6`}>
-          <LogoPackImport serverId={active.id} plain />
-          <LogoPackExport serverId={active.id} plain />
+          <LogoPackImport libraryId={active.id} plain />
+          <LogoPackExport libraryId={active.id} plain />
         </div>
       </Card>
     </Stack>
@@ -150,7 +150,7 @@ function Tools() {
 
 function History() {
   const { active } = useActiveServer()
-  return active ? <TagHistory serverId={active.id} /> : null
+  return active ? <TagHistory libraryId={active.id} /> : null
 }
 
 /** Common → Users & access: the people here, then what they may ask for and whether
@@ -202,7 +202,7 @@ function Plex() {
                 </div>
               </Card>
             )}
-            {source && <PlexSyncCard serverId={source.id} />}
+            {source && <PlexSyncCard libraryId={source.id} />}
             {admin && <ServersCard />}
           </>
         }

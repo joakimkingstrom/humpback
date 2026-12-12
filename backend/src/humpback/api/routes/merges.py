@@ -31,12 +31,12 @@ async def _library(db: DbDep) -> Library:
 async def _artists(db: DbDep, sid: int, where: list[ColumnElement[bool]]) -> list[MergeSide]:
     albums = (
         select(func.count())
-        .where(Album.server_id == sid, Album.artist_rating_key == Artist.rating_key)
+        .where(Album.library_id == sid, Album.artist_rating_key == Artist.rating_key)
         .scalar_subquery()
     )
     rows = await db.execute(
         select(Artist, albums)
-        .where(Artist.server_id == sid, Artist.section_key != "shared", *where)
+        .where(Artist.library_id == sid, Artist.section_key != "shared", *where)
         .order_by(Artist.title, Artist.rating_key)
         .limit(MOST)
     )
@@ -49,21 +49,22 @@ async def _artists(db: DbDep, sid: int, where: list[ColumnElement[bool]]) -> lis
 async def _albums(db: DbDep, sid: int, where: list[ColumnElement[bool]]) -> list[MergeSide]:
     tracks = (
         select(func.count())
-        .where(Track.server_id == sid, Track.album_rating_key == Album.rating_key)
+        .where(Track.library_id == sid, Track.album_rating_key == Album.rating_key)
         .scalar_subquery()
     )
     path = (
         select(func.min(Track.file_path))
-        .where(Track.server_id == sid, Track.album_rating_key == Album.rating_key)
+        .where(Track.library_id == sid, Track.album_rating_key == Album.rating_key)
         .scalar_subquery()
     )
     rows = await db.execute(
         select(Album, Artist.title, tracks, path)
         .outerjoin(
             Artist,
-            (Artist.server_id == Album.server_id) & (Artist.rating_key == Album.artist_rating_key),
+            (Artist.library_id == Album.library_id)
+            & (Artist.rating_key == Album.artist_rating_key),
         )
-        .where(Album.server_id == sid, Album.section_key != "shared", *where)
+        .where(Album.library_id == sid, Album.section_key != "shared", *where)
         .order_by(Album.title, Album.year, Album.rating_key)
         .limit(MOST)
     )
@@ -114,7 +115,7 @@ async def candidates(
         where.append(Album.title.ilike(like_pattern(search)))
     else:
         artist = await db.scalar(
-            select(Album.artist_rating_key).where(Album.server_id == sid, Album.rating_key == key)
+            select(Album.artist_rating_key).where(Album.library_id == sid, Album.rating_key == key)
         )
         where.append(
             or_(
@@ -139,7 +140,7 @@ def _out(row: OwnMerge) -> MergeOut:
 async def merges(db: DbDep, _: AdminDep) -> MergesOut:
     own = await _library(db)
     rows = await db.scalars(
-        select(OwnMerge).where(OwnMerge.server_id == own.id).order_by(OwnMerge.id.desc())
+        select(OwnMerge).where(OwnMerge.library_id == own.id).order_by(OwnMerge.id.desc())
     )
     return MergesOut(merges=[_out(row) for row in rows])
 

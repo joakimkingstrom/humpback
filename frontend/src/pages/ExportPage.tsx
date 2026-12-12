@@ -23,10 +23,10 @@ export function LibraryExportCard() {
               <li key={s.id} className="space-y-1.5">
                 {withLibrary.length > 1 && <p className="font-medium">{s.name}</p>}
                 <div className="flex flex-wrap gap-2">
-                  <a className={linkButton} href={`/api/servers/${s.id}/export/tracks.csv`} download>
+                  <a className={linkButton} href={`/api/libraries/${s.id}/export/tracks.csv`} download>
                     Songs (CSV)
                   </a>
-                  <a className={linkButton} href={`/api/servers/${s.id}/export/library.json`} download>
+                  <a className={linkButton} href={`/api/libraries/${s.id}/export/library.json`} download>
                     Full library (JSON)
                   </a>
                 </div>

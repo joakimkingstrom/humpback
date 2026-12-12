@@ -28,27 +28,27 @@ NEIGHBOURS = 40
 GIVE_UP_AFTER = 10
 
 
-async def _connection(db: AsyncSession, server_id: int) -> UserServer | None:
+async def _connection(db: AsyncSession, library_id: int) -> UserServer | None:
     """Whose connection to ask with: the owner's (who sees everything), else anyone's."""
-    found = list(await db.scalars(select(UserServer).where(UserServer.server_id == server_id)))
+    found = list(await db.scalars(select(UserServer).where(UserServer.library_id == library_id)))
     found = [us for us in found if us.music_section_keys]
     found.sort(key=lambda us: not us.is_owner)
     return found[0] if found else None
 
 
 async def scan(
-    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, server_id: int
+    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, library_id: int
 ) -> int:
     """Ask Plex for each artist's sonic neighbours on one server, and keep them. Returns how
     many links were found."""
-    us = await _connection(db, server_id)
+    us = await _connection(db, library_id)
     if us is None:
         return 0
     client = client_for(settings, http, us)
     keys = list(
         await db.scalars(
             select(Artist.rating_key).where(
-                Artist.server_id == server_id, Artist.section_key.in_(us.music_section_keys)
+                Artist.library_id == library_id, Artist.section_key.in_(us.music_section_keys)
             )
         )
     )
@@ -75,23 +75,23 @@ async def scan(
     # A first few: none with anything means the server has no sonic analysis.
     await asyncio.gather(*(ask(k) for k in keys[:GIVE_UP_AFTER]))
     if keys and not any(found.values()):
-        log.info("server %s: no sonic neighbours (no sonic analysis?)", server_id)
+        log.info("server %s: no sonic neighbours (no sonic analysis?)", library_id)
     else:
         await asyncio.gather(*(ask(k) for k in keys[GIVE_UP_AFTER:]))
     rows = [
-        {"server_id": server_id, "artist_rating_key": a, "neighbour_rating_key": b}
+        {"library_id": library_id, "artist_rating_key": a, "neighbour_rating_key": b}
         for a, near in found.items()
         for b in dict.fromkeys(near)
     ]
-    await db.execute(delete(SonicNeighbour).where(SonicNeighbour.server_id == server_id))
+    await db.execute(delete(SonicNeighbour).where(SonicNeighbour.library_id == library_id))
     for i in range(0, len(rows), 5000):
         await db.execute(insert(SonicNeighbour).values(rows[i : i + 5000]))
     now = dt.datetime.now(dt.UTC)
     await db.execute(
         insert(SonicScan)
-        .values(server_id=server_id, scanned_at=now, artists=len(found), links=len(rows))
+        .values(library_id=library_id, scanned_at=now, artists=len(found), links=len(rows))
         .on_conflict_do_update(
-            index_elements=[SonicScan.server_id],
+            index_elements=[SonicScan.library_id],
             set_={"scanned_at": now, "artists": len(found), "links": len(rows)},
         )
     )

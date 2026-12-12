@@ -2,7 +2,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const player = vi.hoisted(() => ({
-  state: { serverId: 1 as number | null, status: 'playing' },
+  state: { libraryId: 1 as number | null, status: 'playing' },
   item: null as Record<string, unknown> | null,
   listeners: new Set<() => void>(),
 }))
@@ -69,7 +69,7 @@ function fakeBridge(version = 1) {
 const changed = () => player.listeners.forEach((l) => l())
 
 beforeEach(() => {
-  player.state = { serverId: 1, status: 'playing' }
+  player.state = { libraryId: 1, status: 'playing' }
   player.item = { ...ITEM }
   player.listeners.clear()
   vi.clearAllMocks()
@@ -97,7 +97,7 @@ describe('the desktop app’s bridge', () => {
       title: 'Still into You',
       artist: 'Paramore',
       album: 'Paramore',
-      cover: `${location.origin}/api/servers/1/image?path=%2Flibrary%2Fmetadata%2F70%2Fthumb%2F1&size=256`,
+      cover: `${location.origin}/api/libraries/1/image?path=%2Flibrary%2Fmetadata%2F70%2Fthumb%2F1&size=256`,
       playing: true,
       rating: 8,
     })
@@ -112,7 +112,7 @@ describe('the desktop app’s bridge', () => {
     changed()
     changed()
     expect(app.told).toHaveLength(1)
-    player.state = { serverId: 1, status: 'paused' }
+    player.state = { libraryId: 1, status: 'paused' }
     changed()
     expect(app.told).toHaveLength(2)
     expect(app.told[1]).toMatchObject({ playing: false })
@@ -169,8 +169,8 @@ describe('the desktop app’s bridge', () => {
     connectNative(qc)
     app.send({ kind: 'rate', stars: 4 })
     await vi.waitFor(() => expect(engine.setItemRating).toHaveBeenCalledWith(70, 8))
-    expect(post).toHaveBeenCalledWith('/api/servers/{server_id}/ratings', {
-      params: { path: { server_id: 1 } },
+    expect(post).toHaveBeenCalledWith('/api/libraries/{library_id}/ratings', {
+      params: { path: { library_id: 1 } },
       body: { rating_key: 70, rating: 8 },
     })
     expect(invalidate).toHaveBeenCalled()

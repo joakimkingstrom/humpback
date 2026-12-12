@@ -91,7 +91,7 @@ class LiveShow(Base):
     price_max: Mapped[float | None] = mapped_column(Float)
     currency: Mapped[str | None] = mapped_column(String(3))
     # Everyone on the bill: [{"name", "headliner"}]; the user's artists among them:
-    # [{"name", "headliner", "server_id", "rating_key"}].
+    # [{"name", "headliner", "library_id", "rating_key"}].
     performers: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
     artists: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
     fetched_at: Mapped[dt.datetime]

@@ -40,9 +40,9 @@ beforeEach(() => {
       const url = new URL(input.url)
       if (input.method !== 'GET') asked.push(`${input.method} ${url.pathname}`)
       if (url.pathname === '/api/auth/me') return json({ id: 1, username: 'me', is_admin: admin, plex: true, preferences: {} })
-      if (url.pathname === '/api/servers') return json(servers)
-      if (url.pathname === '/api/servers/7/sections') return json([{ key: '1', title: 'Music' }])
-      if (url.pathname === '/api/servers/7/sync')
+      if (url.pathname === '/api/libraries') return json(servers)
+      if (url.pathname === '/api/libraries/7/sections') return json([{ key: '1', title: 'Music' }])
+      if (url.pathname === '/api/libraries/7/sync')
         return json({
           active: null,
           last: null,
@@ -57,7 +57,7 @@ beforeEach(() => {
         last = {
           ...came,
           parts,
-          server_id: 7,
+          library_id: 7,
           server_name: 'Home',
           at: new Date().toISOString(),
           pictures_fetched: 0,

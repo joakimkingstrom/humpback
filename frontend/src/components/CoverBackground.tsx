@@ -52,9 +52,9 @@ export function CoverBackground({ theme, settings }: { theme: Theme; settings: B
     staleTime: Infinity,
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/library/stats/backgrounds', {
+        api.GET('/api/libraries/{library_id}/library/stats/backgrounds', {
           params: {
-            path: { server_id: active!.id },
+            path: { library_id: active!.id },
             query: { mode: mode === 'colour' ? 'colour' : 'covers', theme, family },
           },
         }),
@@ -90,14 +90,14 @@ export function CoverBackground({ theme, settings }: { theme: Theme; settings: B
         ))}
         <div className="absolute inset-0 bg-bg/85" />
       </div>
-      {active && <BackgroundInfo serverId={active.id} cover={list[n % list.length]} />}
+      {active && <BackgroundInfo libraryId={active.id} cover={list[n % list.length]} />}
     </>
   )
 }
 
 /** A small button in the bottom right corner that opens what the background is: its cover,
  * artist and album (artist first), each a link. Follows the covers as they change. */
-function BackgroundInfo({ serverId, cover }: { serverId: number; cover: Schemas['BackgroundCover'] }) {
+function BackgroundInfo({ libraryId, cover }: { libraryId: number; cover: Schemas['BackgroundCover'] }) {
   const [open, setOpen] = useState(false)
   const id = useId()
   const album = `/library/albums/${cover.rating_key}`
@@ -112,7 +112,7 @@ function BackgroundInfo({ serverId, cover }: { serverId: number; cover: Schemas[
           className="flex w-72 max-w-[calc(100vw-1.5rem)] items-center gap-3 rounded-2xl border border-border bg-surface/95 p-2 text-sm shadow-lg backdrop-blur"
         >
           <Link to={album} className="shrink-0" aria-label={cover.title || 'The album'}>
-            <Artwork serverId={serverId} path={cover.thumb} title={cover.title} size={128} className="size-12 rounded" />
+            <Artwork libraryId={libraryId} path={cover.thumb} title={cover.title} size={128} className="size-12 rounded" />
           </Link>
           <span className="min-w-0 flex-1">
             {cover.artist &&

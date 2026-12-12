@@ -84,7 +84,7 @@ async def artist_mbid(
     """Plex's MusicBrainz ID for the artist, else one found on MusicBrainz by name."""
     if artist.mbid:
         return artist.mbid
-    row = await db.get(ArtistArtwork, (artist.server_id, artist.rating_key))
+    row = await db.get(ArtistArtwork, (artist.library_id, artist.rating_key))
     if row is not None and row.mbid:
         return row.mbid
     # (MusicBrainz is asked one at a time, a second apart: no connection is held meanwhile.)
@@ -245,10 +245,10 @@ async def render(
 
 async def _upsert(db: AsyncSession, artist: Artist, **values: object) -> None:
     stmt = insert(ArtistArtwork).values(
-        server_id=artist.server_id, rating_key=artist.rating_key, **values
+        library_id=artist.library_id, rating_key=artist.rating_key, **values
     )
     stmt = stmt.on_conflict_do_update(
-        index_elements=[ArtistArtwork.server_id, ArtistArtwork.rating_key],
+        index_elements=[ArtistArtwork.library_id, ArtistArtwork.rating_key],
         set_={**values, "updated_at": dt.datetime.now(dt.UTC)},
     )
     await db.execute(stmt)
@@ -299,12 +299,12 @@ async def apply(
     folder: str | None = None
     folder_error: str | None = None
     queued = False
-    server = await db.get(Library, artist.server_id)
+    server = await db.get(Library, artist.library_id)
     if server is not None and server.folder_save:
         if in_worker:
             folder, folder_error = await _save_folder(db, server, artist, jpeg)
         else:
-            queue_image(settings.data_dir, artist.server_id, artist.rating_key, jpeg)
+            queue_image(settings.data_dir, artist.library_id, artist.rating_key, jpeg)
             queued = True
     source, url = source_name(spec, settings)
     settings_json: dict[str, object] = {"transform": transform.model_dump()}
@@ -331,7 +331,7 @@ async def apply(
     row = await db.scalar(
         select(ArtistArtwork)
         .where(
-            ArtistArtwork.server_id == artist.server_id,
+            ArtistArtwork.library_id == artist.library_id,
             ArtistArtwork.rating_key == artist.rating_key,
         )
         .execution_options(populate_existing=True)

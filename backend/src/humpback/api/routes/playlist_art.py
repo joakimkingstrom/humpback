@@ -23,7 +23,7 @@ from humpback.playlists import images
 from humpback.playlists.artwork import ArtStyle
 from humpback.plex.server import AnyClient
 
-router = APIRouter(prefix="/api/servers/{server_id}/playlist-art", tags=["playlists"])
+router = APIRouter(prefix="/api/libraries/{library_id}/playlist-art", tags=["playlists"])
 
 
 class PlaylistArtPresetOut(BaseModel):
@@ -88,27 +88,27 @@ async def _check_font(db: DbDep, style: ArtStyle) -> None:
 
 async def _preset(db: DbDep, us: UserServer, preset_id: int) -> PlaylistArtPreset:
     preset = await db.get(PlaylistArtPreset, preset_id)
-    if preset is None or preset.server_id != us.server_id:
+    if preset is None or preset.library_id != us.library_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such preset")
     return preset
 
 
 @router.get("/presets", response_model=list[PlaylistArtPresetOut])
-async def list_presets(server_id: int, db: DbDep, user: UserDep) -> list[PlaylistArtPresetOut]:
+async def list_presets(library_id: int, db: DbDep, user: UserDep) -> list[PlaylistArtPresetOut]:
     """The server's looks for playlist images (a starter set until its owner changes them)."""
-    us = await get_user_server(db, user, server_id)
-    return [_out(p) for p in await images.presets(db, us.server_id)]
+    us = await get_user_server(db, user, library_id)
+    return [_out(p) for p in await images.presets(db, us.library_id)]
 
 
 @router.post("/presets", response_model=PlaylistArtPresetOut, status_code=201)
 async def add_preset(
-    server_id: int, body: PlaylistArtPresetIn, db: DbDep, user: UserDep
+    library_id: int, body: PlaylistArtPresetIn, db: DbDep, user: UserDep
 ) -> PlaylistArtPresetOut:
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     await _check_font(db, body.style)
-    existing = await images.presets(db, us.server_id)
+    existing = await images.presets(db, us.library_id)
     preset = PlaylistArtPreset(
-        server_id=us.server_id,
+        library_id=us.library_id,
         name=body.name.strip(),
         style=body.style.model_dump(),
         position=max((p.position for p in existing), default=0) + 1,
@@ -120,9 +120,9 @@ async def add_preset(
 
 @router.put("/presets/{preset_id}", response_model=PlaylistArtPresetOut)
 async def update_preset(
-    server_id: int, preset_id: int, body: PlaylistArtPresetIn, db: DbDep, user: UserDep
+    library_id: int, preset_id: int, body: PlaylistArtPresetIn, db: DbDep, user: UserDep
 ) -> PlaylistArtPresetOut:
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     preset = await _preset(db, us, preset_id)
     if body.style.font != ArtStyle.model_validate(preset.style).font:
         await _check_font(db, body.style)
@@ -132,8 +132,8 @@ async def update_preset(
 
 
 @router.delete("/presets/{preset_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_preset(server_id: int, preset_id: int, db: DbDep, user: UserDep) -> Response:
-    us = await owner_server(db, user, server_id)
+async def delete_preset(library_id: int, preset_id: int, db: DbDep, user: UserDep) -> Response:
+    us = await owner_server(db, user, library_id)
     preset = await _preset(db, us, preset_id)
     if preset.is_default or preset.for_gigs:
         raise HTTPException(
@@ -147,25 +147,25 @@ async def delete_preset(server_id: int, preset_id: int, db: DbDep, user: UserDep
 
 @router.put("/presets/{preset_id}/role", response_model=list[PlaylistArtPresetOut])
 async def set_role(
-    server_id: int, preset_id: int, body: PresetRoleIn, db: DbDep, user: UserDep
+    library_id: int, preset_id: int, body: PresetRoleIn, db: DbDep, user: UserDep
 ) -> list[PlaylistArtPresetOut]:
     """Make a preset the default for one-click playlists, or the one for gig playlists."""
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     chosen = await _preset(db, us, preset_id)
-    for preset in await images.presets(db, us.server_id):
+    for preset in await images.presets(db, us.library_id):
         if body.role == "default":
             preset.is_default = preset.id == chosen.id
         else:
             preset.for_gigs = preset.id == chosen.id
     await db.commit()
-    return [_out(p) for p in await images.presets(db, us.server_id)]
+    return [_out(p) for p in await images.presets(db, us.library_id)]
 
 
-async def sample_covers(db: DbDep, client: AnyClient, server_id: int) -> list[bytes]:
+async def sample_covers(db: DbDep, client: AnyClient, library_id: int) -> list[bytes]:
     """Nine of the library's best-known albums' covers, for previews."""
     thumbs = await db.scalars(
         select(Album.thumb)
-        .where(Album.server_id == server_id, Album.thumb.is_not(None))
+        .where(Album.library_id == library_id, Album.thumb.is_not(None))
         .order_by(Album.popularity.desc().nulls_last(), Album.rating_key)
         .limit(9)
     )
@@ -179,10 +179,11 @@ async def covers_of(db: DbDep, client: AnyClient, us: UserServer, songs: list[in
             select(Track.rating_key, Album.thumb)
             .join(
                 Album,
-                (Album.server_id == Track.server_id) & (Album.rating_key == Track.album_rating_key),
+                (Album.library_id == Track.library_id)
+                & (Album.rating_key == Track.album_rating_key),
             )
             .where(
-                Track.server_id == us.server_id,
+                Track.library_id == us.library_id,
                 Track.section_key.in_(us.music_section_keys),
                 Track.rating_key.in_(songs),
                 Album.thumb.is_not(None),
@@ -194,9 +195,9 @@ async def covers_of(db: DbDep, client: AnyClient, us: UserServer, songs: list[in
     return await images.album_covers(client, thumbs)
 
 
-async def artist_mbid(db: DbDep, server_id: int, artist_key: int | None) -> str | None:
+async def artist_mbid(db: DbDep, library_id: int, artist_key: int | None) -> str | None:
     """The artist's MusicBrainz ID (the given one, else the library's best-known with one)."""
-    query = select(Artist.mbid).where(Artist.server_id == server_id, Artist.mbid.is_not(None))
+    query = select(Artist.mbid).where(Artist.library_id == library_id, Artist.mbid.is_not(None))
     if artist_key is not None:
         query = query.where(Artist.rating_key == artist_key)
     else:
@@ -213,7 +214,7 @@ async def artist_mbid(db: DbDep, server_id: int, artist_key: int | None) -> str 
     dependencies=[rate_limit("playlist-art-preview", limit=240, window=60)],
 )
 async def preview(
-    server_id: int,
+    library_id: int,
     body: ArtPreviewIn,
     db: DbDep,
     user: UserDep,
@@ -222,7 +223,7 @@ async def preview(
     cipher: CipherDep,
 ) -> ArtPreviewOut:
     """An image in a style, for a name: what it looks like, and whether the name fits."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     covers: list[bytes] = []
     photo: bytes | None = None
     photos = 0
@@ -242,9 +243,9 @@ async def preview(
         if body.songs:
             covers = await covers_of(db, client, us, body.songs)
         if not covers:
-            covers = await sample_covers(db, client, us.server_id)
+            covers = await sample_covers(db, client, us.library_id)
     elif body.style.background == "artist":
-        mbid = await artist_mbid(db, us.server_id, body.artist_key)
+        mbid = await artist_mbid(db, us.library_id, body.artist_key)
         urls = await images.artist_photos(db, http, settings, mbid) if mbid else []
         photos = len(urls)
         url = body.photo if body.photo in urls else images.pick(urls, body.seed)
@@ -280,10 +281,10 @@ class ArtUploadOut(BaseModel):
     openapi_extra={"requestBody": {"content": {"application/octet-stream": {}}, "required": True}},
 )
 async def upload(
-    server_id: int, request: Request, db: DbDep, user: UserDep, settings: SettingsDep
+    library_id: int, request: Request, db: DbDep, user: UserDep, settings: SettingsDep
 ) -> ArtUploadOut:
     """Upload an image for a playlist (the raw bytes as the request body): cropped to a square."""
-    await get_user_server(db, user, server_id)
+    await get_user_server(db, user, library_id)
     data = bytearray()
     async for chunk in request.stream():
         data.extend(chunk)
@@ -306,7 +307,7 @@ class ArtistPhotoOut(BaseModel):
 
 @router.get("/artist-photos", response_model=list[ArtistPhotoOut])
 async def artist_photos(
-    server_id: int,
+    library_id: int,
     db: DbDep,
     user: UserDep,
     settings: SettingsDep,
@@ -314,13 +315,15 @@ async def artist_photos(
     artist_key: Annotated[int, Query()],
 ) -> list[ArtistPhotoOut]:
     """An artist's photos on fanart.tv, to choose one for a playlist's image."""
-    us = await get_user_server(db, user, server_id)
-    mbid = await artist_mbid(db, us.server_id, artist_key)
+    us = await get_user_server(db, user, library_id)
+    mbid = await artist_mbid(db, us.library_id, artist_key)
     urls = await images.artist_photos(db, http, settings, mbid) if mbid else []
     return [
         ArtistPhotoOut(
             url=url,
-            thumb=f"/api/servers/{server_id}/playlist-art/artist-photo?{urlencode({'url': url})}",
+            thumb=(
+                f"/api/libraries/{library_id}/playlist-art/artist-photo?{urlencode({'url': url})}"
+            ),
         )
         for url in urls
     ]
@@ -333,14 +336,14 @@ async def artist_photos(
     dependencies=[rate_limit("playlist-art-photo", limit=300, window=60)],
 )
 async def artist_photo(
-    server_id: int,
+    library_id: int,
     db: DbDep,
     user: UserDep,
     http: HttpDep,
     url: Annotated[str, Query(max_length=500)],
 ) -> Response:
     """A small version of a fanart.tv photo (fanart.tv's own preview), for choosing one."""
-    await get_user_server(db, user, server_id)
+    await get_user_server(db, user, library_id)
     if not url.startswith(images.FANART_ASSETS):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not a fanart.tv photo")
     small = url.replace("/fanart/", "/preview/", 1)
@@ -381,7 +384,7 @@ class UnsplashChosenIn(BaseModel):
     dependencies=[rate_limit("playlist-art-unsplash", limit=30, window=60)],
 )
 async def search_unsplash(
-    server_id: int,
+    library_id: int,
     db: DbDep,
     user: UserDep,
     settings: SettingsDep,
@@ -390,7 +393,7 @@ async def search_unsplash(
     page: Annotated[int, Query(ge=1, le=50)] = 1,
 ) -> UnsplashSearchOut:
     """Photos on Unsplash for a playlist's image."""
-    await get_user_server(db, user, server_id)
+    await get_user_server(db, user, library_id)
     key, _ = await get_unsplash_access_key(db, settings)
     if not key:
         return UnsplashSearchOut(configured=False, results=[], pages=0)
@@ -405,7 +408,7 @@ async def search_unsplash(
 
 @router.post("/unsplash/chosen", status_code=status.HTTP_204_NO_CONTENT)
 async def unsplash_chosen(
-    server_id: int,
+    library_id: int,
     body: UnsplashChosenIn,
     db: DbDep,
     user: UserDep,
@@ -413,7 +416,7 @@ async def unsplash_chosen(
     http: HttpDep,
 ) -> Response:
     """Tell Unsplash a photo was chosen (it counts downloads), as its guidelines ask."""
-    await get_user_server(db, user, server_id)
+    await get_user_server(db, user, library_id)
     key, _ = await get_unsplash_access_key(db, settings)
     if key:
         try:

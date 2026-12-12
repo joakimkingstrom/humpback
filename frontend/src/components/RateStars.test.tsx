@@ -21,7 +21,7 @@ function setup(status: number) {
   vi.stubGlobal('fetch', fetch)
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <RateStars serverId={1} ratingKey={300} value={null} label="Rate Airbag" />
+      <RateStars libraryId={1} ratingKey={300} value={null} label="Rate Airbag" />
     </QueryClientProvider>,
   )
   return fetch

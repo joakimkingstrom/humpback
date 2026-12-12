@@ -28,8 +28,8 @@ type Feed = Schemas['NewsFeedOut']
  * its site. `artists`: only those. A story about your artists has a cross: no more news about
  * them (kept on your account, undone in the widget's cog).
  */
-export function NewsList({ serverId, artists = false }: { serverId: number; artists?: boolean }) {
-  const found = useNews(serverId, artists ? 'artists' : 'all')
+export function NewsList({ libraryId, artists = false }: { libraryId: number; artists?: boolean }) {
+  const found = useNews(libraryId, artists ? 'artists' : 'all')
   const me = useMe()
   const save = useSetPreferences()
   const qc = useQueryClient()

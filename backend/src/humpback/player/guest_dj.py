@@ -60,12 +60,12 @@ async def sonic_path(start: int, end: int, own: OwnEars | None) -> list[int]:
 def _seen(us: UserServer, user_id: int) -> Any:
     """The tracks the person can see: in their libraries, and their token can see them."""
     return and_(
-        Track.server_id == us.server_id,
+        Track.library_id == us.library_id,
         Track.section_key.in_(us.music_section_keys),
         select(UserItemState.rating_key)
         .where(
             UserItemState.user_id == user_id,
-            UserItemState.server_id == Track.server_id,
+            UserItemState.library_id == Track.library_id,
             UserItemState.rating_key == Track.rating_key,
         )
         .exists(),
@@ -82,7 +82,7 @@ async def _tracks(
         select(Track, Album.year)
         .outerjoin(
             Album,
-            and_(Album.server_id == Track.server_id, Album.rating_key == Track.album_rating_key),
+            and_(Album.library_id == Track.library_id, Album.rating_key == Track.album_rating_key),
         )
         .where(_seen(us, user_id), Track.rating_key.in_(list(keys)))
     )

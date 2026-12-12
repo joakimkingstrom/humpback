@@ -50,13 +50,13 @@ from humpback.tags.read import LYRICS_READER
 RELEASE_KINDS = ("format", "subformat")
 
 
-async def _tags_for(db: DbDep, server_id: int, rating_key: int) -> list[TagOut]:
+async def _tags_for(db: DbDep, library_id: int, rating_key: int) -> list[TagOut]:
     """Genres, moods, styles and countries (release formats are shown as a type instead)."""
     rows = await db.execute(
         select(Tag.id, Tag.kind, Tag.name)
         .join(ItemTag, ItemTag.tag_id == Tag.id)
         .where(
-            ItemTag.server_id == server_id,
+            ItemTag.library_id == library_id,
             ItemTag.rating_key == rating_key,
             Tag.kind.not_in(RELEASE_KINDS),
         )
@@ -73,7 +73,7 @@ VIDEO_TYPES = {
 }
 
 
-async def album_videos(db: DbDep, server_id: int, album_keys: list[int]) -> dict[int, FolderVideo]:
+async def album_videos(db: DbDep, library_id: int, album_keys: list[int]) -> dict[int, FolderVideo]:
     """Each album's video cover (copied by the scan): one in the folder its songs are in, else
     in the folder above (an album split into CD1, CD2...)."""
     if not album_keys:
@@ -81,7 +81,7 @@ async def album_videos(db: DbDep, server_id: int, album_keys: list[int]) -> dict
     videos: dict[str, FolderVideo] = {}
     for video in await db.scalars(
         select(FolderVideo).where(
-            FolderVideo.server_id == server_id, FolderVideo.stored.is_not(None)
+            FolderVideo.library_id == library_id, FolderVideo.stored.is_not(None)
         )
     ):
         videos.setdefault(str(PurePosixPath(video.path).parent), video)
@@ -91,9 +91,11 @@ async def album_videos(db: DbDep, server_id: int, album_keys: list[int]) -> dict
         select(Track.album_rating_key, MediaFile.path)
         .join(
             Track,
-            and_(Track.server_id == MediaFile.server_id, Track.rating_key == MediaFile.rating_key),
+            and_(
+                Track.library_id == MediaFile.library_id, Track.rating_key == MediaFile.rating_key
+            ),
         )
-        .where(MediaFile.server_id == server_id, Track.album_rating_key.in_(album_keys))
+        .where(MediaFile.library_id == library_id, Track.album_rating_key.in_(album_keys))
     )
     found: dict[int, FolderVideo] = {}
     for album_key, path in rows.all():
@@ -138,7 +140,7 @@ async def _albums(db: DbDep, user_id: int, us: UserServer, *filters: Any) -> lis
         .order_by(Album.year.nulls_last(), Album.title)
     )
     found = rows.all()
-    videos = await album_videos(db, us.server_id, [a.rating_key for a, _, _ in found])
+    videos = await album_videos(db, us.library_id, [a.rating_key for a, _, _ in found])
     ranks = await play_ranks(db, user_id, us, [a.rating_key for a, _, _ in found])
     return [
         AlbumSummary(
@@ -154,7 +156,7 @@ async def _albums(db: DbDep, user_id: int, us: UserServer, *filters: Any) -> lis
             play_rank=ranks.get(a.rating_key),
             release_type=a.release_type,
             video=(
-                f"/api/servers/{us.server_id}/library/albums/{a.rating_key}/video"
+                f"/api/libraries/{us.library_id}/library/albums/{a.rating_key}/video"
                 if a.rating_key in videos
                 else None
             ),
@@ -174,7 +176,7 @@ def wants_lyrics_icons(user: User) -> bool:
 
 
 async def _with_lyrics(
-    db: DbDep, user: User, server_id: int, tracks: list[TrackOut]
+    db: DbDep, user: User, library_id: int, tracks: list[TrackOut]
 ) -> list[TrackOut]:
     """Marks each song with the best lyrics its files have (when the user wants the icons).
     Songs without a file read for lyrics are left unmarked."""
@@ -182,7 +184,7 @@ async def _with_lyrics(
         return tracks
     rows = await db.execute(
         select(MediaFile.rating_key, MediaFile.lyrics).where(
-            MediaFile.server_id == server_id,
+            MediaFile.library_id == library_id,
             MediaFile.rating_key.in_([t.rating_key for t in tracks]),
             *_READ_FOR_LYRICS,
         )
@@ -198,7 +200,7 @@ async def _with_lyrics(
 
 
 async def _albums_with_lyrics(
-    db: DbDep, user: User, server_id: int, albums: list[AlbumSummary]
+    db: DbDep, user: User, library_id: int, albums: list[AlbumSummary]
 ) -> list[AlbumSummary]:
     """How many of each album's songs have lyrics in their files (when the user wants the
     icons). Albums none of whose files have been read are left unmarked."""
@@ -208,12 +210,12 @@ async def _albums_with_lyrics(
     # (Only these albums' files: grouping every file of the library took most of the time
     # an artist's page needed.)
     theirs = select(Track.rating_key).where(
-        Track.server_id == server_id, Track.album_rating_key.in_(keys)
+        Track.library_id == library_id, Track.album_rating_key.in_(keys)
     )
     read = (
         select(MediaFile.rating_key, func.bool_or(MediaFile.lyrics.is_not(None)).label("has"))
         .where(
-            MediaFile.server_id == server_id,
+            MediaFile.library_id == library_id,
             MediaFile.rating_key.in_(theirs),
             *_READ_FOR_LYRICS,
         )
@@ -229,7 +231,7 @@ async def _albums_with_lyrics(
         )
         .outerjoin(read, read.c.rating_key == Track.rating_key)
         .where(
-            Track.server_id == server_id,
+            Track.library_id == library_id,
             Track.album_rating_key.in_(keys),
         )
         .group_by(Track.album_rating_key)
@@ -286,9 +288,9 @@ async def _top_tracks(
         .join(state2, cond2)
         .outerjoin(
             Album,
-            and_(Album.server_id == Track.server_id, Album.rating_key == Track.album_rating_key),
+            and_(Album.library_id == Track.library_id, Album.rating_key == Track.album_rating_key),
         )
-        .where(Track.server_id == us.server_id)
+        .where(Track.library_id == us.library_id)
         .order_by(Track.popularity.desc().nulls_last(), Track.title)
         .limit(limit)
     )
@@ -363,7 +365,7 @@ async def _originals(
         .join(t_state, t_cond)
         .outerjoin(
             Album,
-            and_(Album.server_id == Track.server_id, Album.rating_key == Track.album_rating_key),
+            and_(Album.library_id == Track.library_id, Album.rating_key == Track.album_rating_key),
         )
         .where(*t_where, Track.artist_key.in_(keys))
     )
@@ -387,7 +389,7 @@ async def _originals(
 
 
 async def cover_rows(
-    db: DbDep, server_id: int, keys: Iterable[int]
+    db: DbDep, library_id: int, keys: Iterable[int]
 ) -> list[tuple[int, str | None, SongCover | None]]:
     """The covers among some tracks: each with whose song it is as it's shown (the file's
     tag and the lookups, by the Ingest rules: humpback.take_in.apply_covers) and what Cover
@@ -404,7 +406,7 @@ async def cover_rows(
             ),
         )
         .where(
-            Track.server_id == server_id,
+            Track.library_id == library_id,
             Track.rating_key.in_(list(keys) or [0]),
             or_(SongCover.artist_key.is_not(None), Track.cover_of.is_not(None)),
         )
@@ -432,7 +434,7 @@ async def _with_covers(db: DbDep, user_id: int, us: UserServer, tracks: list[Tra
     library."""
     if not tracks:
         return
-    found = await cover_rows(db, us.server_id, [t.rating_key for t in tracks])
+    found = await cover_rows(db, us.library_id, [t.rating_key for t in tracks])
     covers = {key: (by, cover) for key, by, cover in found}
     originals = await _originals(
         db, user_id, us, {(by, c.original_title) for by, c in covers.values() if by and c}
@@ -455,12 +457,12 @@ async def _with_seen_live(
     return tracks
 
 
-async def _title_norms(db: DbDep, server_id: int, keys: list[int]) -> dict[int, str]:
+async def _title_norms(db: DbDep, library_id: int, keys: list[int]) -> dict[int, str]:
     if not keys:
         return {}
     rows = await db.execute(
         select(Track.rating_key, Track.title_norm).where(
-            Track.server_id == server_id, Track.rating_key.in_(keys)
+            Track.library_id == library_id, Track.rating_key.in_(keys)
         )
     )
     return {k: t for k, t in rows.all()}

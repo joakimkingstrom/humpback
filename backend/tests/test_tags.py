@@ -14,7 +14,7 @@ pytestmark = pytest.mark.db
 
 async def test_tags_count_artists_through_their_albums(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    base = f"/api/servers/{sid}/library"
+    base = f"/api/libraries/{sid}/library"
 
     # Melancholy is on Radiohead; Paranoid only on their album OK Computer.
     moods = (await owner.get(f"{base}/tags", params={"kind": "mood"})).json()
@@ -30,7 +30,7 @@ async def test_tags_count_artists_through_their_albums(app: FastAPI, plex: FakeP
 
 async def test_tag_page(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    base = f"/api/servers/{sid}/library"
+    base = f"/api/libraries/{sid}/library"
     genres = {t["name"]: t["id"] for t in (await owner.get(f"{base}/tags")).json()}
 
     rock = (await owner.get(f"{base}/tags/{genres['Rock']}")).json()
@@ -62,7 +62,7 @@ async def test_playlist_tag_rule(app: FastAPI, plex: FakePlex) -> None:
     moods = {
         t["name"]: t["id"]
         for t in (
-            await owner.get(f"/api/servers/{sid}/library/tags", params={"kind": "mood"})
+            await owner.get(f"/api/libraries/{sid}/library/tags", params={"kind": "mood"})
         ).json()
     }
     # Only Radiohead's songs on an album (or by an artist) with the Paranoid mood: the

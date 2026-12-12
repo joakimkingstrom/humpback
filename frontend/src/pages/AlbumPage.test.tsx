@@ -62,13 +62,13 @@ beforeEach(() => {
     vi.fn(async (input: Request | string) => {
       const url = new URL(typeof input === 'string' ? input : input.url, 'http://localhost')
       const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
-      const album = url.pathname.match(/^\/api\/servers\/1\/library\/albums\/(\d+)$/)
+      const album = url.pathname.match(/^\/api\/libraries\/1\/library\/albums\/(\d+)$/)
       if (album) {
         if (album[1] === '211')
           return json({
             ...summary(211, 'Hail to the Thief', 2003),
             thumb: '/library/metadata/211/thumb/1',
-            video: '/api/servers/1/library/albums/211/video',
+            video: '/api/libraries/1/library/albums/211/video',
             summary: null,
             released: null,
             studio: null,
@@ -165,7 +165,7 @@ beforeEach(() => {
           your_listens: listens,
         })
       }
-      if (url.pathname === '/api/servers/1/library/tracks/2011/versions')
+      if (url.pathname === '/api/libraries/1/library/tracks/2011/versions')
         return json({
           title: 'High and Dry',
           artist: 'Radiohead',
@@ -174,7 +174,7 @@ beforeEach(() => {
             version(2091, 'High and Dry (Live)', 209, 'I Might Be Wrong', 2001, 'Live', false),
           ],
         })
-      if (url.pathname === '/api/servers/1/library/artists/100')
+      if (url.pathname === '/api/libraries/1/library/artists/100')
         return json({
           ...summary(100, 'Radiohead', 0),
           album_count: 3,
@@ -187,7 +187,7 @@ beforeEach(() => {
           top_tracks: [],
           your_listens: listens,
         })
-      if (url.pathname === '/api/servers')
+      if (url.pathname === '/api/libraries')
         return json([
           {
             id: 1,
@@ -211,8 +211,8 @@ beforeEach(() => {
         })
       // Its files aren't part of this.
       if (url.pathname.includes('/files')) return new Response('{}', { status: 403, headers: { 'content-type': 'application/json' } })
-      if (url.pathname === '/api/servers/1/artwork/albums/sources') return json({ sources: ['deezer'] })
-      if (url.pathname === '/api/servers/1/artwork/albums/211')
+      if (url.pathname === '/api/libraries/1/artwork/albums/sources') return json({ sources: ['deezer'] })
+      if (url.pathname === '/api/libraries/1/artwork/albums/211')
         return json({
           rating_key: 211,
           title: 'Hail to the Thief',
@@ -227,8 +227,8 @@ beforeEach(() => {
           applied_at: null,
           added_at: null,
         })
-      if (url.pathname === '/api/servers/1/artwork/albums/211/candidates') return json({ candidates: [], note: null })
-      if (url.pathname === '/api/servers/1/sync')
+      if (url.pathname === '/api/libraries/1/artwork/albums/211/candidates') return json({ candidates: [], note: null })
+      if (url.pathname === '/api/libraries/1/sync')
         return json({
           active: null,
           last: null,
@@ -380,7 +380,10 @@ it('opens the cover larger in a card, its video cover when it has one', async ()
   renderAlbum(211)
   fireEvent.click(await screen.findByRole('button', { name: 'Show Hail to the Thief larger' }))
   const card = screen.getByRole('dialog', { name: 'Hail to the Thief' })
-  expect(within(card).getByLabelText('Video cover of Hail to the Thief')).toHaveAttribute('src', '/api/servers/1/library/albums/211/video')
+  expect(within(card).getByLabelText('Video cover of Hail to the Thief')).toHaveAttribute(
+    'src',
+    '/api/libraries/1/library/albums/211/video',
+  )
   // Not the server's owner: nothing to change.
   expect(within(card).queryByRole('button', { name: 'Find a better cover' })).not.toBeInTheDocument()
 })

@@ -31,7 +31,7 @@ async def test_a_dj_on_what_plays(app: FastAPI, plex: FakePlex, tmp_path: Path) 
     results_file(tmp_path / "sonic.db", {k: v for k, v in ON_THE_WAY.items() if k != 305})
     async with get_sessionmaker()() as db:
         await sonic_file.read(db, tmp_path / "sonic.db", get_settings().data_dir)
-    url = f"/api/servers/{sid}/radio/dj"
+    url = f"/api/libraries/{sid}/radio/dj"
     close: list[bool] = []
 
     async def dj(name: str, after: int, **more: Any) -> list[int]:

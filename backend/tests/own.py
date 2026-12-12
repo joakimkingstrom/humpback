@@ -46,14 +46,14 @@ TRACKS: dict[int, tuple[str, int, int, int]] = {
 }
 # What isn't in the tags: put on the rows once they're made.
 EXTRAS = """
-UPDATE tracks SET mbid = 'track-' || rating_key WHERE server_id = :sid;
-UPDATE albums SET release_type = 'Compilation' WHERE server_id = :sid AND rating_key = 201;
-UPDATE albums SET release_type = 'EP' WHERE server_id = :sid AND rating_key = 202;
-UPDATE albums SET critic_rating = 9.0 WHERE server_id = :sid AND rating_key = 200;
-UPDATE artists SET added_at = to_timestamp(:then + rating_key) WHERE server_id = :sid;
-UPDATE albums SET added_at = to_timestamp(:then + rating_key) WHERE server_id = :sid;
-UPDATE tracks SET added_at = to_timestamp(:then + rating_key) WHERE server_id = :sid;
-INSERT INTO similar_artists (server_id, artist_rating_key, position, name) VALUES
+UPDATE tracks SET mbid = 'track-' || rating_key WHERE library_id = :sid;
+UPDATE albums SET release_type = 'Compilation' WHERE library_id = :sid AND rating_key = 201;
+UPDATE albums SET release_type = 'EP' WHERE library_id = :sid AND rating_key = 202;
+UPDATE albums SET critic_rating = 9.0 WHERE library_id = :sid AND rating_key = 200;
+UPDATE artists SET added_at = to_timestamp(:then + rating_key) WHERE library_id = :sid;
+UPDATE albums SET added_at = to_timestamp(:then + rating_key) WHERE library_id = :sid;
+UPDATE tracks SET added_at = to_timestamp(:then + rating_key) WHERE library_id = :sid;
+INSERT INTO similar_artists (library_id, artist_rating_key, position, name) VALUES
   (:sid, 100, 0, 'Portishead'), (:sid, 100, 1, 'Muse'), (:sid, 101, 0, 'Massive Attack');
 """
 POPULARITY = {100: 3500, 101: 800, 102: 10, 200: 3000, 201: 2500, 202: 800, 203: 10}
@@ -126,7 +126,7 @@ async def _joined(name: str) -> None:
             await db.execute(
                 text(
                     "UPDATE user_item_state SET user_rating = 6, view_count = 1"
-                    " WHERE user_id = :uid AND server_id = :sid AND rating_key = 304"
+                    " WHERE user_id = :uid AND library_id = :sid AND rating_key = 304"
                 ),
                 {"uid": user.id, "sid": server.id},
             )
@@ -135,7 +135,7 @@ async def _joined(name: str) -> None:
 
 async def connection(client: httpx.AsyncClient) -> int:
     """The id of the person's connection to the library (what the API calls the server)."""
-    servers = (await client.get("/api/servers")).json()
+    servers = (await client.get("/api/libraries")).json()
     assert len(servers) == 1, servers
     found: int = servers[0]["id"]
     return found
@@ -174,7 +174,7 @@ async def make_library(
         server = await own_library.ensure(db, FOLDER)
         sid = server.id
         folder = await db.scalar(
-            text("SELECT id FROM music_folders WHERE server_id = :sid"), {"sid": sid}
+            text("SELECT id FROM music_folders WHERE library_id = :sid"), {"sid": sid}
         )
         assert folder is not None
         files = [
@@ -198,13 +198,13 @@ async def make_library(
         for identity, track in found.tracks.items():
             wanted.append(("track", identity, track.file_id))
         db.add_all(
-            OwnItem(id=key, server_id=sid, kind=kind, identity=identity)
+            OwnItem(id=key, library_id=sid, kind=kind, identity=identity)
             for kind, identity, key in wanted
         )
         await db.execute(text("SELECT setval(pg_get_serial_sequence('own_items', 'id'), 1000)"))
         db.add_all(
             MediaFile(
-                server_id=sid,
+                library_id=sid,
                 folder_id=folder,
                 path=path,
                 size=size,
@@ -238,7 +238,7 @@ async def make_library(
                 await db.execute(
                     text(
                         f"UPDATE {table} SET popularity = :p"  # noqa: S608
-                        " WHERE server_id = :sid AND rating_key = :k"
+                        " WHERE library_id = :sid AND rating_key = :k"
                     ),
                     {"p": popularity, "sid": sid, "k": key},
                 )
@@ -246,15 +246,15 @@ async def make_library(
             for kind, name in tags:
                 tag = await db.scalar(
                     text(
-                        "INSERT INTO tags (server_id, kind, name) VALUES (:sid, :kind, :name)"
-                        " ON CONFLICT (server_id, kind, name) DO UPDATE SET name = EXCLUDED.name"
+                        "INSERT INTO tags (library_id, kind, name) VALUES (:sid, :kind, :name)"
+                        " ON CONFLICT (library_id, kind, name) DO UPDATE SET name = EXCLUDED.name"
                         " RETURNING id"
                     ),
                     {"sid": sid, "kind": kind, "name": name},
                 )
                 await db.execute(
                     text(
-                        "INSERT INTO item_tags (server_id, rating_key, tag_id)"
+                        "INSERT INTO item_tags (library_id, rating_key, tag_id)"
                         " VALUES (:sid, :key, :tag)"
                     ),
                     {"sid": sid, "key": key, "tag": tag},
@@ -330,7 +330,7 @@ async def _owners_marks(sid: int) -> None:
         await db.execute(
             text(
                 "UPDATE user_item_state SET user_rating = 8, last_rated_at = :at"
-                " WHERE server_id = :sid AND rating_key = 100"
+                " WHERE library_id = :sid AND rating_key = 100"
             ),
             {"sid": sid, "at": when},
         )
@@ -338,7 +338,7 @@ async def _owners_marks(sid: int) -> None:
             text(
                 "UPDATE user_item_state SET user_rating = 10, last_rated_at = :at,"
                 " view_count = 5, last_viewed_at = :at"
-                " WHERE server_id = :sid AND rating_key = 300"
+                " WHERE library_id = :sid AND rating_key = 300"
             ),
             {"sid": sid, "at": when},
         )
@@ -382,7 +382,7 @@ async def owner_with_files(
     async with get_sessionmaker()() as db:
         sid = (await own_library.ensure(db, str(root))).id
         db.add_all(
-            OwnItem(id=key, server_id=sid, kind=kind, identity=identity)
+            OwnItem(id=key, library_id=sid, kind=kind, identity=identity)
             for kind, identity, key in wanted
         )
         await db.execute(text("SELECT setval(pg_get_serial_sequence('own_items', 'id'), 1000)"))

@@ -9,7 +9,7 @@ afterEach(() => vi.unstubAllGlobals())
 const responses: Record<string, unknown> = {
   '/api/auth/me': { id: 1, username: 'owner', email: null, thumb_url: null, is_admin: true },
   '/api/admin/library': { album_top_n: 3, artist_top_n: 10 },
-  '/api/servers': [],
+  '/api/libraries': [],
 }
 
 function renderPage() {

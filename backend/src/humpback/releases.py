@@ -38,11 +38,11 @@ FOLLOW_TOP = 50
 KINDS = ("album", "ep", "single", "live", "compilation", "other")
 _DATE = re.compile(r"^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$")
 
-# Artists someone follows: (user_id, server_id, rating_key) of library artists.
+# Artists someone follows: (user_id, library_id, rating_key) of library artists.
 FOLLOWED = """
     followed AS (
-        SELECT user_id, server_id, rating_key FROM (
-            SELECT s.user_id, s.server_id, s.rating_key, s.user_rating,
+        SELECT user_id, library_id, rating_key FROM (
+            SELECT s.user_id, s.library_id, s.rating_key, s.user_rating,
                    row_number() OVER (
                        PARTITION BY s.user_id
                        ORDER BY greatest(s.view_count, s.listens) DESC, s.rating_key
@@ -114,7 +114,7 @@ _TO_CHECK = text(
         SELECT ar.mbid,
                bool_or(f.user_id IS NOT NULL) AS followed
         FROM artists ar
-        LEFT JOIN followed f ON f.server_id = ar.server_id AND f.rating_key = ar.rating_key
+        LEFT JOIN followed f ON f.library_id = ar.library_id AND f.rating_key = ar.rating_key
         WHERE ar.mbid ~ '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$'
           AND lower(btrim(ar.title)) NOT IN ('various artists', 'various', 'va')
         GROUP BY ar.mbid
@@ -240,12 +240,12 @@ class Coverage:
 # found by name) and by artist and normalised title.
 _LIBRARY = """
     lib AS (
-        SELECT mbid FROM albums WHERE server_id = :server_id AND mbid IS NOT NULL
+        SELECT mbid FROM albums WHERE library_id = :library_id AND mbid IS NOT NULL
         UNION
-        SELECT mbid FROM album_covers WHERE server_id = :server_id AND mbid IS NOT NULL
+        SELECT mbid FROM album_covers WHERE library_id = :library_id AND mbid IS NOT NULL
     ),
     lib_titles AS (
-        SELECT DISTINCT artist_rating_key, title_norm FROM albums WHERE server_id = :server_id
+        SELECT DISTINCT artist_rating_key, title_norm FROM albums WHERE library_id = :library_id
     )
 """
 
@@ -269,8 +269,8 @@ _MINE = """
                greatest(s.view_count, s.listens) AS plays
         FROM artists ar
         JOIN user_item_state s
-          ON s.user_id = :user_id AND s.server_id = ar.server_id AND s.rating_key = ar.rating_key
-        WHERE ar.server_id = :server_id AND ar.section_key = ANY(:sections)
+          ON s.user_id = :user_id AND s.library_id = ar.library_id AND s.rating_key = ar.rating_key
+        WHERE ar.library_id = :library_id AND ar.section_key = ANY(:sections)
           AND ar.mbid IS NOT NULL
           AND (CAST(:q AS text) IS NULL OR ar.title ILIKE :q ESCAPE '\\')
     )
@@ -282,8 +282,8 @@ _NEW = text(
     a AS (
         SELECT DISTINCT ar.rating_key, ar.title, ar.thumb, ar.mbid
         FROM followed f
-        JOIN artists ar ON ar.server_id = f.server_id AND ar.rating_key = f.rating_key
-        WHERE f.user_id = :user_id AND f.server_id = :server_id
+        JOIN artists ar ON ar.library_id = f.library_id AND ar.rating_key = f.rating_key
+        WHERE f.user_id = :user_id AND f.library_id = :library_id
           AND ar.section_key = ANY(:sections) AND ar.mbid IS NOT NULL
     )
     SELECT DISTINCT ON (rg.mbid) {_RELEASE_COLUMNS},
@@ -334,9 +334,9 @@ _COVERAGE = text(
            count(c.artist_mbid) AS checked
     FROM artists ar
     JOIN user_item_state s
-      ON s.user_id = :user_id AND s.server_id = ar.server_id AND s.rating_key = ar.rating_key
+      ON s.user_id = :user_id AND s.library_id = ar.library_id AND s.rating_key = ar.rating_key
     LEFT JOIN artist_release_checks c ON c.artist_mbid = ar.mbid
-    WHERE ar.server_id = :server_id AND ar.section_key = ANY(:sections)
+    WHERE ar.library_id = :library_id AND ar.section_key = ANY(:sections)
       AND lower(btrim(ar.title)) NOT IN ('various artists', 'various', 'va')
     """
 )
@@ -364,7 +364,7 @@ def _like(q: str | None) -> str | None:
 async def new_releases(
     db: AsyncSession,
     user_id: int,
-    server_id: int,
+    library_id: int,
     sections: list[str],
     kinds: list[str],
     today: dt.date,
@@ -376,7 +376,7 @@ async def new_releases(
         _NEW,
         {
             "user_id": user_id,
-            "server_id": server_id,
+            "library_id": library_id,
             "sections": sections,
             "kinds": kinds,
             "since": today - NEW_FOR,
@@ -396,7 +396,7 @@ async def new_releases(
 async def missing_releases(
     db: AsyncSession,
     user_id: int,
-    server_id: int,
+    library_id: int,
     sections: list[str],
     kinds: list[str],
     today: dt.date,
@@ -413,7 +413,7 @@ async def missing_releases(
             _MISSING,
             {
                 "user_id": user_id,
-                "server_id": server_id,
+                "library_id": library_id,
                 "sections": sections,
                 "kinds": kinds,
                 "today": today,
@@ -433,10 +433,12 @@ async def missing_releases(
     return list(artists.values()), rows[0].total if rows else 0
 
 
-async def coverage(db: AsyncSession, user_id: int, server_id: int, sections: list[str]) -> Coverage:
+async def coverage(
+    db: AsyncSession, user_id: int, library_id: int, sections: list[str]
+) -> Coverage:
     r = (
         await db.execute(
-            _COVERAGE, {"user_id": user_id, "server_id": server_id, "sections": sections}
+            _COVERAGE, {"user_id": user_id, "library_id": library_id, "sections": sections}
         )
     ).one()
     return Coverage(artists=r.artists, with_mbid=r.with_mbid, checked=r.checked)
@@ -449,9 +451,9 @@ _FOLLOWING = text(
            count(*) FILTER (WHERE ar.mbid ~ :mbid_pattern) AS with_mbid,
            count(c.artist_mbid) AS read
     FROM followed f
-    JOIN artists ar ON ar.server_id = f.server_id AND ar.rating_key = f.rating_key
+    JOIN artists ar ON ar.library_id = f.library_id AND ar.rating_key = f.rating_key
     LEFT JOIN artist_release_checks c ON c.artist_mbid = ar.mbid
-    WHERE f.user_id = :user_id AND f.server_id = :server_id AND ar.section_key = ANY(:sections)
+    WHERE f.user_id = :user_id AND f.library_id = :library_id AND ar.section_key = ANY(:sections)
     """  # noqa: S608 - constant SQL fragment
 )
 
@@ -464,7 +466,7 @@ class Following:
 
 
 async def following(
-    db: AsyncSession, user_id: int, server_id: int, sections: list[str]
+    db: AsyncSession, user_id: int, library_id: int, sections: list[str]
 ) -> Following:
     """How many of the user's artists on this server count as followed, and how many of
     those have had their releases read so far."""
@@ -473,7 +475,7 @@ async def following(
             _FOLLOWING,
             {
                 "user_id": user_id,
-                "server_id": server_id,
+                "library_id": library_id,
                 "sections": sections,
                 "follow_rating": FOLLOW_RATING,
                 "follow_top": FOLLOW_TOP,

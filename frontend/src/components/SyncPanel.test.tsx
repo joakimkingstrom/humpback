@@ -31,7 +31,7 @@ const show = () =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <SyncPanel serverId={1} />
+        <SyncPanel libraryId={1} />
       </MemoryRouter>
     </QueryClientProvider>,
   )

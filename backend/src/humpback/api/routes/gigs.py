@@ -70,16 +70,16 @@ async def _popularity(db: DbDep, gigs: list[Gig]) -> dict[tuple[int, int], int]:
     """How popular each library artist on these gigs is (Humpback's score from Last.fm
     listeners, see humpback.sync.popularity)."""
     refs = {
-        (a["server_id"], a["rating_key"])
+        (a["library_id"], a["rating_key"])
         for g in gigs
         for a in g.artists
-        if a.get("server_id") is not None and a.get("rating_key") is not None
+        if a.get("library_id") is not None and a.get("rating_key") is not None
     }
     if not refs:
         return {}
     rows = await db.execute(
-        select(Artist.server_id, Artist.rating_key, Artist.popularity).where(
-            tuple_(Artist.server_id, Artist.rating_key).in_(list(refs)),
+        select(Artist.library_id, Artist.rating_key, Artist.popularity).where(
+            tuple_(Artist.library_id, Artist.rating_key).in_(list(refs)),
             Artist.popularity.is_not(None),
         )
     )
@@ -92,9 +92,9 @@ def _by_popularity(gig: Gig, popularity: dict[tuple[int, int], int]) -> GigOut:
     out = gig_out(gig)
 
     def score(artist: GigArtistOut) -> int:
-        if artist.server_id is None or artist.rating_key is None:
+        if artist.library_id is None or artist.rating_key is None:
             return -1
-        return popularity.get((artist.server_id, artist.rating_key), -1)
+        return popularity.get((artist.library_id, artist.rating_key), -1)
 
     out.artists = sorted(out.artists, key=lambda a: -score(a))  # stable: ties keep order
     return out
@@ -135,8 +135,8 @@ async def list_gigs(
 
     def biggest(g: GigOut) -> int:
         return max(
-            (popularity.get((a.server_id, a.rating_key), -1) for a in g.artists
-             if a.server_id is not None and a.rating_key is not None),
+            (popularity.get((a.library_id, a.rating_key), -1) for a in g.artists
+             if a.library_id is not None and a.rating_key is not None),
             default=-1,
         )  # fmt: skip
 
@@ -356,7 +356,7 @@ async def gig_playlists(db: DbDep, user: UserDep, settings: SettingsDep) -> GigP
     key, _ = await get_setlistfm_api_key(db, settings)
     rows = (
         await db.execute(
-            select(GigPlaylist, Playlist, UserServer.server_id)
+            select(GigPlaylist, Playlist, UserServer.library_id)
             .outerjoin(Playlist, Playlist.id == GigPlaylist.playlist_id)
             .outerjoin(UserServer, UserServer.id == Playlist.user_server_id)
             .where(GigPlaylist.user_id == user.id)
@@ -373,7 +373,7 @@ async def gig_playlists(db: DbDep, user: UserDep, settings: SettingsDep) -> GigP
                 songs=record.songs,
                 playlist_id=playlist.id if playlist else None,
                 name=playlist.name if playlist else None,
-                server_id=library if playlist else None,
+                library_id=library if playlist else None,
                 status=playlist.status if playlist else None,
             )
             for record, playlist, library in rows
@@ -545,12 +545,12 @@ async def setlistfm_search(
     )
 
 
-@router.get("/artist/{server_id}/{rating_key}", response_model=list[GigOut])
-async def artist_gigs(server_id: int, rating_key: int, db: DbDep, user: UserDep) -> list[GigOut]:
+@router.get("/artist/{library_id}/{rating_key}", response_model=list[GigOut])
+async def artist_gigs(library_id: int, rating_key: int, db: DbDep, user: UserDep) -> list[GigOut]:
     """The gigs you've been to where a library artist played, newest first (matched by the
     library link, or by name for gigs added before the artist was in the library)."""
-    us = await get_user_server(db, user, server_id)
-    artist = await db.get(Artist, (us.server_id, rating_key))
+    us = await get_user_server(db, user, library_id)
+    artist = await db.get(Artist, (us.library_id, rating_key))
     if artist is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Artist not found")
     name = normalise_artist(artist.title)
@@ -561,7 +561,7 @@ async def artist_gigs(server_id: int, rating_key: int, db: DbDep, user: UserDep)
         gig_out(g)
         for g in gigs
         if any(
-            (a.get("server_id") == us.server_id and a.get("rating_key") == rating_key)
+            (a.get("library_id") == us.library_id and a.get("rating_key") == rating_key)
             or normalise_artist(a["name"]) == name
             for a in g.artists
         )

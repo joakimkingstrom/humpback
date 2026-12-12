@@ -24,7 +24,7 @@ beforeEach(() => {
           expiry: '7',
           bandwidth_mb: 2000,
         })
-      if (url === '/api/servers/1/shares') {
+      if (url === '/api/libraries/1/shares') {
         made.push(await input.clone().json())
         return json(
           {
@@ -55,7 +55,7 @@ afterEach(() => {
 it('makes a link at an https address, lasting as long as chosen', async () => {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <ShareDialog serverId={1} kind="album" ratingKey={200} title="OK Computer" subtitle="Radiohead" onClose={() => undefined} />
+      <ShareDialog libraryId={1} kind="album" ratingKey={200} title="OK Computer" subtitle="Radiohead" onClose={() => undefined} />
     </QueryClientProvider>,
   )
   expect(await screen.findByText('music.example.org · EXTRA_ORIGINS')).toBeTruthy()

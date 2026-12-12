@@ -65,24 +65,24 @@ class NewMusicSettings(BaseModel):
     since: dt.datetime | None = None
 
 
-def _key(server_id: int) -> str:
-    return f"new-music:{server_id}"
+def _key(library_id: int) -> str:
+    return f"new-music:{library_id}"
 
 
-async def load(db: AsyncSession, server_id: int) -> NewMusicSettings:
-    return NewMusicSettings.model_validate(await get_instance_value(db, _key(server_id)) or {})
+async def load(db: AsyncSession, library_id: int) -> NewMusicSettings:
+    return NewMusicSettings.model_validate(await get_instance_value(db, _key(library_id)) or {})
 
 
 async def save(
-    db: AsyncSession, server_id: int, value: NewMusicSettings, now: dt.datetime | None = None
+    db: AsyncSession, library_id: int, value: NewMusicSettings, now: dt.datetime | None = None
 ) -> NewMusicSettings:
     """Save the owner's choices; the first one turned on starts the clock (what's in the
     library already isn't new)."""
-    old = await load(db, server_id)
+    old = await load(db, library_id)
     any_on = value.logos or value.covers or value.lyrics
     since = old.since if (old.logos or old.covers or old.lyrics) else None
     value.since = (since or now or dt.datetime.now(dt.UTC)) if any_on else None
-    await put_instance_value(db, _key(server_id), value.model_dump(mode="json"))
+    await put_instance_value(db, _key(library_id), value.model_dump(mode="json"))
     return value
 
 
@@ -91,7 +91,7 @@ async def _new(
 ) -> list[Any]:
     when = model.first_seen_at if own else model.added_at
     found = select(model).where(
-        model.server_id == us.server_id,
+        model.library_id == us.library_id,
         model.section_key.in_(us.music_section_keys),
         when > since,
     )
@@ -101,9 +101,9 @@ async def _new(
         found = found.where(
             exists()
             .where(
-                Track.server_id == model.server_id,
+                Track.library_id == model.library_id,
                 parent == model.rating_key,
-                MediaFile.server_id == Track.server_id,
+                MediaFile.library_id == Track.library_id,
                 MediaFile.rating_key == Track.rating_key,
                 MediaFile.folder_id == MusicFolder.id,
                 MusicFolder.new_music,
@@ -123,23 +123,23 @@ def _names(items: list[str], most: int = 3) -> str:
 
 
 async def act(
-    db: AsyncSession, settings: Settings, server_id: int, now: dt.datetime | None = None
+    db: AsyncSession, settings: Settings, library_id: int, now: dt.datetime | None = None
 ) -> dict[str, int]:
     """After a sync: start the chosen jobs for what's new since the last time. Returns how
     many artists and albums were new, and which jobs started (job kind → 1)."""
     from humpback.worker import enqueue_artwork_job, enqueue_lyrics_lookup
 
     now = now or dt.datetime.now(dt.UTC)
-    choices = await load(db, server_id)
+    choices = await load(db, library_id)
     if not (choices.logos or choices.covers or choices.lyrics) or choices.since is None:
         return {}
     us = await db.scalar(
         select(UserServer)
-        .where(UserServer.server_id == server_id, UserServer.is_owner)
+        .where(UserServer.library_id == library_id, UserServer.is_owner)
         .order_by(UserServer.id)
         .limit(1)
     )
-    server = await db.get(Library, server_id)
+    server = await db.get(Library, library_id)
     if us is None or server is None or not us.music_section_keys:
         return {}
     own = server.kind == "own"
@@ -148,14 +148,14 @@ async def act(
     if own:
         # (Everything that came since is behind us now, whichever folder it's in.)
         newest = await db.scalar(
-            select(func.max(Album.first_seen_at)).where(Album.server_id == server_id)
+            select(func.max(Album.first_seen_at)).where(Album.library_id == library_id)
         )
         newest = max(newest, choices.since) if newest else None
     else:
         newest = max((x.added_at for x in [*artists, *albums] if x.added_at), default=None)
     if newest is not None:
         choices.since = newest
-        await put_instance_value(db, _key(server_id), choices.model_dump(mode="json"))
+        await put_instance_value(db, _key(library_id), choices.model_dump(mode="json"))
     await db.commit()
     if not artists and not albums:
         return {}
@@ -166,7 +166,9 @@ async def act(
     user = await db.get(User, us.user_id)
     prefs = (user.preferences or {}) if user else {}
     busy = await db.scalar(
-        select(func.count()).where(ArtworkJob.server_id == server_id, ArtworkJob.status.in_(ACTIVE))
+        select(func.count()).where(
+            ArtworkJob.library_id == library_id, ArtworkJob.status.in_(ACTIVE)
+        )
     )
     jobs: list[ArtworkJob] = []
     if choices.logos and artists:
@@ -199,7 +201,7 @@ async def act(
                 lyrics |= {"write": write.model_dump(), "user_id": us.user_id}
             elif write:
                 notes.append("Lyrics only looked up, not written: tag editing is off.")
-            lookup = FileScan(server_id=server_id, kind="lyrics", params=lyrics, status="queued")
+            lookup = FileScan(library_id=library_id, kind="lyrics", params=lyrics, status="queued")
             db.add(lookup)
             doing.append("lyrics")
     await db.commit()
@@ -222,7 +224,7 @@ async def act(
         k: t
         for k, t in await db.execute(
             select(Artist.rating_key, Artist.title).where(
-                Artist.server_id == server_id, Artist.rating_key.in_(keys)
+                Artist.library_id == library_id, Artist.rating_key.in_(keys)
             )
         )
     }
@@ -239,7 +241,7 @@ async def act(
     await raise_problem(
         db,
         Problem(
-            key=f"new-music:{server_id}:{now.isoformat()}",
+            key=f"new-music:{library_id}:{now.isoformat()}",
             user_id=us.user_id,
             level="info",
             title=f"New in {'your library' if own else 'Plex'}: {what}",
@@ -254,7 +256,7 @@ async def act(
 
 def _artwork(us: UserServer, kind: str, params: dict[str, Any]) -> ArtworkJob:
     return ArtworkJob(
-        server_id=us.server_id,
+        library_id=us.library_id,
         user_server_id=us.id,
         kind=kind,
         status="queued",

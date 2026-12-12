@@ -56,20 +56,20 @@ beforeEach(() => {
     const json = (body: unknown, status = 200) =>
       new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
     switch (url.pathname) {
-      case '/api/servers/1/artwork/albums':
+      case '/api/libraries/1/artwork/albums':
         return json({ items: url.searchParams.get('show') === 'low' ? [oknotok] : [dummy, oknotok], total: 2, counts })
-      case '/api/servers/1/artwork/albums/201/candidates':
+      case '/api/libraries/1/artwork/albums/201/candidates':
         return json({
           candidates: url.searchParams.get('source') === 'deezer'
             ? [{ token: 'tok-deezer', thumb: '/thumb/1', label: 'OK Computer OKNOTOK 1997 2017 · Radiohead', likes: null, width: 1000, height: 1000, up_to: null }]
             : [{ token: 'tok-itunes', thumb: '/thumb/2', label: 'OKNOTOK · Radiohead', likes: null, width: null, height: null, up_to: 3000 }],
           note: null,
         }) // prettier-ignore
-      case '/api/servers/1/artwork/albums/201/preview':
+      case '/api/libraries/1/artwork/albums/201/preview':
         return new Response(new Blob(['jpeg']), {
           headers: { 'content-type': 'image/jpeg', 'x-image-width': '1000', 'x-image-height': '1000' },
         })
-      case '/api/servers/1/artwork/albums/sources':
+      case '/api/libraries/1/artwork/albums/sources':
         return json({ sources: usable })
       case '/api/auth/me':
         if ((input as Request).method === 'PUT')
@@ -84,7 +84,7 @@ beforeEach(() => {
           is_admin: true,
           preferences: await (input as Request).clone().json(),
         })
-      case '/api/servers/1/artwork/albums/201/best':
+      case '/api/libraries/1/artwork/albums/201/best':
         return json({
           outcome: 'applied',
           cover: { ...oknotok, width: 1400, height: 1400, state: 'ok', source: 'itunes' },
@@ -93,9 +93,9 @@ beforeEach(() => {
           height: 1400,
           problems: [],
         })
-      case '/api/servers/1/artwork/albums/202/best':
+      case '/api/libraries/1/artwork/albums/202/best':
         return json({ outcome: 'not_found', cover: null, source: null, width: null, height: null, problems: [] })
-      case '/api/servers/1/artwork/albums/best':
+      case '/api/libraries/1/artwork/albums/best':
         jobs = [
           {
             id: 7,
@@ -109,9 +109,9 @@ beforeEach(() => {
           },
         ]
         return json(jobs[0], 201)
-      case '/api/servers/1/artwork/jobs':
+      case '/api/libraries/1/artwork/jobs':
         return json(jobs)
-      case '/api/servers/1/artwork/albums/201/apply':
+      case '/api/libraries/1/artwork/albums/201/apply':
         return json({ ...oknotok, width: 1000, height: 1000, state: 'ok', source: 'deezer', applied_at: '2026-11-21T12:00:00Z' })
       default:
         return json({ detail: 'Not found' }, 404)
@@ -130,7 +130,7 @@ describe('Album covers', () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter>
-          <AlbumCovers serverId={1} />
+          <AlbumCovers libraryId={1} />
         </MemoryRouter>
       </QueryClientProvider>,
     )
@@ -145,7 +145,7 @@ describe('Album covers', () => {
     ])
     expect(screen.getByRole('button', { name: /Needs a better one 2/ })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByRole('button', { name: /Low resolution 1/ }))
-    await vi.waitFor(() => expect((requests('/api/servers/1/artwork/albums').at(-1)![0] as Request).url).toContain('show=low'))
+    await vi.waitFor(() => expect((requests('/api/libraries/1/artwork/albums').at(-1)![0] as Request).url).toContain('show=low'))
 
     // Deezer first: a 1000 px cover; iTunes says how big it can be.
     fireEvent.click(await screen.findByRole('button', { name: /OK Computer OKNOTOK/ }))
@@ -162,7 +162,7 @@ describe('Album covers', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Saved.')).toBeInTheDocument()
-    const [request] = requests('/api/servers/1/artwork/albums/201/apply').at(-1)!
+    const [request] = requests('/api/libraries/1/artwork/albums/201/apply').at(-1)!
     expect(await (request as Request).clone().json()).toEqual({ source: { kind: 'candidate', token: 'tok-deezer' }, square: false })
   })
 
@@ -170,7 +170,7 @@ describe('Album covers', () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter>
-          <AlbumCovers serverId={1} />
+          <AlbumCovers libraryId={1} />
         </MemoryRouter>
       </QueryClientProvider>,
     )
@@ -187,7 +187,7 @@ describe('Album covers', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Apply to 2' }))
     expect(await screen.findByText('Applying best matches…')).toBeInTheDocument()
     expect(screen.getByText('1 / 2')).toBeInTheDocument()
-    const [started] = requests('/api/servers/1/artwork/albums/best')
+    const [started] = requests('/api/libraries/1/artwork/albums/best')
     expect(await (started[0] as Request).clone().json()).toEqual({
       show: 'needs',
       low_px: 600,
@@ -200,7 +200,7 @@ describe('Album covers', () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter>
-          <AlbumCovers serverId={1} />
+          <AlbumCovers libraryId={1} />
         </MemoryRouter>
       </QueryClientProvider>,
     )
@@ -209,8 +209,8 @@ describe('Album covers', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select OK Computer OKNOTOK' }), { shiftKey: true })
     fireEvent.click(screen.getByRole('button', { name: 'Apply best match to 2 ticked' }))
     fireEvent.click(screen.getByRole('button', { name: 'Apply to 2' }))
-    await vi.waitFor(() => expect(requests('/api/servers/1/artwork/albums/best')).toHaveLength(1))
-    const [ticked] = requests('/api/servers/1/artwork/albums/best')
+    await vi.waitFor(() => expect(requests('/api/libraries/1/artwork/albums/best')).toHaveLength(1))
+    const [ticked] = requests('/api/libraries/1/artwork/albums/best')
     expect(await (ticked[0] as Request).clone().json()).toMatchObject({ rating_keys: [202, 201] })
     expect(await screen.findByText('Applying best matches…')).toBeInTheDocument()
 
@@ -225,7 +225,7 @@ describe('Album covers', () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter>
-          <AlbumCovers serverId={1} />
+          <AlbumCovers libraryId={1} />
         </MemoryRouter>
       </QueryClientProvider>,
     )
@@ -244,8 +244,8 @@ describe('Album covers', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Apply best matches' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Deezer' }))
     fireEvent.click(screen.getByRole('button', { name: 'Apply to 2' }))
-    await vi.waitFor(() => expect(requests('/api/servers/1/artwork/albums/best')).toHaveLength(1))
-    const [started] = requests('/api/servers/1/artwork/albums/best')[0]
+    await vi.waitFor(() => expect(requests('/api/libraries/1/artwork/albums/best')).toHaveLength(1))
+    const [started] = requests('/api/libraries/1/artwork/albums/best')[0]
     expect(await (started as Request).clone().json()).toEqual({
       show: 'needs',
       low_px: 600,
@@ -266,11 +266,11 @@ describe('Album covers', () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter>
-          <AlbumCovers serverId={1} />
+          <AlbumCovers libraryId={1} />
         </MemoryRouter>
       </QueryClientProvider>,
     )
-    await vi.waitFor(() => expect(requests('/api/servers/1/artwork/albums/sources')).not.toHaveLength(0))
+    await vi.waitFor(() => expect(requests('/api/libraries/1/artwork/albums/sources')).not.toHaveLength(0))
     fireEvent.click(await screen.findByRole('button', { name: /OK Computer OKNOTOK/ }))
     await vi.waitFor(() =>
       expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Deezer', 'iTunes', 'Cover Art Archive', 'Upload']),
@@ -284,8 +284,8 @@ describe('Album covers', () => {
     ).toEqual(['Deezer', 'iTunes', 'Cover Art Archive'])
     fireEvent.click(screen.getByRole('checkbox', { name: 'Deezer' }))
     fireEvent.click(screen.getByRole('button', { name: 'Apply to 2' }))
-    await vi.waitFor(() => expect(requests('/api/servers/1/artwork/albums/best')).toHaveLength(1))
-    const [started] = requests('/api/servers/1/artwork/albums/best')[0]
+    await vi.waitFor(() => expect(requests('/api/libraries/1/artwork/albums/best')).toHaveLength(1))
+    const [started] = requests('/api/libraries/1/artwork/albums/best')[0]
     expect(await (started as Request).clone().json()).toEqual({
       show: 'needs',
       low_px: 600,
@@ -304,12 +304,12 @@ it('counts covers as low resolution from 600, 1000 or 1500 px, and sorts the new
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <AlbumCovers serverId={1} />
+        <AlbumCovers libraryId={1} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
   await screen.findByRole('list', { name: 'Albums' })
-  const last = () => new URL((requests('/api/servers/1/artwork/albums').at(-1)![0] as Request).url).searchParams
+  const last = () => new URL((requests('/api/libraries/1/artwork/albums').at(-1)![0] as Request).url).searchParams
   expect([last().get('low_px'), last().get('sort')]).toEqual(['600', 'smallest'])
 
   fireEvent.click(screen.getByRole('button', { name: '1000 px' }))

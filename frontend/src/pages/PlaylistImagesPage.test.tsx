@@ -29,7 +29,7 @@ beforeEach(() => {
     const url = new URL(input.url)
     const json = (body: unknown, status = 200) =>
       new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-    if (url.pathname === '/api/servers')
+    if (url.pathname === '/api/libraries')
       return json([
         {
           id: 1,
@@ -42,7 +42,7 @@ beforeEach(() => {
           music_section_keys: ['3'],
         },
       ])
-    if (url.pathname === '/api/servers/1/sync')
+    if (url.pathname === '/api/libraries/1/sync')
       return json({
         active: null,
         last: null,
@@ -50,14 +50,14 @@ beforeEach(() => {
         counts: { artists: 2, albums: 3, tracks: 30, rated_tracks: 0, plays: 0 },
       })
     if (url.pathname === '/api/artwork/fonts') return json([{ name: 'Display', fonts: ['Anton', 'Orbitron'] }])
-    if (url.pathname === '/api/servers/1/playlist-art/presets') return json(presets)
-    if (url.pathname === '/api/servers/1/playlist-art/presets/1' && input.method === 'PUT')
+    if (url.pathname === '/api/libraries/1/playlist-art/presets') return json(presets)
+    if (url.pathname === '/api/libraries/1/playlist-art/presets/1' && input.method === 'PUT')
       return json({ ...presets[0], ...(await input.clone().json()) })
-    if (url.pathname === '/api/servers/1/playlist-art/presets/2/role') {
+    if (url.pathname === '/api/libraries/1/playlist-art/presets/2/role') {
       presets = presets.map((p) => ({ ...p, is_default: p.id === 2 }))
       return json(presets)
     }
-    if (url.pathname === '/api/servers/1/playlist-art/preview') {
+    if (url.pathname === '/api/libraries/1/playlist-art/preview') {
       const body = await input.clone().json()
       const long = body.title.length > 60
       return json({
@@ -109,14 +109,14 @@ it('edits a preset (text size, font) and saves it', async () => {
   // The preview is drawn again with the changes.
   await vi.waitFor(
     async () => {
-      const sent = await Promise.all(calls('/api/servers/1/playlist-art/preview', 'POST').map((r) => r.clone().json()))
+      const sent = await Promise.all(calls('/api/libraries/1/playlist-art/preview', 'POST').map((r) => r.clone().json()))
       expect(sent.some((b) => b.style.text_size === 'larger' && b.style.font === 'Orbitron')).toBe(true)
     },
     { timeout: 2000 },
   )
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await vi.waitFor(async () => {
-    const [put] = calls('/api/servers/1/playlist-art/presets/1', 'PUT')
+    const [put] = calls('/api/libraries/1/playlist-art/presets/1', 'PUT')
     expect((await put.clone().json()).style).toMatchObject({ text_size: 'larger', font: 'Orbitron' })
   })
 })
@@ -125,7 +125,7 @@ it('asks the server for one picture of the name (the small ones are it, smaller)
   let busy = 2
   const real = fetchMock.getMockImplementation()!
   fetchMock.mockImplementation(async (input: Request) => {
-    if (new URL(input.url).pathname === '/api/servers/1/playlist-art/preview' && busy > 0) {
+    if (new URL(input.url).pathname === '/api/libraries/1/playlist-art/preview' && busy > 0) {
       busy--
       return new Response(JSON.stringify({ detail: 'Too many requests' }), { status: 429, headers: { 'content-type': 'application/json' } })
     }
@@ -141,7 +141,7 @@ it('asks the server for one picture of the name (the small ones are it, smaller)
   expect(await screen.findByText('2 rows, letters 132 px tall of 1000', {}, { timeout: 8000 })).toBeInTheDocument()
   expect(screen.queryByText('Too many requests')).toBeNull()
   // The name (once: the big one and the two small ones), and the three other names.
-  const sent = await Promise.all(calls('/api/servers/1/playlist-art/preview', 'POST').map((r) => r.clone().json()))
+  const sent = await Promise.all(calls('/api/libraries/1/playlist-art/preview', 'POST').map((r) => r.clone().json()))
   const named = new Set(sent.filter((b) => b.size === 600 || b.size === 160 || b.size === 120).map((b) => `${b.title}:${b.size}`))
   expect([...named].every((x) => x.endsWith(':600'))).toBe(true)
 }, 15_000)

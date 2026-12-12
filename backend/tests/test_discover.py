@@ -17,7 +17,7 @@ pytestmark = pytest.mark.db
 
 async def test_artists_to_add(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    url = f"/api/servers/{sid}/library/discover"
+    url = f"/api/libraries/{sid}/library/discover"
     # Plex: Radiohead is like Portishead (in the library) and Muse; Portishead like Massive Attack.
     first = (await owner.get(url)).json()
     assert [(s["name"], s["similar_to"]) for s in first["items"]] == [
@@ -25,10 +25,10 @@ async def test_artists_to_add(app: FastAPI, plex: FakePlex) -> None:
         ("Muse", 1),
     ]
     async with get_sessionmaker()() as db:
-        server_id = await db.scalar(select(Library.id))
+        library_id = await db.scalar(select(Library.id))
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
-        assert server_id is not None and user_id is not None
-        db.add(SimilarArtist(server_id=server_id, artist_rating_key=101, position=5, name="muse"))
+        assert library_id is not None and user_id is not None
+        db.add(SimilarArtist(library_id=library_id, artist_rating_key=101, position=5, name="muse"))
         await db.commit()
     await add_listens(user_id, [(1, "Massive Attack", "Mezzanine", "Teardrop")] * 3)
 
@@ -119,7 +119,7 @@ async def test_top_suggestions_get_fanart_artwork(
     async with get_sessionmaker()() as db:
         await set_fanart_api_key(db, get_settings(), "f" * 32)
         await db.commit()
-    url = f"/api/servers/{sid}/library/discover"
+    url = f"/api/libraries/{sid}/library/discover"
     # Not looked up yet: no artwork (and the worker is asked to look).
     assert [s["art"] for s in (await owner.get(url)).json()["items"]] == [None, None]
 

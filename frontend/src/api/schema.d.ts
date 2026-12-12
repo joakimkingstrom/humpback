@@ -318,7 +318,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers": {
+    "/api/libraries": {
         parameters: {
             query?: never;
             header?: never;
@@ -330,20 +330,20 @@ export interface paths {
          * @description The servers the person is connected to. A library of Humpback's own is everyone's:
          *     someone who came after its last scan is connected to it here.
          */
-        get: operations["list_servers_api_servers_get"];
+        get: operations["list_servers_api_libraries_get"];
         put?: never;
         /**
          * Connect Server
          * @description Connect (or re-connect, e.g. after an IP change) one of the user's Plex servers.
          */
-        post: operations["connect_server_api_servers_post"];
+        post: operations["connect_server_api_libraries_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/available": {
+    "/api/libraries/available": {
         parameters: {
             query?: never;
             header?: never;
@@ -351,7 +351,7 @@ export interface paths {
             cookie?: never;
         };
         /** Available Servers */
-        get: operations["available_servers_api_servers_available_get"];
+        get: operations["available_servers_api_libraries_available_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -360,7 +360,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/sections": {
+    "/api/libraries/{library_id}/sections": {
         parameters: {
             query?: never;
             header?: never;
@@ -368,9 +368,9 @@ export interface paths {
             cookie?: never;
         };
         /** List Sections */
-        get: operations["list_sections_api_servers__server_id__sections_get"];
+        get: operations["list_sections_api_libraries__library_id__sections_get"];
         /** Select Sections */
-        put: operations["select_sections_api_servers__server_id__sections_put"];
+        put: operations["select_sections_api_libraries__library_id__sections_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -378,7 +378,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/shared": {
+    "/api/libraries/{library_id}/shared": {
         parameters: {
             query?: never;
             header?: never;
@@ -392,7 +392,7 @@ export interface paths {
          *     only your own: the library's "Everything / Only mine". Nothing is given up: the shared
          *     libraries stay yours to switch back to.
          */
-        put: operations["show_shared_api_servers__server_id__shared_put"];
+        put: operations["show_shared_api_libraries__library_id__shared_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -400,7 +400,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}": {
+    "/api/libraries/{library_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -411,13 +411,13 @@ export interface paths {
         put?: never;
         post?: never;
         /** Disconnect Server */
-        delete: operations["disconnect_server_api_servers__server_id__delete"];
+        delete: operations["disconnect_server_api_libraries__library_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/sync": {
+    "/api/libraries/{library_id}/sync": {
         parameters: {
             query?: never;
             header?: never;
@@ -425,17 +425,17 @@ export interface paths {
             cookie?: never;
         };
         /** Sync Status */
-        get: operations["sync_status_api_servers__server_id__sync_get"];
+        get: operations["sync_status_api_libraries__library_id__sync_get"];
         put?: never;
         /** Start Sync */
-        post: operations["start_sync_api_servers__server_id__sync_post"];
+        post: operations["start_sync_api_libraries__library_id__sync_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/stats": {
+    "/api/libraries/{library_id}/library/stats": {
         parameters: {
             query?: never;
             header?: never;
@@ -447,7 +447,7 @@ export interface paths {
          * @description Totals, the library's growth (by when things were added to Plex, month by month)
          *     and albums per decade (by release year).
          */
-        get: operations["library_stats_api_servers__server_id__library_stats_get"];
+        get: operations["library_stats_api_libraries__library_id__library_stats_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -456,7 +456,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/stats/released": {
+    "/api/libraries/{library_id}/library/stats/released": {
         parameters: {
             query?: never;
             header?: never;
@@ -468,7 +468,7 @@ export interface paths {
          * @description A decade's albums by year, or a year's by month (albums with only a year count as
          *     "month unknown", month 0), with the year's albums listed.
          */
-        get: operations["released_api_servers__server_id__library_stats_released_get"];
+        get: operations["released_api_libraries__library_id__library_stats_released_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -477,7 +477,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/stats/words": {
+    "/api/libraries/{library_id}/library/stats/words": {
         parameters: {
             query?: never;
             header?: never;
@@ -488,7 +488,7 @@ export interface paths {
          * Name Words
          * @description The most common words in artist, album or song names (in how many names each is).
          */
-        get: operations["name_words_api_servers__server_id__library_stats_words_get"];
+        get: operations["name_words_api_libraries__library_id__library_stats_words_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -497,7 +497,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/stats/countries": {
+    "/api/libraries/{library_id}/library/stats/countries": {
         parameters: {
             query?: never;
             header?: never;
@@ -509,7 +509,7 @@ export interface paths {
          * @description Artists per country: Plex's country for the artist, else MusicBrainz's (looked up a
          *     few hundred an hour by the worker).
          */
-        get: operations["artist_countries_api_servers__server_id__library_stats_countries_get"];
+        get: operations["artist_countries_api_libraries__library_id__library_stats_countries_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -518,7 +518,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/stats/countries/{code}": {
+    "/api/libraries/{library_id}/library/stats/countries/{code}": {
         parameters: {
             query?: never;
             header?: never;
@@ -529,7 +529,7 @@ export interface paths {
          * Country Artists
          * @description A country's artists, most played first.
          */
-        get: operations["country_artists_api_servers__server_id__library_stats_countries__code__get"];
+        get: operations["country_artists_api_libraries__library_id__library_stats_countries__code__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -538,7 +538,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/stats/colours": {
+    "/api/libraries/{library_id}/library/stats/colours": {
         parameters: {
             query?: never;
             header?: never;
@@ -550,7 +550,7 @@ export interface paths {
          * @description Covers' main colours by family (reds to pinks, then white, grey and black), and a
          *     strip of up to 360 of them in spectrum order.
          */
-        get: operations["cover_colours_api_servers__server_id__library_stats_colours_get"];
+        get: operations["cover_colours_api_libraries__library_id__library_stats_colours_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -559,7 +559,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/stats/colours/{name}": {
+    "/api/libraries/{library_id}/library/stats/colours/{name}": {
         parameters: {
             query?: never;
             header?: never;
@@ -570,7 +570,7 @@ export interface paths {
          * Colour Family
          * @description A colour family's covers, in spectrum order (up to 400).
          */
-        get: operations["colour_family_api_servers__server_id__library_stats_colours__name__get"];
+        get: operations["colour_family_api_libraries__library_id__library_stats_colours__name__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -579,7 +579,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/stats/backgrounds": {
+    "/api/libraries/{library_id}/library/stats/backgrounds": {
         parameters: {
             query?: never;
             header?: never;
@@ -591,7 +591,7 @@ export interface paths {
          * @description Covers to show behind the pages, in random order: light ones in light mode and dark
          *     ones in dark mode, or (colour) those of one colour family.
          */
-        get: operations["backgrounds_api_servers__server_id__library_stats_backgrounds_get"];
+        get: operations["backgrounds_api_libraries__library_id__library_stats_backgrounds_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -600,7 +600,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/stats/file-types": {
+    "/api/libraries/{library_id}/library/stats/file-types": {
         parameters: {
             query?: never;
             header?: never;
@@ -612,7 +612,7 @@ export interface paths {
          * @description The library's songs by type of file (their extension, as Plex has the files), most
          *     first, with their size: Plex's (filled in by a full sync), else the scan's.
          */
-        get: operations["file_types_api_servers__server_id__library_stats_file_types_get"];
+        get: operations["file_types_api_libraries__library_id__library_stats_file_types_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -621,7 +621,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/stats/seen-live": {
+    "/api/libraries/{library_id}/library/stats/seen-live": {
         parameters: {
             query?: never;
             header?: never;
@@ -635,7 +635,7 @@ export interface paths {
          *     highest share of their songs seen live. A song counts when its artist (the song's or
          *     the album's) played a song of that title at one of their gigs.
          */
-        get: operations["seen_live_share_api_servers__server_id__library_stats_seen_live_get"];
+        get: operations["seen_live_share_api_libraries__library_id__library_stats_seen_live_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -644,7 +644,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/stats/covers": {
+    "/api/libraries/{library_id}/library/stats/covers": {
         parameters: {
             query?: never;
             header?: never;
@@ -657,7 +657,7 @@ export interface paths {
          *     others cover most, and the songs with the most covers. Only as complete as the lookups
          *     (`checked` of `songs`).
          */
-        get: operations["cover_stats_api_servers__server_id__library_stats_covers_get"];
+        get: operations["cover_stats_api_libraries__library_id__library_stats_covers_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -666,7 +666,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/discover": {
+    "/api/libraries/{library_id}/library/discover": {
         parameters: {
             query?: never;
             header?: never;
@@ -678,7 +678,7 @@ export interface paths {
          * @description Artists not in the library that Plex names as similar to the most library artists
          *     (then by your listens to them). `hidden`: the ones you've hidden instead.
          */
-        get: operations["artists_to_add_api_servers__server_id__library_discover_get"];
+        get: operations["artists_to_add_api_libraries__library_id__library_discover_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -687,7 +687,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/discover/hidden": {
+    "/api/libraries/{library_id}/library/discover/hidden": {
         parameters: {
             query?: never;
             header?: never;
@@ -700,14 +700,14 @@ export interface paths {
          * Hide
          * @description Stop suggesting an artist (for you, on every server).
          */
-        post: operations["hide_api_servers__server_id__library_discover_hidden_post"];
+        post: operations["hide_api_libraries__library_id__library_discover_hidden_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/discover/hidden/{key}": {
+    "/api/libraries/{library_id}/library/discover/hidden/{key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -721,13 +721,13 @@ export interface paths {
          * Unhide
          * @description Suggest an artist again.
          */
-        delete: operations["unhide_api_servers__server_id__library_discover_hidden__key__delete"];
+        delete: operations["unhide_api_libraries__library_id__library_discover_hidden__key__delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/tracklists": {
+    "/api/libraries/{library_id}/library/tracklists": {
         parameters: {
             query?: never;
             header?: never;
@@ -741,7 +741,7 @@ export interface paths {
          *     the backs of the sleeves in Library → Albums' and the artist page's crate (a song on a
          *     flipped album's back plays).
          */
-        get: operations["tracklists_api_servers__server_id__library_tracklists_get"];
+        get: operations["tracklists_api_libraries__library_id__library_tracklists_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -750,7 +750,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/tracks/{rating_key}/originals": {
+    "/api/libraries/{library_id}/library/tracks/{rating_key}/originals": {
         parameters: {
             query?: never;
             header?: never;
@@ -763,7 +763,7 @@ export interface paths {
          *     an admin can choose as its original (MusicBrainz covers don't name one). Admins get them
          *     for any track, to mark it as a cover.
          */
-        get: operations["cover_originals_api_servers__server_id__library_tracks__rating_key__originals_get"];
+        get: operations["cover_originals_api_libraries__library_id__library_tracks__rating_key__originals_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -772,7 +772,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/tracks/{rating_key}/original": {
+    "/api/libraries/{library_id}/library/tracks/{rating_key}/original": {
         parameters: {
             query?: never;
             header?: never;
@@ -786,19 +786,19 @@ export interface paths {
          *     for everyone, as Cover songs' answers are. Any track can be marked as a cover this way,
          *     or as not one (`cover`: false); Cover songs leave what's marked by hand.
          */
-        put: operations["choose_cover_original_api_servers__server_id__library_tracks__rating_key__original_put"];
+        put: operations["choose_cover_original_api_libraries__library_id__library_tracks__rating_key__original_put"];
         post?: never;
         /**
          * Forget Cover Mark
          * @description Forget a track's cover marked by hand (admins): Cover songs look it up again.
          */
-        delete: operations["forget_cover_mark_api_servers__server_id__library_tracks__rating_key__original_delete"];
+        delete: operations["forget_cover_mark_api_libraries__library_id__library_tracks__rating_key__original_delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/tracks/{rating_key}/versions": {
+    "/api/libraries/{library_id}/library/tracks/{rating_key}/versions": {
         parameters: {
             query?: never;
             header?: never;
@@ -810,7 +810,7 @@ export interface paths {
          * @description Every release of the song by the same artist: remasters, live, demo and other
          *     versions (the same title without its bracketed or dashed suffix), oldest first.
          */
-        get: operations["song_versions_api_servers__server_id__library_tracks__rating_key__versions_get"];
+        get: operations["song_versions_api_libraries__library_id__library_tracks__rating_key__versions_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -819,7 +819,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/albums": {
+    "/api/libraries/{library_id}/library/albums": {
         parameters: {
             query?: never;
             header?: never;
@@ -831,7 +831,7 @@ export interface paths {
          * @description Every album, with its artist: searched (by album or artist), filtered by genre, style,
          *     or mood (the album's or its artist's) and by release type, and sorted.
          */
-        get: operations["list_albums_api_servers__server_id__library_albums_get"];
+        get: operations["list_albums_api_libraries__library_id__library_albums_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -840,7 +840,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/albums/index": {
+    "/api/libraries/{library_id}/library/albums/index": {
         parameters: {
             query?: never;
             header?: never;
@@ -853,7 +853,7 @@ export interface paths {
          *     Library → Albums, for the same search, filters and sort: its position in the list, and how
          *     many albums are under it. Nothing for the other sorts (they have no such order).
          */
-        get: operations["album_index_api_servers__server_id__library_albums_index_get"];
+        get: operations["album_index_api_libraries__library_id__library_albums_index_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -862,7 +862,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/recent": {
+    "/api/libraries/{library_id}/library/recent": {
         parameters: {
             query?: never;
             header?: never;
@@ -873,7 +873,7 @@ export interface paths {
          * Recently Added
          * @description Albums or artists most recently added to Plex (that you can see).
          */
-        get: operations["recently_added_api_servers__server_id__library_recent_get"];
+        get: operations["recently_added_api_libraries__library_id__library_recent_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -882,7 +882,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/albums/{rating_key}": {
+    "/api/libraries/{library_id}/library/albums/{rating_key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -890,7 +890,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Album */
-        get: operations["get_album_api_servers__server_id__library_albums__rating_key__get"];
+        get: operations["get_album_api_libraries__library_id__library_albums__rating_key__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -899,7 +899,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/albums/{rating_key}/video": {
+    "/api/libraries/{library_id}/library/albums/{rating_key}/video": {
         parameters: {
             query?: never;
             header?: never;
@@ -910,7 +910,7 @@ export interface paths {
          * Album Video
          * @description The album's video cover (a copy the scan keeps), streamed with range requests.
          */
-        get: operations["album_video_api_servers__server_id__library_albums__rating_key__video_get"];
+        get: operations["album_video_api_libraries__library_id__library_albums__rating_key__video_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -919,7 +919,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/artists": {
+    "/api/libraries/{library_id}/library/artists": {
         parameters: {
             query?: never;
             header?: never;
@@ -927,7 +927,7 @@ export interface paths {
             cookie?: never;
         };
         /** List Artists */
-        get: operations["list_artists_api_servers__server_id__library_artists_get"];
+        get: operations["list_artists_api_libraries__library_id__library_artists_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -936,7 +936,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/artists/index": {
+    "/api/libraries/{library_id}/library/artists/index": {
         parameters: {
             query?: never;
             header?: never;
@@ -949,7 +949,7 @@ export interface paths {
          *     filter: its position in the list, and how many artists are under it. Nothing for the
          *     other sorts (they have no such order).
          */
-        get: operations["artist_index_api_servers__server_id__library_artists_index_get"];
+        get: operations["artist_index_api_libraries__library_id__library_artists_index_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -958,7 +958,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/artists/{rating_key}/neighbours": {
+    "/api/libraries/{library_id}/library/artists/{rating_key}/neighbours": {
         parameters: {
             query?: never;
             header?: never;
@@ -970,7 +970,7 @@ export interface paths {
          * @description The artists just before and after this one, by name as the library lists them (to
          *     step through artist pages).
          */
-        get: operations["artist_neighbours_api_servers__server_id__library_artists__rating_key__neighbours_get"];
+        get: operations["artist_neighbours_api_libraries__library_id__library_artists__rating_key__neighbours_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -979,7 +979,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/artists/{rating_key}/appears-on": {
+    "/api/libraries/{library_id}/library/artists/{rating_key}/appears-on": {
         parameters: {
             query?: never;
             header?: never;
@@ -991,7 +991,7 @@ export interface paths {
          * @description Others' albums the artist is on: compilations of several artists, and songs that credit
          *     them as a guest (in the track artist, or in the title: "Song (feat. Them)").
          */
-        get: operations["get_artist_appears_on_api_servers__server_id__library_artists__rating_key__appears_on_get"];
+        get: operations["get_artist_appears_on_api_libraries__library_id__library_artists__rating_key__appears_on_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1000,7 +1000,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/artists/{rating_key}/covers": {
+    "/api/libraries/{library_id}/library/artists/{rating_key}/covers": {
         parameters: {
             query?: never;
             header?: never;
@@ -1012,7 +1012,7 @@ export interface paths {
          * @description The artist's covers of other people's songs, and their songs others covered, as Cover
          *     songs found them in the library.
          */
-        get: operations["get_artist_covers_api_servers__server_id__library_artists__rating_key__covers_get"];
+        get: operations["get_artist_covers_api_libraries__library_id__library_artists__rating_key__covers_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1021,7 +1021,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/artists/{rating_key}/members": {
+    "/api/libraries/{library_id}/library/artists/{rating_key}/members": {
         parameters: {
             query?: never;
             header?: never;
@@ -1033,7 +1033,7 @@ export interface paths {
          * @description A band's members, current ones first, with a short Wikipedia summary and photo each.
          *     Looked up by the worker the first time (and once a month): "looking" until then.
          */
-        get: operations["get_artist_members_api_servers__server_id__library_artists__rating_key__members_get"];
+        get: operations["get_artist_members_api_libraries__library_id__library_artists__rating_key__members_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1042,7 +1042,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/artists/{rating_key}": {
+    "/api/libraries/{library_id}/library/artists/{rating_key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1050,7 +1050,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Artist */
-        get: operations["get_artist_api_servers__server_id__library_artists__rating_key__get"];
+        get: operations["get_artist_api_libraries__library_id__library_artists__rating_key__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1059,7 +1059,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/artist-links": {
+    "/api/libraries/{library_id}/library/artist-links": {
         parameters: {
             query?: never;
             header?: never;
@@ -1071,7 +1071,7 @@ export interface paths {
          * @description Islands: the artists with the fewest similar artists in the library (the ones played
          *     most first); hubs: the most. For Play's home.
          */
-        get: operations["artist_links_api_servers__server_id__library_artist_links_get"];
+        get: operations["artist_links_api_libraries__library_id__library_artist_links_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1080,7 +1080,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/artists/{rating_key}/sounds-like": {
+    "/api/libraries/{library_id}/library/artists/{rating_key}/sounds-like": {
         parameters: {
             query?: never;
             header?: never;
@@ -1093,7 +1093,7 @@ export interface paths {
          *     (humpback.sonic_artists); none while there's none. (Similar artists, by listeners, are
          *     the artist's own.)
          */
-        get: operations["sounds_like_api_servers__server_id__library_artists__rating_key__sounds_like_get"];
+        get: operations["sounds_like_api_libraries__library_id__library_artists__rating_key__sounds_like_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1102,7 +1102,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/heard": {
+    "/api/libraries/{library_id}/library/heard": {
         parameters: {
             query?: never;
             header?: never;
@@ -1114,7 +1114,7 @@ export interface paths {
          * @description Heard so far: the songs in the libraries you use that you've played (Plex's count or
          *     your history's, scrobbles included), each song once.
          */
-        get: operations["heard_so_far_api_servers__server_id__library_heard_get"];
+        get: operations["heard_so_far_api_libraries__library_id__library_heard_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1123,7 +1123,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/image": {
+    "/api/libraries/{library_id}/image": {
         parameters: {
             query?: never;
             header?: never;
@@ -1136,7 +1136,7 @@ export interface paths {
          *
          *     Only Plex library artwork paths are accepted; this is not a general-purpose proxy.
          */
-        get: operations["image_api_servers__server_id__image_get"];
+        get: operations["image_api_libraries__library_id__image_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1145,7 +1145,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/search": {
+    "/api/libraries/{library_id}/library/search": {
         parameters: {
             query?: never;
             header?: never;
@@ -1157,7 +1157,7 @@ export interface paths {
          * @description Artists, albums and songs whose names contain the text (names starting with it first,
          *     then the most popular), for the header's search.
          */
-        get: operations["search_library_api_servers__server_id__library_search_get"];
+        get: operations["search_library_api_libraries__library_id__library_search_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1166,7 +1166,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/tags": {
+    "/api/libraries/{library_id}/library/tags": {
         parameters: {
             query?: never;
             header?: never;
@@ -1178,7 +1178,7 @@ export interface paths {
          * @description Tags of the artists in your libraries (on the artist or one of their albums),
          *     counted by artist, most common first.
          */
-        get: operations["list_tags_api_servers__server_id__library_tags_get"];
+        get: operations["list_tags_api_libraries__library_id__library_tags_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1187,7 +1187,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/tags/{tag_id}": {
+    "/api/libraries/{library_id}/library/tags/{tag_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1199,7 +1199,7 @@ export interface paths {
          * @description A genre's, style's or mood's page: the artists and albums with it, and the tags
          *     most often found with it.
          */
-        get: operations["get_tag_api_servers__server_id__library_tags__tag_id__get"];
+        get: operations["get_tag_api_libraries__library_id__library_tags__tag_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1208,7 +1208,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/tracks": {
+    "/api/libraries/{library_id}/library/tracks": {
         parameters: {
             query?: never;
             header?: never;
@@ -1223,7 +1223,7 @@ export interface paths {
          *     song is listed once, as its oldest release, with how many versions there are of it
          *     (`versions_of` lists them).
          */
-        get: operations["list_tracks_api_servers__server_id__library_tracks_get"];
+        get: operations["list_tracks_api_libraries__library_id__library_tracks_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1607,7 +1607,7 @@ export interface paths {
         };
         /**
          * On This Day
-         * @description What you played on today's date in earlier years (artists linked to `server_id`).
+         * @description What you played on today's date in earlier years (artists linked to `library_id`).
          */
         get: operations["on_this_day_api_stats_on_this_day_get"];
         put?: never;
@@ -1744,7 +1744,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/rate/queue": {
+    "/api/libraries/{library_id}/rate/queue": {
         parameters: {
             query?: never;
             header?: never;
@@ -1757,14 +1757,14 @@ export interface paths {
          * Rate Queue
          * @description The next items to rate. POST because the list of already-shown items can be long.
          */
-        post: operations["rate_queue_api_servers__server_id__rate_queue_post"];
+        post: operations["rate_queue_api_libraries__library_id__rate_queue_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/ratings": {
+    "/api/libraries/{library_id}/ratings": {
         parameters: {
             query?: never;
             header?: never;
@@ -1776,20 +1776,20 @@ export interface paths {
          * @description Everything you've rated, the most recently rated first (in Plex or here). Items
          *     rated before Plex kept rating times come last.
          */
-        get: operations["rated_api_servers__server_id__ratings_get"];
+        get: operations["rated_api_libraries__library_id__ratings_get"];
         put?: never;
         /**
          * Rate
          * @description Rate a song, album or artist in Plex (with your own Plex account).
          */
-        post: operations["rate_api_servers__server_id__ratings_post"];
+        post: operations["rate_api_libraries__library_id__ratings_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/ratings/undo": {
+    "/api/libraries/{library_id}/ratings/undo": {
         parameters: {
             query?: never;
             header?: never;
@@ -1802,14 +1802,14 @@ export interface paths {
          * Undo
          * @description Undo your latest rating on this server (repeatable, newest first).
          */
-        post: operations["undo_api_servers__server_id__ratings_undo_post"];
+        post: operations["undo_api_libraries__library_id__ratings_undo_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/ratings/{rating_key}/undo": {
+    "/api/libraries/{library_id}/ratings/{rating_key}/undo": {
         parameters: {
             query?: never;
             header?: never;
@@ -1822,14 +1822,14 @@ export interface paths {
          * Undo Item
          * @description Undo your latest rating of one item (repeatable, stepping further back).
          */
-        post: operations["undo_item_api_servers__server_id__ratings__rating_key__undo_post"];
+        post: operations["undo_item_api_libraries__library_id__ratings__rating_key__undo_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/ratings/{rating_key}": {
+    "/api/libraries/{library_id}/ratings/{rating_key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1840,7 +1840,7 @@ export interface paths {
          * Item Rating
          * @description Your rating of one track, album or artist (for the stars in Play's quick menu).
          */
-        get: operations["item_rating_api_servers__server_id__ratings__rating_key__get"];
+        get: operations["item_rating_api_libraries__library_id__ratings__rating_key__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1849,7 +1849,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/releases/new": {
+    "/api/libraries/{library_id}/releases/new": {
         parameters: {
             query?: never;
             header?: never;
@@ -1861,7 +1861,7 @@ export interface paths {
          * @description The last 90 days' releases, and those coming up, by artists you follow (by default
          *     rated 4 stars or more, or among your 50 most played: see your release settings).
          */
-        get: operations["new_releases_api_servers__server_id__releases_new_get"];
+        get: operations["new_releases_api_libraries__library_id__releases_new_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1870,7 +1870,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/releases/missing": {
+    "/api/libraries/{library_id}/releases/missing": {
         parameters: {
             query?: never;
             header?: never;
@@ -1882,7 +1882,7 @@ export interface paths {
          * @description Released albums (or other kinds) of your library's artists that it doesn't have, by
          *     artist, most played first.
          */
-        get: operations["missing_releases_api_servers__server_id__releases_missing_get"];
+        get: operations["missing_releases_api_libraries__library_id__releases_missing_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1891,7 +1891,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/releases/hidden/{mbid}": {
+    "/api/libraries/{library_id}/releases/hidden/{mbid}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1903,16 +1903,16 @@ export interface paths {
          * Hide Release
          * @description Don't show this release (on any server).
          */
-        put: operations["hide_release_api_servers__server_id__releases_hidden__mbid__put"];
+        put: operations["hide_release_api_libraries__library_id__releases_hidden__mbid__put"];
         post?: never;
         /** Show Release */
-        delete: operations["show_release_api_servers__server_id__releases_hidden__mbid__delete"];
+        delete: operations["show_release_api_libraries__library_id__releases_hidden__mbid__delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/playlists/search": {
+    "/api/libraries/{library_id}/playlists/search": {
         parameters: {
             query?: never;
             header?: never;
@@ -1920,7 +1920,7 @@ export interface paths {
             cookie?: never;
         };
         /** Search */
-        get: operations["search_api_servers__server_id__playlists_search_get"];
+        get: operations["search_api_libraries__library_id__playlists_search_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1929,7 +1929,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/playlists/tag-artists": {
+    "/api/libraries/{library_id}/playlists/tag-artists": {
         parameters: {
             query?: never;
             header?: never;
@@ -1940,7 +1940,7 @@ export interface paths {
          * Tag Artists
          * @description A genre's or mood's top 10 artists, to start a playlist from.
          */
-        get: operations["tag_artists_api_servers__server_id__playlists_tag_artists_get"];
+        get: operations["tag_artists_api_libraries__library_id__playlists_tag_artists_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1949,7 +1949,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/playlists/suggestions": {
+    "/api/libraries/{library_id}/playlists/suggestions": {
         parameters: {
             query?: never;
             header?: never;
@@ -1960,7 +1960,7 @@ export interface paths {
          * Suggestions
          * @description Artists similar to the chosen ones, and sonically similar artists and songs.
          */
-        get: operations["suggestions_api_servers__server_id__playlists_suggestions_get"];
+        get: operations["suggestions_api_libraries__library_id__playlists_suggestions_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1969,7 +1969,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/playlists/preview": {
+    "/api/libraries/{library_id}/playlists/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -1979,14 +1979,14 @@ export interface paths {
         get?: never;
         put?: never;
         /** Preview */
-        post: operations["preview_api_servers__server_id__playlists_preview_post"];
+        post: operations["preview_api_libraries__library_id__playlists_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/playlists": {
+    "/api/libraries/{library_id}/playlists": {
         parameters: {
             query?: never;
             header?: never;
@@ -1994,20 +1994,20 @@ export interface paths {
             cookie?: never;
         };
         /** List Playlists */
-        get: operations["list_playlists_api_servers__server_id__playlists_get"];
+        get: operations["list_playlists_api_libraries__library_id__playlists_get"];
         put?: never;
         /**
          * Create Playlist
          * @description Save a playlist and build it in Plex (in the background).
          */
-        post: operations["create_playlist_api_servers__server_id__playlists_post"];
+        post: operations["create_playlist_api_libraries__library_id__playlists_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/playlists/plex": {
+    "/api/libraries/{library_id}/playlists/plex": {
         parameters: {
             query?: never;
             header?: never;
@@ -2019,7 +2019,7 @@ export interface paths {
          * @description Your audio playlists in Plex that aren't Humpback's own (those are in the list
          *     above): made in Plex or Plexamp, or imported from a file or a link.
          */
-        get: operations["plex_playlists_api_servers__server_id__playlists_plex_get"];
+        get: operations["plex_playlists_api_libraries__library_id__playlists_plex_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2028,7 +2028,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/playlists/plex/{key}/adopt": {
+    "/api/libraries/{library_id}/playlists/plex/{key}/adopt": {
         parameters: {
             query?: never;
             header?: never;
@@ -2042,14 +2042,14 @@ export interface paths {
          * @description Bring one of your regular Plex playlists into Humpback: the same playlist (nothing
          *     is copied or changed in Plex), its tracks kept in their order, to edit like any other.
          */
-        post: operations["adopt_plex_playlist_api_servers__server_id__playlists_plex__key__adopt_post"];
+        post: operations["adopt_plex_playlist_api_libraries__library_id__playlists_plex__key__adopt_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/playlists/{playlist_id}/image": {
+    "/api/libraries/{library_id}/playlists/{playlist_id}/image": {
         parameters: {
             query?: never;
             header?: never;
@@ -2060,7 +2060,7 @@ export interface paths {
          * Playlist Image
          * @description The image last uploaded to Plex for the playlist (by Humpback).
          */
-        get: operations["playlist_image_api_servers__server_id__playlists__playlist_id__image_get"];
+        get: operations["playlist_image_api_libraries__library_id__playlists__playlist_id__image_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2069,7 +2069,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/playlists/{playlist_id}/songs": {
+    "/api/libraries/{library_id}/playlists/{playlist_id}/songs": {
         parameters: {
             query?: never;
             header?: never;
@@ -2080,27 +2080,27 @@ export interface paths {
          * Playlist Songs
          * @description The songs of the last build, in the playlist's order (only those the person can see).
          */
-        get: operations["playlist_songs_api_servers__server_id__playlists__playlist_id__songs_get"];
+        get: operations["playlist_songs_api_libraries__library_id__playlists__playlist_id__songs_get"];
         /**
          * Set Songs
          * @description The tracks of a playlist made by hand, in their new order: how one is taken out or
          *     moved. (A playlist made from rules is changed by its rules.)
          */
-        put: operations["set_songs_api_servers__server_id__playlists__playlist_id__songs_put"];
+        put: operations["set_songs_api_libraries__library_id__playlists__playlist_id__songs_put"];
         /**
          * Add Songs
          * @description Add songs to a playlist (the menu's "Add to a playlist"): they go on the end of it in
          *     Plex now (nothing's rebuilt, so its order stays), and among the songs it always has, so
          *     a refresh keeps them. Songs it already has, or that you can't see, are left out.
          */
-        post: operations["add_songs_api_servers__server_id__playlists__playlist_id__songs_post"];
+        post: operations["add_songs_api_libraries__library_id__playlists__playlist_id__songs_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/playlists/{playlist_id}": {
+    "/api/libraries/{library_id}/playlists/{playlist_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2108,24 +2108,24 @@ export interface paths {
             cookie?: never;
         };
         /** Get Playlist */
-        get: operations["get_playlist_api_servers__server_id__playlists__playlist_id__get"];
+        get: operations["get_playlist_api_libraries__library_id__playlists__playlist_id__get"];
         /**
          * Update Playlist
          * @description Change a playlist and rebuild it (its songs are replaced in place in Plex).
          */
-        put: operations["update_playlist_api_servers__server_id__playlists__playlist_id__put"];
+        put: operations["update_playlist_api_libraries__library_id__playlists__playlist_id__put"];
         post?: never;
         /**
          * Delete Playlist
          * @description Delete the playlist here, and (by default) in Plex too.
          */
-        delete: operations["delete_playlist_api_servers__server_id__playlists__playlist_id__delete"];
+        delete: operations["delete_playlist_api_libraries__library_id__playlists__playlist_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/playlists/{playlist_id}/build": {
+    "/api/libraries/{library_id}/playlists/{playlist_id}/build": {
         parameters: {
             query?: never;
             header?: never;
@@ -2135,14 +2135,14 @@ export interface paths {
         get?: never;
         put?: never;
         /** Rebuild Playlist */
-        post: operations["rebuild_playlist_api_servers__server_id__playlists__playlist_id__build_post"];
+        post: operations["rebuild_playlist_api_libraries__library_id__playlists__playlist_id__build_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/playlists/{playlist_id}/export.m3u8": {
+    "/api/libraries/{library_id}/playlists/{playlist_id}/export.m3u8": {
         parameters: {
             query?: never;
             header?: never;
@@ -2154,7 +2154,7 @@ export interface paths {
          * @description The songs of the last build as an M3U8 (UTF-8) file, for other players. Paths are as Plex
          *     sees them, or relative to the music library's root folder.
          */
-        get: operations["export_m3u_api_servers__server_id__playlists__playlist_id__export_m3u8_get"];
+        get: operations["export_m3u_api_libraries__library_id__playlists__playlist_id__export_m3u8_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2163,7 +2163,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/playlists/import/preview": {
+    "/api/libraries/{library_id}/playlists/import/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -2177,14 +2177,14 @@ export interface paths {
          * @description Read a playlist file (CSV such as Exportify's, M3U, JSPF) and match its songs to the
          *     library on this server. Nothing is made until it's confirmed.
          */
-        post: operations["preview_import_api_servers__server_id__playlists_import_preview_post"];
+        post: operations["preview_import_api_libraries__library_id__playlists_import_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/playlists/import/spotify": {
+    "/api/libraries/{library_id}/playlists/import/spotify": {
         parameters: {
             query?: never;
             header?: never;
@@ -2197,14 +2197,14 @@ export interface paths {
          * Preview Spotify
          * @description Read a public Spotify playlist (its link) and match its songs, like a file.
          */
-        post: operations["preview_spotify_api_servers__server_id__playlists_import_spotify_post"];
+        post: operations["preview_spotify_api_libraries__library_id__playlists_import_spotify_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/playlists/import/tidal": {
+    "/api/libraries/{library_id}/playlists/import/tidal": {
         parameters: {
             query?: never;
             header?: never;
@@ -2217,14 +2217,14 @@ export interface paths {
          * Preview Tidal
          * @description Read a public Tidal playlist (its link) and match its songs, like a file.
          */
-        post: operations["preview_tidal_api_servers__server_id__playlists_import_tidal_post"];
+        post: operations["preview_tidal_api_libraries__library_id__playlists_import_tidal_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/playlists/import": {
+    "/api/libraries/{library_id}/playlists/import": {
         parameters: {
             query?: never;
             header?: never;
@@ -2237,14 +2237,14 @@ export interface paths {
          * Create Import
          * @description Make the imported playlist in Plex (under the user's own account), songs in order.
          */
-        post: operations["create_import_api_servers__server_id__playlists_import_post"];
+        post: operations["create_import_api_libraries__library_id__playlists_import_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/playlist-art/presets": {
+    "/api/libraries/{library_id}/playlist-art/presets": {
         parameters: {
             query?: never;
             header?: never;
@@ -2255,17 +2255,17 @@ export interface paths {
          * List Presets
          * @description The server's looks for playlist images (a starter set until its owner changes them).
          */
-        get: operations["list_presets_api_servers__server_id__playlist_art_presets_get"];
+        get: operations["list_presets_api_libraries__library_id__playlist_art_presets_get"];
         put?: never;
         /** Add Preset */
-        post: operations["add_preset_api_servers__server_id__playlist_art_presets_post"];
+        post: operations["add_preset_api_libraries__library_id__playlist_art_presets_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/playlist-art/presets/{preset_id}": {
+    "/api/libraries/{library_id}/playlist-art/presets/{preset_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2274,16 +2274,16 @@ export interface paths {
         };
         get?: never;
         /** Update Preset */
-        put: operations["update_preset_api_servers__server_id__playlist_art_presets__preset_id__put"];
+        put: operations["update_preset_api_libraries__library_id__playlist_art_presets__preset_id__put"];
         post?: never;
         /** Delete Preset */
-        delete: operations["delete_preset_api_servers__server_id__playlist_art_presets__preset_id__delete"];
+        delete: operations["delete_preset_api_libraries__library_id__playlist_art_presets__preset_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/playlist-art/presets/{preset_id}/role": {
+    "/api/libraries/{library_id}/playlist-art/presets/{preset_id}/role": {
         parameters: {
             query?: never;
             header?: never;
@@ -2295,7 +2295,7 @@ export interface paths {
          * Set Role
          * @description Make a preset the default for one-click playlists, or the one for gig playlists.
          */
-        put: operations["set_role_api_servers__server_id__playlist_art_presets__preset_id__role_put"];
+        put: operations["set_role_api_libraries__library_id__playlist_art_presets__preset_id__role_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2303,7 +2303,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/playlist-art/preview": {
+    "/api/libraries/{library_id}/playlist-art/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -2316,14 +2316,14 @@ export interface paths {
          * Preview
          * @description An image in a style, for a name: what it looks like, and whether the name fits.
          */
-        post: operations["preview_api_servers__server_id__playlist_art_preview_post"];
+        post: operations["preview_api_libraries__library_id__playlist_art_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/playlist-art/uploads": {
+    "/api/libraries/{library_id}/playlist-art/uploads": {
         parameters: {
             query?: never;
             header?: never;
@@ -2336,14 +2336,14 @@ export interface paths {
          * Upload
          * @description Upload an image for a playlist (the raw bytes as the request body): cropped to a square.
          */
-        post: operations["upload_api_servers__server_id__playlist_art_uploads_post"];
+        post: operations["upload_api_libraries__library_id__playlist_art_uploads_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/playlist-art/artist-photos": {
+    "/api/libraries/{library_id}/playlist-art/artist-photos": {
         parameters: {
             query?: never;
             header?: never;
@@ -2354,7 +2354,7 @@ export interface paths {
          * Artist Photos
          * @description An artist's photos on fanart.tv, to choose one for a playlist's image.
          */
-        get: operations["artist_photos_api_servers__server_id__playlist_art_artist_photos_get"];
+        get: operations["artist_photos_api_libraries__library_id__playlist_art_artist_photos_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2363,7 +2363,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/playlist-art/artist-photo": {
+    "/api/libraries/{library_id}/playlist-art/artist-photo": {
         parameters: {
             query?: never;
             header?: never;
@@ -2374,7 +2374,7 @@ export interface paths {
          * Artist Photo
          * @description A small version of a fanart.tv photo (fanart.tv's own preview), for choosing one.
          */
-        get: operations["artist_photo_api_servers__server_id__playlist_art_artist_photo_get"];
+        get: operations["artist_photo_api_libraries__library_id__playlist_art_artist_photo_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2383,7 +2383,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/playlist-art/unsplash": {
+    "/api/libraries/{library_id}/playlist-art/unsplash": {
         parameters: {
             query?: never;
             header?: never;
@@ -2394,7 +2394,7 @@ export interface paths {
          * Search Unsplash
          * @description Photos on Unsplash for a playlist's image.
          */
-        get: operations["search_unsplash_api_servers__server_id__playlist_art_unsplash_get"];
+        get: operations["search_unsplash_api_libraries__library_id__playlist_art_unsplash_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2403,7 +2403,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/playlist-art/unsplash/chosen": {
+    "/api/libraries/{library_id}/playlist-art/unsplash/chosen": {
         parameters: {
             query?: never;
             header?: never;
@@ -2416,14 +2416,14 @@ export interface paths {
          * Unsplash Chosen
          * @description Tell Unsplash a photo was chosen (it counts downloads), as its guidelines ask.
          */
-        post: operations["unsplash_chosen_api_servers__server_id__playlist_art_unsplash_chosen_post"];
+        post: operations["unsplash_chosen_api_libraries__library_id__playlist_art_unsplash_chosen_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/player/tracks/{rating_key}/stream": {
+    "/api/libraries/{library_id}/player/tracks/{rating_key}/stream": {
         parameters: {
             query?: never;
             header?: never;
@@ -2434,7 +2434,7 @@ export interface paths {
          * Stream
          * @description A track's file as it is (FLAC, MP3, …), or converted, with byte ranges for seeking.
          */
-        get: operations["stream_api_servers__server_id__player_tracks__rating_key__stream_get"];
+        get: operations["stream_api_libraries__library_id__player_tracks__rating_key__stream_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2443,7 +2443,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/player/albums/{rating_key}/neighbour": {
+    "/api/libraries/{library_id}/player/albums/{rating_key}/neighbour": {
         parameters: {
             query?: never;
             header?: never;
@@ -2457,7 +2457,7 @@ export interface paths {
          *     oldest, the newest), as long as it's another album. 404: none, or the album has no
          *     date.
          */
-        get: operations["album_neighbour_api_servers__server_id__player_albums__rating_key__neighbour_get"];
+        get: operations["album_neighbour_api_libraries__library_id__player_albums__rating_key__neighbour_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2466,7 +2466,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/player/recent": {
+    "/api/libraries/{library_id}/player/recent": {
         parameters: {
             query?: never;
             header?: never;
@@ -2478,7 +2478,7 @@ export interface paths {
          * @description The albums played lately, the latest first: from the listening history (every play
          *     Plex saw, from Plexamp, Humpback or anywhere, radios and all), each album once.
          */
-        get: operations["recently_played_api_servers__server_id__player_recent_get"];
+        get: operations["recently_played_api_libraries__library_id__player_recent_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2487,7 +2487,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/player/tracks/{rating_key}/levels": {
+    "/api/libraries/{library_id}/player/tracks/{rating_key}/levels": {
         parameters: {
             query?: never;
             header?: never;
@@ -2499,7 +2499,7 @@ export interface paths {
          * @description A track's loudness along it, read from the file itself (the first time it's asked
          *     for, then kept).
          */
-        get: operations["levels_api_servers__server_id__player_tracks__rating_key__levels_get"];
+        get: operations["levels_api_libraries__library_id__player_tracks__rating_key__levels_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2508,7 +2508,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/player/tracks/{rating_key}/lyrics": {
+    "/api/libraries/{library_id}/player/tracks/{rating_key}/lyrics": {
         parameters: {
             query?: never;
             header?: never;
@@ -2519,7 +2519,7 @@ export interface paths {
          * Lyrics
          * @description A track's lyrics, timed by the word or the line, or plain: from its own files.
          */
-        get: operations["lyrics_api_servers__server_id__player_tracks__rating_key__lyrics_get"];
+        get: operations["lyrics_api_libraries__library_id__player_tracks__rating_key__lyrics_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2528,7 +2528,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/player/queues": {
+    "/api/libraries/{library_id}/player/queues": {
         parameters: {
             query?: never;
             header?: never;
@@ -2541,14 +2541,14 @@ export interface paths {
          * Create Queue
          * @description Start a play queue (as Plexamp starts one: with each song's loudness ramps).
          */
-        post: operations["create_queue_api_servers__server_id__player_queues_post"];
+        post: operations["create_queue_api_libraries__library_id__player_queues_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/player/queues/{queue_id}": {
+    "/api/libraries/{library_id}/player/queues/{queue_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2559,7 +2559,7 @@ export interface paths {
          * Get Queue
          * @description Part of a queue: `window` songs either side of item `center` (or the selected one).
          */
-        get: operations["get_queue_api_servers__server_id__player_queues__queue_id__get"];
+        get: operations["get_queue_api_libraries__library_id__player_queues__queue_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2568,7 +2568,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/player/queues/{queue_id}/items": {
+    "/api/libraries/{library_id}/player/queues/{queue_id}/items": {
         parameters: {
             query?: never;
             header?: never;
@@ -2581,14 +2581,14 @@ export interface paths {
          * Add To Queue
          * @description Put songs into the queue, in exactly this order (after an item, or at the end).
          */
-        post: operations["add_to_queue_api_servers__server_id__player_queues__queue_id__items_post"];
+        post: operations["add_to_queue_api_libraries__library_id__player_queues__queue_id__items_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/player/queues/{queue_id}/items/{item_id}/move": {
+    "/api/libraries/{library_id}/player/queues/{queue_id}/items/{item_id}/move": {
         parameters: {
             query?: never;
             header?: never;
@@ -2598,14 +2598,14 @@ export interface paths {
         get?: never;
         put?: never;
         /** Move In Queue */
-        post: operations["move_in_queue_api_servers__server_id__player_queues__queue_id__items__item_id__move_post"];
+        post: operations["move_in_queue_api_libraries__library_id__player_queues__queue_id__items__item_id__move_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/player/queues/{queue_id}/shuffle": {
+    "/api/libraries/{library_id}/player/queues/{queue_id}/shuffle": {
         parameters: {
             query?: never;
             header?: never;
@@ -2618,14 +2618,14 @@ export interface paths {
          * Shuffle Queue
          * @description Shuffle what's after the playing song, or put the queue back in its order.
          */
-        post: operations["shuffle_queue_api_servers__server_id__player_queues__queue_id__shuffle_post"];
+        post: operations["shuffle_queue_api_libraries__library_id__player_queues__queue_id__shuffle_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/player/queues/{queue_id}/items/{item_id}": {
+    "/api/libraries/{library_id}/player/queues/{queue_id}/items/{item_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2636,13 +2636,13 @@ export interface paths {
         put?: never;
         post?: never;
         /** Remove From Queue */
-        delete: operations["remove_from_queue_api_servers__server_id__player_queues__queue_id__items__item_id__delete"];
+        delete: operations["remove_from_queue_api_libraries__library_id__player_queues__queue_id__items__item_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/player/timeline": {
+    "/api/libraries/{library_id}/player/timeline": {
         parameters: {
             query?: never;
             header?: never;
@@ -2657,14 +2657,14 @@ export interface paths {
          *     With history off (the player's settings) nothing is: no play in the history, and nothing
          *     scrobbled.
          */
-        post: operations["timeline_api_servers__server_id__player_timeline_post"];
+        post: operations["timeline_api_libraries__library_id__player_timeline_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/player/moar": {
+    "/api/libraries/{library_id}/player/moar": {
         parameters: {
             query?: never;
             header?: never;
@@ -2678,14 +2678,14 @@ export interface paths {
          * @description The song MOAR! adds after this one, by the person's MOAR! settings (it's remembered,
          *     and left out for 30 days). 404: nothing new to add.
          */
-        post: operations["moar_pick_api_servers__server_id__player_moar_post"];
+        post: operations["moar_pick_api_libraries__library_id__player_moar_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/player/moar/seen": {
+    "/api/libraries/{library_id}/player/moar/seen": {
         parameters: {
             query?: never;
             header?: never;
@@ -2693,20 +2693,20 @@ export interface paths {
             cookie?: never;
         };
         /** Moar Seen */
-        get: operations["moar_seen_api_servers__server_id__player_moar_seen_get"];
+        get: operations["moar_seen_api_libraries__library_id__player_moar_seen_get"];
         put?: never;
         post?: never;
         /**
          * Moar Forget
          * @description Forget what MOAR! has added (it may pick those again).
          */
-        delete: operations["moar_forget_api_servers__server_id__player_moar_seen_delete"];
+        delete: operations["moar_forget_api_libraries__library_id__player_moar_seen_delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/player/sessions": {
+    "/api/libraries/{library_id}/player/sessions": {
         parameters: {
             query?: never;
             header?: never;
@@ -2717,17 +2717,17 @@ export interface paths {
          * List Sessions
          * @description The saved sessions, newest first (older than a week: gone).
          */
-        get: operations["list_sessions_api_servers__server_id__player_sessions_get"];
+        get: operations["list_sessions_api_libraries__library_id__player_sessions_get"];
         put?: never;
         /** Save Session */
-        post: operations["save_session_api_servers__server_id__player_sessions_post"];
+        post: operations["save_session_api_libraries__library_id__player_sessions_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/player/sessions/{session_id}": {
+    "/api/libraries/{library_id}/player/sessions/{session_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2741,13 +2741,13 @@ export interface paths {
          * Delete Session
          * @description Forget one (resuming one does too, from the client).
          */
-        delete: operations["delete_session_api_servers__server_id__player_sessions__session_id__delete"];
+        delete: operations["delete_session_api_libraries__library_id__player_sessions__session_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/radio/stations": {
+    "/api/libraries/{library_id}/radio/stations": {
         parameters: {
             query?: never;
             header?: never;
@@ -2755,17 +2755,17 @@ export interface paths {
             cookie?: never;
         };
         /** List Stations */
-        get: operations["list_stations_api_servers__server_id__radio_stations_get"];
+        get: operations["list_stations_api_libraries__library_id__radio_stations_get"];
         put?: never;
         /** Create Station */
-        post: operations["create_station_api_servers__server_id__radio_stations_post"];
+        post: operations["create_station_api_libraries__library_id__radio_stations_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/radio/stations/{station_id}": {
+    "/api/libraries/{library_id}/radio/stations/{station_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2774,16 +2774,16 @@ export interface paths {
         };
         get?: never;
         /** Update Station */
-        put: operations["update_station_api_servers__server_id__radio_stations__station_id__put"];
+        put: operations["update_station_api_libraries__library_id__radio_stations__station_id__put"];
         post?: never;
         /** Delete Station */
-        delete: operations["delete_station_api_servers__server_id__radio_stations__station_id__delete"];
+        delete: operations["delete_station_api_libraries__library_id__radio_stations__station_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/radio/stations/{station_id}/picture": {
+    "/api/libraries/{library_id}/radio/stations/{station_id}/picture": {
         parameters: {
             query?: never;
             header?: never;
@@ -2795,7 +2795,7 @@ export interface paths {
          * @description A station's picture: its name in its playlist image look, in its own colours if it has
          *     them (drawn once, then kept).
          */
-        get: operations["station_picture_api_servers__server_id__radio_stations__station_id__picture_get"];
+        get: operations["station_picture_api_libraries__library_id__radio_stations__station_id__picture_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2804,7 +2804,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/radio/next": {
+    "/api/libraries/{library_id}/radio/next": {
         parameters: {
             query?: never;
             header?: never;
@@ -2818,14 +2818,14 @@ export interface paths {
          * @description The next songs for a station (sent as it is, so a draft or changed dials play too),
          *     going on from what it has played.
          */
-        post: operations["next_songs_api_servers__server_id__radio_next_post"];
+        post: operations["next_songs_api_libraries__library_id__radio_next_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/radio/dj": {
+    "/api/libraries/{library_id}/radio/dj": {
         parameters: {
             query?: never;
             header?: never;
@@ -2839,14 +2839,14 @@ export interface paths {
          * @description A DJ on what's playing (an album, a playlist, tracks): its tracks to go right after the
          *     one that just started (none when it has nothing to add there).
          */
-        post: operations["dj_songs_api_servers__server_id__radio_dj_post"];
+        post: operations["dj_songs_api_libraries__library_id__radio_dj_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/tracks/{rating_key}/preview": {
+    "/api/libraries/{library_id}/tracks/{rating_key}/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -2858,7 +2858,7 @@ export interface paths {
          * @description Prepare a song's preview clip (the first time takes a few seconds) and say where to
          *     play it from: where the music starts, after any silence.
          */
-        get: operations["preview_info_api_servers__server_id__tracks__rating_key__preview_get"];
+        get: operations["preview_info_api_libraries__library_id__tracks__rating_key__preview_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2867,7 +2867,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/tracks/{rating_key}/preview.m4a": {
+    "/api/libraries/{library_id}/tracks/{rating_key}/preview.m4a": {
         parameters: {
             query?: never;
             header?: never;
@@ -2878,7 +2878,7 @@ export interface paths {
          * Preview File
          * @description The clip itself (AAC, 40 s), with byte ranges for the audio player.
          */
-        get: operations["preview_file_api_servers__server_id__tracks__rating_key__preview_m4a_get"];
+        get: operations["preview_file_api_libraries__library_id__tracks__rating_key__preview_m4a_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2887,7 +2887,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/game/round": {
+    "/api/libraries/{library_id}/game/round": {
         parameters: {
             query?: never;
             header?: never;
@@ -2898,7 +2898,7 @@ export interface paths {
          * Game Round
          * @description The song to play for a game round (not played: very short titles, silent intros).
          */
-        get: operations["game_round_api_servers__server_id__game_round_get"];
+        get: operations["game_round_api_libraries__library_id__game_round_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2907,7 +2907,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/game/search": {
+    "/api/libraries/{library_id}/game/search": {
         parameters: {
             query?: never;
             header?: never;
@@ -2920,7 +2920,7 @@ export interface paths {
          *     `q` (artists and albums: starts with it, for one or two letters: "U2"). With `artist`,
          *     that artist's songs (their most popular ones when `q` is empty).
          */
-        get: operations["game_search_api_servers__server_id__game_search_get"];
+        get: operations["game_search_api_libraries__library_id__game_search_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2929,7 +2929,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/game/check": {
+    "/api/libraries/{library_id}/game/check": {
         parameters: {
             query?: never;
             header?: never;
@@ -2944,14 +2944,14 @@ export interface paths {
          *     of it with the same title), or the same artist. In song and album modes, also whether
          *     the guess (or the artist picked) is by the right artist.
          */
-        post: operations["game_check_api_servers__server_id__game_check_post"];
+        post: operations["game_check_api_libraries__library_id__game_check_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/game/playlists": {
+    "/api/libraries/{library_id}/game/playlists": {
         parameters: {
             query?: never;
             header?: never;
@@ -2962,7 +2962,7 @@ export interface paths {
          * Game Playlists
          * @description Names of your regular audio playlists in Plex (for the game's settings).
          */
-        get: operations["game_playlists_api_servers__server_id__game_playlists_get"];
+        get: operations["game_playlists_api_libraries__library_id__game_playlists_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2971,7 +2971,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/game/playlist": {
+    "/api/libraries/{library_id}/game/playlist": {
         parameters: {
             query?: never;
             header?: never;
@@ -2985,7 +2985,7 @@ export interface paths {
          * @description Add the card's artist's five most popular songs to your game playlist in Plex (made
          *     when it doesn't exist yet). Songs already in it are left out.
          */
-        post: operations["add_to_game_playlist_api_servers__server_id__game_playlist_post"];
+        post: operations["add_to_game_playlist_api_libraries__library_id__game_playlist_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3237,7 +3237,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/gigs/artist/{server_id}/{rating_key}": {
+    "/api/gigs/artist/{library_id}/{rating_key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3249,7 +3249,7 @@ export interface paths {
          * @description The gigs you've been to where a library artist played, newest first (matched by the
          *     library link, or by name for gigs added before the artist was in the library).
          */
-        get: operations["artist_gigs_api_gigs_artist__server_id___rating_key__get"];
+        get: operations["artist_gigs_api_gigs_artist__library_id___rating_key__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3369,7 +3369,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/summary": {
+    "/api/libraries/{library_id}/files/summary": {
         parameters: {
             query?: never;
             header?: never;
@@ -3377,7 +3377,7 @@ export interface paths {
             cookie?: never;
         };
         /** Files Summary */
-        get: operations["files_summary_api_servers__server_id__files_summary_get"];
+        get: operations["files_summary_api_libraries__library_id__files_summary_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3386,7 +3386,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/scans": {
+    "/api/libraries/{library_id}/files/scans": {
         parameters: {
             query?: never;
             header?: never;
@@ -3399,14 +3399,14 @@ export interface paths {
          * Start Scan
          * @description Scan the music folder (in the worker): new and changed files' tags are read.
          */
-        post: operations["start_scan_api_servers__server_id__files_scans_post"];
+        post: operations["start_scan_api_libraries__library_id__files_scans_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/albums/{album_key}": {
+    "/api/libraries/{library_id}/files/albums/{album_key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3417,7 +3417,7 @@ export interface paths {
          * Album Files
          * @description An album's songs: Plex's metadata next to the tags in their files.
          */
-        get: operations["album_files_api_servers__server_id__files_albums__album_key__get"];
+        get: operations["album_files_api_libraries__library_id__files_albums__album_key__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3426,7 +3426,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/settings": {
+    "/api/libraries/{library_id}/files/settings": {
         parameters: {
             query?: never;
             header?: never;
@@ -3438,7 +3438,7 @@ export interface paths {
          * Files Settings
          * @description Allow (or stop) editing tags: it writes to the music files.
          */
-        put: operations["files_settings_api_servers__server_id__files_settings_put"];
+        put: operations["files_settings_api_libraries__library_id__files_settings_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3446,7 +3446,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/edits": {
+    "/api/libraries/{library_id}/files/edits": {
         parameters: {
             query?: never;
             header?: never;
@@ -3460,14 +3460,14 @@ export interface paths {
          * @description Change tags in music files. The changes are recorded first, then the worker writes
          *     them; a file that changed since it was scanned isn't overwritten (a conflict).
          */
-        post: operations["edit_tags_api_servers__server_id__files_edits_post"];
+        post: operations["edit_tags_api_libraries__library_id__files_edits_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/undo": {
+    "/api/libraries/{library_id}/files/undo": {
         parameters: {
             query?: never;
             header?: never;
@@ -3481,14 +3481,14 @@ export interface paths {
          * @description Put back the values from before the given changes (any of them: a whole edit, or
          *     picked ones). An undo is an edit too: it's recorded, and can itself be undone.
          */
-        post: operations["undo_tags_api_servers__server_id__files_undo_post"];
+        post: operations["undo_tags_api_libraries__library_id__files_undo_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/changes": {
+    "/api/libraries/{library_id}/files/changes": {
         parameters: {
             query?: never;
             header?: never;
@@ -3500,7 +3500,7 @@ export interface paths {
          * @description Edits (newest first) that changed an album's or an artist's files, or any: only
          *     those that wrote something, unless `everything` (the others are on Settings → About → Jobs).
          */
-        get: operations["tag_history_api_servers__server_id__files_changes_get"];
+        get: operations["tag_history_api_libraries__library_id__files_changes_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3509,7 +3509,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/plex-sync/preview": {
+    "/api/libraries/{library_id}/files/plex-sync/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -3522,14 +3522,14 @@ export interface paths {
          * Plex Sync Preview
          * @description What writing Plex's metadata to the files would change (nothing is written).
          */
-        post: operations["plex_sync_preview_api_servers__server_id__files_plex_sync_preview_post"];
+        post: operations["plex_sync_preview_api_libraries__library_id__files_plex_sync_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/plex-sync": {
+    "/api/libraries/{library_id}/files/plex-sync": {
         parameters: {
             query?: never;
             header?: never;
@@ -3542,14 +3542,14 @@ export interface paths {
          * Plex Sync
          * @description Write Plex's metadata to the files: recorded as one edit (undo it as a whole).
          */
-        post: operations["plex_sync_api_servers__server_id__files_plex_sync_post"];
+        post: operations["plex_sync_api_libraries__library_id__files_plex_sync_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/cover-tags/preview": {
+    "/api/libraries/{library_id}/files/cover-tags/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -3562,14 +3562,14 @@ export interface paths {
          * Cover Tags Preview
          * @description Which files would get the original artist of the cover they are (nothing is written).
          */
-        post: operations["cover_tags_preview_api_servers__server_id__files_cover_tags_preview_post"];
+        post: operations["cover_tags_preview_api_libraries__library_id__files_cover_tags_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/cover-tags": {
+    "/api/libraries/{library_id}/files/cover-tags": {
         parameters: {
             query?: never;
             header?: never;
@@ -3583,14 +3583,14 @@ export interface paths {
          * @description Write the original artist into the files of covers: recorded as one edit (undo it as a
          *     whole).
          */
-        post: operations["cover_tags_api_servers__server_id__files_cover_tags_post"];
+        post: operations["cover_tags_api_libraries__library_id__files_cover_tags_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/musicbrainz/search": {
+    "/api/libraries/{library_id}/files/musicbrainz/search": {
         parameters: {
             query?: never;
             header?: never;
@@ -3601,7 +3601,7 @@ export interface paths {
          * Musicbrainz Search
          * @description Releases on MusicBrainz by album title (and artist); a release link finds that one.
          */
-        get: operations["musicbrainz_search_api_servers__server_id__files_musicbrainz_search_get"];
+        get: operations["musicbrainz_search_api_libraries__library_id__files_musicbrainz_search_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3610,7 +3610,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/musicbrainz/cover/{release_id}": {
+    "/api/libraries/{library_id}/files/musicbrainz/cover/{release_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3621,7 +3621,7 @@ export interface paths {
          * Musicbrainz Cover
          * @description A release's front cover from the Cover Art Archive (kept under /data).
          */
-        get: operations["musicbrainz_cover_api_servers__server_id__files_musicbrainz_cover__release_id__get"];
+        get: operations["musicbrainz_cover_api_libraries__library_id__files_musicbrainz_cover__release_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3630,7 +3630,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/albums/{album_key}/musicbrainz/preview": {
+    "/api/libraries/{library_id}/files/albums/{album_key}/musicbrainz/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -3644,14 +3644,14 @@ export interface paths {
          * @description A release's tracks, which file is which (matched automatically unless given), and the
          *     tags that would change. Nothing is written.
          */
-        post: operations["musicbrainz_preview_api_servers__server_id__files_albums__album_key__musicbrainz_preview_post"];
+        post: operations["musicbrainz_preview_api_libraries__library_id__files_albums__album_key__musicbrainz_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/albums/{album_key}/musicbrainz": {
+    "/api/libraries/{library_id}/files/albums/{album_key}/musicbrainz": {
         parameters: {
             query?: never;
             header?: never;
@@ -3664,14 +3664,14 @@ export interface paths {
          * Musicbrainz Apply
          * @description Write a release's tags to the album's files, as one edit (undo it from the history).
          */
-        post: operations["musicbrainz_apply_api_servers__server_id__files_albums__album_key__musicbrainz_post"];
+        post: operations["musicbrainz_apply_api_libraries__library_id__files_albums__album_key__musicbrainz_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/albums/{album_key}/nfo": {
+    "/api/libraries/{library_id}/files/albums/{album_key}/nfo": {
         parameters: {
             query?: never;
             header?: never;
@@ -3682,7 +3682,7 @@ export interface paths {
          * Album Nfo
          * @description The album.nfo in the album's folder (or the folder above its disc folders).
          */
-        get: operations["album_nfo_api_servers__server_id__files_albums__album_key__nfo_get"];
+        get: operations["album_nfo_api_libraries__library_id__files_albums__album_key__nfo_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3691,7 +3691,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/artists/{artist_key}/nfo": {
+    "/api/libraries/{library_id}/files/artists/{artist_key}/nfo": {
         parameters: {
             query?: never;
             header?: never;
@@ -3703,7 +3703,7 @@ export interface paths {
          * @description The artist.nfo in the folder above the artist's albums (the closest one to most of
          *     their files).
          */
-        get: operations["artist_nfo_api_servers__server_id__files_artists__artist_key__nfo_get"];
+        get: operations["artist_nfo_api_libraries__library_id__files_artists__artist_key__nfo_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3712,7 +3712,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/pictures/{sha1}.jpg": {
+    "/api/libraries/{library_id}/files/pictures/{sha1}.jpg": {
         parameters: {
             query?: never;
             header?: never;
@@ -3723,7 +3723,7 @@ export interface paths {
          * Picture
          * @description A cover's thumbnail (made by the worker when it saw the picture).
          */
-        get: operations["picture_api_servers__server_id__files_pictures__sha1__jpg_get"];
+        get: operations["picture_api_libraries__library_id__files_pictures__sha1__jpg_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3732,7 +3732,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/albums/{album_key}/artwork": {
+    "/api/libraries/{library_id}/files/albums/{album_key}/artwork": {
         parameters: {
             query?: never;
             header?: never;
@@ -3740,7 +3740,7 @@ export interface paths {
             cookie?: never;
         };
         /** Album Artwork */
-        get: operations["album_artwork_api_servers__server_id__files_albums__album_key__artwork_get"];
+        get: operations["album_artwork_api_libraries__library_id__files_albums__album_key__artwork_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3749,7 +3749,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/albums/{album_key}/artwork/embed": {
+    "/api/libraries/{library_id}/files/albums/{album_key}/artwork/embed": {
         parameters: {
             query?: never;
             header?: never;
@@ -3762,14 +3762,14 @@ export interface paths {
          * Embed Cover
          * @description Put one cover in every song of the album (resized for players), as one edit.
          */
-        post: operations["embed_cover_api_servers__server_id__files_albums__album_key__artwork_embed_post"];
+        post: operations["embed_cover_api_libraries__library_id__files_albums__album_key__artwork_embed_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/albums/{album_key}/artwork/folder": {
+    "/api/libraries/{library_id}/files/albums/{album_key}/artwork/folder": {
         parameters: {
             query?: never;
             header?: never;
@@ -3783,14 +3783,14 @@ export interface paths {
          * @description Save a cover.jpg (or folder.jpg) in the album's folder, as an edit (undo removes it, or
          *     puts back the one it replaced).
          */
-        post: operations["folder_cover_api_servers__server_id__files_albums__album_key__artwork_folder_post"];
+        post: operations["folder_cover_api_libraries__library_id__files_albums__album_key__artwork_folder_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/artwork/summary": {
+    "/api/libraries/{library_id}/files/artwork/summary": {
         parameters: {
             query?: never;
             header?: never;
@@ -3798,7 +3798,7 @@ export interface paths {
             cookie?: never;
         };
         /** Artwork Summary */
-        get: operations["artwork_summary_api_servers__server_id__files_artwork_summary_get"];
+        get: operations["artwork_summary_api_libraries__library_id__files_artwork_summary_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3807,7 +3807,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/artwork/shrink": {
+    "/api/libraries/{library_id}/files/artwork/shrink": {
         parameters: {
             query?: never;
             header?: never;
@@ -3820,14 +3820,14 @@ export interface paths {
          * Shrink Covers
          * @description Make every oversized embedded cover player-sized (one edit; undo puts them back).
          */
-        post: operations["shrink_covers_api_servers__server_id__files_artwork_shrink_post"];
+        post: operations["shrink_covers_api_libraries__library_id__files_artwork_shrink_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/unknown": {
+    "/api/libraries/{library_id}/files/unknown": {
         parameters: {
             query?: never;
             header?: never;
@@ -3841,7 +3841,7 @@ export interface paths {
          *     (`folder`, in the music folder `music_folder` where the library has several), else
          *     none.
          */
-        get: operations["unknown_files_api_servers__server_id__files_unknown_get"];
+        get: operations["unknown_files_api_libraries__library_id__files_unknown_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3850,7 +3850,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/identify": {
+    "/api/libraries/{library_id}/files/identify": {
         parameters: {
             query?: never;
             header?: never;
@@ -3858,21 +3858,21 @@ export interface paths {
             cookie?: never;
         };
         /** Identify Status */
-        get: operations["identify_status_api_servers__server_id__files_identify_get"];
+        get: operations["identify_status_api_libraries__library_id__files_identify_get"];
         put?: never;
         /**
          * Start Identify
          * @description Identify files by sound (in the worker): a kind of unknown file, picked files, or an
          *     album's. Files identified before are only looked up again when asked.
          */
-        post: operations["start_identify_api_servers__server_id__files_identify_post"];
+        post: operations["start_identify_api_libraries__library_id__files_identify_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/identify/preview": {
+    "/api/libraries/{library_id}/files/identify/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -3885,14 +3885,14 @@ export interface paths {
          * Identify Preview
          * @description The tags the chosen matches would change (nothing is written).
          */
-        post: operations["identify_preview_api_servers__server_id__files_identify_preview_post"];
+        post: operations["identify_preview_api_libraries__library_id__files_identify_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/identify/apply": {
+    "/api/libraries/{library_id}/files/identify/apply": {
         parameters: {
             query?: never;
             header?: never;
@@ -3905,14 +3905,14 @@ export interface paths {
          * Identify Apply
          * @description Write the chosen matches' tags, as one edit (undo it from the history).
          */
-        post: operations["identify_apply_api_servers__server_id__files_identify_apply_post"];
+        post: operations["identify_apply_api_libraries__library_id__files_identify_apply_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/albums/{album_key}/musicbrainz/suggested": {
+    "/api/libraries/{library_id}/files/albums/{album_key}/musicbrainz/suggested": {
         parameters: {
             query?: never;
             header?: never;
@@ -3923,7 +3923,7 @@ export interface paths {
          * Suggested Releases
          * @description The releases the album's files were identified on (by sound), most files first.
          */
-        get: operations["suggested_releases_api_servers__server_id__files_albums__album_key__musicbrainz_suggested_get"];
+        get: operations["suggested_releases_api_libraries__library_id__files_albums__album_key__musicbrainz_suggested_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3932,7 +3932,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/albums": {
+    "/api/libraries/{library_id}/files/albums": {
         parameters: {
             query?: never;
             header?: never;
@@ -3945,7 +3945,7 @@ export interface paths {
          *     Plex's metadata, without a MusicBrainz release ID, missing a title, artist, album or
          *     track number, or that couldn't be read. Sorted by artist, then year.
          */
-        get: operations["album_issues_api_servers__server_id__files_albums_get"];
+        get: operations["album_issues_api_libraries__library_id__files_albums_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3954,7 +3954,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/albums/{album_key}/musicbrainz/best": {
+    "/api/libraries/{library_id}/files/albums/{album_key}/musicbrainz/best": {
         parameters: {
             query?: never;
             header?: never;
@@ -3970,14 +3970,14 @@ export interface paths {
          *     release ID already in the files, by sound (most files), or by a near-certain search.
          *     Nothing is written.
          */
-        post: operations["best_release_api_servers__server_id__files_albums__album_key__musicbrainz_best_post"];
+        post: operations["best_release_api_libraries__library_id__files_albums__album_key__musicbrainz_best_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/albums/skipped": {
+    "/api/libraries/{library_id}/files/albums/skipped": {
         parameters: {
             query?: never;
             header?: never;
@@ -3991,14 +3991,14 @@ export interface paths {
          * @description Remember that you looked these albums up and skipped them (now), so the list can
          *     leave them out for a while.
          */
-        post: operations["skip_albums_api_servers__server_id__files_albums_skipped_post"];
+        post: operations["skip_albums_api_libraries__library_id__files_albums_skipped_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/albums/skipped/{album_key}": {
+    "/api/libraries/{library_id}/files/albums/skipped/{album_key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4012,13 +4012,13 @@ export interface paths {
          * Unskip Album
          * @description Forget that you skipped an album: it's listed again.
          */
-        delete: operations["unskip_album_api_servers__server_id__files_albums_skipped__album_key__delete"];
+        delete: operations["unskip_album_api_libraries__library_id__files_albums_skipped__album_key__delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/renames": {
+    "/api/libraries/{library_id}/files/renames": {
         parameters: {
             query?: never;
             header?: never;
@@ -4031,14 +4031,14 @@ export interface paths {
          * Plan Renames
          * @description Work out (in the worker) where an album's or an artist's files would go. Nothing moves.
          */
-        post: operations["plan_renames_api_servers__server_id__files_renames_post"];
+        post: operations["plan_renames_api_libraries__library_id__files_renames_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/renames/{job_id}": {
+    "/api/libraries/{library_id}/files/renames/{job_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4046,7 +4046,7 @@ export interface paths {
             cookie?: never;
         };
         /** Rename Plan */
-        get: operations["rename_plan_api_servers__server_id__files_renames__job_id__get"];
+        get: operations["rename_plan_api_libraries__library_id__files_renames__job_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4055,7 +4055,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/renames/{job_id}/apply": {
+    "/api/libraries/{library_id}/files/renames/{job_id}/apply": {
         parameters: {
             query?: never;
             header?: never;
@@ -4068,14 +4068,14 @@ export interface paths {
          * Apply Renames
          * @description Make the dry run's moves, as one edit (undo it from the history to move them back).
          */
-        post: operations["apply_renames_api_servers__server_id__files_renames__job_id__apply_post"];
+        post: operations["apply_renames_api_libraries__library_id__files_renames__job_id__apply_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/lyrics/coverage": {
+    "/api/libraries/{library_id}/files/lyrics/coverage": {
         parameters: {
             query?: never;
             header?: never;
@@ -4087,7 +4087,7 @@ export interface paths {
          * @description How many of the music folder's songs have which kind of lyrics (as of the last scan
          *     or lyrics edit).
          */
-        get: operations["lyrics_coverage_api_servers__server_id__files_lyrics_coverage_get"];
+        get: operations["lyrics_coverage_api_libraries__library_id__files_lyrics_coverage_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4096,7 +4096,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/lyrics": {
+    "/api/libraries/{library_id}/files/lyrics": {
         parameters: {
             query?: never;
             header?: never;
@@ -4110,14 +4110,14 @@ export interface paths {
          * @description Look up lyrics (in the worker) for the library or some albums. Nothing is written,
          *     unless `write` says where: then lyrics are written as they're found.
          */
-        post: operations["look_up_lyrics_api_servers__server_id__files_lyrics_post"];
+        post: operations["look_up_lyrics_api_libraries__library_id__files_lyrics_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/lyrics/latest": {
+    "/api/libraries/{library_id}/files/lyrics/latest": {
         parameters: {
             query?: never;
             header?: never;
@@ -4129,7 +4129,7 @@ export interface paths {
          * @description The last lyrics lookup for the whole library (or for anything: `scope=any`), if
          *     there's been one.
          */
-        get: operations["latest_lookup_api_servers__server_id__files_lyrics_latest_get"];
+        get: operations["latest_lookup_api_libraries__library_id__files_lyrics_latest_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4138,7 +4138,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/lyrics/{job_id}": {
+    "/api/libraries/{library_id}/files/lyrics/{job_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4149,7 +4149,7 @@ export interface paths {
          * Lyrics Plan
          * @description What's been found so far, and what writing it (to these places) would change.
          */
-        get: operations["lyrics_plan_api_servers__server_id__files_lyrics__job_id__get"];
+        get: operations["lyrics_plan_api_libraries__library_id__files_lyrics__job_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4158,7 +4158,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/lyrics/{job_id}/stop": {
+    "/api/libraries/{library_id}/files/lyrics/{job_id}/stop": {
         parameters: {
             query?: never;
             header?: never;
@@ -4172,14 +4172,14 @@ export interface paths {
          * @description Stop a lookup (what it found and wrote is kept), or cancel it: what it found is thrown
          *     away, and with `undo` what it wrote is taken out again (an undo edit).
          */
-        post: operations["stop_lookup_api_servers__server_id__files_lyrics__job_id__stop_post"];
+        post: operations["stop_lookup_api_libraries__library_id__files_lyrics__job_id__stop_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/lyrics/{job_id}/apply": {
+    "/api/libraries/{library_id}/files/lyrics/{job_id}/apply": {
         parameters: {
             query?: never;
             header?: never;
@@ -4192,14 +4192,14 @@ export interface paths {
          * Write Lyrics
          * @description Write the lyrics found, as one edit.
          */
-        post: operations["write_lyrics_api_servers__server_id__files_lyrics__job_id__apply_post"];
+        post: operations["write_lyrics_api_libraries__library_id__files_lyrics__job_id__apply_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/mixes": {
+    "/api/libraries/{library_id}/mixes": {
         parameters: {
             query?: never;
             header?: never;
@@ -4210,20 +4210,20 @@ export interface paths {
          * List Mixes
          * @description The person's mixes, the latest changed first.
          */
-        get: operations["list_mixes_api_servers__server_id__mixes_get"];
+        get: operations["list_mixes_api_libraries__library_id__mixes_get"];
         put?: never;
         /**
          * Keep Mix
          * @description Keep a mix, to come back to.
          */
-        post: operations["keep_mix_api_servers__server_id__mixes_post"];
+        post: operations["keep_mix_api_libraries__library_id__mixes_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/mixes/search": {
+    "/api/libraries/{library_id}/mixes/search": {
         parameters: {
             query?: never;
             header?: never;
@@ -4234,7 +4234,7 @@ export interface paths {
          * Search Songs
          * @description Songs to put on a mix, by title or artist, the most popular first, with their lengths.
          */
-        get: operations["search_songs_api_servers__server_id__mixes_search_get"];
+        get: operations["search_songs_api_libraries__library_id__mixes_search_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4243,7 +4243,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/mixes/{mix_id}": {
+    "/api/libraries/{library_id}/mixes/{mix_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4251,21 +4251,21 @@ export interface paths {
             cookie?: never;
         };
         /** Get Mix */
-        get: operations["get_mix_api_servers__server_id__mixes__mix_id__get"];
+        get: operations["get_mix_api_libraries__library_id__mixes__mix_id__get"];
         /** Change Mix */
-        put: operations["change_mix_api_servers__server_id__mixes__mix_id__put"];
+        put: operations["change_mix_api_libraries__library_id__mixes__mix_id__put"];
         post?: never;
         /**
          * Delete Mix
          * @description Throw a mix away (a link already made from it keeps working).
          */
-        delete: operations["delete_mix_api_servers__server_id__mixes__mix_id__delete"];
+        delete: operations["delete_mix_api_libraries__library_id__mixes__mix_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/mixes/{mix_id}/picture": {
+    "/api/libraries/{library_id}/mixes/{mix_id}/picture": {
         parameters: {
             query?: never;
             header?: never;
@@ -4273,7 +4273,7 @@ export interface paths {
             cookie?: never;
         };
         /** Mix Picture File */
-        get: operations["mix_picture_file_api_servers__server_id__mixes__mix_id__picture_get"];
+        get: operations["mix_picture_file_api_libraries__library_id__mixes__mix_id__picture_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4282,7 +4282,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/duplicates": {
+    "/api/libraries/{library_id}/files/duplicates": {
         parameters: {
             query?: never;
             header?: never;
@@ -4295,14 +4295,14 @@ export interface paths {
          * Find Duplicates
          * @description Look for duplicate files (in the worker). Nothing moves.
          */
-        post: operations["find_duplicates_api_servers__server_id__files_duplicates_post"];
+        post: operations["find_duplicates_api_libraries__library_id__files_duplicates_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/duplicates/latest": {
+    "/api/libraries/{library_id}/files/duplicates/latest": {
         parameters: {
             query?: never;
             header?: never;
@@ -4313,7 +4313,7 @@ export interface paths {
          * Latest Duplicates
          * @description The last check, if there's been one.
          */
-        get: operations["latest_duplicates_api_servers__server_id__files_duplicates_latest_get"];
+        get: operations["latest_duplicates_api_libraries__library_id__files_duplicates_latest_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4322,7 +4322,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/duplicates/{job_id}": {
+    "/api/libraries/{library_id}/files/duplicates/{job_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4330,7 +4330,7 @@ export interface paths {
             cookie?: never;
         };
         /** Duplicates */
-        get: operations["duplicates_api_servers__server_id__files_duplicates__job_id__get"];
+        get: operations["duplicates_api_libraries__library_id__files_duplicates__job_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4339,7 +4339,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/duplicates/{job_id}/apply": {
+    "/api/libraries/{library_id}/files/duplicates/{job_id}/apply": {
         parameters: {
             query?: never;
             header?: never;
@@ -4353,7 +4353,7 @@ export interface paths {
          * @description Move the chosen copies (and their lyrics files) out of the library, into a hidden
          *     folder in the music folder, as one edit.
          */
-        post: operations["remove_duplicates_api_servers__server_id__files_duplicates__job_id__apply_post"];
+        post: operations["remove_duplicates_api_libraries__library_id__files_duplicates__job_id__apply_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4459,7 +4459,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/albums": {
+    "/api/libraries/{library_id}/artwork/albums": {
         parameters: {
             query?: never;
             header?: never;
@@ -4472,7 +4472,7 @@ export interface paths {
          *     first, then the smallest), leaving out ones marked as fine. Low resolution is under
          *     `low_px` (600, 1000 or 1500) on the shorter side; `sort` orders them otherwise.
          */
-        get: operations["list_covers_api_servers__server_id__artwork_albums_get"];
+        get: operations["list_covers_api_libraries__library_id__artwork_albums_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4481,7 +4481,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/albums/sources": {
+    "/api/libraries/{library_id}/artwork/albums/sources": {
         parameters: {
             query?: never;
             header?: never;
@@ -4494,7 +4494,7 @@ export interface paths {
          *     Tidal and fanart.tv once an admin has set them up (checked when saved); web search
          *     while SearXNG answers.
          */
-        get: operations["cover_sources_api_servers__server_id__artwork_albums_sources_get"];
+        get: operations["cover_sources_api_libraries__library_id__artwork_albums_sources_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4503,7 +4503,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/albums/{rating_key}": {
+    "/api/libraries/{library_id}/artwork/albums/{rating_key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4514,7 +4514,7 @@ export interface paths {
          * Get Cover
          * @description One album and its cover, as the list has it (to change it from the album's page).
          */
-        get: operations["get_cover_api_servers__server_id__artwork_albums__rating_key__get"];
+        get: operations["get_cover_api_libraries__library_id__artwork_albums__rating_key__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4523,7 +4523,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/albums/{rating_key}/candidates": {
+    "/api/libraries/{library_id}/artwork/albums/{rating_key}/candidates": {
         parameters: {
             query?: never;
             header?: never;
@@ -4534,7 +4534,7 @@ export interface paths {
          * Candidates
          * @description Covers for the album from one source (with a note when there are none).
          */
-        get: operations["candidates_api_servers__server_id__artwork_albums__rating_key__candidates_get"];
+        get: operations["candidates_api_libraries__library_id__artwork_albums__rating_key__candidates_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4543,7 +4543,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/albums/{rating_key}/preview": {
+    "/api/libraries/{library_id}/artwork/albums/{rating_key}/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -4556,14 +4556,14 @@ export interface paths {
          * Preview
          * @description The cover as it would be saved (its size in X-Image-Width and X-Image-Height).
          */
-        post: operations["preview_api_servers__server_id__artwork_albums__rating_key__preview_post"];
+        post: operations["preview_api_libraries__library_id__artwork_albums__rating_key__preview_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/albums/{rating_key}/apply": {
+    "/api/libraries/{library_id}/artwork/albums/{rating_key}/apply": {
         parameters: {
             query?: never;
             header?: never;
@@ -4576,14 +4576,14 @@ export interface paths {
          * Apply
          * @description Make the cover the album's poster in Plex.
          */
-        post: operations["apply_api_servers__server_id__artwork_albums__rating_key__apply_post"];
+        post: operations["apply_api_libraries__library_id__artwork_albums__rating_key__apply_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/albums/{rating_key}/best": {
+    "/api/libraries/{library_id}/artwork/albums/{rating_key}/best": {
         parameters: {
             query?: never;
             header?: never;
@@ -4597,14 +4597,14 @@ export interface paths {
          * @description The best match saved to Plex: the biggest cover of this very album (same title and
          *     artist) on Deezer, iTunes, Tidal and the Cover Art Archive, at least 1000 x 1000.
          */
-        post: operations["apply_best_api_servers__server_id__artwork_albums__rating_key__best_post"];
+        post: operations["apply_best_api_libraries__library_id__artwork_albums__rating_key__best_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/albums/best": {
+    "/api/libraries/{library_id}/artwork/albums/best": {
         parameters: {
             query?: never;
             header?: never;
@@ -4619,14 +4619,14 @@ export interface paths {
          *     the ticked ones (in the background, a few seconds an album). A cover is only replaced by
          *     a bigger one, so "ok" upgrades the fine ones where a bigger version is found.
          */
-        post: operations["start_best_api_servers__server_id__artwork_albums_best_post"];
+        post: operations["start_best_api_libraries__library_id__artwork_albums_best_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/albums/{rating_key}/keep": {
+    "/api/libraries/{library_id}/artwork/albums/{rating_key}/keep": {
         parameters: {
             query?: never;
             header?: never;
@@ -4638,7 +4638,7 @@ export interface paths {
          * Keep
          * @description Mark the cover as fine as it is (or not): kept ones leave the lists to improve.
          */
-        put: operations["keep_api_servers__server_id__artwork_albums__rating_key__keep_put"];
+        put: operations["keep_api_libraries__library_id__artwork_albums__rating_key__keep_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4646,7 +4646,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/artists/{rating_key}/fanart/{kind}/choices": {
+    "/api/libraries/{library_id}/library/artists/{rating_key}/fanart/{kind}/choices": {
         parameters: {
             query?: never;
             header?: never;
@@ -4659,7 +4659,7 @@ export interface paths {
          *     liked first, and which is chosen. Logos only with a see-through background. The server's
          *     owner only.
          */
-        get: operations["artist_fanart_choices_api_servers__server_id__library_artists__rating_key__fanart__kind__choices_get"];
+        get: operations["artist_fanart_choices_api_libraries__library_id__library_artists__rating_key__fanart__kind__choices_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4668,7 +4668,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/artists/{rating_key}/fanart/background/search": {
+    "/api/libraries/{library_id}/library/artists/{rating_key}/fanart/background/search": {
         parameters: {
             query?: never;
             header?: never;
@@ -4681,7 +4681,7 @@ export interface paths {
          *     choose one): of the artist, or what `q` asks for. Only ones wide enough for a header,
          *     wide and big ones first. The server's owner only.
          */
-        get: operations["artist_header_search_api_servers__server_id__library_artists__rating_key__fanart_background_search_get"];
+        get: operations["artist_header_search_api_libraries__library_id__library_artists__rating_key__fanart_background_search_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4690,7 +4690,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/artists/{rating_key}/fanart/background/draft": {
+    "/api/libraries/{library_id}/library/artists/{rating_key}/fanart/background/draft": {
         parameters: {
             query?: never;
             header?: never;
@@ -4703,7 +4703,7 @@ export interface paths {
          *     choose a part of) before saving it: one of fanart.tv's (`id`) or one the image search
          *     found (`token`). Nothing is kept. The server's owner only.
          */
-        get: operations["artist_header_draft_api_servers__server_id__library_artists__rating_key__fanart_background_draft_get"];
+        get: operations["artist_header_draft_api_libraries__library_id__library_artists__rating_key__fanart_background_draft_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4712,7 +4712,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/artists/{rating_key}/fanart/background/whole": {
+    "/api/libraries/{library_id}/library/artists/{rating_key}/fanart/background/whole": {
         parameters: {
             query?: never;
             header?: never;
@@ -4724,7 +4724,7 @@ export interface paths {
          * @description The artist's header picture before any cutting to a header's shape: for choosing
          *     which part shows. The server's owner only.
          */
-        get: operations["artist_header_whole_api_servers__server_id__library_artists__rating_key__fanart_background_whole_get"];
+        get: operations["artist_header_whole_api_libraries__library_id__library_artists__rating_key__fanart_background_whole_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4733,7 +4733,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/artists/{rating_key}/fanart/background/spot": {
+    "/api/libraries/{library_id}/library/artists/{rating_key}/fanart/background/spot": {
         parameters: {
             query?: never;
             header?: never;
@@ -4747,7 +4747,7 @@ export interface paths {
          *     (taller sizes grow from it, equally up and down as far as the picture goes). It goes
          *     for whichever picture the header has. The server's owner only.
          */
-        put: operations["artist_header_spot_api_servers__server_id__library_artists__rating_key__fanart_background_spot_put"];
+        put: operations["artist_header_spot_api_libraries__library_id__library_artists__rating_key__fanart_background_spot_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4755,7 +4755,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/artists/{rating_key}/fanart/{kind}/choices/{picture_id}": {
+    "/api/libraries/{library_id}/library/artists/{rating_key}/fanart/{kind}/choices/{picture_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4766,7 +4766,7 @@ export interface paths {
          * Artist Fanart Choice
          * @description A small copy of one of the pictures listed.
          */
-        get: operations["artist_fanart_choice_api_servers__server_id__library_artists__rating_key__fanart__kind__choices__picture_id__get"];
+        get: operations["artist_fanart_choice_api_libraries__library_id__library_artists__rating_key__fanart__kind__choices__picture_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4775,7 +4775,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/artists/{rating_key}/fanart/{kind}": {
+    "/api/libraries/{library_id}/library/artists/{rating_key}/fanart/{kind}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4788,31 +4788,31 @@ export interface paths {
          *     the most liked (404: none, or fanart.tv isn't set up). Checked with the server each time
          *     it's shown, since the owner can change it.
          */
-        get: operations["artist_fanart_api_servers__server_id__library_artists__rating_key__fanart__kind__get"];
+        get: operations["artist_fanart_api_libraries__library_id__library_artists__rating_key__fanart__kind__get"];
         /**
          * Choose Artist Fanart
          * @description Make one of fanart.tv's pictures the artist's header picture or logo, in place of the
          *     most liked; or, for a header picture, one the image search found. The server's owner
          *     only.
          */
-        put: operations["choose_artist_fanart_api_servers__server_id__library_artists__rating_key__fanart__kind__put"];
+        put: operations["choose_artist_fanart_api_libraries__library_id__library_artists__rating_key__fanart__kind__put"];
         /**
          * Upload Artist Fanart
          * @description Upload a header picture or a logo for the artist (the raw bytes as the request body);
          *     a logo needs a see-through background. The server's owner only.
          */
-        post: operations["upload_artist_fanart_api_servers__server_id__library_artists__rating_key__fanart__kind__post"];
+        post: operations["upload_artist_fanart_api_libraries__library_id__library_artists__rating_key__fanart__kind__post"];
         /**
          * Unchoose Artist Fanart
          * @description Back to fanart.tv's most liked. The server's owner only.
          */
-        delete: operations["unchoose_artist_fanart_api_servers__server_id__library_artists__rating_key__fanart__kind__delete"];
+        delete: operations["unchoose_artist_fanart_api_libraries__library_id__library_artists__rating_key__fanart__kind__delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/artists": {
+    "/api/libraries/{library_id}/artwork/artists": {
         parameters: {
             query?: never;
             header?: never;
@@ -4824,7 +4824,7 @@ export interface paths {
          * @description The artists and their artwork, by name, the newest in Plex first (`added`), or those
          *     whose artwork was changed here most recently first (`changed`).
          */
-        get: operations["list_artists_api_servers__server_id__artwork_artists_get"];
+        get: operations["list_artists_api_libraries__library_id__artwork_artists_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4833,7 +4833,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/artists/{rating_key}": {
+    "/api/libraries/{library_id}/artwork/artists/{rating_key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4844,7 +4844,7 @@ export interface paths {
          * Get Artist Artwork
          * @description One artist and their artwork: for changing their picture from their own page.
          */
-        get: operations["get_artist_artwork_api_servers__server_id__artwork_artists__rating_key__get"];
+        get: operations["get_artist_artwork_api_libraries__library_id__artwork_artists__rating_key__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4853,7 +4853,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/artists/bulk-status": {
+    "/api/libraries/{library_id}/artwork/artists/bulk-status": {
         parameters: {
             query?: never;
             header?: never;
@@ -4866,14 +4866,14 @@ export interface paths {
          * Bulk Status
          * @description Mark every "To do" artist (status none) as done or custom in one go.
          */
-        post: operations["bulk_status_api_servers__server_id__artwork_artists_bulk_status_post"];
+        post: operations["bulk_status_api_libraries__library_id__artwork_artists_bulk_status_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/artists/{rating_key}/status": {
+    "/api/libraries/{library_id}/artwork/artists/{rating_key}/status": {
         parameters: {
             query?: never;
             header?: never;
@@ -4882,7 +4882,7 @@ export interface paths {
         };
         get?: never;
         /** Put Status */
-        put: operations["put_status_api_servers__server_id__artwork_artists__rating_key__status_put"];
+        put: operations["put_status_api_libraries__library_id__artwork_artists__rating_key__status_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4890,7 +4890,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/artists/{rating_key}/candidates": {
+    "/api/libraries/{library_id}/artwork/artists/{rating_key}/candidates": {
         parameters: {
             query?: never;
             header?: never;
@@ -4898,7 +4898,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Candidates */
-        get: operations["get_candidates_api_servers__server_id__artwork_artists__rating_key__candidates_get"];
+        get: operations["get_candidates_api_libraries__library_id__artwork_artists__rating_key__candidates_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4907,7 +4907,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/image": {
+    "/api/libraries/{library_id}/artwork/image": {
         parameters: {
             query?: never;
             header?: never;
@@ -4919,7 +4919,7 @@ export interface paths {
          * @description A candidate's thumbnail, fetched by the server (only signed references). Search
          *     engines' thumbnail hosts sometimes refuse; then the full image is used instead.
          */
-        get: operations["candidate_image_api_servers__server_id__artwork_image_get"];
+        get: operations["candidate_image_api_libraries__library_id__artwork_image_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4928,7 +4928,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/uploads": {
+    "/api/libraries/{library_id}/artwork/uploads": {
         parameters: {
             query?: never;
             header?: never;
@@ -4941,14 +4941,14 @@ export interface paths {
          * Upload
          * @description Upload an image file (the raw bytes as the request body).
          */
-        post: operations["upload_api_servers__server_id__artwork_uploads_post"];
+        post: operations["upload_api_libraries__library_id__artwork_uploads_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/artists/{rating_key}/preview": {
+    "/api/libraries/{library_id}/artwork/artists/{rating_key}/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -4961,14 +4961,14 @@ export interface paths {
          * Preview
          * @description The poster as it would be applied (1000 x 1000 JPEG).
          */
-        post: operations["preview_api_servers__server_id__artwork_artists__rating_key__preview_post"];
+        post: operations["preview_api_libraries__library_id__artwork_artists__rating_key__preview_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/artists/{rating_key}/apply": {
+    "/api/libraries/{library_id}/artwork/artists/{rating_key}/apply": {
         parameters: {
             query?: never;
             header?: never;
@@ -4981,14 +4981,14 @@ export interface paths {
          * Apply
          * @description Make the rendered image the artist's poster in Plex.
          */
-        post: operations["apply_api_servers__server_id__artwork_artists__rating_key__apply_post"];
+        post: operations["apply_api_libraries__library_id__artwork_artists__rating_key__apply_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/jobs": {
+    "/api/libraries/{library_id}/artwork/jobs": {
         parameters: {
             query?: never;
             header?: never;
@@ -4999,7 +4999,7 @@ export interface paths {
          * List Jobs
          * @description Recent artwork jobs on this server, newest first.
          */
-        get: operations["list_jobs_api_servers__server_id__artwork_jobs_get"];
+        get: operations["list_jobs_api_libraries__library_id__artwork_jobs_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5008,7 +5008,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/jobs/fanart": {
+    "/api/libraries/{library_id}/artwork/jobs/fanart": {
         parameters: {
             query?: never;
             header?: never;
@@ -5021,14 +5021,14 @@ export interface paths {
          * Start Fanart Job
          * @description Apply the most-liked fanart.tv logo to the given artists (or all with a status).
          */
-        post: operations["start_fanart_job_api_servers__server_id__artwork_jobs_fanart_post"];
+        post: operations["start_fanart_job_api_libraries__library_id__artwork_jobs_fanart_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/jobs/text": {
+    "/api/libraries/{library_id}/artwork/jobs/text": {
         parameters: {
             query?: never;
             header?: never;
@@ -5042,14 +5042,14 @@ export interface paths {
          * @description Give the given artists (or those listed) a text logo of their name, in one font and
          *     colour or a random pick per artist from several.
          */
-        post: operations["start_text_job_api_servers__server_id__artwork_jobs_text_post"];
+        post: operations["start_text_job_api_libraries__library_id__artwork_jobs_text_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/folder": {
+    "/api/libraries/{library_id}/artwork/folder": {
         parameters: {
             query?: never;
             header?: never;
@@ -5057,13 +5057,13 @@ export interface paths {
             cookie?: never;
         };
         /** Get Folder */
-        get: operations["get_folder_api_servers__server_id__artwork_folder_get"];
+        get: operations["get_folder_api_libraries__library_id__artwork_folder_get"];
         /**
          * Put Folder
          * @description The music folder mapping (Plex's path -> the worker's), and whether artist.jpg is
          *     saved into artist folders.
          */
-        put: operations["put_folder_api_servers__server_id__artwork_folder_put"];
+        put: operations["put_folder_api_libraries__library_id__artwork_folder_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -5071,7 +5071,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/jobs/export": {
+    "/api/libraries/{library_id}/artwork/jobs/export": {
         parameters: {
             query?: never;
             header?: never;
@@ -5084,14 +5084,14 @@ export interface paths {
          * Start Export
          * @description Zip the images of every artist marked Done or Custom (with a manifest).
          */
-        post: operations["start_export_api_servers__server_id__artwork_jobs_export_post"];
+        post: operations["start_export_api_libraries__library_id__artwork_jobs_export_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/jobs/{job_id}/download": {
+    "/api/libraries/{library_id}/artwork/jobs/{job_id}/download": {
         parameters: {
             query?: never;
             header?: never;
@@ -5099,7 +5099,7 @@ export interface paths {
             cookie?: never;
         };
         /** Download Export */
-        get: operations["download_export_api_servers__server_id__artwork_jobs__job_id__download_get"];
+        get: operations["download_export_api_libraries__library_id__artwork_jobs__job_id__download_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5108,7 +5108,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/imports": {
+    "/api/libraries/{library_id}/artwork/imports": {
         parameters: {
             query?: never;
             header?: never;
@@ -5121,14 +5121,14 @@ export interface paths {
          * Upload Pack
          * @description Upload a logo pack (the zip as the request body) and see how it matches.
          */
-        post: operations["upload_pack_api_servers__server_id__artwork_imports_post"];
+        post: operations["upload_pack_api_libraries__library_id__artwork_imports_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/imports/{import_id}/image/{index}": {
+    "/api/libraries/{library_id}/artwork/imports/{import_id}/image/{index}": {
         parameters: {
             query?: never;
             header?: never;
@@ -5136,7 +5136,7 @@ export interface paths {
             cookie?: never;
         };
         /** Pack Image */
-        get: operations["pack_image_api_servers__server_id__artwork_imports__import_id__image__index__get"];
+        get: operations["pack_image_api_libraries__library_id__artwork_imports__import_id__image__index__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5145,7 +5145,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/artwork/imports/{import_id}/apply": {
+    "/api/libraries/{library_id}/artwork/imports/{import_id}/apply": {
         parameters: {
             query?: never;
             header?: never;
@@ -5158,14 +5158,14 @@ export interface paths {
          * Apply Pack
          * @description Apply the chosen pack images (entry index -> artist) in a background job.
          */
-        post: operations["apply_pack_api_servers__server_id__artwork_imports__import_id__apply_post"];
+        post: operations["apply_pack_api_libraries__library_id__artwork_imports__import_id__apply_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/export/tracks.csv": {
+    "/api/libraries/{library_id}/export/tracks.csv": {
         parameters: {
             query?: never;
             header?: never;
@@ -5173,7 +5173,7 @@ export interface paths {
             cookie?: never;
         };
         /** Export Tracks Csv */
-        get: operations["export_tracks_csv_api_servers__server_id__export_tracks_csv_get"];
+        get: operations["export_tracks_csv_api_libraries__library_id__export_tracks_csv_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5182,7 +5182,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/export/library.json": {
+    "/api/libraries/{library_id}/export/library.json": {
         parameters: {
             query?: never;
             header?: never;
@@ -5190,7 +5190,7 @@ export interface paths {
             cookie?: never;
         };
         /** Export Library Json */
-        get: operations["export_library_json_api_servers__server_id__export_library_json_get"];
+        get: operations["export_library_json_api_libraries__library_id__export_library_json_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5334,7 +5334,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/live/artists/{server_id}/{rating_key}/gigs": {
+    "/api/live/artists/{library_id}/{rating_key}/gigs": {
         parameters: {
             query?: never;
             header?: never;
@@ -5345,7 +5345,7 @@ export interface paths {
          * Artist Gigs
          * @description One library artist's upcoming gigs (for their page).
          */
-        get: operations["artist_gigs_api_live_artists__server_id___rating_key__gigs_get"];
+        get: operations["artist_gigs_api_live_artists__library_id___rating_key__gigs_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5354,7 +5354,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/live/artists/{server_id}": {
+    "/api/live/artists/{library_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -5365,7 +5365,7 @@ export interface paths {
          * Artists With Gigs
          * @description The library artists (rating keys) with an upcoming gig, to mark their pictures.
          */
-        get: operations["artists_with_gigs_api_live_artists__server_id__get"];
+        get: operations["artists_with_gigs_api_live_artists__library_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5937,7 +5937,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/own-library/import/{server_id}": {
+    "/api/own-library/import/{library_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -5955,14 +5955,14 @@ export interface paths {
          *     fetched by the worker. Only the parts asked for, when some are named. Takes nothing
          *     away (an artist's similar artists are replaced by Plex's), so it can be run again.
          */
-        post: operations["import_from_plex_api_own_library_import__server_id__post"];
+        post: operations["import_from_plex_api_own_library_import__library_id__post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/own-library/import/{server_id}/mine": {
+    "/api/own-library/import/{library_id}/mine": {
         parameters: {
             query?: never;
             header?: never;
@@ -5978,7 +5978,7 @@ export interface paths {
          *     touched, and nothing else comes (the pictures, the texts and the rest are the admin's
          *     to bring). Takes nothing away, so it can be run again.
          */
-        post: operations["import_mine_from_plex_api_own_library_import__server_id__mine_post"];
+        post: operations["import_mine_from_plex_api_own_library_import__library_id__mine_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6257,7 +6257,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/sonic": {
+    "/api/libraries/{library_id}/sonic": {
         parameters: {
             query?: never;
             header?: never;
@@ -6265,7 +6265,7 @@ export interface paths {
             cookie?: never;
         };
         /** Sonic Status */
-        get: operations["sonic_status_api_servers__server_id__sonic_get"];
+        get: operations["sonic_status_api_libraries__library_id__sonic_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6274,7 +6274,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/sonic/tracks/{rating_key}": {
+    "/api/libraries/{library_id}/sonic/tracks/{rating_key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -6282,7 +6282,7 @@ export interface paths {
             cookie?: never;
         };
         /** Track Sound */
-        get: operations["track_sound_api_servers__server_id__sonic_tracks__rating_key__get"];
+        get: operations["track_sound_api_libraries__library_id__sonic_tracks__rating_key__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6291,7 +6291,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/sonic/tracks/{rating_key}/sounds-like": {
+    "/api/libraries/{library_id}/sonic/tracks/{rating_key}/sounds-like": {
         parameters: {
             query?: never;
             header?: never;
@@ -6304,7 +6304,7 @@ export interface paths {
          *     first; none when the track isn't analysed. `by` picks which of the analysis's sets of
          *     numbers to compare with.
          */
-        get: operations["sounds_like_api_servers__server_id__sonic_tracks__rating_key__sounds_like_get"];
+        get: operations["sounds_like_api_libraries__library_id__sonic_tracks__rating_key__sounds_like_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6313,7 +6313,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/sonic/compare": {
+    "/api/libraries/{library_id}/sonic/compare": {
         parameters: {
             query?: never;
             header?: never;
@@ -6325,7 +6325,7 @@ export interface paths {
          * @description How many of Plex's few nearest tracks are also ours (humpback.sonic_compare),
          *     overall and by genre, and how much every two of them agree: for the server's owner.
          */
-        get: operations["compare_with_plex_api_servers__server_id__sonic_compare_get"];
+        get: operations["compare_with_plex_api_libraries__library_id__sonic_compare_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6334,7 +6334,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/sonic/follow/next": {
+    "/api/libraries/{library_id}/sonic/follow/next": {
         parameters: {
             query?: never;
             header?: never;
@@ -6348,14 +6348,14 @@ export interface paths {
          * @description A new "which follows better?" round (one left unanswered is dropped); nothing when no
          *     track has both Plex's nearest tracks and ours.
          */
-        post: operations["follow_next_api_servers__server_id__sonic_follow_next_post"];
+        post: operations["follow_next_api_libraries__library_id__sonic_follow_next_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/sonic/follow/{round_id}": {
+    "/api/libraries/{library_id}/sonic/follow/{round_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -6368,14 +6368,14 @@ export interface paths {
          * Follow Answer
          * @description Answer a round, and learn which of the two was ours.
          */
-        post: operations["follow_answer_api_servers__server_id__sonic_follow__round_id__post"];
+        post: operations["follow_answer_api_libraries__library_id__sonic_follow__round_id__post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/sonic/follow": {
+    "/api/libraries/{library_id}/sonic/follow": {
         parameters: {
             query?: never;
             header?: never;
@@ -6386,7 +6386,7 @@ export interface paths {
          * Follow Results
          * @description Your "which follows better?" answers so far, overall and by the first track's genre.
          */
-        get: operations["follow_results_api_servers__server_id__sonic_follow_get"];
+        get: operations["follow_results_api_libraries__library_id__sonic_follow_get"];
         put?: never;
         post?: never;
         /**
@@ -6394,13 +6394,13 @@ export interface paths {
          * @description Throw away your "which follows better?" answers (say, ones given while trying it out
          *     before much was analysed).
          */
-        delete: operations["follow_start_over_api_servers__server_id__sonic_follow_delete"];
+        delete: operations["follow_start_over_api_libraries__library_id__sonic_follow_delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/sonic/dials": {
+    "/api/libraries/{library_id}/sonic/dials": {
         parameters: {
             query?: never;
             header?: never;
@@ -6412,7 +6412,7 @@ export interface paths {
          * @description The server's own dials: the ones its owner made up, beside soft-to-heavy and
          *     calm-to-energetic.
          */
-        get: operations["own_dials_api_servers__server_id__sonic_dials_get"];
+        get: operations["own_dials_api_libraries__library_id__sonic_dials_get"];
         put?: never;
         /**
          * Make Own Dial
@@ -6420,14 +6420,14 @@ export interface paths {
          *     end. With artists at both ends it has a first guess at once (see it with the dial's
          *     results); rounds then teach it. Its places are worked out within the hour.
          */
-        post: operations["make_own_dial_api_servers__server_id__sonic_dials_post"];
+        post: operations["make_own_dial_api_libraries__library_id__sonic_dials_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/sonic/dials/{slug}": {
+    "/api/libraries/{library_id}/sonic/dials/{slug}": {
         parameters: {
             query?: never;
             header?: never;
@@ -6441,13 +6441,13 @@ export interface paths {
          * Drop Own Dial
          * @description Take a dial away, with everyone's answers for it and the tracks' places on it.
          */
-        delete: operations["drop_own_dial_api_servers__server_id__sonic_dials__slug__delete"];
+        delete: operations["drop_own_dial_api_libraries__library_id__sonic_dials__slug__delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/sonic/heavier/next": {
+    "/api/libraries/{library_id}/sonic/heavier/next": {
         parameters: {
             query?: never;
             header?: never;
@@ -6462,14 +6462,14 @@ export interface paths {
          *     what one of the server's own dials is about (one left unanswered is dropped); nothing
          *     with fewer than two analysed tracks.
          */
-        post: operations["heavier_next_api_servers__server_id__sonic_heavier_next_post"];
+        post: operations["heavier_next_api_libraries__library_id__sonic_heavier_next_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/sonic/heavier/{round_id}": {
+    "/api/libraries/{library_id}/sonic/heavier/{round_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -6479,14 +6479,14 @@ export interface paths {
         get?: never;
         put?: never;
         /** Heavier Answer */
-        post: operations["heavier_answer_api_servers__server_id__sonic_heavier__round_id__post"];
+        post: operations["heavier_answer_api_libraries__library_id__sonic_heavier__round_id__post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/sonic/heavier": {
+    "/api/libraries/{library_id}/sonic/heavier": {
         parameters: {
             query?: never;
             header?: never;
@@ -6499,20 +6499,20 @@ export interface paths {
          *     taught with, the tracks it puts at each end, and whether the library's tracks have their
          *     places on it yet.
          */
-        get: operations["heavier_results_api_servers__server_id__sonic_heavier_get"];
+        get: operations["heavier_results_api_libraries__library_id__sonic_heavier_get"];
         put?: never;
         post?: never;
         /**
          * Heavier Start Over
          * @description Throw away your answers for a dial, and with them what it was taught.
          */
-        delete: operations["heavier_start_over_api_servers__server_id__sonic_heavier_delete"];
+        delete: operations["heavier_start_over_api_libraries__library_id__sonic_heavier_delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/sonic/instruments": {
+    "/api/libraries/{library_id}/sonic/instruments": {
         parameters: {
             query?: never;
             header?: never;
@@ -6524,7 +6524,7 @@ export interface paths {
          * @description The instruments the analysis listens for, and how many tracks it hears each in (for
          *     anyone on the server: the instrument rule in playlists and instrument radios).
          */
-        get: operations["instruments_api_servers__server_id__sonic_instruments_get"];
+        get: operations["instruments_api_libraries__library_id__sonic_instruments_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6533,7 +6533,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/sonic/instruments/{name}": {
+    "/api/libraries/{library_id}/sonic/instruments/{name}": {
         parameters: {
             query?: never;
             header?: never;
@@ -6544,7 +6544,7 @@ export interface paths {
          * Instrument Tracks
          * @description The tracks the analysis hears the most of an instrument in, for checking by ear.
          */
-        get: operations["instrument_tracks_api_servers__server_id__sonic_instruments__name__get"];
+        get: operations["instrument_tracks_api_libraries__library_id__sonic_instruments__name__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6553,7 +6553,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/sonic/instruments/{name}/rounds/next": {
+    "/api/libraries/{library_id}/sonic/instruments/{name}/rounds/next": {
         parameters: {
             query?: never;
             header?: never;
@@ -6567,14 +6567,14 @@ export interface paths {
          * @description Ten seconds of a track to say whether the instrument is heard in (one left unanswered
          *     is dropped); nothing when there's nothing left to ask about.
          */
-        post: operations["hear_next_api_servers__server_id__sonic_instruments__name__rounds_next_post"];
+        post: operations["hear_next_api_libraries__library_id__sonic_instruments__name__rounds_next_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/sonic/instruments/{name}/rounds/{round_id}": {
+    "/api/libraries/{library_id}/sonic/instruments/{name}/rounds/{round_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -6587,14 +6587,14 @@ export interface paths {
          * Hear Answer
          * @description Whether you heard it there; the answer says what the analysis had made of it.
          */
-        post: operations["hear_answer_api_servers__server_id__sonic_instruments__name__rounds__round_id__post"];
+        post: operations["hear_answer_api_libraries__library_id__sonic_instruments__name__rounds__round_id__post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/sonic/instruments/{name}/rounds": {
+    "/api/libraries/{library_id}/sonic/instruments/{name}/rounds": {
         parameters: {
             query?: never;
             header?: never;
@@ -6605,14 +6605,14 @@ export interface paths {
          * Hear Results
          * @description How often the analysis and you agree about an instrument, so far.
          */
-        get: operations["hear_results_api_servers__server_id__sonic_instruments__name__rounds_get"];
+        get: operations["hear_results_api_libraries__library_id__sonic_instruments__name__rounds_get"];
         put?: never;
         post?: never;
         /**
          * Hear Start Over
          * @description Throw away your answers for an instrument.
          */
-        delete: operations["hear_start_over_api_servers__server_id__sonic_instruments__name__rounds_delete"];
+        delete: operations["hear_start_over_api_libraries__library_id__sonic_instruments__name__rounds_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -6715,7 +6715,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/new-music": {
+    "/api/libraries/{library_id}/new-music": {
         parameters: {
             query?: never;
             header?: never;
@@ -6723,13 +6723,13 @@ export interface paths {
             cookie?: never;
         };
         /** Get New Music */
-        get: operations["get_new_music_api_servers__server_id__new_music_get"];
+        get: operations["get_new_music_api_libraries__library_id__new_music_get"];
         /**
          * Put New Music
          * @description Choose what's done for new artists and albums, after each library sync. Only what's
          *     added from now on counts as new.
          */
-        put: operations["put_new_music_api_servers__server_id__new_music_put"];
+        put: operations["put_new_music_api_libraries__library_id__new_music_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6737,7 +6737,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/servers": {
+    "/api/admin/libraries": {
         parameters: {
             query?: never;
             header?: never;
@@ -6745,7 +6745,7 @@ export interface paths {
             cookie?: never;
         };
         /** List All Servers */
-        get: operations["list_all_servers_api_admin_servers_get"];
+        get: operations["list_all_servers_api_admin_libraries_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6754,7 +6754,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/servers/{server_id}": {
+    "/api/admin/libraries/{library_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -6763,7 +6763,7 @@ export interface paths {
         };
         get?: never;
         /** Update Server */
-        put: operations["update_server_api_admin_servers__server_id__put"];
+        put: operations["update_server_api_admin_libraries__library_id__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -7457,7 +7457,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/files/sound-quality": {
+    "/api/libraries/{library_id}/files/sound-quality": {
         parameters: {
             query?: never;
             header?: never;
@@ -7469,7 +7469,7 @@ export interface paths {
          * @description Albums that don't sound as good as their format says, by our own analysis: lossless
          *     ones that may have been made from lossy files, and clipped ones. Nothing changes.
          */
-        get: operations["sound_quality_api_servers__server_id__files_sound_quality_get"];
+        get: operations["sound_quality_api_libraries__library_id__files_sound_quality_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7793,7 +7793,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/rate/sample": {
+    "/api/libraries/{library_id}/rate/sample": {
         parameters: {
             query?: never;
             header?: never;
@@ -7805,7 +7805,7 @@ export interface paths {
          * @description A song to listen to while rating a card: the song itself (from where the music
          *     starts), or one of an album's or artist's most popular songs without a silent intro.
          */
-        get: operations["rate_sample_api_servers__server_id__rate_sample_get"];
+        get: operations["rate_sample_api_libraries__library_id__rate_sample_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8062,7 +8062,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/shares": {
+    "/api/libraries/{library_id}/shares": {
         parameters: {
             query?: never;
             header?: never;
@@ -8075,7 +8075,7 @@ export interface paths {
          * Make Share
          * @description A public link to an album or a song of the user's.
          */
-        post: operations["make_share_api_servers__server_id__shares_post"];
+        post: operations["make_share_api_libraries__library_id__shares_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8252,7 +8252,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/cast/media": {
+    "/api/libraries/{library_id}/cast/media": {
         parameters: {
             query?: never;
             header?: never;
@@ -8266,14 +8266,14 @@ export interface paths {
          * @description A song's links for a Chromecast, at the address the app was opened at (the Chromecast
          *     fetches them itself, so that address has to be one it can reach).
          */
-        post: operations["cast_media_api_servers__server_id__cast_media_post"];
+        post: operations["cast_media_api_libraries__library_id__cast_media_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/airplay": {
+    "/api/libraries/{library_id}/airplay": {
         parameters: {
             query?: never;
             header?: never;
@@ -8286,7 +8286,7 @@ export interface paths {
          * Airplay Grant
          * @description A key for the Apple TV to fetch the person's tracks as now-playing screens with.
          */
-        post: operations["airplay_grant_api_servers__server_id__airplay_post"];
+        post: operations["airplay_grant_api_libraries__library_id__airplay_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12252,8 +12252,8 @@ export interface components {
         GigArtistOut: {
             /** Name */
             name: string;
-            /** Server Id */
-            server_id?: number | null;
+            /** Library Id */
+            library_id?: number | null;
             /** Rating Key */
             rating_key?: number | null;
         };
@@ -12431,10 +12431,10 @@ export interface components {
             /** Name */
             name: string | null;
             /**
-             * Server Id
+             * Library Id
              * @description The library it's in.
              */
-            server_id: number | null;
+            library_id: number | null;
             /** Status */
             status: string | null;
         };
@@ -12632,8 +12632,8 @@ export interface components {
             name: string;
             /** Gigs */
             gigs: number;
-            /** Server Id */
-            server_id: number | null;
+            /** Library Id */
+            library_id: number | null;
             /** Rating Key */
             rating_key: number | null;
         };
@@ -13165,8 +13165,8 @@ export interface components {
              * @description queued, running, succeeded, failed, applied, partial...
              */
             status: string;
-            /** Server Id */
-            server_id: number | null;
+            /** Library Id */
+            library_id: number | null;
             /**
              * Created At
              * Format: date-time
@@ -13821,8 +13821,8 @@ export interface components {
             name: string;
             /** Headliner */
             headliner: boolean;
-            /** Server Id */
-            server_id?: number | null;
+            /** Library Id */
+            library_id?: number | null;
             /** Rating Key */
             rating_key?: number | null;
         };
@@ -15032,8 +15032,8 @@ export interface components {
              * @enum {string}
              */
             change: "adds" | "more" | "changes";
-            /** Server Id */
-            server_id: number;
+            /** Library Id */
+            library_id: number;
             /** Rating Key */
             rating_key: number;
             /** Title */
@@ -16149,8 +16149,8 @@ export interface components {
              * @default 0
              */
             pictures: number;
-            /** Server Id */
-            server_id: number;
+            /** Library Id */
+            library_id: number;
             /** Server Name */
             server_name: string;
             /**
@@ -17260,10 +17260,10 @@ export interface components {
         /** PlexCaptureOut */
         PlexCaptureOut: {
             /**
-             * Server Id
-             * @description The user's server, as in /api/servers.
+             * Library Id
+             * @description The user's server, as in /api/libraries.
              */
-            server_id: number;
+            library_id: number;
             /** Server Name */
             server_name: string;
             /**
@@ -18860,10 +18860,10 @@ export interface components {
              */
             choice: "hide" | "link" | "clear";
             /**
-             * Server Id
+             * Library Id
              * @description Linking: the server (yours).
              */
-            server_id?: number | null;
+            library_id?: number | null;
             /**
              * Rating Key
              * @description Linking: the library artist.
@@ -18882,8 +18882,8 @@ export interface components {
             name: string;
             /** Hidden */
             hidden: boolean;
-            /** Server Id */
-            server_id?: number | null;
+            /** Library Id */
+            library_id?: number | null;
             /** Rating Key */
             rating_key?: number | null;
             /**
@@ -22323,7 +22323,7 @@ export interface operations {
             };
         };
     };
-    list_servers_api_servers_get: {
+    list_servers_api_libraries_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -22343,7 +22343,7 @@ export interface operations {
             };
         };
     };
-    connect_server_api_servers_post: {
+    connect_server_api_libraries_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -22376,7 +22376,7 @@ export interface operations {
             };
         };
     };
-    available_servers_api_servers_available_get: {
+    available_servers_api_libraries_available_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -22396,12 +22396,12 @@ export interface operations {
             };
         };
     };
-    list_sections_api_servers__server_id__sections_get: {
+    list_sections_api_libraries__library_id__sections_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -22427,12 +22427,12 @@ export interface operations {
             };
         };
     };
-    select_sections_api_servers__server_id__sections_put: {
+    select_sections_api_libraries__library_id__sections_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -22462,12 +22462,12 @@ export interface operations {
             };
         };
     };
-    show_shared_api_servers__server_id__shared_put: {
+    show_shared_api_libraries__library_id__shared_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -22497,12 +22497,12 @@ export interface operations {
             };
         };
     };
-    disconnect_server_api_servers__server_id__delete: {
+    disconnect_server_api_libraries__library_id__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -22526,12 +22526,12 @@ export interface operations {
             };
         };
     };
-    sync_status_api_servers__server_id__sync_get: {
+    sync_status_api_libraries__library_id__sync_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -22557,12 +22557,12 @@ export interface operations {
             };
         };
     };
-    start_sync_api_servers__server_id__sync_post: {
+    start_sync_api_libraries__library_id__sync_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -22592,12 +22592,12 @@ export interface operations {
             };
         };
     };
-    library_stats_api_servers__server_id__library_stats_get: {
+    library_stats_api_libraries__library_id__library_stats_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -22623,7 +22623,7 @@ export interface operations {
             };
         };
     };
-    released_api_servers__server_id__library_stats_released_get: {
+    released_api_libraries__library_id__library_stats_released_get: {
         parameters: {
             query?: {
                 decade?: number | null;
@@ -22631,7 +22631,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -22657,7 +22657,7 @@ export interface operations {
             };
         };
     };
-    name_words_api_servers__server_id__library_stats_words_get: {
+    name_words_api_libraries__library_id__library_stats_words_get: {
         parameters: {
             query?: {
                 kind?: "artist" | "album" | "track";
@@ -22665,7 +22665,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -22691,12 +22691,12 @@ export interface operations {
             };
         };
     };
-    artist_countries_api_servers__server_id__library_stats_countries_get: {
+    artist_countries_api_libraries__library_id__library_stats_countries_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -22722,12 +22722,12 @@ export interface operations {
             };
         };
     };
-    country_artists_api_servers__server_id__library_stats_countries__code__get: {
+    country_artists_api_libraries__library_id__library_stats_countries__code__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 code: string;
             };
             cookie?: never;
@@ -22754,12 +22754,12 @@ export interface operations {
             };
         };
     };
-    cover_colours_api_servers__server_id__library_stats_colours_get: {
+    cover_colours_api_libraries__library_id__library_stats_colours_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -22785,12 +22785,12 @@ export interface operations {
             };
         };
     };
-    colour_family_api_servers__server_id__library_stats_colours__name__get: {
+    colour_family_api_libraries__library_id__library_stats_colours__name__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 name: "red" | "orange" | "yellow" | "green" | "teal" | "blue" | "purple" | "pink" | "white" | "grey" | "black";
             };
             cookie?: never;
@@ -22817,7 +22817,7 @@ export interface operations {
             };
         };
     };
-    backgrounds_api_servers__server_id__library_stats_backgrounds_get: {
+    backgrounds_api_libraries__library_id__library_stats_backgrounds_get: {
         parameters: {
             query?: {
                 mode?: "covers" | "colour";
@@ -22826,7 +22826,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -22852,12 +22852,12 @@ export interface operations {
             };
         };
     };
-    file_types_api_servers__server_id__library_stats_file_types_get: {
+    file_types_api_libraries__library_id__library_stats_file_types_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -22883,12 +22883,12 @@ export interface operations {
             };
         };
     };
-    seen_live_share_api_servers__server_id__library_stats_seen_live_get: {
+    seen_live_share_api_libraries__library_id__library_stats_seen_live_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -22914,12 +22914,12 @@ export interface operations {
             };
         };
     };
-    cover_stats_api_servers__server_id__library_stats_covers_get: {
+    cover_stats_api_libraries__library_id__library_stats_covers_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -22945,7 +22945,7 @@ export interface operations {
             };
         };
     };
-    artists_to_add_api_servers__server_id__library_discover_get: {
+    artists_to_add_api_libraries__library_id__library_discover_get: {
         parameters: {
             query?: {
                 hidden?: boolean;
@@ -22954,7 +22954,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -22980,12 +22980,12 @@ export interface operations {
             };
         };
     };
-    hide_api_servers__server_id__library_discover_hidden_post: {
+    hide_api_libraries__library_id__library_discover_hidden_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -23013,12 +23013,12 @@ export interface operations {
             };
         };
     };
-    unhide_api_servers__server_id__library_discover_hidden__key__delete: {
+    unhide_api_libraries__library_id__library_discover_hidden__key__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 key: string;
             };
             cookie?: never;
@@ -23043,14 +23043,14 @@ export interface operations {
             };
         };
     };
-    tracklists_api_servers__server_id__library_tracklists_get: {
+    tracklists_api_libraries__library_id__library_tracklists_get: {
         parameters: {
             query: {
                 albums: number[];
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -23076,12 +23076,12 @@ export interface operations {
             };
         };
     };
-    cover_originals_api_servers__server_id__library_tracks__rating_key__originals_get: {
+    cover_originals_api_libraries__library_id__library_tracks__rating_key__originals_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -23108,12 +23108,12 @@ export interface operations {
             };
         };
     };
-    choose_cover_original_api_servers__server_id__library_tracks__rating_key__original_put: {
+    choose_cover_original_api_libraries__library_id__library_tracks__rating_key__original_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -23144,12 +23144,12 @@ export interface operations {
             };
         };
     };
-    forget_cover_mark_api_servers__server_id__library_tracks__rating_key__original_delete: {
+    forget_cover_mark_api_libraries__library_id__library_tracks__rating_key__original_delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -23176,12 +23176,12 @@ export interface operations {
             };
         };
     };
-    song_versions_api_servers__server_id__library_tracks__rating_key__versions_get: {
+    song_versions_api_libraries__library_id__library_tracks__rating_key__versions_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -23208,7 +23208,7 @@ export interface operations {
             };
         };
     };
-    list_albums_api_servers__server_id__library_albums_get: {
+    list_albums_api_libraries__library_id__library_albums_get: {
         parameters: {
             query?: {
                 q?: string | null;
@@ -23220,7 +23220,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -23246,7 +23246,7 @@ export interface operations {
             };
         };
     };
-    album_index_api_servers__server_id__library_albums_index_get: {
+    album_index_api_libraries__library_id__library_albums_index_get: {
         parameters: {
             query?: {
                 q?: string | null;
@@ -23256,7 +23256,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -23282,7 +23282,7 @@ export interface operations {
             };
         };
     };
-    recently_added_api_servers__server_id__library_recent_get: {
+    recently_added_api_libraries__library_id__library_recent_get: {
         parameters: {
             query?: {
                 kind?: "album" | "artist";
@@ -23290,7 +23290,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -23316,7 +23316,7 @@ export interface operations {
             };
         };
     };
-    get_album_api_servers__server_id__library_albums__rating_key__get: {
+    get_album_api_libraries__library_id__library_albums__rating_key__get: {
         parameters: {
             query?: {
                 /** @description IANA time zone for yearly counts */
@@ -23324,7 +23324,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -23351,12 +23351,12 @@ export interface operations {
             };
         };
     };
-    album_video_api_servers__server_id__library_albums__rating_key__video_get: {
+    album_video_api_libraries__library_id__library_albums__rating_key__video_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -23383,7 +23383,7 @@ export interface operations {
             };
         };
     };
-    list_artists_api_servers__server_id__library_artists_get: {
+    list_artists_api_libraries__library_id__library_artists_get: {
         parameters: {
             query?: {
                 q?: string | null;
@@ -23394,7 +23394,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -23420,7 +23420,7 @@ export interface operations {
             };
         };
     };
-    artist_index_api_servers__server_id__library_artists_index_get: {
+    artist_index_api_libraries__library_id__library_artists_index_get: {
         parameters: {
             query?: {
                 q?: string | null;
@@ -23429,7 +23429,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -23455,12 +23455,12 @@ export interface operations {
             };
         };
     };
-    artist_neighbours_api_servers__server_id__library_artists__rating_key__neighbours_get: {
+    artist_neighbours_api_libraries__library_id__library_artists__rating_key__neighbours_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -23487,12 +23487,12 @@ export interface operations {
             };
         };
     };
-    get_artist_appears_on_api_servers__server_id__library_artists__rating_key__appears_on_get: {
+    get_artist_appears_on_api_libraries__library_id__library_artists__rating_key__appears_on_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -23519,12 +23519,12 @@ export interface operations {
             };
         };
     };
-    get_artist_covers_api_servers__server_id__library_artists__rating_key__covers_get: {
+    get_artist_covers_api_libraries__library_id__library_artists__rating_key__covers_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -23551,12 +23551,12 @@ export interface operations {
             };
         };
     };
-    get_artist_members_api_servers__server_id__library_artists__rating_key__members_get: {
+    get_artist_members_api_libraries__library_id__library_artists__rating_key__members_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -23583,7 +23583,7 @@ export interface operations {
             };
         };
     };
-    get_artist_api_servers__server_id__library_artists__rating_key__get: {
+    get_artist_api_libraries__library_id__library_artists__rating_key__get: {
         parameters: {
             query?: {
                 /** @description IANA time zone for yearly counts */
@@ -23591,7 +23591,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -23618,7 +23618,7 @@ export interface operations {
             };
         };
     };
-    artist_links_api_servers__server_id__library_artist_links_get: {
+    artist_links_api_libraries__library_id__library_artist_links_get: {
         parameters: {
             query?: {
                 order?: "islands" | "hubs";
@@ -23626,7 +23626,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -23652,12 +23652,12 @@ export interface operations {
             };
         };
     };
-    sounds_like_api_servers__server_id__library_artists__rating_key__sounds_like_get: {
+    sounds_like_api_libraries__library_id__library_artists__rating_key__sounds_like_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -23684,12 +23684,12 @@ export interface operations {
             };
         };
     };
-    heard_so_far_api_servers__server_id__library_heard_get: {
+    heard_so_far_api_libraries__library_id__library_heard_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -23715,7 +23715,7 @@ export interface operations {
             };
         };
     };
-    image_api_servers__server_id__image_get: {
+    image_api_libraries__library_id__image_get: {
         parameters: {
             query: {
                 path: string;
@@ -23723,7 +23723,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -23749,14 +23749,14 @@ export interface operations {
             };
         };
     };
-    search_library_api_servers__server_id__library_search_get: {
+    search_library_api_libraries__library_id__library_search_get: {
         parameters: {
             query: {
                 q: string;
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -23782,7 +23782,7 @@ export interface operations {
             };
         };
     };
-    list_tags_api_servers__server_id__library_tags_get: {
+    list_tags_api_libraries__library_id__library_tags_get: {
         parameters: {
             query?: {
                 kind?: "genre" | "mood" | "style" | "country";
@@ -23790,7 +23790,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -23816,14 +23816,14 @@ export interface operations {
             };
         };
     };
-    get_tag_api_servers__server_id__library_tags__tag_id__get: {
+    get_tag_api_libraries__library_id__library_tags__tag_id__get: {
         parameters: {
             query?: {
                 sort?: "plays" | "rating" | "year" | "name";
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 tag_id: number;
             };
             cookie?: never;
@@ -23850,7 +23850,7 @@ export interface operations {
             };
         };
     };
-    list_tracks_api_servers__server_id__library_tracks_get: {
+    list_tracks_api_libraries__library_id__library_tracks_get: {
         parameters: {
             query?: {
                 q?: string | null;
@@ -23879,7 +23879,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -24328,7 +24328,7 @@ export interface operations {
                 /** @description IANA time zone, e.g. Europe/London */
                 tz?: string;
                 /** @description Link top items to this server. */
-                server_id?: number | null;
+                library_id?: number | null;
                 /** @description Rank top lists by listens or by time. */
                 by?: "listens" | "time";
             };
@@ -24361,7 +24361,7 @@ export interface operations {
     missing_artists_api_stats_missing_artists_get: {
         parameters: {
             query: {
-                server_id: number;
+                library_id: number;
                 limit?: number;
             };
             header?: never;
@@ -24478,7 +24478,7 @@ export interface operations {
     skips_api_stats_skips_get: {
         parameters: {
             query: {
-                server_id: number;
+                library_id: number;
                 /** @description 7d, 30d, 365d, y2024, all, yearago (this week a year ago) */
                 range?: string;
                 /** @description IANA time zone, e.g. Europe/London */
@@ -24514,7 +24514,7 @@ export interface operations {
     skip_rate_api_stats_skip_rate_get: {
         parameters: {
             query: {
-                server_id: number;
+                library_id: number;
                 /** @description 7d, 30d, 365d, y2024, all, yearago (this week a year ago) */
                 range?: string;
                 /** @description IANA time zone, e.g. Europe/London */
@@ -24590,7 +24590,7 @@ export interface operations {
                 continent?: string | null;
                 country?: string | null;
                 /** @description Link top items to this server. */
-                server_id?: number | null;
+                library_id?: number | null;
             };
             header?: never;
             path?: never;
@@ -24623,7 +24623,7 @@ export interface operations {
             query?: {
                 /** @description IANA time zone, e.g. Europe/London */
                 tz?: string;
-                server_id?: number | null;
+                library_id?: number | null;
             };
             header?: never;
             path?: never;
@@ -24654,7 +24654,7 @@ export interface operations {
     taste_api_stats_taste_get: {
         parameters: {
             query: {
-                server_id: number;
+                library_id: number;
                 /** @description IANA time zone, e.g. Europe/London */
                 tz?: string;
                 kind?: "genre" | "style" | "mood";
@@ -24688,7 +24688,7 @@ export interface operations {
     rediscover_api_stats_rediscover_get: {
         parameters: {
             query: {
-                server_id: number;
+                library_id: number;
                 include_hidden?: boolean;
             };
             header?: never;
@@ -24720,7 +24720,7 @@ export interface operations {
     hide_song_api_stats_rediscover_hidden__rating_key__put: {
         parameters: {
             query: {
-                server_id: number;
+                library_id: number;
             };
             header?: never;
             path: {
@@ -24751,7 +24751,7 @@ export interface operations {
     show_song_api_stats_rediscover_hidden__rating_key__delete: {
         parameters: {
             query: {
-                server_id: number;
+                library_id: number;
             };
             header?: never;
             path: {
@@ -24787,7 +24787,7 @@ export interface operations {
                 end: string;
                 tz?: string;
                 /** @description Link items to this server. */
-                server_id?: number | null;
+                library_id?: number | null;
             };
             header?: never;
             path?: never;
@@ -24868,12 +24868,12 @@ export interface operations {
             };
         };
     };
-    rate_queue_api_servers__server_id__rate_queue_post: {
+    rate_queue_api_libraries__library_id__rate_queue_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -24903,7 +24903,7 @@ export interface operations {
             };
         };
     };
-    rated_api_servers__server_id__ratings_get: {
+    rated_api_libraries__library_id__ratings_get: {
         parameters: {
             query?: {
                 kind?: ("track" | "album" | "artist") | null;
@@ -24912,7 +24912,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -24938,12 +24938,12 @@ export interface operations {
             };
         };
     };
-    rate_api_servers__server_id__ratings_post: {
+    rate_api_libraries__library_id__ratings_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -24973,12 +24973,12 @@ export interface operations {
             };
         };
     };
-    undo_api_servers__server_id__ratings_undo_post: {
+    undo_api_libraries__library_id__ratings_undo_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -25004,12 +25004,12 @@ export interface operations {
             };
         };
     };
-    undo_item_api_servers__server_id__ratings__rating_key__undo_post: {
+    undo_item_api_libraries__library_id__ratings__rating_key__undo_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -25036,12 +25036,12 @@ export interface operations {
             };
         };
     };
-    item_rating_api_servers__server_id__ratings__rating_key__get: {
+    item_rating_api_libraries__library_id__ratings__rating_key__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -25068,7 +25068,7 @@ export interface operations {
             };
         };
     };
-    new_releases_api_servers__server_id__releases_new_get: {
+    new_releases_api_libraries__library_id__releases_new_get: {
         parameters: {
             query?: {
                 /** @description Kinds of release to show; none: your settings. */
@@ -25077,7 +25077,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -25103,7 +25103,7 @@ export interface operations {
             };
         };
     };
-    missing_releases_api_servers__server_id__releases_missing_get: {
+    missing_releases_api_libraries__library_id__releases_missing_get: {
         parameters: {
             query?: {
                 /** @description Kinds of release to show; none: your settings. */
@@ -25116,7 +25116,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -25142,12 +25142,12 @@ export interface operations {
             };
         };
     };
-    hide_release_api_servers__server_id__releases_hidden__mbid__put: {
+    hide_release_api_libraries__library_id__releases_hidden__mbid__put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 mbid: string;
             };
             cookie?: never;
@@ -25172,12 +25172,12 @@ export interface operations {
             };
         };
     };
-    show_release_api_servers__server_id__releases_hidden__mbid__delete: {
+    show_release_api_libraries__library_id__releases_hidden__mbid__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 mbid: string;
             };
             cookie?: never;
@@ -25202,14 +25202,14 @@ export interface operations {
             };
         };
     };
-    search_api_servers__server_id__playlists_search_get: {
+    search_api_libraries__library_id__playlists_search_get: {
         parameters: {
             query: {
                 q: string;
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -25235,14 +25235,14 @@ export interface operations {
             };
         };
     };
-    tag_artists_api_servers__server_id__playlists_tag_artists_get: {
+    tag_artists_api_libraries__library_id__playlists_tag_artists_get: {
         parameters: {
             query: {
                 tag_id: number;
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -25268,7 +25268,7 @@ export interface operations {
             };
         };
     };
-    suggestions_api_servers__server_id__playlists_suggestions_get: {
+    suggestions_api_libraries__library_id__playlists_suggestions_get: {
         parameters: {
             query?: {
                 artists?: number[];
@@ -25276,7 +25276,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -25302,12 +25302,12 @@ export interface operations {
             };
         };
     };
-    preview_api_servers__server_id__playlists_preview_post: {
+    preview_api_libraries__library_id__playlists_preview_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -25337,12 +25337,12 @@ export interface operations {
             };
         };
     };
-    list_playlists_api_servers__server_id__playlists_get: {
+    list_playlists_api_libraries__library_id__playlists_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -25368,12 +25368,12 @@ export interface operations {
             };
         };
     };
-    create_playlist_api_servers__server_id__playlists_post: {
+    create_playlist_api_libraries__library_id__playlists_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -25403,12 +25403,12 @@ export interface operations {
             };
         };
     };
-    plex_playlists_api_servers__server_id__playlists_plex_get: {
+    plex_playlists_api_libraries__library_id__playlists_plex_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -25434,12 +25434,12 @@ export interface operations {
             };
         };
     };
-    adopt_plex_playlist_api_servers__server_id__playlists_plex__key__adopt_post: {
+    adopt_plex_playlist_api_libraries__library_id__playlists_plex__key__adopt_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 key: number;
             };
             cookie?: never;
@@ -25466,12 +25466,12 @@ export interface operations {
             };
         };
     };
-    playlist_image_api_servers__server_id__playlists__playlist_id__image_get: {
+    playlist_image_api_libraries__library_id__playlists__playlist_id__image_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 playlist_id: number;
             };
             cookie?: never;
@@ -25505,12 +25505,12 @@ export interface operations {
             };
         };
     };
-    playlist_songs_api_servers__server_id__playlists__playlist_id__songs_get: {
+    playlist_songs_api_libraries__library_id__playlists__playlist_id__songs_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 playlist_id: number;
             };
             cookie?: never;
@@ -25537,12 +25537,12 @@ export interface operations {
             };
         };
     };
-    set_songs_api_servers__server_id__playlists__playlist_id__songs_put: {
+    set_songs_api_libraries__library_id__playlists__playlist_id__songs_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 playlist_id: number;
             };
             cookie?: never;
@@ -25573,12 +25573,12 @@ export interface operations {
             };
         };
     };
-    add_songs_api_servers__server_id__playlists__playlist_id__songs_post: {
+    add_songs_api_libraries__library_id__playlists__playlist_id__songs_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 playlist_id: number;
             };
             cookie?: never;
@@ -25609,12 +25609,12 @@ export interface operations {
             };
         };
     };
-    get_playlist_api_servers__server_id__playlists__playlist_id__get: {
+    get_playlist_api_libraries__library_id__playlists__playlist_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 playlist_id: number;
             };
             cookie?: never;
@@ -25641,12 +25641,12 @@ export interface operations {
             };
         };
     };
-    update_playlist_api_servers__server_id__playlists__playlist_id__put: {
+    update_playlist_api_libraries__library_id__playlists__playlist_id__put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 playlist_id: number;
             };
             cookie?: never;
@@ -25677,14 +25677,14 @@ export interface operations {
             };
         };
     };
-    delete_playlist_api_servers__server_id__playlists__playlist_id__delete: {
+    delete_playlist_api_libraries__library_id__playlists__playlist_id__delete: {
         parameters: {
             query?: {
                 from_plex?: boolean;
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 playlist_id: number;
             };
             cookie?: never;
@@ -25709,12 +25709,12 @@ export interface operations {
             };
         };
     };
-    rebuild_playlist_api_servers__server_id__playlists__playlist_id__build_post: {
+    rebuild_playlist_api_libraries__library_id__playlists__playlist_id__build_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 playlist_id: number;
             };
             cookie?: never;
@@ -25741,14 +25741,14 @@ export interface operations {
             };
         };
     };
-    export_m3u_api_servers__server_id__playlists__playlist_id__export_m3u8_get: {
+    export_m3u_api_libraries__library_id__playlists__playlist_id__export_m3u8_get: {
         parameters: {
             query?: {
                 paths?: "plex" | "relative";
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 playlist_id: number;
             };
             cookie?: never;
@@ -25776,14 +25776,14 @@ export interface operations {
             };
         };
     };
-    preview_import_api_servers__server_id__playlists_import_preview_post: {
+    preview_import_api_libraries__library_id__playlists_import_preview_post: {
         parameters: {
             query?: {
                 filename?: string;
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -25813,12 +25813,12 @@ export interface operations {
             };
         };
     };
-    preview_spotify_api_servers__server_id__playlists_import_spotify_post: {
+    preview_spotify_api_libraries__library_id__playlists_import_spotify_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -25848,12 +25848,12 @@ export interface operations {
             };
         };
     };
-    preview_tidal_api_servers__server_id__playlists_import_tidal_post: {
+    preview_tidal_api_libraries__library_id__playlists_import_tidal_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -25883,12 +25883,12 @@ export interface operations {
             };
         };
     };
-    create_import_api_servers__server_id__playlists_import_post: {
+    create_import_api_libraries__library_id__playlists_import_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -25918,12 +25918,12 @@ export interface operations {
             };
         };
     };
-    list_presets_api_servers__server_id__playlist_art_presets_get: {
+    list_presets_api_libraries__library_id__playlist_art_presets_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -25949,12 +25949,12 @@ export interface operations {
             };
         };
     };
-    add_preset_api_servers__server_id__playlist_art_presets_post: {
+    add_preset_api_libraries__library_id__playlist_art_presets_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -25984,12 +25984,12 @@ export interface operations {
             };
         };
     };
-    update_preset_api_servers__server_id__playlist_art_presets__preset_id__put: {
+    update_preset_api_libraries__library_id__playlist_art_presets__preset_id__put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 preset_id: number;
             };
             cookie?: never;
@@ -26020,12 +26020,12 @@ export interface operations {
             };
         };
     };
-    delete_preset_api_servers__server_id__playlist_art_presets__preset_id__delete: {
+    delete_preset_api_libraries__library_id__playlist_art_presets__preset_id__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 preset_id: number;
             };
             cookie?: never;
@@ -26050,12 +26050,12 @@ export interface operations {
             };
         };
     };
-    set_role_api_servers__server_id__playlist_art_presets__preset_id__role_put: {
+    set_role_api_libraries__library_id__playlist_art_presets__preset_id__role_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 preset_id: number;
             };
             cookie?: never;
@@ -26086,12 +26086,12 @@ export interface operations {
             };
         };
     };
-    preview_api_servers__server_id__playlist_art_preview_post: {
+    preview_api_libraries__library_id__playlist_art_preview_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -26121,12 +26121,12 @@ export interface operations {
             };
         };
     };
-    upload_api_servers__server_id__playlist_art_uploads_post: {
+    upload_api_libraries__library_id__playlist_art_uploads_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -26156,14 +26156,14 @@ export interface operations {
             };
         };
     };
-    artist_photos_api_servers__server_id__playlist_art_artist_photos_get: {
+    artist_photos_api_libraries__library_id__playlist_art_artist_photos_get: {
         parameters: {
             query: {
                 artist_key: number;
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -26189,14 +26189,14 @@ export interface operations {
             };
         };
     };
-    artist_photo_api_servers__server_id__playlist_art_artist_photo_get: {
+    artist_photo_api_libraries__library_id__playlist_art_artist_photo_get: {
         parameters: {
             query: {
                 url: string;
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -26222,7 +26222,7 @@ export interface operations {
             };
         };
     };
-    search_unsplash_api_servers__server_id__playlist_art_unsplash_get: {
+    search_unsplash_api_libraries__library_id__playlist_art_unsplash_get: {
         parameters: {
             query: {
                 q: string;
@@ -26230,7 +26230,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -26256,12 +26256,12 @@ export interface operations {
             };
         };
     };
-    unsplash_chosen_api_servers__server_id__playlist_art_unsplash_chosen_post: {
+    unsplash_chosen_api_libraries__library_id__playlist_art_unsplash_chosen_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -26289,7 +26289,7 @@ export interface operations {
             };
         };
     };
-    stream_api_servers__server_id__player_tracks__rating_key__stream_get: {
+    stream_api_libraries__library_id__player_tracks__rating_key__stream_get: {
         parameters: {
             query: {
                 player: string;
@@ -26298,7 +26298,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -26323,7 +26323,7 @@ export interface operations {
             };
         };
     };
-    album_neighbour_api_servers__server_id__player_albums__rating_key__neighbour_get: {
+    album_neighbour_api_libraries__library_id__player_albums__rating_key__neighbour_get: {
         parameters: {
             query?: {
                 direction?: string;
@@ -26331,7 +26331,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -26358,14 +26358,14 @@ export interface operations {
             };
         };
     };
-    recently_played_api_servers__server_id__player_recent_get: {
+    recently_played_api_libraries__library_id__player_recent_get: {
         parameters: {
             query?: {
                 limit?: number;
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -26391,12 +26391,12 @@ export interface operations {
             };
         };
     };
-    levels_api_servers__server_id__player_tracks__rating_key__levels_get: {
+    levels_api_libraries__library_id__player_tracks__rating_key__levels_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -26423,12 +26423,12 @@ export interface operations {
             };
         };
     };
-    lyrics_api_servers__server_id__player_tracks__rating_key__lyrics_get: {
+    lyrics_api_libraries__library_id__player_tracks__rating_key__lyrics_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -26455,14 +26455,14 @@ export interface operations {
             };
         };
     };
-    create_queue_api_servers__server_id__player_queues_post: {
+    create_queue_api_libraries__library_id__player_queues_post: {
         parameters: {
             query?: never;
             header: {
                 "x-humpback-player": string;
             };
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -26492,7 +26492,7 @@ export interface operations {
             };
         };
     };
-    get_queue_api_servers__server_id__player_queues__queue_id__get: {
+    get_queue_api_libraries__library_id__player_queues__queue_id__get: {
         parameters: {
             query?: {
                 center?: number | null;
@@ -26502,7 +26502,7 @@ export interface operations {
                 "x-humpback-player": string;
             };
             path: {
-                server_id: number;
+                library_id: number;
                 queue_id: number;
             };
             cookie?: never;
@@ -26529,14 +26529,14 @@ export interface operations {
             };
         };
     };
-    add_to_queue_api_servers__server_id__player_queues__queue_id__items_post: {
+    add_to_queue_api_libraries__library_id__player_queues__queue_id__items_post: {
         parameters: {
             query?: never;
             header: {
                 "x-humpback-player": string;
             };
             path: {
-                server_id: number;
+                library_id: number;
                 queue_id: number;
             };
             cookie?: never;
@@ -26567,14 +26567,14 @@ export interface operations {
             };
         };
     };
-    move_in_queue_api_servers__server_id__player_queues__queue_id__items__item_id__move_post: {
+    move_in_queue_api_libraries__library_id__player_queues__queue_id__items__item_id__move_post: {
         parameters: {
             query?: never;
             header: {
                 "x-humpback-player": string;
             };
             path: {
-                server_id: number;
+                library_id: number;
                 queue_id: number;
                 item_id: number;
             };
@@ -26606,14 +26606,14 @@ export interface operations {
             };
         };
     };
-    shuffle_queue_api_servers__server_id__player_queues__queue_id__shuffle_post: {
+    shuffle_queue_api_libraries__library_id__player_queues__queue_id__shuffle_post: {
         parameters: {
             query?: never;
             header: {
                 "x-humpback-player": string;
             };
             path: {
-                server_id: number;
+                library_id: number;
                 queue_id: number;
             };
             cookie?: never;
@@ -26644,14 +26644,14 @@ export interface operations {
             };
         };
     };
-    remove_from_queue_api_servers__server_id__player_queues__queue_id__items__item_id__delete: {
+    remove_from_queue_api_libraries__library_id__player_queues__queue_id__items__item_id__delete: {
         parameters: {
             query?: never;
             header: {
                 "x-humpback-player": string;
             };
             path: {
-                server_id: number;
+                library_id: number;
                 queue_id: number;
                 item_id: number;
             };
@@ -26677,14 +26677,14 @@ export interface operations {
             };
         };
     };
-    timeline_api_servers__server_id__player_timeline_post: {
+    timeline_api_libraries__library_id__player_timeline_post: {
         parameters: {
             query?: never;
             header: {
                 "x-humpback-player": string;
             };
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -26712,12 +26712,12 @@ export interface operations {
             };
         };
     };
-    moar_pick_api_servers__server_id__player_moar_post: {
+    moar_pick_api_libraries__library_id__player_moar_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -26747,12 +26747,12 @@ export interface operations {
             };
         };
     };
-    moar_seen_api_servers__server_id__player_moar_seen_get: {
+    moar_seen_api_libraries__library_id__player_moar_seen_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -26778,12 +26778,12 @@ export interface operations {
             };
         };
     };
-    moar_forget_api_servers__server_id__player_moar_seen_delete: {
+    moar_forget_api_libraries__library_id__player_moar_seen_delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -26807,12 +26807,12 @@ export interface operations {
             };
         };
     };
-    list_sessions_api_servers__server_id__player_sessions_get: {
+    list_sessions_api_libraries__library_id__player_sessions_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -26838,12 +26838,12 @@ export interface operations {
             };
         };
     };
-    save_session_api_servers__server_id__player_sessions_post: {
+    save_session_api_libraries__library_id__player_sessions_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -26873,12 +26873,12 @@ export interface operations {
             };
         };
     };
-    delete_session_api_servers__server_id__player_sessions__session_id__delete: {
+    delete_session_api_libraries__library_id__player_sessions__session_id__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 session_id: number;
             };
             cookie?: never;
@@ -26903,12 +26903,12 @@ export interface operations {
             };
         };
     };
-    list_stations_api_servers__server_id__radio_stations_get: {
+    list_stations_api_libraries__library_id__radio_stations_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -26934,12 +26934,12 @@ export interface operations {
             };
         };
     };
-    create_station_api_servers__server_id__radio_stations_post: {
+    create_station_api_libraries__library_id__radio_stations_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -26969,12 +26969,12 @@ export interface operations {
             };
         };
     };
-    update_station_api_servers__server_id__radio_stations__station_id__put: {
+    update_station_api_libraries__library_id__radio_stations__station_id__put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 station_id: number;
             };
             cookie?: never;
@@ -27005,12 +27005,12 @@ export interface operations {
             };
         };
     };
-    delete_station_api_servers__server_id__radio_stations__station_id__delete: {
+    delete_station_api_libraries__library_id__radio_stations__station_id__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 station_id: number;
             };
             cookie?: never;
@@ -27035,14 +27035,14 @@ export interface operations {
             };
         };
     };
-    station_picture_api_servers__server_id__radio_stations__station_id__picture_get: {
+    station_picture_api_libraries__library_id__radio_stations__station_id__picture_get: {
         parameters: {
             query?: {
                 size?: number;
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 station_id: number;
             };
             cookie?: never;
@@ -27076,12 +27076,12 @@ export interface operations {
             };
         };
     };
-    next_songs_api_servers__server_id__radio_next_post: {
+    next_songs_api_libraries__library_id__radio_next_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -27111,12 +27111,12 @@ export interface operations {
             };
         };
     };
-    dj_songs_api_servers__server_id__radio_dj_post: {
+    dj_songs_api_libraries__library_id__radio_dj_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -27146,12 +27146,12 @@ export interface operations {
             };
         };
     };
-    preview_info_api_servers__server_id__tracks__rating_key__preview_get: {
+    preview_info_api_libraries__library_id__tracks__rating_key__preview_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -27178,12 +27178,12 @@ export interface operations {
             };
         };
     };
-    preview_file_api_servers__server_id__tracks__rating_key__preview_m4a_get: {
+    preview_file_api_libraries__library_id__tracks__rating_key__preview_m4a_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -27210,7 +27210,7 @@ export interface operations {
             };
         };
     };
-    game_round_api_servers__server_id__game_round_get: {
+    game_round_api_libraries__library_id__game_round_get: {
         parameters: {
             query: {
                 mode: "track" | "album" | "artist";
@@ -27218,7 +27218,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -27244,7 +27244,7 @@ export interface operations {
             };
         };
     };
-    game_search_api_servers__server_id__game_search_get: {
+    game_search_api_libraries__library_id__game_search_get: {
         parameters: {
             query: {
                 kind: "track" | "album" | "artist";
@@ -27254,7 +27254,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -27280,12 +27280,12 @@ export interface operations {
             };
         };
     };
-    game_check_api_servers__server_id__game_check_post: {
+    game_check_api_libraries__library_id__game_check_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -27315,12 +27315,12 @@ export interface operations {
             };
         };
     };
-    game_playlists_api_servers__server_id__game_playlists_get: {
+    game_playlists_api_libraries__library_id__game_playlists_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -27346,12 +27346,12 @@ export interface operations {
             };
         };
     };
-    add_to_game_playlist_api_servers__server_id__game_playlist_post: {
+    add_to_game_playlist_api_libraries__library_id__game_playlist_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -27793,12 +27793,12 @@ export interface operations {
             };
         };
     };
-    artist_gigs_api_gigs_artist__server_id___rating_key__get: {
+    artist_gigs_api_gigs_artist__library_id___rating_key__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -27966,12 +27966,12 @@ export interface operations {
             };
         };
     };
-    files_summary_api_servers__server_id__files_summary_get: {
+    files_summary_api_libraries__library_id__files_summary_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -27997,12 +27997,12 @@ export interface operations {
             };
         };
     };
-    start_scan_api_servers__server_id__files_scans_post: {
+    start_scan_api_libraries__library_id__files_scans_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -28028,12 +28028,12 @@ export interface operations {
             };
         };
     };
-    album_files_api_servers__server_id__files_albums__album_key__get: {
+    album_files_api_libraries__library_id__files_albums__album_key__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 album_key: number;
             };
             cookie?: never;
@@ -28060,12 +28060,12 @@ export interface operations {
             };
         };
     };
-    files_settings_api_servers__server_id__files_settings_put: {
+    files_settings_api_libraries__library_id__files_settings_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -28095,12 +28095,12 @@ export interface operations {
             };
         };
     };
-    edit_tags_api_servers__server_id__files_edits_post: {
+    edit_tags_api_libraries__library_id__files_edits_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -28130,12 +28130,12 @@ export interface operations {
             };
         };
     };
-    undo_tags_api_servers__server_id__files_undo_post: {
+    undo_tags_api_libraries__library_id__files_undo_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -28165,7 +28165,7 @@ export interface operations {
             };
         };
     };
-    tag_history_api_servers__server_id__files_changes_get: {
+    tag_history_api_libraries__library_id__files_changes_get: {
         parameters: {
             query?: {
                 album?: number | null;
@@ -28176,7 +28176,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -28202,12 +28202,12 @@ export interface operations {
             };
         };
     };
-    plex_sync_preview_api_servers__server_id__files_plex_sync_preview_post: {
+    plex_sync_preview_api_libraries__library_id__files_plex_sync_preview_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -28237,12 +28237,12 @@ export interface operations {
             };
         };
     };
-    plex_sync_api_servers__server_id__files_plex_sync_post: {
+    plex_sync_api_libraries__library_id__files_plex_sync_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -28272,12 +28272,12 @@ export interface operations {
             };
         };
     };
-    cover_tags_preview_api_servers__server_id__files_cover_tags_preview_post: {
+    cover_tags_preview_api_libraries__library_id__files_cover_tags_preview_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -28303,12 +28303,12 @@ export interface operations {
             };
         };
     };
-    cover_tags_api_servers__server_id__files_cover_tags_post: {
+    cover_tags_api_libraries__library_id__files_cover_tags_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -28334,7 +28334,7 @@ export interface operations {
             };
         };
     };
-    musicbrainz_search_api_servers__server_id__files_musicbrainz_search_get: {
+    musicbrainz_search_api_libraries__library_id__files_musicbrainz_search_get: {
         parameters: {
             query: {
                 album: string;
@@ -28342,7 +28342,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -28368,12 +28368,12 @@ export interface operations {
             };
         };
     };
-    musicbrainz_cover_api_servers__server_id__files_musicbrainz_cover__release_id__get: {
+    musicbrainz_cover_api_libraries__library_id__files_musicbrainz_cover__release_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 release_id: string;
             };
             cookie?: never;
@@ -28400,12 +28400,12 @@ export interface operations {
             };
         };
     };
-    musicbrainz_preview_api_servers__server_id__files_albums__album_key__musicbrainz_preview_post: {
+    musicbrainz_preview_api_libraries__library_id__files_albums__album_key__musicbrainz_preview_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 album_key: number;
             };
             cookie?: never;
@@ -28436,12 +28436,12 @@ export interface operations {
             };
         };
     };
-    musicbrainz_apply_api_servers__server_id__files_albums__album_key__musicbrainz_post: {
+    musicbrainz_apply_api_libraries__library_id__files_albums__album_key__musicbrainz_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 album_key: number;
             };
             cookie?: never;
@@ -28472,12 +28472,12 @@ export interface operations {
             };
         };
     };
-    album_nfo_api_servers__server_id__files_albums__album_key__nfo_get: {
+    album_nfo_api_libraries__library_id__files_albums__album_key__nfo_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 album_key: number;
             };
             cookie?: never;
@@ -28504,12 +28504,12 @@ export interface operations {
             };
         };
     };
-    artist_nfo_api_servers__server_id__files_artists__artist_key__nfo_get: {
+    artist_nfo_api_libraries__library_id__files_artists__artist_key__nfo_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 artist_key: number;
             };
             cookie?: never;
@@ -28536,12 +28536,12 @@ export interface operations {
             };
         };
     };
-    picture_api_servers__server_id__files_pictures__sha1__jpg_get: {
+    picture_api_libraries__library_id__files_pictures__sha1__jpg_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 sha1: string;
             };
             cookie?: never;
@@ -28568,12 +28568,12 @@ export interface operations {
             };
         };
     };
-    album_artwork_api_servers__server_id__files_albums__album_key__artwork_get: {
+    album_artwork_api_libraries__library_id__files_albums__album_key__artwork_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 album_key: number;
             };
             cookie?: never;
@@ -28600,12 +28600,12 @@ export interface operations {
             };
         };
     };
-    embed_cover_api_servers__server_id__files_albums__album_key__artwork_embed_post: {
+    embed_cover_api_libraries__library_id__files_albums__album_key__artwork_embed_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 album_key: number;
             };
             cookie?: never;
@@ -28636,12 +28636,12 @@ export interface operations {
             };
         };
     };
-    folder_cover_api_servers__server_id__files_albums__album_key__artwork_folder_post: {
+    folder_cover_api_libraries__library_id__files_albums__album_key__artwork_folder_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 album_key: number;
             };
             cookie?: never;
@@ -28672,12 +28672,12 @@ export interface operations {
             };
         };
     };
-    artwork_summary_api_servers__server_id__files_artwork_summary_get: {
+    artwork_summary_api_libraries__library_id__files_artwork_summary_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -28703,12 +28703,12 @@ export interface operations {
             };
         };
     };
-    shrink_covers_api_servers__server_id__files_artwork_shrink_post: {
+    shrink_covers_api_libraries__library_id__files_artwork_shrink_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -28738,7 +28738,7 @@ export interface operations {
             };
         };
     };
-    unknown_files_api_servers__server_id__files_unknown_get: {
+    unknown_files_api_libraries__library_id__files_unknown_get: {
         parameters: {
             query?: {
                 kind?: "missing" | "unmatched" | "no_mbid";
@@ -28747,7 +28747,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -28773,12 +28773,12 @@ export interface operations {
             };
         };
     };
-    identify_status_api_servers__server_id__files_identify_get: {
+    identify_status_api_libraries__library_id__files_identify_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -28804,12 +28804,12 @@ export interface operations {
             };
         };
     };
-    start_identify_api_servers__server_id__files_identify_post: {
+    start_identify_api_libraries__library_id__files_identify_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -28839,12 +28839,12 @@ export interface operations {
             };
         };
     };
-    identify_preview_api_servers__server_id__files_identify_preview_post: {
+    identify_preview_api_libraries__library_id__files_identify_preview_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -28874,12 +28874,12 @@ export interface operations {
             };
         };
     };
-    identify_apply_api_servers__server_id__files_identify_apply_post: {
+    identify_apply_api_libraries__library_id__files_identify_apply_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -28909,12 +28909,12 @@ export interface operations {
             };
         };
     };
-    suggested_releases_api_servers__server_id__files_albums__album_key__musicbrainz_suggested_get: {
+    suggested_releases_api_libraries__library_id__files_albums__album_key__musicbrainz_suggested_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 album_key: number;
             };
             cookie?: never;
@@ -28941,7 +28941,7 @@ export interface operations {
             };
         };
     };
-    album_issues_api_servers__server_id__files_albums_get: {
+    album_issues_api_libraries__library_id__files_albums_get: {
         parameters: {
             query?: {
                 issue?: "any" | "differs" | "no_mbid" | "missing" | "errors" | "all";
@@ -28953,7 +28953,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -28979,12 +28979,12 @@ export interface operations {
             };
         };
     };
-    best_release_api_servers__server_id__files_albums__album_key__musicbrainz_best_post: {
+    best_release_api_libraries__library_id__files_albums__album_key__musicbrainz_best_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 album_key: number;
             };
             cookie?: never;
@@ -29011,12 +29011,12 @@ export interface operations {
             };
         };
     };
-    skip_albums_api_servers__server_id__files_albums_skipped_post: {
+    skip_albums_api_libraries__library_id__files_albums_skipped_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -29044,12 +29044,12 @@ export interface operations {
             };
         };
     };
-    unskip_album_api_servers__server_id__files_albums_skipped__album_key__delete: {
+    unskip_album_api_libraries__library_id__files_albums_skipped__album_key__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 album_key: number;
             };
             cookie?: never;
@@ -29074,12 +29074,12 @@ export interface operations {
             };
         };
     };
-    plan_renames_api_servers__server_id__files_renames_post: {
+    plan_renames_api_libraries__library_id__files_renames_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -29109,12 +29109,12 @@ export interface operations {
             };
         };
     };
-    rename_plan_api_servers__server_id__files_renames__job_id__get: {
+    rename_plan_api_libraries__library_id__files_renames__job_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 job_id: number;
             };
             cookie?: never;
@@ -29141,12 +29141,12 @@ export interface operations {
             };
         };
     };
-    apply_renames_api_servers__server_id__files_renames__job_id__apply_post: {
+    apply_renames_api_libraries__library_id__files_renames__job_id__apply_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 job_id: number;
             };
             cookie?: never;
@@ -29173,12 +29173,12 @@ export interface operations {
             };
         };
     };
-    lyrics_coverage_api_servers__server_id__files_lyrics_coverage_get: {
+    lyrics_coverage_api_libraries__library_id__files_lyrics_coverage_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -29204,12 +29204,12 @@ export interface operations {
             };
         };
     };
-    look_up_lyrics_api_servers__server_id__files_lyrics_post: {
+    look_up_lyrics_api_libraries__library_id__files_lyrics_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -29239,14 +29239,14 @@ export interface operations {
             };
         };
     };
-    latest_lookup_api_servers__server_id__files_lyrics_latest_get: {
+    latest_lookup_api_libraries__library_id__files_lyrics_latest_get: {
         parameters: {
             query?: {
                 scope?: "library" | "any";
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -29272,7 +29272,7 @@ export interface operations {
             };
         };
     };
-    lyrics_plan_api_servers__server_id__files_lyrics__job_id__get: {
+    lyrics_plan_api_libraries__library_id__files_lyrics__job_id__get: {
         parameters: {
             query?: {
                 sidecar?: boolean;
@@ -29282,7 +29282,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 job_id: number;
             };
             cookie?: never;
@@ -29309,12 +29309,12 @@ export interface operations {
             };
         };
     };
-    stop_lookup_api_servers__server_id__files_lyrics__job_id__stop_post: {
+    stop_lookup_api_libraries__library_id__files_lyrics__job_id__stop_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 job_id: number;
             };
             cookie?: never;
@@ -29345,12 +29345,12 @@ export interface operations {
             };
         };
     };
-    write_lyrics_api_servers__server_id__files_lyrics__job_id__apply_post: {
+    write_lyrics_api_libraries__library_id__files_lyrics__job_id__apply_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 job_id: number;
             };
             cookie?: never;
@@ -29381,12 +29381,12 @@ export interface operations {
             };
         };
     };
-    list_mixes_api_servers__server_id__mixes_get: {
+    list_mixes_api_libraries__library_id__mixes_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -29412,12 +29412,12 @@ export interface operations {
             };
         };
     };
-    keep_mix_api_servers__server_id__mixes_post: {
+    keep_mix_api_libraries__library_id__mixes_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -29447,14 +29447,14 @@ export interface operations {
             };
         };
     };
-    search_songs_api_servers__server_id__mixes_search_get: {
+    search_songs_api_libraries__library_id__mixes_search_get: {
         parameters: {
             query: {
                 q: string;
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -29480,12 +29480,12 @@ export interface operations {
             };
         };
     };
-    get_mix_api_servers__server_id__mixes__mix_id__get: {
+    get_mix_api_libraries__library_id__mixes__mix_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 mix_id: number;
             };
             cookie?: never;
@@ -29512,12 +29512,12 @@ export interface operations {
             };
         };
     };
-    change_mix_api_servers__server_id__mixes__mix_id__put: {
+    change_mix_api_libraries__library_id__mixes__mix_id__put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 mix_id: number;
             };
             cookie?: never;
@@ -29548,12 +29548,12 @@ export interface operations {
             };
         };
     };
-    delete_mix_api_servers__server_id__mixes__mix_id__delete: {
+    delete_mix_api_libraries__library_id__mixes__mix_id__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 mix_id: number;
             };
             cookie?: never;
@@ -29578,12 +29578,12 @@ export interface operations {
             };
         };
     };
-    mix_picture_file_api_servers__server_id__mixes__mix_id__picture_get: {
+    mix_picture_file_api_libraries__library_id__mixes__mix_id__picture_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 mix_id: number;
             };
             cookie?: never;
@@ -29617,12 +29617,12 @@ export interface operations {
             };
         };
     };
-    find_duplicates_api_servers__server_id__files_duplicates_post: {
+    find_duplicates_api_libraries__library_id__files_duplicates_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -29648,12 +29648,12 @@ export interface operations {
             };
         };
     };
-    latest_duplicates_api_servers__server_id__files_duplicates_latest_get: {
+    latest_duplicates_api_libraries__library_id__files_duplicates_latest_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -29679,12 +29679,12 @@ export interface operations {
             };
         };
     };
-    duplicates_api_servers__server_id__files_duplicates__job_id__get: {
+    duplicates_api_libraries__library_id__files_duplicates__job_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 job_id: number;
             };
             cookie?: never;
@@ -29711,12 +29711,12 @@ export interface operations {
             };
         };
     };
-    remove_duplicates_api_servers__server_id__files_duplicates__job_id__apply_post: {
+    remove_duplicates_api_libraries__library_id__files_duplicates__job_id__apply_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 job_id: number;
             };
             cookie?: never;
@@ -29897,7 +29897,7 @@ export interface operations {
             };
         };
     };
-    list_covers_api_servers__server_id__artwork_albums_get: {
+    list_covers_api_libraries__library_id__artwork_albums_get: {
         parameters: {
             query?: {
                 show?: "needs" | "missing" | "low" | "ok" | "all";
@@ -29909,7 +29909,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -29935,12 +29935,12 @@ export interface operations {
             };
         };
     };
-    cover_sources_api_servers__server_id__artwork_albums_sources_get: {
+    cover_sources_api_libraries__library_id__artwork_albums_sources_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -29966,12 +29966,12 @@ export interface operations {
             };
         };
     };
-    get_cover_api_servers__server_id__artwork_albums__rating_key__get: {
+    get_cover_api_libraries__library_id__artwork_albums__rating_key__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -29998,7 +29998,7 @@ export interface operations {
             };
         };
     };
-    candidates_api_servers__server_id__artwork_albums__rating_key__candidates_get: {
+    candidates_api_libraries__library_id__artwork_albums__rating_key__candidates_get: {
         parameters: {
             query: {
                 source: "coverartarchive" | "deezer" | "itunes" | "tidal" | "fanart" | "search";
@@ -30007,7 +30007,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -30034,12 +30034,12 @@ export interface operations {
             };
         };
     };
-    preview_api_servers__server_id__artwork_albums__rating_key__preview_post: {
+    preview_api_libraries__library_id__artwork_albums__rating_key__preview_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -30070,12 +30070,12 @@ export interface operations {
             };
         };
     };
-    apply_api_servers__server_id__artwork_albums__rating_key__apply_post: {
+    apply_api_libraries__library_id__artwork_albums__rating_key__apply_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -30106,12 +30106,12 @@ export interface operations {
             };
         };
     };
-    apply_best_api_servers__server_id__artwork_albums__rating_key__best_post: {
+    apply_best_api_libraries__library_id__artwork_albums__rating_key__best_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -30138,12 +30138,12 @@ export interface operations {
             };
         };
     };
-    start_best_api_servers__server_id__artwork_albums_best_post: {
+    start_best_api_libraries__library_id__artwork_albums_best_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -30173,12 +30173,12 @@ export interface operations {
             };
         };
     };
-    keep_api_servers__server_id__artwork_albums__rating_key__keep_put: {
+    keep_api_libraries__library_id__artwork_albums__rating_key__keep_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -30207,12 +30207,12 @@ export interface operations {
             };
         };
     };
-    artist_fanart_choices_api_servers__server_id__library_artists__rating_key__fanart__kind__choices_get: {
+    artist_fanart_choices_api_libraries__library_id__library_artists__rating_key__fanart__kind__choices_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
                 kind: "background" | "logo";
             };
@@ -30240,14 +30240,14 @@ export interface operations {
             };
         };
     };
-    artist_header_search_api_servers__server_id__library_artists__rating_key__fanart_background_search_get: {
+    artist_header_search_api_libraries__library_id__library_artists__rating_key__fanart_background_search_get: {
         parameters: {
             query?: {
                 q?: string | null;
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -30274,7 +30274,7 @@ export interface operations {
             };
         };
     };
-    artist_header_draft_api_servers__server_id__library_artists__rating_key__fanart_background_draft_get: {
+    artist_header_draft_api_libraries__library_id__library_artists__rating_key__fanart_background_draft_get: {
         parameters: {
             query?: {
                 id?: string | null;
@@ -30282,7 +30282,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -30308,12 +30308,12 @@ export interface operations {
             };
         };
     };
-    artist_header_whole_api_servers__server_id__library_artists__rating_key__fanart_background_whole_get: {
+    artist_header_whole_api_libraries__library_id__library_artists__rating_key__fanart_background_whole_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -30348,12 +30348,12 @@ export interface operations {
             };
         };
     };
-    artist_header_spot_api_servers__server_id__library_artists__rating_key__fanart_background_spot_put: {
+    artist_header_spot_api_libraries__library_id__library_artists__rating_key__fanart_background_spot_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -30382,12 +30382,12 @@ export interface operations {
             };
         };
     };
-    artist_fanart_choice_api_servers__server_id__library_artists__rating_key__fanart__kind__choices__picture_id__get: {
+    artist_fanart_choice_api_libraries__library_id__library_artists__rating_key__fanart__kind__choices__picture_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
                 kind: "background" | "logo";
                 picture_id: string;
@@ -30424,12 +30424,12 @@ export interface operations {
             };
         };
     };
-    artist_fanart_api_servers__server_id__library_artists__rating_key__fanart__kind__get: {
+    artist_fanart_api_libraries__library_id__library_artists__rating_key__fanart__kind__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
                 kind: "background" | "logo";
             };
@@ -30472,12 +30472,12 @@ export interface operations {
             };
         };
     };
-    choose_artist_fanart_api_servers__server_id__library_artists__rating_key__fanart__kind__put: {
+    choose_artist_fanart_api_libraries__library_id__library_artists__rating_key__fanart__kind__put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
                 kind: "background" | "logo";
             };
@@ -30507,12 +30507,12 @@ export interface operations {
             };
         };
     };
-    upload_artist_fanart_api_servers__server_id__library_artists__rating_key__fanart__kind__post: {
+    upload_artist_fanart_api_libraries__library_id__library_artists__rating_key__fanart__kind__post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
                 kind: "background" | "logo";
             };
@@ -30542,12 +30542,12 @@ export interface operations {
             };
         };
     };
-    unchoose_artist_fanart_api_servers__server_id__library_artists__rating_key__fanart__kind__delete: {
+    unchoose_artist_fanart_api_libraries__library_id__library_artists__rating_key__fanart__kind__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
                 kind: "background" | "logo";
             };
@@ -30573,7 +30573,7 @@ export interface operations {
             };
         };
     };
-    list_artists_api_servers__server_id__artwork_artists_get: {
+    list_artists_api_libraries__library_id__artwork_artists_get: {
         parameters: {
             query?: {
                 q?: string | null;
@@ -30584,7 +30584,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -30610,12 +30610,12 @@ export interface operations {
             };
         };
     };
-    get_artist_artwork_api_servers__server_id__artwork_artists__rating_key__get: {
+    get_artist_artwork_api_libraries__library_id__artwork_artists__rating_key__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -30642,12 +30642,12 @@ export interface operations {
             };
         };
     };
-    bulk_status_api_servers__server_id__artwork_artists_bulk_status_post: {
+    bulk_status_api_libraries__library_id__artwork_artists_bulk_status_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -30677,12 +30677,12 @@ export interface operations {
             };
         };
     };
-    put_status_api_servers__server_id__artwork_artists__rating_key__status_put: {
+    put_status_api_libraries__library_id__artwork_artists__rating_key__status_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -30711,14 +30711,14 @@ export interface operations {
             };
         };
     };
-    get_candidates_api_servers__server_id__artwork_artists__rating_key__candidates_get: {
+    get_candidates_api_libraries__library_id__artwork_artists__rating_key__candidates_get: {
         parameters: {
             query: {
                 source: "fanart" | "search";
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -30745,7 +30745,7 @@ export interface operations {
             };
         };
     };
-    candidate_image_api_servers__server_id__artwork_image_get: {
+    candidate_image_api_libraries__library_id__artwork_image_get: {
         parameters: {
             query: {
                 t: string;
@@ -30755,7 +30755,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -30782,12 +30782,12 @@ export interface operations {
             };
         };
     };
-    upload_api_servers__server_id__artwork_uploads_post: {
+    upload_api_libraries__library_id__artwork_uploads_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -30817,12 +30817,12 @@ export interface operations {
             };
         };
     };
-    preview_api_servers__server_id__artwork_artists__rating_key__preview_post: {
+    preview_api_libraries__library_id__artwork_artists__rating_key__preview_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -30853,12 +30853,12 @@ export interface operations {
             };
         };
     };
-    apply_api_servers__server_id__artwork_artists__rating_key__apply_post: {
+    apply_api_libraries__library_id__artwork_artists__rating_key__apply_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -30889,12 +30889,12 @@ export interface operations {
             };
         };
     };
-    list_jobs_api_servers__server_id__artwork_jobs_get: {
+    list_jobs_api_libraries__library_id__artwork_jobs_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -30920,12 +30920,12 @@ export interface operations {
             };
         };
     };
-    start_fanart_job_api_servers__server_id__artwork_jobs_fanart_post: {
+    start_fanart_job_api_libraries__library_id__artwork_jobs_fanart_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -30955,12 +30955,12 @@ export interface operations {
             };
         };
     };
-    start_text_job_api_servers__server_id__artwork_jobs_text_post: {
+    start_text_job_api_libraries__library_id__artwork_jobs_text_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -30990,12 +30990,12 @@ export interface operations {
             };
         };
     };
-    get_folder_api_servers__server_id__artwork_folder_get: {
+    get_folder_api_libraries__library_id__artwork_folder_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -31021,12 +31021,12 @@ export interface operations {
             };
         };
     };
-    put_folder_api_servers__server_id__artwork_folder_put: {
+    put_folder_api_libraries__library_id__artwork_folder_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -31056,12 +31056,12 @@ export interface operations {
             };
         };
     };
-    start_export_api_servers__server_id__artwork_jobs_export_post: {
+    start_export_api_libraries__library_id__artwork_jobs_export_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -31087,12 +31087,12 @@ export interface operations {
             };
         };
     };
-    download_export_api_servers__server_id__artwork_jobs__job_id__download_get: {
+    download_export_api_libraries__library_id__artwork_jobs__job_id__download_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 job_id: number;
             };
             cookie?: never;
@@ -31119,12 +31119,12 @@ export interface operations {
             };
         };
     };
-    upload_pack_api_servers__server_id__artwork_imports_post: {
+    upload_pack_api_libraries__library_id__artwork_imports_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -31154,14 +31154,14 @@ export interface operations {
             };
         };
     };
-    pack_image_api_servers__server_id__artwork_imports__import_id__image__index__get: {
+    pack_image_api_libraries__library_id__artwork_imports__import_id__image__index__get: {
         parameters: {
             query?: {
                 size?: number;
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 import_id: string;
                 index: number;
             };
@@ -31190,12 +31190,12 @@ export interface operations {
             };
         };
     };
-    apply_pack_api_servers__server_id__artwork_imports__import_id__apply_post: {
+    apply_pack_api_libraries__library_id__artwork_imports__import_id__apply_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 import_id: string;
             };
             cookie?: never;
@@ -31226,12 +31226,12 @@ export interface operations {
             };
         };
     };
-    export_tracks_csv_api_servers__server_id__export_tracks_csv_get: {
+    export_tracks_csv_api_libraries__library_id__export_tracks_csv_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -31255,12 +31255,12 @@ export interface operations {
             };
         };
     };
-    export_library_json_api_servers__server_id__export_library_json_get: {
+    export_library_json_api_libraries__library_id__export_library_json_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -31538,12 +31538,12 @@ export interface operations {
             };
         };
     };
-    artist_gigs_api_live_artists__server_id___rating_key__gigs_get: {
+    artist_gigs_api_live_artists__library_id___rating_key__gigs_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -31570,12 +31570,12 @@ export interface operations {
             };
         };
     };
-    artists_with_gigs_api_live_artists__server_id__get: {
+    artists_with_gigs_api_live_artists__library_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -32029,7 +32029,7 @@ export interface operations {
     stories_api_news_get: {
         parameters: {
             query: {
-                server_id: number;
+                library_id: number;
                 about?: "all" | "artists";
                 limit?: number;
             };
@@ -32536,12 +32536,12 @@ export interface operations {
             };
         };
     };
-    import_from_plex_api_own_library_import__server_id__post: {
+    import_from_plex_api_own_library_import__library_id__post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -32571,12 +32571,12 @@ export interface operations {
             };
         };
     };
-    import_mine_from_plex_api_own_library_import__server_id__mine_post: {
+    import_mine_from_plex_api_own_library_import__library_id__mine_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -32979,7 +32979,7 @@ export interface operations {
     today_api_today_get: {
         parameters: {
             query: {
-                server_id: number;
+                library_id: number;
                 /** @description The browser's day. */
                 date?: string | null;
             };
@@ -33009,12 +33009,12 @@ export interface operations {
             };
         };
     };
-    sonic_status_api_servers__server_id__sonic_get: {
+    sonic_status_api_libraries__library_id__sonic_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -33040,12 +33040,12 @@ export interface operations {
             };
         };
     };
-    track_sound_api_servers__server_id__sonic_tracks__rating_key__get: {
+    track_sound_api_libraries__library_id__sonic_tracks__rating_key__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -33072,7 +33072,7 @@ export interface operations {
             };
         };
     };
-    sounds_like_api_servers__server_id__sonic_tracks__rating_key__sounds_like_get: {
+    sounds_like_api_libraries__library_id__sonic_tracks__rating_key__sounds_like_get: {
         parameters: {
             query?: {
                 by?: "effnet_track" | "effnet" | "clap";
@@ -33080,7 +33080,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 rating_key: number;
             };
             cookie?: never;
@@ -33107,7 +33107,7 @@ export interface operations {
             };
         };
     };
-    compare_with_plex_api_servers__server_id__sonic_compare_get: {
+    compare_with_plex_api_libraries__library_id__sonic_compare_get: {
         parameters: {
             query?: {
                 by?: "effnet_track" | "effnet" | "clap";
@@ -33116,7 +33116,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -33142,14 +33142,14 @@ export interface operations {
             };
         };
     };
-    follow_next_api_servers__server_id__sonic_follow_next_post: {
+    follow_next_api_libraries__library_id__sonic_follow_next_post: {
         parameters: {
             query?: {
                 by?: "effnet_track" | "effnet" | "clap";
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -33175,12 +33175,12 @@ export interface operations {
             };
         };
     };
-    follow_answer_api_servers__server_id__sonic_follow__round_id__post: {
+    follow_answer_api_libraries__library_id__sonic_follow__round_id__post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 round_id: number;
             };
             cookie?: never;
@@ -33211,12 +33211,12 @@ export interface operations {
             };
         };
     };
-    follow_results_api_servers__server_id__sonic_follow_get: {
+    follow_results_api_libraries__library_id__sonic_follow_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -33242,12 +33242,12 @@ export interface operations {
             };
         };
     };
-    follow_start_over_api_servers__server_id__sonic_follow_delete: {
+    follow_start_over_api_libraries__library_id__sonic_follow_delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -33271,12 +33271,12 @@ export interface operations {
             };
         };
     };
-    own_dials_api_servers__server_id__sonic_dials_get: {
+    own_dials_api_libraries__library_id__sonic_dials_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -33302,12 +33302,12 @@ export interface operations {
             };
         };
     };
-    make_own_dial_api_servers__server_id__sonic_dials_post: {
+    make_own_dial_api_libraries__library_id__sonic_dials_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -33337,12 +33337,12 @@ export interface operations {
             };
         };
     };
-    drop_own_dial_api_servers__server_id__sonic_dials__slug__delete: {
+    drop_own_dial_api_libraries__library_id__sonic_dials__slug__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 slug: string;
             };
             cookie?: never;
@@ -33367,14 +33367,14 @@ export interface operations {
             };
         };
     };
-    heavier_next_api_servers__server_id__sonic_heavier_next_post: {
+    heavier_next_api_libraries__library_id__sonic_heavier_next_post: {
         parameters: {
             query?: {
                 dial?: string;
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -33400,12 +33400,12 @@ export interface operations {
             };
         };
     };
-    heavier_answer_api_servers__server_id__sonic_heavier__round_id__post: {
+    heavier_answer_api_libraries__library_id__sonic_heavier__round_id__post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 round_id: number;
             };
             cookie?: never;
@@ -33434,14 +33434,14 @@ export interface operations {
             };
         };
     };
-    heavier_results_api_servers__server_id__sonic_heavier_get: {
+    heavier_results_api_libraries__library_id__sonic_heavier_get: {
         parameters: {
             query?: {
                 dial?: string;
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -33467,14 +33467,14 @@ export interface operations {
             };
         };
     };
-    heavier_start_over_api_servers__server_id__sonic_heavier_delete: {
+    heavier_start_over_api_libraries__library_id__sonic_heavier_delete: {
         parameters: {
             query?: {
                 dial?: string;
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -33498,12 +33498,12 @@ export interface operations {
             };
         };
     };
-    instruments_api_servers__server_id__sonic_instruments_get: {
+    instruments_api_libraries__library_id__sonic_instruments_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -33529,14 +33529,14 @@ export interface operations {
             };
         };
     };
-    instrument_tracks_api_servers__server_id__sonic_instruments__name__get: {
+    instrument_tracks_api_libraries__library_id__sonic_instruments__name__get: {
         parameters: {
             query?: {
                 limit?: number;
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 name: string;
             };
             cookie?: never;
@@ -33563,12 +33563,12 @@ export interface operations {
             };
         };
     };
-    hear_next_api_servers__server_id__sonic_instruments__name__rounds_next_post: {
+    hear_next_api_libraries__library_id__sonic_instruments__name__rounds_next_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 name: string;
             };
             cookie?: never;
@@ -33595,12 +33595,12 @@ export interface operations {
             };
         };
     };
-    hear_answer_api_servers__server_id__sonic_instruments__name__rounds__round_id__post: {
+    hear_answer_api_libraries__library_id__sonic_instruments__name__rounds__round_id__post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 name: string;
                 round_id: number;
             };
@@ -33632,12 +33632,12 @@ export interface operations {
             };
         };
     };
-    hear_results_api_servers__server_id__sonic_instruments__name__rounds_get: {
+    hear_results_api_libraries__library_id__sonic_instruments__name__rounds_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 name: string;
             };
             cookie?: never;
@@ -33664,12 +33664,12 @@ export interface operations {
             };
         };
     };
-    hear_start_over_api_servers__server_id__sonic_instruments__name__rounds_delete: {
+    hear_start_over_api_libraries__library_id__sonic_instruments__name__rounds_delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
                 name: string;
             };
             cookie?: never;
@@ -33867,12 +33867,12 @@ export interface operations {
             };
         };
     };
-    get_new_music_api_servers__server_id__new_music_get: {
+    get_new_music_api_libraries__library_id__new_music_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -33898,12 +33898,12 @@ export interface operations {
             };
         };
     };
-    put_new_music_api_servers__server_id__new_music_put: {
+    put_new_music_api_libraries__library_id__new_music_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -33933,7 +33933,7 @@ export interface operations {
             };
         };
     };
-    list_all_servers_api_admin_servers_get: {
+    list_all_servers_api_admin_libraries_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -33953,12 +33953,12 @@ export interface operations {
             };
         };
     };
-    update_server_api_admin_servers__server_id__put: {
+    update_server_api_admin_libraries__library_id__put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -34241,7 +34241,7 @@ export interface operations {
     preview_popularity_api_admin_library_preview_get: {
         parameters: {
             query: {
-                server_id: number;
+                library_id: number;
                 artist_top_n: number;
                 limit?: number;
             };
@@ -35447,12 +35447,12 @@ export interface operations {
             };
         };
     };
-    sound_quality_api_servers__server_id__files_sound_quality_get: {
+    sound_quality_api_libraries__library_id__files_sound_quality_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -35994,7 +35994,7 @@ export interface operations {
             };
         };
     };
-    rate_sample_api_servers__server_id__rate_sample_get: {
+    rate_sample_api_libraries__library_id__rate_sample_get: {
         parameters: {
             query: {
                 mode: "track" | "album" | "artist";
@@ -36002,7 +36002,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -36441,12 +36441,12 @@ export interface operations {
             };
         };
     };
-    make_share_api_servers__server_id__shares_post: {
+    make_share_api_libraries__library_id__shares_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -36761,12 +36761,12 @@ export interface operations {
             };
         };
     };
-    cast_media_api_servers__server_id__cast_media_post: {
+    cast_media_api_libraries__library_id__cast_media_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };
@@ -36796,12 +36796,12 @@ export interface operations {
             };
         };
     };
-    airplay_grant_api_servers__server_id__airplay_post: {
+    airplay_grant_api_libraries__library_id__airplay_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                server_id: number;
+                library_id: number;
             };
             cookie?: never;
         };

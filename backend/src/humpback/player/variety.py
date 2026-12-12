@@ -42,7 +42,7 @@ async def heard_lately(
     rows = await db.execute(
         select(UserItemState.rating_key, last).where(
             UserItemState.user_id == user_id,
-            UserItemState.server_id == us.server_id,
+            UserItemState.library_id == us.library_id,
             UserItemState.item_type == "track",
             or_(UserItemState.last_viewed_at >= since, UserItemState.last_listened_at >= since),
         )

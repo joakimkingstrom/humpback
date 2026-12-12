@@ -348,9 +348,9 @@ _SONGS = """
                max(t.popularity) AS popularity
         FROM tracks t
         LEFT JOIN artists ar
-          ON ar.server_id = t.server_id AND ar.rating_key = t.artist_rating_key
-        LEFT JOIN user_item_state s ON s.server_id = t.server_id AND s.rating_key = t.rating_key
-        LEFT JOIN media_files m ON m.server_id = t.server_id AND m.rating_key = t.rating_key
+          ON ar.library_id = t.library_id AND ar.rating_key = t.artist_rating_key
+        LEFT JOIN user_item_state s ON s.library_id = t.library_id AND s.rating_key = t.rating_key
+        LEFT JOIN media_files m ON m.library_id = t.library_id AND m.rating_key = t.rating_key
         WHERE t.artist_key IS NOT NULL AND t.artist_key <> ''
           AND coalesce(t.original_title, ar.title) IS NOT NULL
           AND lower(btrim(coalesce(t.original_title, ar.title)))

@@ -16,8 +16,8 @@ function kHz(hz: number): string {
 
 /** Library → Edit → Tags → Sound quality (beta): albums that don't sound as good as their
  * format says, by Humpback's own analysis. A list to look at: nothing is changed. */
-export function SoundQualityDialog({ serverId, onClose }: { serverId: number; onClose: () => void }) {
-  const found = useSoundQuality(serverId)
+export function SoundQualityDialog({ libraryId, onClose }: { libraryId: number; onClose: () => void }) {
+  const found = useSoundQuality(libraryId)
   const [list, setList] = useState<List>('lossy')
   const d = found.data
   const albums = d ? d[list] : []

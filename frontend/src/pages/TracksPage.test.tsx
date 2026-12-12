@@ -57,7 +57,7 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: Request) => {
       const url = new URL(input.url)
-      if (url.pathname === '/api/servers')
+      if (url.pathname === '/api/libraries')
         return json([
           {
             id: 1,
@@ -71,7 +71,7 @@ beforeEach(() => {
             last_connected_at: null,
           },
         ])
-      if (url.pathname === '/api/servers/1/sync') return json({ active: null, last: { status: 'succeeded' }, counts: {} })
+      if (url.pathname === '/api/libraries/1/sync') return json({ active: null, last: { status: 'succeeded' }, counts: {} })
       if (url.pathname === '/api/auth/me') return json({ id: 1, username: 'me', preferences: prefs })
       if (url.pathname === '/api/auth/me/preferences') {
         const body = await input.json()
@@ -79,17 +79,17 @@ beforeEach(() => {
         prefs = { ...prefs, ...body }
         return json({ id: 1, username: 'me', preferences: prefs })
       }
-      if (url.pathname === '/api/servers/1/library/tags')
+      if (url.pathname === '/api/libraries/1/library/tags')
         return json(url.searchParams.get('kind') === 'genre' ? [{ id: 7, kind: 'genre', name: 'Trip Hop', count: 3 }] : [])
-      if (url.pathname === '/api/servers/1/library/tracks' && hold) await hold
-      if (url.pathname === '/api/servers/1/library/tracks' && url.searchParams.get('versions_of'))
+      if (url.pathname === '/api/libraries/1/library/tracks' && hold) await hold
+      if (url.pathname === '/api/libraries/1/library/tracks' && url.searchParams.get('versions_of'))
         return json({ items: versionsOf, total: 3, offset: 0, limit: 200, formats: [] })
-      if (url.pathname === '/api/servers/1/library/tracks') {
+      if (url.pathname === '/api/libraries/1/library/tracks') {
         asked.push(url)
         const offset = Number(url.searchParams.get('offset'))
         return json({ items: offset ? [] : rows, total, every, offset, limit: 100, formats: offset ? [] : ['flac', 'mp3'] })
       }
-      if (url.pathname === '/api/servers/1/player/queues' && input.method === 'POST') {
+      if (url.pathname === '/api/libraries/1/player/queues' && input.method === 'POST') {
         queued.push(await input.json())
         return json({ queue_id: 9, version: 1, selected_item_id: 1, total: 0, shuffled: false, items: [] })
       }

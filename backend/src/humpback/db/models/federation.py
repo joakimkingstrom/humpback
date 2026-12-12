@@ -166,11 +166,11 @@ class SharedItem(Base):
 
     __tablename__ = "shared_items"
     __table_args__ = (
-        PrimaryKeyConstraint("server_id", "rating_key", "peer_id"),
+        PrimaryKeyConstraint("library_id", "rating_key", "peer_id"),
         Index("ix_shared_items_peer", "peer_id", "kind"),
     )
 
-    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     rating_key: Mapped[int] = mapped_column(BigInteger)
     peer_id: Mapped[int] = mapped_column(ForeignKey("peers.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(String(8))  # artist | album | track
@@ -226,7 +226,7 @@ class NetworkAnalysis(Base):
 
     __tablename__ = "network_analyses"
 
-    server_id: Mapped[int] = mapped_column(
+    library_id: Mapped[int] = mapped_column(
         ForeignKey("libraries.id", ondelete="CASCADE"), primary_key=True
     )
     rating_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -244,7 +244,7 @@ class NetworkAnalysisOffer(Base):
 
     __tablename__ = "network_analysis_offers"
 
-    server_id: Mapped[int] = mapped_column(
+    library_id: Mapped[int] = mapped_column(
         ForeignKey("libraries.id", ondelete="CASCADE"), primary_key=True
     )
     rating_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -312,7 +312,7 @@ class NetworkFilled(Base):
 
     __tablename__ = "network_filled"
 
-    server_id: Mapped[int] = mapped_column(
+    library_id: Mapped[int] = mapped_column(
         ForeignKey("libraries.id", ondelete="CASCADE"), primary_key=True
     )
     rating_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)

@@ -25,7 +25,7 @@ beforeEach(() => {
   fetchMock = vi.fn<(input: Request) => Promise<Response>>(async (input: Request) => {
     const url = new URL(input.url)
     const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
-    if (url.pathname === '/api/servers')
+    if (url.pathname === '/api/libraries')
       return json([
         {
           id: 1,
@@ -38,14 +38,14 @@ beforeEach(() => {
           music_section_keys: ['3'],
         },
       ])
-    if (url.pathname === '/api/servers/1/sync')
+    if (url.pathname === '/api/libraries/1/sync')
       return json({
         active: null,
         last: null,
         last_sync_at: null,
         counts: { artists: 1, albums: 1, tracks: 2, rated_tracks: 1, plays: 0 },
       })
-    if (url.pathname === '/api/servers/1/ratings' && input.method === 'GET') {
+    if (url.pathname === '/api/libraries/1/ratings' && input.method === 'GET') {
       const all = [
         item(303, 'track', 'Lucky', 'Radiohead · OK Computer', 6, now),
         item(202, 'album', 'Dummy', 'Portishead', 9, now),
@@ -56,8 +56,8 @@ beforeEach(() => {
       const items = kind ? all.filter((i) => i.kind === kind) : all
       return json({ items, total: items.length })
     }
-    if (url.pathname === '/api/servers/1/ratings/303/undo') return json({ rating_key: 303, item_type: 'track', user_rating: 4 })
-    if (url.pathname === '/api/servers/1/ratings' && input.method === 'POST') {
+    if (url.pathname === '/api/libraries/1/ratings/303/undo') return json({ rating_key: 303, item_type: 'track', user_rating: 4 })
+    if (url.pathname === '/api/libraries/1/ratings' && input.method === 'POST') {
       const body = await input.clone().json()
       return json({ rating_key: body.rating_key, item_type: 'track', user_rating: body.rating })
     }
@@ -100,13 +100,13 @@ describe('RatingsPage', () => {
     ])
     fireEvent.click(screen.getByRole('button', { name: 'Undo the rating of Lucky' }))
     await vi.waitFor(() =>
-      expect(fetchMock.mock.calls.some(([r]) => new URL(r.url).pathname === '/api/servers/1/ratings/303/undo')).toBe(true),
+      expect(fetchMock.mock.calls.some(([r]) => new URL(r.url).pathname === '/api/libraries/1/ratings/303/undo')).toBe(true),
     )
 
     // Changing a rating saves it to Plex.
     fireEvent.keyDown(screen.getByRole('slider', { name: 'Rate Lucky' }), { key: '4' })
     await vi.waitFor(async () => {
-      const post = fetchMock.mock.calls.find(([r]) => r.method === 'POST' && new URL(r.url).pathname === '/api/servers/1/ratings')
+      const post = fetchMock.mock.calls.find(([r]) => r.method === 'POST' && new URL(r.url).pathname === '/api/libraries/1/ratings')
       expect(await post![0].clone().json()).toEqual({ rating_key: 303, rating: 8 })
     })
   })

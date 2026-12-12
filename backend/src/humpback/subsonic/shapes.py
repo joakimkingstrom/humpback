@@ -44,8 +44,8 @@ class Reader:
     user_id: int
 
     @property
-    def server_id(self) -> int:
-        return self.us.server_id
+    def library_id(self) -> int:
+        return self.us.library_id
 
 
 def ident(prefix: str, key: int | None) -> str | None:
@@ -85,13 +85,13 @@ def _mine(state: UserItemState | None) -> dict[str, Any]:
     }
 
 
-async def genres(db: AsyncSession, server_id: int, keys: set[int]) -> dict[int, list[str]]:
+async def genres(db: AsyncSession, library_id: int, keys: set[int]) -> dict[int, list[str]]:
     if not keys:
         return {}
     rows = await db.execute(
         select(ItemTag.rating_key, Tag.name)
         .join(Tag, Tag.id == ItemTag.tag_id)
-        .where(ItemTag.server_id == server_id, ItemTag.rating_key.in_(keys), Tag.kind == "genre")
+        .where(ItemTag.library_id == library_id, ItemTag.rating_key.in_(keys), Tag.kind == "genre")
         .order_by(Tag.name)
     )
     out: dict[int, list[str]] = {}
@@ -100,13 +100,13 @@ async def genres(db: AsyncSession, server_id: int, keys: set[int]) -> dict[int, 
     return out
 
 
-def tagged(server_id: int, genre: str) -> Any:
+def tagged(library_id: int, genre: str) -> Any:
     """The keys of what has the genre (albums and artists)."""
     return (
         select(ItemTag.rating_key)
         .join(Tag, Tag.id == ItemTag.tag_id)
         .where(
-            ItemTag.server_id == server_id,
+            ItemTag.library_id == library_id,
             Tag.kind == "genre",
             func.lower(Tag.name) == genre.lower(),
         )
@@ -125,11 +125,13 @@ def song_select(r: Reader) -> tuple[Select[Any], Any]:
         .join(state, cond)
         .outerjoin(
             Album,
-            and_(Album.server_id == Track.server_id, Album.rating_key == Track.album_rating_key),
+            and_(Album.library_id == Track.library_id, Album.rating_key == Track.album_rating_key),
         )
         .outerjoin(
             Artist,
-            and_(Artist.server_id == Track.server_id, Artist.rating_key == Track.artist_rating_key),
+            and_(
+                Artist.library_id == Track.library_id, Artist.rating_key == Track.artist_rating_key
+            ),
         )
         .where(*where)
     )
@@ -193,7 +195,7 @@ def _song(
 async def songs(r: Reader, query: Select[Any]) -> list[dict[str, Any]]:
     rows = (await r.db.execute(query)).all()
     by_album = await genres(
-        r.db, r.server_id, {t.album_rating_key for t, *_ in rows if t.album_rating_key}
+        r.db, r.library_id, {t.album_rating_key for t, *_ in rows if t.album_rating_key}
     )
     return [
         _song(track, album, artist, state, by_album.get(track.album_rating_key or 0, []))
@@ -220,7 +222,9 @@ def album_select(r: Reader) -> tuple[Select[Any], Any]:
         .join(state, cond)
         .outerjoin(
             Artist,
-            and_(Artist.server_id == Album.server_id, Artist.rating_key == Album.artist_rating_key),
+            and_(
+                Artist.library_id == Album.library_id, Artist.rating_key == Album.artist_rating_key
+            ),
         )
         .where(*where)
     )
@@ -230,12 +234,12 @@ def album_select(r: Reader) -> tuple[Select[Any], Any]:
 async def albums(r: Reader, query: Select[Any]) -> list[dict[str, Any]]:
     rows = (await r.db.execute(query)).all()
     keys = {album.rating_key for album, *_ in rows}
-    by_album = await genres(r.db, r.server_id, keys)
+    by_album = await genres(r.db, r.library_id, keys)
     lengths: dict[int, tuple[int, int]] = {}
     if keys:
         counted = await r.db.execute(
             select(Track.album_rating_key, func.count(), func.sum(Track.duration_ms))
-            .where(Track.server_id == r.server_id, Track.album_rating_key.in_(keys))
+            .where(Track.library_id == r.library_id, Track.album_rating_key.in_(keys))
             .group_by(Track.album_rating_key)
         )
         lengths = {int(key or 0): (int(n), int(ms or 0)) for key, n, ms in counted}
@@ -296,7 +300,7 @@ async def artists(r: Reader, query: Select[Any]) -> list[dict[str, Any]]:
     if keys:
         counted = await r.db.execute(
             select(Album.artist_rating_key, func.count())
-            .where(Album.server_id == r.server_id, Album.artist_rating_key.in_(keys))
+            .where(Album.library_id == r.library_id, Album.artist_rating_key.in_(keys))
             .group_by(Album.artist_rating_key)
         )
         counts = {int(key or 0): int(n) for key, n in counted}

@@ -57,12 +57,12 @@ async def test_artist_fanart(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
         key = await db.scalar(select(Artist.rating_key).where(Artist.title == "Radiohead"))
         await db.execute(update(Artist).where(Artist.title == "Radiohead").values(mbid=RADIOHEAD))
         await db.commit()
-    url = f"/api/servers/{sid}/library/artists/{key}/fanart"
+    url = f"/api/libraries/{sid}/library/artists/{key}/fanart"
 
     # No fanart.tv key: nothing (and the artist's page knows it, for Play's header).
     assert (await owner.get(f"{url}/background")).status_code == 404
     assert not asked.called
-    page = f"/api/servers/{sid}/library/artists/{key}"
+    page = f"/api/libraries/{sid}/library/artists/{key}"
     assert (await owner.get(page)).json()["fanart"] == {
         "background": False,
         "logo": False,
@@ -96,7 +96,7 @@ async def test_artist_fanart(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
     }  # fmt: skip
     assert (await owner.get(f"{url}/poster")).status_code == 422
     assert (
-        await owner.get(f"/api/servers/{sid}/library/artists/999999/fanart/logo")
+        await owner.get(f"/api/libraries/{sid}/library/artists/999999/fanart/logo")
     ).status_code == 404
 
 
@@ -143,7 +143,7 @@ async def test_the_owner_chooses_an_artists_logo(
         await db.execute(update(Artist).where(Artist.title == "Radiohead").values(mbid=RADIOHEAD))
         await set_fanart_api_key(db, get_settings(), "f" * 32)
         await db.commit()
-    url = f"/api/servers/{sid}/library/artists/{key}/fanart"
+    url = f"/api/libraries/{sid}/library/artists/{key}/fanart"
     folder = artist_art.folder(get_settings())
     for left in folder.glob(f"{RADIOHEAD}*"):  # (another test's pictures of the same artist)
         left.unlink()
@@ -199,7 +199,7 @@ async def test_the_owner_chooses_an_artists_logo(
 
     # The header picture is chosen the same way; any picture will do for it, and a chosen
     # one is said to be, so it comes before the library's own.
-    page = f"/api/servers/{sid}/library/artists/{key}"
+    page = f"/api/libraries/{sid}/library/artists/{key}"
     assert (await owner.get(page)).json()["fanart"]["background_chosen"] is False
     seen_before = (await owner.get(page)).json()["fanart"]["version"]
     assert (await owner.get(f"{url}/background/choices")).json() == {

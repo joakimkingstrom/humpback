@@ -29,12 +29,12 @@ _ALBUMS = text(
                    row_number() OVER (PARTITION BY album_rating_key
                                       ORDER BY popularity DESC) AS rn
             FROM tracks
-            WHERE server_id = :server_id AND popularity IS NOT NULL
+            WHERE library_id = :library_id AND popularity IS NOT NULL
         ) ranked
         WHERE rn <= :top_n
         GROUP BY album_rating_key
     ) s
-    WHERE a.server_id = :server_id
+    WHERE a.library_id = :library_id
       AND a.rating_key = s.album_rating_key
       AND a.popularity IS DISTINCT FROM s.p
     """
@@ -49,7 +49,7 @@ _ARTIST_SCORES = """
         FROM (
             SELECT artist_rating_key, title_norm, max(popularity) AS p
             FROM tracks
-            WHERE server_id = :server_id AND popularity IS NOT NULL
+            WHERE library_id = :library_id AND popularity IS NOT NULL
             GROUP BY artist_rating_key, title_norm
         ) songs
     ) ranked
@@ -61,7 +61,7 @@ _ARTISTS = text(
     f"""
     UPDATE artists a SET popularity = s.p
     FROM ({_ARTIST_SCORES}) s
-    WHERE a.server_id = :server_id
+    WHERE a.library_id = :library_id
       AND a.rating_key = s.artist_rating_key
       AND a.popularity IS DISTINCT FROM s.p
     """  # noqa: S608 - constant SQL fragment, values are bound parameters
@@ -78,8 +78,8 @@ _PREVIEW = text(
         SELECT a.rating_key, a.title, a.popularity
         FROM artists a
         JOIN user_item_state s
-          ON s.user_id = :user_id AND s.server_id = a.server_id AND s.rating_key = a.rating_key
-        WHERE a.server_id = :server_id AND a.section_key = ANY(:sections)
+          ON s.user_id = :user_id AND s.library_id = a.library_id AND s.rating_key = a.rating_key
+        WHERE a.library_id = :library_id AND a.section_key = ANY(:sections)
           AND lower(btrim(a.title)) <> ALL(:various_titles)
           AND a.mbid IS DISTINCT FROM :various_mbid
     ),
@@ -106,18 +106,18 @@ class PreviewRow:
 
 
 async def recompute_popularity(
-    db: AsyncSession, server_id: int, settings: LibrarySettings | None = None
+    db: AsyncSession, library_id: int, settings: LibrarySettings | None = None
 ) -> None:
     settings = settings or await get_library_settings(db)
-    await db.execute(_ALBUMS, {"server_id": server_id, "top_n": settings.album_top_n})
-    await db.execute(_ARTISTS, {"server_id": server_id, "top_n": settings.artist_top_n})
+    await db.execute(_ALBUMS, {"library_id": library_id, "top_n": settings.album_top_n})
+    await db.execute(_ARTISTS, {"library_id": library_id, "top_n": settings.artist_top_n})
 
 
 async def preview_artist_ranking(
     db: AsyncSession,
     *,
     user_id: int,
-    server_id: int,
+    library_id: int,
     sections: list[str],
     artist_top_n: int,
     limit: int = 20,
@@ -126,7 +126,7 @@ async def preview_artist_ranking(
         _PREVIEW,
         {
             "user_id": user_id,
-            "server_id": server_id,
+            "library_id": library_id,
             "sections": sections,
             "top_n": artist_top_n,
             "limit": limit,

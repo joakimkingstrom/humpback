@@ -20,7 +20,7 @@ beforeEach(() => {
       const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
       if (url.pathname === '/api/auth/me')
         return json({ id: 1, username: 'me', email: null, thumb_url: null, is_admin: admin, preferences: {} })
-      if (url.pathname === '/api/servers')
+      if (url.pathname === '/api/libraries')
         return json([
           {
             id: 1,

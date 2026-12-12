@@ -31,7 +31,7 @@ class TooMany(Exception):
     """The server has all the dials it can have."""
 
 
-async def _examples(db: AsyncSession, server_id: int, artists: list[int]) -> list[str]:
+async def _examples(db: AsyncSession, library_id: int, artists: list[int]) -> list[str]:
     """Up to EXAMPLES of these artists' analysed tracks, an artist at a time in turn so each
     has its say, and the same ones every time."""
     if not artists:
@@ -40,10 +40,10 @@ async def _examples(db: AsyncSession, server_id: int, artists: list[int]) -> lis
         select(Track.artist_rating_key, TrackAnalysis.audio_id)
         .join(
             TrackAnalysis,
-            (TrackAnalysis.server_id == Track.server_id)
+            (TrackAnalysis.library_id == Track.library_id)
             & (TrackAnalysis.rating_key == Track.rating_key),
         )
-        .where(Track.server_id == server_id, Track.artist_rating_key.in_(artists))
+        .where(Track.library_id == library_id, Track.artist_rating_key.in_(artists))
         .group_by(Track.artist_rating_key, TrackAnalysis.audio_id)
         .order_by(func.md5(TrackAnalysis.audio_id))
     )
@@ -62,26 +62,26 @@ async def _examples(db: AsyncSession, server_id: int, artists: list[int]) -> lis
     return out
 
 
-async def dials(db: AsyncSession, server_id: int) -> list[SonicOwnDial]:
+async def dials(db: AsyncSession, library_id: int) -> list[SonicOwnDial]:
     return list(
         await db.scalars(
             select(SonicOwnDial)
-            .where(SonicOwnDial.server_id == server_id)
+            .where(SonicOwnDial.library_id == library_id)
             .order_by(SonicOwnDial.id)
         )
     )
 
 
-async def find(db: AsyncSession, server_id: int, slug: str) -> SonicOwnDial | None:
+async def find(db: AsyncSession, library_id: int, slug: str) -> SonicOwnDial | None:
     found: SonicOwnDial | None = await db.scalar(
-        select(SonicOwnDial).where(SonicOwnDial.server_id == server_id, SonicOwnDial.slug == slug)
+        select(SonicOwnDial).where(SonicOwnDial.library_id == library_id, SonicOwnDial.slug == slug)
     )
     return found
 
 
 async def create(
     db: AsyncSession,
-    server_id: int,
+    library_id: int,
     user_id: int,
     low: str,
     high: str,
@@ -90,17 +90,17 @@ async def create(
 ) -> SonicOwnDial:
     """A new dial. Examples only count when both ends have some (one end alone says nothing
     about which way the dial runs). Raises TooMany."""
-    if len(await dials(db, server_id)) >= MOST:
+    if len(await dials(db, library_id)) >= MOST:
         raise TooMany
-    low_examples = await _examples(db, server_id, low_artists[:ARTISTS])
-    high_examples = await _examples(db, server_id, high_artists[:ARTISTS])
+    low_examples = await _examples(db, library_id, low_artists[:ARTISTS])
+    high_examples = await _examples(db, library_id, high_artists[:ARTISTS])
     shared = set(low_examples) & set(high_examples)
     low_examples = [a for a in low_examples if a not in shared]
     high_examples = [a for a in high_examples if a not in shared]
     if not low_examples or not high_examples:
         low_examples, high_examples = [], []
     dial = SonicOwnDial(
-        server_id=server_id,
+        library_id=library_id,
         slug="d" + secrets.token_hex(4),
         low=low,
         high=high,
@@ -117,22 +117,22 @@ async def create(
     return dial
 
 
-async def remove(db: AsyncSession, server_id: int, slug: str) -> bool:
+async def remove(db: AsyncSession, library_id: int, slug: str) -> bool:
     """Take a dial away, with everyone's answers for it and the tracks' places on it."""
-    dial = await find(db, server_id, slug)
+    dial = await find(db, library_id, slug)
     if dial is None:
         return False
     await db.execute(
         delete(SonicHeavierRound).where(
-            SonicHeavierRound.server_id == server_id, SonicHeavierRound.dial == slug
+            SonicHeavierRound.library_id == library_id, SonicHeavierRound.dial == slug
         )
     )
     await db.execute(
         text(
             "UPDATE track_analyses SET own = own - CAST(:slug AS text)"
-            " WHERE server_id = :server_id AND own ? CAST(:slug AS text)"
+            " WHERE library_id = :library_id AND own ? CAST(:slug AS text)"
         ),
-        {"server_id": server_id, "slug": slug},
+        {"library_id": library_id, "slug": slug},
     )
     await db.delete(dial)
     await db.commit()

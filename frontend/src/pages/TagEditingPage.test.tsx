@@ -68,7 +68,7 @@ beforeEach(() => {
     switch (url.pathname) {
       case '/api/auth/me':
         return json({ id: 1, username: 'me', email: null, thumb_url: null, is_admin: true })
-      case '/api/servers':
+      case '/api/libraries':
         return json([
           {
             id: 1,
@@ -81,16 +81,16 @@ beforeEach(() => {
             music_section_keys: ['3'],
           },
         ])
-      case '/api/servers/1/sync':
+      case '/api/libraries/1/sync':
         return json({
           active: null,
           last: null,
           last_sync_at: null,
           counts: { artists: 1, albums: 2, tracks: 24, rated_tracks: 0, plays: 0 },
         })
-      case '/api/servers/1/files/summary':
+      case '/api/libraries/1/files/summary':
         return json({ mapped: true, tag_editing: true, files: 24, matched: 24, errors: 0, active: null, last: null })
-      case '/api/servers/1/files/albums': {
+      case '/api/libraries/1/files/albums': {
         // More than the page shows: The Bends is beyond it (asked for by "Next 50 albums").
         const hiding = url.searchParams.get('skipped_within') !== '0'
         const items = [album(200, 'OK Computer', { differs: 2, differing_fields: ['title', 'year'] })]
@@ -110,19 +110,19 @@ beforeEach(() => {
           skipped_hidden: hiding && kidASkipped ? 1 : 0,
         })
       }
-      case '/api/servers/1/files/albums/skipped':
+      case '/api/libraries/1/files/albums/skipped':
         kidASkipped = true
         return new Response(null, { status: 204 })
-      case '/api/servers/1/files/albums/skipped/201':
+      case '/api/libraries/1/files/albums/skipped/201':
         kidASkipped = false
         return new Response(null, { status: 204 })
-      case '/api/servers/1/files/albums/202/musicbrainz/best':
+      case '/api/libraries/1/files/albums/202/musicbrainz/best':
         return json(best[201])
-      case '/api/servers/1/files/albums/200/musicbrainz/best':
+      case '/api/libraries/1/files/albums/200/musicbrainz/best':
         return json(best[200])
-      case '/api/servers/1/files/albums/201/musicbrainz/best':
+      case '/api/libraries/1/files/albums/201/musicbrainz/best':
         return json(best[201])
-      case '/api/servers/1/files/albums/200/musicbrainz':
+      case '/api/libraries/1/files/albums/200/musicbrainz':
         return json(
           {
             id: 9,
@@ -179,7 +179,7 @@ describe('Tag editing', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Accept 1 clear match' }))
     expect(await within(dialog).findByText('Queued for writing')).toBeInTheDocument()
     const applied = fetchMock.mock.calls.map(([r]) => new URL((r as Request).url).pathname).filter((p) => p.endsWith('/musicbrainz'))
-    expect(applied).toEqual(['/api/servers/1/files/albums/200/musicbrainz'])
+    expect(applied).toEqual(['/api/libraries/1/files/albums/200/musicbrainz'])
     const post = fetchMock.mock.calls.find(([r]) => new URL((r as Request).url).pathname.endsWith('/200/musicbrainz'))!
     expect(await (post[0] as Request).clone().json()).toEqual({ release_id: '11111111-1111-1111-1111-111111111111' })
 
@@ -209,7 +209,7 @@ describe('Tag editing', () => {
     // Hiding skipped albums is on unless turned off.
     expect(await screen.findByRole('checkbox', { name: /Hide albums skipped in the last 90 days/ })).toBeChecked()
     const asked = () =>
-      fetchMock.mock.calls.map(([r]) => new URL((r as Request).url)).filter((u) => u.pathname === '/api/servers/1/files/albums')
+      fetchMock.mock.calls.map(([r]) => new URL((r as Request).url)).filter((u) => u.pathname === '/api/libraries/1/files/albums')
     expect(asked()[0].searchParams.get('skipped_within')).toBe('90')
 
     fireEvent.click(screen.getByLabelText('Select all on this page'))
@@ -219,7 +219,7 @@ describe('Tag editing', () => {
     // Accepted OK Computer; Kid A is the rest.
     fireEvent.click(await within(dialog).findByRole('button', { name: 'Skip the rest (1)' }))
     expect(await within(dialog).findByText('1 album queued for writing. 1 skipped.')).toBeInTheDocument()
-    const skip = fetchMock.mock.calls.find(([r]) => new URL((r as Request).url).pathname === '/api/servers/1/files/albums/skipped')!
+    const skip = fetchMock.mock.calls.find(([r]) => new URL((r as Request).url).pathname === '/api/libraries/1/files/albums/skipped')!
     expect(await (skip[0] as Request).clone().json()).toEqual({ album_keys: [201] })
     fireEvent.click(within(dialog).getByRole('button', { name: /Close/ }))
     expect(await screen.findByText(/\(1 hidden\)/)).toBeInTheDocument()

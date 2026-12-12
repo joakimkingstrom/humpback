@@ -28,10 +28,10 @@ async def analysed() -> int:
     """Five analysed tracks. The analysis hears a Hammond in the second half of 303 and,
     barely, in one stretch of 304; a saxophone all over 301."""
     async with get_sessionmaker()() as db:
-        server_id = await db.scalar(select(Library.id))
-        assert server_id is not None
+        library_id = await db.scalar(select(Library.id))
+        assert library_id is not None
         for key in (300, 301, 303, 304, 305):
-            db.add(TrackAnalysis(server_id=server_id, rating_key=key, audio_id=audio(key)))
+            db.add(TrackAnalysis(library_id=library_id, rating_key=key, audio_id=audio(key)))
         heard = {
             (303, HAMMOND): "0000077777",
             (304, HAMMOND): "0000000040",
@@ -40,7 +40,7 @@ async def analysed() -> int:
         for (key, name), along in heard.items():
             db.add(
                 TrackInstrument(
-                    server_id=server_id,
+                    library_id=library_id,
                     audio_id=audio(key),
                     name=name,
                     share=0.5,
@@ -48,10 +48,10 @@ async def analysed() -> int:
                     along=along,
                 )
             )
-        for track in await db.scalars(select(Track).where(Track.server_id == server_id)):
+        for track in await db.scalars(select(Track).where(Track.library_id == library_id)):
             track.duration_ms = 100_000
         await db.commit()
-        return server_id
+        return library_id
 
 
 def test_the_stretches_of_a_kind() -> None:
@@ -64,12 +64,12 @@ def test_the_stretches_of_a_kind() -> None:
 
 async def test_stretches_are_drawn_as_contrasts(app: FastAPI, plex: FakePlex) -> None:
     await owner_with_own_library(app)
-    server_id = await analysed()
+    library_id = await analysed()
     rng = random.Random(1)  # noqa: S311 (a draw, not a secret)
     async with get_sessionmaker()() as db:
 
         async def draw(kind: str, had: set[str] | None = None) -> tuple[str, int, int] | None:
-            return await sonic_hear._draw(db, server_id, HAMMOND, kind, had or set(), rng)
+            return await sonic_hear._draw(db, library_id, HAMMOND, kind, had or set(), rng)
 
         # What it's sure of, and what's at the edge of what it counts.
         sure = await draw("sure")
@@ -92,7 +92,7 @@ async def test_answering_and_the_tally(app: FastAPI, plex: FakePlex) -> None:
     friend_sid = await connection(friend)
     await run_queued_syncs()
     await analysed()
-    url = f"/api/servers/{sid}/sonic/instruments/{HAMMOND}/rounds"
+    url = f"/api/libraries/{sid}/sonic/instruments/{HAMMOND}/rounds"
     assert (await owner.get(url)).json() == {
         "said_yes": 0,
         "right_yes": 0,
@@ -132,7 +132,7 @@ async def test_answering_and_the_tally(app: FastAPI, plex: FakePlex) -> None:
     assert tally["missed"] >= 1
 
     # One left unanswered is dropped; another instrument's rounds are its own.
-    sax = f"/api/servers/{sid}/sonic/instruments/Saxophone/rounds"
+    sax = f"/api/libraries/{sid}/sonic/instruments/Saxophone/rounds"
     first = (await owner.post(f"{sax}/next", headers=CSRF)).json()
     second = (await owner.post(f"{sax}/next", headers=CSRF)).json()
     gone = await owner.post(f"{sax}/{first['id']}", json={"heard": True}, headers=CSRF)
@@ -146,6 +146,6 @@ async def test_answering_and_the_tally(app: FastAPI, plex: FakePlex) -> None:
     assert (await owner.post(f"{url}/next", headers=CSRF)).json() is not None
 
     # For the server's owner, as the other rounds are.
-    theirs = f"/api/servers/{friend_sid}/sonic/instruments/{HAMMOND}/rounds"
+    theirs = f"/api/libraries/{friend_sid}/sonic/instruments/{HAMMOND}/rounds"
     assert (await friend.get(theirs)).status_code == 403
     assert (await friend.post(f"{theirs}/next", headers=CSRF)).status_code == 403

@@ -32,10 +32,10 @@ function defaults(groups: Group[]): (number | null)[] {
 }
 
 /** Library → Edit → Tags → Duplicate files: the same recording kept more than once. */
-export function DuplicatesDialog({ serverId, canWrite, onClose }: { serverId: number; canWrite: boolean; onClose: () => void }) {
-  const found = useDuplicates(serverId)
+export function DuplicatesDialog({ libraryId, canWrite, onClose }: { libraryId: number; canWrite: boolean; onClose: () => void }) {
+  const found = useDuplicates(libraryId)
   const qc = useQueryClient()
-  const refresh = useRefreshFiles(serverId)
+  const refresh = useRefreshFiles(libraryId)
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [openedAt] = useState(() => Date.now())
@@ -44,8 +44,8 @@ export function DuplicatesDialog({ serverId, canWrite, onClose }: { serverId: nu
     setStarting(true)
     setError(null)
     try {
-      await bulk.findDuplicates(serverId)
-      await qc.invalidateQueries({ queryKey: ['servers', serverId, 'files', 'duplicates'] })
+      await bulk.findDuplicates(libraryId)
+      await qc.invalidateQueries({ queryKey: ['servers', libraryId, 'files', 'duplicates'] })
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -111,7 +111,7 @@ export function DuplicatesDialog({ serverId, canWrite, onClose }: { serverId: nu
             </Button>
           </>
         ) : (
-          <Results key={d.job.id} serverId={serverId} found={d} canWrite={canWrite} onAgain={() => void start()} again={starting} />
+          <Results key={d.job.id} libraryId={libraryId} found={d} canWrite={canWrite} onAgain={() => void start()} again={starting} />
         )}
       </div>
     </Dialog>
@@ -119,13 +119,13 @@ export function DuplicatesDialog({ serverId, canWrite, onClose }: { serverId: nu
 }
 
 function Results({
-  serverId,
+  libraryId,
   found,
   canWrite,
   onAgain,
   again,
 }: {
-  serverId: number
+  libraryId: number
   found: Duplicates
   canWrite: boolean
   onAgain: () => void
@@ -147,7 +147,7 @@ function Results({
     setMoving(true)
     setError(null)
     try {
-      await bulk.removeDuplicates(serverId, found.job.id, remove)
+      await bulk.removeDuplicates(libraryId, found.job.id, remove)
       setMoved(remove.length)
     } catch (e) {
       setError(errorMessage(e))

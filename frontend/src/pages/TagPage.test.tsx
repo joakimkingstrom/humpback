@@ -18,7 +18,7 @@ beforeEach(() => {
       switch (url.pathname) {
         case '/api/auth/me':
           return json({ id: 1, username: 'me', email: null, thumb_url: null, is_admin: false })
-        case '/api/servers':
+        case '/api/libraries':
           return json([
             {
               id: 1,
@@ -31,14 +31,14 @@ beforeEach(() => {
               music_section_keys: ['3'],
             },
           ])
-        case '/api/servers/1/sync':
+        case '/api/libraries/1/sync':
           return json({
             active: null,
             last: null,
             last_sync_at: null,
             counts: { artists: 1, albums: 1, tracks: 2, rated_tracks: 0, plays: 0 },
           })
-        case '/api/servers/1/library/tags/7':
+        case '/api/libraries/1/library/tags/7':
           return json({
             id: 7,
             kind: 'style',
@@ -101,6 +101,6 @@ describe('Tag pages', () => {
       'href',
       '/library/playlists/new?tag=7&name=Art+Rock&kind=style',
     )
-    expect(requested).toContain('/api/servers/1/library/tags/7?sort=plays')
+    expect(requested).toContain('/api/libraries/1/library/tags/7?sort=plays')
   })
 })

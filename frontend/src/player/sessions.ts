@@ -15,9 +15,9 @@ const KEEP_SONGS = 50
 export async function saveThisSession(): Promise<SavedSession> {
   const s = getPlayerState()
   const item = current()
-  if (!item || s.serverId === null || s.queueId === null) throw new Error('Nothing is playing.')
+  if (!item || s.libraryId === null || s.queueId === null) throw new Error('Nothing is playing.')
   const source = playingSource()
-  const saved = await postSession(s.serverId, {
+  const saved = await postSession(s.libraryId, {
     label: s.label,
     source: source && { ...source, shuffle: source.shuffle ?? false },
     queue_id: s.queueId,
@@ -33,8 +33,8 @@ export async function saveThisSession(): Promise<SavedSession> {
 }
 
 /** Carry on where it was (and forget it: it's what's playing now). */
-export async function resumeSaved(serverId: number, saved: SavedSession): Promise<void> {
-  await resumeSession(serverId, {
+export async function resumeSaved(libraryId: number, saved: SavedSession): Promise<void> {
+  await resumeSession(libraryId, {
     queueId: saved.queue_id,
     itemId: saved.item_id,
     position: saved.position,
@@ -43,7 +43,7 @@ export async function resumeSaved(serverId: number, saved: SavedSession): Promis
     songs: saved.songs.map((x) => x.rating_key),
     station: stationOf(saved.station),
   })
-  await deleteSession(serverId, saved.id).catch(() => undefined)
+  await deleteSession(libraryId, saved.id).catch(() => undefined)
 }
 
 /** A saved station, with what's left out filled in. */

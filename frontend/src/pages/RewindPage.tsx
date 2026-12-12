@@ -107,14 +107,14 @@ export function RewindPage() {
 // Vivid fallbacks for periods whose covers have no colours yet.
 const FALLBACK = ['#e4572e', '#f2ad45', '#7b2cbf', '#2a9d8f', '#3a86ff', '#d6336c']
 
-function useRewind(range: Range, serverId: number | null) {
+function useRewind(range: Range, libraryId: number | null) {
   return useQuery({
-    queryKey: ['rewind', range.start, range.end, serverId],
+    queryKey: ['rewind', range.start, range.end, libraryId],
     staleTime: 10 * 60_000,
     queryFn: () =>
       unwrap(
         api.GET('/api/rewind', {
-          params: { query: { start: range.start, end: range.end, tz: localTimeZone(), server_id: serverId ?? undefined } },
+          params: { query: { start: range.start, end: range.end, tz: localTimeZone(), library_id: libraryId ?? undefined } },
         }),
       ),
   })
@@ -156,18 +156,18 @@ function saveSound(on: boolean) {
 /** The full-screen story: one card at a time, coloured by the period's album covers. */
 function RewindStory({ range, onClose }: { range: Range; onClose: () => void }) {
   const { active } = useActiveServer()
-  const serverId = active && active.music_section_keys.length > 0 ? active.id : null
-  const rewind = useRewind(range, serverId)
+  const libraryId = active && active.music_section_keys.length > 0 ? active.id : null
+  const rewind = useRewind(range, libraryId)
   const [index, setIndex] = useState(0)
   const closeButton = useRef<HTMLButtonElement>(null)
-  const slides = useMemo(() => (rewind.data ? buildSlides(rewind.data, range, serverId) : []), [rewind.data, range, serverId])
+  const slides = useMemo(() => (rewind.data ? buildSlides(rewind.data, range, libraryId) : []), [rewind.data, range, libraryId])
   const last = slides.length - 1
   const go = useCallback((step: number) => setIndex((i) => Math.max(0, Math.min(last, i + step))), [last])
 
   // Music (optional, off until asked for): each slide's song, or the last one's carrying on.
   const [sound, setSound] = useState(readSound)
   const audio = useAudio()
-  const hasMusic = serverId !== null && slides.some((sl) => sl.music)
+  const hasMusic = libraryId !== null && slides.some((sl) => sl.music)
   const music = useMemo(() => {
     for (let i = index; i >= 0; i--) if (slides[i]?.music) return slides[i].music
     return undefined
@@ -175,9 +175,9 @@ function RewindStory({ range, onClose }: { range: Range; onClose: () => void }) 
   const musicMode = music?.mode
   const musicKey = music?.key
   useEffect(() => {
-    if (!sound || serverId === null || !musicMode || !musicKey) return
-    void playSample(serverId, musicMode, musicKey)
-  }, [sound, serverId, musicMode, musicKey])
+    if (!sound || libraryId === null || !musicMode || !musicKey) return
+    void playSample(libraryId, musicMode, musicKey)
+  }, [sound, libraryId, musicMode, musicKey])
   useEffect(() => () => stopAudio(), [])
   const toggleSound = () => {
     if (sound) stopAudio()
@@ -335,8 +335,8 @@ function Heading({ kicker, children }: { kicker: string; children: ReactNode }) 
   )
 }
 
-function Cover({ serverId, item, round = false, big = false }: { serverId: number | null; item: Item; round?: boolean; big?: boolean }) {
-  const src = serverId !== null ? imageUrl(serverId, item.thumb, big ? 600 : 128) : null
+function Cover({ libraryId, item, round = false, big = false }: { libraryId: number | null; item: Item; round?: boolean; big?: boolean }) {
+  const src = libraryId !== null ? imageUrl(libraryId, item.thumb, big ? 600 : 128) : null
   const size = big ? 'size-32 sm:size-52' : 'size-12 sm:size-14'
   return src ? (
     <img src={src} alt="" className={`${size} shrink-0 object-cover shadow-lg ${round ? 'rounded-full' : 'rounded-md'}`} />
@@ -358,8 +358,8 @@ const RING_WEAR = 'radial-gradient(circle at 50% 50%, transparent 0 44%, rgba(25
 
 /** An LP: its sleeve (the cover, tilted and lit a little) with the record sliding out of it
  * when it's on top of the pile. */
-function Record({ serverId, item, onTop }: { serverId: number | null; item: Item; onTop: boolean }) {
-  const src = serverId !== null ? imageUrl(serverId, item.thumb, 1000) : null
+function Record({ libraryId, item, onTop }: { libraryId: number | null; item: Item; onTop: boolean }) {
+  const src = libraryId !== null ? imageUrl(libraryId, item.thumb, 1000) : null
   return (
     // Wider than the sleeve, so the pile is centred with the record pulled out.
     <div className="relative h-[var(--lp)] w-[calc(var(--lp)*1.3)]">
@@ -402,7 +402,7 @@ function Record({ serverId, item, onTop }: { serverId: number | null; item: Item
 }
 
 /** A pile of LPs, the #1 on top; flip through with the wheel, a swipe, a tap or the arrows. */
-function Records({ serverId, items, noun }: { serverId: number | null; items: Item[]; noun: string }) {
+function Records({ libraryId, items, noun }: { libraryId: number | null; items: Item[]; noun: string }) {
   const [top, setTop] = useState(0)
   const item = items[Math.min(top, items.length - 1)]
   return (
@@ -410,7 +410,7 @@ function Records({ serverId, items, noun }: { serverId: number | null; items: It
       <Pile
         items={items}
         itemKey={(i) => `${i.name}|${i.artist ?? ''}|${i.rating_key ?? ''}`}
-        renderItem={(i, onTop) => <Record serverId={serverId} item={i} onTop={onTop} />}
+        renderItem={(i, onTop) => <Record libraryId={libraryId} item={i} onTop={onTop} />}
         label={`Your top ${noun}s`}
         noun={noun}
         className="h-[calc(var(--lp)+2.25rem)] w-full [--lp:min(60vw,36dvh,21rem)]"
@@ -431,13 +431,13 @@ function Records({ serverId, items, noun }: { serverId: number | null; items: It
 
 function Ranked({
   items,
-  serverId,
+  libraryId,
   round = false,
   unit = 'listens',
   start = 1,
 }: {
   items: Item[]
-  serverId: number | null
+  libraryId: number | null
   round?: boolean
   unit?: string
   start?: number
@@ -447,7 +447,7 @@ function Ranked({
       {items.map((item, i) => (
         <li key={`${item.name}-${item.artist}`} className="flex items-center gap-3">
           <span className="w-5 text-right font-display text-xl font-bold text-white/70 sm:w-6 sm:text-2xl">{i + start}</span>
-          <Cover serverId={serverId} item={item} round={round} />
+          <Cover libraryId={libraryId} item={item} round={round} />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-base font-semibold sm:text-lg">{item.name}</span>
             {item.artist && <span className="block truncate text-sm text-white/75">{item.artist}</span>}
@@ -505,7 +505,7 @@ function Big({ value, label }: { value: string; label: string }) {
   )
 }
 
-function buildSlides(r: Rewind, range: Range, serverId: number | null): Slide[] {
+function buildSlides(r: Rewind, range: Range, libraryId: number | null): Slide[] {
   const palette = [
     ...new Set(
       [...r.top_albums, ...r.top_tracks, ...r.new_albums, ...r.new_releases].map((i) => i.colour).filter((c): c is string => Boolean(c)),
@@ -548,9 +548,9 @@ function buildSlides(r: Rewind, range: Range, serverId: number | null): Slide[] 
         <>
           <Heading kicker="Your top artist">{topArtist.name}</Heading>
           <div className="mb-6 flex justify-center">
-            <Cover serverId={serverId} item={topArtist} round big />
+            <Cover libraryId={libraryId} item={topArtist} round big />
           </div>
-          <Ranked items={r.top_artists} serverId={serverId} round />
+          <Ranked items={r.top_artists} libraryId={libraryId} round />
         </>
       ),
     })
@@ -561,7 +561,7 @@ function buildSlides(r: Rewind, range: Range, serverId: number | null): Slide[] 
       body: (
         <>
           <Heading kicker="Your top albums">{r.top_albums[0].name}</Heading>
-          <Records serverId={serverId} items={r.top_albums} noun="album" />
+          <Records libraryId={libraryId} items={r.top_albums} noun="album" />
         </>
       ),
     })
@@ -572,7 +572,7 @@ function buildSlides(r: Rewind, range: Range, serverId: number | null): Slide[] 
       body: (
         <>
           <Heading kicker="Your top tracks">{r.top_tracks[0].name}</Heading>
-          <Records serverId={serverId} items={r.top_tracks} noun="track" />
+          <Records libraryId={libraryId} items={r.top_tracks} noun="track" />
         </>
       ),
     })
@@ -583,11 +583,11 @@ function buildSlides(r: Rewind, range: Range, serverId: number | null): Slide[] 
       body: (
         <>
           <Heading kicker="New obsessions">First heard, then on and on</Heading>
-          {r.new_albums.length > 0 && <Records serverId={serverId} items={r.new_albums} noun="album" />}
+          {r.new_albums.length > 0 && <Records libraryId={libraryId} items={r.new_albums} noun="album" />}
           {r.new_artists.length > 0 && (
             <>
               <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-white/60">Artists</p>
-              <Ranked items={r.new_artists} serverId={serverId} round />
+              <Ranked items={r.new_artists} libraryId={libraryId} round />
             </>
           )}
         </>
@@ -600,7 +600,7 @@ function buildSlides(r: Rewind, range: Range, serverId: number | null): Slide[] 
       body: (
         <>
           <Heading kicker="Fresh out">The new releases you played most</Heading>
-          <Records serverId={serverId} items={r.new_releases} noun="release" />
+          <Records libraryId={libraryId} items={r.new_releases} noun="release" />
         </>
       ),
     })

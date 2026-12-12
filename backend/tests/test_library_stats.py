@@ -20,7 +20,7 @@ pytestmark = pytest.mark.db
 
 async def test_growth_and_decades(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    base = f"/api/servers/{sid}/library/stats"
+    base = f"/api/libraries/{sid}/library/stats"
     # Dummy was added two months before the rest.
     async with get_sessionmaker()() as db:
         ok_computer = await db.scalar(select(Album).where(Album.rating_key == 200))
@@ -59,14 +59,14 @@ async def test_growth_and_decades(app: FastAPI, plex: FakePlex) -> None:
 async def test_words_in_names(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
     found = (
-        await owner.get(f"/api/servers/{sid}/library/stats/words", params={"kind": "track"})
+        await owner.get(f"/api/libraries/{sid}/library/stats/words", params={"kind": "track"})
     ).json()
     # Karma Police and its remaster count once; "(Remastered)" is left out.
     counts = {w["word"]: w["count"] for w in found}
     assert counts["Karma"] == 1 and counts["Police"] == 1
     assert "Remastered" not in counts
     albums = (
-        await owner.get(f"/api/servers/{sid}/library/stats/words", params={"kind": "album"})
+        await owner.get(f"/api/libraries/{sid}/library/stats/words", params={"kind": "album"})
     ).json()
     assert {"word": "Computer", "count": 2} in albums
 
@@ -119,7 +119,7 @@ async def test_where_artists_are_from(
     plex.router.get("https://musicbrainz.org/ws/2/artist").mock(side_effect=search)
 
     owner, sid = await owner_with_own_library(app)
-    base = f"/api/servers/{sid}/library/stats/countries"
+    base = f"/api/libraries/{sid}/library/stats/countries"
     # Radiohead's country comes from Plex; the others wait for MusicBrainz.
     before = (await owner.get(base)).json()
     assert before == {
@@ -252,7 +252,7 @@ async def test_cover_colours(app: FastAPI, plex: FakePlex) -> None:
 
     owner, sid = await owner_with_library(app, plex)
     plex.router.get(f"{SERVER_URI}/photo/:/transcode").mock(side_effect=photo)
-    base = f"/api/servers/{sid}/library/stats/colours"
+    base = f"/api/libraries/{sid}/library/stats/colours"
     before = (await owner.get(base)).json()
     assert (before["albums"], before["waiting"], before["families"]) == (0, 4, [])
 
@@ -271,7 +271,7 @@ async def test_cover_colours(app: FastAPI, plex: FakePlex) -> None:
 
 async def test_recently_added(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    base = f"/api/servers/{sid}/library/recent"
+    base = f"/api/libraries/{sid}/library/recent"
     # The fake adds items in key order: the highest key last.
     albums = (await owner.get(base, params={"limit": 2})).json()
     assert [(a["title"], a["subtitle"]) for a in albums] == [
@@ -294,7 +294,7 @@ async def test_file_types(app: FastAPI, plex: FakePlex) -> None:
             update(MediaFile).where(MediaFile.path == "305.flac").values(rating_key=None)
         )
         await db.commit()
-    types = (await owner.get(f"/api/servers/{sid}/library/stats/file-types")).json()
+    types = (await owner.get(f"/api/libraries/{sid}/library/stats/file-types")).json()
     assert types == [
         {"format": "flac", "tracks": 4, "bytes": 300_000 + 301_000 + 302_000, "sized": 3},
         {"format": "", "tracks": 1, "bytes": 304_000, "sized": 1},
@@ -302,5 +302,5 @@ async def test_file_types(app: FastAPI, plex: FakePlex) -> None:
     ]
     friend = await signed_in(app, "friend", admin=owner)
     friend_sid = await connection(friend)
-    seen = (await friend.get(f"/api/servers/{friend_sid}/library/stats/file-types")).json()
+    seen = (await friend.get(f"/api/libraries/{friend_sid}/library/stats/file-types")).json()
     assert sum(t["tracks"] for t in seen) == 6

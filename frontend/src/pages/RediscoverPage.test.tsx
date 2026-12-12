@@ -27,7 +27,7 @@ beforeEach(() => {
     if (path.startsWith('/api/stats/rediscover/hidden/')) return new Response(null, { status: 204 })
     const hiddenToo = url.searchParams.get('include_hidden') === 'true'
     const body: Record<string, unknown> = {
-      '/api/servers': [
+      '/api/libraries': [
         {
           id: 1,
           machine_identifier: 'm',

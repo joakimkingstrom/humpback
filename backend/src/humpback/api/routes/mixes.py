@@ -19,7 +19,7 @@ from humpback.db.models import Album, Artist, Mix, Playlist, Track, UserServer
 from humpback.library.queries import visible
 from humpback.playlists import builder
 
-router = APIRouter(prefix="/api/servers/{server_id}/mixes", tags=["mixes"])
+router = APIRouter(prefix="/api/libraries/{library_id}/mixes", tags=["mixes"])
 MOST_MIXES = 200
 
 
@@ -60,11 +60,12 @@ async def _detail(db: DbDep, user: UserDep, us: UserServer, mix: Mix) -> MixDeta
         .join(state, cond)
         .outerjoin(
             Album,
-            (Album.server_id == Track.server_id) & (Album.rating_key == Track.album_rating_key),
+            (Album.library_id == Track.library_id) & (Album.rating_key == Track.album_rating_key),
         )
         .outerjoin(
             Artist,
-            (Artist.server_id == Track.server_id) & (Artist.rating_key == Track.artist_rating_key),
+            (Artist.library_id == Track.library_id)
+            & (Artist.rating_key == Track.artist_rating_key),
         )
         .where(*where, Track.rating_key.in_(mix.songs))
     )
@@ -94,9 +95,9 @@ async def _apply(db: DbDep, user: UserDep, us: UserServer, mix: Mix, body: MixIn
 
 
 @router.get("", response_model=list[MixOut])
-async def list_mixes(server_id: int, db: DbDep, user: UserDep) -> list[MixOut]:
+async def list_mixes(library_id: int, db: DbDep, user: UserDep) -> list[MixOut]:
     """The person's mixes, the latest changed first."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     rows = await db.execute(
         select(Mix, Mix.picture.is_not(None))
         .where(Mix.user_server_id == us.id)
@@ -106,9 +107,9 @@ async def list_mixes(server_id: int, db: DbDep, user: UserDep) -> list[MixOut]:
 
 
 @router.post("", response_model=MixDetail, status_code=status.HTTP_201_CREATED)
-async def keep_mix(server_id: int, body: MixIn, db: DbDep, user: UserDep) -> MixDetail:
+async def keep_mix(library_id: int, body: MixIn, db: DbDep, user: UserDep) -> MixDetail:
     """Keep a mix, to come back to."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     count = await db.scalar(select(func.count()).where(Mix.user_server_id == us.id)) or 0
     if count >= MOST_MIXES:
         raise HTTPException(status.HTTP_409_CONFLICT, f"At most {MOST_MIXES} mixes are kept")
@@ -122,17 +123,17 @@ async def keep_mix(server_id: int, body: MixIn, db: DbDep, user: UserDep) -> Mix
 
 @router.get("/search", response_model=list[SeedTrack])
 async def search_songs(
-    server_id: int,
+    library_id: int,
     db: DbDep,
     user: UserDep,
     q: Annotated[str, Query(min_length=1, max_length=100)],
 ) -> list[SeedTrack]:
     """Songs to put on a mix, by title or artist, the most popular first, with their lengths."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     _, tracks = await builder.search(
         db,
         user_id=us.user_id,
-        server_id=us.server_id,
+        library_id=us.library_id,
         sections=list(us.music_section_keys),
         q=q.strip(),
         artists_too=True,
@@ -151,16 +152,16 @@ async def search_songs(
 
 
 @router.get("/{mix_id}", response_model=MixDetail)
-async def get_mix(server_id: int, mix_id: int, db: DbDep, user: UserDep) -> MixDetail:
-    us = await get_user_server(db, user, server_id)
+async def get_mix(library_id: int, mix_id: int, db: DbDep, user: UserDep) -> MixDetail:
+    us = await get_user_server(db, user, library_id)
     return await _detail(db, user, us, await _get(db, us, mix_id))
 
 
 @router.put("/{mix_id}", response_model=MixDetail)
 async def change_mix(
-    server_id: int, mix_id: int, body: MixIn, db: DbDep, user: UserDep
+    library_id: int, mix_id: int, body: MixIn, db: DbDep, user: UserDep
 ) -> MixDetail:
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     mix = await _get(db, us, mix_id)
     await _apply(db, user, us, mix, body)
     await db.commit()
@@ -169,9 +170,9 @@ async def change_mix(
 
 
 @router.delete("/{mix_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_mix(server_id: int, mix_id: int, db: DbDep, user: UserDep) -> Response:
+async def delete_mix(library_id: int, mix_id: int, db: DbDep, user: UserDep) -> Response:
     """Throw a mix away (a link already made from it keeps working)."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     await db.delete(await _get(db, us, mix_id))
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -182,8 +183,8 @@ async def delete_mix(server_id: int, mix_id: int, db: DbDep, user: UserDep) -> R
     response_class=RawResponse,
     responses={200: {"content": {"image/jpeg": {}}}, 404: {}},
 )
-async def mix_picture_file(server_id: int, mix_id: int, db: DbDep, user: UserDep) -> RawResponse:
-    us = await get_user_server(db, user, server_id)
+async def mix_picture_file(library_id: int, mix_id: int, db: DbDep, user: UserDep) -> RawResponse:
+    us = await get_user_server(db, user, library_id)
     mix = await db.scalar(
         select(Mix)
         .options(undefer(Mix.picture))

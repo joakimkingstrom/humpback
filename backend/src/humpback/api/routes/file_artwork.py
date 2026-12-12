@@ -30,7 +30,7 @@ from humpback.music_folders import within
 from humpback.tags.pictures import EMBEDDABLE, MAX_BYTES, MAX_PX, needs_shrinking, thumbnail_path
 from humpback.worker import enqueue_tag_changes
 
-router = APIRouter(prefix="/api/servers/{server_id}/files", tags=["files"])
+router = APIRouter(prefix="/api/libraries/{library_id}/files", tags=["files"])
 
 
 def noun(n: int, word: str) -> str:
@@ -39,10 +39,10 @@ def noun(n: int, word: str) -> str:
 
 @router.get("/pictures/{sha1}.jpg")
 async def picture(
-    server_id: int, sha1: str, db: DbDep, user: UserDep, settings: SettingsDep
+    library_id: int, sha1: str, db: DbDep, user: UserDep, settings: SettingsDep
 ) -> Response:
     """A cover's thumbnail (made by the worker when it saw the picture)."""
-    await owner_server(db, user, server_id)
+    await owner_server(db, user, library_id)
     path = thumbnail_path(settings.data_dir, sha1)
     if path is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such picture")
@@ -53,8 +53,8 @@ async def picture(
     )
 
 
-async def _album(db: DbDep, server_id: int, album_key: int) -> tuple[Album, list[MediaFile]]:
-    album = await db.get(Album, (server_id, album_key))
+async def _album(db: DbDep, library_id: int, album_key: int) -> tuple[Album, list[MediaFile]]:
+    album = await db.get(Album, (library_id, album_key))
     if album is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Album not found")
     files = list(
@@ -62,11 +62,11 @@ async def _album(db: DbDep, server_id: int, album_key: int) -> tuple[Album, list
             select(MediaFile)
             .join(
                 Track,
-                (Track.server_id == MediaFile.server_id)
+                (Track.library_id == MediaFile.library_id)
                 & (Track.rating_key == MediaFile.rating_key),
             )
             .where(
-                MediaFile.server_id == server_id,
+                MediaFile.library_id == library_id,
                 Track.album_rating_key == album_key,
                 MediaFile.error.is_(None),
             )
@@ -90,10 +90,10 @@ def _album_folder(files: list[MediaFile]) -> str | None:
 
 @router.get("/albums/{album_key}/artwork", response_model=AlbumArtworkOut)
 async def album_artwork(
-    server_id: int, album_key: int, db: DbDep, user: UserDep
+    library_id: int, album_key: int, db: DbDep, user: UserDep
 ) -> AlbumArtworkOut:
-    us = await owner_server(db, user, server_id)
-    album, files = await _album(db, us.server_id, album_key)
+    us = await owner_server(db, user, library_id)
+    album, files = await _album(db, us.library_id, album_key)
     covers: dict[str, dict[str, Any]] = {}
     counts: Counter[str] = Counter()
     for f in files:
@@ -123,7 +123,7 @@ async def album_artwork(
         images = list(
             await db.scalars(
                 select(FolderImage)
-                .where(FolderImage.server_id == us.server_id, in_places)
+                .where(FolderImage.library_id == us.library_id, in_places)
                 .order_by(FolderImage.path)
             )
         )
@@ -152,16 +152,16 @@ async def album_artwork(
     status_code=status.HTTP_201_CREATED,
 )
 async def embed_cover(
-    server_id: int, album_key: int, body: EmbedCoverIn, db: DbDep, user: UserDep
+    library_id: int, album_key: int, body: EmbedCoverIn, db: DbDep, user: UserDep
 ) -> TagChangeSetOut:
     """Put one cover in every song of the album (resized for players), as one edit."""
-    us, server = await _editable(db, user, server_id)
-    album, files = await _album(db, us.server_id, album_key)
+    us, server = await _editable(db, user, library_id)
+    album, files = await _album(db, us.library_id, album_key)
     if body.source == "folder":
         place = _album_place(files)
         image = await db.scalar(
             select(FolderImage).where(
-                within(FolderImage, us.server_id, place[0] if place else None),
+                within(FolderImage, us.library_id, place[0] if place else None),
                 FolderImage.path == body.path,
             )
         )
@@ -196,7 +196,7 @@ async def embed_cover(
     return await _queue(
         db,
         TagChangeSet(
-            server_id=server.id,
+            library_id=server.id,
             user_id=user.id,
             kind="edit",
             description=f"Embedded {what} in {n} {noun(n, 'track')} ({body.max_px} px)",
@@ -211,12 +211,12 @@ async def embed_cover(
     status_code=status.HTTP_201_CREATED,
 )
 async def folder_cover(
-    server_id: int, album_key: int, body: FolderCoverIn, db: DbDep, user: UserDep
+    library_id: int, album_key: int, body: FolderCoverIn, db: DbDep, user: UserDep
 ) -> TagChangeSetOut:
     """Save a cover.jpg (or folder.jpg) in the album's folder, as an edit (undo removes it, or
     puts back the one it replaced)."""
-    us, server = await _editable(db, user, server_id)
-    album, files = await _album(db, us.server_id, album_key)
+    us, server = await _editable(db, user, library_id)
+    album, files = await _album(db, us.library_id, album_key)
     place = _album_place(files)
     if place is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No scanned files for this album.")
@@ -237,7 +237,7 @@ async def folder_cover(
     path = str(PurePosixPath(folder) / body.name)
     existing = await db.scalar(
         select(FolderImage).where(
-            within(FolderImage, us.server_id, folder_id), FolderImage.path == path
+            within(FolderImage, us.library_id, folder_id), FolderImage.path == path
         )
     )
     change = TagChange(
@@ -252,7 +252,10 @@ async def folder_cover(
     return await _queue(
         db,
         TagChangeSet(
-            server_id=server.id, user_id=user.id, kind="edit", description=f"Saved {what} as {path}"
+            library_id=server.id,
+            user_id=user.id,
+            kind="edit",
+            description=f"Saved {what} as {path}",
         ),
         [change],
     )
@@ -277,10 +280,10 @@ def _oversized(limit: int | None) -> Any:
 
 
 @router.get("/artwork/summary", response_model=ArtworkSummaryOut)
-async def artwork_summary(server_id: int, db: DbDep, user: UserDep) -> ArtworkSummaryOut:
-    us = await owner_server(db, user, server_id)
+async def artwork_summary(library_id: int, db: DbDep, user: UserDep) -> ArtworkSummaryOut:
+    us = await owner_server(db, user, library_id)
     limit = await _limit(db)
-    base = (MediaFile.server_id == us.server_id, MediaFile.error.is_(None))
+    base = (MediaFile.library_id == us.library_id, MediaFile.error.is_(None))
     songs, without, oversized = (
         await db.execute(
             select(
@@ -307,7 +310,7 @@ async def artwork_summary(server_id: int, db: DbDep, user: UserDep) -> ArtworkSu
                 func.concat(
                     FolderImage.folder_id, ":", func.regexp_replace(FolderImage.path, "/[^/]*$", "")
                 )
-            ).where(FolderImage.server_id == us.server_id, FolderImage.kind == "cover")
+            ).where(FolderImage.library_id == us.library_id, FolderImage.kind == "cover")
         )
     )
     return ArtworkSummaryOut(
@@ -321,10 +324,10 @@ async def artwork_summary(server_id: int, db: DbDep, user: UserDep) -> ArtworkSu
 
 @router.post("/artwork/shrink", response_model=TagChangeSetOut, status_code=status.HTTP_201_CREATED)
 async def shrink_covers(
-    server_id: int, body: ShrinkCoversIn, db: DbDep, user: UserDep
+    library_id: int, body: ShrinkCoversIn, db: DbDep, user: UserDep
 ) -> TagChangeSetOut:
     """Make every oversized embedded cover player-sized (one edit; undo puts them back)."""
-    us, server = await _editable(db, user, server_id)
+    us, server = await _editable(db, user, library_id)
     rows = (
         await db.execute(
             select(
@@ -334,7 +337,7 @@ async def shrink_covers(
                 MediaFile.cover,
                 MediaFile.folder_id,
             ).where(
-                MediaFile.server_id == us.server_id,
+                MediaFile.library_id == us.library_id,
                 MediaFile.error.is_(None),
                 _oversized(await _limit(db)),
             )
@@ -343,7 +346,7 @@ async def shrink_covers(
     if not rows:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "No covers are too big.")
     change_set = TagChangeSet(
-        server_id=server.id,
+        library_id=server.id,
         user_id=user.id,
         kind="edit",
         description=f"Shrank {len(rows)} embedded {noun(len(rows), 'cover')} to {body.max_px} px",

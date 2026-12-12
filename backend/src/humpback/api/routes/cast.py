@@ -89,9 +89,9 @@ async def put_cast(
     return _out(body, settings)
 
 
-@router.post("/servers/{server_id}/cast/media", response_model=CastMediaOut)
+@router.post("/libraries/{library_id}/cast/media", response_model=CastMediaOut)
 async def cast_media(
-    server_id: int,
+    library_id: int,
     body: CastMediaIn,
     request: Request,
     db: DbDep,
@@ -100,12 +100,12 @@ async def cast_media(
 ) -> CastMediaOut:
     """A song's links for a Chromecast, at the address the app was opened at (the Chromecast
     fetches them itself, so that address has to be one it can reach)."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     track = await visible_track(db, user, us, body.rating_key)
     token = casting.sign(settings, us.id, track.rating_key)
     base = str(request.base_url).rstrip("/")
     album = (
-        await db.get(Album, (us.server_id, track.album_rating_key))
+        await db.get(Album, (us.library_id, track.album_rating_key))
         if track.album_rating_key
         else None
     )
@@ -164,7 +164,7 @@ async def cast_cover(
     """The song's cover, for a Chromecast."""
     us, _, track = await _song(db, settings, token)
     album = (
-        await db.get(Album, (us.server_id, track.album_rating_key))
+        await db.get(Album, (us.library_id, track.album_rating_key))
         if track.album_rating_key
         else None
     )
@@ -192,12 +192,12 @@ class AirPlayOut(BaseModel):
     )
 
 
-@router.post("/servers/{server_id}/airplay", response_model=AirPlayOut)
+@router.post("/libraries/{library_id}/airplay", response_model=AirPlayOut)
 async def airplay_grant(
-    server_id: int, request: Request, db: DbDep, user: UserDep, settings: SettingsDep
+    library_id: int, request: Request, db: DbDep, user: UserDep, settings: SettingsDep
 ) -> AirPlayOut:
     """A key for the Apple TV to fetch the person's tracks as now-playing screens with."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     base = str(request.base_url).rstrip("/")
     return AirPlayOut(base=f"{base}/api/cast/tv/{casting.sign_grant(settings, us.id)}")
 
@@ -221,12 +221,12 @@ async def airplay_screen(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This link doesn't work any more")
     track = await visible_track(db, user, us, rating_key)
     album = (
-        await db.get(Album, (us.server_id, track.album_rating_key))
+        await db.get(Album, (us.library_id, track.album_rating_key))
         if track.album_rating_key
         else None
     )
     artist = (
-        await db.get(Artist, (us.server_id, track.artist_rating_key))
+        await db.get(Artist, (us.library_id, track.artist_rating_key))
         if track.artist_rating_key
         else None
     )

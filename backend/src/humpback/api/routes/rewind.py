@@ -43,11 +43,11 @@ def _repeat(song: rewind.RepeatSong, track_key: int | None = None) -> RewindRepe
 
 
 async def _song_keys(
-    db: AsyncSession, server_id: int | None, songs: list[tuple[str | None, str, int | None]]
+    db: AsyncSession, library_id: int | None, songs: list[tuple[str | None, str, int | None]]
 ) -> list[int | None]:
     """The library songs for (artist, title, album) triples, so Rewind can play them: the
     same title on that album, or else by that artist (as album or song artist)."""
-    if server_id is None or not songs:
+    if library_id is None or not songs:
         return [None] * len(songs)
     titles = {normalise_title(title) for _, title, _ in songs}
     rows = await db.execute(
@@ -60,10 +60,11 @@ async def _song_keys(
         )
         .outerjoin(
             Artist,
-            (Artist.server_id == Track.server_id) & (Artist.rating_key == Track.artist_rating_key),
+            (Artist.library_id == Track.library_id)
+            & (Artist.rating_key == Track.artist_rating_key),
         )
         .where(
-            Track.server_id == server_id,
+            Track.library_id == library_id,
             Track.title_norm.in_(titles),
             Track.part_key.is_not(None),
         )
@@ -109,7 +110,7 @@ async def get_rewind(
     start: dt.date,
     end: Annotated[dt.date, Query(description="The last day (inclusive).")],
     tz: Annotated[str, Query(max_length=64)] = "UTC",
-    server_id: Annotated[int | None, Query(description="Link items to this server.")] = None,
+    library_id: Annotated[int | None, Query(description="Link items to this server.")] = None,
 ) -> RewindOut:
     """Your Rewind for the days from `start` to `end` (in your time zone)."""
     try:
@@ -120,7 +121,7 @@ async def get_rewind(
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "Pick up to ten years, start first."
         )
-    library = (await get_user_server(db, user, server_id)).server_id if server_id else None
+    library = (await get_user_server(db, user, library_id)).library_id if library_id else None
     begin = dt.datetime.combine(start, dt.time(), zone)
     finish = min(
         dt.datetime.combine(end + dt.timedelta(days=1), dt.time(), zone), dt.datetime.now(dt.UTC)

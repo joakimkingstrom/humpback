@@ -27,7 +27,7 @@ it('turns on what happens to new music, and says what it needs', async () => {
     'fetch',
     vi.fn(async (input: Request) => {
       const path = new URL(input.url).pathname
-      if (path === '/api/servers')
+      if (path === '/api/libraries')
         return json([
           {
             id: 1,
@@ -40,19 +40,19 @@ it('turns on what happens to new music, and says what it needs', async () => {
             music_section_keys: ['3'],
           },
         ])
-      if (path === '/api/servers/1/new-music' && input.method === 'PUT') {
+      if (path === '/api/libraries/1/new-music' && input.method === 'PUT') {
         const body = await input.clone().json()
         puts.push(body)
         state = { ...state, ...body, since: new Date().toISOString() }
       }
-      if (path === '/api/servers/1/new-music') return json(state)
+      if (path === '/api/libraries/1/new-music') return json(state)
       return new Response('{}', { status: 404 })
     }),
   )
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <NewMusicCard serverId={1} />
+        <NewMusicCard libraryId={1} />
       </MemoryRouter>
     </QueryClientProvider>,
   )

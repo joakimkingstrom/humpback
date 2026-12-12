@@ -71,7 +71,7 @@ def test_reading_playlist_files() -> None:
 async def test_import_a_playlist(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
     preview = await owner.post(
-        f"/api/servers/{sid}/playlists/import/preview",
+        f"/api/libraries/{sid}/playlists/import/preview",
         params={"filename": "My Mix.csv"},
         content=EXPORTIFY.encode(),
         headers={**CSRF, "content-type": "text/csv"},
@@ -91,7 +91,7 @@ async def test_import_a_playlist(app: FastAPI, plex: FakePlex) -> None:
 
     # The other Karma Police (on OKNOTOK) for the JSPF that names that album.
     jspf = await owner.post(
-        f"/api/servers/{sid}/playlists/import/preview",
+        f"/api/libraries/{sid}/playlists/import/preview",
         params={"filename": "x.jspf"},
         content=JSPF.encode(),
         headers={**CSRF, "content-type": "application/json"},
@@ -99,7 +99,7 @@ async def test_import_a_playlist(app: FastAPI, plex: FakePlex) -> None:
     assert jspf.json()["songs"][0]["match"]["rating_key"] == 302
 
     made = await owner.post(
-        f"/api/servers/{sid}/playlists/import",
+        f"/api/libraries/{sid}/playlists/import",
         json={"name": "My Mix", "rating_keys": [301, 304, 999999]},
         headers=CSRF,
     )
@@ -109,7 +109,7 @@ async def test_import_a_playlist(app: FastAPI, plex: FakePlex) -> None:
     assert (created["title"], created["items"]) == ("My Mix", [301, 304])
 
     bad = await owner.post(
-        f"/api/servers/{sid}/playlists/import/preview",
+        f"/api/libraries/{sid}/playlists/import/preview",
         params={"filename": "x.csv"},
         content=b"nothing here",
         headers={**CSRF, "content-type": "text/csv"},
@@ -178,7 +178,7 @@ async def test_import_from_spotify(
     url = f"https://open.spotify.com/playlist/{pid}?si=x"
 
     missing = await owner.post(
-        f"/api/servers/{sid}/playlists/import/spotify", json={"url": url}, headers=CSRF
+        f"/api/libraries/{sid}/playlists/import/spotify", json={"url": url}, headers=CSRF
     )
     assert missing.status_code == 409
     wrong = await owner.put(
@@ -191,7 +191,7 @@ async def test_import_from_spotify(
     assert saved.json() == {"configured": True, "source": "settings", "client_id": app_id}
 
     preview = await owner.post(
-        f"/api/servers/{sid}/playlists/import/spotify", json={"url": url}, headers=CSRF
+        f"/api/libraries/{sid}/playlists/import/spotify", json={"url": url}, headers=CSRF
     )
     assert preview.status_code == 200, preview.text
     body = preview.json()
@@ -199,7 +199,7 @@ async def test_import_from_spotify(
     assert [s["match"]["rating_key"] for s in body["songs"]] == [301, 304]
 
     gone = await owner.post(
-        f"/api/servers/{sid}/playlists/import/spotify",
+        f"/api/libraries/{sid}/playlists/import/spotify",
         json={"url": "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"},
         headers=CSRF,
     )
@@ -288,7 +288,7 @@ async def test_import_from_tidal(app: FastAPI, plex: FakePlex) -> None:
     url = f"https://tidal.com/browse/playlist/{pid}"
 
     missing = await owner.post(
-        f"/api/servers/{sid}/playlists/import/tidal", json={"url": url}, headers=CSRF
+        f"/api/libraries/{sid}/playlists/import/tidal", json={"url": url}, headers=CSRF
     )
     assert missing.status_code == 409 and "Tidal isn't set up" in missing.json()["detail"]
     saved = await owner.put(
@@ -299,7 +299,7 @@ async def test_import_from_tidal(app: FastAPI, plex: FakePlex) -> None:
     assert saved.status_code == 200, saved.text
 
     preview = await owner.post(
-        f"/api/servers/{sid}/playlists/import/tidal", json={"url": url}, headers=CSRF
+        f"/api/libraries/{sid}/playlists/import/tidal", json={"url": url}, headers=CSRF
     )
     assert preview.status_code == 200, preview.text
     body = preview.json()
@@ -315,13 +315,13 @@ async def test_import_from_tidal(app: FastAPI, plex: FakePlex) -> None:
     assert lookup.url.params.get_list("filter[id]") == ["1", "2", "3"]
 
     private = await owner.post(
-        f"/api/servers/{sid}/playlists/import/tidal",
+        f"/api/libraries/{sid}/playlists/import/tidal",
         json={"url": "https://tidal.com/playlist/11111111-2222-3333-4444-555555555555"},
         headers=CSRF,
     )
     assert private.status_code == 422 and "private" in private.json()["detail"]
     album = await owner.post(
-        f"/api/servers/{sid}/playlists/import/tidal",
+        f"/api/libraries/{sid}/playlists/import/tidal",
         json={"url": "https://tidal.com/browse/album/77"},
         headers=CSRF,
     )

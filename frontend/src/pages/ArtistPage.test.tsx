@@ -150,8 +150,8 @@ beforeEach(() => {
       const url = new URL(typeof input === 'string' ? input : input.url, 'http://localhost')
       const json = (body: unknown, status = 200) =>
         new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-      const m = url.pathname.match(/^\/api\/servers\/1\/library\/artists\/(\d+)$/)
-      const n = url.pathname.match(/^\/api\/servers\/1\/library\/artists\/(\d+)\/neighbours$/)
+      const m = url.pathname.match(/^\/api\/libraries\/1\/library\/artists\/(\d+)$/)
+      const n = url.pathname.match(/^\/api\/libraries\/1\/library\/artists\/(\d+)\/neighbours$/)
       if (n) {
         const order = [99, 100, 101]
         const i = order.indexOf(Number(n[1]))
@@ -159,10 +159,10 @@ beforeEach(() => {
           k ? { rating_key: k, title: { 99: 'Portishead', 100: 'Radiohead', 101: 'Sigur Rós' }[k]! } : null
         return json({ previous: at(order[i - 1]), next: at(order[i + 1]) })
       }
-      if (url.pathname === '/api/servers/1/library/artists/100/covers') return json(radioheadCovers)
-      if (url.pathname === '/api/servers/1/library/artists/104/covers') return json(variousCovers)
-      if (/^\/api\/servers\/1\/library\/artists\/(99|101|104)\/appears-on$/.test(url.pathname)) return json({ albums: [] })
-      if (url.pathname === '/api/servers/1/library/artists/100/appears-on')
+      if (url.pathname === '/api/libraries/1/library/artists/100/covers') return json(radioheadCovers)
+      if (url.pathname === '/api/libraries/1/library/artists/104/covers') return json(variousCovers)
+      if (/^\/api\/libraries\/1\/library\/artists\/(99|101|104)\/appears-on$/.test(url.pathname)) return json({ albums: [] })
+      if (url.pathname === '/api/libraries/1/library/artists/100/appears-on')
         return json({
           albums: [
             {
@@ -188,7 +188,7 @@ beforeEach(() => {
             },
           ],
         })
-      if (url.pathname.startsWith('/api/servers/1/library/tracks/303/original')) {
+      if (url.pathname.startsWith('/api/libraries/1/library/tracks/303/original')) {
         if ((input as Request).method === 'PUT') {
           const body = await (input as Request).clone().json()
           chose.push(body)
@@ -212,14 +212,14 @@ beforeEach(() => {
           ],
         })
       }
-      if (url.pathname === '/api/servers/1/library/tracks/301/versions')
+      if (url.pathname === '/api/libraries/1/library/tracks/301/versions')
         return json({ title: 'Karma Police', artist: 'Radiohead', versions: [] })
       if (m)
         return json({
           ...artist(Number(m[1]), { 99: 'Portishead', 100: 'Radiohead', 101: 'Sigur Rós' }[Number(m[1])] ?? '?'),
           thumb: picture,
         })
-      if (url.pathname === '/api/servers/1/artwork/artists/100')
+      if (url.pathname === '/api/libraries/1/artwork/artists/100')
         return json({
           rating_key: 100,
           title: 'Radiohead',
@@ -234,11 +234,11 @@ beforeEach(() => {
           folder_queued: false,
           added_at: null,
         })
-      if (url.pathname === '/api/servers/1/artwork/artists/100/candidates') return json({ candidates: [], note: null })
+      if (url.pathname === '/api/libraries/1/artwork/artists/100/candidates') return json({ candidates: [], note: null })
       // (The owner's: no artist.nfo.)
-      if (url.pathname === '/api/servers/1/files/artists/100/nfo') return json(null)
+      if (url.pathname === '/api/libraries/1/files/artists/100/nfo') return json(null)
       if (url.pathname.endsWith('/members')) return json({ status: 'none', members: [] })
-      if (url.pathname === '/api/servers')
+      if (url.pathname === '/api/libraries')
         return json([
           {
             id: 1,
@@ -251,7 +251,7 @@ beforeEach(() => {
             music_section_keys: ['3'],
           },
         ])
-      if (url.pathname === '/api/servers/1/sync')
+      if (url.pathname === '/api/libraries/1/sync')
         return json({
           active: null,
           last: null,
@@ -420,7 +420,7 @@ describe('Artist page', () => {
     const card = screen.getByRole('dialog', { name: 'Radiohead' })
     expect(within(card).getByRole('img', { name: 'Radiohead' })).toHaveAttribute(
       'src',
-      '/api/servers/1/image?path=%2Flibrary%2Fmetadata%2F100%2Fthumb%2F7&size=1000',
+      '/api/libraries/1/image?path=%2Flibrary%2Fmetadata%2F100%2Fthumb%2F7&size=1000',
     )
     // Not the server's owner: nothing to change.
     expect(within(card).queryByRole('button', { name: 'Find a better picture' })).not.toBeInTheDocument()
@@ -460,14 +460,14 @@ describe('Artist page', () => {
     vi.mocked(fetch).mockImplementation(async (input) => {
       const path = new URL((input as Request).url).pathname
       const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
-      if (path === '/api/servers/1/library/artists/99')
+      if (path === '/api/libraries/1/library/artists/99')
         return json({ ...artist(99, 'Portishead'), art: '/library/metadata/99/art/1', fanart: { background: true, logo: false } })
       return base(input)
     })
     renderArtist(99)
     const hero = await screen.findByText('Portishead', { selector: 'span' })
     expect(hero.closest('div')!.parentElement!.querySelector('img')!.getAttribute('src')).toBe(
-      '/api/servers/1/image?path=%2Flibrary%2Fmetadata%2F99%2Fart%2F1&size=1600',
+      '/api/libraries/1/image?path=%2Flibrary%2Fmetadata%2F99%2Fart%2F1&size=1600',
     )
   })
 
@@ -477,7 +477,7 @@ describe('Artist page', () => {
     vi.mocked(fetch).mockImplementation(async (input) => {
       const path = new URL((input as Request).url).pathname
       const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
-      if (path === '/api/servers/1/library/artists/99') {
+      if (path === '/api/libraries/1/library/artists/99') {
         const one = artist(99, 'Various Artists')
         const albums = Array.from({ length: 12 }, (_, n) => ({ ...one.albums[0], rating_key: 500 + n, thumb: `/own/cover-${n}` }))
         return json({ ...one, albums })
@@ -503,15 +503,15 @@ describe('Artist page', () => {
     vi.mocked(fetch).mockImplementation(async (input) => {
       const path = new URL((input as Request).url).pathname
       const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
-      if (path === '/api/servers/1/library/artists/99')
+      if (path === '/api/libraries/1/library/artists/99')
         return json({ ...artist(99, 'Portishead'), fanart: { background: true, logo: false } })
-      if (path === '/api/servers/1/library/artists/99/sounds-like') return json([{ name: 'Massive Attack', rating_key: 140 }])
+      if (path === '/api/libraries/1/library/artists/99/sounds-like') return json([{ name: 'Massive Attack', rating_key: 140 }])
       return base(input)
     })
     renderArtist(99)
     const hero = await screen.findByText('Portishead', { selector: 'span' })
     expect(hero.closest('div')!.parentElement!.querySelector('img')!.getAttribute('src')).toBe(
-      '/api/servers/1/library/artists/99/fanart/background',
+      '/api/libraries/1/library/artists/99/fanart/background',
     )
     expect(screen.getByRole('heading', { level: 1, name: 'Portishead' }).closest('.sr-only')).not.toBeNull()
     expect(screen.queryByRole('button', { name: 'More for Portishead' })).toBeNull()
@@ -529,13 +529,13 @@ describe('Artist page', () => {
     vi.mocked(fetch).mockImplementation(async (input) => {
       const path = new URL((input as Request).url).pathname
       const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
-      if (path === '/api/servers/1/library/artists/100')
+      if (path === '/api/libraries/1/library/artists/100')
         return json({
           ...artist(100, 'Portishead'),
           art: '/library/metadata/100/art/1',
           fanart: { background: true, logo: false, background_chosen: true },
         })
-      if (path === '/api/servers/1/library/artists/100/fanart/background/choices')
+      if (path === '/api/libraries/1/library/artists/100/fanart/background/choices')
         return json({ choices: [], chosen: 'upload', note: null })
       return base(input)
     })
@@ -551,7 +551,7 @@ describe('Artist page', () => {
     renderArtist()
     const hero = await screen.findByText('Portishead', { selector: 'span' })
     expect(hero.closest('div')!.parentElement!.querySelector('img')!.getAttribute('src')).toBe(
-      '/api/servers/1/library/artists/100/fanart/background',
+      '/api/libraries/1/library/artists/100/fanart/background',
     )
     expect(await screen.findByRole('button', { name: 'Choose Portishead’s header' })).toBeInTheDocument()
     cleanup()
@@ -567,7 +567,7 @@ describe('Artist page', () => {
     const base = vi.mocked(fetch).getMockImplementation()!
     vi.mocked(fetch).mockImplementation(async (input) => {
       const path = new URL((input as Request).url).pathname
-      if (path === '/api/servers/1/library/artists/100')
+      if (path === '/api/libraries/1/library/artists/100')
         return new Response(
           JSON.stringify({ ...artist(100, 'Portishead'), art: null, fanart: { background: false, logo: false, background_chosen: false } }),
           { headers: { 'content-type': 'application/json' } },
@@ -595,7 +595,7 @@ describe('Artist page', () => {
       vi.mocked(fetch).mockImplementation(async (input) => {
         const path = new URL((input as Request).url).pathname
         const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
-        if (path === '/api/servers/1/library/artists/99')
+        if (path === '/api/libraries/1/library/artists/99')
           return json({ ...artist(99, 'Portishead'), thumb: '/library/metadata/99/thumb/1', fanart: { background: true, logo } })
         if (path === '/api/auth/me') return json({ id: 1, username: 'me', preferences: { player: { hide_artist_picture: hide } } })
         return base(input)
@@ -604,7 +604,7 @@ describe('Artist page', () => {
     // Chosen, and the header has the logo: only the header.
     serve(true, true)
     renderArtist(99)
-    expect(await screen.findByRole('img', { name: 'Portishead' })).toHaveAttribute('src', '/api/servers/1/library/artists/99/fanart/logo')
+    expect(await screen.findByRole('img', { name: 'Portishead' })).toHaveAttribute('src', '/api/libraries/1/library/artists/99/fanart/logo')
     await vi.waitFor(() => expect(round()).toBeNull())
     cleanup()
     // Chosen, but no logo: the picture stays.

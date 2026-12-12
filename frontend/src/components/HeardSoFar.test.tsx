@@ -25,7 +25,7 @@ it("shows how much of the library you've heard, and leads to what you haven't", 
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <HeardSoFar serverId={1} />
+        <HeardSoFar libraryId={1} />
       </MemoryRouter>
     </QueryClientProvider>,
   )

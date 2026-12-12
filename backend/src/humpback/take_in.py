@@ -227,7 +227,7 @@ async def _suggest(
     db: AsyncSession,
     had: dict[tuple[int, str], MetadataSuggestion],
     seen: set[tuple[int, str]],
-    server_id: int,
+    library_id: int,
     kind: str,
     key: int,
     name: str,
@@ -243,7 +243,7 @@ async def _suggest(
     peer_id = None if network else peer_id
     if row is None:
         row = MetadataSuggestion(
-            server_id=server_id, rating_key=key, kind=kind, field=name,
+            library_id=library_id, rating_key=key, kind=kind, field=name,
             value=value, was=was, peer_id=peer_id, network=network, state=OPEN,
             change=kind_of_change(name, was, value),
         )  # fmt: skip
@@ -266,11 +266,11 @@ async def _tidy(
 
 
 async def _suggestions(
-    db: AsyncSession, server_id: int, kind: str
+    db: AsyncSession, library_id: int, kind: str
 ) -> dict[tuple[int, str], MetadataSuggestion]:
     rows = await db.scalars(
         select(MetadataSuggestion).where(
-            MetadataSuggestion.server_id == server_id, MetadataSuggestion.kind == kind
+            MetadataSuggestion.library_id == library_id, MetadataSuggestion.kind == kind
         )
     )
     return {(row.rating_key, row.field): row for row in rows}
@@ -325,7 +325,7 @@ async def apply(db: AsyncSession, server: Library) -> dict[str, int]:
     sid = server.id
     rules = await claims.rules(db)
     peers = await claims.trusted(db)
-    mine = (Album.server_id == sid, Album.section_key == own_library.SECTION)
+    mine = (Album.library_id == sid, Album.section_key == own_library.SECTION)
     rows = (
         await db.execute(
             select(
@@ -347,9 +347,9 @@ async def apply(db: AsyncSession, server: Library) -> dict[str, int]:
         .join(Tag, Tag.id == ItemTag.tag_id)
         .join(
             Album,
-            (Album.server_id == ItemTag.server_id) & (Album.rating_key == ItemTag.rating_key),
+            (Album.library_id == ItemTag.library_id) & (Album.rating_key == ItemTag.rating_key),
         )
-        .where(ItemTag.server_id == sid, Tag.kind == "genre", *mine)
+        .where(ItemTag.library_id == sid, Tag.kind == "genre", *mine)
     ):
         genres.setdefault(key, []).append(name)
         known.setdefault(name.casefold(), name)
@@ -370,7 +370,7 @@ async def apply(db: AsyncSession, server: Library) -> dict[str, int]:
         for t in await db.execute(
             select(Track.album_rating_key, Track.rating_key, Track.disc, Track.number, Track.title)
             .where(
-                Track.server_id == sid,
+                Track.library_id == sid,
                 Track.album_rating_key.in_(wanted[start : start + CHUNK]),
             )
         ):  # fmt: skip
@@ -380,7 +380,7 @@ async def apply(db: AsyncSession, server: Library) -> dict[str, int]:
         (
             await db.execute(
                 select(BroughtReleaseType.rating_key, BroughtReleaseType.release_type).where(
-                    BroughtReleaseType.server_id == sid
+                    BroughtReleaseType.library_id == sid
                 )
             )
         ).all()
@@ -442,7 +442,7 @@ async def apply(db: AsyncSession, server: Library) -> dict[str, int]:
         albums = cast(Table, Album.__table__)
         await db.execute(
             albums.update()
-            .where(albums.c.server_id == sid, albums.c.rating_key == bindparam("key"))
+            .where(albums.c.library_id == sid, albums.c.rating_key == bindparam("key"))
             .values(
                 title=bindparam("new_title"), title_norm=bindparam("norm"), year=bindparam("y"),
                 released=bindparam("date"), studio=bindparam("label"),
@@ -456,7 +456,7 @@ async def apply(db: AsyncSession, server: Library) -> dict[str, int]:
         )  # fmt: skip
     # A kind is only ever taken in: an album without a release ID is an album, or what
     # Plex had it down as.
-    brought = select(BroughtReleaseType.rating_key).where(BroughtReleaseType.server_id == sid)
+    brought = select(BroughtReleaseType.rating_key).where(BroughtReleaseType.library_id == sid)
     await db.execute(
         update(Album)
         .where(
@@ -473,7 +473,7 @@ async def apply(db: AsyncSession, server: Library) -> dict[str, int]:
         .where(
             *mine,
             Album.mbid.is_(None),
-            BroughtReleaseType.server_id == sid,
+            BroughtReleaseType.library_id == sid,
             BroughtReleaseType.rating_key == Album.rating_key,
             Album.release_type != BroughtReleaseType.release_type,
         )
@@ -486,7 +486,7 @@ async def apply(db: AsyncSession, server: Library) -> dict[str, int]:
         titles = cast(Table, Track.__table__)
         await db.execute(
             titles.update()
-            .where(titles.c.server_id == sid, titles.c.rating_key == bindparam("key"))
+            .where(titles.c.library_id == sid, titles.c.rating_key == bindparam("key"))
             .values(
                 title=bindparam("new_title"), title_norm=bindparam("norm"),
                 title_core=bindparam("core"),
@@ -540,7 +540,7 @@ async def settle_lookups(db: AsyncSession, server: Library) -> dict[str, int]:
     artists: dict[str, int] = {}
     for key, mbid in await db.execute(
         select(Artist.rating_key, Artist.mbid).where(
-            Artist.server_id == sid,
+            Artist.library_id == sid,
             Artist.section_key == own_library.SECTION,
             Artist.mbid.is_not(None),
         )
@@ -602,7 +602,7 @@ async def settle_lookups(db: AsyncSession, server: Library) -> dict[str, int]:
 # --- whose song a cover is: the file's tag, and Cover songs' lookups ----------------------
 
 
-async def apply_covers(db: AsyncSession, server_id: int) -> int:
+async def apply_covers(db: AsyncSession, library_id: int) -> int:
     """Whose song each cover is, as it's shown (`tracks.cover_of`): the file's "original
     artist" tag and what Cover songs found, by the rules. A cover marked by hand is the
     owner's own word, and an accepted suggestion stays. Where this server has no answer of
@@ -611,8 +611,8 @@ async def apply_covers(db: AsyncSession, server_id: int) -> int:
     have a lookup's answer in place of what their tag says. Safe to run at any time."""
     rules = await claims.rules(db)
     rule, friends_rule = rules.of(OWN, ORIGINAL_ARTISTS), rules.of(FRIENDS, ORIGINAL_ARTISTS)
-    theirs = await _friends_covers(db, server_id) if friends_rule != NEVER else {}
-    had = await _suggestions(db, server_id, "track")
+    theirs = await _friends_covers(db, library_id) if friends_rule != NEVER else {}
+    had = await _suggestions(db, library_id, "track")
     seen: set[tuple[int, str]] = set()
     accepted = [key for (key, _), row in had.items() if row.state == ACCEPTED]
     found = and_(
@@ -629,7 +629,7 @@ async def apply_covers(db: AsyncSession, server_id: int) -> int:
         )
         .outerjoin(SongCover, found)
         .where(
-            Track.server_id == server_id,
+            Track.library_id == library_id,
             or_(
                 SongCover.artist_key.is_not(None),
                 Track.cover_of.is_distinct_from(Track.cover_of_tag),
@@ -648,7 +648,7 @@ async def apply_covers(db: AsyncSession, server_id: int) -> int:
         if decided is not None and decided.value.get("artist") == value["artist"]:
             value = decided.value if decided.state != OPEN else value
         await _suggest(
-            db, had, seen, server_id, "track", key, ORIGINAL_ARTISTS, value, {"artist": tag}, peer
+            db, had, seen, library_id, "track", key, ORIGINAL_ARTISTS, value, {"artist": tag}, peer
         )
 
     for key, tag, now, lookup, source, mbid, tag_mbid, now_mbid in rows.all():
@@ -683,7 +683,7 @@ async def apply_covers(db: AsyncSession, server_id: int) -> int:
         tracks = cast(Table, Track.__table__)
         await db.execute(
             tracks.update()
-            .where(tracks.c.server_id == server_id, tracks.c.rating_key == bindparam("key"))
+            .where(tracks.c.library_id == library_id, tracks.c.rating_key == bindparam("key"))
             .values(cover_of=bindparam("new"), cover_of_mbid=bindparam("new_id")),
             changed,
         )
@@ -696,7 +696,7 @@ def _chunked(keys: dict[int, Any]) -> list[int]:
     return list(keys)[:30_000] or [0]
 
 
-async def _friends_covers(db: AsyncSession, server_id: int) -> dict[int, tuple[str, str, int]]:
+async def _friends_covers(db: AsyncSession, library_id: int) -> dict[int, tuple[str, str, int]]:
     """What paired servers whose metadata is in use say about the library's recordings that
     are covers: the original artist's name and MusicBrainz ID, and the server, by track. The
     recording's ID is the file's tag first, then the library's."""
@@ -708,11 +708,11 @@ async def _friends_covers(db: AsyncSession, server_id: int) -> dict[int, tuple[s
         select(Track.rating_key, Claim.value, Claim.peer_id)
         .outerjoin(
             MediaFile,
-            (MediaFile.server_id == Track.server_id) & (MediaFile.rating_key == Track.rating_key),
+            (MediaFile.library_id == Track.library_id) & (MediaFile.rating_key == Track.rating_key),
         )
         .join(Claim, Claim.key == func.concat(f"{COVER}/", recording))
         .where(
-            Track.server_id == server_id,
+            Track.library_id == library_id,
             Claim.peer_id.in_(peers),
             # (This server's own answer that it's the artist's own song stands.)
             ~select(SongCover.status)
@@ -736,9 +736,9 @@ async def covers_everywhere(db: AsyncSession) -> None:
     """`apply_covers` for every library (after Cover songs looked more up, or a cover was
     marked by hand), with the settings page's count kept in step."""
     own = await own_library.find(db)
-    for server_id in list(await db.scalars(select(Library.id))):
-        used = await apply_covers(db, server_id)
-        if own is not None and server_id == own.id:
+    for library_id in list(await db.scalars(select(Library.id))):
+        used = await apply_covers(db, library_id)
+        if own is not None and library_id == own.id:
             kept = dict(await get_instance_value(db, APPLIED_KEY) or {})
             if kept:
                 kept["counts"] = dict(kept.get("counts") or {}) | {ORIGINAL_ARTISTS: used}

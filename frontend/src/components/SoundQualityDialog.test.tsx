@@ -29,7 +29,7 @@ beforeEach(() => {
       const url = new URL(input.url)
       const json = (body: unknown, status = 200) =>
         new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-      if (url.pathname === '/api/servers/1/files/sound-quality') return json(found)
+      if (url.pathname === '/api/libraries/1/files/sound-quality') return json(found)
       return json({ detail: 'Not found' }, 404)
     }),
   )
@@ -43,7 +43,7 @@ function renderDialog() {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <SoundQualityDialog serverId={1} onClose={() => {}} />
+        <SoundQualityDialog libraryId={1} onClose={() => {}} />
       </MemoryRouter>
     </QueryClientProvider>,
   )

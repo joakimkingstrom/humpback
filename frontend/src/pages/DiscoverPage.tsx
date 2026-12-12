@@ -21,14 +21,14 @@ const BANNERS = 10 // rows with the artist's banner, after the cards
 export function DiscoverPage() {
   const { active, blocker } = useLibraryServer()
   if (blocker) return blocker
-  return <Discover serverId={active!.id} />
+  return <Discover libraryId={active!.id} />
 }
 
-function Discover({ serverId }: { serverId: number }) {
+function Discover({ libraryId }: { libraryId: number }) {
   const [view, setView] = useState<'suggested' | 'hidden'>('suggested')
   const [limit, setLimit] = useState(PAGE)
-  const found = useArtistSuggestions(serverId, view === 'hidden', limit)
-  const hide = useHideSuggestion(serverId)
+  const found = useArtistSuggestions(libraryId, view === 'hidden', limit)
+  const hide = useHideSuggestion(libraryId)
   const hiddenCount = found.data?.hidden ?? 0
   const mostPlayed = Math.max(0, ...(found.data?.items ?? []).map((a) => a.listens))
   const actions = (artist: ArtistSuggestion) => ({

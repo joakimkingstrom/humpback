@@ -15,7 +15,7 @@ from humpback.db.models import Track, User, UserServer
 from humpback.library.queries import visible
 from humpback.previews import Clip, PreviewError, get_clip
 
-router = APIRouter(prefix="/api/servers/{server_id}/tracks", tags=["previews"])
+router = APIRouter(prefix="/api/libraries/{library_id}/tracks", tags=["previews"])
 
 # Clips are 40 s: start no later than this, so there's always something to hear.
 LATEST_START_MS = 25_000
@@ -31,16 +31,16 @@ async def visible_track(db: AsyncSession, user: User, us: UserServer, rating_key
     return track
 
 
-def clip_url(server_id: int, rating_key: int) -> str:
-    return f"/api/servers/{server_id}/tracks/{rating_key}/preview.m4a"
+def clip_url(library_id: int, rating_key: int) -> str:
+    return f"/api/libraries/{library_id}/tracks/{rating_key}/preview.m4a"
 
 
-def preview_out(server_id: int, rating_key: int, clip: Clip) -> PreviewOut:
+def preview_out(library_id: int, rating_key: int, clip: Clip) -> PreviewOut:
     # Start just before the music does, skipping any silence (but leave at least 15 s).
     start = max(0, min(clip.intro_ms - 300, LATEST_START_MS))
     return PreviewOut(
         rating_key=rating_key,
-        url=clip_url(server_id, rating_key),
+        url=clip_url(library_id, rating_key),
         start_ms=start,
         quiet_intro=clip.quiet_intro,
     )
@@ -67,7 +67,7 @@ async def load_clip(
     dependencies=[rate_limit("preview", limit=60, window=60)],
 )
 async def preview_info(
-    server_id: int,
+    library_id: int,
     rating_key: int,
     db: DbDep,
     user: UserDep,
@@ -77,10 +77,10 @@ async def preview_info(
 ) -> PreviewOut:
     """Prepare a song's preview clip (the first time takes a few seconds) and say where to
     play it from: where the music starts, after any silence."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     track = await visible_track(db, user, us, rating_key)
     clip = await load_clip(db, user, us, track, settings, http, cipher)
-    return preview_out(server_id, rating_key, clip)
+    return preview_out(library_id, rating_key, clip)
 
 
 @router.get(
@@ -89,7 +89,7 @@ async def preview_info(
     responses={200: {"content": {"audio/mp4": {}}}},
 )
 async def preview_file(
-    server_id: int,
+    library_id: int,
     rating_key: int,
     db: DbDep,
     user: UserDep,
@@ -98,7 +98,7 @@ async def preview_file(
     cipher: CipherDep,
 ) -> FileResponse:
     """The clip itself (AAC, 40 s), with byte ranges for the audio player."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     track = await visible_track(db, user, us, rating_key)
     clip = await load_clip(db, user, us, track, settings, http, cipher)
     return FileResponse(

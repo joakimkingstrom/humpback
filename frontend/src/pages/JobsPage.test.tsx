@@ -11,7 +11,7 @@ const job = (extra: object) => ({
   what: 'Finding duplicate files',
   subkind: 'dupes',
   status: 'running',
-  server_id: 1,
+  library_id: 1,
   created_at: ago(130),
   started_at: ago(125),
   finished_at: null,

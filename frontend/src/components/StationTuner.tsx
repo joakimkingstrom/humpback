@@ -23,7 +23,7 @@ export function DjButton({ big = false }: { big?: boolean }) {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const st = player.station
-  if (player.serverId === null) return null
+  if (player.libraryId === null) return null
   const on = Boolean(st || player.guestDj)
   const tip = st ? `DJ: ${DJ_NAMES[st.spec.dj]} · turn the dials` : `DJ: ${player.guestDj ? DJ_NAMES[player.guestDj] : 'none'}`
   return (
@@ -52,7 +52,7 @@ export function DjButton({ big = false }: { big?: boolean }) {
           </svg>
         </button>
       </Tooltip>
-      {open && st && <Tuner key={st.startedAt} serverId={player.serverId} anchor={button} onClose={() => setOpen(false)} />}
+      {open && st && <Tuner key={st.startedAt} libraryId={player.libraryId} anchor={button} onClose={() => setOpen(false)} />}
       {open && !st && <DjMenu anchor={button} onClose={() => setOpen(false)} />}
     </>
   )
@@ -130,11 +130,11 @@ function DjMenu({ anchor, onClose }: { anchor: RefObject<HTMLButtonElement | nul
   )
 }
 
-function Tuner({ serverId, anchor, onClose }: { serverId: number; anchor: RefObject<HTMLButtonElement | null>; onClose: () => void }) {
+function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefObject<HTMLButtonElement | null>; onClose: () => void }) {
   const player = usePlayer()
   const st = player.station!
   const qc = useQueryClient()
-  const saved = useRadioStations(serverId).data?.find((s) => s.id === st.id)
+  const saved = useRadioStations(libraryId).data?.find((s) => s.id === st.id)
   const [dials, setDials] = useState<Dials>(st.spec.dials)
   const [own, setOwn] = useState<Record<string, number>>(st.spec.own_dials ?? {})
   const [instrument, setInstrument] = useState(() => instrumentOf(st.spec.instrument))
@@ -151,8 +151,8 @@ function Tuner({ serverId, anchor, onClose }: { serverId: number; anchor: RefObj
 
   const sameMuch = (saved?.instrument?.much ?? 1) === (instrument?.much ?? 1)
   const changed = saved && !(sameDials(saved.dials, dials) && sameOwnDials(saved.own_dials, own) && sameMuch)
-  const shown = useDials(serverId, dials).dials
-  const ownDials = useOwnDials(serverId)
+  const shown = useDials(libraryId, dials).dials
+  const ownDials = useOwnDials(libraryId)
   return createPortal(
     <div
       ref={box}
@@ -214,8 +214,8 @@ function Tuner({ serverId, anchor, onClose }: { serverId: number; anchor: RefObj
             onClick={async () => {
               setSaving(true)
               try {
-                await updateStation(serverId, saved.id, { ...saved, dials, own_dials: turnedOwnDials(own), instrument })
-                await qc.invalidateQueries({ queryKey: radioKeys.stations(serverId) })
+                await updateStation(libraryId, saved.id, { ...saved, dials, own_dials: turnedOwnDials(own), instrument })
+                await qc.invalidateQueries({ queryKey: radioKeys.stations(libraryId) })
               } finally {
                 setSaving(false)
               }

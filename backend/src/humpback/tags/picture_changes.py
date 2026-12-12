@@ -75,7 +75,7 @@ async def _plex_picture(
     from humpback.plex.server import client_for
 
     owner = await db.scalar(
-        select(UserServer).where(UserServer.server_id == server.id, UserServer.is_owner.is_(True))
+        select(UserServer).where(UserServer.library_id == server.id, UserServer.is_owner.is_(True))
     )
     if owner is None:
         raise Skip("failed", "No owner account to fetch Plex's poster with.")
@@ -261,7 +261,7 @@ async def apply_pictures(
                     )
                 else:
                     row = {
-                        "server_id": server.id,
+                        "library_id": server.id,
                         "folder_id": folder_id,
                         "path": change.path,
                         "kind": image_kind(PurePosixPath(change.path).name) or "cover",
@@ -272,14 +272,14 @@ async def apply_pictures(
                     await db.execute(
                         stmt.on_conflict_do_update(
                             index_elements=[
-                                FolderImage.server_id,
+                                FolderImage.library_id,
                                 FolderImage.folder_id,
                                 FolderImage.path,
                             ],
                             set_={
                                 k: stmt.excluded[k]
                                 for k in row
-                                if k not in ("server_id", "folder_id", "path")
+                                if k not in ("library_id", "folder_id", "path")
                             },
                         )
                     )

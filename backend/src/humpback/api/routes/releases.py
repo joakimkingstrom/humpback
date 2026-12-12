@@ -28,7 +28,7 @@ from humpback.api.schemas import (
 )
 from humpback.db.models import HiddenRelease
 
-router = APIRouter(prefix="/api/servers/{server_id}/releases", tags=["releases"])
+router = APIRouter(prefix="/api/libraries/{library_id}/releases", tags=["releases"])
 covers_router = APIRouter(prefix="/api/releases", tags=["releases"])
 COVER_SIZES = (250, 500)  # the Cover Art Archive's thumbnails that are used
 
@@ -50,7 +50,7 @@ def _release_out(r: releases.Release) -> ReleaseOut:
 
 @router.get("/new", response_model=NewReleasesOut)
 async def new_releases(
-    server_id: int,
+    library_id: int,
     db: DbDep,
     user: UserDep,
     kind: Kinds = None,
@@ -58,14 +58,14 @@ async def new_releases(
 ) -> NewReleasesOut:
     """The last 90 days' releases, and those coming up, by artists you follow (by default
     rated 4 stars or more, or among your 50 most played: see your release settings)."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     settings = load_preferences(user).releases
     sections = list(us.music_section_keys)
     today = dt.datetime.now(dt.UTC).date()
     found = await releases.new_releases(
-        db, user.id, us.server_id, sections, list(kind or settings.kinds), today, include_hidden
+        db, user.id, us.library_id, sections, list(kind or settings.kinds), today, include_hidden
     )
-    followed = await releases.following(db, user.id, us.server_id, sections)
+    followed = await releases.following(db, user.id, us.library_id, sections)
     return NewReleasesOut(
         items=[
             NewReleaseOut(
@@ -85,7 +85,7 @@ async def new_releases(
 
 @router.get("/missing", response_model=MissingReleasesOut)
 async def missing_releases(
-    server_id: int,
+    library_id: int,
     db: DbDep,
     user: UserDep,
     kind: Kinds = None,
@@ -96,12 +96,12 @@ async def missing_releases(
 ) -> MissingReleasesOut:
     """Released albums (or other kinds) of your library's artists that it doesn't have, by
     artist, most played first."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     sections = list(us.music_section_keys)
     artists, total = await releases.missing_releases(
         db,
         user.id,
-        us.server_id,
+        us.library_id,
         sections,
         list(kind or load_preferences(user).releases.kinds),
         dt.datetime.now(dt.UTC).date(),
@@ -110,7 +110,7 @@ async def missing_releases(
         offset=offset,
         limit=limit,
     )
-    cover = await releases.coverage(db, user.id, us.server_id, sections)
+    cover = await releases.coverage(db, user.id, us.library_id, sections)
     return MissingReleasesOut(
         artists=[
             MissingArtistOut(
@@ -135,17 +135,17 @@ def _check_mbid(mbid: str) -> str:
 
 
 @router.put("/hidden/{mbid}", status_code=status.HTTP_204_NO_CONTENT)
-async def hide_release(server_id: int, mbid: str, db: DbDep, user: UserDep) -> None:
+async def hide_release(library_id: int, mbid: str, db: DbDep, user: UserDep) -> None:
     """Don't show this release (on any server)."""
-    await get_user_server(db, user, server_id)
+    await get_user_server(db, user, library_id)
     stmt = insert(HiddenRelease).values(user_id=user.id, mbid=_check_mbid(mbid))
     await db.execute(stmt.on_conflict_do_nothing())
     await db.commit()
 
 
 @router.delete("/hidden/{mbid}", status_code=status.HTTP_204_NO_CONTENT)
-async def show_release(server_id: int, mbid: str, db: DbDep, user: UserDep) -> None:
-    await get_user_server(db, user, server_id)
+async def show_release(library_id: int, mbid: str, db: DbDep, user: UserDep) -> None:
+    await get_user_server(db, user, library_id)
     await db.execute(
         delete(HiddenRelease).where(
             HiddenRelease.user_id == user.id, HiddenRelease.mbid == _check_mbid(mbid)

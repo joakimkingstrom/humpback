@@ -63,7 +63,7 @@ async def run_change_set(
     change_set.status = "running"
     change_set.updated_at = dt.datetime.now(dt.UTC)
     await db.commit()
-    server = await db.get(Library, change_set.server_id)
+    server = await db.get(Library, change_set.library_id)
     if server is None or not server.local_path_prefix or not server.tag_editing:
         await db.execute(
             update(TagChange)
@@ -224,7 +224,7 @@ async def _apply_moves(db: AsyncSession, roots: Roots, server: Library, set_id: 
             moved.add(change.rating_key)
             await db.execute(  # what Plex will call it (the next library sync confirms)
                 update(Track)
-                .where(Track.server_id == server.id, Track.rating_key == change.rating_key)
+                .where(Track.library_id == server.id, Track.rating_key == change.rating_key)
                 .values(file_path=now_at)
             )
         await db.commit()

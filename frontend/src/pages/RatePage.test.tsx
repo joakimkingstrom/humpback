@@ -35,7 +35,7 @@ beforeEach(() => {
     const path = new URL(input.url).pathname
     const json = (body: unknown, status = 200) =>
       new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-    if (path === '/api/servers')
+    if (path === '/api/libraries')
       return json([
         {
           id: 1,
@@ -48,19 +48,19 @@ beforeEach(() => {
           music_section_keys: ['3'],
         },
       ])
-    if (path === '/api/servers/1/sync')
+    if (path === '/api/libraries/1/sync')
       return json({
         active: null,
         last: null,
         last_sync_at: null,
         counts: { artists: 1, albums: 1, tracks: 2, rated_tracks: 0, plays: 0 },
       })
-    if (path === '/api/servers/1/rate/queue') return json(queuePages.shift() ?? [])
-    if (path === '/api/servers/1/ratings') {
+    if (path === '/api/libraries/1/rate/queue') return json(queuePages.shift() ?? [])
+    if (path === '/api/libraries/1/ratings') {
       const body = await input.clone().json()
       return json({ rating_key: body.rating_key, item_type: 'track', user_rating: body.rating })
     }
-    if (path === '/api/servers/1/ratings/undo') return json({ rating_key: 1, item_type: 'track', user_rating: null })
+    if (path === '/api/libraries/1/ratings/undo') return json({ rating_key: 1, item_type: 'track', user_rating: null })
     return json({ detail: 'Not found' }, 404)
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -82,7 +82,7 @@ function renderPage() {
 }
 
 async function ratingsPosted() {
-  const calls = fetchMock.mock.calls.filter(([r]) => new URL(r.url).pathname === '/api/servers/1/ratings')
+  const calls = fetchMock.mock.calls.filter(([r]) => new URL(r.url).pathname === '/api/libraries/1/ratings')
   return Promise.all(calls.map(([r]) => r.clone().json()))
 }
 
@@ -120,7 +120,7 @@ describe('RatePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Albums' }))
     expect(await screen.findByRole('heading', { name: 'OK Computer' })).toBeInTheDocument()
     const bodies = await Promise.all(
-      fetchMock.mock.calls.filter(([r]) => new URL(r.url).pathname === '/api/servers/1/rate/queue').map(([r]) => r.clone().json()),
+      fetchMock.mock.calls.filter(([r]) => new URL(r.url).pathname === '/api/libraries/1/rate/queue').map(([r]) => r.clone().json()),
     )
     expect(bodies.at(-1)).toMatchObject({ kind: 'album', pool: 'listened', exclude: [] })
   })

@@ -56,30 +56,30 @@ export function MixTapeMakerPage() {
   const { id, mix } = useParams()
   const [params] = useSearchParams()
   if (blocker) return blocker
-  const serverId = active?.id ?? 0
+  const libraryId = active?.id ?? 0
   const kind = params.get('kind') === 'cd' ? 'cd' : 'tape'
   // Three ways in: a playlist's songs, from scratch (/new), or one kept to come back to.
-  if (mix) return <Saved serverId={serverId} id={Number(mix)} />
-  if (id === 'new') return <Maker serverId={serverId} playlistId={null} name={null} all={[]} kind={kind} />
-  return <Loaded serverId={serverId} id={Number(id)} kind={kind} />
+  if (mix) return <Saved libraryId={libraryId} id={Number(mix)} />
+  if (id === 'new') return <Maker libraryId={libraryId} playlistId={null} name={null} all={[]} kind={kind} />
+  return <Loaded libraryId={libraryId} id={Number(id)} kind={kind} />
 }
 
-function Loaded({ serverId, id, kind }: { serverId: number; id: number; kind: MixKind }) {
-  const playlist = usePlaylist(serverId, id)
-  const songs = usePlaylistSongs(serverId, id, playlist.data?.last_built_at)
+function Loaded({ libraryId, id, kind }: { libraryId: number; id: number; kind: MixKind }) {
+  const playlist = usePlaylist(libraryId, id)
+  const songs = usePlaylistSongs(libraryId, id, playlist.data?.last_built_at)
   if (playlist.isPending || songs.isPending) return <Spinner />
   if (!playlist.data || !songs.data) return <Notice tone="error">There's no such playlist.</Notice>
-  return <Maker serverId={serverId} playlistId={id} name={playlist.data.name} all={songs.data.songs} kind={kind} />
+  return <Maker libraryId={libraryId} playlistId={id} name={playlist.data.name} all={songs.data.songs} kind={kind} />
 }
 
 /** A mix kept to come back to: as it was left (its picture as one's own). */
-function Saved({ serverId, id }: { serverId: number; id: number }) {
-  const mix = useMix(serverId, id)
+function Saved({ libraryId, id }: { libraryId: number; id: number }) {
+  const mix = useMix(libraryId, id)
   const [picture, setPicture] = useState<string | null | undefined>(undefined)
   useEffect(() => {
     if (!mix.data) return
     if (!mix.data.picture) return setPicture(null)
-    void fetch(mixPicture(serverId, id))
+    void fetch(mixPicture(libraryId, id))
       .then((r) => r.blob())
       .then(
         (b) =>
@@ -90,12 +90,12 @@ function Saved({ serverId, id }: { serverId: number; id: number }) {
           }),
       )
       .then(setPicture, () => setPicture(null))
-  }, [mix.data, serverId, id])
+  }, [mix.data, libraryId, id])
   if (mix.isPending || picture === undefined) return mix.isError ? <Notice tone="error">There's no such mix.</Notice> : <Spinner />
   if (!mix.data) return <Notice tone="error">There's no such mix.</Notice>
   return (
     <Maker
-      serverId={serverId}
+      libraryId={libraryId}
       playlistId={mix.data.playlist_id}
       name={null}
       all={mix.data.songs}
@@ -109,14 +109,14 @@ type Song = { rating_key: number; title: string; artist: string | null; thumb: s
 const secs = (s: Song) => (s.duration_ms ?? 0) / 1000
 
 function Maker({
-  serverId,
+  libraryId,
   playlistId,
   name,
   all,
   kind: firstKind,
   saved,
 }: {
-  serverId: number
+  libraryId: number
   /** The playlist it's made from (null: from scratch). */
   playlistId: number | null
   name: string | null
@@ -127,7 +127,7 @@ function Maker({
   const navigate = useNavigate()
   const qc = useQueryClient()
   const sharing = useSharing()
-  const presets = useArtPresets(serverId)
+  const presets = useArtPresets(libraryId)
   const [kind, setKind] = useState<MixKind>(firstKind)
   const [look, setLook] = useState<MixLook>(() => saved?.look ?? { ...DEFAULT_LOOK, title: (name ?? '').slice(0, 28) })
   // The handwritings: the app's six, then the fonts offered in Settings as handwriting (their
@@ -249,11 +249,11 @@ function Maker({
   const preset = presets.data?.find((p) => p.id === picture) ?? null
   // (A picture of album covers: the mix's own albums'.)
   const songKeys = picked.map((s) => s.rating_key)
-  const chosen = useArtPreview(serverId, preset ? previewOf(preset, seed, colours, songKeys) : null)
+  const chosen = useArtPreview(libraryId, preset ? previewOf(preset, seed, colours, songKeys) : null)
   const pictureUrl = picture === 'own' ? uploaded : preset ? (chosen.data?.image ?? null) : null
   // Songs found anywhere in the library, to put on.
   const [query, setQuery] = useState('')
-  const found = useMixSearch(serverId, query)
+  const found = useMixSearch(libraryId, query)
   const putFound = (s: { rating_key: number; title: string; artist: string | null; thumb: string | null; duration_ms?: number | null }) => {
     if (picked.some((p) => p.rating_key === s.rating_key)) return setNotice(`${s.title} is on it already`)
     putSong({ rating_key: s.rating_key, title: s.title, artist: s.artist, thumb: s.thumb, duration_ms: s.duration_ms ?? null })
@@ -262,13 +262,13 @@ function Maker({
     setKeeping(true)
     try {
       const out = await keepMix(
-        serverId,
+        libraryId,
         { kind, look: mixLook, songs: picked.map((s) => s.rating_key), playlist_id: playlistId, picture: pictureUrl ?? '' },
         mixId,
       )
       setMixId(out.id)
       setKept('Saved: it’s in Mixes → Share')
-      void qc.invalidateQueries({ queryKey: mixKeys.all(serverId) })
+      void qc.invalidateQueries({ queryKey: mixKeys.all(libraryId) })
       if (mixId === null) navigate(`/play/mixtape/saved/${out.id}`, { replace: true })
     } catch (e) {
       setNotice(errorMessage(e))
@@ -480,7 +480,7 @@ function Maker({
                     <PresetPick
                       songs={songKeys}
                       key={p.id}
-                      serverId={serverId}
+                      libraryId={libraryId}
                       preset={p}
                       seed={seed}
                       colours={picture === p.id ? colours : null}
@@ -610,7 +610,7 @@ function Maker({
                         onClick={() => putFound(s)}
                         className="group/found flex w-full items-center gap-2.5 rounded-md px-1.5 py-1 text-left text-sm hover:bg-surface-2"
                       >
-                        <Artwork serverId={serverId} path={s.thumb} title={s.title} size={64} className="size-8 shrink-0 text-xs" />
+                        <Artwork libraryId={libraryId} path={s.thumb} title={s.title} size={64} className="size-8 shrink-0 text-xs" />
                         <span className="min-w-0 flex-1 truncate">
                           {s.artist && <span className="text-muted">{s.artist} · </span>}
                           {s.title}
@@ -661,7 +661,7 @@ function Maker({
                         </button>
                       </Tooltip>
                       <span className="w-5 text-right text-muted tabular-nums">{tape && i >= split ? i - split + 1 : i + 1}</span>
-                      <Artwork serverId={serverId} path={s.thumb} title={s.title} size={64} className="size-8 shrink-0 text-xs" />
+                      <Artwork libraryId={libraryId} path={s.thumb} title={s.title} size={64} className="size-8 shrink-0 text-xs" />
                       <span className="min-w-0 flex-1 truncate">
                         {s.artist && <span className="text-muted">{s.artist} · </span>}
                         {s.title}
@@ -761,7 +761,7 @@ function Maker({
             picture={pictureUrl}
             by="You"
             lasts="until it’s revoked"
-            stream={(n) => streamUrl(serverId, picked[n].rating_key)}
+            stream={(n) => streamUrl(libraryId, picked[n].rating_key)}
             top={
               <>
                 <span>As they’ll see it (nothing’s sent yet)</span>
@@ -775,7 +775,7 @@ function Maker({
       )}
       {sharingIt && (
         <ShareDialog
-          serverId={serverId}
+          libraryId={libraryId}
           kind={kind}
           ratingKey={playlistId ?? 0}
           title={look.title}
@@ -822,7 +822,7 @@ function squared(file: File): Promise<string> {
 
 /** A playlist image look, as a picture for the mix (in its own colours, once changed). */
 function PresetPick({
-  serverId,
+  libraryId,
   preset,
   seed,
   colours,
@@ -830,7 +830,7 @@ function PresetPick({
   on,
   onPick,
 }: {
-  serverId: number
+  libraryId: number
   preset: ArtPreset
   seed: number
   colours: string[] | null
@@ -838,7 +838,7 @@ function PresetPick({
   on: boolean
   onPick: () => void
 }) {
-  const image = useArtPreview(serverId, previewOf(preset, seed, colours, songs))
+  const image = useArtPreview(libraryId, previewOf(preset, seed, colours, songs))
   return (
     <Tooltip content={preset.name}>
       <button

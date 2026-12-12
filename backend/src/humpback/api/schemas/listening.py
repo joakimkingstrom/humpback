@@ -98,7 +98,7 @@ class LastFmScrobblingOut(BaseModel):
 
 
 class PlexCaptureOut(BaseModel):
-    server_id: int = Field(description="The user's server, as in /api/servers.")
+    library_id: int = Field(description="The user's server, as in /api/libraries.")
     server_name: str
     via_owner: bool = Field(description="Read through the server owner's connection.")
     checked_at: dt.datetime | None

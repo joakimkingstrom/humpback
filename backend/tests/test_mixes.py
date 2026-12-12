@@ -25,7 +25,7 @@ def _fresh() -> Iterator[None]:
 
 async def test_mixes_kept_and_found(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    base = f"/api/servers/{sid}/mixes"
+    base = f"/api/libraries/{sid}/mixes"
 
     # Songs to put on one: by title, or by their artist, with their lengths.
     found = (await owner.get(f"{base}/search", params={"q": "portishead"})).json()
@@ -70,8 +70,8 @@ async def test_mixes_kept_and_found(app: FastAPI, plex: FakePlex) -> None:
     friend = await signed_in(app, "friend", admin=owner)
     await connection(friend)
     await run_queued_syncs()
-    friend_sid = (await friend.get("/api/servers")).json()[0]["id"]
-    assert (await friend.get(f"/api/servers/{friend_sid}/mixes/{mix['id']}")).status_code == 404
+    friend_sid = (await friend.get("/api/libraries")).json()[0]["id"]
+    assert (await friend.get(f"/api/libraries/{friend_sid}/mixes/{mix['id']}")).status_code == 404
     # Thrown away.
     assert (await owner.delete(f"{base}/{mix['id']}", headers=CSRF)).status_code == 204
     assert (await owner.get(base)).json() == []
@@ -83,5 +83,5 @@ async def test_a_link_to_a_mix_made_from_scratch(app: FastAPI, plex: FakePlex) -
     on = {"enabled": True, "expiry": "never", "bandwidth_mb": None}
     await owner.put("/api/admin/sharing", json=on, headers=CSRF)
     body = {"kind": "tape", "rating_key": 0, "songs": [304], "look": {"title": "To William"}}
-    made = await owner.post(f"/api/servers/{sid}/shares", json=body, headers=CSRF)
+    made = await owner.post(f"/api/libraries/{sid}/shares", json=body, headers=CSRF)
     assert made.status_code == 201, made.text

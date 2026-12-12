@@ -134,7 +134,7 @@ def test_track_row_and_tags() -> None:
             "Guid": [{"id": "plex://track/x"}, {"id": "mbid://abc"}],
             "Media": [{"Part": [{"key": "/library/parts/1/2/file.mp3", "file": "/m/a.mp3"}]}],
         },
-        server_id=1,
+        library_id=1,
         section_key="3",
         seen=seen,
     )

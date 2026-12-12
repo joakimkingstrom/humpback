@@ -144,12 +144,12 @@ async def _retaken() -> None:
 
 async def _album(sid: int, title: str = "OK Computer") -> dict[str, Any]:
     async with get_sessionmaker()() as db:
-        album = await db.scalar(select(Album).where(Album.server_id == sid, Album.title == title))
+        album = await db.scalar(select(Album).where(Album.library_id == sid, Album.title == title))
         assert album is not None
         genres = await db.scalars(
             select(Tag.name)
             .join(ItemTag, ItemTag.tag_id == Tag.id)
-            .where(ItemTag.server_id == sid, ItemTag.rating_key == album.rating_key)
+            .where(ItemTag.library_id == sid, ItemTag.rating_key == album.rating_key)
             .order_by(Tag.name)
         )
         return {
@@ -246,7 +246,7 @@ async def test_what_musicbrainz_says_fills_the_blanks(
         assert claim.asked == f"{MB}/release/{RELEASE}?inc={musicbrainz.RELEASE_DETAILS}"
         assert claim.raw_hash and claim.value["genres"] == ["art rock", "alternative rock"]
         # (Nothing is written into the music files.)
-        tags = list(await db.scalars(select(MediaFile.tags).where(MediaFile.server_id == sid)))
+        tags = list(await db.scalars(select(MediaFile.tags).where(MediaFile.library_id == sid)))
         assert not any("label" in (t or {}) for t in tags)
     # It's asked once: the answer is kept.
     await _looked_up()
@@ -343,7 +343,7 @@ async def test_suggestions_are_offered_and_an_accepted_one_stays(
             return sorted(
                 await db.scalars(
                     select(Track.title).where(
-                        Track.server_id == sid, Track.album_rating_key == before["key"]
+                        Track.library_id == sid, Track.album_rating_key == before["key"]
                     )
                 )
             )
@@ -359,7 +359,7 @@ async def test_suggestions_are_offered_and_an_accepted_one_stays(
     left = (await owner.get(f"{API}/suggestions")).json()
     assert [item["field"] for item in left["items"]] == ["release_types"]
     async with get_sessionmaker()() as db:
-        tags = list(await db.scalars(select(MediaFile.tags).where(MediaFile.server_id == sid)))
+        tags = list(await db.scalars(select(MediaFile.tags).where(MediaFile.library_id == sid)))
         assert "OK Computer OKNOTOK" not in json.dumps(tags)
 
     # A whole group is accepted as one: everything that only adds.
@@ -382,7 +382,7 @@ async def test_suggestions_are_offered_and_an_accepted_one_stays(
 async def _cover_ofs(sid: int) -> dict[str, tuple[str | None, str | None]]:
     async with get_sessionmaker()() as db:
         rows = await db.execute(
-            select(Track.title, Track.cover_of_tag, Track.cover_of).where(Track.server_id == sid)
+            select(Track.title, Track.cover_of_tag, Track.cover_of).where(Track.library_id == sid)
         )
         return {title: (tag, shown) for title, tag, shown in rows}
 
@@ -424,7 +424,7 @@ async def test_whose_song_a_cover_is_goes_by_the_rules_too(
     assert said["friends"]["original_artists"] == "suggest"
     assert said["applied"]["original_artists"] == 1
     listed = (
-        await owner.get(f"/api/servers/{mine}/library/tracks", params={"covers": "only"})
+        await owner.get(f"/api/libraries/{mine}/library/tracks", params={"covers": "only"})
     ).json()
     assert {t["title"]: t["cover_of"]["artist"] for t in listed["items"]} == {
         "Paranoid Android": "Black Sabbath",
@@ -452,7 +452,7 @@ async def test_whose_song_a_cover_is_goes_by_the_rules_too(
     assert differs["change"] == "changes" and differs["was"] == {"artist": "A Band I Tagged"}
     # (A track stays a cover while its original artist waits: only the name does.)
     listed = (
-        await owner.get(f"/api/servers/{mine}/library/tracks", params={"covers": "only"})
+        await owner.get(f"/api/libraries/{mine}/library/tracks", params={"covers": "only"})
     ).json()
     assert {t["title"]: t["cover_of"]["artist"] for t in listed["items"]} == {
         "Paranoid Android": None,
@@ -1059,12 +1059,12 @@ async def test_whose_song_a_cover_is_goes_between_servers_by_id(
     async with get_sessionmaker()() as db:
         ids = await db.execute(
             select(Track.cover_of_mbid).where(
-                Track.server_id == sid, Track.title == "Paranoid Android"
+                Track.library_id == sid, Track.title == "Paranoid Android"
             )
         )
         assert [row[0] for row in ids] == [SABBATH]  # (the name and the ID, both)
     listed = (
-        await owner.get(f"/api/servers/{mine}/library/tracks", params={"covers": "only"})
+        await owner.get(f"/api/libraries/{mine}/library/tracks", params={"covers": "only"})
     ).json()
     assert [t["title"] for t in listed["items"]] == ["Paranoid Android"]
 

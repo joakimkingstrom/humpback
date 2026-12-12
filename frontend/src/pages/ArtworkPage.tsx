@@ -90,15 +90,15 @@ export function ArtworkPage() {
             Only the owner of {active!.name} can change {albums ? 'album covers' : 'artist pictures'}.
           </Notice>
         ) : albums ? (
-          <AlbumCovers serverId={active!.id} />
+          <AlbumCovers libraryId={active!.id} />
         ) : (
-          <ArtworkEditor serverId={active!.id} isAdmin={Boolean(me.data?.is_admin)} />
+          <ArtworkEditor libraryId={active!.id} isAdmin={Boolean(me.data?.is_admin)} />
         ))}
     </>
   )
 }
 
-function ArtworkEditor({ serverId, isAdmin }: { serverId: number; isAdmin: boolean }) {
+function ArtworkEditor({ libraryId, isAdmin }: { libraryId: number; isAdmin: boolean }) {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<ArtworkStatus | null>(null)
   const [selected, setSelected] = useState<Artist | null>(null)
@@ -110,7 +110,7 @@ function ArtworkEditor({ serverId, isAdmin }: { serverId: number; isAdmin: boole
     setSortState(v)
   }
   const q = useDeferredValue(query.trim())
-  const artists = useArtworkArtists(serverId, q, status, sort)
+  const artists = useArtworkArtists(libraryId, q, status, sort)
   const { ref: fillRef, style: fillStyle } = useFillHeight<HTMLDivElement>()
   const items = artists.data?.pages.flatMap((p) => p.items) ?? []
   const counts = artists.data?.pages[0]?.counts ?? {}
@@ -133,7 +133,7 @@ function ArtworkEditor({ serverId, isAdmin }: { serverId: number; isAdmin: boole
         className={`min-h-0 flex-col gap-3 pop-card rounded-2xl border border-border bg-surface p-3 ${current ? 'hidden lg:flex' : 'flex'}`}
       >
         <BulkLogos
-          serverId={serverId}
+          libraryId={libraryId}
           selected={[...ticked.selected]}
           listed={{ status: status ?? 'all', q, total: artists.data?.pages[0]?.total ?? 0 }}
           onStarted={ticked.clear}
@@ -169,7 +169,7 @@ function ArtworkEditor({ serverId, isAdmin }: { serverId: number; isAdmin: boole
             ]}
           />
         </div>
-        <BulkStatus serverId={serverId} todo={counts.none ?? 0} />
+        <BulkStatus libraryId={libraryId} todo={counts.none ?? 0} />
         {artists.isPending ? (
           <Spinner small />
         ) : artists.isError ? (
@@ -198,7 +198,7 @@ function ArtworkEditor({ serverId, isAdmin }: { serverId: number; isAdmin: boole
                   onClick={() => setSelected(a)}
                   className="flex min-w-0 flex-1 items-center gap-3 py-2 pl-3 text-left text-sm"
                 >
-                  <Artwork serverId={serverId} path={a.thumb} title={a.title} size={96} round className="size-9 shrink-0" />
+                  <Artwork libraryId={libraryId} path={a.thumb} title={a.title} size={96} round className="size-9 shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{a.title}</span>
                     {sort === 'added' && a.added_at && (
@@ -209,7 +209,7 @@ function ArtworkEditor({ serverId, isAdmin }: { serverId: number; isAdmin: boole
                     )}
                   </span>
                 </button>
-                <StatusDot serverId={serverId} artist={a} />
+                <StatusDot libraryId={libraryId} artist={a} />
               </li>
             ))}
             {artists.hasNextPage && (
@@ -235,7 +235,7 @@ function ArtworkEditor({ serverId, isAdmin }: { serverId: number; isAdmin: boole
         </p>
       </section>
       {current ? (
-        <ArtistEditor key={current.rating_key} serverId={serverId} artist={current} isAdmin={isAdmin} onBack={() => setSelected(null)} />
+        <ArtistEditor key={current.rating_key} libraryId={libraryId} artist={current} isAdmin={isAdmin} onBack={() => setSelected(null)} />
       ) : (
         <Card>
           <p className="text-sm text-muted">Pick an artist to start.</p>
@@ -248,7 +248,7 @@ function ArtworkEditor({ serverId, isAdmin }: { serverId: number; isAdmin: boole
 /** One artist's picture: now and a new one side by side, the sources below, and Save to Plex.
  * On this page, and from an artist's own page (`back` names where Back goes, always shown). */
 export function ArtistEditor({
-  serverId,
+  libraryId,
   artist,
   isAdmin,
   onBack,
@@ -256,7 +256,7 @@ export function ArtistEditor({
   back,
   className = '',
 }: {
-  serverId: number
+  libraryId: number
   artist: Artist
   isAdmin: boolean
   onBack: () => void
@@ -267,13 +267,13 @@ export function ArtistEditor({
   const qc = useQueryClient()
   const [tab, setTab] = useState<Tab>('fanart')
   // (An admin can turn the web search and uploads off: Settings → Services → Artwork.)
-  const allowed = useCoverSources(serverId).data ?? { upload: true, search: true }
+  const allowed = useCoverSources(libraryId).data ?? { upload: true, search: true }
   const [source, setSource] = useState<SourceSpec | null>(null)
   const [transform, setTransform] = useState<Transform>(DEFAULT_TRANSFORM)
   const [notice, setNotice] = useState<string | null>(null)
-  const preview = usePreview(serverId, artist.rating_key, source, transform)
-  const apply = useApplyArtwork(serverId)
-  const setStatus = useSetArtworkStatus(serverId)
+  const preview = usePreview(libraryId, artist.rating_key, source, transform)
+  const apply = useApplyArtwork(libraryId)
+  const setStatus = useSetArtworkStatus(libraryId)
   const patch = (p: Partial<Transform>) => setTransform((t) => ({ ...t, ...p }))
 
   const choose = (spec: SourceSpec) => {
@@ -327,13 +327,13 @@ export function ArtistEditor({
                   image={
                     artist.thumb
                       ? {
-                          src: imageUrl(serverId, artist.thumb, 1000)!,
+                          src: imageUrl(libraryId, artist.thumb, 1000)!,
                           alt: `Current image for ${artist.title}`,
                         }
                       : null
                   }
                 >
-                  <Artwork serverId={serverId} path={artist.thumb} title={artist.title} size={400} className="w-full" />
+                  <Artwork libraryId={libraryId} path={artist.thumb} title={artist.title} size={400} className="w-full" />
                 </Zoomable>
               </Figure>
               <Figure label="New">
@@ -384,7 +384,7 @@ export function ArtistEditor({
                           window.setTimeout(
                             () =>
                               void qc.invalidateQueries({
-                                queryKey: artworkKeys.all(serverId),
+                                queryKey: artworkKeys.all(libraryId),
                               }),
                             3000,
                           )
@@ -451,12 +451,12 @@ export function ArtistEditor({
         {/* Upload and Text are forms: Upload scrolls in the row when it doesn't fit; the card grows to fit Text. */}
         <div className={`flex min-h-0 flex-1 flex-col ${tab === 'text' ? '' : 'overflow-y-auto'}`}>
           {tab === 'upload' ? (
-            <UploadTab serverId={serverId} onUploaded={(id) => choose({ kind: 'upload', upload_id: id })} />
+            <UploadTab libraryId={libraryId} onUploaded={(id) => choose({ kind: 'upload', upload_id: id })} />
           ) : tab === 'text' ? (
             <TextTab artist={artist} onChange={(text) => choose({ kind: 'text', text })} />
           ) : (
             <CandidateGrid
-              serverId={serverId}
+              libraryId={libraryId}
               artist={artist}
               source={tab}
               isAdmin={isAdmin}
@@ -480,21 +480,21 @@ function Figure({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function CandidateGrid({
-  serverId,
+  libraryId,
   artist,
   source,
   isAdmin,
   selected,
   onChoose,
 }: {
-  serverId: number
+  libraryId: number
   artist: Artist
   source: CandidateSource
   isAdmin: boolean
   selected: string | null
   onChoose: (token: string) => void
 }) {
-  const found = useCandidates(serverId, artist.rating_key, source, true)
+  const found = useCandidates(libraryId, artist.rating_key, source, true)
   if (found.isPending)
     return (
       <div className="flex h-full items-center justify-center">
@@ -543,8 +543,8 @@ function CandidateGrid({
   )
 }
 
-function UploadTab({ serverId, onUploaded }: { serverId: number; onUploaded: (id: string) => void }) {
-  const upload = useUploadImage(serverId)
+function UploadTab({ libraryId, onUploaded }: { libraryId: number; onUploaded: (id: string) => void }) {
+  const upload = useUploadImage(libraryId)
   return (
     <div className="space-y-3">
       <FilePicker
@@ -719,19 +719,19 @@ type Listed = { status: ArtworkStatus | 'all'; q: string; total: number }
  * names: one font and colour for all, or a random pick for each from several. Runs as an
  * artwork job that can be stopped, or cancelled to put the old pictures back. */
 function BulkLogos({
-  serverId,
+  libraryId,
   selected,
   listed,
   onStarted,
 }: {
-  serverId: number
+  libraryId: number
   selected: number[]
   listed: Listed
   onStarted: () => void
 }) {
-  const jobs = useArtworkJobs(serverId)
-  const fanart = useStartFanartJob(serverId)
-  const textJob = useStartTextJob(serverId)
+  const jobs = useArtworkJobs(libraryId)
+  const fanart = useStartFanartJob(libraryId)
+  const textJob = useStartTextJob(libraryId)
   const fonts = useFonts()
   const [open, setOpen] = useState(false)
   const [source, setSource] = useState<'fanart' | 'text'>('fanart')
@@ -900,8 +900,8 @@ function BulkLogos({
 }
 
 /** Mark every "To do" artist as Done or Custom at once. Images are left as they are. */
-function BulkStatus({ serverId, todo }: { serverId: number; todo: number }) {
-  const mark = useBulkArtworkStatus(serverId)
+function BulkStatus({ libraryId, todo }: { libraryId: number; todo: number }) {
+  const mark = useBulkArtworkStatus(libraryId)
   const [confirming, setConfirming] = useState<'done' | 'custom' | null>(null)
   const label = (status: ArtworkStatus) => STATUSES.find(([k]) => k === status)?.[1] ?? status
   const marked = mark.isSuccess && !confirming ? mark.data : null
@@ -965,8 +965,8 @@ const NEXT_STATUS: Record<ArtworkStatus, ArtworkStatus> = {
 }
 
 /** The list's status dot: click to cycle To do → Done → Custom. */
-function StatusDot({ serverId, artist }: { serverId: number; artist: Artist }) {
-  const setStatus = useSetArtworkStatus(serverId)
+function StatusDot({ libraryId, artist }: { libraryId: number; artist: Artist }) {
+  const setStatus = useSetArtworkStatus(libraryId)
   const label = (status: ArtworkStatus) => STATUSES.find(([k]) => k === status)?.[1] ?? status
   const pending = setStatus.isPending ? setStatus.variables?.status : undefined
   const shown = pending ?? artist.status

@@ -9,7 +9,7 @@ import { Button, Notice, Spinner } from './ui'
 
 /** Square artwork from Plex, with a lettered placeholder when there's none (or it fails). */
 export function Artwork({
-  serverId,
+  libraryId,
   path,
   title,
   size = 256,
@@ -17,7 +17,7 @@ export function Artwork({
   className = '',
   style,
 }: {
-  serverId: number
+  libraryId: number
   path: string | null | undefined
   title: string
   size?: number
@@ -26,7 +26,7 @@ export function Artwork({
   style?: CSSProperties
 }) {
   const [failed, setFailed] = useState(false)
-  const src = imageUrl(serverId, path, size)
+  const src = imageUrl(libraryId, path, size)
   const shape = round ? 'rounded-full' : 'rounded-lg'
   if (!src || failed) {
     return (
@@ -133,9 +133,9 @@ export function CountTiles({ counts }: { counts: [string, number][] }) {
 }
 
 /** Sync status for one server, with "sync now" controls. */
-export function SyncPanel({ serverId, compact = false }: { serverId: number; compact?: boolean }) {
-  const status = useSyncStatus(serverId)
-  const start = useStartSync(serverId)
+export function SyncPanel({ libraryId, compact = false }: { libraryId: number; compact?: boolean }) {
+  const status = useSyncStatus(libraryId)
+  const start = useStartSync(libraryId)
 
   if (status.isPending) return <Spinner small />
   if (status.isError) return <Notice tone="error">{errorMessage(status.error)}</Notice>

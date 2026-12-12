@@ -25,13 +25,13 @@ from humpback.artist_suggestions import SOURCES_SHOWN, suggestions
 from humpback.db.models import DiscoverArt, HiddenSuggestion
 from humpback.worker import enqueue_discover_art
 
-router = APIRouter(prefix="/api/servers/{server_id}/library/discover", tags=["library"])
+router = APIRouter(prefix="/api/libraries/{library_id}/library/discover", tags=["library"])
 art_router = APIRouter(prefix="/api/discover-art", tags=["library"])
 
 
 @router.get("", response_model=ArtistSuggestionsOut)
 async def artists_to_add(
-    server_id: int,
+    library_id: int,
     db: DbDep,
     user: UserDep,
     hidden: bool = False,
@@ -40,7 +40,7 @@ async def artists_to_add(
 ) -> ArtistSuggestionsOut:
     """Artists not in the library that Plex names as similar to the most library artists
     (then by your listens to them). `hidden`: the ones you've hidden instead."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     found = await suggestions(db, user.id, us, hidden=hidden)
     hidden_count = await db.scalar(select(func.count()).where(HiddenSuggestion.user_id == user.id))
     # The top ones get artwork (the big cards and the banner rows): look up any not yet.
@@ -104,9 +104,9 @@ async def discover_artwork(
 
 
 @router.post("/hidden", status_code=status.HTTP_204_NO_CONTENT)
-async def hide(server_id: int, body: HideSuggestionIn, db: DbDep, user: UserDep) -> Response:
+async def hide(library_id: int, body: HideSuggestionIn, db: DbDep, user: UserDep) -> Response:
     """Stop suggesting an artist (for you, on every server)."""
-    await get_user_server(db, user, server_id)
+    await get_user_server(db, user, library_id)
     await db.execute(
         insert(HiddenSuggestion)
         .values(user_id=user.id, artist_key=body.key, name=body.name)
@@ -117,9 +117,9 @@ async def hide(server_id: int, body: HideSuggestionIn, db: DbDep, user: UserDep)
 
 
 @router.delete("/hidden/{key}", status_code=status.HTTP_204_NO_CONTENT)
-async def unhide(server_id: int, key: str, db: DbDep, user: UserDep) -> Response:
+async def unhide(library_id: int, key: str, db: DbDep, user: UserDep) -> Response:
     """Suggest an artist again."""
-    await get_user_server(db, user, server_id)
+    await get_user_server(db, user, library_id)
     await db.execute(
         delete(HiddenSuggestion).where(
             HiddenSuggestion.user_id == user.id, HiddenSuggestion.artist_key == key

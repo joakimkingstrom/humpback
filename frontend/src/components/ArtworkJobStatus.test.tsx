@@ -13,7 +13,7 @@ let stops: unknown[] = []
 const fetchMock = vi.fn(async (input: Request | string) => {
   const url = new URL(typeof input === 'string' ? input : input.url, 'http://localhost')
   const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
-  if (url.pathname === '/api/servers')
+  if (url.pathname === '/api/libraries')
     return json([
       {
         id: 1,
@@ -26,8 +26,8 @@ const fetchMock = vi.fn(async (input: Request | string) => {
         music_section_keys: ['3'],
       },
     ])
-  if (url.pathname === '/api/servers/1/artwork/jobs') return json(jobs)
-  if (url.pathname === '/api/servers/1/files/lyrics/latest') return json(lyrics)
+  if (url.pathname === '/api/libraries/1/artwork/jobs') return json(jobs)
+  if (url.pathname === '/api/libraries/1/files/lyrics/latest') return json(lyrics)
   if (url.pathname === '/api/notifications') return json({ items: [], unread: 0 })
   if (url.pathname === '/api/jobs/artwork/7/stop') {
     const body = await (input as Request).json()

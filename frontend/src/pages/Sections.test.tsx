@@ -26,7 +26,7 @@ beforeEach(() => {
         music_section_keys: ['3'],
         shared,
       }
-      if (input.method === 'PUT' && new URL(input.url).pathname === '/api/servers/1/shared') {
+      if (input.method === 'PUT' && new URL(input.url).pathname === '/api/libraries/1/shared') {
         const body = (await input.json()) as { shown: boolean }
         asked.push(body)
         shared = body.shown ? 'all' : 'mine'

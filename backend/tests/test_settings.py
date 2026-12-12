@@ -28,7 +28,7 @@ async def test_admin_edits_library_settings(app: FastAPI, plex: FakePlex) -> Non
 
     # Preview: with only each artist's top song, Radiohead scores 2000 (Karma Police).
     preview = (
-        await owner.get("/api/admin/library/preview", params={"server_id": sid, "artist_top_n": 1})
+        await owner.get("/api/admin/library/preview", params={"library_id": sid, "artist_top_n": 1})
     ).json()
     assert [(p["title"], p["popularity"], p["current_rank"]) for p in preview] == [
         ("Radiohead", 2000, 1),
@@ -55,14 +55,14 @@ async def test_admin_edits_library_settings(app: FastAPI, plex: FakePlex) -> Non
     assert queued == 1
 
     await recompute_all_popularity.func()  # what the worker runs
-    radiohead = (await owner.get(f"/api/servers/{sid}/library/artists/100")).json()
+    radiohead = (await owner.get(f"/api/libraries/{sid}/library/artists/100")).json()
     assert radiohead["popularity"] == 2000
     assert radiohead["country"] == "GB"  # Plex's "United Kingdom"
     async with get_sessionmaker()() as db:  # areas are kept across servers: start clean
         name_key = await db.scalar(text("SELECT name_key FROM artists WHERE rating_key = 101"))
         await db.execute(text("DELETE FROM artist_areas WHERE key = :k"), {"k": f"name:{name_key}"})
         await db.commit()
-    portishead = (await owner.get(f"/api/servers/{sid}/library/artists/101")).json()
+    portishead = (await owner.get(f"/api/libraries/{sid}/library/artists/101")).json()
     assert portishead["country"] is None  # not looked up on MusicBrainz yet
     async with get_sessionmaker()() as db:  # MusicBrainz says (by name: no MBID in Plex)
         db.add(
@@ -71,7 +71,7 @@ async def test_admin_edits_library_settings(app: FastAPI, plex: FakePlex) -> Non
             )
         )
         await db.commit()
-    portishead = (await owner.get(f"/api/servers/{sid}/library/artists/101")).json()
+    portishead = (await owner.get(f"/api/libraries/{sid}/library/artists/101")).json()
     assert portishead["country"] == "GB"
     assert [a["popularity"] for a in radiohead["albums"]] == [2000, 2000]
 
@@ -84,7 +84,7 @@ async def test_library_settings_are_admin_only(app: FastAPI, plex: FakePlex) -> 
     put = await friend.put("/api/admin/library", json=LibrarySettings().model_dump(), headers=CSRF)
     assert put.status_code == 403
     preview = await friend.get(
-        "/api/admin/library/preview", params={"server_id": 1, "artist_top_n": 3}
+        "/api/admin/library/preview", params={"library_id": 1, "artist_top_n": 3}
     )
     assert preview.status_code == 403
 
@@ -113,7 +113,9 @@ async def test_preview_leaves_out_various_artists(app: FastAPI, plex: FakePlex) 
     owner, sid = await owner_with_own_library(app)
 
     preview = (
-        await owner.get("/api/admin/library/preview", params={"server_id": sid, "artist_top_n": 10})
+        await owner.get(
+            "/api/admin/library/preview", params={"library_id": sid, "artist_top_n": 10}
+        )
     ).json()
     assert [(p["title"], p["current_rank"]) for p in preview] == [
         ("Radiohead", 1),

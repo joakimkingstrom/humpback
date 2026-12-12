@@ -27,7 +27,7 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: Request) => {
       const path = new URL(input.url).pathname
-      if (path === '/api/servers')
+      if (path === '/api/libraries')
         return json([
           {
             id: 1,
@@ -40,17 +40,17 @@ beforeEach(() => {
             music_section_keys: ['3'],
           },
         ])
-      if (path === '/api/servers/1/sync')
+      if (path === '/api/libraries/1/sync')
         return json({
           active: null,
           last: null,
           last_sync_at: null,
           counts: { artists: 2, albums: 1, tracks: 4, rated_tracks: 0, plays: 0 },
         })
-      if (path === '/api/servers/1/playlists/12')
+      if (path === '/api/libraries/1/playlists/12')
         return json({ id: 12, name: 'Drive up the coast', last_built_at: '2026-12-01T00:00:00Z', status: 'ok' })
-      if (path === '/api/servers/1/playlists/12/songs') return json({ songs, built: true })
-      if (path === '/api/servers/1/playlist-art/presets') return json([])
+      if (path === '/api/libraries/1/playlists/12/songs') return json({ songs, built: true })
+      if (path === '/api/libraries/1/playlist-art/presets') return json([])
       if (path === '/api/artwork/fonts')
         return json([
           { name: 'Handwriting', fonts: ['Indie Flower', 'Pacifico'] },
@@ -65,9 +65,9 @@ beforeEach(() => {
           expiry: 'never',
           bandwidth_mb: 2000,
         })
-      if (path === '/api/servers/1/mixes/search')
+      if (path === '/api/libraries/1/mixes/search')
         return json([{ rating_key: 900, title: 'Glory Box', artist: 'Portishead', thumb: null, duration_ms: 300_000 }])
-      if (path === '/api/servers/1/mixes' && input.method === 'POST') {
+      if (path === '/api/libraries/1/mixes' && input.method === 'POST') {
         const body = await input.clone().json()
         kept.push(body)
         return json(
@@ -85,7 +85,7 @@ beforeEach(() => {
           201,
         )
       }
-      if (path === '/api/servers/1/mixes/31')
+      if (path === '/api/libraries/1/mixes/31')
         return json({
           id: 31,
           kind: 'cd',
@@ -107,7 +107,7 @@ beforeEach(() => {
           updated_at: '2026-12-03T00:00:00Z',
           songs: [{ rating_key: 900, title: 'Glory Box', artist: 'Portishead', thumb: null, duration_ms: 300_000 }],
         })
-      if (path === '/api/servers/1/shares') {
+      if (path === '/api/libraries/1/shares') {
         made.push(await input.clone().json())
         return json(
           {

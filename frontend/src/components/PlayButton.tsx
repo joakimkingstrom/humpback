@@ -6,7 +6,7 @@ import { Tooltip } from './Tooltip'
 /** Play / stop a 40-second preview (one plays at a time, app-wide): of a song, or with
  * `kind`, the song for a rating card (an album's or artist's popular song). */
 export function PlayButton({
-  serverId,
+  libraryId,
   ratingKey,
   title,
   size = 'size-8',
@@ -14,7 +14,7 @@ export function PlayButton({
   onPlay,
   onStop,
 }: {
-  serverId: number
+  libraryId: number
   ratingKey: number
   title: string
   size?: string
@@ -24,7 +24,7 @@ export function PlayButton({
   onStop?: () => void
 }) {
   const audio = useAudio()
-  const key = kind ? sampleKey(serverId, kind, ratingKey) : `track:${serverId}:${ratingKey}`
+  const key = kind ? sampleKey(libraryId, kind, ratingKey) : `track:${libraryId}:${ratingKey}`
   const mine = audio.key === key
   const loading = mine && audio.status === 'loading'
   const playing = mine && audio.status === 'playing'
@@ -44,7 +44,7 @@ export function PlayButton({
           }
           unlockAudio()
           if (onPlay) onPlay()
-          else void (kind ? playSample(serverId, kind, ratingKey) : playTrack(serverId, ratingKey))
+          else void (kind ? playSample(libraryId, kind, ratingKey) : playTrack(libraryId, ratingKey))
         }}
         className={`pop-outline flex ${size} shrink-0 items-center justify-center rounded-full ${
           playing ? 'bg-accent text-on-accent' : 'bg-surface-2 text-text hover:bg-border'

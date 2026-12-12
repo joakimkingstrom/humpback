@@ -38,14 +38,14 @@ export function HomePage() {
 
       <div className="grid gap-4 md:grid-cols-2 [&>*]:min-w-0">
         <div className="md:col-span-2">
-          <YourListening serverId={libraryServer?.id ?? null} />
+          <YourListening libraryId={libraryServer?.id ?? null} />
         </div>
-        <TopThisMonth serverId={libraryServer?.id ?? null} />
-        {libraryServer && <RecentlyAdded serverId={libraryServer.id} />}
-        <UpcomingGigs serverId={libraryServer?.id ?? null} />
-        {libraryServer && <LatestRatings serverId={libraryServer.id} />}
+        <TopThisMonth libraryId={libraryServer?.id ?? null} />
+        {libraryServer && <RecentlyAdded libraryId={libraryServer.id} />}
+        <UpcomingGigs libraryId={libraryServer?.id ?? null} />
+        {libraryServer && <LatestRatings libraryId={libraryServer.id} />}
         {/* Above the library. */}
-        <OnThisDay serverId={libraryServer?.id ?? null} />
+        <OnThisDay libraryId={libraryServer?.id ?? null} />
         {servers.data
           .filter((s) => s.music_section_keys.length > 0)
           .map((s) => (
@@ -59,7 +59,7 @@ export function HomePage() {
               }
               className="md:col-span-2"
             >
-              <SyncPanel serverId={s.id} />
+              <SyncPanel libraryId={s.id} />
             </Card>
           ))}
         <div className="md:col-span-2">

@@ -54,7 +54,7 @@ def gig_stats(gigs: list[Gig], top: int = 10) -> GigStats:
         {
             "name": artist_ref[k]["name"],
             "gigs": n,
-            "server_id": artist_ref[k].get("server_id"),
+            "library_id": artist_ref[k].get("library_id"),
             "rating_key": artist_ref[k].get("rating_key"),
         }
         for k, n in sorted(

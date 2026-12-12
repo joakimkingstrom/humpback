@@ -19,8 +19,8 @@ type Missing = Schemas['ScrobbledArtistOut']
  * then count as that artist's); both are undone from "Hidden and linked" below. `rows`: as
  * many as fit.
  */
-export function ScrobbledMissing({ serverId, rows = 10, folded = true }: { serverId: number; rows?: number; folded?: boolean }) {
-  const found = useScrobbledMissing(serverId)
+export function ScrobbledMissing({ libraryId, rows = 10, folded = true }: { libraryId: number; rows?: number; folded?: boolean }) {
+  const found = useScrobbledMissing(libraryId)
   const choose = useChooseScrobbled()
   const [linking, setLinking] = useState<Missing | null>(null)
   if (found.isPending) return <Spinner small />
@@ -38,7 +38,7 @@ export function ScrobbledMissing({ serverId, rows = 10, folded = true }: { serve
             <li key={a.key} className="group flex items-center gap-2 text-sm">
               <span className="w-5 shrink-0 text-right text-xs text-muted tabular-nums">{i + 1}</span>
               <OutsideArtist
-                serverId={serverId}
+                libraryId={libraryId}
                 name={a.name}
                 className="min-w-0 flex-1 truncate rounded px-1 py-1 text-left font-medium hover:bg-surface-2"
               />
@@ -92,7 +92,7 @@ export function ScrobbledMissing({ serverId, rows = 10, folded = true }: { serve
       )}
       {choose.isError && <Notice tone="error">{errorMessage(choose.error)}</Notice>}
       {folded && <Chosen />}
-      {linking && <LinkDialog serverId={serverId} artist={linking} onClose={() => setLinking(null)} />}
+      {linking && <LinkDialog libraryId={libraryId} artist={linking} onClose={() => setLinking(null)} />}
     </div>
   )
 }
@@ -150,9 +150,9 @@ function Chosen() {
 }
 
 /** Which of the library's artists they are (search by name). */
-function LinkDialog({ serverId, artist, onClose }: { serverId: number; artist: Missing; onClose: () => void }) {
+function LinkDialog({ libraryId, artist, onClose }: { libraryId: number; artist: Missing; onClose: () => void }) {
   const [q, setQ] = useState(artist.name.split(/\s+/).slice(-1)[0] ?? '')
-  const search = usePlaylistSearch(serverId, q.trim())
+  const search = usePlaylistSearch(libraryId, q.trim())
   const choose = useChooseScrobbled()
   const found = search.data?.artists ?? []
   return (
@@ -182,7 +182,7 @@ function LinkDialog({ serverId, artist, onClose }: { serverId: number; artist: M
                   disabled={choose.isPending}
                   onClick={() =>
                     choose.mutate(
-                      { key: artist.key, name: artist.name, choice: 'link', server_id: serverId, rating_key: a.rating_key },
+                      { key: artist.key, name: artist.name, choice: 'link', library_id: libraryId, rating_key: a.rating_key },
                       { onSuccess: onClose },
                     )
                   }

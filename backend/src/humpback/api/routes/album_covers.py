@@ -45,7 +45,7 @@ from humpback.library.queries import like_pattern, visible
 from humpback.plex.server import AnyClient
 from humpback.worker import enqueue_cover_sizes
 
-router = APIRouter(prefix="/api/servers/{server_id}/artwork/albums", tags=["artwork"])
+router = APIRouter(prefix="/api/libraries/{library_id}/artwork/albums", tags=["artwork"])
 
 
 async def _best_sources(db: DbDep, wanted: Sequence[str]) -> list[str]:
@@ -109,7 +109,7 @@ async def _album(
             .outerjoin(
                 Artist,
                 and_(
-                    Artist.server_id == Album.server_id,
+                    Artist.library_id == Album.library_id,
                     Artist.rating_key == Album.artist_rating_key,
                 ),
             )
@@ -123,7 +123,7 @@ async def _album(
 
 @router.get("", response_model=AlbumCoverPage)
 async def list_covers(
-    server_id: int,
+    library_id: int,
     db: DbDep,
     user: UserDep,
     show: AlbumCoverFilter = "needs",
@@ -137,7 +137,7 @@ async def list_covers(
     first, then the smallest), leaving out ones marked as fine. Low resolution is under
     `low_px` (600, 1000 or 1500) on the shorter side; `sort` orders them otherwise."""
     _check_low(low_px)
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     vis, cond, where = visible(Album, user.id, us)
     cover_state, kept, shorter = _columns(low_px)
     base = (
@@ -145,12 +145,14 @@ async def list_covers(
         .join(vis, cond)
         .outerjoin(
             Artist,
-            and_(Artist.server_id == Album.server_id, Artist.rating_key == Album.artist_rating_key),
+            and_(
+                Artist.library_id == Album.library_id, Artist.rating_key == Album.artist_rating_key
+            ),
         )
         .outerjoin(
             AlbumCover,
             and_(
-                AlbumCover.server_id == Album.server_id, AlbumCover.rating_key == Album.rating_key
+                AlbumCover.library_id == Album.library_id, AlbumCover.rating_key == Album.rating_key
             ),
         )
         .where(*where)
@@ -163,7 +165,7 @@ async def list_covers(
             .outerjoin(
                 AlbumCover,
                 and_(
-                    AlbumCover.server_id == Album.server_id,
+                    AlbumCover.library_id == Album.library_id,
                     AlbumCover.rating_key == Album.rating_key,
                 ),
             )
@@ -248,12 +250,12 @@ class CoverSourcesOut(BaseModel):
 
 @router.get("/sources", response_model=CoverSourcesOut)
 async def cover_sources(
-    server_id: int, db: DbDep, user: UserDep, settings: SettingsDep, http: HttpDep
+    library_id: int, db: DbDep, user: UserDep, settings: SettingsDep, http: HttpDep
 ) -> CoverSourcesOut:
     """The sources that can be used here: the open ones unless an admin turned them off;
     Tidal and fanart.tv once an admin has set them up (checked when saved); web search
     while SearXNG answers."""
-    await owner_server(db, user, server_id)
+    await owner_server(db, user, library_id)
     off = await get_cover_sources_off(db)
     found: list[CoverSource] = [s for s in ("deezer", "itunes", "coverartarchive") if s not in off]
     if await get_tidal_client(db, settings) is not None:
@@ -273,9 +275,9 @@ NO_MBID = "MusicBrainz doesn't know this album by its name and artist, so {} can
 
 
 @router.get("/{rating_key}", response_model=AlbumCoverOut)
-async def get_cover(server_id: int, rating_key: int, db: DbDep, user: UserDep) -> AlbumCoverOut:
+async def get_cover(library_id: int, rating_key: int, db: DbDep, user: UserDep) -> AlbumCoverOut:
     """One album and its cover, as the list has it (to change it from the album's page)."""
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     vis, cond, where = visible(Album, user.id, us)
     cover_state, kept, _shorter = _columns()
     row = (
@@ -285,14 +287,14 @@ async def get_cover(server_id: int, rating_key: int, db: DbDep, user: UserDep) -
             .outerjoin(
                 Artist,
                 and_(
-                    Artist.server_id == Album.server_id,
+                    Artist.library_id == Album.library_id,
                     Artist.rating_key == Album.artist_rating_key,
                 ),
             )
             .outerjoin(
                 AlbumCover,
                 and_(
-                    AlbumCover.server_id == Album.server_id,
+                    AlbumCover.library_id == Album.library_id,
                     AlbumCover.rating_key == Album.rating_key,
                 ),
             )
@@ -308,7 +310,7 @@ async def get_cover(server_id: int, rating_key: int, db: DbDep, user: UserDep) -
 
 @router.get("/{rating_key}/candidates", response_model=CandidatesOut)
 async def candidates(
-    server_id: int,
+    library_id: int,
     rating_key: int,
     source: CoverSource,
     db: DbDep,
@@ -319,7 +321,7 @@ async def candidates(
     q: Annotated[str | None, Query(max_length=300, description="Web search: own words.")] = None,
 ) -> CandidatesOut:
     """Covers for the album from one source (with a note when there are none)."""
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     if source in await get_cover_sources_off(db):
         raise HTTPException(status.HTTP_409_CONFLICT, "An admin has turned this source off.")
     album, artist = await _album(db, user, us, rating_key)
@@ -379,7 +381,7 @@ async def candidates(
                 found = await art.cached_search(db, http, settings.searxng_url, words, "cover")
     except (SourceError, art.ArtworkError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
-    return candidates_out(settings, server_id, found, note)
+    return candidates_out(settings, library_id, found, note)
 
 
 async def _render(
@@ -425,7 +427,7 @@ async def _render(
     dependencies=[rate_limit("cover-preview", limit=120, window=60)],
 )
 async def preview(
-    server_id: int,
+    library_id: int,
     rating_key: int,
     body: CoverRenderIn,
     db: DbDep,
@@ -435,7 +437,7 @@ async def preview(
     cipher: CipherDep,
 ) -> RawResponse:
     """The cover as it would be saved (its size in X-Image-Width and X-Image-Height)."""
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     album, _ = await _album(db, user, us, rating_key)
     try:
         jpeg, (w, h), _, _ = await _render(
@@ -457,7 +459,7 @@ async def preview(
 
 @router.post("/{rating_key}/apply", response_model=AlbumCoverOut)
 async def apply(
-    server_id: int,
+    library_id: int,
     rating_key: int,
     body: CoverRenderIn,
     db: DbDep,
@@ -467,7 +469,7 @@ async def apply(
     cipher: CipherDep,
 ) -> AlbumCoverOut:
     """Make the cover the album's poster in Plex."""
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     album, artist = await _album(db, user, us, rating_key)
     client = server_client(us, cipher, settings, http)
     try:
@@ -484,7 +486,7 @@ async def apply(
     dependencies=[rate_limit("cover-best", limit=20, window=60)],
 )
 async def apply_best(
-    server_id: int,
+    library_id: int,
     rating_key: int,
     db: DbDep,
     user: UserDep,
@@ -494,7 +496,7 @@ async def apply_best(
 ) -> AlbumBestOut:
     """The best match saved to Plex: the biggest cover of this very album (same title and
     artist) on Deezer, iTunes, Tidal and the Cover Art Archive, at least 1000 x 1000."""
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     album, artist = await _album(db, user, us, rating_key)
     try:
         result = await covers.apply_best(
@@ -518,13 +520,13 @@ async def apply_best(
 
 @router.post("/best", response_model=ArtworkJobOut, status_code=status.HTTP_201_CREATED)
 async def start_best(
-    server_id: int, body: BestCoversJobIn, db: DbDep, user: UserDep
+    library_id: int, body: BestCoversJobIn, db: DbDep, user: UserDep
 ) -> ArtworkJobOut:
     """Apply the best match to every album the list shows with this filter and search, or to
     the ticked ones (in the background, a few seconds an album). A cover is only replaced by
     a bigger one, so "ok" upgrades the fine ones where a bigger version is found."""
     _check_low(body.low_px)
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     sources = await _best_sources(db, body.sources or load_preferences(user).best_cover_sources)
     if not sources:
         raise HTTPException(
@@ -539,14 +541,14 @@ async def start_best(
             .outerjoin(
                 Artist,
                 and_(
-                    Artist.server_id == Album.server_id,
+                    Artist.library_id == Album.library_id,
                     Artist.rating_key == Album.artist_rating_key,
                 ),
             )
             .outerjoin(
                 AlbumCover,
                 and_(
-                    AlbumCover.server_id == Album.server_id,
+                    AlbumCover.library_id == Album.library_id,
                     AlbumCover.rating_key == Album.rating_key,
                 ),
             )
@@ -570,15 +572,15 @@ async def start_best(
     job = await start_job(
         db, us, "covers", {"rating_keys": keys, "show": body.show, "sources": list(sources)}
     )
-    return job_out(server_id, job)
+    return job_out(library_id, job)
 
 
 @router.put("/{rating_key}/keep", status_code=status.HTTP_204_NO_CONTENT)
 async def keep(
-    server_id: int, rating_key: int, body: AlbumCoverKeepIn, db: DbDep, user: UserDep
+    library_id: int, rating_key: int, body: AlbumCoverKeepIn, db: DbDep, user: UserDep
 ) -> Response:
     """Mark the cover as fine as it is (or not): kept ones leave the lists to improve."""
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     album, _ = await _album(db, user, us, rating_key)
     row = await _cover_row(db, album)
     row.kept = body.kept

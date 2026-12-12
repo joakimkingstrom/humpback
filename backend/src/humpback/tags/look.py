@@ -114,7 +114,7 @@ async def look(db: AsyncSession, server: Library) -> list[FileScan]:
     out: list[FileScan] = []
     folders = await db.scalars(
         select(MusicFolder)
-        .where(MusicFolder.server_id == server.id, MusicFolder.scan_auto.is_(True))
+        .where(MusicFolder.library_id == server.id, MusicFolder.scan_auto.is_(True))
         .order_by(MusicFolder.position, MusicFolder.id)
     )
     for folder in list(folders):
@@ -129,11 +129,11 @@ async def look(db: AsyncSession, server: Library) -> list[FileScan]:
             continue
         if len(found["flat"]) + len(found["deep"]) > MOST:
             scan = FileScan(
-                server_id=server.id, folder_id=folder.id, status="queued", params={"by": "look"}
+                library_id=server.id, folder_id=folder.id, status="queued", params={"by": "look"}
             )
         else:
             scan = FileScan(
-                server_id=server.id,
+                library_id=server.id,
                 folder_id=folder.id,
                 kind=KIND,
                 status="queued",

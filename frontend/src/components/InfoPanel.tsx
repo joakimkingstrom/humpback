@@ -17,7 +17,7 @@ export function InfoSide() {
   const item = current()
   const { info } = usePanels()
   const width = useWidth('info')
-  const on = info.shown && item !== null && player.serverId !== null
+  const on = info.shown && item !== null && player.libraryId !== null
   // Each time it opens unpinned, the 30 seconds start again.
   const [opened, setOpened] = useState(0)
   const [was, setWas] = useState(on)
@@ -107,11 +107,11 @@ export function InfoSide() {
           <div className="relative min-h-0 flex-1 overflow-y-auto px-5 pb-6">
             {on &&
               item &&
-              player.serverId !== null &&
+              player.libraryId !== null &&
               (info.tab === 'about' ? (
-                <About serverId={player.serverId} item={item} />
+                <About libraryId={player.libraryId} item={item} />
               ) : (
-                <LyricsView serverId={player.serverId} item={item} player={player} />
+                <LyricsView libraryId={player.libraryId} item={item} player={player} />
               ))}
           </div>
         </FlagArea>

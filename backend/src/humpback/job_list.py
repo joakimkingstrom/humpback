@@ -87,7 +87,7 @@ class Job:
     id: int
     what: str
     status: str  # the job's own: queued, running, succeeded, failed, applied, partial...
-    server_id: int | None
+    library_id: int | None
     created_at: dt.datetime
     started_at: dt.datetime | None
     finished_at: dt.datetime | None
@@ -107,16 +107,16 @@ class Job:
         return self.kind in ("artwork", "files", "edits", "imports") and self.subkind != "lyrics"
 
 
-def _sync(run: SyncRun, server_id: int | None) -> Job:
+def _sync(run: SyncRun, library_id: int | None) -> Job:
     return Job(
-        "sync", run.id, f"Library sync ({run.kind})", run.status, server_id, run.created_at,
+        "sync", run.id, f"Library sync ({run.kind})", run.status, library_id, run.created_at,
         run.started_at, run.finished_at, dict(run.progress or {}), run.error,
     )  # fmt: skip
 
 
 def _artwork(job: ArtworkJob) -> Job:
     return Job(
-        "artwork", job.id, ARTWORK_JOBS.get(job.kind, job.kind), job.status, job.server_id,
+        "artwork", job.id, ARTWORK_JOBS.get(job.kind, job.kind), job.status, job.library_id,
         job.created_at, job.started_at, job.finished_at, dict(job.progress or {}), job.error,
         job.stop_requested, job.kind,
     )  # fmt: skip
@@ -124,7 +124,7 @@ def _artwork(job: ArtworkJob) -> Job:
 
 def _files(job: FileScan) -> Job:
     return Job(
-        "files", job.id, FILE_JOBS.get(job.kind, job.kind), job.status, job.server_id,
+        "files", job.id, FILE_JOBS.get(job.kind, job.kind), job.status, job.library_id,
         job.created_at, job.started_at, job.finished_at, dict(job.progress or {}), job.error,
         job.stop_requested, job.kind,
     )  # fmt: skip
@@ -160,7 +160,7 @@ async def _edits(db: AsyncSession, sets: list[TagChangeSet]) -> list[Job]:
                 id=s.id,
                 what=s.description,
                 status=s.status,
-                server_id=s.server_id,
+                library_id=s.library_id,
                 created_at=s.created_at,
                 started_at=s.created_at if s.status != "queued" else None,
                 finished_at=s.applied_at if s.status not in ACTIVE else None,
@@ -177,8 +177,8 @@ async def jobs_for(db: AsyncSession, user_id: int) -> tuple[list[Job], list[Job]
     """The user's jobs (their own syncs and imports, and the jobs on servers they own):
     those running or waiting, and the latest finished."""
     connections = list(await db.scalars(select(UserServer).where(UserServer.user_id == user_id)))
-    server_of = {us.id: us.server_id for us in connections}
-    owned = [us.server_id for us in connections if us.is_owner]
+    server_of = {us.id: us.library_id for us in connections}
+    owned = [us.library_id for us in connections if us.is_owner]
 
     found: list[Job] = []
 
@@ -202,15 +202,15 @@ async def jobs_for(db: AsyncSession, user_id: int) -> tuple[list[Job], list[Job]
     if owned:
         found += [
             _artwork(j)
-            for j in await latest(ArtworkJob, ArtworkJob.server_id.in_(owned), order=ArtworkJob.id)
+            for j in await latest(ArtworkJob, ArtworkJob.library_id.in_(owned), order=ArtworkJob.id)
         ]
         found += [
             _files(j)
-            for j in await latest(FileScan, FileScan.server_id.in_(owned), order=FileScan.id)
+            for j in await latest(FileScan, FileScan.library_id.in_(owned), order=FileScan.id)
         ]
         found += await _edits(
             db,
-            await latest(TagChangeSet, TagChangeSet.server_id.in_(owned), order=TagChangeSet.id),
+            await latest(TagChangeSet, TagChangeSet.library_id.in_(owned), order=TagChangeSet.id),
         )
     found += [
         _import(j)

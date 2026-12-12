@@ -33,7 +33,7 @@ _SONGS = """
                t.rating_key = ANY(:fresh) AS fresh,
                cardinality(CAST(:tags AS integer[])) = 0 OR EXISTS (
                    SELECT 1 FROM item_tags it
-                   WHERE it.server_id = t.server_id AND it.tag_id = ANY(CAST(:tags AS integer[]))
+                   WHERE it.library_id = t.library_id AND it.tag_id = ANY(CAST(:tags AS integer[]))
                      AND it.rating_key IN (t.album_rating_key, t.artist_rating_key)
                ) AS tagged,
                EXISTS (
@@ -44,14 +44,14 @@ _SONGS = """
                (SELECT min(CASE m.lyrics WHEN 'word' THEN 0 WHEN 'synced' THEN 1
                                          WHEN 'plain' THEN 2 END)
                 FROM media_files m
-                WHERE m.server_id = t.server_id AND m.rating_key = t.rating_key
+                WHERE m.library_id = t.library_id AND m.rating_key = t.rating_key
                   AND m.reader >= :lyrics_reader AND m.error IS NULL) AS lyrics_rank
         FROM tracks t
         JOIN user_item_state s
-          ON s.user_id = :user_id AND s.server_id = t.server_id AND s.rating_key = t.rating_key
-        LEFT JOIN albums al ON al.server_id = t.server_id AND al.rating_key = t.album_rating_key
-        LEFT JOIN artists ar ON ar.server_id = t.server_id AND ar.rating_key = t.artist_rating_key
-        WHERE t.server_id = :server_id AND t.section_key = ANY(:sections)
+          ON s.user_id = :user_id AND s.library_id = t.library_id AND s.rating_key = t.rating_key
+        LEFT JOIN albums al ON al.library_id = t.library_id AND al.rating_key = t.album_rating_key
+        LEFT JOIN artists ar ON ar.library_id = t.library_id AND ar.rating_key = t.artist_rating_key
+        WHERE t.library_id = :library_id AND t.section_key = ANY(:sections)
           AND (:whole OR t.artist_rating_key = ANY(:artists) OR t.rating_key = ANY(:tracks)
                OR t.rating_key = ANY(:found) OR t.rating_key = ANY(:fresh))
         WINDOW song AS (PARTITION BY t.artist_rating_key, t.title_norm)
@@ -78,9 +78,9 @@ _FRESH = """
                ) AS n
         FROM tracks t
         JOIN user_item_state s
-          ON s.user_id = :user_id AND s.server_id = t.server_id AND s.rating_key = t.rating_key
-        JOIN albums al ON al.server_id = t.server_id AND al.rating_key = t.album_rating_key
-        WHERE t.server_id = :server_id AND t.section_key = ANY(:sections)
+          ON s.user_id = :user_id AND s.library_id = t.library_id AND s.rating_key = t.rating_key
+        JOIN albums al ON al.library_id = t.library_id AND al.rating_key = t.album_rating_key
+        WHERE t.library_id = :library_id AND t.section_key = ANY(:sections)
           AND al.added_at >= :since
     ) ranked
     WHERE n <= :per_album
@@ -92,8 +92,8 @@ _WORDS = """
     SELECT t.rating_key, t.title
     FROM tracks t
     JOIN user_item_state s
-      ON s.user_id = :user_id AND s.server_id = t.server_id AND s.rating_key = t.rating_key
-    WHERE t.server_id = :server_id AND t.section_key = ANY(:sections)
+      ON s.user_id = :user_id AND s.library_id = t.library_id AND s.rating_key = t.rating_key
+    WHERE t.library_id = :library_id AND t.section_key = ANY(:sections)
       AND t.title ILIKE ANY(:likes)
 """
 
@@ -103,25 +103,25 @@ _COVERS = """
     SELECT t.rating_key
     FROM tracks t
     JOIN user_item_state s
-      ON s.user_id = :user_id AND s.server_id = t.server_id AND s.rating_key = t.rating_key
+      ON s.user_id = :user_id AND s.library_id = t.library_id AND s.rating_key = t.rating_key
     JOIN song_covers c
       ON c.artist_key = t.artist_key AND c.title_norm = t.title_norm AND c.status = 'cover'
-    WHERE t.server_id = :server_id AND t.section_key = ANY(:sections)
+    WHERE t.library_id = :library_id AND t.section_key = ANY(:sections)
 """
 
 
 async def cover_keys(
-    db: AsyncSession, user_id: int, server_id: int, sections: list[str]
+    db: AsyncSession, user_id: int, library_id: int, sections: list[str]
 ) -> list[int]:
     """Every cover song in the libraries."""
     rows = await db.scalars(
-        text(_COVERS), {"user_id": user_id, "server_id": server_id, "sections": sections}
+        text(_COVERS), {"user_id": user_id, "library_id": library_id, "sections": sections}
     )
     return list(rows)
 
 
 async def title_word_keys(
-    db: AsyncSession, user_id: int, server_id: int, sections: list[str], wanted: list[str]
+    db: AsyncSession, user_id: int, library_id: int, sections: list[str], wanted: list[str]
 ) -> list[int]:
     """The songs with one of these words in their title, as the word cloud counts words."""
     from humpback.library_stats import words_in
@@ -131,7 +131,7 @@ async def title_word_keys(
         text(_WORDS),
         {
             "user_id": user_id,
-            "server_id": server_id,
+            "library_id": library_id,
             "sections": sections,
             "likes": [f"%{w}%" for w in wanted],
         },
@@ -142,7 +142,7 @@ async def title_word_keys(
 async def new_album_keys(
     db: AsyncSession,
     user_id: int,
-    server_id: int,
+    library_id: int,
     sections: list[str],
     new: NewAlbums,
     now: dt.datetime | None = None,
@@ -153,7 +153,7 @@ async def new_album_keys(
         text(_FRESH),
         {
             "user_id": user_id,
-            "server_id": server_id,
+            "library_id": library_id,
             "sections": sections,
             "since": since,
             "per_album": new.per_album,
@@ -215,29 +215,31 @@ def _passes(row: Any, d: Definition) -> bool:
 
 
 async def matching_songs(
-    db: AsyncSession, *, user_id: int, server_id: int, sections: list[str], d: Definition
+    db: AsyncSession, *, user_id: int, library_id: int, sections: list[str], d: Definition
 ) -> list[Song]:
     """Every song the definition selects (before the limit), most popular first."""
     # Songs found by a rule rather than chosen (the rules still apply to them).
-    found = await forgotten_keys(db, user_id, server_id, sections) if d.forgotten else []
+    found = await forgotten_keys(db, user_id, library_id, sections) if d.forgotten else []
     if d.long_unheard:
-        found = [*found, *await long_unheard_keys(db, user_id, server_id, sections)]
+        found = [*found, *await long_unheard_keys(db, user_id, library_id, sections)]
     worded = (
-        await title_word_keys(db, user_id, server_id, sections, d.title_words)
+        await title_word_keys(db, user_id, library_id, sections, d.title_words)
         if d.title_words
         else []
     )
     fresh = (
-        await new_album_keys(db, user_id, server_id, sections, d.new_albums) if d.new_albums else []
+        await new_album_keys(db, user_id, library_id, sections, d.new_albums)
+        if d.new_albums
+        else []
     )
-    covers = await cover_keys(db, user_id, server_id, sections) if d.all_covers else []
+    covers = await cover_keys(db, user_id, library_id, sections) if d.all_covers else []
     if d.sound and d.artists:
         found = [
             *found,
             *await sonic_region.tracks(
                 db,
                 get_settings().data_dir,
-                server_id,
+                library_id,
                 d.artists,
                 d.sound.not_artists,
                 d.sound.astray,
@@ -245,13 +247,13 @@ async def matching_songs(
         ]
     wanted = d.rules.instrument
     has = (
-        await sonic_instruments.having(db, server_id, wanted.name, wanted.much) if wanted else None
+        await sonic_instruments.having(db, library_id, wanted.name, wanted.much) if wanted else None
     )
     rows = await db.execute(
         text(_SONGS),
         {
             "user_id": user_id,
-            "server_id": server_id,
+            "library_id": library_id,
             "sections": sections,
             "artists": d.artists,
             "tracks": d.tracks,
@@ -281,7 +283,7 @@ async def matching_songs(
     ]
     turned = {slug: turn for slug, turn in d.own_dials.items() if turn}
     if (d.dials.energy or d.dials.heavy or turned) and d.order == "random":
-        await add_sound(db, server_id, songs, own=bool(turned))
+        await add_sound(db, library_id, songs, own=bool(turned))
         songs = [s for s in songs if not other_way(s, d.dials, turned)]
     if d.order == "listed":  # as the tracks are listed (the rest after them)
         place = {key: i for i, key in enumerate(d.tracks)}
@@ -292,7 +294,7 @@ async def matching_songs(
 
 
 async def add_sound(
-    db: AsyncSession, server_id: int, songs: list[Song], *, own: bool = False
+    db: AsyncSession, library_id: int, songs: list[Song], *, own: bool = False
 ) -> None:
     """Give the songs their energy and how heavy they are. Both are a song's place among the
     library's, from our own analysis of its sound (humpback.sonic_dials), where it has
@@ -311,7 +313,7 @@ async def add_sound(
                 TrackAnalysis.heavy,
                 TrackAnalysis.own if own else null(),
             ).where(
-                TrackAnalysis.server_id == server_id,
+                TrackAnalysis.library_id == library_id,
                 TrackAnalysis.rating_key.in_(keys[start : start + 20_000]),
                 or_(*has, TrackAnalysis.own.is_not(None)) if own else or_(*has),
             )
@@ -323,7 +325,7 @@ async def add_sound(
     rest = [s for s in songs if placed.get(s.rating_key, (None, None))[0] is None]
     words = await energies(
         db,
-        server_id,
+        library_id,
         [k for s in rest for k in (s.rating_key, s.album_key, s.artist_key) if k is not None],
     )
     for s in songs:
@@ -416,8 +418,8 @@ _SEARCH_ARTISTS = """
     SELECT ar.rating_key, ar.title, ar.thumb, ar.popularity
     FROM artists ar
     JOIN user_item_state s
-      ON s.user_id = :user_id AND s.server_id = ar.server_id AND s.rating_key = ar.rating_key
-    WHERE ar.server_id = :server_id AND ar.section_key = ANY(:sections)
+      ON s.user_id = :user_id AND s.library_id = ar.library_id AND s.rating_key = ar.rating_key
+    WHERE ar.library_id = :library_id AND ar.section_key = ANY(:sections)
       AND ar.title ILIKE :like ESCAPE '\\'
     ORDER BY (lower(ar.title) = lower(:q)) DESC, ar.popularity DESC NULLS LAST, ar.title
     LIMIT 8
@@ -428,10 +430,10 @@ _SEARCH_TRACKS = """
            al.thumb, t.popularity, t.duration_ms
     FROM tracks t
     JOIN user_item_state s
-      ON s.user_id = :user_id AND s.server_id = t.server_id AND s.rating_key = t.rating_key
-    LEFT JOIN albums al ON al.server_id = t.server_id AND al.rating_key = t.album_rating_key
-    LEFT JOIN artists ar ON ar.server_id = t.server_id AND ar.rating_key = t.artist_rating_key
-    WHERE t.server_id = :server_id AND t.section_key = ANY(:sections)
+      ON s.user_id = :user_id AND s.library_id = t.library_id AND s.rating_key = t.rating_key
+    LEFT JOIN albums al ON al.library_id = t.library_id AND al.rating_key = t.album_rating_key
+    LEFT JOIN artists ar ON ar.library_id = t.library_id AND ar.rating_key = t.artist_rating_key
+    WHERE t.library_id = :library_id AND t.section_key = ANY(:sections)
       AND (t.title ILIKE :like ESCAPE '\\'
            OR (:artists_too AND coalesce(t.original_title, ar.title) ILIKE :like ESCAPE '\\'))
     ORDER BY t.artist_rating_key, t.title_norm, al.year NULLS LAST
@@ -447,7 +449,7 @@ async def search(
     db: AsyncSession,
     *,
     user_id: int,
-    server_id: int,
+    library_id: int,
     sections: list[str],
     q: str,
     artists_too: bool = False,
@@ -458,7 +460,7 @@ async def search(
     params = {
         "artists_too": artists_too,
         "user_id": user_id,
-        "server_id": server_id,
+        "library_id": library_id,
         "sections": sections,
         "like": _like(q),
         "q": q,
@@ -470,7 +472,7 @@ async def search(
 
 
 async def top_artists_for_tag(
-    db: AsyncSession, *, user_id: int, server_id: int, sections: list[str], tag_id: int
+    db: AsyncSession, *, user_id: int, library_id: int, sections: list[str], tag_id: int
 ) -> list[Any]:
     """A genre's, style's or mood's top 10 artists (tagged themselves or on an album), by your
     plays and then popularity."""
@@ -481,16 +483,16 @@ async def top_artists_for_tag(
                    greatest(s.view_count, s.listens) AS plays
             FROM artists ar
             JOIN user_item_state s
-              ON s.user_id = :user_id AND s.server_id = ar.server_id
+              ON s.user_id = :user_id AND s.library_id = ar.library_id
              AND s.rating_key = ar.rating_key
-            WHERE ar.server_id = :server_id AND ar.section_key = ANY(:sections)
+            WHERE ar.library_id = :library_id AND ar.section_key = ANY(:sections)
               AND lower(btrim(ar.title)) NOT IN ('various artists', 'various', 'va')
               AND EXISTS (
                   SELECT 1 FROM item_tags it
-                  WHERE it.server_id = ar.server_id AND it.tag_id = :tag_id
+                  WHERE it.library_id = ar.library_id AND it.tag_id = :tag_id
                     AND (it.rating_key = ar.rating_key OR it.rating_key IN (
                         SELECT al.rating_key FROM albums al
-                        WHERE al.server_id = ar.server_id
+                        WHERE al.library_id = ar.library_id
                           AND al.artist_rating_key = ar.rating_key
                     ))
               )
@@ -498,7 +500,7 @@ async def top_artists_for_tag(
             LIMIT 10
             """
         ),
-        {"user_id": user_id, "server_id": server_id, "sections": sections, "tag_id": tag_id},
+        {"user_id": user_id, "library_id": library_id, "sections": sections, "tag_id": tag_id},
     )
     return list(rows.all())
 
@@ -507,7 +509,7 @@ async def similar_artists(
     db: AsyncSession,
     *,
     user_id: int,
-    server_id: int,
+    library_id: int,
     sections: list[str],
     artists: list[int],
     limit: int = 20,
@@ -518,9 +520,9 @@ async def similar_artists(
     rows = await db.execute(
         text(
             "SELECT name, position FROM similar_artists "
-            "WHERE server_id = :server_id AND artist_rating_key = ANY(:artists)"
+            "WHERE library_id = :library_id AND artist_rating_key = ANY(:artists)"
         ),
-        {"server_id": server_id, "artists": artists},
+        {"library_id": library_id, "artists": artists},
     )
     score: dict[str, tuple[int, int]] = {}
     for name, position in rows.all():
@@ -535,16 +537,16 @@ async def similar_artists(
             SELECT DISTINCT ON (ar.name_key) ar.rating_key, ar.title, ar.thumb, ar.name_key
             FROM artists ar
             JOIN user_item_state s
-              ON s.user_id = :user_id AND s.server_id = ar.server_id
+              ON s.user_id = :user_id AND s.library_id = ar.library_id
              AND s.rating_key = ar.rating_key
-            WHERE ar.server_id = :server_id AND ar.section_key = ANY(:sections)
+            WHERE ar.library_id = :library_id AND ar.section_key = ANY(:sections)
               AND ar.name_key = ANY(:keys) AND NOT (ar.rating_key = ANY(:artists))
             ORDER BY ar.name_key, ar.popularity DESC NULLS LAST
             """
         ),
         {
             "user_id": user_id,
-            "server_id": server_id,
+            "library_id": library_id,
             "sections": sections,
             "keys": list(score),
             "artists": artists,
@@ -558,7 +560,7 @@ async def visible_items(
     db: AsyncSession,
     *,
     user_id: int,
-    server_id: int,
+    library_id: int,
     sections: list[str],
     artist_keys: list[int],
     track_keys: list[int],
@@ -566,7 +568,7 @@ async def visible_items(
     """The given artists and songs, as far as the user can see them (for names and art)."""
     params = {
         "user_id": user_id,
-        "server_id": server_id,
+        "library_id": library_id,
         "sections": sections,
         "artists": artist_keys,
         "tracks": track_keys,
@@ -577,9 +579,9 @@ async def visible_items(
             SELECT ar.rating_key, ar.title, ar.thumb, ar.popularity
             FROM artists ar
             JOIN user_item_state s
-              ON s.user_id = :user_id AND s.server_id = ar.server_id
+              ON s.user_id = :user_id AND s.library_id = ar.library_id
              AND s.rating_key = ar.rating_key
-            WHERE ar.server_id = :server_id AND ar.section_key = ANY(:sections)
+            WHERE ar.library_id = :library_id AND ar.section_key = ANY(:sections)
               AND ar.rating_key = ANY(:artists)
             """
         ),
@@ -592,13 +594,13 @@ async def visible_items(
                    t.artist_rating_key, al.thumb, t.popularity
             FROM tracks t
             JOIN user_item_state s
-              ON s.user_id = :user_id AND s.server_id = t.server_id
+              ON s.user_id = :user_id AND s.library_id = t.library_id
              AND s.rating_key = t.rating_key
             LEFT JOIN albums al
-              ON al.server_id = t.server_id AND al.rating_key = t.album_rating_key
+              ON al.library_id = t.library_id AND al.rating_key = t.album_rating_key
             LEFT JOIN artists ar
-              ON ar.server_id = t.server_id AND ar.rating_key = t.artist_rating_key
-            WHERE t.server_id = :server_id AND t.section_key = ANY(:sections)
+              ON ar.library_id = t.library_id AND ar.rating_key = t.artist_rating_key
+            WHERE t.library_id = :library_id AND t.section_key = ANY(:sections)
               AND t.rating_key = ANY(:tracks)
             """
         ),

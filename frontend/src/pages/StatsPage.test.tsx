@@ -51,7 +51,7 @@ function renderPage(extra: Record<string, unknown> = {}) {
     const body: Record<string, unknown> = {
       '/api/stats/overview': overview,
       '/api/stats/activity': activity,
-      '/api/servers': [],
+      '/api/libraries': [],
       '/api/listens': {
         total: 1,
         items: [
@@ -121,7 +121,7 @@ describe('StatsPage', () => {
 describe('Most skipped', () => {
   it('lists tracks and artists (not albums) with how many times each was skipped', async () => {
     renderPage({
-      '/api/servers': [
+      '/api/libraries': [
         {
           id: 1,
           machine_identifier: 'm',
@@ -156,7 +156,7 @@ describe('Most skipped', () => {
 describe('Skip rate', () => {
   it('shows the share of Plex plays skipped, and the artists skipped most often', async () => {
     renderPage({
-      '/api/servers': [
+      '/api/libraries': [
         {
           id: 1,
           machine_identifier: 'm',
@@ -194,7 +194,7 @@ describe('Skip rate', () => {
 
   it('says when there were no Plex plays', async () => {
     renderPage({
-      '/api/servers': [
+      '/api/libraries': [
         {
           id: 1,
           machine_identifier: 'm',

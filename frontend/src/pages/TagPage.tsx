@@ -29,12 +29,12 @@ export function TagPage() {
   const { blocker, active } = useLibraryServer()
   const id = Number(useParams().id)
   if (blocker) return blocker
-  return <TagView serverId={active!.id} tagId={id} />
+  return <TagView libraryId={active!.id} tagId={id} />
 }
 
-function TagView({ serverId, tagId }: { serverId: number; tagId: number }) {
+function TagView({ libraryId, tagId }: { libraryId: number; tagId: number }) {
   const [sort, setSort] = useStoredChoice<TagSort>('tag-page-sort', SORT_KEYS, 'plays')
-  const tag = useTag(serverId, tagId, sort)
+  const tag = useTag(libraryId, tagId, sort)
   if (tag.isPending) return <Spinner />
   if (tag.isError) return <Notice tone="error">{errorMessage(tag.error)}</Notice>
   const t = tag.data
@@ -86,7 +86,7 @@ function TagView({ serverId, tagId }: { serverId: number; tagId: number }) {
               {t.artists.map((a) => (
                 <li key={a.rating_key}>
                   <Link to={`/library/artists/${a.rating_key}`} className="group block">
-                    <Artwork serverId={serverId} path={a.thumb} title={a.title} round className="w-full group-hover:opacity-85" />
+                    <Artwork libraryId={libraryId} path={a.thumb} title={a.title} round className="w-full group-hover:opacity-85" />
                     <div className="mt-1.5 truncate text-center text-sm font-medium">{a.title}</div>
                   </Link>
                   <p className="text-center text-xs text-muted tabular-nums">{a.plays > 0 ? plural(a.plays, 'play', 'plays') : ' '}</p>
@@ -104,12 +104,12 @@ function TagView({ serverId, tagId }: { serverId: number; tagId: number }) {
               {t.albums.map((al) => (
                 <li key={al.rating_key}>
                   <Link to={`/library/albums/${al.rating_key}`} className="group block">
-                    <Artwork serverId={serverId} path={al.thumb} title={al.title} className="w-full group-hover:opacity-85" />
+                    <Artwork libraryId={libraryId} path={al.thumb} title={al.title} className="w-full group-hover:opacity-85" />
                     <div className="mt-2 truncate text-sm font-medium">{al.title}</div>
                   </Link>
                   <div className="truncate text-xs text-muted">{[al.artist_title, al.year].filter(Boolean).join(' · ')}</div>
                   <RateStars
-                    serverId={serverId}
+                    libraryId={libraryId}
                     ratingKey={al.rating_key}
                     value={al.user_rating}
                     label={`Rate ${al.title}`}

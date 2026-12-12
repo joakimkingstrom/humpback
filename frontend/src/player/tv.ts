@@ -21,7 +21,7 @@ export type TvItem = Pick<
 >
 export type TvKaraoke = { mode: KaraokeMode; lines: Line[]; byWord: boolean; nudge: number; size: number }
 export type TvState = {
-  serverId: number | null
+  libraryId: number | null
   item: TvItem | null
   position: number
   duration: number
@@ -92,7 +92,7 @@ function send() {
   const s = getPlayerState()
   const item = current()
   const state: TvState = {
-    serverId: s.serverId,
+    libraryId: s.libraryId,
     item: item
       ? {
           item_id: item.item_id,

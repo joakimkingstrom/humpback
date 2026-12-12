@@ -34,7 +34,7 @@ const gig: LiveShow = {
   ticket_url: null,
   seller: null,
   page_url: null,
-  artists: [{ name: 'Radiohead', headliner: true, server_id: 1, rating_key: 100 }],
+  artists: [{ name: 'Radiohead', headliner: true, library_id: 1, rating_key: 100 }],
   performers: [
     { name: 'Radiohead', headliner: true },
     { name: 'The Support', headliner: false },
@@ -170,7 +170,7 @@ it('adds a gig: who, when, where, and whether it’s shared', async () => {
 it('shares one gig from its row, and only a gig that may be', async () => {
   const calls = serve(
     <ul>
-      <GigRow show={gig} serverId={1} />
+      <GigRow show={gig} libraryId={1} />
       <GigRow
         show={{
           ...gig,
@@ -183,11 +183,11 @@ it('shares one gig from its row, and only a gig that may be', async () => {
           name: 'Listed',
           artists: [{ name: 'Portishead', headliner: true }],
         }}
-        serverId={1}
+        libraryId={1}
       />
       <GigRow
         show={{ ...gig, id: 9, ids: [9], source: 'network', sources: ['network'], own: false, can_share: false, name: 'From afar' }}
-        serverId={1}
+        libraryId={1}
       />
     </ul>,
   )

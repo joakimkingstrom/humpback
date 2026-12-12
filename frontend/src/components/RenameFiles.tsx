@@ -15,13 +15,13 @@ const FIELDS = ['albumartist', 'artist', 'album', 'year', 'title', 'track', 'dis
  * undo moves back.
  */
 export function RenameFiles({
-  serverId,
+  libraryId,
   scope,
   scopeKey,
   canWrite,
   onClose,
 }: {
-  serverId: number
+  libraryId: number
   scope: 'album' | 'artist'
   scopeKey: number
   canWrite: boolean
@@ -29,9 +29,9 @@ export function RenameFiles({
 }) {
   const [template, setTemplate] = useState(storedTemplate)
   const [jobId, setJobId] = useState<number | null>(null)
-  const start = usePlanRenames(serverId)
-  const plan = useRenamePlan(serverId, jobId)
-  const apply = useApplyRenames(serverId)
+  const start = usePlanRenames(libraryId)
+  const plan = useRenamePlan(libraryId, jobId)
+  const apply = useApplyRenames(libraryId)
   const status = plan.data?.job.status
   const working = start.isPending || status === 'queued' || status === 'running'
 

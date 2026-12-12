@@ -60,7 +60,7 @@ async def _numbers(sid: int) -> dict[str, int | None]:
     async with get_sessionmaker()() as db:
         rows = await db.execute(
             select(Track.mbid, Track.popularity).where(
-                Track.server_id == sid, Track.mbid.in_([A, B, C])
+                Track.library_id == sid, Track.mbid.in_([A, B, C])
             )
         )
         return {str(mbid): n for mbid, n in rows}
@@ -79,7 +79,7 @@ async def test_numbers_several_servers_say_alike_are_used(
     async with get_sessionmaker()() as db:
         keys = list(
             await db.scalars(
-                select(Track.rating_key).where(Track.server_id == sid).order_by(Track.rating_key)
+                select(Track.rating_key).where(Track.library_id == sid).order_by(Track.rating_key)
             )
         )
         assert len(keys) >= 3

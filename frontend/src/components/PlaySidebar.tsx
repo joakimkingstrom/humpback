@@ -176,7 +176,7 @@ export function PlaySidebar() {
             only shows wide fades out, and the rest moves to the middle with it.) */}
         <div style={{ width: moving && !railed && !ui.rail ? width - 2 * PAD - 1 : undefined }}>
           <Sidebar
-            serverId={active.id}
+            libraryId={active.id}
             ui={{ ...ui, rail: railed }}
             setUi={(next) => setUi({ ...next, rail: ui.rail })}
             editing={editing && !ui.rail}
@@ -198,13 +198,13 @@ const GLIDE = 'duration-[400ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:tr
 const PAD = 10
 
 function Sidebar({
-  serverId,
+  libraryId,
   ui,
   setUi,
   editing,
   onDoneEditing,
 }: {
-  serverId: number
+  libraryId: number
   ui: Ui
   setUi: (ui: Ui) => void
   editing: boolean
@@ -213,27 +213,27 @@ function Sidebar({
   const navigate = useNavigate()
   const { pins, toggle: togglePin } = usePins()
   const side = useSidebar()
-  const sessions = useSavedSessions(serverId)
-  const playlists = usePlaylists(serverId)
+  const sessions = useSavedSessions(libraryId)
+  const playlists = usePlaylists(libraryId)
   const inPlex = (playlists.data ?? []).filter((p) => p.playlist_key !== null)
-  const plexOnes = usePlexPlaylists(serverId).data ?? []
+  const plexOnes = usePlexPlaylists(libraryId).data ?? []
 
-  const ours = useRadioStations(serverId).data ?? []
+  const ours = useRadioStations(libraryId).data ?? []
   const radio = (st: RadioStation): Entry => ({
     id: `radio:${st.id}`,
     title: st.name,
     subtitle: 'Your station',
-    pic: stationPicture(serverId, st, 120),
-    play: () => void startStation(serverId, { id: st.id, name: st.name, spec: st, rules: st.rules }),
+    pic: stationPicture(libraryId, st, 120),
+    play: () => void startStation(libraryId, { id: st.id, name: st.name, spec: st, rules: st.rules }),
     open: () => navigate(`/play/radios/${st.id}`),
-    menu: { kind: 'radio', serverId, station: st, title: st.name },
+    menu: { kind: 'radio', libraryId, station: st, title: st.name },
   })
   const playlist = (id: number, title: string, thumb: string | null): Entry => {
     const p = inPlex.find((x) => x.id === id)
     const plexKey = p?.playlist_key ?? null
     const play = () =>
-      plexKey !== null ? void start(serverId, { kind: 'playlist', key: plexKey }, title) : showError(`${title} isn't built yet.`)
-    const pic = picture(serverId, thumb ?? (p ? playlistPicture(serverId, p) : null))
+      plexKey !== null ? void start(libraryId, { kind: 'playlist', key: plexKey }, title) : showError(`${title} isn't built yet.`)
+    const pic = picture(libraryId, thumb ?? (p ? playlistPicture(libraryId, p) : null))
     return {
       id: `playlist:${id}`,
       title,
@@ -241,14 +241,14 @@ function Sidebar({
       pic,
       play,
       open: play,
-      menu: { kind: 'playlist', serverId, id, plexKey, title, thumb: thumb ?? pic },
+      menu: { kind: 'playlist', libraryId, id, plexKey, title, thumb: thumb ?? pic },
     }
   }
   // One of the person's other playlists in Plex (made in Plex or Plexamp, or imported).
   const plexPlaylist = (key: number, title: string, thumb: string | null): Entry => {
     const p = plexOnes.find((x) => x.key === key)
-    const play = () => void start(serverId, { kind: 'playlist', key }, title)
-    const pic = picture(serverId, thumb ?? p?.picture ?? null)
+    const play = () => void start(libraryId, { kind: 'playlist', key }, title)
+    const pic = picture(libraryId, thumb ?? p?.picture ?? null)
     return {
       id: `playlist:plex:${key}`,
       title,
@@ -256,7 +256,7 @@ function Sidebar({
       pic,
       play,
       open: play,
-      menu: { kind: 'playlist', serverId, id: null, plexKey: key, title, thumb: thumb ?? p?.picture ?? null },
+      menu: { kind: 'playlist', libraryId, id: null, plexKey: key, title, thumb: thumb ?? p?.picture ?? null },
     }
   }
   const pinned = (p: Pin): Entry | null => {
@@ -267,21 +267,21 @@ function Sidebar({
           id: `album:${p.key}`,
           title: p.title,
           subtitle: p.subtitle,
-          pic: picture(serverId, p.thumb),
-          play: () => void start(serverId, { kind: 'album', key }, p.title),
+          pic: picture(libraryId, p.thumb),
+          play: () => void start(libraryId, { kind: 'album', key }, p.title),
           open: () => navigate(`/library/albums/${key}`),
-          menu: { kind: 'album', serverId, key, title: p.title, artist: p.subtitle, thumb: p.thumb },
+          menu: { kind: 'album', libraryId, key, title: p.title, artist: p.subtitle, thumb: p.thumb },
         }
       case 'artist':
         return {
           id: `artist:${p.key}`,
           title: p.title,
           subtitle: 'Artist',
-          pic: picture(serverId, p.thumb),
+          pic: picture(libraryId, p.thumb),
           round: true,
-          play: () => void start(serverId, { kind: 'artist', key }, p.title),
+          play: () => void start(libraryId, { kind: 'artist', key }, p.title),
           open: () => navigate(`/library/artists/${key}`),
-          menu: { kind: 'artist', serverId, key, title: p.title, thumb: p.thumb },
+          menu: { kind: 'artist', libraryId, key, title: p.title, thumb: p.thumb },
         }
       case 'playlist':
         return p.key.startsWith('plex:')
@@ -310,7 +310,7 @@ function Sidebar({
   )
   const radioEntries = ours.map(radio).filter(keep)
   const playlistEntries = [
-    ...inPlex.map((x) => playlist(x.id, x.name, playlistPicture(serverId, x))),
+    ...inPlex.map((x) => playlist(x.id, x.name, playlistPicture(libraryId, x))),
     ...plexOnes.map((x) => plexPlaylist(x.key, x.title, x.picture ?? null)),
   ].filter(keep)
   // Recently played leaves out what's in the sidebar already (a shown section of radios or
@@ -324,7 +324,7 @@ function Sidebar({
 
   const body: Record<SectionId, { items: ReactNode[]; empty: string; add?: { label: string; to: string } }> = {
     sessions: {
-      items: (sessions.data ?? []).map((x) => <SessionRow key={x.id} serverId={serverId} saved={x} rail={ui.rail} />),
+      items: (sessions.data ?? []).map((x) => <SessionRow key={x.id} libraryId={libraryId} saved={x} rail={ui.rail} />),
       empty: '',
     },
     pinned: {
@@ -502,14 +502,14 @@ function SidebarEditor({
 }
 
 /** A pin's picture: Plex's (an album, an artist) or one of ours (a playlist's image). */
-function picture(serverId: number, thumb: string | null | undefined): string | null {
+function picture(libraryId: number, thumb: string | null | undefined): string | null {
   if (!thumb) return null
-  return thumb.startsWith('/api/') ? thumb : imageUrl(serverId, thumb, 80)
+  return thumb.startsWith('/api/') ? thumb : imageUrl(libraryId, thumb, 80)
 }
 
 /** A playlist's picture: its own image, else its first album cover (as Plex has it). */
-function playlistPicture(serverId: number, p: Playlist): string | null {
-  if (p.art?.applied) return `/api/servers/${serverId}/playlists/${p.id}/image?v=${p.art.applied}`
+function playlistPicture(libraryId: number, p: Playlist): string | null {
+  if (p.art?.applied) return `/api/libraries/${libraryId}/playlists/${p.id}/image?v=${p.art.applied}`
   const covers = (p.last_result as { covers?: string[] }).covers ?? []
   return covers[0] ?? null
 }
@@ -749,15 +749,15 @@ function Bars({ moving }: { moving: boolean }) {
 }
 
 /** A saved session: its date stamp; hovering shows what it was, the song and the next two. */
-function SessionRow({ serverId, saved, rail }: { serverId: number; saved: SavedSession; rail: boolean }) {
+function SessionRow({ libraryId, saved, rail }: { libraryId: number; saved: SavedSession; rail: boolean }) {
   const qc = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [song, ...next] = saved.songs
-  const refresh = () => qc.invalidateQueries({ queryKey: sessionKeys.all(serverId) })
+  const refresh = () => qc.invalidateQueries({ queryKey: sessionKeys.all(libraryId) })
   const resume = async () => {
     setBusy(true)
     try {
-      await resumeSaved(serverId, saved)
+      await resumeSaved(libraryId, saved)
     } catch (error) {
       showError(errorMessage(error))
     } finally {
@@ -767,7 +767,7 @@ function SessionRow({ serverId, saved, rail }: { serverId: number; saved: SavedS
   }
   const forget = async () => {
     try {
-      await deleteSession(serverId, saved.id)
+      await deleteSession(libraryId, saved.id)
     } catch (error) {
       showError(errorMessage(error))
     }

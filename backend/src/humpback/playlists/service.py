@@ -65,7 +65,7 @@ async def select_songs(
     songs = await matching_songs(
         db,
         user_id=us.user_id,
-        server_id=us.server_id,
+        library_id=us.library_id,
         sections=list(us.music_section_keys),
         d=definition,
     )
@@ -120,7 +120,7 @@ async def build(
     if playlist is None:
         return
     us = await db.get(UserServer, playlist.user_server_id)
-    server = await db.get(Library, us.server_id) if us else None
+    server = await db.get(Library, us.library_id) if us else None
     if us is None or server is None:
         return
     playlist.status = "running"
@@ -220,23 +220,23 @@ async def m3u(db: AsyncSession, us: UserServer, playlist: Playlist, relative: bo
             )
             .outerjoin(
                 Artist,
-                (Artist.server_id == Track.server_id)
+                (Artist.library_id == Track.library_id)
                 & (Artist.rating_key == Track.artist_rating_key),
             )
-            .where(Track.server_id == us.server_id, Track.rating_key.in_(keys))
+            .where(Track.library_id == us.library_id, Track.rating_key.in_(keys))
         )
     ).all()
     by_key = {r[0]: r for r in rows}
     root = ""
     if relative:
-        server = await db.get(Library, us.server_id)
+        server = await db.get(Library, us.library_id)
         if server is not None and server.plex_path_prefix:
             root = server.plex_path_prefix.rstrip("/") + "/"
         else:
             first, last = (
                 await db.execute(
                     select(func.min(Track.file_path), func.max(Track.file_path)).where(
-                        Track.server_id == us.server_id,
+                        Track.library_id == us.library_id,
                         Track.section_key.in_(us.music_section_keys),
                     )
                 )

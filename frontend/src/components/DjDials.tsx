@@ -50,7 +50,7 @@ export function Dial({
 /** The DJ dials: which way a shuffled pick leans. They only change how likely songs are, so
  * a few others still mix in (except at the far ends of energy and heaviness). */
 export function DjDials({
-  serverId,
+  libraryId,
   value,
   onChange,
   own,
@@ -58,7 +58,7 @@ export function DjDials({
   shuffled,
   limited,
 }: {
-  serverId: number
+  libraryId: number
   value: DialValues
   onChange: (value: DialValues) => void
   /** The server's own dials (made on the Sonic page), by slug, where they can be used: those
@@ -70,10 +70,10 @@ export function DjDials({
   /** Without a size, every matching song is in, so only the far ends of energy and heaviness change anything. */
   limited: boolean
 }) {
-  const theirs = useOwnDials(serverId)
+  const theirs = useOwnDials(libraryId)
   const made = own && onOwnChange ? theirs : []
   const any = !sameDials(value, NO_DIALS) || made.some((d) => own?.[d.slug])
-  const { dials, bySound } = useDials(serverId, value)
+  const { dials, bySound } = useDials(libraryId, value)
   const heavy = dials.some((d) => d.name === 'heavy')
   return (
     <section aria-label="DJ dials" className="space-y-3 rounded-xl border border-border p-3">

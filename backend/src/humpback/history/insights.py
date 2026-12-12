@@ -79,8 +79,8 @@ _ARTISTS_BY_KEY = text(
     SELECT DISTINCT ON (ar.name_key) ar.name_key, ar.rating_key, ar.thumb
     FROM artists ar
     JOIN user_item_state s
-      ON s.user_id = :user_id AND s.server_id = ar.server_id AND s.rating_key = ar.rating_key
-    WHERE ar.server_id = :server_id AND ar.name_key = ANY(:keys)
+      ON s.user_id = :user_id AND s.library_id = ar.library_id AND s.rating_key = ar.rating_key
+    WHERE ar.library_id = :library_id AND ar.name_key = ANY(:keys)
     ORDER BY ar.name_key, ar.popularity DESC NULLS LAST, ar.rating_key
     """
 )
@@ -90,9 +90,9 @@ _ALBUM_BY_KEY = text(
     SELECT al.rating_key, al.thumb
     FROM albums al
     JOIN user_item_state s
-      ON s.user_id = :user_id AND s.server_id = al.server_id AND s.rating_key = al.rating_key
-    JOIN artists ar ON ar.server_id = al.server_id AND ar.rating_key = al.artist_rating_key
-    WHERE al.server_id = :server_id AND al.title_norm = :album_key AND ar.name_key = :artist_key
+      ON s.user_id = :user_id AND s.library_id = al.library_id AND s.rating_key = al.rating_key
+    JOIN artists ar ON ar.library_id = al.library_id AND ar.rating_key = al.artist_rating_key
+    WHERE al.library_id = :library_id AND al.title_norm = :album_key AND ar.name_key = :artist_key
     ORDER BY al.year NULLS LAST, al.rating_key
     LIMIT 1
     """
@@ -145,7 +145,7 @@ def _most(names: list[str]) -> str:
 async def on_this_day(
     db: AsyncSession,
     user_id: int,
-    server_id: int | None,
+    library_id: int | None,
     tz: ZoneInfo,
     today: dt.date,
     max_years: int = 10,
@@ -199,13 +199,13 @@ async def on_this_day(
             entry.album_match = (artist_key, album_key)
         years.append(entry)
 
-    if server_id is not None and years:
+    if library_id is not None and years:
         keys = sorted({k for y in years for k in y.artist_keys})
         found = {
             r.name_key: r
             for r in (
                 await db.execute(
-                    _ARTISTS_BY_KEY, {"user_id": user_id, "server_id": server_id, "keys": keys}
+                    _ARTISTS_BY_KEY, {"user_id": user_id, "library_id": library_id, "keys": keys}
                 )
             ).all()
         }
@@ -219,7 +219,7 @@ async def on_this_day(
                         _ALBUM_BY_KEY,
                         {
                             "user_id": user_id,
-                            "server_id": server_id,
+                            "library_id": library_id,
                             "artist_key": match_keys[0],
                             "album_key": match_keys[1],
                         },
@@ -271,10 +271,10 @@ _GENRES = text(
         SELECT DISTINCT ar.name_key, tg.name
         FROM artists ar
         JOIN user_item_state s
-          ON s.user_id = :user_id AND s.server_id = ar.server_id AND s.rating_key = ar.rating_key
-        JOIN item_tags it ON it.server_id = ar.server_id AND it.rating_key = ar.rating_key
+          ON s.user_id = :user_id AND s.library_id = ar.library_id AND s.rating_key = ar.rating_key
+        JOIN item_tags it ON it.library_id = ar.library_id AND it.rating_key = ar.rating_key
         JOIN tags tg ON tg.id = it.tag_id AND tg.kind = :tag_kind
-        WHERE ar.server_id = :server_id AND ar.name_key IS NOT NULL
+        WHERE ar.library_id = :library_id AND ar.name_key IS NOT NULL
     ),
     weights AS (
         SELECT name_key, name, 1.0 / count(*) OVER (PARTITION BY name_key) AS w
@@ -293,10 +293,10 @@ _YEAR_TOTALS = text(
         SELECT DISTINCT ar.name_key
         FROM artists ar
         JOIN user_item_state s
-          ON s.user_id = :user_id AND s.server_id = ar.server_id AND s.rating_key = ar.rating_key
-        JOIN item_tags it ON it.server_id = ar.server_id AND it.rating_key = ar.rating_key
+          ON s.user_id = :user_id AND s.library_id = ar.library_id AND s.rating_key = ar.rating_key
+        JOIN item_tags it ON it.library_id = ar.library_id AND it.rating_key = ar.rating_key
         JOIN tags tg ON tg.id = it.tag_id AND tg.kind = :tag_kind
-        WHERE ar.server_id = :server_id AND ar.name_key IS NOT NULL
+        WHERE ar.library_id = :library_id AND ar.name_key IS NOT NULL
     )
     SELECT year, sum(n)::int AS listens,
            coalesce(sum(n) FILTER (WHERE artist_key IN (SELECT name_key FROM genred)), 0)::int
@@ -314,11 +314,11 @@ _RELEASES = text(
     released AS (
         SELECT so.artist_key, so.track_key, min(al.year) AS released
         FROM songs so
-        JOIN tracks t ON t.server_id = :server_id AND t.title_norm = so.track_key
+        JOIN tracks t ON t.library_id = :library_id AND t.title_norm = so.track_key
         JOIN user_item_state s
-          ON s.user_id = :user_id AND s.server_id = t.server_id AND s.rating_key = t.rating_key
-        LEFT JOIN artists ar ON ar.server_id = t.server_id AND ar.rating_key = t.artist_rating_key
-        JOIN albums al ON al.server_id = t.server_id AND al.rating_key = t.album_rating_key
+          ON s.user_id = :user_id AND s.library_id = t.library_id AND s.rating_key = t.rating_key
+        LEFT JOIN artists ar ON ar.library_id = t.library_id AND ar.rating_key = t.artist_rating_key
+        JOIN albums al ON al.library_id = t.library_id AND al.rating_key = t.album_rating_key
         WHERE so.artist_key IN (t.artist_key, ar.name_key) AND al.year > 1000
         GROUP BY 1, 2
     )
@@ -348,14 +348,14 @@ TagKind = Literal["genre", "style", "mood"]
 async def taste(
     db: AsyncSession,
     user_id: int,
-    server_id: int,
+    library_id: int,
     tz: ZoneInfo,
     top_genres: int = 8,
     tag_kind: TagKind = "genre",
 ) -> Taste:
     """The user's genres (or the artists' styles or moods, in Plex) and the decades their
     music is from, per listening year."""
-    params = {"user_id": user_id, "server_id": server_id, "tz": tz.key, "tag_kind": tag_kind}
+    params = {"user_id": user_id, "library_id": library_id, "tz": tz.key, "tag_kind": tag_kind}
     totals = (await db.execute(_YEAR_TOTALS, params)).all()
     years = [r.year for r in totals]
     index = {year: i for i, year in enumerate(years)}
@@ -439,11 +439,11 @@ _SONGS = """
                bool_or(h.rating_key IS NOT NULL) AS hidden
         FROM tracks t
         JOIN user_item_state s
-          ON s.user_id = :user_id AND s.server_id = t.server_id AND s.rating_key = t.rating_key
-        LEFT JOIN albums al ON al.server_id = t.server_id AND al.rating_key = t.album_rating_key
+          ON s.user_id = :user_id AND s.library_id = t.library_id AND s.rating_key = t.rating_key
+        LEFT JOIN albums al ON al.library_id = t.library_id AND al.rating_key = t.album_rating_key
         LEFT JOIN hidden_songs h
-          ON h.user_id = :user_id AND h.server_id = t.server_id AND h.rating_key = t.rating_key
-        WHERE t.server_id = :server_id AND t.section_key = ANY(:sections)
+          ON h.user_id = :user_id AND h.library_id = t.library_id AND h.rating_key = t.rating_key
+        WHERE t.library_id = :library_id AND t.section_key = ANY(:sections)
         GROUP BY t.artist_rating_key, t.title_norm
     )
 """
@@ -468,10 +468,10 @@ _REDISCOVER_WHERE: dict[RediscoverKind, tuple[str, str]] = {
 }
 
 
-def _params(user_id: int, server_id: int, sections: list[str], now: dt.datetime) -> dict[str, Any]:
+def _params(user_id: int, library_id: int, sections: list[str], now: dt.datetime) -> dict[str, Any]:
     return {
         "user_id": user_id,
-        "server_id": server_id,
+        "library_id": library_id,
         "sections": sections,
         "loved": LOVED,
         "disliked": DISLIKED,
@@ -484,7 +484,7 @@ def _params(user_id: int, server_id: int, sections: list[str], now: dt.datetime)
 async def rediscover(
     db: AsyncSession,
     user_id: int,
-    server_id: int,
+    library_id: int,
     sections: list[str],
     kind: RediscoverKind,
     limit: int = 20,
@@ -502,15 +502,15 @@ async def rediscover(
                t.artist_rating_key,
                count(*) OVER () AS total
         FROM songs so
-        JOIN tracks t ON t.server_id = :server_id AND t.rating_key = so.rating_key
-        LEFT JOIN albums al ON al.server_id = t.server_id AND al.rating_key = t.album_rating_key
-        LEFT JOIN artists ar ON ar.server_id = t.server_id AND ar.rating_key = t.artist_rating_key
+        JOIN tracks t ON t.library_id = :library_id AND t.rating_key = so.rating_key
+        LEFT JOIN albums al ON al.library_id = t.library_id AND al.rating_key = t.album_rating_key
+        LEFT JOIN artists ar ON ar.library_id = t.library_id AND ar.rating_key = t.artist_rating_key
         WHERE {where} AND (:include_hidden OR NOT so.hidden)
         ORDER BY {order}
         LIMIT :limit
         """  # noqa: S608 - constant SQL fragments
     )
-    params = _params(user_id, server_id, sections, now or dt.datetime.now(dt.UTC))
+    params = _params(user_id, library_id, sections, now or dt.datetime.now(dt.UTC))
     rows = (
         await db.execute(query, params | {"limit": limit, "include_hidden": include_hidden})
     ).all()
@@ -536,7 +536,7 @@ async def rediscover(
 async def forgotten_keys(
     db: AsyncSession,
     user_id: int,
-    server_id: int,
+    library_id: int,
     sections: list[str],
     now: dt.datetime | None = None,
 ) -> list[int]:
@@ -544,7 +544,7 @@ async def forgotten_keys(
     ones hidden from Rediscover."""
     where, _ = _REDISCOVER_WHERE["forgotten"]
     query = text(f"{_SONGS} SELECT so.rating_key FROM songs so WHERE {where} AND NOT so.hidden")  # noqa: S608
-    params = _params(user_id, server_id, sections, now or dt.datetime.now(dt.UTC))
+    params = _params(user_id, library_id, sections, now or dt.datetime.now(dt.UTC))
     return list((await db.scalars(query, params)).all())
 
 
@@ -558,29 +558,29 @@ _LONG_UNHEARD = "so.plays > 0 AND so.last_played_at < :long_ago AND NOT so.hidde
 async def long_unheard_keys(
     db: AsyncSession,
     user_id: int,
-    server_id: int,
+    library_id: int,
     sections: list[str],
     now: dt.datetime | None = None,
 ) -> list[int]:
     """Every song last heard ten years ago or more (one release per song), for the playlist
     and station source; not the ones hidden from Rediscover."""
     query = text(f"{_SONGS} SELECT so.rating_key FROM songs so WHERE {_LONG_UNHEARD}")  # noqa: S608
-    params = {"user_id": user_id, "server_id": server_id, "sections": sections}
+    params = {"user_id": user_id, "library_id": library_id, "sections": sections}
     long_ago = (now or dt.datetime.now(dt.UTC)) - LONG_UNHEARD_AFTER
     return list((await db.scalars(query, params | {"long_ago": long_ago})).all())
 
 
 async def hide_song(
-    db: AsyncSession, user_id: int, server_id: int, rating_key: int, hide: bool
+    db: AsyncSession, user_id: int, library_id: int, rating_key: int, hide: bool
 ) -> None:
     """Hide a song from Rediscover, or show it again (every release of it). Caller commits."""
     if hide:
         await db.execute(
             text(
-                "INSERT INTO hidden_songs (user_id, server_id, rating_key)"
-                " VALUES (:user_id, :server_id, :rating_key) ON CONFLICT DO NOTHING"
+                "INSERT INTO hidden_songs (user_id, library_id, rating_key)"
+                " VALUES (:user_id, :library_id, :rating_key) ON CONFLICT DO NOTHING"
             ),
-            {"user_id": user_id, "server_id": server_id, "rating_key": rating_key},
+            {"user_id": user_id, "library_id": library_id, "rating_key": rating_key},
         )
         return
     await db.execute(
@@ -588,12 +588,12 @@ async def hide_song(
             """
             DELETE FROM hidden_songs h
             USING tracks t, tracks song
-            WHERE h.user_id = :user_id AND h.server_id = :server_id
-              AND t.server_id = :server_id AND t.rating_key = h.rating_key
-              AND song.server_id = :server_id AND song.rating_key = :rating_key
+            WHERE h.user_id = :user_id AND h.library_id = :library_id
+              AND t.library_id = :library_id AND t.rating_key = h.rating_key
+              AND song.library_id = :library_id AND song.rating_key = :rating_key
               AND t.artist_rating_key IS NOT DISTINCT FROM song.artist_rating_key
               AND t.title_norm = song.title_norm
             """
         ),
-        {"user_id": user_id, "server_id": server_id, "rating_key": rating_key},
+        {"user_id": user_id, "library_id": library_id, "rating_key": rating_key},
     )

@@ -51,7 +51,7 @@ export function PlexPlaysCard() {
       ) : (
         <ul className="divide-y divide-border">
           {capture.data.map((s) => (
-            <li key={s.server_id} className="space-y-1 py-2 first:pt-0 last:pb-0">
+            <li key={s.library_id} className="space-y-1 py-2 first:pt-0 last:pb-0">
               <div className="flex items-baseline justify-between gap-3 text-sm">
                 <span className="font-medium">{s.server_name}</span>
                 <span className="text-muted tabular-nums">

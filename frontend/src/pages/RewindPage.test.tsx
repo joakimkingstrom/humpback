@@ -26,15 +26,15 @@ beforeEach(() => {
     vi.fn(async (input: Request | string) => {
       const url = new URL(typeof input === 'string' ? input : input.url, 'http://localhost')
       const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
-      if (url.pathname === '/api/servers') return json(servers)
-      if (url.pathname === '/api/servers/1/sync')
+      if (url.pathname === '/api/libraries') return json(servers)
+      if (url.pathname === '/api/libraries/1/sync')
         return json({
           active: null,
           last: null,
           last_sync_at: null,
           counts: { artists: 1, albums: 1, tracks: 1, rated_tracks: 0, plays: 0 },
         })
-      if (url.pathname === '/api/servers/1/rate/sample') {
+      if (url.pathname === '/api/libraries/1/rate/sample') {
         samples.push(url)
         return json({ playable: true, reason: null, preview: { rating_key: 300, url: '/clip/300.m4a', start_ms: 0, quiet_intro: false } })
       }

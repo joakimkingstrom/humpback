@@ -23,19 +23,19 @@ from humpback.errors import LibraryError
 from humpback.ratings.queue import build_queue
 from humpback.ratings.service import NotRateable, set_rating, undo_last
 
-router = APIRouter(prefix="/api/servers/{server_id}", tags=["ratings"])
+router = APIRouter(prefix="/api/libraries/{library_id}", tags=["ratings"])
 
 
 @router.post("/rate/queue", response_model=list[RateItemOut])
 async def rate_queue(
-    server_id: int, body: RateQueueIn, db: DbDep, user: UserDep
+    library_id: int, body: RateQueueIn, db: DbDep, user: UserDep
 ) -> list[RateItemOut]:
     """The next items to rate. POST because the list of already-shown items can be long."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     items = await build_queue(
         db,
         user_id=user.id,
-        server_id=us.server_id,
+        library_id=us.library_id,
         sections=us.music_section_keys,
         kind=body.kind,
         pool=body.pool,
@@ -53,7 +53,7 @@ async def rate_queue(
     dependencies=[rate_limit("ratings", limit=300, window=60)],
 )
 async def rate(
-    server_id: int,
+    library_id: int,
     body: RatingIn,
     db: DbDep,
     user: UserDep,
@@ -62,14 +62,14 @@ async def rate(
     cipher: CipherDep,
 ) -> RatingOut:
     """Rate a song, album or artist in Plex (with your own Plex account)."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     client = writing_client(us, cipher, settings, http)
     try:
         state, _ = await set_rating(
             db,
             client,
             user_id=user.id,
-            server_id=us.server_id,
+            library_id=us.library_id,
             rating_key=body.rating_key,
             rating=None if body.rating is None else float(body.rating),
         )
@@ -84,7 +84,7 @@ async def rate(
 
 @router.post("/ratings/undo", response_model=RatingOut)
 async def undo(
-    server_id: int,
+    library_id: int,
     db: DbDep,
     user: UserDep,
     settings: SettingsDep,
@@ -92,10 +92,10 @@ async def undo(
     cipher: CipherDep,
 ) -> RatingOut:
     """Undo your latest rating on this server (repeatable, newest first)."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     client = writing_client(us, cipher, settings, http)
     try:
-        undone = await undo_last(db, client, user_id=user.id, server_id=us.server_id)
+        undone = await undo_last(db, client, user_id=user.id, library_id=us.library_id)
     except LibraryError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Plex didn't save it: {exc}") from exc
     if undone is None:
@@ -109,16 +109,17 @@ async def undo(
 _RATED = """
     FROM user_item_state s
     LEFT JOIN tracks t
-      ON s.item_type = 'track' AND t.server_id = s.server_id AND t.rating_key = s.rating_key
-    LEFT JOIN albums talb ON talb.server_id = t.server_id AND talb.rating_key = t.album_rating_key
-    LEFT JOIN artists tart ON tart.server_id = t.server_id AND tart.rating_key = t.artist_rating_key
+      ON s.item_type = 'track' AND t.library_id = s.library_id AND t.rating_key = s.rating_key
+    LEFT JOIN albums talb ON talb.library_id = t.library_id AND talb.rating_key = t.album_rating_key
+    LEFT JOIN artists tart
+      ON tart.library_id = t.library_id AND tart.rating_key = t.artist_rating_key
     LEFT JOIN albums al
-      ON s.item_type = 'album' AND al.server_id = s.server_id AND al.rating_key = s.rating_key
+      ON s.item_type = 'album' AND al.library_id = s.library_id AND al.rating_key = s.rating_key
     LEFT JOIN artists alart
-      ON alart.server_id = al.server_id AND alart.rating_key = al.artist_rating_key
+      ON alart.library_id = al.library_id AND alart.rating_key = al.artist_rating_key
     LEFT JOIN artists ar
-      ON s.item_type = 'artist' AND ar.server_id = s.server_id AND ar.rating_key = s.rating_key
-    WHERE s.user_id = :user_id AND s.server_id = :server_id AND s.section_key = ANY(:sections)
+      ON s.item_type = 'artist' AND ar.library_id = s.library_id AND ar.rating_key = s.rating_key
+    WHERE s.user_id = :user_id AND s.library_id = :library_id AND s.section_key = ANY(:sections)
       AND s.user_rating IS NOT NULL
       AND coalesce(t.rating_key, al.rating_key, ar.rating_key) IS NOT NULL
       AND (CAST(:kind AS text) IS NULL OR s.item_type = :kind)
@@ -130,7 +131,7 @@ _LATEST_EVENT = """
     LEFT JOIN LATERAL (
         SELECT e.id, e.old_rating, e.new_rating
         FROM rating_events e
-        WHERE e.user_id = s.user_id AND e.server_id = s.server_id
+        WHERE e.user_id = s.user_id AND e.library_id = s.library_id
           AND e.rating_key = s.rating_key AND e.undone_at IS NULL
         ORDER BY e.id DESC
         LIMIT 1
@@ -143,7 +144,7 @@ _RATED_WITH_UNDO = _RATED.replace("WHERE s.user_id", _LATEST_EVENT + " WHERE s.u
 
 @router.post("/ratings/{rating_key}/undo", response_model=RatingOut)
 async def undo_item(
-    server_id: int,
+    library_id: int,
     rating_key: int,
     db: DbDep,
     user: UserDep,
@@ -152,11 +153,11 @@ async def undo_item(
     cipher: CipherDep,
 ) -> RatingOut:
     """Undo your latest rating of one item (repeatable, stepping further back)."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     client = writing_client(us, cipher, settings, http)
     try:
         undone = await undo_last(
-            db, client, user_id=user.id, server_id=us.server_id, rating_key=rating_key
+            db, client, user_id=user.id, library_id=us.library_id, rating_key=rating_key
         )
     except LibraryError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Plex didn't save it: {exc}") from exc
@@ -169,10 +170,10 @@ async def undo_item(
 
 
 @router.get("/ratings/{rating_key}", response_model=RatingOut)
-async def item_rating(server_id: int, rating_key: int, db: DbDep, user: UserDep) -> RatingOut:
+async def item_rating(library_id: int, rating_key: int, db: DbDep, user: UserDep) -> RatingOut:
     """Your rating of one track, album or artist (for the stars in Play's quick menu)."""
-    us = await get_user_server(db, user, server_id)
-    state = await db.get(UserItemState, (user.id, us.server_id, rating_key))
+    us = await get_user_server(db, user, library_id)
+    state = await db.get(UserItemState, (user.id, us.library_id, rating_key))
     if state is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Item not found")
     return RatingOut(
@@ -182,7 +183,7 @@ async def item_rating(server_id: int, rating_key: int, db: DbDep, user: UserDep)
 
 @router.get("/ratings", response_model=RatedPage)
 async def rated(
-    server_id: int,
+    library_id: int,
     db: DbDep,
     user: UserDep,
     kind: Literal["track", "album", "artist"] | None = None,
@@ -191,10 +192,10 @@ async def rated(
 ) -> RatedPage:
     """Everything you've rated, the most recently rated first (in Plex or here). Items
     rated before Plex kept rating times come last."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     params = {
         "user_id": user.id,
-        "server_id": us.server_id,
+        "library_id": us.library_id,
         "sections": list(us.music_section_keys),
         "kind": kind,
         "offset": offset,

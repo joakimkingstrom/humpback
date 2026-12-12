@@ -59,7 +59,7 @@ describe('Layout', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: Request) =>
-        new URL(input.url).pathname === '/api/servers' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : json(),
+        new URL(input.url).pathname === '/api/libraries' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : json(),
       ),
     )
     phone(true)
@@ -76,7 +76,7 @@ describe('Layout', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: Request) =>
-        new URL(input.url).pathname === '/api/servers' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : json(),
+        new URL(input.url).pathname === '/api/libraries' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : json(),
       ),
     )
     phone(false)
@@ -98,7 +98,7 @@ describe('Layout', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: Request) =>
-        new URL(input.url).pathname === '/api/servers' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : json(),
+        new URL(input.url).pathname === '/api/libraries' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : json(),
       ),
     )
     phone(false)
@@ -135,7 +135,7 @@ describe('Layout', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: Request) =>
-        new URL(input.url).pathname === '/api/servers' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : json(),
+        new URL(input.url).pathname === '/api/libraries' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : json(),
       ),
     )
     phone(false)
@@ -171,7 +171,7 @@ describe('Layout', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: Request) =>
-        new URL(input.url).pathname === '/api/servers' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : json(),
+        new URL(input.url).pathname === '/api/libraries' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : json(),
       ),
     )
     phone(false)

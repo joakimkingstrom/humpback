@@ -49,7 +49,7 @@ Font = ImageFont.FreeTypeFont | ImageFont.ImageFont
 def cached_path(settings: Settings, track: Track, words: str, lossless: bool) -> Path:
     key = f"{VERSION}|{track.part_key}|{words}|{lossless}".encode()
     digest = hashlib.sha256(key).hexdigest()[:12]
-    return transcodes_dir(settings) / str(track.server_id) / f"{track.rating_key}-{digest}-tv.mp4"
+    return transcodes_dir(settings) / str(track.library_id) / f"{track.rating_key}-{digest}-tv.mp4"
 
 
 async def _fonts(http: httpx.AsyncClient, settings: Settings) -> tuple[Font, Font, Font]:

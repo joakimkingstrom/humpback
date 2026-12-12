@@ -43,22 +43,22 @@ const WORDS: Record<HeaderPicture, { own: string; none: string; upload: string; 
  * web (a header picture), an upload, and back to the most liked. Nothing is kept here:
  * `picked` is what's been chosen in the editor and not saved yet (undefined: nothing). */
 function Choices({
-  serverId,
+  libraryId,
   artist,
   kind,
   title,
   picked,
   onPick,
 }: {
-  serverId: number
+  libraryId: number
   artist: number
   kind: HeaderPicture
   title: string
   picked: HeaderChoice | undefined
   onPick: (choice: HeaderChoice) => void
 }) {
-  const found = useHeaderChoices(serverId, artist, kind)
-  const base = `/api/servers/${serverId}/library/artists/${artist}/fanart/${kind}`
+  const found = useHeaderChoices(libraryId, artist, kind)
+  const base = `/api/libraries/${libraryId}/library/artists/${artist}/fanart/${kind}`
   const words = WORDS[kind]
   const fit = kind === 'logo' ? 'max-h-full max-w-full object-contain p-3' : 'size-full object-cover'
   if (found.isPending) return <Spinner />
@@ -110,7 +110,7 @@ function Choices({
           <p className="font-medium">From the web</p>
           {now.search ? (
             <Found
-              serverId={serverId}
+              libraryId={libraryId}
               artist={artist}
               title={title}
               picked={picked !== null && typeof picked === 'object' && !(picked instanceof File) ? picked.token : null}
@@ -308,13 +308,13 @@ function HeaderPreview({
 /** Pictures the image search found, wide and big ones first, and only ones wide enough for
  * a header: of the artist, or what's typed. A click picks one (kept once saved). */
 function Found({
-  serverId,
+  libraryId,
   artist,
   title,
   picked,
   onChoose,
 }: {
-  serverId: number
+  libraryId: number
   artist: number
   title: string
   picked: string | null
@@ -322,7 +322,7 @@ function Found({
 }) {
   const [typed, setTyped] = useState('')
   const [asked, setAsked] = useState<string | null>(null)
-  const found = useHeaderSearch(serverId, artist, asked ?? '', asked !== null)
+  const found = useHeaderSearch(libraryId, artist, asked ?? '', asked !== null)
   return (
     <div className="space-y-3">
       <form
@@ -388,13 +388,13 @@ const AS_IT_IS: HeaderView = { spot: null, zoom: 1, across: 0.5 }
  * the library's own picture of the artist, which the header has until another is chosen.
  */
 export function ArtistHeaderChooser({
-  serverId,
+  libraryId,
   artist,
   title,
   libraryPicture,
   onDone,
 }: {
-  serverId: number
+  libraryId: number
   artist: number
   title: string
   libraryPicture?: string | null
@@ -406,10 +406,10 @@ export function ArtistHeaderChooser({
   const [logo, setLogo] = useState<HeaderChoice | undefined>(undefined)
   const [picture, setPicture] = useState<HeaderChoice | undefined>(undefined)
   const [view, setView] = useState<HeaderView | undefined>(undefined)
-  const background = useHeaderChoices(serverId, artist, 'background')
-  const logos = useHeaderChoices(serverId, artist, 'logo')
-  const save = useSaveHeader(serverId, artist)
-  const fanart = `/api/servers/${serverId}/library/artists/${artist}/fanart`
+  const background = useHeaderChoices(libraryId, artist, 'background')
+  const logos = useHeaderChoices(libraryId, artist, 'logo')
+  const save = useSaveHeader(libraryId, artist)
+  const fanart = `/api/libraries/${libraryId}/library/artists/${artist}/fanart`
   const pictureFile = useFileUrl(picture instanceof File ? picture : null)
   const logoFile = useFileUrl(logo instanceof File ? logo : null)
   // The picture the header has, whole: one chosen for it, else the library's own, else
@@ -457,7 +457,7 @@ export function ArtistHeaderChooser({
         />
         <Choices
           key={kind}
-          serverId={serverId}
+          libraryId={libraryId}
           artist={artist}
           kind={kind}
           title={title}
@@ -516,13 +516,13 @@ export function ArtistHeaderChooser({
 /** On an artist's page, for the server's owner (Play: in the header, beside its size button,
  * or by the name when the artist has no header picture; Explore: by the name): opens the chooser of the header's picture and logo for that artist. */
 export function ArtistHeaderButton({
-  serverId,
+  libraryId,
   artist,
   title,
   className,
   libraryPicture,
 }: {
-  serverId: number
+  libraryId: number
   artist: number
   title: string
   className: string
@@ -556,7 +556,7 @@ export function ArtistHeaderButton({
           fill
         >
           <ArtistHeaderChooser
-            serverId={serverId}
+            libraryId={libraryId}
             artist={artist}
             title={title}
             libraryPicture={libraryPicture}
@@ -577,8 +577,8 @@ export function ArtistLogosPage() {
   const { active } = useActiveServer()
   const [q, setQ] = useState('')
   const [artist, setArtist] = useState<{ key: number; title: string } | null>(null)
-  const serverId = active?.id ?? 0
-  const artists = useArtists(serverId, q.trim(), 'title', null)
+  const libraryId = active?.id ?? 0
+  const artists = useArtists(libraryId, q.trim(), 'title', null)
   if (!active) return <Spinner />
   if (!active.is_owner) return <Notice>Only the server’s owner chooses the artists’ headers.</Notice>
   const matches = q.trim().length >= 2 ? (artists.data?.pages[0]?.items ?? []).slice(0, 8) : []
@@ -621,7 +621,7 @@ export function ArtistLogosPage() {
         {!artist && q.trim().length >= 2 && !artists.isPending && matches.length === 0 && (
           <p className="text-muted">No artist by that name.</p>
         )}
-        {artist && <ArtistHeaderChooser key={artist.key} serverId={serverId} artist={artist.key} title={artist.title} />}
+        {artist && <ArtistHeaderChooser key={artist.key} libraryId={libraryId} artist={artist.key} title={artist.title} />}
       </div>
     </Card>
   )

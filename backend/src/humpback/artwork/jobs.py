@@ -52,16 +52,16 @@ async def job_artists(db: AsyncSession, job: ArtworkJob, us: UserServer) -> list
         .join(
             UserItemState,
             (UserItemState.user_id == us.user_id)
-            & (UserItemState.server_id == Artist.server_id)
+            & (UserItemState.library_id == Artist.library_id)
             & (UserItemState.rating_key == Artist.rating_key),
         )
         .outerjoin(
             ArtistArtwork,
-            (ArtistArtwork.server_id == Artist.server_id)
+            (ArtistArtwork.library_id == Artist.library_id)
             & (ArtistArtwork.rating_key == Artist.rating_key),
         )
         .where(
-            Artist.server_id == us.server_id,
+            Artist.library_id == us.library_id,
             Artist.section_key.in_(us.music_section_keys),
             *filters,
         )
@@ -86,7 +86,7 @@ async def run_fanart(
     await db.commit()
     for key in keys[done:]:
         await check_stop(db, ArtworkJob, job.id)
-        artist = await db.get(Artist, (us.server_id, key))
+        artist = await db.get(Artist, (us.library_id, key))
         if artist is not None:
             try:
                 mbid = await art.artist_mbid(db, http, settings, artist)
@@ -140,7 +140,7 @@ async def run_text(
     await db.commit()
     for key in keys[done:]:
         await check_stop(db, ArtworkJob, job.id)
-        artist = await db.get(Artist, (us.server_id, key))
+        artist = await db.get(Artist, (us.library_id, key))
         if artist is not None:
             pick = random.Random(f"{job.id}:{key}")  # noqa: S311 - not for security
             try:

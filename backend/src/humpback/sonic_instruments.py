@@ -94,11 +94,11 @@ def _mark(path: Path) -> str | None:
     return seen.hexdigest()[:16]
 
 
-async def hear(db: AsyncSession, sonic_db: Path, server_id: int) -> int | None:
+async def hear(db: AsyncSession, sonic_db: Path, library_id: int) -> int | None:
     """Work out which instruments are heard in each of the server's analysed tracks, when
     the analyser's words or the analysed tracks have changed. Returns how many (track,
     instrument) pairs were kept; None when nothing was done."""
-    found = await db.get(SonicImport, server_id)
+    found = await db.get(SonicImport, library_id)
     if found is None:
         return None
     try:
@@ -107,7 +107,7 @@ async def hear(db: AsyncSession, sonic_db: Path, server_id: int) -> int | None:
         return None
     ours = set(
         await db.scalars(
-            select(TrackAnalysis.audio_id).where(TrackAnalysis.server_id == server_id).distinct()
+            select(TrackAnalysis.audio_id).where(TrackAnalysis.library_id == library_id).distinct()
         )
     )
     state = dict(found.dials or {})
@@ -122,13 +122,13 @@ async def hear(db: AsyncSession, sonic_db: Path, server_id: int) -> int | None:
             names, rows = await asyncio.to_thread(_heard, sonic_db, ours)
         except sonic_file.Unreadable:
             return None
-    await db.execute(delete(TrackInstrument).where(TrackInstrument.server_id == server_id))
+    await db.execute(delete(TrackInstrument).where(TrackInstrument.library_id == library_id))
     for start in range(0, len(rows), 5000):
         await db.execute(
             insert(TrackInstrument),
             [
                 {
-                    "server_id": server_id,
+                    "library_id": library_id,
                     "audio_id": audio_id,
                     "name": names[which],
                     "share": share,
@@ -143,15 +143,15 @@ async def hear(db: AsyncSession, sonic_db: Path, server_id: int) -> int | None:
     return len(rows)
 
 
-async def instruments(db: AsyncSession, server_id: int) -> list[tuple[str, int]]:
+async def instruments(db: AsyncSession, library_id: int) -> list[tuple[str, int]]:
     """Every instrument the analyser knows, with how many of the server's tracks have it."""
-    found = await db.get(SonicImport, server_id)
+    found = await db.get(SonicImport, library_id)
     names = ((found.dials if found else None) or {}).get("instruments", {}).get("names") or []
     counts = dict(
         (
             await db.execute(
                 select(TrackInstrument.name, func.count())
-                .where(TrackInstrument.server_id == server_id, TrackInstrument.share >= HAS)
+                .where(TrackInstrument.library_id == library_id, TrackInstrument.share >= HAS)
                 .group_by(TrackInstrument.name)
             )
         ).all()
@@ -159,18 +159,18 @@ async def instruments(db: AsyncSession, server_id: int) -> list[tuple[str, int]]
     return [(name, int(counts.get(name, 0))) for name in names]
 
 
-async def having(db: AsyncSession, server_id: int, name: str, much: int) -> dict[int, float]:
+async def having(db: AsyncSession, library_id: int, name: str, much: int) -> dict[int, float]:
     """Every track the instrument is heard in at least that much (MUCH), each copy of it:
     {rating key: the share of the track it's heard in}."""
     rows = await db.execute(
         select(TrackAnalysis.rating_key, TrackInstrument.share)
         .join(
             TrackInstrument,
-            (TrackAnalysis.server_id == TrackInstrument.server_id)
+            (TrackAnalysis.library_id == TrackInstrument.library_id)
             & (TrackAnalysis.audio_id == TrackInstrument.audio_id),
         )
         .where(
-            TrackInstrument.server_id == server_id,
+            TrackInstrument.library_id == library_id,
             TrackInstrument.name == name,
             TrackInstrument.share >= MUCH[much],
         )
@@ -179,13 +179,13 @@ async def having(db: AsyncSession, server_id: int, name: str, much: int) -> dict
 
 
 async def in_track(
-    db: AsyncSession, server_id: int, audio_id: str, count: int = 6
+    db: AsyncSession, library_id: int, audio_id: str, count: int = 6
 ) -> list[tuple[str, float, str]]:
     """The instruments a track has (HAS or more of it): (name, share, along), the most first."""
     rows = await db.execute(
         select(TrackInstrument.name, TrackInstrument.share, TrackInstrument.along)
         .where(
-            TrackInstrument.server_id == server_id,
+            TrackInstrument.library_id == library_id,
             TrackInstrument.audio_id == audio_id,
             TrackInstrument.share >= HAS,
         )
@@ -196,7 +196,7 @@ async def in_track(
 
 
 async def tracks(
-    db: AsyncSession, server_id: int, name: str, count: int
+    db: AsyncSession, library_id: int, name: str, count: int
 ) -> list[tuple[int, float, str]]:
     """The tracks with the most of an instrument: (rating key, share, along), the most
     first; one copy of each audio."""
@@ -204,11 +204,11 @@ async def tracks(
         select(func.min(TrackAnalysis.rating_key), TrackInstrument.share, TrackInstrument.along)
         .join(
             TrackAnalysis,
-            (TrackAnalysis.server_id == TrackInstrument.server_id)
+            (TrackAnalysis.library_id == TrackInstrument.library_id)
             & (TrackAnalysis.audio_id == TrackInstrument.audio_id),
         )
         .where(
-            TrackInstrument.server_id == server_id,
+            TrackInstrument.library_id == library_id,
             TrackInstrument.name == name,
             TrackInstrument.share >= HAS,
         )

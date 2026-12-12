@@ -56,19 +56,19 @@ export function TagEditingPage() {
   const { active, blocker } = useLibraryServer()
   if (blocker) return blocker
   if (!active!.is_owner) return <Notice>Only the server's owner can edit its files' tags.</Notice>
-  return <TagEditing serverId={active!.id} />
+  return <TagEditing libraryId={active!.id} />
 }
 
-function TagEditing({ serverId }: { serverId: number }) {
-  const summary = useFilesSummary(serverId)
+function TagEditing({ libraryId }: { libraryId: number }) {
+  const summary = useFilesSummary(libraryId)
   const [issue, setIssue] = useState<AlbumIssue>('any')
   const [query, setQuery] = useState('')
   const q = useDeferredValue(query.trim())
   const [offset, setOffset] = useState(0)
   const [hideSkipped, setHideSkipped] = useHideSkipped()
   const skippedWithin = hideSkipped ? SKIPPED_DAYS : 0
-  const page = useAlbumIssues(serverId, issue, q, offset, PAGE, skippedWithin)
-  const refreshList = useRefreshFiles(serverId)
+  const page = useAlbumIssues(libraryId, issue, q, offset, PAGE, skippedWithin)
+  const refreshList = useRefreshFiles(libraryId)
   const [selected, setSelected] = useState<Map<number, AlbumIssues>>(new Map())
   const [action, setAction] = useState<Action | null>(null)
   const [batch, setBatch] = useState(0) // a new MusicBrainz dialog for the next albums
@@ -83,7 +83,7 @@ function TagEditing({ serverId }: { serverId: number }) {
   const nextBatch = async () => {
     const next: AlbumIssues[] = []
     for (let from = 0; next.length < PAGE; from += 200) {
-      const found = await bulk.albumIssues(serverId, issue, q, from, 200, skippedWithin)
+      const found = await bulk.albumIssues(libraryId, issue, q, from, 200, skippedWithin)
       for (const a of found.items) {
         if (next.length < PAGE && !written.has(a.rating_key) && !offered.current.has(a.rating_key)) next.push(a)
       }
@@ -242,12 +242,12 @@ function TagEditing({ serverId }: { serverId: number }) {
             {items.map((a) => (
               <AlbumRow
                 key={a.rating_key}
-                serverId={serverId}
+                libraryId={libraryId}
                 album={a}
                 checked={selected.has(a.rating_key)}
                 onToggle={() => toggle(a)}
                 onUnskip={async () => {
-                  await bulk.unskipAlbum(serverId, a.rating_key)
+                  await bulk.unskipAlbum(libraryId, a.rating_key)
                   await refreshList()
                 }}
               />
@@ -284,7 +284,7 @@ function TagEditing({ serverId }: { serverId: number }) {
       {action === 'musicbrainz' && (
         <BulkMusicBrainz
           key={batch}
-          serverId={serverId}
+          libraryId={libraryId}
           albums={chosen}
           canWrite={canWrite}
           onWritten={onWritten}
@@ -293,24 +293,24 @@ function TagEditing({ serverId }: { serverId: number }) {
           onClose={closeAction}
         />
       )}
-      {action === 'rename' && <BulkRename serverId={serverId} albums={chosen} canWrite={canWrite} onClose={() => setAction(null)} />}
+      {action === 'rename' && <BulkRename libraryId={libraryId} albums={chosen} canWrite={canWrite} onClose={() => setAction(null)} />}
       {action === 'lyrics' && (
-        <LyricsDialog serverId={serverId} albums={chosen.map((a) => a.rating_key)} canWrite={canWrite} onClose={() => setAction(null)} />
+        <LyricsDialog libraryId={libraryId} albums={chosen.map((a) => a.rating_key)} canWrite={canWrite} onClose={() => setAction(null)} />
       )}
-      {action === 'quality' && <SoundQualityDialog serverId={serverId} onClose={() => setAction(null)} />}
-      {action === 'duplicates' && <DuplicatesDialog serverId={serverId} canWrite={canWrite} onClose={() => setAction(null)} />}
+      {action === 'quality' && <SoundQualityDialog libraryId={libraryId} onClose={() => setAction(null)} />}
+      {action === 'duplicates' && <DuplicatesDialog libraryId={libraryId} canWrite={canWrite} onClose={() => setAction(null)} />}
     </div>
   )
 }
 
 function AlbumRow({
-  serverId,
+  libraryId,
   album: a,
   checked,
   onToggle,
   onUnskip,
 }: {
-  serverId: number
+  libraryId: number
   album: AlbumIssues
   checked: boolean
   onToggle: () => void
@@ -328,7 +328,7 @@ function AlbumRow({
   return (
     <li className="flex items-center gap-3 px-3 py-2">
       <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`Select ${a.title}`} className="shrink-0" />
-      <Artwork serverId={serverId} path={a.thumb} title={a.title} size={64} className="size-12 shrink-0" />
+      <Artwork libraryId={libraryId} path={a.thumb} title={a.title} size={64} className="size-12 shrink-0" />
       <div className="min-w-0 flex-1">
         <Link to={`/library/albums/${a.rating_key}`} className="block truncate text-sm font-medium hover:underline">
           {a.title}
@@ -460,7 +460,7 @@ function WriteState({ state }: { state: 'writing' | 'written' | string | undefin
 }
 
 function BulkMusicBrainz({
-  serverId,
+  libraryId,
   albums,
   canWrite,
   onWritten,
@@ -468,7 +468,7 @@ function BulkMusicBrainz({
   onNext,
   onClose,
 }: {
-  serverId: number
+  libraryId: number
   albums: AlbumIssues[]
   canWrite: boolean
   onWritten?: (key: number) => void
@@ -484,17 +484,17 @@ function BulkMusicBrainz({
   const [acceptedAll, setAcceptedAll] = useState(0)
   const [loadingNext, setLoadingNext] = useState(false)
   const [noMore, setNoMore] = useState(false)
-  const { results } = useEach<MbBest>(albums, (a) => bulk.best(serverId, a.rating_key))
+  const { results } = useEach<MbBest>(albums, (a) => bulk.best(libraryId, a.rating_key))
   const { writes, write } = useWrites(onWritten)
   const [skipped, setSkipped] = useState<Set<number>>(new Set())
   const [skippedRest, setSkippedRest] = useState(0)
   // Skipped albums are remembered, so the list can leave them out for a while.
   const skip = (keys: number[]) => {
     setSkipped((s) => new Set([...s, ...keys]))
-    void bulk.skipAlbums(serverId, keys).catch(() => {})
+    void bulk.skipAlbums(libraryId, keys).catch(() => {})
   }
-  const refresh = useRefreshFiles(serverId)
-  const accept = (a: AlbumIssues, best: MbBest) => write(a.rating_key, () => bulk.applyRelease(serverId, a.rating_key, best.release!.id))
+  const refresh = useRefreshFiles(libraryId)
+  const accept = (a: AlbumIssues, best: MbBest) => write(a.rating_key, () => bulk.applyRelease(libraryId, a.rating_key, best.release!.id))
   const clear = albums.filter((a) => {
     const best = results[a.rating_key]?.value
     return best?.clear && best.changes > 0 && !writes[a.rating_key] && !skipped.has(a.rating_key)
@@ -651,21 +651,21 @@ function BulkMusicBrainz({
   )
 }
 
-async function waitForPlan(serverId: number, jobId: number, stopped: () => boolean): Promise<RenamePlan> {
+async function waitForPlan(libraryId: number, jobId: number, stopped: () => boolean): Promise<RenamePlan> {
   for (;;) {
-    const plan = await bulk.renamePlan(serverId, jobId)
+    const plan = await bulk.renamePlan(libraryId, jobId)
     if (plan.job.status === 'succeeded' || plan.job.status === 'failed' || stopped()) return plan
     await new Promise((resolve) => setTimeout(resolve, 1000))
   }
 }
 
 function BulkRename({
-  serverId,
+  libraryId,
   albums,
   canWrite,
   onClose,
 }: {
-  serverId: number
+  libraryId: number
   albums: AlbumIssues[]
   canWrite: boolean
   onClose: () => void
@@ -681,13 +681,13 @@ function BulkRename({
   const { results, go } = useEach(
     albums,
     async (a) => {
-      const job = await bulk.planRenames(serverId, a.rating_key, template.trim())
-      return waitForPlan(serverId, job.id, () => closed.current)
+      const job = await bulk.planRenames(libraryId, a.rating_key, template.trim())
+      return waitForPlan(libraryId, job.id, () => closed.current)
     },
     false,
   )
   const { writes, write } = useWrites()
-  const refresh = useRefreshFiles(serverId)
+  const refresh = useRefreshFiles(libraryId)
   const [moving, setMoving] = useState(false)
   const checked = Object.keys(results).length > 0
   const looking = checked && albums.some((a) => !results[a.rating_key] || results[a.rating_key].busy)
@@ -738,7 +738,7 @@ function BulkRename({
               busy={moving}
               onClick={async () => {
                 setMoving(true)
-                for (const a of todo) await write(a.rating_key, () => bulk.applyRenames(serverId, results[a.rating_key]!.value!.job.id))
+                for (const a of todo) await write(a.rating_key, () => bulk.applyRenames(libraryId, results[a.rating_key]!.value!.job.id))
                 setMoving(false)
               }}
             >

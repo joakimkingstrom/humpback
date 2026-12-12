@@ -47,11 +47,11 @@ def _restored(field: str, value: Any) -> Any:
 
 
 async def _item(
-    db: AsyncSession, kind: str, server_id: int, rating_key: int
+    db: AsyncSession, kind: str, library_id: int, rating_key: int
 ) -> Artist | Album | None:
     if kind == "albums":
-        return await db.get(Album, (server_id, rating_key))
-    return await db.get(Artist, (server_id, rating_key))
+        return await db.get(Album, (library_id, rating_key))
+    return await db.get(Artist, (library_id, rating_key))
 
 
 async def remember(
@@ -61,15 +61,15 @@ async def remember(
     Pass the result to `keep` once the change is made."""
     model = AlbumCover if kind == "albums" else ArtistArtwork
     fields = _COVER_FIELDS if kind == "albums" else _ARTIST_FIELDS
-    row = await db.get(model, (job.server_id, rating_key))
+    row = await db.get(model, (job.library_id, rating_key))
     if isinstance(client, LibraryClient):
         # A library of our own: the picture chosen before (if any), and the one shown.
         own_kind: own_pictures.Kind = "album" if kind == "albums" else "artist"
-        item = await _item(db, kind, job.server_id, rating_key)
+        item = await _item(db, kind, job.library_id, rating_key)
         return {
             "poster": None,
             "own": {
-                "chosen": (await own_pictures.chosen(db, job.server_id, own_kind)).get(rating_key),
+                "chosen": (await own_pictures.chosen(db, job.library_id, own_kind)).get(rating_key),
                 "shown": item.thumb if item is not None else None,
             },
             "record": {f: _plain(getattr(row, f)) for f in fields} if row is not None else None,
@@ -100,11 +100,11 @@ async def put_back(db: AsyncSession, client: AnyClient, job: ArtworkJob) -> int:
         for key, before in ((job.undo or {}).get(kind) or {}).items():
             rating_key = int(key)
             if before.get("own") is not None:
-                item = await _item(db, kind, job.server_id, rating_key)
+                item = await _item(db, kind, job.library_id, rating_key)
                 if item is not None:
                     own = before["own"]
                     await own_pictures.put_back(db, item, own.get("chosen"), own.get("shown"))
-            row = await db.get(model, (job.server_id, rating_key))
+            row = await db.get(model, (job.library_id, rating_key))
             if row is not None:
                 record = before.get("record") or {}
                 for field in fields:

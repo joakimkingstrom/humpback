@@ -23,7 +23,7 @@ beforeEach(() => {
             thumb_url: null,
             is_admin: true,
           })
-        case '/api/servers':
+        case '/api/libraries':
           return json([
             {
               id: 1,
@@ -36,7 +36,7 @@ beforeEach(() => {
               music_section_keys: ['3'],
             },
           ])
-        case '/api/servers/1/sync':
+        case '/api/libraries/1/sync':
           return json({
             active: null,
             last: null,
@@ -133,9 +133,9 @@ beforeEach(() => {
             ],
             heatmap: [],
           })
-        case '/api/servers/1/library/recent':
+        case '/api/libraries/1/library/recent':
           return json([{ rating_key: 202, title: 'Dummy', subtitle: 'Portishead', thumb: null, added_at: '2026-11-20T10:00:00Z' }])
-        case '/api/servers/1/ratings':
+        case '/api/libraries/1/ratings':
           return json({
             items: [
               {

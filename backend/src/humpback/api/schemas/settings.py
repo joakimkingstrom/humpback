@@ -87,7 +87,7 @@ class GigPlaylistOut(BaseModel):
     songs: int = Field(description="Songs found in the library (0: none, so no playlist).")
     playlist_id: int | None = Field(description="None: none made, or deleted since.")
     name: str | None
-    server_id: int | None = Field(description="The library it's in.")
+    library_id: int | None = Field(description="The library it's in.")
     status: str | None
 
 

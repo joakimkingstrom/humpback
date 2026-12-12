@@ -19,10 +19,10 @@ import { aboutText } from '../aboutText'
 /** About (the artist, the album) and the lyrics following the song: in now playing's panel,
  * and in the panel beside the page. */
 
-export function useLyrics(serverId: number, ratingKey: number) {
+export function useLyrics(libraryId: number, ratingKey: number) {
   return useQuery<Lyrics>({
-    queryKey: ['player', serverId, 'lyrics', ratingKey],
-    queryFn: () => fetchLyrics(serverId, ratingKey),
+    queryKey: ['player', libraryId, 'lyrics', ratingKey],
+    queryFn: () => fetchLyrics(libraryId, ratingKey),
     staleTime: 60 * 60_000,
   })
 }
@@ -34,23 +34,23 @@ const sameName = (a: string, b: string) => a.localeCompare(b, undefined, { sensi
 /** The artist About is about: the track's own when it isn't its album's (a compilation's, a
  * Various Artists album's track: Chet Baker, not Various Artists), found in the library by name;
  * else, or when it's not in the library, the album's. */
-function useAboutArtist(serverId: number, item: QueueItem) {
-  const albumArtist = useArtist(serverId, item.artist_rating_key ?? 0)
+function useAboutArtist(libraryId: number, item: QueueItem) {
+  const albumArtist = useArtist(libraryId, item.artist_rating_key ?? 0)
   const own = item.artist?.trim() ?? ''
   const other = Boolean(own && albumArtist.data && !sameName(albumArtist.data.title, own))
-  const search = useLibrarySearch(other ? serverId : null, other ? firstCredit(own) : '')
+  const search = useLibrarySearch(other ? libraryId : null, other ? firstCredit(own) : '')
   const hits = search.data?.artists ?? []
   const found = other ? (hits.find((h) => sameName(h.title, own)) ?? hits.find((h) => sameName(h.title, firstCredit(own)))) : undefined
   // (Still looking: nothing yet, rather than the album's artist for a moment.)
   const key = found?.rating_key ?? (other && search.isPending ? 0 : (item.artist_rating_key ?? 0))
-  const chosen = useArtist(serverId, found ? found.rating_key : 0)
+  const chosen = useArtist(libraryId, found ? found.rating_key : 0)
   return { key, data: found ? chosen.data : key ? albumArtist.data : undefined }
 }
 
-export function About({ serverId, item }: { serverId: number; item: QueueItem }) {
-  const artist = useAboutArtist(serverId, item)
-  const album = useAlbum(serverId, item.album_rating_key ?? 0)
-  const members = useArtistMembers(serverId, artist.key)
+export function About({ libraryId, item }: { libraryId: number; item: QueueItem }) {
+  const artist = useAboutArtist(libraryId, item)
+  const album = useAlbum(libraryId, item.album_rating_key ?? 0)
+  const members = useArtistMembers(libraryId, artist.key)
   const navigate = useNavigate()
   const go = (to: string) => {
     closeNowPlaying()
@@ -73,12 +73,12 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
     ...(a?.country ? [['From', countryName(a.country)] as [string, string]] : []),
     ...(genres.length ? [[genres.length > 1 ? 'Genres' : 'Genre', genres.join(', ')] as [string, string]] : []),
   ]
-  const picture = a ? imageUrl(serverId, a.art ?? a.thumb, 900) : null
+  const picture = a ? imageUrl(libraryId, a.art ?? a.thumb, 900) : null
   return (
     <div className="relative space-y-6 text-sm leading-relaxed">
       {a && (
         <section className="relative">
-          <ArtistPicture key={a.rating_key} serverId={serverId} artistKey={a.rating_key} plex={picture} />
+          <ArtistPicture key={a.rating_key} libraryId={libraryId} artistKey={a.rating_key} plex={picture} />
           <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">About the artist</p>
           <h3 className="mb-2 flex items-center gap-2 font-display text-2xl font-bold">
             <button
@@ -86,7 +86,7 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
               data-click="open"
               onClick={() => go(`/library/artists/${a.rating_key}`)}
               className="text-left hover:underline"
-              {...menuProps({ kind: 'artist', serverId, key: a.rating_key, title: a.title, thumb: a.thumb })}
+              {...menuProps({ kind: 'artist', libraryId, key: a.rating_key, title: a.title, thumb: a.thumb })}
             >
               {a.title}
             </button>
@@ -143,7 +143,7 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
               className="font-semibold hover:underline"
               {...menuProps({
                 kind: 'album',
-                serverId,
+                libraryId,
                 key: al.rating_key,
                 title: al.title,
                 artist: al.artist_title,
@@ -186,7 +186,7 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
           </p>
         </section>
       )}
-      <TrackSound key={item.rating_key} serverId={serverId} ratingKey={item.rating_key} />
+      <TrackSound key={item.rating_key} libraryId={libraryId} ratingKey={item.rating_key} />
       {a && a.similar.length > 0 && (
         <section className="relative">
           <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Similar</h4>
@@ -199,12 +199,12 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
                   data-click="open"
                   onClick={() => go(`/library/artists/${x.rating_key}`)}
                   className={pillClass()}
-                  {...menuProps({ kind: 'artist', serverId, key: x.rating_key, title: x.name })}
+                  {...menuProps({ kind: 'artist', libraryId, key: x.rating_key, title: x.name })}
                 >
                   {x.name}
                 </button>
               ) : (
-                <OutsideArtist key={x.name} serverId={serverId} name={x.name} className={pillClass('plain')} />
+                <OutsideArtist key={x.name} libraryId={libraryId} name={x.name} className={pillClass('plain')} />
               ),
             )}
           </div>
@@ -225,8 +225,8 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
 
 /** The artist's picture: Plex's when it has one, else fanart.tv's background; nothing when
  * neither has one. */
-function ArtistPicture({ serverId, artistKey, plex }: { serverId: number; artistKey: number; plex: string | null }) {
-  const fanart = `/api/servers/${serverId}/library/artists/${artistKey}/fanart/background`
+function ArtistPicture({ libraryId, artistKey, plex }: { libraryId: number; artistKey: number; plex: string | null }) {
+  const fanart = `/api/libraries/${libraryId}/library/artists/${artistKey}/fanart/background`
   const [src, setSrc] = useState<string | null>(plex ?? fanart)
   if (!src) return null
   return (
@@ -260,8 +260,8 @@ function Initials({ name }: { name: string }) {
 
 /** The lyrics, following the song: the line being sung lit (and kept in view), its words lit
  * as they're sung when the file has them; a click on a line goes there. */
-export function LyricsView({ serverId, item, player }: { serverId: number; item: QueueItem; player: PlayerState }) {
-  const lyrics = useLyrics(serverId, item.rating_key)
+export function LyricsView({ libraryId, item, player }: { libraryId: number; item: QueueItem; player: PlayerState }) {
+  const lyrics = useLyrics(libraryId, item.rating_key)
   const box = useRef<HTMLOListElement>(null)
   const ms = player.position * 1000
   const lines = lyrics.data?.lines ?? []

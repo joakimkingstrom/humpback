@@ -62,13 +62,13 @@ async def test_appears_on(app: FastAPI, plex: FakePlex) -> None:
     }  # fmt: skip
     owner, sid = await owner_with_own_library(app, more)
 
-    found = (await owner.get(f"/api/servers/{sid}/library/artists/100/appears-on")).json()
+    found = (await owner.get(f"/api/libraries/{sid}/library/artists/100/appears-on")).json()
     assert [
         (a["title"], a["artist_title"], a["artist_rating_key"], [s["title"] for s in a["songs"]])
         for a in found["albums"]
     ] == [("Dummy", "Portishead", 101, ["Roads", "Sour Times (feat. Radiohead)"])]
     # Their own albums aren't "appears on", and nobody credits Portishead.
-    other = (await owner.get(f"/api/servers/{sid}/library/artists/101/appears-on")).json()
+    other = (await owner.get(f"/api/libraries/{sid}/library/artists/101/appears-on")).json()
     assert other == {"albums": []}
-    missing = await owner.get(f"/api/servers/{sid}/library/artists/999/appears-on")
+    missing = await owner.get(f"/api/libraries/{sid}/library/artists/999/appears-on")
     assert missing.status_code == 404

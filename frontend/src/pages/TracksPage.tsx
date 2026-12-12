@@ -57,7 +57,7 @@ type Column = {
   /** Sorted the other way first (most first). */
   most?: boolean
   right?: boolean
-  cell: (r: TrackRow, serverId: number) => ReactNode
+  cell: (r: TrackRow, libraryId: number) => ReactNode
 }
 
 const dash = <span className="text-muted/60">–</span>
@@ -68,13 +68,13 @@ const COLUMNS: Record<ColumnId, Column> = {
     label: 'Artist',
     width: 200,
     sort: 'artist',
-    cell: (r, serverId) =>
+    cell: (r, libraryId) =>
       r.artist_rating_key ? (
         <Link
           to={`/library/artists/${r.artist_rating_key}`}
           className="truncate hover:underline"
           onClick={(e) => e.stopPropagation()}
-          {...menuProps({ kind: 'artist', serverId, key: r.artist_rating_key, title: r.artist ?? 'Artist' })}
+          {...menuProps({ kind: 'artist', libraryId, key: r.artist_rating_key, title: r.artist ?? 'Artist' })}
         >
           {r.artist}
         </Link>
@@ -86,7 +86,7 @@ const COLUMNS: Record<ColumnId, Column> = {
     label: 'Album',
     width: 220,
     sort: 'album',
-    cell: (r, serverId) =>
+    cell: (r, libraryId) =>
       r.album_rating_key ? (
         <Link
           to={`/library/albums/${r.album_rating_key}`}
@@ -94,7 +94,7 @@ const COLUMNS: Record<ColumnId, Column> = {
           onClick={(e) => e.stopPropagation()}
           {...menuProps({
             kind: 'album',
-            serverId,
+            libraryId,
             key: r.album_rating_key,
             title: r.album_title ?? 'Album',
             artist: r.artist,
@@ -131,8 +131,8 @@ const COLUMNS: Record<ColumnId, Column> = {
     width: 112,
     sort: 'rating',
     most: true,
-    cell: (r, serverId) => (
-      <RateStars serverId={serverId} ratingKey={r.rating_key} value={r.user_rating} label={`Rate ${r.title}`} size="size-3.5" />
+    cell: (r, libraryId) => (
+      <RateStars libraryId={libraryId} ratingKey={r.rating_key} value={r.user_rating} label={`Rate ${r.title}`} size="size-3.5" />
     ),
   },
   added: { label: 'Added', width: 124, sort: 'added', most: true, cell: (r) => (r.added_at ? formatRelative(r.added_at) : dash) },
@@ -242,7 +242,7 @@ export function TracksPage() {
   const saved = params.toString() === '' ? readFilters() : null
   if (saved) return <Navigate to={{ search: `?${saved}` }} replace />
   if (blocker) return blocker
-  return <Tracks serverId={active!.id} />
+  return <Tracks libraryId={active!.id} />
 }
 
 // --- the filters, in the address ------------------------------------------------------------
@@ -292,7 +292,7 @@ function filtersOf(params: URLSearchParams): TrackFilters & { decade?: number } 
   }
 }
 
-function Tracks({ serverId }: { serverId: number }) {
+function Tracks({ libraryId }: { libraryId: number }) {
   const me = useMe()
   const savePrefs = useSetPreferences()
   const [draft, setDraft] = useState<TracksView | null>(null)
@@ -394,14 +394,14 @@ function Tracks({ serverId }: { serverId: number }) {
     else next.set(ratingKey, i)
     setOpenState({ key: filterKey, songs: next })
   }
-  const { rows: versions, loading: versionsLoading } = useTrackVersions(serverId, [...opened.keys()], filters)
+  const { rows: versions, loading: versionsLoading } = useTrackVersions(libraryId, [...opened.keys()], filters)
   const extra = [...opened.keys()].reduce((n, key) => n + (versions.get(key)?.length ?? 0), 0)
   // The pages in view: those of the rows from `extra` before the first drawn (versions shift
   // what's drawn down by at most that many) to the last.
   const wantedPages: number[] = []
   for (let p = Math.floor(Math.max(0, range.start - extra) / PAGE); p <= Math.floor(range.end / PAGE); p++) wantedPages.push(p)
   const { pages, first, isPending, reloading, error } = useTrackPages(
-    serverId,
+    libraryId,
     filters,
     view.sort as TrackSort,
     view.desc,
@@ -454,7 +454,7 @@ function Tracks({ serverId }: { serverId: number }) {
   }
   const play = (i: number) => {
     const r = rowAt(i)
-    if (r) void start(serverId, { kind: 'songs', rating_keys: around(i), start_rating_key: r.rating_key }, 'Tracks')
+    if (r) void start(libraryId, { kind: 'songs', rating_keys: around(i), start_rating_key: r.rating_key }, 'Tracks')
   }
 
   const template = [
@@ -481,7 +481,7 @@ function Tracks({ serverId }: { serverId: number }) {
           </div>
         </div>
         <Filters
-          serverId={serverId}
+          libraryId={libraryId}
           typed={typed}
           onType={setTyped}
           filters={filters}
@@ -540,7 +540,7 @@ function Tracks({ serverId }: { serverId: number }) {
                   return (
                     <Row
                       key={`v-${version.rating_key}`}
-                      serverId={serverId}
+                      libraryId={libraryId}
                       row={version}
                       index={v}
                       view={view}
@@ -548,7 +548,7 @@ function Tracks({ serverId }: { serverId: number }) {
                       version
                       onPlay={() =>
                         void start(
-                          serverId,
+                          libraryId,
                           { kind: 'songs', rating_keys: [version.rating_key], start_rating_key: version.rating_key },
                           'Tracks',
                         )
@@ -560,7 +560,7 @@ function Tracks({ serverId }: { serverId: number }) {
                 return r ? (
                   <Row
                     key={r.rating_key}
-                    serverId={serverId}
+                    libraryId={libraryId}
                     row={r}
                     index={v}
                     number={i + 1}
@@ -978,7 +978,7 @@ function ColumnMenu({ view, put }: { view: TracksView; put: (next: TracksView) =
 // --- a row --------------------------------------------------------------------------------------
 
 function Row({
-  serverId,
+  libraryId,
   row: r,
   index,
   number,
@@ -991,7 +991,7 @@ function Row({
   onPlay,
   songs,
 }: {
-  serverId: number
+  libraryId: number
   row: TrackRow
   /** Where it's drawn (rows from the top, versions included). */
   index: number
@@ -1010,10 +1010,10 @@ function Row({
   songs: () => number[]
 }) {
   const player = usePlayer()
-  const playing = player.serverId === serverId && player.items[player.index]?.rating_key === r.rating_key
+  const playing = player.libraryId === libraryId && player.items[player.index]?.rating_key === r.rating_key
   const target = (): MenuTarget => ({
     kind: 'song',
-    serverId,
+    libraryId,
     key: r.rating_key,
     title: r.title,
     artist: r.artist,
@@ -1053,7 +1053,7 @@ function Row({
           return (
             <span key={c.id} role="cell" className={`flex min-w-0 items-center gap-2.5 px-3 ${version ? 'pl-9' : ''}`}>
               <img
-                src={imageUrl(serverId, r.album_thumb, 64) ?? undefined}
+                src={imageUrl(libraryId, r.album_thumb, 64) ?? undefined}
                 alt=""
                 loading="lazy"
                 className={`shrink-0 rounded bg-surface-2 object-cover ${version ? 'size-7' : 'size-8'}`}
@@ -1100,7 +1100,7 @@ function Row({
             role="cell"
             className={`flex min-w-0 items-center px-3 ${col.right ? 'justify-end tabular-nums' : ''} ${c.id === 'artist' || c.id === 'album' ? '' : 'text-muted'}`}
           >
-            {col.cell(r, serverId)}
+            {col.cell(r, libraryId)}
           </span>
         )
       })}
@@ -1115,7 +1115,7 @@ function Row({
 // --- the filters --------------------------------------------------------------------------------
 
 function Filters({
-  serverId,
+  libraryId,
   typed,
   onType,
   filters,
@@ -1126,7 +1126,7 @@ function Filters({
   setTags,
   onClear,
 }: {
-  serverId: number
+  libraryId: number
   typed: string
   onType: (q: string) => void
   filters: TrackFilters
@@ -1137,9 +1137,9 @@ function Filters({
   setTags: (tags: number[]) => void
   onClear: (() => void) | null
 }) {
-  const genres = useTags(serverId, 'genre')
-  const styles = useTags(serverId, 'style')
-  const moods = useTags(serverId, 'mood')
+  const genres = useTags(libraryId, 'genre')
+  const styles = useTags(libraryId, 'style')
+  const moods = useTags(libraryId, 'mood')
   const known = [
     ...(genres.data ?? []).map((t) => ({ ...t, group: 'Genres' })),
     ...(styles.data ?? []).map((t) => ({ ...t, group: 'Styles' })),

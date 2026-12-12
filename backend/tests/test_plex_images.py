@@ -30,7 +30,7 @@ def no_covers_kept() -> None:
     shutil.rmtree(plex_images.images_dir(get_settings()), ignore_errors=True)
 
 
-async def server_id() -> int:
+async def library_id() -> int:
     """The Plex server's own id (covers are kept by it, not by each person's connection)."""
     async with get_sessionmaker()() as db:
         return (await db.scalars(select(Library.id))).one()
@@ -38,13 +38,13 @@ async def server_id() -> int:
 
 async def test_a_cover_is_fetched_from_plex_once(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_library(app, plex)
-    url = f"/api/servers/{sid}/image"
+    url = f"/api/libraries/{sid}/image"
     asked = plex.library.requests["photo"]
 
     first = await owner.get(url, params={"path": COVER, "size": 200})
     assert first.status_code == 200 and first.headers["content-type"] == "image/jpeg"
     assert plex.library.requests["photo"] == asked + 1
-    server = await server_id()
+    server = await library_id()
     kept = plex_images.kept_path(get_settings(), server, COVER, 256)  # (200 is served as 256)
     assert kept is not None and kept.read_bytes() == first.content
 
@@ -74,13 +74,13 @@ async def test_a_kept_cover_is_only_for_those_who_can_see_it(app: FastAPI, plex:
     them: their request goes to Plex, with their own token, as it always did."""
     owner, sid = await owner_with_library(app, plex)
     friend, _ = await sign_in(app, plex, "friend-token")
-    theirs = f"/api/servers/{await connect(friend)}/image"  # (their own connection to it)
+    theirs = f"/api/libraries/{await connect(friend)}/image"  # (their own connection to it)
     await run_queued_syncs()
-    url = f"/api/servers/{sid}/image"
+    url = f"/api/libraries/{sid}/image"
     secret = "/library/metadata/203/thumb/1700000000"
 
     assert (await owner.get(url, params={"path": secret})).status_code == 200
-    kept = plex_images.kept_path(get_settings(), await server_id(), secret, 256)
+    kept = plex_images.kept_path(get_settings(), await library_id(), secret, 256)
     assert kept is not None and kept.exists()
     asked = plex.library.requests["photo"]
     await friend.get(theirs, params={"path": secret})

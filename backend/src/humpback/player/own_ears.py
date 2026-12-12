@@ -32,7 +32,7 @@ ALIKE = 0.4
 class OwnEars:
     db: AsyncSession
     data_dir: Path
-    server_id: int
+    library_id: int
     # Whose listening it's for: only tracks they can see are answered with (a track a
     # paired server shares is seen by those it's shared with). None: any of the server's.
     user_id: int | None = None
@@ -44,7 +44,7 @@ class OwnEars:
             await self.db.scalars(
                 select(UserItemState.rating_key).where(
                     UserItemState.user_id == self.user_id,
-                    UserItemState.server_id == self.server_id,
+                    UserItemState.library_id == self.library_id,
                     UserItemState.rating_key.in_(keys),
                 )
             )
@@ -55,7 +55,7 @@ class OwnEars:
         """The tracks that sound most like one, the closest first; none when it hasn't
         been analysed (or nothing sounds like it)."""
         found = await sonic_file.sounds_like(
-            self.db, self.data_dir, self.server_id, key, KIND, NEAREST
+            self.db, self.data_dir, self.library_id, key, KIND, NEAREST
         )
         return await self._seen([other for other, alike in found if alike >= ALIKE])
 
@@ -64,7 +64,7 @@ class OwnEars:
         album at most); None when either hasn't been analysed."""
         rows = await self.db.execute(
             select(TrackAnalysis.rating_key, TrackAnalysis.audio_id).where(
-                TrackAnalysis.server_id == self.server_id,
+                TrackAnalysis.library_id == self.library_id,
                 TrackAnalysis.rating_key.in_([start, end]),
             )
         )
@@ -79,7 +79,7 @@ class OwnEars:
         # (Some on the way may be other servers' tracks: they're left out.)
         keys = await self.db.execute(
             select(TrackAnalysis.audio_id, func.min(TrackAnalysis.rating_key))
-            .where(TrackAnalysis.server_id == self.server_id, TrackAnalysis.audio_id.in_(found))
+            .where(TrackAnalysis.library_id == self.library_id, TrackAnalysis.audio_id.in_(found))
             .group_by(TrackAnalysis.audio_id)
         )
         by_audio = dict(keys.all())
@@ -89,7 +89,7 @@ class OwnEars:
         # mostly the rest of its album, and a path that lingers there leads nowhere.
         albums = await self.db.execute(
             select(Track.rating_key, Track.album_rating_key).where(
-                Track.server_id == self.server_id, Track.rating_key.in_([start, end, *way])
+                Track.library_id == self.library_id, Track.rating_key.in_([start, end, *way])
             )
         )
         album = dict(albums.all())

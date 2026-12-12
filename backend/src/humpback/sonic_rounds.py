@@ -63,27 +63,27 @@ def _known() -> Any:
     return 1 + func.ln(1 + plays) + func.coalesce(UserItemState.user_rating, 0) / 5
 
 
-async def _plex_nearest(db: AsyncSession, server_id: int, rating_key: int) -> list[int]:
+async def _plex_nearest(db: AsyncSession, library_id: int, rating_key: int) -> list[int]:
     other = aliased(PlexSonicTrack)
     rows = await db.scalars(
         select(other.rating_key)
         .select_from(PlexSonicTrack)
         .join(PlexTrackNeighbour, PlexTrackNeighbour.track_id == PlexSonicTrack.id)
         .join(other, other.id == PlexTrackNeighbour.neighbour_id)
-        .where(PlexSonicTrack.server_id == server_id, PlexSonicTrack.rating_key == rating_key)
+        .where(PlexSonicTrack.library_id == library_id, PlexSonicTrack.rating_key == rating_key)
         .order_by(PlexTrackNeighbour.position)
     )
     return list(rows)
 
 
-async def _genres(db: AsyncSession, server_id: int, artist_key: int | None) -> list[str]:
+async def _genres(db: AsyncSession, library_id: int, artist_key: int | None) -> list[str]:
     if artist_key is None:
         return []
     rows = await db.scalars(
         select(Tag.name)
         .join(ItemTag, ItemTag.tag_id == Tag.id)
         .where(
-            ItemTag.server_id == server_id,
+            ItemTag.library_id == library_id,
             ItemTag.rating_key == artist_key,
             Tag.kind == "genre",
         )
@@ -112,7 +112,7 @@ async def next_follow(
     db: AsyncSession,
     data_dir: Path,
     user_id: int,
-    server_id: int,
+    library_id: int,
     kind: str,
     rng: random.Random | None = None,
 ) -> SonicFollowRound | None:
@@ -122,14 +122,14 @@ async def next_follow(
     await db.execute(
         delete(SonicFollowRound).where(
             SonicFollowRound.user_id == user_id,
-            SonicFollowRound.server_id == server_id,
+            SonicFollowRound.library_id == library_id,
             SonicFollowRound.choice.is_(None),
         )
     )
     # Tracks Plex was asked about that are analysed too; those this listener hasn't had first.
     had = (
         select(SonicFollowRound.rating_key)
-        .where(SonicFollowRound.user_id == user_id, SonicFollowRound.server_id == server_id)
+        .where(SonicFollowRound.user_id == user_id, SonicFollowRound.library_id == library_id)
         .scalar_subquery()
     )
     seeds = list(
@@ -138,7 +138,7 @@ async def next_follow(
             .join(
                 TrackAnalysis,
                 and_(
-                    TrackAnalysis.server_id == PlexSonicTrack.server_id,
+                    TrackAnalysis.library_id == PlexSonicTrack.library_id,
                     TrackAnalysis.rating_key == PlexSonicTrack.rating_key,
                 ),
             )
@@ -146,12 +146,12 @@ async def next_follow(
                 UserItemState,
                 and_(
                     UserItemState.user_id == user_id,
-                    UserItemState.server_id == PlexSonicTrack.server_id,
+                    UserItemState.library_id == PlexSonicTrack.library_id,
                     UserItemState.rating_key == PlexSonicTrack.rating_key,
                     UserItemState.item_type == "track",
                 ),
             )
-            .where(PlexSonicTrack.server_id == server_id, PlexSonicTrack.asked_at.is_not(None))
+            .where(PlexSonicTrack.library_id == library_id, PlexSonicTrack.asked_at.is_not(None))
             # (A draw where each track's chance goes with its weight: the smallest of
             # -ln(random) / weight.)
             .order_by(PlexSonicTrack.rating_key.in_(had), -func.ln(1 - func.random()) / _known())
@@ -159,9 +159,9 @@ async def next_follow(
         )
     )
     for seed in seeds:
-        theirs = await _plex_nearest(db, server_id, seed)
+        theirs = await _plex_nearest(db, library_id, seed)
         ours = [
-            key for key, _ in await sonic_file.sounds_like(db, data_dir, server_id, seed, kind, 60)
+            key for key, _ in await sonic_file.sounds_like(db, data_dir, library_id, seed, kind, 60)
         ]
         about = {
             key: (artist, audio)
@@ -170,11 +170,11 @@ async def next_follow(
                 .join(
                     TrackAnalysis,
                     and_(
-                        TrackAnalysis.server_id == Track.server_id,
+                        TrackAnalysis.library_id == Track.library_id,
                         TrackAnalysis.rating_key == Track.rating_key,
                     ),
                 )
-                .where(Track.server_id == server_id, Track.rating_key.in_([seed, *theirs, *ours]))
+                .where(Track.library_id == library_id, Track.rating_key.in_([seed, *theirs, *ours]))
             )
         }
         if seed not in about:
@@ -191,13 +191,13 @@ async def next_follow(
                 continue  # (they agree here: nothing to choose between)
             found = SonicFollowRound(
                 user_id=user_id,
-                server_id=server_id,
+                library_id=library_id,
                 kind=kind,
                 rating_key=seed,
                 plex_key=theirs[place],
                 ours_key=ours[place],
                 plex_first=rng.random() < 0.5,
-                genres=await _genres(db, server_id, artist),
+                genres=await _genres(db, library_id, artist),
             )
             db.add(found)
             await db.commit()
@@ -235,7 +235,7 @@ class FollowResult:
 
 
 async def follow_results(
-    db: AsyncSession, user_id: int, server_id: int, *, genre_least: int = GENRE_LEAST
+    db: AsyncSession, user_id: int, library_id: int, *, genre_least: int = GENRE_LEAST
 ) -> list[FollowResult]:
     """This listener's answers so far, for each of our sets of numbers they were asked about."""
     by_kind: dict[str, FollowResult] = {}
@@ -244,7 +244,7 @@ async def follow_results(
         select(SonicFollowRound)
         .where(
             SonicFollowRound.user_id == user_id,
-            SonicFollowRound.server_id == server_id,
+            SonicFollowRound.library_id == library_id,
             SonicFollowRound.choice.is_not(None),
         )
         .order_by(SonicFollowRound.id.desc())
@@ -524,14 +524,14 @@ def teach(
 
 
 async def taught(
-    db: AsyncSession, data_dir: Path, user_id: int | None, server_id: int, dial: str = "heavy"
+    db: AsyncSession, data_dir: Path, user_id: int | None, library_id: int, dial: str = "heavy"
 ) -> Dial:
     """A dial as this listener's answers have taught it (no listener: everyone's answers on
     the server)."""
     query = (
         select(SonicHeavierRound.a_audio, SonicHeavierRound.b_audio, SonicHeavierRound.choice)
         .where(
-            SonicHeavierRound.server_id == server_id,
+            SonicHeavierRound.library_id == library_id,
             SonicHeavierRound.dial == dial,
             SonicHeavierRound.choice.is_not(None),
         )
@@ -540,21 +540,21 @@ async def taught(
     if user_id is not None:
         query = query.where(SonicHeavierRound.user_id == user_id)
     pairs = [(a, b, choice or "same") for a, b, choice in await db.execute(query)]
-    given = await examples(db, server_id, dial)
+    given = await examples(db, library_id, dial)
     ids = sorted({x for a, b, _ in [*pairs, *given] for x in (a, b)})
-    measures, vectors = await numbers(db, data_dir, server_id, ids)
+    measures, vectors = await numbers(db, data_dir, library_id, ids)
     start = await asyncio.to_thread(sonic_words.start, data_dir, dial)
     return await asyncio.to_thread(teach, pairs, measures, vectors, given, start)
 
 
-async def examples(db: AsyncSession, server_id: int, dial: str) -> list[tuple[str, str, str]]:
+async def examples(db: AsyncSession, library_id: int, dial: str) -> list[tuple[str, str, str]]:
     """What one of the server's own dials starts from, as answers nobody gave: each of its
     high end's example tracks is more so than each of its low end's. None for the two dials
     everyone has, or a dial made without examples."""
     if dial in DIALS:
         return []
     own = await db.scalar(
-        select(SonicOwnDial).where(SonicOwnDial.server_id == server_id, SonicOwnDial.slug == dial)
+        select(SonicOwnDial).where(SonicOwnDial.library_id == library_id, SonicOwnDial.slug == dial)
     )
     if own is None:
         return []
@@ -562,13 +562,13 @@ async def examples(db: AsyncSession, server_id: int, dial: str) -> list[tuple[st
 
 
 async def numbers(
-    db: AsyncSession, data_dir: Path, server_id: int, audio_ids: list[str]
+    db: AsyncSession, data_dir: Path, library_id: int, audio_ids: list[str]
 ) -> tuple[dict[str, list[float]], dict[str, dict[str, Any]]]:
     measures: dict[str, list[float]] = {}
     for start in range(0, len(audio_ids), 5000):
         for audio_id, found in await db.execute(
             select(TrackAnalysis.audio_id, TrackAnalysis.measures).where(
-                TrackAnalysis.server_id == server_id,
+                TrackAnalysis.library_id == library_id,
                 TrackAnalysis.audio_id.in_(audio_ids[start : start + 5000]),
             )
         ):
@@ -593,28 +593,28 @@ NOT_ROCK = ("pop rock",)
 ROCK_SHARE = 4
 
 
-def _rock(server_id: int) -> Any:
+def _rock(library_id: int) -> Any:
     """The artists who play some kind of rock, by their genres: worked out once for the
     library, not track by track (which took a large library over a minute)."""
     rock = func.count().filter(Tag.name.op("~*")(ROCK), func.lower(Tag.name).not_in(NOT_ROCK))
     return (
         select(ItemTag.rating_key)
         .join(Tag, Tag.id == ItemTag.tag_id)
-        .where(ItemTag.server_id == server_id, Tag.kind == "genre")
+        .where(ItemTag.library_id == library_id, Tag.kind == "genre")
         .group_by(ItemTag.rating_key)
         .having(rock > 0, rock * ROCK_SHARE >= func.count())
     )
 
 
 async def _sample(
-    db: AsyncSession, server_id: int, count: int, *, rock: bool = True
+    db: AsyncSession, library_id: int, count: int, *, rock: bool = True
 ) -> list[tuple[int, str]]:
     """Analysed tracks drawn at random: (rating key, audio), each audio once. With `rock`,
     rock of every kind only; a library with next to none of it gives any track."""
-    for only in (_rock(server_id), None) if rock else (None,):
+    for only in (_rock(library_id), None) if rock else (None,):
         query = (
             select(func.min(TrackAnalysis.rating_key), TrackAnalysis.audio_id)
-            .where(TrackAnalysis.server_id == server_id)
+            .where(TrackAnalysis.library_id == library_id)
             .group_by(TrackAnalysis.audio_id)
             .order_by(func.random())
             .limit(count)
@@ -623,7 +623,7 @@ async def _sample(
             query = query.join(
                 Track,
                 and_(
-                    Track.server_id == TrackAnalysis.server_id,
+                    Track.library_id == TrackAnalysis.library_id,
                     Track.rating_key == TrackAnalysis.rating_key,
                 ),
             ).where(Track.artist_rating_key.in_(only))
@@ -637,7 +637,7 @@ async def next_heavier(
     db: AsyncSession,
     data_dir: Path,
     user_id: int,
-    server_id: int,
+    library_id: int,
     rng: random.Random | None = None,
     *,
     dial: str = "heavy",
@@ -649,27 +649,27 @@ async def next_heavier(
     await db.execute(
         delete(SonicHeavierRound).where(
             SonicHeavierRound.user_id == user_id,
-            SonicHeavierRound.server_id == server_id,
+            SonicHeavierRound.library_id == library_id,
             SonicHeavierRound.dial == dial,
             SonicHeavierRound.choice.is_(None),
         )
     )
-    drawn = await _sample(db, server_id, CANDIDATES * 2, rock=dial == "heavy")
+    drawn = await _sample(db, library_id, CANDIDATES * 2, rock=dial == "heavy")
     if len(drawn) < 2:
         await db.commit()
         return None
     pairs = list(zip(drawn[::2], drawn[1::2], strict=False))
     chosen = pairs[0]
-    known = await taught(db, data_dir, user_id, server_id, dial)
+    known = await taught(db, data_dir, user_id, library_id, dial)
     if known.taught and known.answers % 2:
         ids = [audio for _, audio in drawn]
-        measures, vectors = await numbers(db, data_dir, server_id, ids)
+        measures, vectors = await numbers(db, data_dir, library_id, ids)
         scores = dict(zip(ids, known.scores(measures, vectors, ids), strict=True))
         chosen = min(pairs, key=lambda pair: abs(scores[pair[0][1]] - scores[pair[1][1]]))
     (a_key, a_audio), (b_key, b_audio) = chosen if rng.random() < 0.5 else chosen[::-1]
     found = SonicHeavierRound(
         user_id=user_id,
-        server_id=server_id,
+        library_id=library_id,
         a_key=a_key,
         b_key=b_key,
         a_audio=a_audio,
@@ -692,16 +692,16 @@ class HeavierResult:
 
 
 async def heavier_results(
-    db: AsyncSession, data_dir: Path, user_id: int, server_id: int, dial_name: str = "heavy"
+    db: AsyncSession, data_dir: Path, user_id: int, library_id: int, dial_name: str = "heavy"
 ) -> HeavierResult:
-    dial = await taught(db, data_dir, user_id, server_id, dial_name)
+    dial = await taught(db, data_dir, user_id, library_id, dial_name)
     result = HeavierResult(dial)
     if not dial.taught:
         return result
     # (The whole library, not only the rock it was taught with: what it calls heavy anywhere.)
-    drawn = await _sample(db, server_id, SCORED, rock=False)
+    drawn = await _sample(db, library_id, SCORED, rock=False)
     ids = [audio for _, audio in drawn]
-    measures, vectors = await numbers(db, data_dir, server_id, ids)
+    measures, vectors = await numbers(db, data_dir, library_id, ids)
     scores = await asyncio.to_thread(dial.scores, measures, vectors, ids)
     order = np.argsort(scores)
     result.softest = [drawn[i][0] for i in order[:SHOWN]]

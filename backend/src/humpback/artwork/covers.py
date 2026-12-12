@@ -76,11 +76,11 @@ async def measure_covers(
             select(Album.rating_key, Album.thumb)
             .outerjoin(
                 AlbumCover,
-                (AlbumCover.server_id == Album.server_id)
+                (AlbumCover.library_id == Album.library_id)
                 & (AlbumCover.rating_key == Album.rating_key),
             )
             .where(
-                Album.server_id == us.server_id,
+                Album.library_id == us.library_id,
                 Album.section_key.in_(us.music_section_keys),
                 Album.thumb.is_not(None),
                 (AlbumCover.thumb.is_(None)) | (AlbumCover.thumb != Album.thumb),
@@ -94,7 +94,7 @@ async def measure_covers(
         try:
             client = client_for(settings, http, us)
         except Exception as exc:  # the token can't be read: reconnecting fixes it
-            log.info("Cover sizes skipped for server %s: %s", us.server_id, exc)
+            log.info("Cover sizes skipped for server %s: %s", us.library_id, exc)
             continue
         gate = asyncio.Semaphore(MEASURE_AT_ONCE)
 
@@ -111,7 +111,7 @@ async def measure_covers(
         sizes = await asyncio.gather(*(one(thumb) for _, thumb in todo))
         now = dt.datetime.now(dt.UTC)
         for (key, thumb), size in zip(todo, sizes, strict=True):
-            await _save_size(db, us.server_id, key, thumb, size, now)
+            await _save_size(db, us.library_id, key, thumb, size, now)
         await db.commit()
         done += len(todo)
     return done
@@ -119,7 +119,7 @@ async def measure_covers(
 
 async def _save_size(
     db: AsyncSession,
-    server_id: int,
+    library_id: int,
     rating_key: int,
     thumb: str | None,
     size: tuple[int, int] | None,
@@ -133,9 +133,9 @@ async def _save_size(
         "checked_at": now,
         **extra,
     }
-    stmt = insert(AlbumCover).values(server_id=server_id, rating_key=rating_key, **values)
+    stmt = insert(AlbumCover).values(library_id=library_id, rating_key=rating_key, **values)
     await db.execute(
-        stmt.on_conflict_do_update(index_elements=["server_id", "rating_key"], set_=values)
+        stmt.on_conflict_do_update(index_elements=["library_id", "rating_key"], set_=values)
     )
 
 
@@ -643,7 +643,7 @@ async def apply(
     now = dt.datetime.now(dt.UTC)
     await _save_size(
         db,
-        album.server_id,
+        album.library_id,
         album.rating_key,
         album.thumb,
         size,
@@ -655,16 +655,16 @@ async def apply(
         kept=False,
     )
     await db.commit()
-    row = await db.get(AlbumCover, (album.server_id, album.rating_key), populate_existing=True)
+    row = await db.get(AlbumCover, (album.library_id, album.rating_key), populate_existing=True)
     assert row is not None
     return row
 
 
 async def cover_row(db: AsyncSession, album: Album) -> AlbumCover:
     """The album's row of cover facts (made when missing)."""
-    row = await db.get(AlbumCover, (album.server_id, album.rating_key))
+    row = await db.get(AlbumCover, (album.library_id, album.rating_key))
     if row is None:
-        row = AlbumCover(server_id=album.server_id, rating_key=album.rating_key, kept=False)
+        row = AlbumCover(library_id=album.library_id, rating_key=album.rating_key, kept=False)
         db.add(row)
         await db.flush()
     return row
@@ -729,10 +729,10 @@ async def run_best_covers(
     for key in keys[done:]:
         await check_stop(db, ArtworkJob, job.id)
         started = time.monotonic()
-        album = await db.get(Album, (us.server_id, key))
+        album = await db.get(Album, (us.library_id, key))
         if album is not None:
             artist = (
-                await db.get(Artist, (us.server_id, album.artist_rating_key))
+                await db.get(Artist, (us.library_id, album.artist_rating_key))
                 if album.artist_rating_key
                 else None
             )

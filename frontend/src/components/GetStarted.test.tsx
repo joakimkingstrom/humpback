@@ -18,7 +18,7 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: Request) => {
       const url = new URL(input.url)
-      if (url.pathname === '/api/servers') return json(servers)
+      if (url.pathname === '/api/libraries') return json(servers)
       if (url.pathname === '/api/auth/me') return json(me)
       if (url.pathname === '/api/own-library') return json({ folder: null, cover_px: 1000 })
       return json([])

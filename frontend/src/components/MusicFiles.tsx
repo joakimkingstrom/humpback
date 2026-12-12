@@ -64,9 +64,9 @@ function fileValue(file: TrackFile, field: string): unknown {
 }
 
 /** An album's songs with the tags in their files, where they differ from Plex highlighted. */
-export function AlbumFiles({ serverId, albumKey }: { serverId: number; albumKey: number }) {
-  const files = useAlbumFiles(serverId, albumKey, true)
-  const summary = useFilesSummary(serverId)
+export function AlbumFiles({ libraryId, albumKey }: { libraryId: number; albumKey: number }) {
+  const files = useAlbumFiles(libraryId, albumKey, true)
+  const summary = useFilesSummary(libraryId)
   const [editing, setEditing] = useState(false)
   // The MusicBrainz dialog: closed, open (a search), or open on a release (from album.nfo).
   const [lookup, setLookup] = useState<false | { releaseId?: string }>(false)
@@ -83,11 +83,11 @@ export function AlbumFiles({ serverId, albumKey }: { serverId: number; albumKey:
   return (
     <div className="space-y-4">
       {renaming && (
-        <RenameFiles serverId={serverId} scope="album" scopeKey={albumKey} canWrite={allowed} onClose={() => setRenaming(false)} />
+        <RenameFiles libraryId={libraryId} scope="album" scopeKey={albumKey} canWrite={allowed} onClose={() => setRenaming(false)} />
       )}
       {lookup && (
         <MusicBrainzLookup
-          serverId={serverId}
+          libraryId={libraryId}
           albumKey={albumKey}
           album={String(tracks[0]?.plex.album ?? '')}
           artist={String(tracks[0]?.plex.albumartist ?? '')}
@@ -125,7 +125,7 @@ export function AlbumFiles({ serverId, albumKey }: { serverId: number; albumKey:
         }
       >
         {editing ? (
-          <TagEditor serverId={serverId} tracks={tracks} onClose={() => setEditing(false)} />
+          <TagEditor libraryId={libraryId} tracks={tracks} onClose={() => setEditing(false)} />
         ) : !scanned ? (
           <p className="text-sm text-muted">
             Scan your music folder (
@@ -208,16 +208,16 @@ export function AlbumFiles({ serverId, albumKey }: { serverId: number; albumKey:
           </div>
         )}
       </Card>
-      <AlbumArtworkCard serverId={serverId} albumKey={albumKey} canWrite={allowed} />
-      <AlbumNfo serverId={serverId} albumKey={albumKey} onApplyRelease={(releaseId) => setLookup({ releaseId })} />
-      <TagHistory serverId={serverId} album={albumKey} collapsible="album-tag-history" />
+      <AlbumArtworkCard libraryId={libraryId} albumKey={albumKey} canWrite={allowed} />
+      <AlbumNfo libraryId={libraryId} albumKey={albumKey} onApplyRelease={(releaseId) => setLookup({ releaseId })} />
+      <TagHistory libraryId={libraryId} album={albumKey} collapsible="album-tag-history" />
     </div>
   )
 }
 
 /** An artist's files: rename them into folders (server owners, once scanned). */
-export function ArtistFiles({ serverId, artistKey }: { serverId: number; artistKey: number }) {
-  const summary = useFilesSummary(serverId)
+export function ArtistFiles({ libraryId, artistKey }: { libraryId: number; artistKey: number }) {
+  const summary = useFilesSummary(libraryId)
   const [renaming, setRenaming] = useState(false)
   if (!summary.data?.mapped || !summary.data.files) return null
   return (
@@ -236,7 +236,7 @@ export function ArtistFiles({ serverId, artistKey }: { serverId: number; artistK
       <p className="text-sm text-muted">Rename this artist's files into folders, or edit their tags album by album.</p>
       {renaming && (
         <RenameFiles
-          serverId={serverId}
+          libraryId={libraryId}
           scope="artist"
           scopeKey={artistKey}
           canWrite={summary.data.tag_editing}

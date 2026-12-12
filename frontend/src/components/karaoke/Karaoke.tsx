@@ -44,8 +44,8 @@ export function Karaoke() {
   useEffect(() => {
     if (mode && !item) openKaraoke(null)
   }, [mode, item])
-  if (!mode || !item || player.serverId === null) return null
-  return <Screen mode={mode} serverId={player.serverId} item={item} />
+  if (!mode || !item || player.libraryId === null) return null
+  return <Screen mode={mode} libraryId={player.libraryId} item={item} />
 }
 
 const SIZES: [number, string][] = [
@@ -54,7 +54,7 @@ const SIZES: [number, string][] = [
   [1.25, 'L'],
 ]
 
-function Screen({ mode, serverId, item }: { mode: KaraokeMode; serverId: number; item: QueueItem }) {
+function Screen({ mode, libraryId, item }: { mode: KaraokeMode; libraryId: number; item: QueueItem }) {
   const player = usePlayer()
   const root = useRef<HTMLDivElement>(null)
   const [awake, setAwake] = useState(true)
@@ -62,13 +62,13 @@ function Screen({ mode, serverId, item }: { mode: KaraokeMode; serverId: number;
   const [nudge, setNudge] = useState(0)
   const [size, setSize] = useState(1)
   const lyrics = useQuery<Lyrics>({
-    queryKey: ['player', serverId, 'lyrics', item.rating_key],
-    queryFn: () => fetchLyrics(serverId, item.rating_key),
+    queryKey: ['player', libraryId, 'lyrics', item.rating_key],
+    queryFn: () => fetchLyrics(libraryId, item.rating_key),
     staleTime: 60 * 60_000,
   })
   const lines = useMemo(() => timeline(lyrics.data, player.duration || Infinity), [lyrics.data, player.duration])
   const t = useClock() + nudge
-  const covers = useCovers(serverId, item)
+  const covers = useCovers(libraryId, item)
   const tv = useCast()
   const byWord = lyrics.data?.kind === 'word'
   useOnTv(tv.connected && tv.own && !lyrics.isPending, { mode, ratingKey: item.rating_key, lines, byWord, nudge, size })
@@ -317,15 +317,15 @@ function useClock(): number {
 }
 
 /** The album's cover, then the artist's other albums' (at most five in all). */
-export function useCovers(serverId: number, item: Pick<TvItem, 'thumb' | 'artist_rating_key' | 'album_rating_key'>): string[] {
-  const artist = useArtist(serverId, item.artist_rating_key ?? 0)
+export function useCovers(libraryId: number, item: Pick<TvItem, 'thumb' | 'artist_rating_key' | 'album_rating_key'>): string[] {
+  const artist = useArtist(libraryId, item.artist_rating_key ?? 0)
   return useMemo(() => {
-    const own = imageUrl(serverId, item.thumb, 1200)
+    const own = imageUrl(libraryId, item.thumb, 1200)
     const others = (artist.data?.albums ?? [])
       .filter((a) => a.rating_key !== item.album_rating_key && a.thumb)
-      .map((a) => imageUrl(serverId, a.thumb, 1200))
+      .map((a) => imageUrl(libraryId, a.thumb, 1200))
     return [own, ...others].filter((x): x is string => !!x).slice(0, 5)
-  }, [serverId, item.thumb, item.album_rating_key, artist.data])
+  }, [libraryId, item.thumb, item.album_rating_key, artist.data])
 }
 
 const MOVES = [
@@ -500,11 +500,11 @@ export function TvKaraokeFeed() {
   const open = useTvWindowOpen()
   const player = usePlayer()
   const item = player.items[player.index]
-  const serverId = player.serverId
-  const on = Boolean(mode && open && item && serverId !== null)
+  const libraryId = player.libraryId
+  const on = Boolean(mode && open && item && libraryId !== null)
   const lyrics = useQuery<Lyrics>({
-    queryKey: ['player', serverId, 'lyrics', item?.rating_key],
-    queryFn: () => fetchLyrics(serverId!, item!.rating_key),
+    queryKey: ['player', libraryId, 'lyrics', item?.rating_key],
+    queryFn: () => fetchLyrics(libraryId!, item!.rating_key),
     enabled: on,
     staleTime: 60 * 60_000,
   })

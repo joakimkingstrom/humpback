@@ -22,21 +22,21 @@ from humpback.db.models import FileScan, TagChange, TagChangeSet
 from humpback.tags.rename import TemplateError, check_template
 from humpback.worker import enqueue_rename_plan
 
-router = APIRouter(prefix="/api/servers/{server_id}/files/renames", tags=["files"])
+router = APIRouter(prefix="/api/libraries/{library_id}/files/renames", tags=["files"])
 # A dry run older than this is checked again before moving anything.
 FRESH_FOR = dt.timedelta(minutes=30)
 
 
 @router.post("", response_model=FileScanOut, status_code=status.HTTP_201_CREATED)
-async def plan_renames(server_id: int, body: RenameIn, db: DbDep, user: UserDep) -> FileScanOut:
+async def plan_renames(library_id: int, body: RenameIn, db: DbDep, user: UserDep) -> FileScanOut:
     """Work out (in the worker) where an album's or an artist's files would go. Nothing moves."""
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     try:
         template = check_template(body.template)
     except TemplateError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     job = FileScan(
-        server_id=us.server_id,
+        library_id=us.library_id,
         kind="rename",
         params={"scope": body.scope, "key": body.key, "template": template},
         status="queued",
@@ -50,17 +50,17 @@ async def plan_renames(server_id: int, body: RenameIn, db: DbDep, user: UserDep)
     return out
 
 
-async def _job(db: DbDep, server_id: int, job_id: int) -> FileScan:
+async def _job(db: DbDep, library_id: int, job_id: int) -> FileScan:
     job = await db.get(FileScan, job_id)
-    if job is None or job.server_id != server_id or job.kind != "rename":
+    if job is None or job.library_id != library_id or job.kind != "rename":
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
     return job
 
 
 @router.get("/{job_id}", response_model=RenamePlanOut)
-async def rename_plan(server_id: int, job_id: int, db: DbDep, user: UserDep) -> RenamePlanOut:
-    us = await owner_server(db, user, server_id)
-    job = await _job(db, us.server_id, job_id)
+async def rename_plan(library_id: int, job_id: int, db: DbDep, user: UserDep) -> RenamePlanOut:
+    us = await owner_server(db, user, library_id)
+    job = await _job(db, us.library_id, job_id)
     stats = job.stats or {}
     out = _scan_out(job)
     assert out is not None
@@ -80,10 +80,10 @@ async def rename_plan(server_id: int, job_id: int, db: DbDep, user: UserDep) -> 
 
 
 @router.post("/{job_id}/apply", response_model=TagChangeSetOut, status_code=status.HTTP_201_CREATED)
-async def apply_renames(server_id: int, job_id: int, db: DbDep, user: UserDep) -> TagChangeSetOut:
+async def apply_renames(library_id: int, job_id: int, db: DbDep, user: UserDep) -> TagChangeSetOut:
     """Make the dry run's moves, as one edit (undo it from the history to move them back)."""
-    us, server = await _editable(db, user, server_id)
-    job = await _job(db, us.server_id, job_id)
+    us, server = await _editable(db, user, library_id)
+    job = await _job(db, us.library_id, job_id)
     if job.status != "succeeded":
         raise HTTPException(status.HTTP_409_CONFLICT, "The dry run hasn't finished.")
     if job.params.get("applied_set_id"):
@@ -103,7 +103,7 @@ async def apply_renames(server_id: int, job_id: int, db: DbDep, user: UserDep) -
     out = await _queue(
         db,
         TagChangeSet(
-            server_id=server.id, user_id=user.id, kind="edit", description=description[:300]
+            library_id=server.id, user_id=user.id, kind="edit", description=description[:300]
         ),
         [
             TagChange(
@@ -118,7 +118,7 @@ async def apply_renames(server_id: int, job_id: int, db: DbDep, user: UserDep) -
             for m in moves
         ],
     )
-    job = await _job(db, us.server_id, job_id)
+    job = await _job(db, us.library_id, job_id)
     job.params = {**job.params, "applied_set_id": out.id}
     await db.commit()
     return out

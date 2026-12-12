@@ -90,7 +90,7 @@ async def test_stopping_and_cancelling_an_import(
 async def test_the_stop_endpoint(app: FastAPI, plex: FakePlex, lastfm: FakeLastFm) -> None:
     lastfm.add_scrobbles("Joakim", 3, start=START)
     owner = await admin_with_key(app, plex)
-    await owner.post("/api/servers", json={"machine_identifier": "home-machine"}, headers=CSRF)
+    await owner.post("/api/libraries", json={"machine_identifier": "home-machine"}, headers=CSRF)
     job = (
         await owner.post("/api/listens/lastfm", json={"username": "joakim"}, headers=CSRF)
     ).json()
@@ -138,7 +138,7 @@ async def test_the_stop_endpoint(app: FastAPI, plex: FakePlex, lastfm: FakeLastF
 
 async def _edit_of_two(owner: httpx.AsyncClient, sid: int) -> int:
     """An edit retitling both OK Computer files."""
-    base = f"/api/servers/{sid}/files"
+    base = f"/api/libraries/{sid}/files"
     await owner.put(f"{base}/settings", json={"tag_editing": True}, headers=CSRF)
     album = (await owner.get(f"{base}/albums/200")).json()
     files = {t["rating_key"]: t["file_id"] for t in album["tracks"]}
@@ -175,7 +175,7 @@ async def test_stopping_and_cancelling_an_edit(
     _asking(apply, TagChangeSet, monkeypatch, 2, "cancel")
     await apply_tag_changes.func(set_id=set_id)
     edits = (
-        await owner.get(f"/api/servers/{sid}/files/changes", params={"everything": True})
+        await owner.get(f"/api/libraries/{sid}/files/changes", params={"everything": True})
     ).json()
     [undo_edit, edit] = edits[:2]
     assert (edit["id"], edit["status"], edit["counts"]) == (
@@ -221,7 +221,7 @@ async def test_stopping_and_cancelling_an_edit(
         "Stopped: 0 changes were not written. What was written is being undone."
     )
     [undo_edit] = (
-        await owner.get(f"/api/servers/{sid}/files/changes", params={"everything": True})
+        await owner.get(f"/api/libraries/{sid}/files/changes", params={"everything": True})
     ).json()[:1]
     assert (undo_edit["kind"], undo_edit["total"]) == ("undo", 2)
     await apply_tag_changes.func(set_id=undo_edit["id"])
@@ -237,12 +237,12 @@ async def test_cancelling_artwork_puts_the_old_pictures_back(app: FastAPI, plex:
     owner, sid = await owner_with_own_library(app)
     # OK Computer's cover: its files' own; then a job chooses a new one.
     async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
-        us = await db.scalar(select(UserServer).where(UserServer.server_id == sid))
+        us = await db.scalar(select(UserServer).where(UserServer.library_id == sid))
         assert us is not None
-        server_id = us.server_id
-        db.add(AlbumCover(server_id=server_id, rating_key=200, source="plex"))
+        library_id = us.library_id
+        db.add(AlbumCover(library_id=library_id, rating_key=200, source="plex"))
         job = ArtworkJob(
-            server_id=server_id,
+            library_id=library_id,
             user_server_id=us.id,
             kind="covers",
             status="running",
@@ -253,11 +253,11 @@ async def test_cancelling_artwork_puts_the_old_pictures_back(app: FastAPI, plex:
         client = client_for(get_settings(), http, us)
         before = await undo.remember(db, client, job, "albums", 200)
         assert before["own"] == {"chosen": None, "shown": COVERS[200]}
-        album = await db.get(Album, (server_id, 200))
+        album = await db.get(Album, (library_id, 200))
         assert album is not None
         new = await own_pictures.choose(db, get_settings().data_dir, album, jpeg(600, 600))
         assert new != COVERS[200]
-        cover = await db.get(AlbumCover, (server_id, 200))
+        cover = await db.get(AlbumCover, (library_id, 200))
         assert cover is not None
         cover.source, cover.source_url = "itunes", "https://is1-ssl.mzstatic.com/x.jpg"
         undo.keep(job, "albums", 200, before)
@@ -285,9 +285,9 @@ async def test_cancelling_artwork_puts_the_old_pictures_back(app: FastAPI, plex:
     }
     assert 200 not in await chosen_pictures("album")
     async with get_sessionmaker()() as db:
-        album = await db.get(Album, (server_id, 200))
+        album = await db.get(Album, (library_id, 200))
         assert album is not None and album.thumb == COVERS[200]
-        cover = await db.get(AlbumCover, (server_id, 200))
+        cover = await db.get(AlbumCover, (library_id, 200))
         assert cover is not None and (cover.source, cover.source_url) == ("plex", None)
         job_row = await db.get(ArtworkJob, job_id)
         assert job_row is not None and job_row.undo == {}
@@ -313,14 +313,14 @@ async def test_cancelling_a_covers_job(
     await measure()
     job = (
         await owner.post(
-            f"/api/servers/{sid}/artwork/albums/best",
+            f"/api/libraries/{sid}/artwork/albums/best",
             json={"show": "needs", "sources": ["itunes"]},
             headers=CSRF,
         )
     ).json()
     _asking(covers, ArtworkJob, monkeypatch, 2, "cancel")  # before Secret Album
     await artwork_job.func(job_id=job["id"])
-    [done] = (await owner.get(f"/api/servers/{sid}/artwork/jobs")).json()[:1]
+    [done] = (await owner.get(f"/api/libraries/{sid}/artwork/jobs")).json()[:1]
     assert done["stats"]["applied"] == 1, done
     assert (done["status"], done["error"]) == (
         "failed",

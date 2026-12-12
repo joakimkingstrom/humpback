@@ -35,11 +35,11 @@ def _keep(data_dir: Path, data: bytes, digest: str, px: int) -> None:
         raise NotAPicture("That image couldn't be read.")
 
 
-async def chosen(db: AsyncSession, server_id: int, kind: Kind) -> dict[int, str]:
+async def chosen(db: AsyncSession, library_id: int, kind: Kind) -> dict[int, str]:
     """The pictures chosen for a library's artists or albums, by the item's key."""
     rows = await db.execute(
         select(OwnChosenPicture.rating_key, OwnChosenPicture.thumb).where(
-            OwnChosenPicture.server_id == server_id, OwnChosenPicture.kind == kind
+            OwnChosenPicture.library_id == library_id, OwnChosenPicture.kind == kind
         )
     )
     return {key: thumb for key, thumb in rows}
@@ -51,7 +51,7 @@ async def _show(db: AsyncSession, item: Artist | Album, thumb: str | None) -> No
     item.thumb = thumb
     if isinstance(item, Album):
         tracks = update(Track).where(
-            Track.server_id == item.server_id, Track.album_rating_key == item.rating_key
+            Track.library_id == item.library_id, Track.album_rating_key == item.rating_key
         )
         if thumb is None:  # (put back: only the tracks that had the album's)
             tracks = tracks.where(Track.thumb == before)
@@ -66,12 +66,12 @@ async def choose(db: AsyncSession, data_dir: Path, item: Artist | Album, image: 
     digest = sha1(image)
     await asyncio.to_thread(_keep, data_dir, image, digest, await own_library.cover_px(db))
     kind: Kind = "album" if isinstance(item, Album) else "artist"
-    values = {"server_id": item.server_id, "kind": kind, "rating_key": item.rating_key}
+    values = {"library_id": item.library_id, "kind": kind, "rating_key": item.rating_key}
     await db.execute(
         insert(OwnChosenPicture)
         .values(**values, thumb=thumb_of(digest))
         .on_conflict_do_update(
-            index_elements=["server_id", "kind", "rating_key"], set_={"thumb": thumb_of(digest)}
+            index_elements=["library_id", "kind", "rating_key"], set_={"thumb": thumb_of(digest)}
         )
     )
     await _show(db, item, thumb_of(digest))
@@ -88,7 +88,7 @@ async def put_back(
         await db.execute(
             update(OwnChosenPicture)
             .where(
-                OwnChosenPicture.server_id == item.server_id,
+                OwnChosenPicture.library_id == item.library_id,
                 OwnChosenPicture.kind == kind,
                 OwnChosenPicture.rating_key == item.rating_key,
             )
@@ -98,7 +98,7 @@ async def put_back(
         return
     await db.execute(
         delete(OwnChosenPicture).where(
-            OwnChosenPicture.server_id == item.server_id,
+            OwnChosenPicture.library_id == item.library_id,
             OwnChosenPicture.kind == kind,
             OwnChosenPicture.rating_key == item.rating_key,
         )
@@ -108,6 +108,6 @@ async def put_back(
     if isinstance(item, Album):
         await db.execute(
             update(Track)
-            .where(Track.server_id == item.server_id, Track.album_rating_key == item.rating_key)
+            .where(Track.library_id == item.library_id, Track.album_rating_key == item.rating_key)
             .values(thumb=shown)
         )

@@ -9,8 +9,8 @@ import { Notice, Spinner } from './ui'
  * scrobbles included; each song once, whatever its versions), as a ring. A click opens Tracks
  * showing the ones never played.
  */
-export function HeardSoFar({ serverId }: { serverId: number }) {
-  const found = useHeardSoFar(serverId)
+export function HeardSoFar({ libraryId }: { libraryId: number }) {
+  const found = useHeardSoFar(libraryId)
   if (found.isPending) return <Spinner small />
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
   const { heard, songs, share, artists_heard, artists, albums_heard, albums } = found.data

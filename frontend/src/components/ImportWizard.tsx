@@ -81,7 +81,7 @@ function Wizard({ minimised }: { minimised: boolean }) {
   const picked = Boolean(server?.music_section_keys.length)
   const syncing = Boolean(sync.data?.active)
   const synced = picked && Boolean(sync.data?.last_sync_at) && !syncing
-  const came = server && last.data?.server_id === server.id ? last.data : null
+  const came = server && last.data?.library_id === server.id ? last.data : null
   const fetching = Boolean(came && !came.pictures_done)
   // Where it has got to, by what's been done; a step chosen by hand stays chosen.
   const reached = !server ? 0 : !synced ? 1 : !came ? 2 : 3
@@ -120,7 +120,7 @@ function Wizard({ minimised }: { minimised: boolean }) {
     server ? (
       <div key="library" className="space-y-4">
         <SectionPicker server={server} />
-        {picked && <SyncPanel serverId={server.id} compact />}
+        {picked && <SyncPanel libraryId={server.id} compact />}
         <p className="text-sm text-muted">
           Ratings and play counts come over as Plex was last synced, so let a sync finish first. A large library takes a while: put this
           away meanwhile, it carries on.
@@ -145,7 +145,7 @@ function Wizard({ minimised }: { minimised: boolean }) {
           </Notice>
         ) : (
           <>
-            <PlexTags serverId={server.id} />
+            <PlexTags libraryId={server.id} />
             <FolderRead own={own} reading={reading} />
             <fieldset className="space-y-2">
               <legend className="mb-2 font-medium">What comes over</legend>
@@ -172,7 +172,7 @@ function Wizard({ minimised }: { minimised: boolean }) {
               variant="primary"
               busy={bring.isPending}
               disabled={reading || own.tracks === 0 || !synced || parts.size === 0}
-              onClick={() => bring.mutate({ serverId: server.id, parts: ALL.filter((p) => parts.has(p)) }, { onSuccess: () => setAt(3) })}
+              onClick={() => bring.mutate({ libraryId: server.id, parts: ALL.filter((p) => parts.has(p)) }, { onSuccess: () => setAt(3) })}
             >
               {came ? 'Bring it over again' : `Bring it over from ${server.name}`}
             </Button>
@@ -368,8 +368,8 @@ function FolderRead({ own, reading }: { own: Schemas['OwnLibraryOut']; reading: 
 /** Plex's tags (titles, artists, albums, genres…) written into the files: the same tool as in
  * Settings, tucked away until asked for. It needs the Plex library's folder known here and
  * its files read: set up here where it isn't. */
-function PlexTags({ serverId }: { serverId: number }) {
-  const summary = useFilesSummary(serverId)
+function PlexTags({ libraryId }: { libraryId: number }) {
+  const summary = useFilesSummary(libraryId)
   const [open, setOpen] = useState(false)
   if (!summary.data) return null
   const ready = summary.data.mapped && summary.data.files > 0
@@ -388,8 +388,8 @@ function PlexTags({ serverId }: { serverId: number }) {
         </Button>
       </div>
       {/* (Not set up yet: where Plex's folder is here, its files read, changing them allowed. Then the tags.) */}
-      {open && (!ready || !summary.data.tag_editing) && <PlexFiles serverId={serverId} />}
-      {open && ready && <PlexSync serverId={serverId} scope="library" canWrite={summary.data.tag_editing} />}
+      {open && (!ready || !summary.data.tag_editing) && <PlexFiles libraryId={libraryId} />}
+      {open && ready && <PlexSync libraryId={libraryId} scope="library" canWrite={summary.data.tag_editing} />}
     </div>
   )
 }

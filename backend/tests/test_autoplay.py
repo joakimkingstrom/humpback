@@ -18,7 +18,7 @@ async def test_the_artists_next_album(app: FastAPI, plex: FakePlex) -> None:
 
     async def neighbour(key: int, direction: str = "next", wrap: bool = False) -> int | None:
         r = await owner.get(
-            f"/api/servers/{sid}/player/albums/{key}/neighbour",
+            f"/api/libraries/{sid}/player/albums/{key}/neighbour",
             params={"direction": direction, "wrap": str(wrap).lower()},
         )
         return r.json()["rating_key"] if r.status_code == 200 else None
@@ -53,6 +53,6 @@ async def test_the_artists_next_album(app: FastAPI, plex: FakePlex) -> None:
     assert await neighbour(200, wrap=True) is None
     assert (
         await owner.get(
-            f"/api/servers/{sid}/player/albums/200/neighbour", params={"direction": "sideways"}
+            f"/api/libraries/{sid}/player/albums/200/neighbour", params={"direction": "sideways"}
         )
     ).status_code == 422

@@ -32,7 +32,7 @@ async def _out(db: AsyncSession, server: Library | None) -> OwnLibraryOut:
         return OwnLibraryOut(cover_px=await own_library.cover_px(db))
     scan = await db.scalar(
         select(FileScan)
-        .where(FileScan.server_id == server.id, FileScan.kind == "scan")
+        .where(FileScan.library_id == server.id, FileScan.kind == "scan")
         .order_by(FileScan.id.desc())
         .limit(1)
     )
@@ -40,7 +40,7 @@ async def _out(db: AsyncSession, server: Library | None) -> OwnLibraryOut:
         (
             await db.execute(
                 select(MediaFile.folder_id, func.count())
-                .where(MediaFile.server_id == server.id)
+                .where(MediaFile.library_id == server.id)
                 .group_by(MediaFile.folder_id)
             )
         ).all()
@@ -78,7 +78,7 @@ async def _scanning(db: AsyncSession, server: Library) -> bool:
     active = await db.scalar(
         select(FileScan.id)
         .where(
-            FileScan.server_id == server.id, FileScan.kind == "scan", FileScan.status.in_(ACTIVE)
+            FileScan.library_id == server.id, FileScan.kind == "scan", FileScan.status.in_(ACTIVE)
         )
         .limit(1)
     )
@@ -91,7 +91,7 @@ async def _scan(db: AsyncSession, server: Library, folder_id: int | None = None)
 
     if await _scanning(db, server):
         return
-    scan = FileScan(server_id=server.id, folder_id=folder_id, status="queued")
+    scan = FileScan(library_id=server.id, folder_id=folder_id, status="queued")
     db.add(scan)
     await db.commit()
     await db.refresh(scan)
@@ -235,9 +235,9 @@ async def remove_folder(folder_id: int, db: DbDep, _: AdminDep) -> OwnLibraryOut
     return await _out(db, server)
 
 
-@router.post("/import/{server_id}", response_model=OwnImportOut)
+@router.post("/import/{library_id}", response_model=OwnImportOut)
 async def import_from_plex(
-    server_id: int,
+    library_id: int,
     db: DbDep,
     settings: SettingsDep,
     http: HttpDep,
@@ -252,7 +252,7 @@ async def import_from_plex(
     away (an artist's similar artists are replaced by Plex's), so it can be run again."""
     parts = set((body or OwnImportIn()).parts)
     own = await own_library.find(db)
-    plex = await db.get(Library, server_id)
+    plex = await db.get(Library, library_id)
     if own is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Set the music folder up first")
     if plex is None or plex.kind != "plex":
@@ -278,7 +278,7 @@ async def import_from_plex(
         await own_import.popularity_from_plex(db, own, plex, tracks) if "about" in parts else 0
     )
     people = list(
-        await db.scalars(select(UserServer.user_id).where(UserServer.server_id == own.id))
+        await db.scalars(select(UserServer.user_id).where(UserServer.library_id == own.id))
     )
     pictures = len(await own_import.pictures_to_bring(db, own, plex)) if "pictures" in parts else 0
     came = OwnImportOut(
@@ -303,9 +303,9 @@ async def import_from_plex(
     return came
 
 
-@router.post("/import/{server_id}/mine", response_model=OwnImportMineOut)
+@router.post("/import/{library_id}/mine", response_model=OwnImportMineOut)
 async def import_mine_from_plex(
-    server_id: int, db: DbDep, user: UserDep, body: OwnImportMineIn | None = None
+    library_id: int, db: DbDep, user: UserDep, body: OwnImportMineIn | None = None
 ) -> OwnImportMineOut:
     """Bring over your own ratings and play counts from a Plex server you've connected (as
     last synced for you) to the library of Humpback's own. For anyone; nobody else's are
@@ -313,12 +313,12 @@ async def import_mine_from_plex(
     to bring). Takes nothing away, so it can be run again."""
     parts = set((body or OwnImportMineIn()).parts)
     own = await own_library.find(db)
-    plex = await db.get(Library, server_id)
+    plex = await db.get(Library, library_id)
     if own is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no music folder here yet")
     connected = plex is not None and await db.scalar(
         select(UserServer.id).where(
-            UserServer.user_id == user.id, UserServer.server_id == server_id
+            UserServer.user_id == user.id, UserServer.library_id == library_id
         )
     )
     if plex is None or plex.kind != "plex" or not connected:

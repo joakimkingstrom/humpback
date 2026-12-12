@@ -18,7 +18,7 @@ pytestmark = pytest.mark.db
 async def _measured(tracks: dict[int, tuple[int, str, float, float]]) -> None:
     """Each track's album, format, and what was measured of it (reach, share clipped)."""
     async with get_sessionmaker()() as db:
-        server_id = await db.scalar(select(Library.id))
+        library_id = await db.scalar(select(Library.id))
         await db.execute(delete(TrackAnalysis))
         for key, (album, fmt, cutoff, clipped) in tracks.items():
             await db.execute(
@@ -29,7 +29,7 @@ async def _measured(tracks: dict[int, tuple[int, str, float, float]]) -> None:
             measures = {"cutoff_hz": cutoff, "crest_db": 12.0, "clipped_share": clipped}
             db.add(
                 TrackAnalysis(
-                    server_id=server_id, rating_key=key, audio_id=str(key), measures=measures
+                    library_id=library_id, rating_key=key, audio_id=str(key), measures=measures
                 )
             )
         await db.commit()
@@ -37,7 +37,7 @@ async def _measured(tracks: dict[int, tuple[int, str, float, float]]) -> None:
 
 async def test_albums_by_their_sound(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    url = f"/api/servers/{sid}/files/sound-quality"
+    url = f"/api/libraries/{sid}/files/sound-quality"
     assert (await owner.get(url)).json() == {"tracks": 0, "lossy": [], "clipped": []}
 
     # OK Computer: three FLACs that all stop at 16 kHz (made from MP3s). OKNOTOK: MP3s, two
@@ -82,5 +82,5 @@ async def test_albums_by_their_sound(app: FastAPI, plex: FakePlex) -> None:
     friend = await signed_in(app, "friend", admin=owner)
     friend_sid = await connection(friend)
     await run_queued_syncs()
-    got = await friend.get(f"/api/servers/{friend_sid}/files/sound-quality")
+    got = await friend.get(f"/api/libraries/{friend_sid}/files/sound-quality")
     assert got.status_code == 403

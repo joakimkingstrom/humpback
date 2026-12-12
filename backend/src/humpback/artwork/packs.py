@@ -74,17 +74,17 @@ async def run_export(
             select(Artist, ArtistArtwork)
             .join(
                 ArtistArtwork,
-                (ArtistArtwork.server_id == Artist.server_id)
+                (ArtistArtwork.library_id == Artist.library_id)
                 & (ArtistArtwork.rating_key == Artist.rating_key),
             )
             .join(
                 UserItemState,
                 (UserItemState.user_id == us.user_id)
-                & (UserItemState.server_id == Artist.server_id)
+                & (UserItemState.library_id == Artist.library_id)
                 & (UserItemState.rating_key == Artist.rating_key),
             )
             .where(
-                Artist.server_id == us.server_id,
+                Artist.library_id == us.library_id,
                 ArtistArtwork.status.in_(("done", "custom")),
                 Artist.thumb.is_not(None),
             )
@@ -208,15 +208,17 @@ async def match_entries(db: AsyncSession, us: UserServer, entries: list[PackEntr
             .join(
                 UserItemState,
                 (UserItemState.user_id == us.user_id)
-                & (UserItemState.server_id == Artist.server_id)
+                & (UserItemState.library_id == Artist.library_id)
                 & (UserItemState.rating_key == Artist.rating_key),
             )
             .outerjoin(
                 ArtistArtwork,
-                (ArtistArtwork.server_id == Artist.server_id)
+                (ArtistArtwork.library_id == Artist.library_id)
                 & (ArtistArtwork.rating_key == Artist.rating_key),
             )
-            .where(Artist.server_id == us.server_id, Artist.section_key.in_(us.music_section_keys))
+            .where(
+                Artist.library_id == us.library_id, Artist.section_key.in_(us.music_section_keys)
+            )
         )
     ).all()
     by_mbid: dict[str, tuple[Artist, ArtistArtwork | None]] = {}
@@ -262,7 +264,7 @@ async def run_import(
     for item in items[done:]:
         await check_stop(db, ArtworkJob, job.id)
         entry = entries.get(int(item["index"]))
-        artist = await db.get(Artist, (us.server_id, int(item["rating_key"])))
+        artist = await db.get(Artist, (us.library_id, int(item["rating_key"])))
         if entry is None or artist is None:
             stats["failed"] += 1
         else:

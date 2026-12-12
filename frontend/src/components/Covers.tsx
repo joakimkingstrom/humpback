@@ -16,13 +16,13 @@ const SITES: Record<string, string> = { secondhandsongs: 'SecondHandSongs', musi
 
 /** A song in the library: its album, or every release of it when there's more than one. */
 function SongLink({
-  serverId,
+  libraryId,
   title,
   ratingKey,
   albumKey,
   versions,
 }: {
-  serverId: number
+  libraryId: number
   title: string
   ratingKey: number | null | undefined
   albumKey: number | null | undefined
@@ -35,7 +35,7 @@ function SongLink({
         <button type="button" onClick={() => setOpen(true)} className="hover:text-text hover:underline" title="Every version of this track">
           {title}
         </button>
-        {open && <SongVersions serverId={serverId} ratingKey={ratingKey} title={title} onClose={() => setOpen(false)} />}
+        {open && <SongVersions libraryId={libraryId} ratingKey={ratingKey} title={title} onClose={() => setOpen(false)} />}
       </>
     )
   if (albumKey)
@@ -43,7 +43,7 @@ function SongLink({
       <Link
         to={`/library/albums/${albumKey}`}
         className="hover:text-text hover:underline"
-        {...(ratingKey ? menuProps({ kind: 'song', serverId, key: ratingKey, title, albumKey }) : {})}
+        {...(ratingKey ? menuProps({ kind: 'song', libraryId, key: ratingKey, title, albumKey }) : {})}
       >
         {title}
       </Link>
@@ -52,12 +52,12 @@ function SongLink({
 }
 
 /** An artist's page when they're in the library. */
-function ArtistLink({ serverId, name, ratingKey }: { serverId: number; name: string; ratingKey: number | null | undefined }) {
+function ArtistLink({ libraryId, name, ratingKey }: { libraryId: number; name: string; ratingKey: number | null | undefined }) {
   return ratingKey ? (
     <Link
       to={`/library/artists/${ratingKey}`}
       className="hover:text-text hover:underline"
-      {...menuProps({ kind: 'artist', serverId, key: ratingKey, title: name })}
+      {...menuProps({ kind: 'artist', libraryId, key: ratingKey, title: name })}
     >
       {name}
     </Link>
@@ -103,17 +103,17 @@ function SourceLink({ url, source }: { url: string | null | undefined; source: s
  * or its versions) when they're in the library, and an icon to the cover on its source. With
  * no original artist (MusicBrainz doesn't name one), the song's title opens the library's
  * songs of that title, to choose the original from. */
-export function CoverOf({ serverId, trackKey, cover }: { serverId: number; trackKey: number; cover: Cover }) {
+export function CoverOf({ libraryId, trackKey, cover }: { libraryId: number; trackKey: number; cover: Cover }) {
   const [choosing, setChoosing] = useState(false)
   return (
     <span className="flex min-w-0 items-center gap-1 text-xs text-muted">
       <span className="truncate">
-        Cover of {cover.artist && <ArtistLink serverId={serverId} name={cover.artist} ratingKey={cover.artist_rating_key} />}
+        Cover of {cover.artist && <ArtistLink libraryId={libraryId} name={cover.artist} ratingKey={cover.artist_rating_key} />}
         {cover.artist && cover.title && ' · '}
         {cover.title &&
           (cover.artist ? (
             <SongLink
-              serverId={serverId}
+              libraryId={libraryId}
               title={cover.title}
               ratingKey={cover.original_rating_key}
               albumKey={cover.original_album_rating_key}
@@ -131,7 +131,7 @@ export function CoverOf({ serverId, trackKey, cover }: { serverId: number; track
           ))}
       </span>
       <SourceLink url={cover.cover_url ?? cover.url} source={cover.source} />
-      {choosing && <CoverDialog serverId={serverId} trackKey={trackKey} onClose={() => setChoosing(false)} />}
+      {choosing && <CoverDialog libraryId={libraryId} trackKey={trackKey} onClose={() => setChoosing(false)} />}
     </span>
   )
 }
@@ -146,10 +146,10 @@ const SAID: Record<string, string> = {
  * and admins can mark the one it's a cover of (for everyone). Admins get it for any track
  * (the track's menu: Mark as a cover…): a cover of one of them, a cover all the same, not a
  * cover, or what they said forgotten (Cover songs look it up again). */
-export function CoverDialog({ serverId, trackKey, onClose }: { serverId: number; trackKey: number; onClose: () => void }) {
-  const found = useCoverOriginals(serverId, trackKey)
-  const choose = useChooseOriginal(serverId, trackKey)
-  const mark = useMarkCover(serverId, trackKey)
+export function CoverDialog({ libraryId, trackKey, onClose }: { libraryId: number; trackKey: number; onClose: () => void }) {
+  const found = useCoverOriginals(libraryId, trackKey)
+  const choose = useChooseOriginal(libraryId, trackKey)
+  const mark = useMarkCover(libraryId, trackKey)
   const title = found.data?.title ?? ''
   const songs = found.data?.songs ?? []
   const chosen = songs.some((s) => s.original)
@@ -182,7 +182,7 @@ export function CoverDialog({ serverId, trackKey, onClose }: { serverId: number;
               {songs.map((s) => (
                 <li key={s.rating_key} className="flex items-center gap-3 py-2 text-sm">
                   <Artwork
-                    serverId={serverId}
+                    libraryId={libraryId}
                     path={s.album_thumb}
                     title={s.album_title ?? s.title}
                     size={96}
@@ -192,7 +192,7 @@ export function CoverDialog({ serverId, trackKey, onClose }: { serverId: number;
                     <span className="block truncate">
                       {s.artist && (
                         <>
-                          <ArtistLink serverId={serverId} name={s.artist} ratingKey={s.artist_rating_key} />
+                          <ArtistLink libraryId={libraryId} name={s.artist} ratingKey={s.artist_rating_key} />
                           {' · '}
                         </>
                       )}
@@ -204,7 +204,7 @@ export function CoverDialog({ serverId, trackKey, onClose }: { serverId: number;
                         className="block truncate text-xs text-muted hover:text-text hover:underline"
                         {...menuProps({
                           kind: 'album',
-                          serverId,
+                          libraryId,
                           key: s.album_rating_key,
                           title: s.album_title ?? 'Album',
                           artist: s.artist,
@@ -279,8 +279,8 @@ const SHOWN = 8
 
 /** On an artist's page: the covers they recorded, and their songs others covered, as Cover
  * songs found them in the library. Nothing when there are none. */
-export function ArtistCovers({ serverId, artistKey }: { serverId: number; artistKey: number }) {
-  const found = useArtistCovers(serverId, artistKey)
+export function ArtistCovers({ libraryId, artistKey }: { libraryId: number; artistKey: number }) {
+  const found = useArtistCovers(libraryId, artistKey)
   const [all, setAll] = useState(false)
   const covers = found.data?.covers ?? []
   const covered = found.data?.covered ?? []
@@ -303,14 +303,14 @@ export function ArtistCovers({ serverId, artistKey }: { serverId: number; artist
                   <span className="block truncate">
                     {c.artist && (
                       <>
-                        <ArtistLink serverId={serverId} name={c.artist} ratingKey={c.artist_rating_key} />
+                        <ArtistLink libraryId={libraryId} name={c.artist} ratingKey={c.artist_rating_key} />
                         {' · '}
                       </>
                     )}
-                    <SongLink serverId={serverId} title={c.title} ratingKey={c.rating_key} albumKey={c.album_rating_key} versions={1} />
+                    <SongLink libraryId={libraryId} title={c.title} ratingKey={c.rating_key} albumKey={c.album_rating_key} versions={1} />
                     {year(c.year)}
                   </span>
-                  <CoverOf serverId={serverId} trackKey={c.rating_key} cover={c.cover_of} />
+                  <CoverOf libraryId={libraryId} trackKey={c.rating_key} cover={c.cover_of} />
                 </li>
               ))}
             </ul>
@@ -328,11 +328,11 @@ export function ArtistCovers({ serverId, artistKey }: { serverId: number; artist
                     <span className="truncate">
                       {c.artist && (
                         <>
-                          <ArtistLink serverId={serverId} name={c.artist} ratingKey={c.artist_rating_key} />
+                          <ArtistLink libraryId={libraryId} name={c.artist} ratingKey={c.artist_rating_key} />
                           {' · '}
                         </>
                       )}
-                      <SongLink serverId={serverId} title={c.title} ratingKey={c.rating_key} albumKey={c.album_rating_key} versions={1} />
+                      <SongLink libraryId={libraryId} title={c.title} ratingKey={c.rating_key} albumKey={c.album_rating_key} versions={1} />
                       {year(c.year)}
                     </span>
                     <SourceLink url={c.cover_url} source={c.source} />
@@ -341,7 +341,7 @@ export function ArtistCovers({ serverId, artistKey }: { serverId: number; artist
                     <span className="block truncate text-xs text-muted">
                       Their version:{' '}
                       <SongLink
-                        serverId={serverId}
+                        libraryId={libraryId}
                         title={c.original_title}
                         ratingKey={c.original_rating_key}
                         albumKey={c.original_album_rating_key}

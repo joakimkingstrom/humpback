@@ -36,15 +36,15 @@ export function HowMuch({ value, onChange }: { value: Instrument; onChange: (val
  * there's nothing to choose (and nothing shown) until it has listened for instruments.
  */
 export function InstrumentPick({
-  serverId,
+  libraryId,
   value,
   onChange,
 }: {
-  serverId: number
+  libraryId: number
   value: Instrument | null
   onChange: (value: Instrument | null) => void
 }) {
-  const known = useInstruments(serverId).data ?? []
+  const known = useInstruments(libraryId).data ?? []
   if (known.length === 0 && !value) return null
   // (One it no longer listens for can still be taken off.)
   const names = value && !known.some((i) => i.name === value.name) ? [{ name: value.name, tracks: 0 }, ...known] : known
@@ -65,6 +65,6 @@ export function InstrumentPick({
 }
 
 /** Whether there's an instrument to choose (or one chosen), so its row or field shows. */
-export function useHasInstruments(serverId: number, value: Instrument | null): boolean {
-  return (useInstruments(serverId).data?.length ?? 0) > 0 || value !== null
+export function useHasInstruments(libraryId: number, value: Instrument | null): boolean {
+  return (useInstruments(libraryId).data?.length ?? 0) > 0 || value !== null
 }

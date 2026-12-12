@@ -34,7 +34,9 @@ pytestmark = pytest.mark.db
 
 
 async def preview(client: httpx.AsyncClient, sid: int, **definition: Any) -> dict[str, Any]:
-    resp = await client.post(f"/api/servers/{sid}/playlists/preview", json=definition, headers=CSRF)
+    resp = await client.post(
+        f"/api/libraries/{sid}/playlists/preview", json=definition, headers=CSRF
+    )
     assert resp.status_code == 200, resp.text
     body: dict[str, Any] = resp.json()
     return body
@@ -97,7 +99,7 @@ async def test_choosing_songs(app: FastAPI, plex: FakePlex) -> None:
     assert keys(await preview(owner, sid, artists=[100], order="popular", limit=2)) == [301, 300]
     assert len(keys(await preview(owner, sid, artists=[100, 101], limit=2))) == 2
 
-    resp = await owner.post(f"/api/servers/{sid}/playlists/preview", json={}, headers=CSRF)
+    resp = await owner.post(f"/api/libraries/{sid}/playlists/preview", json={}, headers=CSRF)
     assert resp.status_code == 422  # nothing chosen
 
     # Someone else chooses from the same library.
@@ -134,7 +136,7 @@ async def test_fresh_picks(app: FastAPI, plex: FakePlex) -> None:
     assert keys(await preview(owner, sid, **new(30, 2), rules=only_loved)) == []
     # Nothing chosen at all: refused.
     resp = await owner.post(
-        f"/api/servers/{sid}/playlists/preview", json={"order": "popular"}, headers=CSRF
+        f"/api/libraries/{sid}/playlists/preview", json={"order": "popular"}, headers=CSRF
     )
     assert resp.status_code == 422
 
@@ -151,14 +153,14 @@ async def test_songs_about_a_word(app: FastAPI, plex: FakePlex) -> None:
     assert await songs("police", "lucky") == [301, 303]
     assert await songs("Remastered") == []  # brackets don't count, as in the cloud
     assert await songs("Kar") == []  # whole words only
-    cloud = (await owner.get(f"/api/servers/{sid}/library/stats/words")).json()
+    cloud = (await owner.get(f"/api/libraries/{sid}/library/stats/words")).json()
     assert next(w["count"] for w in cloud if w["word"].lower() == "karma") == len(
         await songs("karma")
     )
     # The rules still apply; nothing chosen at all is refused.
     assert await songs("karma", rules={"min_rating": 9, "include_unrated": False}) == []
     bad = await owner.post(
-        f"/api/servers/{sid}/playlists/preview", json={"title_words": ["a%b"]}, headers=CSRF
+        f"/api/libraries/{sid}/playlists/preview", json={"title_words": ["a%b"]}, headers=CSRF
     )
     assert bad.status_code == 422
 
@@ -180,7 +182,7 @@ async def test_cover_and_lyrics_rules(app: FastAPI, plex: FakePlex) -> None:
         ):
             db.add(
                 MediaFile(
-                    server_id=us.server_id, path=f"{key}.flac", size=1, mtime=1.0, tags={},
+                    library_id=us.library_id, path=f"{key}.flac", size=1, mtime=1.0, tags={},
                     rating_key=key, lyrics=kind, reader=reader,
                 )
             )  # fmt: skip
@@ -213,7 +215,7 @@ async def test_cover_and_lyrics_rules(app: FastAPI, plex: FakePlex) -> None:
 
 async def test_builder_helpers(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    base = f"/api/servers/{sid}/playlists"
+    base = f"/api/libraries/{sid}/playlists"
 
     found = (await owner.get(f"{base}/search", params={"q": "head"})).json()
     assert [a["title"] for a in found["artists"]] == ["Radiohead", "Portishead"]
@@ -221,7 +223,7 @@ async def test_builder_helpers(app: FastAPI, plex: FakePlex) -> None:
     assert [(t["rating_key"], t["artist"]) for t in found["tracks"]] == [(301, "Radiohead")]
 
     tags = {
-        t["name"]: t["id"] for t in (await owner.get(f"/api/servers/{sid}/library/tags")).json()
+        t["name"]: t["id"] for t in (await owner.get(f"/api/libraries/{sid}/library/tags")).json()
     }
     trip_hop = (await owner.get(f"{base}/tag-artists", params={"tag_id": tags["Trip Hop"]})).json()
     assert [a["title"] for a in trip_hop] == ["Portishead"]
@@ -239,7 +241,7 @@ async def test_builder_helpers(app: FastAPI, plex: FakePlex) -> None:
 
 async def test_playlists_are_built_and_kept(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    base = f"/api/servers/{sid}/playlists"
+    base = f"/api/libraries/{sid}/playlists"
 
     body = {
         "name": "Radiohead essentials",
@@ -321,9 +323,9 @@ async def test_playlists_are_built_and_kept(app: FastAPI, plex: FakePlex) -> Non
     friend = await signed_in(app, "friend", admin=owner)
     friend_sid = await connection(friend)
     assert (
-        await friend.get(f"/api/servers/{friend_sid}/playlists/{created['id']}")
+        await friend.get(f"/api/libraries/{friend_sid}/playlists/{created['id']}")
     ).status_code == 404
-    assert (await friend.get(f"/api/servers/{friend_sid}/playlists")).json() == []
+    assert (await friend.get(f"/api/libraries/{friend_sid}/playlists")).json() == []
 
     listed = (await owner.get(base)).json()
     assert [p["name"] for p in listed] == ["Favourites"]
@@ -344,13 +346,13 @@ async def test_whole_library_and_the_energy_dial(app: FastAPI, plex: FakePlex) -
 
     async with get_sessionmaker()() as db:
         plex_id = sid
-        loud = Tag(server_id=plex_id, kind="mood", name="Aggressive")
-        calm = Tag(server_id=plex_id, kind="mood", name="Peaceful")
+        loud = Tag(library_id=plex_id, kind="mood", name="Aggressive")
+        calm = Tag(library_id=plex_id, kind="mood", name="Peaceful")
         db.add_all([loud, calm])
         await db.flush()
         db.add_all([
-            ItemTag(server_id=plex_id, rating_key=100, tag_id=loud.id),
-            ItemTag(server_id=plex_id, rating_key=101, tag_id=calm.id),
+            ItemTag(library_id=plex_id, rating_key=100, tag_id=loud.id),
+            ItemTag(library_id=plex_id, rating_key=101, tag_id=calm.id),
         ])  # fmt: skip
         await db.commit()
 
@@ -374,14 +376,14 @@ async def test_the_dials_go_by_the_tracks_own_sound(app: FastAPI, plex: FakePlex
 
     async with get_sessionmaker()() as db:
         plex_id = sid
-        loud = Tag(server_id=plex_id, kind="mood", name="Aggressive")
+        loud = Tag(library_id=plex_id, kind="mood", name="Aggressive")
         db.add(loud)
         await db.flush()
-        db.add(ItemTag(server_id=plex_id, rating_key=100, tag_id=loud.id))
+        db.add(ItemTag(library_id=plex_id, rating_key=100, tag_id=loud.id))
         # One of the "aggressive" artist's tracks is in fact among the calmest and softest.
         db.add(
             TrackAnalysis(
-                server_id=plex_id, rating_key=quiet, audio_id="a", energy=-0.9, heavy=-0.8
+                library_id=plex_id, rating_key=quiet, audio_id="a", energy=-0.9, heavy=-0.8
             )
         )
         await db.commit()
@@ -407,7 +409,7 @@ async def test_a_dial_of_the_servers_own_leans_the_pick(app: FastAPI, plex: Fake
         for key, place in ((dark, -0.9), (bright, 0.9)):
             db.add(
                 TrackAnalysis(
-                    server_id=plex_id, rating_key=key, audio_id=str(key), own={"d1": place}
+                    library_id=plex_id, rating_key=key, audio_id=str(key), own={"d1": place}
                 )
             )
         await db.commit()
@@ -421,7 +423,7 @@ async def test_a_dial_of_the_servers_own_leans_the_pick(app: FastAPI, plex: Fake
     assert set(await dialled(1)) == set(everything) == set(await dialled(0))
     # A dial that's gone does nothing; more than eight, or past the ends, isn't taken.
     assert set(await dialled(2, slug="gone")) == set(everything)
-    url = f"/api/servers/{sid}/playlists/preview"
+    url = f"/api/libraries/{sid}/playlists/preview"
     for own in ({"d1": 3}, {f"d{i}": 1 for i in range(9)}):
         bad = await owner.post(url, json={"own_dials": own}, headers=CSRF)
         assert bad.status_code == 422
@@ -430,7 +432,7 @@ async def test_a_dial_of_the_servers_own_leans_the_pick(app: FastAPI, plex: Fake
 async def test_a_playlists_songs(app: FastAPI, plex: FakePlex) -> None:
     """The songs of the last build, in the playlist's order, for its page."""
     owner, sid = await owner_with_own_library(app)
-    base = f"/api/servers/{sid}/playlists"
+    base = f"/api/libraries/{sid}/playlists"
     body = {"name": "Radiohead", "definition": {"artists": [100], "order": "popular"}}
     created = (await owner.post(base, json=body, headers=CSRF)).json()
     before = (await owner.get(f"{base}/{created['id']}/songs")).json()
@@ -458,7 +460,7 @@ async def test_adding_songs_to_a_playlist(app: FastAPI, plex: FakePlex) -> None:
     """The menu's "Add to a playlist": on the end at once (no rebuild, its order
     stays), and kept by later refreshes; ones it has or you can't see are left out."""
     owner, sid = await owner_with_own_library(app)
-    base = f"/api/servers/{sid}/playlists"
+    base = f"/api/libraries/{sid}/playlists"
     body = {"name": "Mine", "definition": {"artists": [100], "order": "popular"}}
     created = (await owner.post(base, json=body, headers=CSRF)).json()
     [built] = await run_queued_builds()
@@ -484,7 +486,7 @@ async def test_a_playlist_made_by_hand(app: FastAPI, plex: FakePlex) -> None:
     """Just tracks, in their order: they can be moved and taken out one by one, and one
     added goes on the end, all written at once. One made from rules can't be changed so."""
     owner, sid = await owner_with_own_library(app)
-    base = f"/api/servers/{sid}/playlists"
+    base = f"/api/libraries/{sid}/playlists"
     body = {
         "name": "By hand",
         "definition": {"tracks": [303, 300, 301], "order": "listed", "limit": None},

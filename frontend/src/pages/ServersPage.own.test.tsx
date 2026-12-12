@@ -51,9 +51,9 @@ beforeEach(() => {
         return json({ auth_url: 'https://app.plex.tv/auth#x' })
       }
       if (url.pathname === '/api/auth/plex/check') return json({ status: 'pending' })
-      if (url.pathname === '/api/servers') return json(library.folder || !admin ? [own] : [])
-      if (url.pathname === '/api/servers/available') return json([])
-      if (url.pathname === '/api/admin/servers') return json(plexServers)
+      if (url.pathname === '/api/libraries') return json(library.folder || !admin ? [own] : [])
+      if (url.pathname === '/api/libraries/available') return json([])
+      if (url.pathname === '/api/admin/libraries') return json(plexServers)
       if (url.pathname === '/api/own-library/import') return json(lastImport)
       if (url.pathname.startsWith('/api/own-library')) {
         if (input.method !== 'GET') {
@@ -128,7 +128,7 @@ it('offers the import from Plex as a window of its own, and says when it was las
   expect(localStorage.getItem('humpback-import')).toBe('open')
   closeImportWizard()
   cleanup()
-  lastImport = { server_id: 7, server_name: 'Home', at: new Date().toISOString(), pictures_done: false }
+  lastImport = { library_id: 7, server_name: 'Home', at: new Date().toISOString(), pictures_done: false }
   show()
   expect(await screen.findByText('Brought over from Home')).toBeTruthy()
   expect(screen.getByText(/the artists’ pictures are still being fetched/)).toBeTruthy()

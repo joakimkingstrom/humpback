@@ -10,9 +10,9 @@ import { Button, Notice } from './ui'
  * ORIGINALARTIST in FLAC, Ogg and M4A), from the covers found: check what would change, then
  * write it as one edit (undo it as a whole from the history).
  */
-export function CoverTags({ serverId, canWrite }: { serverId: number; canWrite: boolean }) {
-  const preview = useCoverTagsPreview(serverId)
-  const write = useWriteCoverTags(serverId)
+export function CoverTags({ libraryId, canWrite }: { libraryId: number; canWrite: boolean }) {
+  const preview = useCoverTagsPreview(libraryId)
+  const write = useWriteCoverTags(libraryId)
   const data = preview.data
   return (
     <div className="space-y-3 text-sm">

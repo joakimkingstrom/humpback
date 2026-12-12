@@ -15,7 +15,7 @@ async def test_library_search(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
 
     async def search(q: str) -> dict[str, list[tuple[int, str | None]]]:
-        resp = await owner.get(f"/api/servers/{sid}/library/search", params={"q": q})
+        resp = await owner.get(f"/api/libraries/{sid}/library/search", params={"q": q})
         assert resp.status_code == 200, resp.text
         return {k: [(h["rating_key"], h["subtitle"]) for h in v] for k, v in resp.json().items()}
 
@@ -28,5 +28,5 @@ async def test_library_search(app: FastAPI, plex: FakePlex) -> None:
     [(key, subtitle)] = karma["songs"]  # the remaster is the same song
     assert key in (301, 302) and (subtitle or "").startswith("Radiohead · OK Computer")
     assert (
-        await owner.get(f"/api/servers/{sid}/library/search", params={"q": ""})
+        await owner.get(f"/api/libraries/{sid}/library/search", params={"q": ""})
     ).status_code == 422

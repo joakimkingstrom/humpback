@@ -130,9 +130,9 @@ def mbid(item: Item) -> str | None:
     return None
 
 
-def _common(item: Item, server_id: int, section_key: str, seen: dt.datetime) -> dict[str, Any]:
+def _common(item: Item, library_id: int, section_key: str, seen: dt.datetime) -> dict[str, Any]:
     return {
-        "server_id": server_id,
+        "library_id": library_id,
         "rating_key": int(item["ratingKey"]),
         "section_key": section_key,
         "guid": item.get("guid"),
@@ -148,13 +148,13 @@ def _common(item: Item, server_id: int, section_key: str, seen: dt.datetime) -> 
     }
 
 
-def artist_row(item: Item, server_id: int, section_key: str, seen: dt.datetime) -> dict[str, Any]:
-    row = _common(item, server_id, section_key, seen)
+def artist_row(item: Item, library_id: int, section_key: str, seen: dt.datetime) -> dict[str, Any]:
+    row = _common(item, library_id, section_key, seen)
     return row | {"name_key": normalise_artist(row["title"])}
 
 
-def album_row(item: Item, server_id: int, section_key: str, seen: dt.datetime) -> dict[str, Any]:
-    return _common(item, server_id, section_key, seen) | {
+def album_row(item: Item, library_id: int, section_key: str, seen: dt.datetime) -> dict[str, Any]:
+    return _common(item, library_id, section_key, seen) | {
         "artist_rating_key": _int(item.get("parentRatingKey")),
         "year": _int(item.get("year")),
         "released": _date(item.get("originallyAvailableAt")),
@@ -165,13 +165,13 @@ def album_row(item: Item, server_id: int, section_key: str, seen: dt.datetime) -
     }
 
 
-def track_row(item: Item, server_id: int, section_key: str, seen: dt.datetime) -> dict[str, Any]:
+def track_row(item: Item, library_id: int, section_key: str, seen: dt.datetime) -> dict[str, Any]:
     part: Item = {}
     media = item.get("Media") or []
     if media and media[0].get("Part"):
         part = media[0]["Part"][0]
     title = str(item.get("title") or "")
-    return _common(item, server_id, section_key, seen) | {
+    return _common(item, library_id, section_key, seen) | {
         "album_rating_key": _int(item.get("parentRatingKey")),
         "artist_rating_key": _int(item.get("grandparentRatingKey")),
         "disc": _int(item.get("parentIndex")),
@@ -198,13 +198,13 @@ def state_row(
     *,
     item_type: str,
     user_id: int,
-    server_id: int,
+    library_id: int,
     section_key: str,
     seen: dt.datetime,
 ) -> dict[str, Any]:
     return {
         "user_id": user_id,
-        "server_id": server_id,
+        "library_id": library_id,
         "rating_key": int(item["ratingKey"]),
         "item_type": item_type,
         "section_key": section_key,

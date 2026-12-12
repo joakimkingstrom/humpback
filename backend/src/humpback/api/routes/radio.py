@@ -37,7 +37,7 @@ from humpback.playlists import images
 from humpback.playlists.artwork import ArtStyle
 from humpback.playlists.definition import Dials
 
-router = APIRouter(prefix="/api/servers/{server_id}/radio", tags=["radio"])
+router = APIRouter(prefix="/api/libraries/{library_id}/radio", tags=["radio"])
 
 # The ready-made stations everyone starts with (working names: renamed in one place, here).
 READY_MADE: list[tuple[str, str, int, StationSpec, StationRules]] = [
@@ -82,7 +82,7 @@ async def _unheard_count(db: AsyncSession, us: UserServer, user_id: int) -> int:
     hit = _unheard.get(key)
     if hit and time.monotonic() - hit[0] < UNHEARD_TTL:
         return hit[1]
-    keys = await long_unheard_keys(db, user_id, us.server_id, us.music_section_keys)
+    keys = await long_unheard_keys(db, user_id, us.library_id, us.music_section_keys)
     _unheard[key] = (time.monotonic(), len(keys))
     if len(_unheard) > 256:
         _unheard.pop(next(iter(_unheard)))
@@ -148,8 +148,8 @@ async def _station(db: AsyncSession, us: UserServer, station_id: int) -> RadioSt
 
 
 @router.get("/stations", response_model=list[RadioStationOut])
-async def list_stations(server_id: int, db: DbDep, user: UserDep) -> list[RadioStationOut]:
-    us = await get_user_server(db, user, server_id)
+async def list_stations(library_id: int, db: DbDep, user: UserDep) -> list[RadioStationOut]:
+    us = await get_user_server(db, user, library_id)
     await _seed(db, us)
     rows = list(
         await db.scalars(
@@ -169,9 +169,9 @@ async def list_stations(server_id: int, db: DbDep, user: UserDep) -> list[RadioS
 
 @router.post("/stations", response_model=RadioStationOut, status_code=status.HTTP_201_CREATED)
 async def create_station(
-    server_id: int, body: RadioStationIn, db: DbDep, user: UserDep
+    library_id: int, body: RadioStationIn, db: DbDep, user: UserDep
 ) -> RadioStationOut:
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     await _seed(db, us)
     last = await db.scalar(
         select(func.max(RadioStation.position)).where(RadioStation.user_server_id == us.id)
@@ -193,9 +193,9 @@ async def create_station(
 
 @router.put("/stations/{station_id}", response_model=RadioStationOut)
 async def update_station(
-    server_id: int, station_id: int, body: RadioStationIn, db: DbDep, user: UserDep
+    library_id: int, station_id: int, body: RadioStationIn, db: DbDep, user: UserDep
 ) -> RadioStationOut:
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     station = await _station(db, us, station_id)
     station.name = body.name
     station.picture = body.picture
@@ -213,7 +213,7 @@ async def update_station(
     responses={200: {"content": {"image/jpeg": {}}}, 404: {}},
 )
 async def station_picture(
-    server_id: int,
+    library_id: int,
     station_id: int,
     db: DbDep,
     user: UserDep,
@@ -224,13 +224,13 @@ async def station_picture(
 ) -> RawResponse:
     """A station's picture: its name in its playlist image look, in its own colours if it has
     them (drawn once, then kept)."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     station = await _station(db, us, station_id)
     preset = (
         await db.get(PlaylistArtPreset, station.picture_preset) if station.picture_preset else None
     )
-    if preset is None or preset.server_id != us.server_id:
-        preset = await images.default_preset(db, us.server_id)
+    if preset is None or preset.library_id != us.library_id:
+        preset = await images.default_preset(db, us.library_id)
     style = ArtStyle.model_validate(preset.style)
     if station.picture_colours:
         style = style.model_copy(update={"colors": station.picture_colours})
@@ -245,9 +245,9 @@ async def station_picture(
     covers: list[bytes] = []
     photo: bytes | None = None
     if style.background == "covers":
-        covers = await sample_covers(db, server_client(us, cipher, settings, http), us.server_id)
+        covers = await sample_covers(db, server_client(us, cipher, settings, http), us.library_id)
     elif style.background == "artist":
-        mbid = await artist_mbid(db, us.server_id, None)
+        mbid = await artist_mbid(db, us.library_id, None)
         urls = await images.artist_photos(db, http, settings, mbid) if mbid else []
         url = images.pick(urls, station.picture)
         photo = await images.picture(http, url) if url else None
@@ -269,8 +269,8 @@ async def station_picture(
 
 
 @router.delete("/stations/{station_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_station(server_id: int, station_id: int, db: DbDep, user: UserDep) -> Response:
-    us = await get_user_server(db, user, server_id)
+async def delete_station(library_id: int, station_id: int, db: DbDep, user: UserDep) -> Response:
+    us = await get_user_server(db, user, library_id)
     await db.delete(await _station(db, us, station_id))
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -278,7 +278,7 @@ async def delete_station(server_id: int, station_id: int, db: DbDep, user: UserD
 
 @router.post("/next", response_model=RadioNextOut)
 async def next_songs(
-    server_id: int,
+    library_id: int,
     body: RadioNextIn,
     db: DbDep,
     user: UserDep,
@@ -288,7 +288,7 @@ async def next_songs(
 ) -> RadioNextOut:
     """The next songs for a station (sent as it is, so a draft or changed dials play too),
     going on from what it has played."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     client = server_client(us, cipher, settings, http)
     songs = await radio.next_songs(
         db,
@@ -307,7 +307,7 @@ async def next_songs(
 
 @router.post("/dj", response_model=RadioNextOut)
 async def dj_songs(
-    server_id: int,
+    library_id: int,
     body: GuestDjIn,
     db: DbDep,
     user: UserDep,
@@ -317,7 +317,7 @@ async def dj_songs(
 ) -> RadioNextOut:
     """A DJ on what's playing (an album, a playlist, tracks): its tracks to go right after the
     one that just started (none when it has nothing to add there)."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     client = server_client(us, cipher, settings, http)
     answer = await guest_dj.guest_songs(
         db,
@@ -342,4 +342,4 @@ def _bridge(user: User) -> tuple[int, int]:
 
 def _own(user: User, db: AsyncSession, data_dir: Path, us: UserServer) -> OwnEars:
     """Our own analysis for the DJs, answering with what the person can see."""
-    return OwnEars(db, data_dir, us.server_id, user.id)
+    return OwnEars(db, data_dir, us.library_id, user.id)

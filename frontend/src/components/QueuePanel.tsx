@@ -81,7 +81,7 @@ export function QueueList({ player, pinned, onSaved }: { player: PlayerState; pi
             <Fragment key={x.item_id}>
               {close.has(x.item_id) && <CloseEnoughLine faded />}
               <QueueRow
-                serverId={player.serverId!}
+                libraryId={player.libraryId!}
                 item={x}
                 faded
                 dj={player.dj.includes(x.item_id)}
@@ -92,7 +92,7 @@ export function QueueList({ player, pinned, onSaved }: { player: PlayerState; pi
           {close.has(now.item_id) && <CloseEnoughLine />}
           <QueueRow
             ref={nowRow}
-            serverId={player.serverId!}
+            libraryId={player.libraryId!}
             item={now}
             now
             dj={player.dj.includes(now.item_id)}
@@ -104,7 +104,7 @@ export function QueueList({ player, pinned, onSaved }: { player: PlayerState; pi
       {left > 0 && <p className="px-2 pt-2 text-xs text-muted">And {left} more</p>}
       {hiddenLine && <p className="px-2 pt-2 text-xs text-muted">{hiddenLine}</p>}
       {player.station && shows === 'shown' && <p className="px-2 pt-2 text-xs text-muted">The DJ picks more as it goes</p>}
-      {sidebar && now && <SaveSession serverId={player.serverId!} onSaved={() => onSaved?.()} />}
+      {sidebar && now && <SaveSession libraryId={player.libraryId!} onSaved={() => onSaved?.()} />}
     </>
   )
 }
@@ -114,7 +114,7 @@ export function QueueSide() {
   const player = usePlayer()
   const { queue } = usePanels()
   const width = useWidth('queue')
-  const on = queue.pinned && queue.shown && player.index >= 0 && player.items.length > 0 && player.serverId !== null
+  const on = queue.pinned && queue.shown && player.index >= 0 && player.items.length > 0 && player.libraryId !== null
   return (
     <aside
       aria-label="Queue"
@@ -133,7 +133,7 @@ export function QueueSide() {
 }
 
 /** "Save this session": what's playing, for later (Play's sidebar, a week); the music stops. */
-function SaveSession({ serverId, onSaved }: { serverId: number; onSaved: () => void }) {
+function SaveSession({ libraryId, onSaved }: { libraryId: number; onSaved: () => void }) {
   const qc = useQueryClient()
   const [busy, setBusy] = useState(false)
   return (
@@ -151,7 +151,7 @@ function SaveSession({ serverId, onSaved }: { serverId: number; onSaved: () => v
             showError(errorMessage(error))
           } finally {
             setBusy(false)
-            void qc.invalidateQueries({ queryKey: sessionKeys.all(serverId) })
+            void qc.invalidateQueries({ queryKey: sessionKeys.all(libraryId) })
           }
         }}
       >
@@ -215,7 +215,7 @@ function Ahead({ player, now, after, close }: { player: PlayerState; now: QueueI
         <Fragment key={x.item_id}>
           {close.has(x.item_id) && <CloseEnoughLine />}
           <QueueRow
-            serverId={player.serverId!}
+            libraryId={player.libraryId!}
             item={x}
             dj={player.dj.includes(x.item_id)}
             moar={player.moar.includes(x.item_id)}
@@ -255,7 +255,7 @@ function CloseEnoughLine({ faded = false }: { faded?: boolean }) {
 type Grip = Upright & { step: (by: -1 | 1) => void }
 
 function QueueRow({
-  serverId,
+  libraryId,
   item,
   now = false,
   faded = false,
@@ -268,7 +268,7 @@ function QueueRow({
   onRemove,
   ref,
 }: {
-  serverId: number
+  libraryId: number
   item: QueueItem
   now?: boolean
   faded?: boolean
@@ -283,14 +283,14 @@ function QueueRow({
   onRemove?: () => void
   ref?: Ref<HTMLLIElement>
 }) {
-  const src = imageUrl(serverId, item.thumb, 80)
+  const src = imageUrl(libraryId, item.thumb, 80)
   const swipe = useSwipeAway<HTMLDivElement>(() => onRemove?.(), Boolean(onRemove), grip)
   const menu = (e: ReactMouseEvent) => {
     e.preventDefault()
     openQuickMenu(
       {
         kind: 'song',
-        serverId,
+        libraryId,
         key: item.rating_key,
         title: item.title,
         artist: item.artist,
@@ -397,7 +397,7 @@ function QueueRow({
         {/* (Its stars, once the queue is wide enough for them.) */}
         <span className={`hidden shrink-0 @[22rem]:inline-flex ${faded ? 'opacity-55' : ''}`}>
           <RateStars
-            serverId={serverId}
+            libraryId={libraryId}
             ratingKey={item.rating_key}
             value={item.user_rating}
             label={`Rate ${item.title}`}

@@ -19,7 +19,7 @@ pytestmark = pytest.mark.db
 
 async def test_artists_by_country(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    base = f"/api/servers/{sid}/library/artists"
+    base = f"/api/libraries/{sid}/library/artists"
     async with get_sessionmaker()() as db:
         # Portishead: MusicBrainz says Sweden (for the test). Radiohead has Plex's "United
         # Kingdom"; Secret Band isn't known anywhere.

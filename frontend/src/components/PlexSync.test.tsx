@@ -32,7 +32,7 @@ describe('Writing Plex metadata to files', () => {
     vi.stubGlobal('fetch', fetch)
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <PlexSync serverId={1} scope="artist" scopeKey={5} canWrite />
+        <PlexSync libraryId={1} scope="artist" scopeKey={5} canWrite />
       </QueryClientProvider>,
     )
     fireEvent.click(screen.getByRole('checkbox', { name: 'Genre' }))

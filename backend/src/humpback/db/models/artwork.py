@@ -24,9 +24,9 @@ class ArtistArtwork(Base):
     """Artwork work-in-progress per artist: a to-do status and what was applied."""
 
     __tablename__ = "artist_artwork"
-    __table_args__ = (PrimaryKeyConstraint("server_id", "rating_key"),)
+    __table_args__ = (PrimaryKeyConstraint("library_id", "rating_key"),)
 
-    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     rating_key: Mapped[int] = mapped_column(BigInteger)
     # none: not looked at | custom: needs a custom image | done: happy with it
     status: Mapped[str] = mapped_column(String(8), default="none")
@@ -60,10 +60,10 @@ class ArtworkJob(Base):
     """A background artwork job on one server: bulk fanart.tv logos, export or import."""
 
     __tablename__ = "artwork_jobs"
-    __table_args__ = (Index("ix_artwork_jobs_server", "server_id", "id"),)
+    __table_args__ = (Index("ix_artwork_jobs_server", "library_id", "id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     # The owner's connection the job uses (and who started it).
     user_server_id: Mapped[int] = mapped_column(ForeignKey("user_servers.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(String(16))  # fanart | export | import

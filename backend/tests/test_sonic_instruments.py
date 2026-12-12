@@ -44,15 +44,15 @@ async def test_instruments_are_heard_where_they_stand_out(
     friend = await signed_in(app, "friend", admin=owner)
     friend_sid = await connection(friend)
     await run_queued_syncs()
-    server_id = await _folder()
+    library_id = await _folder()
     path = tmp_path / "sonic.db"
     results_file(path, {k: [1, 0, 0, 0] for k in (300, 301, 303, 304, 305)})
-    url = f"/api/servers/{sid}/sonic/instruments"
+    url = f"/api/libraries/{sid}/sonic/instruments"
     async with get_sessionmaker()() as db:
-        assert await sonic_file.read(db, path, get_settings().data_dir) == {server_id: 5}
+        assert await sonic_file.read(db, path, get_settings().data_dir) == {library_id: 5}
         # An analyser that doesn't know the words yet: nothing to hear.
-        assert await sonic_instruments.hear(db, path, server_id) == 0
-        assert await sonic_instruments.hear(db, path, server_id) is None  # (nothing new)
+        assert await sonic_instruments.hear(db, path, library_id) == 0
+        assert await sonic_instruments.hear(db, path, library_id) is None  # (nothing new)
     assert (await owner.get(url)).json() == []
 
     # Every stretch sounds a little like an organ (the phrase scores on everything); only
@@ -71,7 +71,7 @@ async def test_instruments_are_heard_where_they_stand_out(
     file.commit()
     file.close()
     async with get_sessionmaker()() as db:
-        assert await sonic_instruments.hear(db, path, server_id) == 3
+        assert await sonic_instruments.hear(db, path, library_id) == 3
         rows = (
             await db.execute(
                 text("SELECT name, audio_id, share, along FROM track_instruments ORDER BY 1, 2")
@@ -97,12 +97,12 @@ async def test_instruments_are_heard_where_they_stand_out(
     assert found[0]["track"]["title"] == "Lucky"
     assert (await owner.get(f"{url}/Theremin")).json() == []
     # And with what else is known about a track, for anyone who can see it.
-    sound = (await friend.get(f"/api/servers/{friend_sid}/sonic/tracks/303")).json()
+    sound = (await friend.get(f"/api/libraries/{friend_sid}/sonic/tracks/303")).json()
     assert sound["instruments"] == [{"name": "Hammond organ", "share": 0.5, "along": along}]
-    sound = (await owner.get(f"/api/servers/{sid}/sonic/tracks/304")).json()
+    sound = (await owner.get(f"/api/libraries/{sid}/sonic/tracks/304")).json()
     assert sound["instruments"] == []
     # Which tracks is for the server's owner, as the rounds are; the list is for everyone.
-    theirs = f"/api/servers/{friend_sid}/sonic/instruments"
+    theirs = f"/api/libraries/{friend_sid}/sonic/instruments"
     assert (await friend.get(f"{theirs}/Hammond organ")).status_code == 403
     assert [i["name"] for i in (await friend.get(theirs)).json()] == ["Hammond organ", "Saxophone"]
 
@@ -110,7 +110,7 @@ async def test_instruments_are_heard_where_they_stand_out(
     # Glory Box in). A track not analysed is left out; one chosen by hand stays.
     async def preview(**rule: object) -> set[int]:
         got = await friend.post(
-            f"/api/servers/{friend_sid}/playlists/preview",
+            f"/api/libraries/{friend_sid}/playlists/preview",
             json={"whole_library": True, "limit": None, "rules": {"instrument": rule}},
             headers=CSRF,
         )
@@ -125,12 +125,16 @@ async def test_instruments_are_heard_where_they_stand_out(
     # An instrument radio plays nothing else, however long it goes on.
     station = {"source": {"kind": "library"}, "dj": "none", "instrument": {"name": "Saxophone"}}
     got = await friend.post(
-        f"/api/servers/{friend_sid}/radio/next", json={"station": station, "count": 5}, headers=CSRF
+        f"/api/libraries/{friend_sid}/radio/next",
+        json={"station": station, "count": 5},
+        headers=CSRF,
     )
     assert [s["rating_key"] for s in got.json()["songs"]] == [301]
     station["instrument"] = {"name": "Hammond organ", "much": 0}
     got = await friend.post(
-        f"/api/servers/{friend_sid}/radio/next", json={"station": station, "count": 5}, headers=CSRF
+        f"/api/libraries/{friend_sid}/radio/next",
+        json={"station": station, "count": 5},
+        headers=CSRF,
     )
     assert {s["rating_key"] for s in got.json()["songs"]} == {303, 304}
 
@@ -143,7 +147,7 @@ async def test_instruments_are_heard_where_they_stand_out(
             "without": [{"name": "Hammond organ", "much": much}, {"name": "Theremin"}],
         }
         got = await friend.post(
-            f"/api/servers/{friend_sid}/radio/next",
+            f"/api/libraries/{friend_sid}/radio/next",
             json={"station": station, "count": 9},
             headers=CSRF,
         )

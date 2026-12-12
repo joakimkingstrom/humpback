@@ -243,7 +243,7 @@ async def _scan_nfos(
         read = await asyncio.to_thread(_read_nfos, root, batch)
         rows = [
             {
-                "server_id": server.id,
+                "library_id": server.id,
                 "folder_id": folder_id,
                 "path": f.path,
                 "kind": info["kind"],
@@ -257,11 +257,11 @@ async def _scan_nfos(
         stmt = insert(NfoFile).values(rows)
         await db.execute(
             stmt.on_conflict_do_update(
-                index_elements=[NfoFile.server_id, NfoFile.folder_id, NfoFile.path],
+                index_elements=[NfoFile.library_id, NfoFile.folder_id, NfoFile.path],
                 set_={
                     c: stmt.excluded[c]
                     for c in rows[0]
-                    if c not in ("server_id", "folder_id", "path")
+                    if c not in ("library_id", "folder_id", "path")
                 },
             )
         )
@@ -410,7 +410,7 @@ async def _scan_images(
         read = await asyncio.to_thread(_read_images, root, batch, data_dir)
         rows = [
             {
-                "server_id": server.id,
+                "library_id": server.id,
                 "folder_id": folder_id,
                 "path": f.path,
                 "kind": image_kind(PurePosixPath(f.path).name) or "cover",
@@ -423,11 +423,11 @@ async def _scan_images(
         stmt = insert(FolderImage).values(rows)
         await db.execute(
             stmt.on_conflict_do_update(
-                index_elements=[FolderImage.server_id, FolderImage.folder_id, FolderImage.path],
+                index_elements=[FolderImage.library_id, FolderImage.folder_id, FolderImage.path],
                 set_={
                     c: stmt.excluded[c]
                     for c in rows[0]
-                    if c not in ("server_id", "folder_id", "path")
+                    if c not in ("library_id", "folder_id", "path")
                 },
             )
         )
@@ -449,8 +449,8 @@ async def _scan_images(
 VIDEO_MAX = 80 * 1024 * 1024  # bytes: bigger video covers aren't kept (or shown)
 
 
-def video_folder(data_dir: Path, server_id: int) -> Path:
-    return data_dir / "video-covers" / str(server_id)
+def video_folder(data_dir: Path, library_id: int) -> Path:
+    return data_dir / "video-covers" / str(library_id)
 
 
 def _stored_name(path: str, folder_id: int | None = None) -> str:
@@ -510,7 +510,7 @@ async def scan_videos(
     copied = await asyncio.to_thread(_copy_videos, root, folder, changed, folder_id)
     for f, info in zip(changed, copied, strict=True):
         stmt = insert(FolderVideo).values(
-            server_id=server.id,
+            library_id=server.id,
             folder_id=folder_id,
             path=f.path,
             size=f.size,
@@ -519,7 +519,7 @@ async def scan_videos(
         )
         await db.execute(
             stmt.on_conflict_do_update(
-                index_elements=[FolderVideo.server_id, FolderVideo.folder_id, FolderVideo.path],
+                index_elements=[FolderVideo.library_id, FolderVideo.folder_id, FolderVideo.path],
                 set_={"size": f.size, "mtime": f.mtime, **info},
             )
         )
@@ -644,7 +644,7 @@ async def run_scan(db: AsyncSession, scan_id: int) -> None:
     scan = await db.get(FileScan, scan_id)
     if scan is None or scan.status != "queued":
         return
-    server = await db.get(Library, scan.server_id)
+    server = await db.get(Library, scan.library_id)
     now = dt.datetime.now(dt.UTC)
     scan.status = "running"
     scan.started_at = now
@@ -744,7 +744,7 @@ async def _scan(
         for path, key in (
             await db.execute(
                 select(Track.file_path, Track.rating_key).where(
-                    Track.server_id == server.id, Track.file_path.is_not(None)
+                    Track.library_id == server.id, Track.file_path.is_not(None)
                 )
             )
         ).all()
@@ -761,7 +761,7 @@ async def _scan(
         read = await asyncio.to_thread(_read_all, root, batch, get_settings().data_dir)
         rows = [
             {
-                "server_id": server.id,
+                "library_id": server.id,
                 "folder_id": folder_id,
                 "path": f.path,
                 "size": f.size,
@@ -782,11 +782,11 @@ async def _scan(
         stmt = insert(MediaFile).values(rows)
         await db.execute(
             stmt.on_conflict_do_update(
-                index_elements=[MediaFile.server_id, MediaFile.folder_id, MediaFile.path],
+                index_elements=[MediaFile.library_id, MediaFile.folder_id, MediaFile.path],
                 set_={
                     c: stmt.excluded[c]
                     for c in rows[0]
-                    if c not in ("server_id", "folder_id", "path")
+                    if c not in ("library_id", "folder_id", "path")
                 },
             )
         )
@@ -847,7 +847,7 @@ async def _scan(
     stats["matched"] = (
         await db.scalar(
             select(func.count()).where(
-                MediaFile.server_id == server.id, MediaFile.rating_key.is_not(None)
+                MediaFile.library_id == server.id, MediaFile.rating_key.is_not(None)
             )
         )
         or 0

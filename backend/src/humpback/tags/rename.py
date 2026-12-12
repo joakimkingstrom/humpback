@@ -187,18 +187,18 @@ class Skip:
     reason: str
 
 
-async def _files(db: AsyncSession, server_id: int, scope: str, key: int) -> list[MediaFile]:
+async def _files(db: AsyncSession, library_id: int, scope: str, key: int) -> list[MediaFile]:
     query = (
         select(MediaFile)
         .join(
             Track,
-            (Track.server_id == MediaFile.server_id) & (Track.rating_key == MediaFile.rating_key),
+            (Track.library_id == MediaFile.library_id) & (Track.rating_key == MediaFile.rating_key),
         )
         .outerjoin(
             Album,
-            (Album.server_id == Track.server_id) & (Album.rating_key == Track.album_rating_key),
+            (Album.library_id == Track.library_id) & (Album.rating_key == Track.album_rating_key),
         )
-        .where(MediaFile.server_id == server_id, MediaFile.error.is_(None))
+        .where(MediaFile.library_id == library_id, MediaFile.error.is_(None))
     )
     if scope == "album":
         query = query.where(Track.album_rating_key == key)
@@ -298,12 +298,12 @@ async def run_rename_plan(db: AsyncSession, job_id: int) -> None:
     job.status, job.started_at, job.updated_at = "running", now, now
     await db.commit()
     try:
-        server = await db.get(Library, job.server_id)
+        server = await db.get(Library, job.library_id)
         if server is None or not server.local_path_prefix:
             raise TemplateError("Set up the music folder first (Settings → Library).")
         roots = await music_folders.resolved(db, server)
         template = check_template(job.params["template"])
-        files = await _files(db, job.server_id, job.params["scope"], int(job.params["key"]))
+        files = await _files(db, job.library_id, job.params["scope"], int(job.params["key"]))
         if len(files) > MAX_FILES:
             raise TemplateError(f"More than {MAX_FILES} files: rename album by album.")
         # Discs per album (by album artist and album), for {disc}.

@@ -31,17 +31,17 @@ KEPT_S = 600.0
 _kept: dict[tuple[object, ...], tuple[float, list[int]]] = {}
 
 
-async def _audio(db: AsyncSession, server_id: int, artists: list[int]) -> list[str]:
+async def _audio(db: AsyncSession, library_id: int, artists: list[int]) -> list[str]:
     if not artists:
         return []
     rows = await db.scalars(
         select(TrackAnalysis.audio_id)
         .join(
             Track,
-            (Track.server_id == TrackAnalysis.server_id)
+            (Track.library_id == TrackAnalysis.library_id)
             & (Track.rating_key == TrackAnalysis.rating_key),
         )
-        .where(TrackAnalysis.server_id == server_id, Track.artist_rating_key.in_(artists))
+        .where(TrackAnalysis.library_id == library_id, Track.artist_rating_key.in_(artists))
         .distinct()
     )
     return list(rows)
@@ -50,18 +50,18 @@ async def _audio(db: AsyncSession, server_id: int, artists: list[int]) -> list[s
 async def tracks(
     db: AsyncSession,
     data_dir: Path,
-    server_id: int,
+    library_id: int,
     artists: list[int],
     not_artists: list[int],
     astray: int,
 ) -> list[int]:
     """The server's tracks, other than the artists' own, that sound like these artists'
     (kept a few minutes: the builder asks again at every change)."""
-    key = (server_id, tuple(sorted(artists)), tuple(sorted(not_artists)), astray)
+    key = (library_id, tuple(sorted(artists)), tuple(sorted(not_artists)), astray)
     hit = _kept.get(key)
     if hit and time.monotonic() - hit[0] < KEPT_S:
         return hit[1]
-    these = await _audio(db, server_id, artists)
+    these = await _audio(db, library_id, artists)
     out: list[int] = []
     if these:
         found = await asyncio.to_thread(
@@ -69,14 +69,14 @@ async def tracks(
             data_dir,
             KIND,
             these,
-            await _audio(db, server_id, not_artists),
+            await _audio(db, library_id, not_artists),
             AT_LEAST[astray],
         )
         for start in range(0, len(found), 20_000):
             out.extend(
                 await db.scalars(
                     select(TrackAnalysis.rating_key).where(
-                        TrackAnalysis.server_id == server_id,
+                        TrackAnalysis.library_id == library_id,
                         TrackAnalysis.audio_id.in_(found[start : start + 20_000]),
                     )
                 )

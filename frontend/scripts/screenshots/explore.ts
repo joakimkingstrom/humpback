@@ -66,8 +66,8 @@ function show(k: number) {
   const [venue, city, country, km] = VENUES[k % VENUES.length]
   const day = new Date(today().getTime() + (6 + k * 11) * DAY)
   const festival = venue.includes('Festival')
-  const artists = [{ name: ARTISTS[a], headliner: true, server_id: 1, rating_key: 100 + a }]
-  if (festival) artists.push({ name: ARTISTS[(a + 4) % N], headliner: false, server_id: 1, rating_key: 100 + ((a + 4) % N) })
+  const artists = [{ name: ARTISTS[a], headliner: true, library_id: 1, rating_key: 100 + a }]
+  if (festival) artists.push({ name: ARTISTS[(a + 4) % N], headliner: false, library_id: 1, rating_key: 100 + ((a + 4) % N) })
   return {
     id: 7000 + k,
     ids: [7000 + k],
@@ -142,7 +142,7 @@ const PLACES: [string, string, number][] = [
 
 export const exploreRoutes: Route[] = [
   [/^\/api\/notifications$/, 'GET', () => ({ items: [], unread: 0 })],
-  [/^\/api\/servers\/1\/artwork\/jobs$/, 'GET', () => []],
+  [/^\/api\/libraries\/1\/artwork\/jobs$/, 'GET', () => []],
   [
     /^\/api\/stats\/activity$/,
     'GET',
@@ -224,7 +224,7 @@ export const exploreRoutes: Route[] = [
   ],
   [/^\/api\/live\/listened$/, 'GET', () => ({ listened_artists: 18 })],
   [
-    /^\/api\/servers\/1\/ratings$/,
+    /^\/api\/libraries\/1\/ratings$/,
     'GET',
     (_, url) => {
       const kind = url.searchParams.get('kind')
@@ -246,7 +246,7 @@ export const exploreRoutes: Route[] = [
     ],
   ],
   [
-    /^\/api\/servers\/1\/library\/stats$/,
+    /^\/api\/libraries\/1\/library\/stats$/,
     'GET',
     () => {
       const now = new Date()
@@ -462,5 +462,5 @@ exploreRoutes.push(
   // (No calendar yet: the demo can't hand out one that works.)
   [/^\/api\/live\/calendar$/, 'GET', () => ({ exists: false, created_at: null, url: null })],
   [/^\/api\/live\/feeds$/, 'GET', () => []],
-  [/^\/api\/servers\/1\/playlists\/plex$/, 'GET', () => []],
+  [/^\/api\/libraries\/1\/playlists\/plex$/, 'GET', () => []],
 )

@@ -98,8 +98,8 @@ function useLidarrStatesOn(): boolean {
   return tools || Boolean(me.data?.lidarr && me.data.permission?.permission !== 'none')
 }
 
-function ReleaseCard({ release, serverId, artist }: { release: Release; serverId: number; artist?: NewRelease['artist'] }) {
-  const hide = useHideRelease(serverId)
+function ReleaseCard({ release, libraryId, artist }: { release: Release; libraryId: number; artist?: NewRelease['artist'] }) {
+  const hide = useHideRelease(libraryId)
   const lidarr = useContext(LidarrStates)
   const tools = useLidarrAvailable() // Lidarr's own buttons: admins'
   const state = lidarr?.[release.mbid]
@@ -227,7 +227,7 @@ export function ReleasesPage({ part = 'new' }: { part?: ReleasesPart }) {
   // The old address of Missing (Releases with ?view=missing).
   if (part === 'new' && params.get('view') === 'missing') return <Navigate to="/library/releases/missing" replace />
   if (blocker) return blocker
-  const serverId = active!.id
+  const libraryId = active!.id
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -249,7 +249,7 @@ export function ReleasesPage({ part = 'new' }: { part?: ReleasesPart }) {
       <CoverSizeContext value={size}>
         {part !== 'missing' ? (
           <NewReleases
-            serverId={serverId}
+            libraryId={libraryId}
             part={part}
             kinds={kinds}
             includeHidden={includeHidden}
@@ -257,7 +257,7 @@ export function ReleasesPage({ part = 'new' }: { part?: ReleasesPart }) {
             onSettings={saveSettings}
           />
         ) : (
-          <MissingReleases serverId={serverId} kinds={kinds} includeHidden={includeHidden} />
+          <MissingReleases libraryId={libraryId} kinds={kinds} includeHidden={includeHidden} />
         )}
       </CoverSizeContext>
       <p className="text-xs text-muted">
@@ -293,14 +293,14 @@ function Following({ settings, onSettings }: { settings: Settings; onSettings: (
 }
 
 function NewReleases({
-  serverId,
+  libraryId,
   part,
   kinds,
   includeHidden,
   settings,
   onSettings,
 }: {
-  serverId: number
+  libraryId: number
   /** New releases (out lately), or upcoming ones (announced). */
   part: 'new' | 'upcoming'
   kinds: ReleaseKind[]
@@ -308,7 +308,7 @@ function NewReleases({
   settings: Settings
   onSettings: (patch: Partial<Settings>) => void
 }) {
-  const found = useNewReleases(serverId, kinds, includeHidden, settings)
+  const found = useNewReleases(libraryId, kinds, includeHidden, settings)
   const grid = useGrid()
   const [show, setShow] = useOutFilter()
   const lidarrOn = useLidarrStatesOn()
@@ -359,7 +359,7 @@ function NewReleases({
           <LidarrStates value={lidarrOn ? (lidarr.data ?? {}) : null}>
             <ul className={grid}>
               {upcoming.map((r) => (
-                <ReleaseCard key={r.mbid} release={r} artist={r.artist} serverId={serverId} />
+                <ReleaseCard key={r.mbid} release={r} artist={r.artist} libraryId={libraryId} />
               ))}
             </ul>
           </LidarrStates>
@@ -394,7 +394,7 @@ function NewReleases({
             <LidarrStates value={lidarrOn ? (lidarr.data ?? {}) : null}>
               <ul className={grid}>
                 {shown.map((r) => (
-                  <ReleaseCard key={r.mbid} release={r} artist={r.artist} serverId={serverId} />
+                  <ReleaseCard key={r.mbid} release={r} artist={r.artist} libraryId={libraryId} />
                 ))}
               </ul>
             </LidarrStates>
@@ -432,12 +432,12 @@ type MissingArtist = { rating_key: number; name: string; thumb: string | null; r
 
 /** An artist and the releases the library doesn't have: one line until opened. */
 function MissingArtistCard({
-  serverId,
+  libraryId,
   artist,
   open,
   onToggle,
 }: {
-  serverId: number
+  libraryId: number
   artist: MissingArtist
   open: boolean
   onToggle: () => void
@@ -457,7 +457,7 @@ function MissingArtistCard({
         }}
       >
         <Link to={`/library/artists/${artist.rating_key}`} className="flex min-w-0 items-center gap-2 font-semibold hover:underline">
-          <Artwork serverId={serverId} path={artist.thumb} title={artist.name} size={64} round className="size-8 shrink-0" />
+          <Artwork libraryId={libraryId} path={artist.thumb} title={artist.name} size={64} round className="size-8 shrink-0" />
           <span className="truncate">{artist.name}</span>
         </Link>
         <button
@@ -488,7 +488,7 @@ function MissingArtistCard({
         <LidarrStates value={lidarrOn ? (lidarr.data ?? {}) : null}>
           <ul id={panel} className={`${grid} px-4 pb-4 sm:px-5 sm:pb-5`}>
             {artist.releases.map((r) => (
-              <ReleaseCard key={r.mbid} release={r} serverId={serverId} />
+              <ReleaseCard key={r.mbid} release={r} libraryId={libraryId} />
             ))}
           </ul>
         </LidarrStates>
@@ -497,7 +497,7 @@ function MissingArtistCard({
   )
 }
 
-function MissingReleases({ serverId, kinds, includeHidden }: { serverId: number; kinds: ReleaseKind[]; includeHidden: boolean }) {
+function MissingReleases({ libraryId, kinds, includeHidden }: { libraryId: number; kinds: ReleaseKind[]; includeHidden: boolean }) {
   const [q, setQ] = useState('')
   // Artists opened (all start closed).
   const [opened, setOpened] = useState<Set<number>>(() => new Set())
@@ -508,7 +508,7 @@ function MissingReleases({ serverId, kinds, includeHidden }: { serverId: number;
       else next.add(key)
       return next
     })
-  const found = useMissingReleases(serverId, kinds, q.trim(), includeHidden)
+  const found = useMissingReleases(libraryId, kinds, q.trim(), includeHidden)
   const first = found.data?.pages[0]
   const artists = found.data?.pages.flatMap((p) => p.artists) ?? []
   const coverage = first?.coverage
@@ -561,7 +561,7 @@ function MissingReleases({ serverId, kinds, includeHidden }: { serverId: number;
             {artists.map((artist) => (
               <MissingArtistCard
                 key={artist.rating_key}
-                serverId={serverId}
+                libraryId={libraryId}
                 artist={artist}
                 open={opened.has(artist.rating_key)}
                 onToggle={() => toggle(artist.rating_key)}

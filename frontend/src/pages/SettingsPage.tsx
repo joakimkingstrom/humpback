@@ -619,8 +619,8 @@ export function PhoneCard() {
   )
 }
 
-export function CoverTagsCard({ serverId }: { serverId: number }) {
-  const summary = useFilesSummary(serverId)
+export function CoverTagsCard({ libraryId }: { libraryId: number }) {
+  const summary = useFilesSummary(libraryId)
   if (!summary.data?.mapped || !summary.data.files) return null
   return (
     <Card title="Covers">
@@ -628,13 +628,13 @@ export function CoverTagsCard({ serverId }: { serverId: number }) {
         For tracks found to be covers of someone else’s (Settings → Services → Music), write whose track it is into the files: the “Original
         artist” tag, which Picard and many players show. Only files that say something else are changed, and the whole run can be undone.
       </p>
-      <CoverTags serverId={serverId} canWrite={summary.data.tag_editing} />
+      <CoverTags libraryId={libraryId} canWrite={summary.data.tag_editing} />
     </Card>
   )
 }
 
-export function PlexSyncCard({ serverId }: { serverId: number }) {
-  const summary = useFilesSummary(serverId)
+export function PlexSyncCard({ libraryId }: { libraryId: number }) {
+  const summary = useFilesSummary(libraryId)
   const ready = Boolean(summary.data?.mapped && summary.data.files)
   // (Set up already: the set-up is tucked away.)
   const [setUp, setSetUp] = useState(false)
@@ -654,25 +654,25 @@ export function PlexSyncCard({ serverId }: { serverId: number }) {
         Make your files' tags match Plex across the whole library, before the folder is read into Humpback's own. Only tags that differ are
         changed, and the whole run can be undone.
       </p>
-      {(!ready || setUp) && <PlexFiles serverId={serverId} />}
+      {(!ready || setUp) && <PlexFiles libraryId={libraryId} />}
       {ready && (
         <div className={setUp ? 'mt-4 border-t border-border pt-4' : undefined}>
-          <PlexSync serverId={serverId} scope="library" canWrite={summary.data.tag_editing} />
+          <PlexSync libraryId={libraryId} scope="library" canWrite={summary.data.tag_editing} />
         </div>
       )}
     </Card>
   )
 }
 
-export function ArtworkCard({ serverId }: { serverId: number }) {
-  const summary = useFilesSummary(serverId)
+export function ArtworkCard({ libraryId }: { libraryId: number }) {
+  const summary = useFilesSummary(libraryId)
   if (!summary.data?.mapped || !summary.data.files) return null
-  return <ArtworkSummaryCard serverId={serverId} canWrite={summary.data.tag_editing} />
+  return <ArtworkSummaryCard libraryId={libraryId} canWrite={summary.data.tag_editing} />
 }
 
-export function UnknownFilesCard({ serverId }: { serverId: number }) {
-  const summary = useFilesSummary(serverId)
+export function UnknownFilesCard({ libraryId }: { libraryId: number }) {
+  const summary = useFilesSummary(libraryId)
   const me = useMe()
   if (!summary.data?.mapped || !summary.data.files) return null
-  return <UnknownFiles serverId={serverId} canWrite={summary.data.tag_editing} isAdmin={Boolean(me.data?.is_admin)} />
+  return <UnknownFiles libraryId={libraryId} canWrite={summary.data.tag_editing} isAdmin={Boolean(me.data?.is_admin)} />
 }

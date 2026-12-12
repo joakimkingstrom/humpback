@@ -21,13 +21,13 @@ function hrefOf(hit: Hit): string {
 }
 
 /** Its quick menu (a right click, or a hold). */
-function targetOf(hit: Hit, serverId: number): MenuTarget {
-  if (hit.kind === 'artist') return { kind: 'artist', serverId, key: hit.rating_key, title: hit.title, thumb: hit.thumb }
+function targetOf(hit: Hit, libraryId: number): MenuTarget {
+  if (hit.kind === 'artist') return { kind: 'artist', libraryId, key: hit.rating_key, title: hit.title, thumb: hit.thumb }
   if (hit.kind === 'album')
-    return { kind: 'album', serverId, key: hit.rating_key, title: hit.title, artist: hit.subtitle, thumb: hit.thumb }
+    return { kind: 'album', libraryId, key: hit.rating_key, title: hit.title, artist: hit.subtitle, thumb: hit.thumb }
   return {
     kind: 'song',
-    serverId,
+    libraryId,
     key: hit.rating_key,
     title: hit.title,
     artist: hit.subtitle,
@@ -156,7 +156,7 @@ function SearchField({ autoFocus = false, onDone, className = '' }: { autoFocus?
                       >
                         {active && (
                           <Artwork
-                            serverId={active.id}
+                            libraryId={active.id}
                             path={hit.thumb}
                             title={hit.title}
                             size={96}

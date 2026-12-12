@@ -37,7 +37,7 @@ async def test_lyrics_icons(app: FastAPI, plex: FakePlex) -> None:
         for n, (key, kind, reader, error) in enumerate(files):
             db.add(
                 MediaFile(
-                    server_id=us.server_id, path=f"m/{n}.flac", size=1, mtime=1.0, tags={},
+                    library_id=us.library_id, path=f"m/{n}.flac", size=1, mtime=1.0, tags={},
                     rating_key=key, lyrics=kind, reader=reader, error=error,
                 )
             )  # fmt: skip
@@ -49,7 +49,7 @@ async def test_lyrics_icons(app: FastAPI, plex: FakePlex) -> None:
         return {row["rating_key"]: row["lyrics"] for row in rows}
 
     # Off (the default): not marked.
-    album = (await owner.get(f"/api/servers/{sid}/library/albums/200")).json()
+    album = (await owner.get(f"/api/libraries/{sid}/library/albums/200")).json()
     assert album["lyrics"] is None
     assert set(lyrics_of(album, "tracks").values()) == {None}
 
@@ -60,11 +60,11 @@ async def test_lyrics_icons(app: FastAPI, plex: FakePlex) -> None:
     )
     assert resp.status_code == 200, resp.text
 
-    album = (await owner.get(f"/api/servers/{sid}/library/albums/200")).json()
+    album = (await owner.get(f"/api/libraries/{sid}/library/albums/200")).json()
     assert album["lyrics"] == {"songs": 2, "with_lyrics": 1}
     assert lyrics_of(album, "tracks") == {300: "synced", 301: "none"}
 
-    artist = (await owner.get(f"/api/servers/{sid}/library/artists/100")).json()
+    artist = (await owner.get(f"/api/libraries/{sid}/library/artists/100")).json()
     assert lyrics_of(artist, "albums") == {
         200: {"songs": 2, "with_lyrics": 1},
         201: {"songs": 2, "with_lyrics": 2},
@@ -72,6 +72,6 @@ async def test_lyrics_icons(app: FastAPI, plex: FakePlex) -> None:
     assert lyrics_of(artist, "top_tracks") == {301: "none", 300: "synced", 303: "word"}
 
     # None of Dummy's files have been read for lyrics: not marked.
-    dummy = (await owner.get(f"/api/servers/{sid}/library/albums/202")).json()
+    dummy = (await owner.get(f"/api/libraries/{sid}/library/albums/202")).json()
     assert dummy["lyrics"] is None
     assert lyrics_of(dummy, "tracks") == {304: None}

@@ -16,13 +16,13 @@ describe('Stars', () => {
 
 describe('Artwork', () => {
   it('loads Plex artwork through the image proxy', () => {
-    const { container } = render(<Artwork serverId={4} path="/library/metadata/1/thumb/2" title="Radiohead" size={400} />)
+    const { container } = render(<Artwork libraryId={4} path="/library/metadata/1/thumb/2" title="Radiohead" size={400} />)
     const img = container.querySelector('img')
-    expect(img?.getAttribute('src')).toBe('/api/servers/4/image?path=%2Flibrary%2Fmetadata%2F1%2Fthumb%2F2&size=400')
+    expect(img?.getAttribute('src')).toBe('/api/libraries/4/image?path=%2Flibrary%2Fmetadata%2F1%2Fthumb%2F2&size=400')
   })
 
   it('falls back to a letter without artwork', () => {
-    render(<Artwork serverId={4} path={null} title="radiohead" />)
+    render(<Artwork libraryId={4} path={null} title="radiohead" />)
     expect(screen.getByText('R')).toBeInTheDocument()
   })
 })

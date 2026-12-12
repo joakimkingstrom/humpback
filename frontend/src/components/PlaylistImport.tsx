@@ -7,9 +7,9 @@ import { Button, Card, Notice } from './ui'
 import { fieldFrame } from './looks'
 
 /** Bring a playlist in from Spotify, Apple Music, Tidal… (their exports) as a Plex playlist. */
-export function PlaylistImport({ serverId, extra }: { serverId: number; extra?: ReactNode }) {
-  const preview = usePreviewPlaylistImport(serverId)
-  const fromLink = usePreviewLinkImport(serverId)
+export function PlaylistImport({ libraryId, extra }: { libraryId: number; extra?: ReactNode }) {
+  const preview = usePreviewPlaylistImport(libraryId)
+  const fromLink = usePreviewLinkImport(libraryId)
   const [link, setLink] = useState('')
   // The last one read (a file or a link), shown for review.
   const latest = (preview.submittedAt ?? 0) >= (fromLink.submittedAt ?? 0) ? preview : fromLink
@@ -49,14 +49,14 @@ export function PlaylistImport({ serverId, extra }: { serverId: number; extra?: 
         </form>
         {latest.isPending && <p className="text-muted">Matching the tracks…</p>}
         {latest.isError && <Notice tone="error">{errorMessage(latest.error)}</Notice>}
-        {latest.data && <Review key={latest.submittedAt} serverId={serverId} data={latest.data} />}
+        {latest.data && <Review key={latest.submittedAt} libraryId={libraryId} data={latest.data} />}
       </div>
     </Card>
   )
 }
 
-function Review({ serverId, data }: { serverId: number; data: PlaylistImportPreview }) {
-  const create = useCreatePlaylistImport(serverId)
+function Review({ libraryId, data }: { libraryId: number; data: PlaylistImportPreview }) {
+  const create = useCreatePlaylistImport(libraryId)
   const [name, setName] = useState(data.name ?? 'Imported playlist')
   const found = data.songs.filter((s) => s.match)
   const missing = data.songs.filter((s) => !s.match)

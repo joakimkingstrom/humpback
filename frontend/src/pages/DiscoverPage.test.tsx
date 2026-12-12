@@ -33,7 +33,7 @@ beforeEach(() => {
       const json = (body: unknown, status = 200) =>
         new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
       switch (url.pathname) {
-        case '/api/servers':
+        case '/api/libraries':
           return json([
             {
               id: 1,
@@ -46,18 +46,18 @@ beforeEach(() => {
               music_section_keys: ['3'],
             },
           ])
-        case '/api/servers/1/sync':
+        case '/api/libraries/1/sync':
           return json({
             active: null,
             last: null,
             last_sync_at: null,
             counts: { artists: 3, albums: 3, tracks: 30, rated_tracks: 0, plays: 0 },
           })
-        case '/api/servers/1/library/discover':
+        case '/api/libraries/1/library/discover':
           return url.searchParams.get('hidden') === 'true'
             ? json({ items: [], total: 0, hidden: 1 })
             : json({ items: [muse, massive], total: 2, hidden: 0 })
-        case '/api/servers/1/library/discover/hidden':
+        case '/api/libraries/1/library/discover/hidden':
           return json(null, 204)
         case '/api/lidarr':
           return json({ available: true })
@@ -112,7 +112,7 @@ describe('Discover', () => {
       vi.fn(async (input: Request) => {
         const path = new URL(input.url).pathname
         const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
-        if (path === '/api/servers')
+        if (path === '/api/libraries')
           return json([
             {
               id: 1,
@@ -125,14 +125,14 @@ describe('Discover', () => {
               music_section_keys: ['3'],
             },
           ])
-        if (path === '/api/servers/1/sync')
+        if (path === '/api/libraries/1/sync')
           return json({
             active: null,
             last: null,
             last_sync_at: null,
             counts: { artists: 3, albums: 3, tracks: 30, rated_tracks: 0, plays: 0 },
           })
-        if (path === '/api/servers/1/library/discover') return json({ items: many, total: 12, hidden: 0 })
+        if (path === '/api/libraries/1/library/discover') return json({ items: many, total: 12, hidden: 0 })
         return json({ available: false })
       }),
     )

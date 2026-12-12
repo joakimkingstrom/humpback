@@ -90,7 +90,7 @@ def _ours(
 async def compare(
     db: AsyncSession,
     data_dir: Path,
-    server_id: int,
+    library_id: int,
     kind: str,
     *,
     depth: int = 5,
@@ -101,7 +101,7 @@ async def compare(
         (
             await db.execute(
                 select(TrackAnalysis.rating_key, TrackAnalysis.audio_id).where(
-                    TrackAnalysis.server_id == server_id
+                    TrackAnalysis.library_id == library_id
                 )
             )
         ).all()
@@ -110,7 +110,7 @@ async def compare(
         (
             await db.execute(
                 select(Track.rating_key, Track.artist_rating_key).where(
-                    Track.server_id == server_id, Track.rating_key.in_(analysed)
+                    Track.library_id == library_id, Track.rating_key.in_(analysed)
                 )
             )
         ).all()
@@ -118,7 +118,7 @@ async def compare(
     asked_rows = (
         await db.execute(
             select(PlexSonicTrack.id, PlexSonicTrack.rating_key).where(
-                PlexSonicTrack.server_id == server_id, PlexSonicTrack.asked_at.is_not(None)
+                PlexSonicTrack.library_id == library_id, PlexSonicTrack.asked_at.is_not(None)
             )
         )
     ).all()
@@ -158,7 +158,7 @@ async def compare(
         select(ItemTag.rating_key, Tag.name)
         .join(Tag, Tag.id == ItemTag.tag_id)
         .where(
-            ItemTag.server_id == server_id,
+            ItemTag.library_id == library_id,
             Tag.kind == "genre",
             ItemTag.rating_key.in_(wanted_artists),
         )

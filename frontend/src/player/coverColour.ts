@@ -53,8 +53,8 @@ async function readColour(src: string): Promise<string | null> {
 export function usePlayingColour(enabled: boolean): string | null {
   const player = usePlayer()
   const item = current()
-  const playing = enabled && player.status !== 'idle' && item !== null && player.serverId !== null
-  const src = playing && !item.colour && item.thumb ? imageUrl(player.serverId!, item.thumb, 64) : null
+  const playing = enabled && player.status !== 'idle' && item !== null && player.libraryId !== null
+  const src = playing && !item.colour && item.thumb ? imageUrl(player.libraryId!, item.thumb, 64) : null
   const [read, setRead] = useState<{ src: string; colour: string | null } | null>(null)
   useEffect(() => {
     if (!src || found.has(src)) return

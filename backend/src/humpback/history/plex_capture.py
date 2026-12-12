@@ -55,14 +55,14 @@ async def account_map(db: AsyncSession, us: UserServer) -> dict[int, int]:
     rows = await db.execute(
         select(User.id, User.plex_account_id)
         .join(UserServer, UserServer.user_id == User.id)
-        .where(UserServer.server_id == us.server_id, UserServer.id != us.id)
+        .where(UserServer.library_id == us.library_id, UserServer.id != us.id)
     )
     accounts = {int(plex_id): user_id for user_id, plex_id in rows.all() if plex_id is not None}
     accounts[OWNER_ACCOUNT_ID] = us.user_id
     return accounts
 
 
-async def _tracks(db: AsyncSession, server_id: int, keys: set[int]) -> dict[int, Any]:
+async def _tracks(db: AsyncSession, library_id: int, keys: set[int]) -> dict[int, Any]:
     if not keys:
         return {}
     album_artist = aliased(Artist)
@@ -70,14 +70,14 @@ async def _tracks(db: AsyncSession, server_id: int, keys: set[int]) -> dict[int,
         select(Track, Album.title, album_artist.title)
         .outerjoin(
             Album,
-            (Album.server_id == Track.server_id) & (Album.rating_key == Track.album_rating_key),
+            (Album.library_id == Track.library_id) & (Album.rating_key == Track.album_rating_key),
         )
         .outerjoin(
             album_artist,
-            (album_artist.server_id == Track.server_id)
+            (album_artist.library_id == Track.library_id)
             & (album_artist.rating_key == Track.artist_rating_key),
         )
-        .where(Track.server_id == server_id, Track.rating_key.in_(keys))
+        .where(Track.library_id == library_id, Track.rating_key.in_(keys))
     )
     return {t.rating_key: (t, album, artist) for t, album, artist in rows.all()}
 
@@ -90,7 +90,7 @@ def _key(value: Any) -> int | None:
 
 
 async def listen_rows(
-    db: AsyncSession, server_id: int, items: list[dict[str, Any]], accounts: dict[int, int]
+    db: AsyncSession, library_id: int, items: list[dict[str, Any]], accounts: dict[int, int]
 ) -> list[dict[str, Any]]:
     """Listens for the history entries that are music plays by mapped accounts.
 
@@ -102,7 +102,7 @@ async def listen_rows(
         for i in items
         if i.get("type") == "track" and _key(i.get("accountID")) in accounts and i.get("historyKey")
     ]
-    tracks = await _tracks(db, server_id, {k for i in wanted if (k := _key(i.get("ratingKey")))})
+    tracks = await _tracks(db, library_id, {k for i in wanted if (k := _key(i.get("ratingKey")))})
     rows = []
     for item in wanted:
         viewed = epoch(item.get("viewedAt"))
@@ -135,7 +135,7 @@ async def listen_rows(
                 "album_key": normalise_title(album) if album else None,
                 "track_key": normalise_title(title),
                 "duration_ms": duration_ms,
-                "server_id": server_id,
+                "library_id": library_id,
                 "rating_key": rating_key,
                 "source_ref": str(item["historyKey"]),
             }
@@ -166,7 +166,7 @@ async def capture_plays(
     client = plex_only(client_for(settings, http, us))
     accounts = await account_map(db, us)
     # Plain values: a rollback after a failed request expires `us`.
-    us_id, server_id, sections = us.id, us.server_id, list(us.music_section_keys)
+    us_id, library_id, sections = us.id, us.library_id, list(us.music_section_keys)
 
     for section in sections:
         cursor = await db.get(HistoryCursor, (us_id, section))
@@ -183,7 +183,7 @@ async def capture_plays(
                     size=PAGE_SIZE,
                     viewed_since=int(since.timestamp()) if since else None,
                 )
-                rows = await listen_rows(db, server_id, items, accounts)
+                rows = await listen_rows(db, library_id, items, accounts)
                 for user_id, at in await insert_plex_listens(db, rows):
                     result.added += 1
                     if user_id not in result.earliest or at < result.earliest[user_id]:

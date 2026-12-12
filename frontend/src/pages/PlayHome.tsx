@@ -64,7 +64,7 @@ type Widget = {
   size: Size
   fills?: boolean
   to?: string
-  body: (serverId: number) => ReactNode
+  body: (libraryId: number) => ReactNode
   settings?: () => ReactNode
 }
 const SizeOf = createContext<Size>('m')
@@ -96,12 +96,12 @@ const GIG_H = 100
 const TEXT_H = 48
 
 const WIDGETS: Record<string, Widget> = {
-  played: { name: 'Recently played', size: 'l', about: 'The albums you played lately', body: (id) => <RecentlyPlayed serverId={id} /> },
+  played: { name: 'Recently played', size: 'l', about: 'The albums you played lately', body: (id) => <RecentlyPlayed libraryId={id} /> },
   radios: {
     name: 'Your radios',
     size: 'l',
     about: 'Your stations, and the radios for your library',
-    body: (id) => <Radios serverId={id} />,
+    body: (id) => <Radios libraryId={id} />,
   },
   // (Its title: every track by how often it was played these 30 days.)
   repeat: {
@@ -110,19 +110,19 @@ const WIDGETS: Record<string, Widget> = {
     fills: true,
     to: '/play/tracks?sort=recent',
     about: 'The tracks you keep coming back to (30 days)',
-    body: (id) => <OnRepeat serverId={id} />,
+    body: (id) => <OnRepeat libraryId={id} />,
   },
   artists: {
     name: "Artists you're into",
     size: 'l',
     about: "Who you've played most this month",
-    body: (id) => <TopArtists serverId={id} />,
+    body: (id) => <TopArtists libraryId={id} />,
   },
   albums: {
     name: 'Albums in rotation',
     size: 'l',
     about: 'The albums you played most this month',
-    body: (id) => <TopAlbums serverId={id} />,
+    body: (id) => <TopAlbums libraryId={id} />,
   },
   rediscover: {
     name: 'Rediscover',
@@ -130,36 +130,36 @@ const WIDGETS: Record<string, Widget> = {
     fills: true,
     to: '/play/rediscover',
     about: "Tracks you loved and haven't played for a while",
-    body: (id) => <Rediscover serverId={id} />,
+    body: (id) => <Rediscover libraryId={id} />,
   },
-  added: { name: 'Recently added', size: 'l', about: 'New in your library', body: (id) => <RecentlyAdded serverId={id} /> },
-  yearago: { name: 'A year ago', size: 'm', about: 'What you played this week last year', body: (id) => <YearAgo serverId={id} /> },
-  heard: { name: 'Heard so far', size: 's', about: "How much of your library you've played", body: (id) => <HeardSoFar serverId={id} /> },
+  added: { name: 'Recently added', size: 'l', about: 'New in your library', body: (id) => <RecentlyAdded libraryId={id} /> },
+  yearago: { name: 'A year ago', size: 'm', about: 'What you played this week last year', body: (id) => <YearAgo libraryId={id} /> },
+  heard: { name: 'Heard so far', size: 's', about: "How much of your library you've played", body: (id) => <HeardSoFar libraryId={id} /> },
   islands: {
     name: 'Islands',
     size: 'l',
     about: 'Your artists with the fewest similar artists in your library',
-    body: (id) => <ArtistLinks serverId={id} order="islands" />,
+    body: (id) => <ArtistLinks libraryId={id} order="islands" />,
   },
   hubs: {
     name: 'Hubs',
     size: 'l',
     about: 'Your artists with the most similar artists in your library',
-    body: (id) => <ArtistLinks serverId={id} order="hubs" />,
+    body: (id) => <ArtistLinks libraryId={id} order="hubs" />,
   },
   missing: {
     name: 'Not in your library',
     size: 'm',
     fills: true,
     about: "The artists you've scrobbled most that your library doesn't have",
-    body: (id) => <MissingArtists serverId={id} />,
+    body: (id) => <MissingArtists libraryId={id} />,
   },
   news: {
     name: 'Music news',
     size: 'm',
     fills: true,
     about: 'The latest music news, stories about your artists first',
-    body: (id) => <NewsList serverId={id} />,
+    body: (id) => <NewsList libraryId={id} />,
     settings: () => <NewsSources />,
   },
   artistnews: {
@@ -167,7 +167,7 @@ const WIDGETS: Record<string, Widget> = {
     size: 'm',
     fills: true,
     about: 'Music news about artists in your library',
-    body: (id) => <NewsList serverId={id} artists />,
+    body: (id) => <NewsList libraryId={id} artists />,
     settings: () => <NewsSources />,
   },
   gigs: {
@@ -175,28 +175,28 @@ const WIDGETS: Record<string, Widget> = {
     size: 'm',
     fills: true,
     about: 'Gigs near you by the artists you listen to (from Explore)',
-    body: (id) => <Gigs serverId={id} />,
+    body: (id) => <Gigs libraryId={id} />,
   },
   todayreleases: {
     name: 'Released on this day',
     size: 'm',
     fills: true,
     about: 'Albums in your library that came out on this day, newest first',
-    body: (id) => <TodayReleases serverId={id} />,
+    body: (id) => <TodayReleases libraryId={id} />,
   },
   todaypeople: {
     name: 'Births and deaths',
     size: 'm',
     fills: true,
     about: 'Your artists born, formed, split up or died on this day, newest first',
-    body: (id) => <TodayPeople serverId={id} />,
+    body: (id) => <TodayPeople libraryId={id} />,
   },
   todaynumberones: {
     name: 'Number ones on this day',
     size: 'm',
     fills: true,
     about: "The charts' number ones 10, 20, 30… years ago, linked to your library where they're in it",
-    body: (id) => <TodayNumberOnes serverId={id} />,
+    body: (id) => <TodayNumberOnes libraryId={id} />,
     settings: () => <TodayCharts />,
   },
   todaymore: {
@@ -204,7 +204,7 @@ const WIDGETS: Record<string, Widget> = {
     size: 'm',
     fills: true,
     about: 'What happened in music on this day, and films about music out on it, newest first',
-    body: (id) => <TodayMore serverId={id} />,
+    body: (id) => <TodayMore libraryId={id} />,
   },
 }
 
@@ -222,7 +222,7 @@ export function PlayHomePage() {
   )
   const [changed, setChanged] = useState(false)
   if (blocker) return blocker
-  const serverId = active!.id
+  const libraryId = active!.id
   const saved = shownWidgets(me.data?.preferences?.play_home, Object.keys(WIDGETS))
   const shown = order ?? saved
   const savedBoxes = (): Record<string, Box> => ({
@@ -316,7 +316,7 @@ export function PlayHomePage() {
       </div>
       {/* (Added at the top, where it's seen.) */}
       {editing && <AddWidget hidden={Object.keys(WIDGETS).filter((id) => !shown.includes(id))} onAdd={(id) => put([id, ...shown])} />}
-      <WidgetList serverId={serverId} shown={shown} boxes={boxes} editing={editing} onChange={put} onResize={resize} onCancel={cancel} />
+      <WidgetList libraryId={libraryId} shown={shown} boxes={boxes} editing={editing} onChange={put} onResize={resize} onCancel={cancel} />
       {resetting && (
         <Dialog title="Reset your home?" onClose={() => setResetting(false)} panelClassName="w-full max-w-md">
           <div className="space-y-4 text-sm">
@@ -348,7 +348,7 @@ export function PlayHomePage() {
 /** The widgets, in order, side by side as their sizes fit; while editing, each one dragged by
  * its handle (the others making room). */
 function WidgetList({
-  serverId,
+  libraryId,
   shown,
   boxes,
   editing,
@@ -356,7 +356,7 @@ function WidgetList({
   onResize,
   onCancel,
 }: {
-  serverId: number
+  libraryId: number
   shown: string[]
   boxes: Record<string, Box>
   editing: boolean
@@ -581,7 +581,7 @@ function WidgetList({
               fills={w.fills ? box.h * ROW_H + (box.h - 1) * TILE_GAP : null}
             >
               <SizeOf.Provider value={size}>
-                <RowsOf.Provider value={box.h}>{w.body(serverId)}</RowsOf.Provider>
+                <RowsOf.Provider value={box.h}>{w.body(libraryId)}</RowsOf.Provider>
               </SizeOf.Provider>
             </Measured>
             {editing && (
@@ -924,12 +924,12 @@ function Down({ children, text }: { children: ReactNode; text: boolean }) {
 const Empty = ({ text }: { text: string }) => <p className="text-sm text-muted">{text}</p>
 
 /** The albums played lately, from the listening history (every play, radios' too). */
-function RecentlyPlayed({ serverId }: { serverId: number }) {
+function RecentlyPlayed({ libraryId }: { libraryId: number }) {
   const n = MOST_TILES
   const recent = useQuery({
-    queryKey: ['player', serverId, 'recent'],
+    queryKey: ['player', libraryId, 'recent'],
     queryFn: () =>
-      unwrap(api.GET('/api/servers/{server_id}/player/recent', { params: { path: { server_id: serverId }, query: { limit: n } } })),
+      unwrap(api.GET('/api/libraries/{library_id}/player/recent', { params: { path: { library_id: libraryId }, query: { limit: n } } })),
     staleTime: 60_000,
   })
   if (recent.isPending) return <Spinner />
@@ -941,7 +941,7 @@ function RecentlyPlayed({ serverId }: { serverId: number }) {
       {albums.map((a) => (
         <AlbumTile
           key={a.rating_key}
-          serverId={serverId}
+          libraryId={libraryId}
           album={{ rating_key: a.rating_key, title: a.title, thumb: a.thumb, artist_title: a.subtitle, artist_rating_key: null }}
         />
       ))}
@@ -949,9 +949,9 @@ function RecentlyPlayed({ serverId }: { serverId: number }) {
   )
 }
 
-function TopAlbums({ serverId }: { serverId: number }) {
+function TopAlbums({ libraryId }: { libraryId: number }) {
   const n = MOST_TILES
-  const month = useStatsOverview('30d', serverId)
+  const month = useStatsOverview('30d', libraryId)
   if (month.isPending) return <Spinner />
   const albums = (month.data?.top_albums ?? []).filter((a) => a.rating_key).slice(0, n)
   if (!albums.length) return <Empty text="Nothing played this month yet." />
@@ -960,7 +960,7 @@ function TopAlbums({ serverId }: { serverId: number }) {
       {albums.map((a) => (
         <AlbumTile
           key={a.rating_key}
-          serverId={serverId}
+          libraryId={libraryId}
           album={{ rating_key: a.rating_key!, title: a.name, thumb: a.thumb, artist_title: a.artist, artist_rating_key: null }}
         />
       ))}
@@ -968,16 +968,16 @@ function TopAlbums({ serverId }: { serverId: number }) {
   )
 }
 
-function TopArtists({ serverId }: { serverId: number }) {
+function TopArtists({ libraryId }: { libraryId: number }) {
   const n = MOST_TILES
-  const month = useStatsOverview('30d', serverId)
+  const month = useStatsOverview('30d', libraryId)
   if (month.isPending) return <Spinner />
   const artists = (month.data?.top_artists ?? []).filter((a) => a.rating_key).slice(0, n)
   if (!artists.length) return <Empty text="Nobody played this month yet." />
   return (
     <Strip>
       {artists.map((a) => (
-        <ArtistTile key={a.rating_key} serverId={serverId} artist={{ key: a.rating_key!, name: a.name, thumb: a.thumb }} />
+        <ArtistTile key={a.rating_key} libraryId={libraryId} artist={{ key: a.rating_key!, name: a.name, thumb: a.thumb }} />
       ))}
     </Strip>
   )
@@ -985,13 +985,13 @@ function TopArtists({ serverId }: { serverId: number }) {
 
 /** Islands and hubs: your artists by how many of their similar artists (Plex's lists, either
  * way) are in your library, the fewest or the most. */
-function ArtistLinks({ serverId, order }: { serverId: number; order: 'islands' | 'hubs' }) {
+function ArtistLinks({ libraryId, order }: { libraryId: number; order: 'islands' | 'hubs' }) {
   const found = useQuery({
-    queryKey: ['servers', serverId, 'library', 'artist-links', order],
+    queryKey: ['servers', libraryId, 'library', 'artist-links', order],
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/library/artist-links', {
-          params: { path: { server_id: serverId }, query: { order, limit: MOST_TILES } },
+        api.GET('/api/libraries/{library_id}/library/artist-links', {
+          params: { path: { library_id: libraryId }, query: { order, limit: MOST_TILES } },
         }),
       ),
     staleTime: 10 * 60_000,
@@ -1004,7 +1004,7 @@ function ArtistLinks({ serverId, order }: { serverId: number; order: 'islands' |
       {artists.map((a) => (
         <ArtistTile
           key={a.rating_key}
-          serverId={serverId}
+          libraryId={libraryId}
           artist={{ key: a.rating_key, name: a.title, thumb: a.thumb }}
           note={a.links === 0 ? 'No similar artists here' : `${a.links} similar ${a.links === 1 ? 'artist' : 'artists'} here`}
         />
@@ -1014,27 +1014,27 @@ function ArtistLinks({ serverId, order }: { serverId: number; order: 'islands' |
 }
 
 /** Scrobbled, not in your library: as many as fit. */
-function MissingArtists({ serverId }: { serverId: number }) {
+function MissingArtists({ libraryId }: { libraryId: number }) {
   const { height } = useRoom()
-  return <ScrobbledMissing serverId={serverId} rows={height ? Math.max(1, Math.floor(height / 32)) : 6} />
+  return <ScrobbledMissing libraryId={libraryId} rows={height ? Math.max(1, Math.floor(height / 32)) : 6} />
 }
 
 function ArtistTile({
-  serverId,
+  libraryId,
   artist,
   note,
 }: {
-  serverId: number
+  libraryId: number
   artist: { key: number; name: string; thumb: string | null }
   note?: string
 }) {
-  const target: MenuTarget = { kind: 'artist', serverId, key: artist.key, title: artist.name, thumb: artist.thumb }
+  const target: MenuTarget = { kind: 'artist', libraryId, key: artist.key, title: artist.name, thumb: artist.thumb }
   const menu = useMenuOpeners(target)
   return (
     <li className="group relative min-w-0 text-center" {...menu.props}>
       <Link to={`/library/artists/${artist.key}`} className="block" onClick={(e) => menu.tapped(e)}>
         <img
-          src={imageUrl(serverId, artist.thumb, 300) ?? undefined}
+          src={imageUrl(libraryId, artist.thumb, 300) ?? undefined}
           alt=""
           className="aspect-square w-full rounded-full bg-surface-2 object-cover shadow"
           loading="lazy"
@@ -1064,17 +1064,17 @@ type Song = {
 
 /** Tracks in columns (as many as the card has room for): a click plays them from there; right
  * click (or …) for the menu. */
-function Songs({ serverId, songs: all, label }: { serverId: number; songs: Song[]; label: string }) {
+function Songs({ libraryId, songs: all, label }: { libraryId: number; songs: Song[]; label: string }) {
   const player = usePlayer()
   // All of them, scrolling up and down in the card (sideways, in columns, where it's wide).
   const songs = all.slice(0, MOST_TILES)
-  const nowKey = player.serverId === serverId ? player.items[player.index]?.rating_key : null
+  const nowKey = player.libraryId === libraryId ? player.items[player.index]?.rating_key : null
   return (
     <Scrolling label={label}>
       {songs.map((s, i) => {
         const target: MenuTarget = {
           kind: 'song',
-          serverId,
+          libraryId,
           key: s.key,
           title: s.title,
           artist: s.artist,
@@ -1088,14 +1088,14 @@ function Songs({ serverId, songs: all, label }: { serverId: number; songs: Song[
           <li key={s.key} className="group flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-surface-2" {...menuProps(target)}>
             <button
               type="button"
-              onClick={() => void start(serverId, { kind: 'songs', rating_keys: songs.map((x) => x.key), start_rating_key: s.key }, label)}
+              onClick={() => void start(libraryId, { kind: 'songs', rating_keys: songs.map((x) => x.key), start_rating_key: s.key }, label)}
               className="flex min-w-0 flex-1 items-center gap-3 text-left"
               aria-label={`Play ${s.title}`}
               data-click="play"
             >
               <span className="relative size-10 shrink-0">
                 <img
-                  src={imageUrl(serverId, s.thumb, 96) ?? undefined}
+                  src={imageUrl(libraryId, s.thumb, 96) ?? undefined}
                   alt=""
                   className="pop-art pop-thin size-10 rounded bg-surface-2 object-cover"
                   loading="lazy"
@@ -1121,15 +1121,15 @@ function Songs({ serverId, songs: all, label }: { serverId: number; songs: Song[
   )
 }
 
-function OnRepeat({ serverId }: { serverId: number }) {
-  const month = useStatsOverview('30d', serverId)
+function OnRepeat({ libraryId }: { libraryId: number }) {
+  const month = useStatsOverview('30d', libraryId)
   if (month.isPending) return <Spinner />
   // (A top track's rating_key is its album's: the track itself is track_rating_key.)
   const songs = (month.data?.top_tracks ?? []).filter((t) => t.track_rating_key)
   if (!songs.length) return <Empty text="Nothing on repeat this month yet." />
   return (
     <Songs
-      serverId={serverId}
+      libraryId={libraryId}
       label="On repeat"
       songs={songs.map((t) => ({
         key: t.track_rating_key!,
@@ -1145,14 +1145,14 @@ function OnRepeat({ serverId }: { serverId: number }) {
   )
 }
 
-function Rediscover({ serverId }: { serverId: number }) {
-  const found = useRediscover(serverId)
+function Rediscover({ libraryId }: { libraryId: number }) {
+  const found = useRediscover(libraryId)
   if (found.isPending) return <Spinner />
   const songs = found.data?.forgotten.items ?? []
   if (!songs.length) return <Empty text="Nothing to rediscover: you've been playing your favourites." />
   return (
     <Songs
-      serverId={serverId}
+      libraryId={libraryId}
       label="Rediscover"
       songs={songs.map((t) => ({
         key: t.rating_key,
@@ -1167,14 +1167,14 @@ function Rediscover({ serverId }: { serverId: number }) {
   )
 }
 
-function RecentlyAdded({ serverId }: { serverId: number }) {
+function RecentlyAdded({ libraryId }: { libraryId: number }) {
   const n = MOST_TILES
   const recent = useQuery({
-    queryKey: ['servers', serverId, 'library', 'recent', 'album', n],
+    queryKey: ['servers', libraryId, 'library', 'recent', 'album', n],
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/library/recent', {
-          params: { path: { server_id: serverId }, query: { kind: 'album', limit: n } },
+        api.GET('/api/libraries/{library_id}/library/recent', {
+          params: { path: { library_id: libraryId }, query: { kind: 'album', limit: n } },
         }),
       ),
   })
@@ -1185,7 +1185,7 @@ function RecentlyAdded({ serverId }: { serverId: number }) {
       {recent.data.map((a) => (
         <AlbumTile
           key={a.rating_key}
-          serverId={serverId}
+          libraryId={libraryId}
           album={{ rating_key: a.rating_key, title: a.title, thumb: a.thumb, artist_title: a.subtitle, artist_rating_key: null }}
         />
       ))}
@@ -1194,8 +1194,8 @@ function RecentlyAdded({ serverId }: { serverId: number }) {
 }
 
 /** Your stations: one strip (no text under them: their names are on them). */
-function Radios({ serverId }: { serverId: number }) {
-  const mine = useRadioStations(serverId)
+function Radios({ libraryId }: { libraryId: number }) {
+  const mine = useRadioStations(libraryId)
   if (mine.isPending) return <Spinner />
   const ours = mine.data ?? []
   if (!ours.length) return <Empty text="No radios yet: make a station on Radios." />
@@ -1203,7 +1203,7 @@ function Radios({ serverId }: { serverId: number }) {
     <Strip>
       {ours.map((st) => (
         <li key={`mine-${st.id}`}>
-          <StationTile serverId={serverId} station={st} />
+          <StationTile libraryId={libraryId} station={st} />
         </li>
       ))}
     </Strip>
@@ -1215,9 +1215,9 @@ function Radios({ serverId }: { serverId: number }) {
 }
 
 /** What you played this week last year: its albums, most played first. */
-function YearAgo({ serverId }: { serverId: number }) {
+function YearAgo({ libraryId }: { libraryId: number }) {
   const n = MOST_TILES
-  const then = useStatsOverview('yearago', serverId)
+  const then = useStatsOverview('yearago', libraryId)
   if (then.isPending) return <Spinner />
   const albums = (then.data?.top_albums ?? []).filter((a) => a.rating_key).slice(0, n)
   if (!albums.length) return <Empty text="Nothing played this week last year." />
@@ -1226,7 +1226,7 @@ function YearAgo({ serverId }: { serverId: number }) {
       {albums.map((a) => (
         <AlbumTile
           key={a.rating_key}
-          serverId={serverId}
+          libraryId={libraryId}
           album={{ rating_key: a.rating_key!, title: a.name, thumb: a.thumb, artist_title: a.artist, artist_rating_key: null }}
         />
       ))}
@@ -1236,7 +1236,7 @@ function YearAgo({ serverId }: { serverId: number }) {
 
 /** Gigs coming up near you by the artists you listen to (Explore's gigs); the ones you've got
  * tickets for first. */
-function Gigs({ serverId }: { serverId: number }) {
+function Gigs({ libraryId }: { libraryId: number }) {
   const { height } = useRoom()
   const settings = useLiveSettings()
   const shows = useLiveShows({}, false)
@@ -1261,7 +1261,7 @@ function Gigs({ serverId }: { serverId: number }) {
   return (
     <Scrolling label="Gigs coming up" columns={false}>
       {ordered.map((show) => (
-        <GigRow key={show.id} show={show} serverId={serverId} />
+        <GigRow key={show.id} show={show} libraryId={libraryId} />
       ))}
     </Scrolling>
   )

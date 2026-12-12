@@ -36,7 +36,7 @@ beforeEach(() => {
     const path = url.pathname
     const json = (body: unknown, status = 200) =>
       new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-    if (path === '/api/servers')
+    if (path === '/api/libraries')
       return json([
         {
           id: 1,
@@ -49,19 +49,19 @@ beforeEach(() => {
           music_section_keys: ['3'],
         },
       ])
-    if (path === '/api/servers/1/sync')
+    if (path === '/api/libraries/1/sync')
       return json({
         active: null,
         last: null,
         last_sync_at: null,
         counts: { artists: 2, albums: 1, tracks: 4, rated_tracks: 0, plays: 0 },
       })
-    if (path === '/api/servers/1/library/tags') return json([])
-    if (path === '/api/servers/1/sonic/instruments') return json(instruments)
-    if (path === '/api/servers/1/sonic') return json({ available: analysed || taught.length > 0, dials: taught, own_dials: ownDials })
-    if (path === '/api/servers/1/playlists/search') return json({ artists: [radiohead], tracks: [gloryBox] })
-    if (path === '/api/servers/1/playlists/suggestions') return json({ similar: [portishead], sonic_artists: [], sonic_tracks: [] })
-    if (path === '/api/servers/1/playlists/preview') {
+    if (path === '/api/libraries/1/library/tags') return json([])
+    if (path === '/api/libraries/1/sonic/instruments') return json(instruments)
+    if (path === '/api/libraries/1/sonic') return json({ available: analysed || taught.length > 0, dials: taught, own_dials: ownDials })
+    if (path === '/api/libraries/1/playlists/search') return json({ artists: [radiohead], tracks: [gloryBox] })
+    if (path === '/api/libraries/1/playlists/suggestions') return json({ similar: [portishead], sonic_artists: [], sonic_tracks: [] })
+    if (path === '/api/libraries/1/playlists/preview') {
       const body = await input.clone().json()
       if (body.title_words?.length && body.artists.length === 0) {
         const songs = [song(9001, 'Love Track')]
@@ -86,11 +86,11 @@ beforeEach(() => {
         songs,
       })
     }
-    if (path === '/api/servers/1/playlists' && input.method === 'POST') {
+    if (path === '/api/libraries/1/playlists' && input.method === 'POST') {
       const body = await input.clone().json()
       return json({ id: 7, ...body, status: 'queued' }, 201)
     }
-    if (path === '/api/servers/1/playlists/1/songs')
+    if (path === '/api/libraries/1/playlists/1/songs')
       return json({
         built: true,
         songs: [
@@ -98,7 +98,7 @@ beforeEach(() => {
           { ...song(304, 'Glory Box'), artist: 'Portishead', artist_key: 101, album: 'Dummy', album_key: 202 },
         ],
       })
-    if (path === '/api/servers/1/playlists') return json(playlists)
+    if (path === '/api/libraries/1/playlists') return json(playlists)
     return json({ detail: 'Not found' }, 404)
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -229,14 +229,17 @@ describe('Playlists', () => {
     // Covers: the image is the card; its name isn't laid over an image that shows it.
     expect(within(list).getByRole('heading', { name: 'With its own image' })).toHaveClass('sr-only')
     expect(within(list).getByRole('heading', { name: 'Plex’s own' })).not.toHaveClass('sr-only')
-    expect(list.querySelector('img')).toHaveAttribute('src', '/api/servers/1/playlists/1/image?v=abc')
+    expect(list.querySelector('img')).toHaveAttribute('src', '/api/libraries/1/playlists/1/image?v=abc')
     expect(within(list).getAllByText('42 tracks · 2 h 51 m')).toHaveLength(2)
     // The rest is in the details popup.
     fireEvent.click(within(list).getByRole('button', { name: 'Details of With its own image' }))
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByText('The best of them.')).toBeInTheDocument()
     expect(within(dialog).getByText('Radiohead, Portishead and 10 more')).toBeInTheDocument()
-    expect(within(dialog).getByRole('link', { name: 'Whole file paths' })).toHaveAttribute('href', '/api/servers/1/playlists/1/export.m3u8')
+    expect(within(dialog).getByRole('link', { name: 'Whole file paths' })).toHaveAttribute(
+      'href',
+      '/api/libraries/1/playlists/1/export.m3u8',
+    )
     fireEvent.click(within(dialog).getByRole('button', { name: /Close/ }))
     // Details: the image beside them, remembered.
     fireEvent.click(screen.getByRole('button', { name: 'Details' }))
@@ -280,7 +283,7 @@ describe('Playlists', () => {
     fireEvent.change(screen.getByPlaceholderText('e.g. Trip hop essentials'), { target: { value: 'Bristol & Oxford' } })
     fireEvent.click(save)
     await vi.waitFor(async () =>
-      expect(await posted('/api/servers/1/playlists')).toEqual([
+      expect(await posted('/api/libraries/1/playlists')).toEqual([
         {
           name: 'Bristol & Oxford',
           description: null,
@@ -329,8 +332,8 @@ describe('Playlists', () => {
     expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled()
     fireEvent.click(forgotten)
     fireEvent.click(screen.getByRole('button', { name: 'Create' }))
-    await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
-    const [saved] = await posted('/api/servers/1/playlists')
+    await vi.waitFor(async () => expect(await posted('/api/libraries/1/playlists')).toHaveLength(1))
+    const [saved] = await posted('/api/libraries/1/playlists')
     expect(saved).toMatchObject({
       name: 'Forgotten favourites',
       schedule: 'weekly',
@@ -348,8 +351,8 @@ describe('Playlists', () => {
     fireEvent.click(screen.getByRole('button', { name: /Tracks from each album/ }))
     fireEvent.click(await screen.findByRole('option', { name: '5 tracks' }))
     fireEvent.click(screen.getByRole('button', { name: 'Create' }))
-    await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
-    const [saved] = await posted('/api/servers/1/playlists')
+    await vi.waitFor(async () => expect(await posted('/api/libraries/1/playlists')).toHaveLength(1))
+    const [saved] = await posted('/api/libraries/1/playlists')
     expect(saved).toMatchObject({
       name: 'Fresh picks',
       schedule: 'weekly',
@@ -364,8 +367,8 @@ describe('Playlists', () => {
     expect(await screen.findByText('Love Track')).toBeInTheDocument() // the preview
     expect(screen.getByRole('button', { name: 'Remove “Love”' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Create' }))
-    await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
-    const [saved] = await posted('/api/servers/1/playlists')
+    await vi.waitFor(async () => expect(await posted('/api/libraries/1/playlists')).toHaveLength(1))
+    const [saved] = await posted('/api/libraries/1/playlists')
     expect(saved).toMatchObject({ name: 'Tracks about Love', schedule: 'weekly', definition: { title_words: ['Love'] } })
   })
 
@@ -378,11 +381,11 @@ describe('Playlists', () => {
     fireEvent.click(await screen.findByRole('option', { name: 'Only synced lyrics' }))
     // The preview asks with them.
     await vi.waitFor(async () =>
-      expect((await posted('/api/servers/1/playlists/preview')).at(-1)).toMatchObject({ rules: { covers: 'only', lyrics: 'synced' } }),
+      expect((await posted('/api/libraries/1/playlists/preview')).at(-1)).toMatchObject({ rules: { covers: 'only', lyrics: 'synced' } }),
     )
     fireEvent.click(screen.getByRole('button', { name: 'Create' }))
-    await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
-    const [saved] = await posted('/api/servers/1/playlists')
+    await vi.waitFor(async () => expect(await posted('/api/libraries/1/playlists')).toHaveLength(1))
+    const [saved] = await posted('/api/libraries/1/playlists')
     expect(saved.definition.rules).toMatchObject({ covers: 'only', lyrics: 'synced' })
   })
 
@@ -397,8 +400,8 @@ describe('Playlists', () => {
     fireEvent.click(await screen.findByRole('option', { name: 'Hammond organ (1,234)' }))
     fireEvent.click(screen.getByRole('button', { name: 'All through' }))
     fireEvent.click(screen.getByRole('button', { name: 'Create' }))
-    await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
-    const [saved] = await posted('/api/servers/1/playlists')
+    await vi.waitFor(async () => expect(await posted('/api/libraries/1/playlists')).toHaveLength(1))
+    const [saved] = await posted('/api/libraries/1/playlists')
     expect(saved.definition.rules.instrument).toEqual({ name: 'Hammond organ', much: 4 })
   })
 
@@ -414,8 +417,8 @@ describe('Playlists', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Every cover/ }))
     expect(screen.getByDisplayValue('Covers')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Create' }))
-    await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
-    const [saved] = await posted('/api/servers/1/playlists')
+    await vi.waitFor(async () => expect(await posted('/api/libraries/1/playlists')).toHaveLength(1))
+    const [saved] = await posted('/api/libraries/1/playlists')
     expect(saved).toMatchObject({ name: 'Covers', definition: { artists: [], all_covers: true } })
   })
 
@@ -431,14 +434,14 @@ describe('Playlists', () => {
     fireEvent.change(within(box).getByRole('searchbox'), { target: { value: 'rad' } })
     expect(await within(box).findByText('Nothing found')).toBeInTheDocument()
     await vi.waitFor(async () =>
-      expect((await posted('/api/servers/1/playlists/preview')).at(-1)).toMatchObject({
+      expect((await posted('/api/libraries/1/playlists/preview')).at(-1)).toMatchObject({
         artists: [100],
         sound: { astray: 3, not_artists: [] },
       }),
     )
     // Off again: just the artists.
     fireEvent.click(within(box).getByRole('switch', { name: 'Also what sounds like them' }))
-    await vi.waitFor(async () => expect((await posted('/api/servers/1/playlists/preview')).at(-1)).toMatchObject({ sound: null }))
+    await vi.waitFor(async () => expect((await posted('/api/libraries/1/playlists/preview')).at(-1)).toMatchObject({ sound: null }))
   })
 
   it('has a Heaviness dial once the tracks have their places on it', async () => {
@@ -450,7 +453,7 @@ describe('Playlists', () => {
     expect(within(dials).getByText('Heavy as hell', { selector: '.text-accent' })).toBeInTheDocument()
     expect(within(dials).getByText(/Energy goes by what each track sounds like/)).toBeInTheDocument()
     await vi.waitFor(async () =>
-      expect((await posted('/api/servers/1/playlists/preview')).at(-1)).toMatchObject({
+      expect((await posted('/api/libraries/1/playlists/preview')).at(-1)).toMatchObject({
         dials: { energy: 0, popularity: 0, rating: 0, heavy: 2 },
       }),
     )
@@ -463,10 +466,12 @@ describe('Playlists', () => {
     const dials = screen.getByRole('region', { name: 'DJ dials' })
     fireEvent.change(await within(dials).findByRole('slider', { name: 'Dark to bright' }), { target: { value: '-2' } })
     expect(within(dials).getByText('Very dark', { selector: '.text-accent' })).toBeInTheDocument()
-    await vi.waitFor(async () => expect((await posted('/api/servers/1/playlists/preview')).at(-1)).toMatchObject({ own_dials: { d1: -2 } }))
+    await vi.waitFor(async () =>
+      expect((await posted('/api/libraries/1/playlists/preview')).at(-1)).toMatchObject({ own_dials: { d1: -2 } }),
+    )
     // Back to the middle: nothing said about it.
     fireEvent.click(within(dials).getByRole('button', { name: 'Back to the middle' }))
-    await vi.waitFor(async () => expect((await posted('/api/servers/1/playlists/preview')).at(-1)).toMatchObject({ own_dials: {} }))
+    await vi.waitFor(async () => expect((await posted('/api/libraries/1/playlists/preview')).at(-1)).toMatchObject({ own_dials: {} }))
   })
 
   it('mixes the whole library, leaning the way the DJ dials say', async () => {
@@ -481,7 +486,7 @@ describe('Playlists', () => {
     expect(within(dials).queryByRole('slider', { name: 'Heaviness' })).toBeNull()
     expect(within(dials).getByText(/Energy comes from the moods, styles and genres/)).toBeInTheDocument()
     await vi.waitFor(async () =>
-      expect((await posted('/api/servers/1/playlists/preview')).at(-1)).toMatchObject({
+      expect((await posted('/api/libraries/1/playlists/preview')).at(-1)).toMatchObject({
         whole_library: true,
         dials: { energy: 2, popularity: -1, rating: 0, heavy: 0 },
       }),
@@ -500,8 +505,8 @@ describe('Playlists', () => {
     fireEvent.click(within(dials).getByRole('button', { name: 'Back to the middle' }))
     expect(within(dials).getByRole('slider', { name: 'Energy' })).toHaveValue('0')
     fireEvent.click(screen.getByRole('button', { name: 'Create' }))
-    await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
-    const [saved] = await posted('/api/servers/1/playlists')
+    await vi.waitFor(async () => expect(await posted('/api/libraries/1/playlists')).toHaveLength(1))
+    const [saved] = await posted('/api/libraries/1/playlists')
     expect(saved).toMatchObject({ name: 'Library mix', definition: { whole_library: true, order: 'random', limit: 100 } })
   })
 })

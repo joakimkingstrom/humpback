@@ -21,7 +21,7 @@ export function ShareMixesPage() {
         A mix tape or a CD to give someone, with a note and a picture, played as one from its link. And the links you’ve made, to listen
         without logging in.
       </p>
-      <YourMixes serverId={active!.id} />
+      <YourMixes libraryId={active!.id} />
       {/* (Its own card, titled "Your public links".) */}
       <section aria-label="Your links">
         <ShareLinksList all={false} />

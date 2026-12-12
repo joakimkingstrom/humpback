@@ -34,13 +34,13 @@ beforeEach(() => {
     vi.fn(async (input: Request | string) => {
       const url = new URL(typeof input === 'string' ? input : input.url, 'http://localhost')
       const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
-      if (url.pathname === '/api/servers/1/library/albums') {
+      if (url.pathname === '/api/libraries/1/library/albums') {
         asked.push(url)
         const type = url.searchParams.get('release_type')
         const items = ALL.filter((a) => !type || a.release_type === type)
         return json({ items, total: items.length, offset: 0, limit: 60, types: { Album: 1, EP: 1, Compilation: 1 } })
       }
-      if (url.pathname === '/api/servers/1/library/artists') {
+      if (url.pathname === '/api/libraries/1/library/artists') {
         asked.push(url)
         const by = (key: number, title: string, country: string | null) => ({
           rating_key: key,
@@ -58,7 +58,7 @@ beforeEach(() => {
             : []
         return json({ items, total: items.length, offset: 0, limit: 60 })
       }
-      if (url.pathname === '/api/servers')
+      if (url.pathname === '/api/libraries')
         return json([
           {
             id: 1,
@@ -71,7 +71,7 @@ beforeEach(() => {
             music_section_keys: ['3'],
           },
         ])
-      if (url.pathname === '/api/servers/1/sync')
+      if (url.pathname === '/api/libraries/1/sync')
         return json({
           active: null,
           last: null,
@@ -177,7 +177,7 @@ it('opens the Stage where it was left with one request for that page, not one fo
     'fetch',
     vi.fn(async (input: Request | string) => {
       const url = new URL(typeof input === 'string' ? input : input.url, 'http://localhost')
-      if (url.pathname === '/api/servers/1/library/albums') {
+      if (url.pathname === '/api/libraries/1/library/albums') {
         asked.push(url)
         const offset = Number(url.searchParams.get('offset') ?? 0)
         const items = Array.from({ length: Math.min(60, 200 - offset) }, (_, i) =>
@@ -212,7 +212,7 @@ it('shows the letters to jump to on the Stage, from where each starts in the lis
     'fetch',
     vi.fn(async (input: Request | string) => {
       const url = new URL(typeof input === 'string' ? input : input.url, 'http://localhost')
-      if (url.pathname === '/api/servers/1/library/albums/index') {
+      if (url.pathname === '/api/libraries/1/library/albums/index') {
         asked.push(url)
         return new Response(
           JSON.stringify([
@@ -241,7 +241,7 @@ it('has the letters down the side of the grid, and jumps to where one starts', a
     'fetch',
     vi.fn(async (input: Request | string) => {
       const url = new URL(typeof input === 'string' ? input : input.url, 'http://localhost')
-      if (url.pathname === '/api/servers/1/library/albums/index')
+      if (url.pathname === '/api/libraries/1/library/albums/index')
         return new Response(
           JSON.stringify([
             { label: 'D', position: 0, count: 1 },

@@ -24,7 +24,7 @@ import {
 export type MenuTarget =
   | {
       kind: 'album'
-      serverId: number
+      libraryId: number
       key: number
       title: string
       artist?: string | null
@@ -33,7 +33,7 @@ export type MenuTarget =
     }
   | {
       kind: 'song'
-      serverId: number
+      libraryId: number
       key: number
       title: string
       artist?: string | null
@@ -46,14 +46,14 @@ export type MenuTarget =
       /** It's in the queue (this item there): moved up or taken out rather than added again. */
       queueItem?: number
     }
-  | { kind: 'artist'; serverId: number; key: number; title: string; thumb?: string | null }
+  | { kind: 'artist'; libraryId: number; key: number; title: string; thumb?: string | null }
   /** One of Humpback's playlists (`id`), played as the playlist it is in Plex (`plexKey`). */
   // (id: ours; null: one of the person's other playlists in Plex, by its Plex key.)
-  | { kind: 'playlist'; serverId: number; id: number | null; plexKey: number | null; title: string; thumb?: string | null }
+  | { kind: 'playlist'; libraryId: number; id: number | null; plexKey: number | null; title: string; thumb?: string | null }
   /** One of your stations (Humpback's own radio). */
-  | { kind: 'radio'; serverId: number; station: RadioStation; title: string }
+  | { kind: 'radio'; libraryId: number; station: RadioStation; title: string }
   /** An artist who isn't in the library (a similar one): to add, look up, or find gigs of. */
-  | { kind: 'outside'; serverId: number; title: string }
+  | { kind: 'outside'; libraryId: number; title: string }
 
 export type Open = { target: MenuTarget; x: number; y: number }
 let open: Open | null = null
@@ -92,9 +92,9 @@ export function setHolding(next: Holding | null) {
 /** How long a hold is (ms): Settings → Play's, in Play. */
 const holdMs = () => holding?.ms ?? HOLD_MS
 
-const playingOn = (serverId: number) => {
+const playingOn = (libraryId: number) => {
   const p = getPlayerState()
-  return p.status !== 'idle' && p.serverId === serverId
+  return p.status !== 'idle' && p.libraryId === libraryId
 }
 
 /**
@@ -131,7 +131,7 @@ export function holdAction(
       : null
   }
   const said = (title: string) =>
-    showNote(!playingOn(t.serverId) ? `Playing: ${title}` : action === 'next' ? `Next: ${title}` : `Added to the queue: ${title}`)
+    showNote(!playingOn(t.libraryId) ? `Playing: ${title}` : action === 'next' ? `Next: ${title}` : `Added to the queue: ${title}`)
   if (t.kind === 'song' && t.queueItem !== undefined) {
     // (In the queue already: moved up to play next.)
     const p = getPlayerState()
@@ -147,12 +147,12 @@ export function holdAction(
   if (t.kind === 'song')
     return async () => {
       said(t.title)
-      await queueSongs(t.serverId, [t.key], where)
+      await queueSongs(t.libraryId, [t.key], where)
     }
   if (t.kind === 'album')
     return async () => {
       said(t.title)
-      await queueSongs(t.serverId, await albumSongs(t.serverId, t.key), where, t.title)
+      await queueSongs(t.libraryId, await albumSongs(t.libraryId, t.key), where, t.title)
     }
   return null
 }
@@ -266,7 +266,7 @@ export function menuProps(of: MenuTarget | (() => MenuTarget), menuOnly = false)
       const h = holding
       if (!h?.swap || menuOnly || !playerIn(e.currentTarget, e.target)) return
       const t = target()
-      if ((h.action === 'next' || h.action === 'queue') && !playingOn(t.serverId)) return
+      if ((h.action === 'next' || h.action === 'queue') && !playingOn(t.libraryId)) return
       const run = holdAction(t, h.action, h.go, { x: e.clientX, y: e.clientY })
       if (!run) return
       e.preventDefault()
@@ -303,9 +303,9 @@ export function useMenuOpeners(target: MenuTarget) {
 /** `out`: it opens another site (an icon at the row's end says so). */
 export type MenuItem = { id: string; label: string; icon: string; action: () => void | Promise<void>; more?: boolean; out?: boolean }
 
-export async function albumSongs(serverId: number, key: number): Promise<number[]> {
+export async function albumSongs(libraryId: number, key: number): Promise<number[]> {
   const album = await unwrap(
-    api.GET('/api/servers/{server_id}/library/albums/{rating_key}', { params: { path: { server_id: serverId, rating_key: key } } }),
+    api.GET('/api/libraries/{library_id}/library/albums/{rating_key}', { params: { path: { library_id: libraryId, rating_key: key } } }),
   )
   return album.tracks.map((t) => t.rating_key)
 }
@@ -368,15 +368,15 @@ export function menuItems(
   }
   if (t.kind === 'radio') {
     const st = t.station
-    add('play', `Play ${t.title}`, ICONS.play, () => startStation(t.serverId, { id: st.id, name: st.name, spec: st, rules: st.rules }))
+    add('play', `Play ${t.title}`, ICONS.play, () => startStation(t.libraryId, { id: st.id, name: st.name, spec: st, rules: st.rules }))
     if (ctx.path !== `/play/radios/${st.id}`) add('edit', 'Edit the station', ICONS.edit, () => ctx.go(`/play/radios/${st.id}`))
     return pin()
   }
   if (t.kind === 'playlist') {
     const key = t.plexKey
     if (key !== null) {
-      add('play', 'Play', ICONS.play, () => start(t.serverId, { kind: 'playlist', key }, t.title))
-      add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.serverId, { kind: 'playlist', key, shuffle: true }, t.title))
+      add('play', 'Play', ICONS.play, () => start(t.libraryId, { kind: 'playlist', key }, t.title))
+      add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.libraryId, { kind: 'playlist', key, shuffle: true }, t.title))
     }
     if (t.id !== null && ctx.path !== `/library/playlists/${t.id}/songs`)
       add('playlist', 'Go to the playlist', ICONS.queue, () => ctx.go(`/library/playlists/${t.id}/songs`))
@@ -388,13 +388,15 @@ export function menuItems(
     return pin()
   }
   if (t.kind === 'album') {
-    add('play', 'Play', ICONS.play, () => start(t.serverId, { kind: 'album', key: t.key }, t.title))
-    add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.serverId, { kind: 'album', key: t.key, shuffle: true }, t.title))
+    add('play', 'Play', ICONS.play, () => start(t.libraryId, { kind: 'album', key: t.key }, t.title))
+    add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.libraryId, { kind: 'album', key: t.key, shuffle: true }, t.title))
     if (ctx.playing) {
-      add('next', 'Play next', ICONS.next, async () => queueSongs(t.serverId, await albumSongs(t.serverId, t.key), 'next', t.title))
-      add('queue', 'Add to the queue', ICONS.queue, async () => queueSongs(t.serverId, await albumSongs(t.serverId, t.key), 'end', t.title))
+      add('next', 'Play next', ICONS.next, async () => queueSongs(t.libraryId, await albumSongs(t.libraryId, t.key), 'next', t.title))
+      add('queue', 'Add to the queue', ICONS.queue, async () =>
+        queueSongs(t.libraryId, await albumSongs(t.libraryId, t.key), 'end', t.title),
+      )
     }
-    add('radio', 'Album radio', ICONS.radio, () => startItemRadio(t.serverId, 'album', t.key, t.title))
+    add('radio', 'Album radio', ICONS.radio, () => startItemRadio(t.libraryId, 'album', t.key, t.title))
     addTo()
     if (t.artistKey && ctx.path !== `/library/artists/${t.artistKey}`)
       add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.artistKey}`))
@@ -404,9 +406,9 @@ export function menuItems(
     return pin()
   }
   if (t.kind === 'artist') {
-    add('play', 'Play', ICONS.play, () => start(t.serverId, { kind: 'artist', key: t.key }, t.title))
-    add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.serverId, { kind: 'artist', key: t.key, shuffle: true }, t.title))
-    add('radio', 'Artist radio', ICONS.radio, () => startItemRadio(t.serverId, 'artist', t.key, t.title))
+    add('play', 'Play', ICONS.play, () => start(t.libraryId, { kind: 'artist', key: t.key }, t.title))
+    add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.libraryId, { kind: 'artist', key: t.key, shuffle: true }, t.title))
+    add('radio', 'Artist radio', ICONS.radio, () => startItemRadio(t.libraryId, 'artist', t.key, t.title))
     if (ctx.path !== `/library/artists/${t.key}`) add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.key}`))
     if (ctx.merge) add('merge', 'Merge with…', ICONS.merge, ctx.merge)
     return pin()
@@ -414,7 +416,7 @@ export function menuItems(
   // A song.
   const songs = t.songs?.length ? t.songs : [t.key]
   add('play', 'Play', ICONS.play, () =>
-    start(t.serverId, { kind: 'songs', rating_keys: songs, start_rating_key: t.key }, t.album ?? t.title),
+    start(t.libraryId, { kind: 'songs', rating_keys: songs, start_rating_key: t.key }, t.album ?? t.title),
   )
   if (t.queueItem !== undefined) {
     // (In the queue already: moved up, or taken out.)
@@ -428,10 +430,10 @@ export function menuItems(
       }
     }
   } else if (ctx.playing) {
-    add('next', 'Play next', ICONS.next, () => queueSongs(t.serverId, [t.key], 'next'))
-    add('queue', 'Add to the queue', ICONS.queue, () => queueSongs(t.serverId, [t.key], 'end'))
+    add('next', 'Play next', ICONS.next, () => queueSongs(t.libraryId, [t.key], 'next'))
+    add('queue', 'Add to the queue', ICONS.queue, () => queueSongs(t.libraryId, [t.key], 'end'))
   }
-  add('radio', 'Track radio', ICONS.radio, () => startItemRadio(t.serverId, 'song', t.key, t.title))
+  add('radio', 'Track radio', ICONS.radio, () => startItemRadio(t.libraryId, 'song', t.key, t.title))
   if (ctx.preview)
     add('preview', ctx.previewing ? 'Stop the preview' : 'Play a preview', ctx.previewing ? ICONS.stop : ICONS.note, ctx.preview)
   if (ctx.versions) add('versions', 'Show versions', ICONS.versions, ctx.showVersions)

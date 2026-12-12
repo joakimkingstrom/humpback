@@ -147,13 +147,13 @@ def lyrics_kind(root: Path, media_path: str) -> tuple[str | None, str | None]:
     return best(embedded, *beside), embedded
 
 
-async def _scope(db: AsyncSession, server_id: int, params: dict[str, Any]) -> list[MediaFile]:
-    query = select(MediaFile).where(MediaFile.server_id == server_id)
+async def _scope(db: AsyncSession, library_id: int, params: dict[str, Any]) -> list[MediaFile]:
+    query = select(MediaFile).where(MediaFile.library_id == library_id)
     albums = [int(k) for k in params.get("albums") or []]
     if albums:
         query = query.join(
             Track,
-            (Track.server_id == MediaFile.server_id) & (Track.rating_key == MediaFile.rating_key),
+            (Track.library_id == MediaFile.library_id) & (Track.rating_key == MediaFile.rating_key),
         ).where(Track.album_rating_key.in_(albums))
     return list(await db.scalars(query.order_by(MediaFile.path)))
 
@@ -219,7 +219,7 @@ async def run_lookup(
     undo = False  # cancelled, taking out what was written
     touched: set[tuple[int | None, str]] = set()
     try:
-        server = await db.get(Library, job.server_id)
+        server = await db.get(Library, job.library_id)
         if server is None or not server.local_path_prefix:
             raise LookupStopped("Set up the music folder first (Settings → Library).")
         roots = await music_folders.resolved(db, server)
@@ -228,7 +228,7 @@ async def run_lookup(
             if not server.tag_editing:
                 raise LookupStopped('Turn on "Allow changing files" first (Settings → Library).')
             change_set = TagChangeSet(
-                server_id=server.id,
+                library_id=server.id,
                 user_id=job.params.get("user_id"),
                 kind="edit",
                 description=describe(write, job.params.get("albums") or [], as_found=True),
@@ -238,7 +238,7 @@ async def run_lookup(
             await db.flush()
             job.params = {**job.params, "applied_set_id": change_set.id}
             await db.commit()
-        files = await _scope(db, job.server_id, job.params)
+        files = await _scope(db, job.library_id, job.params)
         # By server, not by the files' ids: a library can have more files than a query can
         # take parameters (65,535).
         known = {
@@ -247,7 +247,7 @@ async def run_lookup(
                 await db.execute(
                     select(
                         TrackLyrics.media_file_id, TrackLyrics.status, TrackLyrics.looked_up_at
-                    ).where(TrackLyrics.server_id == job.server_id)
+                    ).where(TrackLyrics.library_id == job.library_id)
                 )
             ).all()
         }
@@ -368,8 +368,8 @@ def describe(write: dict[str, Any], albums: list[Any], *, as_found: bool = False
     return f"Lyrics from LRCLIB ({', '.join(places)}; {scope}{found})"
 
 
-async def _still_editable(db: AsyncSession, server_id: int) -> bool:
-    return bool(await db.scalar(select(Library.tag_editing).where(Library.id == server_id)))
+async def _still_editable(db: AsyncSession, library_id: int) -> bool:
+    return bool(await db.scalar(select(Library.tag_editing).where(Library.id == library_id)))
 
 
 async def _finish_edit(
@@ -448,7 +448,7 @@ async def discard(db: AsyncSession, job: FileScan) -> int:
         return 0
     result = await db.execute(
         delete(TrackLyrics).where(
-            TrackLyrics.server_id == job.server_id, TrackLyrics.looked_up_at >= job.started_at
+            TrackLyrics.library_id == job.library_id, TrackLyrics.looked_up_at >= job.started_at
         )
     )
     return int(getattr(result, "rowcount", 0) or 0)
@@ -471,7 +471,7 @@ async def undo_edit(
     if not applied:
         return None
     undo = TagChangeSet(
-        server_id=original.server_id,
+        library_id=original.library_id,
         user_id=user_id,
         kind="undo",
         description=f"Undid {applied} {'change' if applied == 1 else 'changes'} ({why})",
@@ -503,7 +503,7 @@ async def _look_up(
     """One file's row for `track_lyrics`, and whether LRCLIB failed."""
     row: dict[str, Any] = {
         "media_file_id": media.id,
-        "server_id": media.server_id,
+        "library_id": media.library_id,
         "synced": None,
         "plain": None,
         "lyricsfile": None,
@@ -547,10 +547,10 @@ async def _look_up(
 
 # The files a job covers: the server's, or some albums'.
 _SCOPE = """
-    m.server_id = :server_id
+    m.library_id = :library_id
     AND (cardinality(CAST(:albums AS bigint[])) = 0 OR m.rating_key IN (
         SELECT t.rating_key FROM tracks t
-        WHERE t.server_id = :server_id AND t.album_rating_key = ANY(CAST(:albums AS bigint[]))
+        WHERE t.library_id = :library_id AND t.album_rating_key = ANY(CAST(:albums AS bigint[]))
     ))
 """
 
@@ -657,9 +657,11 @@ def _insert(field: str) -> Any:
     )
 
 
-def _params(server_id: int, albums: list[int], to: Destinations, overwrite: bool) -> dict[str, Any]:
+def _params(
+    library_id: int, albums: list[int], to: Destinations, overwrite: bool
+) -> dict[str, Any]:
     return {
-        "server_id": server_id,
+        "library_id": library_id,
         "albums": albums,
         "sidecar": to.sidecar,
         "lyricsfile": to.lyricsfile,
@@ -669,11 +671,11 @@ def _params(server_id: int, albums: list[int], to: Destinations, overwrite: bool
 
 
 async def summary(
-    db: AsyncSession, server_id: int, albums: list[int], to: Destinations, overwrite: bool
+    db: AsyncSession, library_id: int, albums: list[int], to: Destinations, overwrite: bool
 ) -> tuple[dict[str, int], list[Any]]:
     """What was found for a job's files, what writing it would change (counts), and the
     first changes."""
-    params = _params(server_id, albums, to, overwrite)
+    params = _params(library_id, albums, to, overwrite)
     counts = (await db.execute(_SUMMARY, params)).one()._asdict()
     sample = (await db.execute(_SAMPLE, params | {"limit": 100})).all()
     return {k: int(v or 0) for k, v in counts.items()}, list(sample)
@@ -682,7 +684,7 @@ async def summary(
 async def add_changes(
     db: AsyncSession,
     set_id: int,
-    server_id: int,
+    library_id: int,
     albums: list[int],
     to: Destinations,
     overwrite: bool,
@@ -690,7 +692,7 @@ async def add_changes(
 ) -> int:
     """Record the edit's changes (straight from the found lyrics), for every song in scope or
     just these. Returns how many."""
-    params = _params(server_id, albums, to, overwrite) | {"set_id": set_id, "ids": file_ids}
+    params = _params(library_id, albums, to, overwrite) | {"set_id": set_id, "ids": file_ids}
     added = 0
     for field in _WANT:
         result = await db.execute(_insert(field), params)

@@ -12,8 +12,8 @@ const ctx = (over: Partial<Parameters<typeof menuItems>[1]> = {}) => ({
 })
 const ids = (t: MenuTarget, c = ctx()) => menuItems(t, c).map((i) => i.id)
 
-const album: MenuTarget = { kind: 'album', serverId: 5, key: 200, title: 'OK Computer', artist: 'Radiohead', artistKey: 100 }
-const song: MenuTarget = { kind: 'song', serverId: 5, key: 300, title: 'Airbag', albumKey: 200, artistKey: 100, songs: [300, 301] }
+const album: MenuTarget = { kind: 'album', libraryId: 5, key: 200, title: 'OK Computer', artist: 'Radiohead', artistKey: 100 }
+const song: MenuTarget = { kind: 'song', libraryId: 5, key: 300, title: 'Airbag', albumKey: 200, artistKey: 100, songs: [300, 301] }
 
 it('has only what applies to an album', () => {
   expect(ids(album)).toEqual(['play', 'shuffle', 'radio', 'artist', 'album'])
@@ -46,7 +46,7 @@ it('lets an admin mark a song as a cover', () => {
 })
 
 it('has an artist’s', () => {
-  expect(ids({ kind: 'artist', serverId: 5, key: 100, title: 'Radiohead' })).toEqual(['play', 'shuffle', 'radio', 'artist'])
+  expect(ids({ kind: 'artist', libraryId: 5, key: 100, title: 'Radiohead' })).toEqual(['play', 'shuffle', 'radio', 'artist'])
 })
 
 it('goes where it says', () => {
@@ -70,7 +70,7 @@ it('pins and unpins from the menu, when there is a sidebar', () => {
 })
 
 it('has a playlist’s', () => {
-  const playlist: MenuTarget = { kind: 'playlist', serverId: 5, id: 12, plexKey: 900, title: 'Late night' }
+  const playlist: MenuTarget = { kind: 'playlist', libraryId: 5, id: 12, plexKey: 900, title: 'Late night' }
   expect(ids(playlist)).toEqual(['play', 'shuffle', 'playlist'])
   // Not in Plex yet: only its page.
   expect(ids({ ...playlist, plexKey: null })).toEqual(['playlist'])
@@ -161,7 +161,7 @@ it('opens on a right click, or on holding it on a touch screen (not on a scroll)
 })
 
 it('offers an artist not in the library to Lidarr (or Requests), Last.fm and gigs', () => {
-  const outside: MenuTarget = { kind: 'outside', serverId: 5, title: 'Sigur Rós' }
+  const outside: MenuTarget = { kind: 'outside', libraryId: 5, title: 'Sigur Rós' }
   expect(ids(outside)).toEqual(['lastfm', 'gigs'])
   expect(ids(outside, ctx({ request: true }))).toEqual(['request', 'lastfm', 'gigs'])
   const lidarr = vi.fn()
@@ -182,7 +182,7 @@ it('holds to do what Settings say, or opens the menu when that isn’t one for i
   expect(go).toHaveBeenCalledWith('/library/albums/200')
   holdAction(album, 'artist', go, at)!()
   expect(go).toHaveBeenCalledWith('/library/artists/100')
-  const artist: MenuTarget = { kind: 'artist', serverId: 5, key: 100, title: 'Radiohead' }
+  const artist: MenuTarget = { kind: 'artist', libraryId: 5, key: 100, title: 'Radiohead' }
   // (An artist isn't played next, nor has an album.)
   expect(holdAction(artist, 'next', go, at)).toBeNull()
   expect(holdAction(artist, 'album', go, at)).toBeNull()

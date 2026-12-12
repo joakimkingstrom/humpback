@@ -36,7 +36,7 @@ beforeEach(() => {
         return json({ id: 1, username: 'me', email: null, thumb_url: null, is_admin: false, preferences })
       case '/api/auth/me':
         return json({ id: 1, username: 'me', email: null, thumb_url: null, is_admin: false, preferences })
-      case '/api/servers':
+      case '/api/libraries':
         return json([
           {
             id: 1,
@@ -49,14 +49,14 @@ beforeEach(() => {
             music_section_keys: ['3'],
           },
         ])
-      case '/api/servers/1/sync':
+      case '/api/libraries/1/sync':
         return json({
           active: null,
           last: null,
           last_sync_at: null,
           counts: { artists: 2, albums: 1, tracks: 4, rated_tracks: 0, plays: 0 },
         })
-      case '/api/servers/1/releases/new':
+      case '/api/libraries/1/releases/new':
         return json({
           items: [
             { ...release(7, 'Still to Come', { kind: 'ep', first_release_date: '2026-12' }), upcoming: true, artist: radiohead },
@@ -68,7 +68,7 @@ beforeEach(() => {
           following_read: 4,
           new_days: 90,
         })
-      case '/api/servers/1/releases/missing':
+      case '/api/libraries/1/releases/missing':
         return json({
           artists: [
             {
@@ -105,7 +105,7 @@ beforeEach(() => {
       case '/api/lidarr/releases':
         return json(null, 204)
       default:
-        if (url.pathname.startsWith('/api/servers/1/releases/hidden/')) return json(null, 204)
+        if (url.pathname.startsWith('/api/libraries/1/releases/hidden/')) return json(null, 204)
         return json({ detail: 'Not found' }, 404)
     }
   })
@@ -153,11 +153,11 @@ it('shows new releases from followed artists, and hides one', async () => {
   expect(within(out).getByText(/2 of them have no MusicBrainz ID/)).toBeInTheDocument()
   expect(screen.getByText(/Still reading releases from MusicBrainz: 4 of the 10 artists you follow so far/)).toBeInTheDocument()
   // Albums and EPs unless chosen otherwise.
-  expect(requests('/api/servers/1/releases/new')[0].searchParams.getAll('kind')).toEqual(['album', 'ep'])
+  expect(requests('/api/libraries/1/releases/new')[0].searchParams.getAll('kind')).toEqual(['album', 'ep'])
   // Kinds and whom you follow are saved on your account.
   fireEvent.click(await screen.findByRole('button', { name: 'Singles' }))
   await vi.waitFor(() =>
-    expect(requests('/api/servers/1/releases/new').at(-1)!.searchParams.getAll('kind')).toEqual(['album', 'ep', 'single']),
+    expect(requests('/api/libraries/1/releases/new').at(-1)!.searchParams.getAll('kind')).toEqual(['album', 'ep', 'single']),
   )
   expect(preferences.releases).toEqual({ kinds: ['album', 'ep', 'single'], follow_rating: 8, follow_top: 50 })
   expect(screen.getByRole('button', { name: /Follow artists rated at least/ })).toHaveTextContent('4 stars')
@@ -264,5 +264,5 @@ it('lists what is missing by artist, with how far the MusicBrainz lookups are', 
   fireEvent.click(screen.getByRole('button', { name: 'Expand all' }))
   expect(within(artist).getByText('Album · 2001')).toBeInTheDocument()
   fireEvent.change(screen.getByRole('searchbox', { name: 'Find an artist' }), { target: { value: 'radio' } })
-  await vi.waitFor(() => expect(requests('/api/servers/1/releases/missing').at(-1)!.searchParams.get('q')).toBe('radio'))
+  await vi.waitFor(() => expect(requests('/api/libraries/1/releases/missing').at(-1)!.searchParams.get('q')).toBe('radio'))
 })

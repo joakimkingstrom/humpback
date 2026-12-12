@@ -19,7 +19,7 @@ function serve(owner = true, search = true) {
       const call = `${request.method} ${url.pathname}`
       const text = request.method === 'GET' ? '' : await request.text()
       calls.push({ call, body: text.startsWith('{') ? JSON.parse(text) : text, query: url.search })
-      if (url.pathname === '/api/servers')
+      if (url.pathname === '/api/libraries')
         return json([
           {
             id: 1,
@@ -32,9 +32,9 @@ function serve(owner = true, search = true) {
             music_section_keys: ['3'],
           },
         ])
-      if (url.pathname === '/api/servers/1/library/artists')
+      if (url.pathname === '/api/libraries/1/library/artists')
         return json({ items: url.searchParams.get('q') === 'port' ? [{ rating_key: 99, title: 'Portishead' }] : [], total: 1 })
-      if (call === 'GET /api/servers/1/library/artists/99/fanart/logo/choices')
+      if (call === 'GET /api/libraries/1/library/artists/99/fanart/logo/choices')
         return json({
           choices: [
             { id: '11', likes: 9 },
@@ -43,30 +43,30 @@ function serve(owner = true, search = true) {
           chosen,
           note: null,
         })
-      if (call === 'PUT /api/servers/1/library/artists/99/fanart/logo') {
+      if (call === 'PUT /api/libraries/1/library/artists/99/fanart/logo') {
         chosen = JSON.parse(text).id
         return json(null, 204)
       }
-      if (call === 'POST /api/servers/1/library/artists/99/fanart/logo')
+      if (call === 'POST /api/libraries/1/library/artists/99/fanart/logo')
         return json({ detail: 'That picture’s background isn’t see-through, so it can’t be a logo.' }, 422)
-      if (call === 'DELETE /api/servers/1/library/artists/99/fanart/logo') {
+      if (call === 'DELETE /api/libraries/1/library/artists/99/fanart/logo') {
         chosen = null
         return json(null, 204)
       }
-      if (call === 'GET /api/servers/1/library/artists/99/fanart/background/choices')
+      if (call === 'GET /api/libraries/1/library/artists/99/fanart/background/choices')
         return json({ choices: [], chosen: header, note: null, ...view, search })
-      if (call === 'PUT /api/servers/1/library/artists/99/fanart/background/spot') {
+      if (call === 'PUT /api/libraries/1/library/artists/99/fanart/background/spot') {
         view = JSON.parse(text)
         return json(null, 204)
       }
-      if (call === 'GET /api/servers/1/library/artists/99/fanart/background/search')
+      if (call === 'GET /api/libraries/1/library/artists/99/fanart/background/search')
         return json({
           candidates: [
             { token: 'tok-1', thumb: '/thumb/1', label: 'pics.example.org', likes: null, width: 1920, height: 1080, up_to: null },
           ],
           note: null,
         })
-      if (call === 'PUT /api/servers/1/library/artists/99/fanart/background') {
+      if (call === 'PUT /api/libraries/1/library/artists/99/fanart/background') {
         header = 'search'
         return json(null, 204)
       }
@@ -108,7 +108,7 @@ it('finds an artist, picks a logo, and nothing changes until it’s saved', asyn
   expect(await screen.findByText(/The most liked one on fanart.tv, chosen by itself/)).toBeInTheDocument()
   // The header in small, at its own shape: the picture and the logo over it.
   const logoNow = () => screen.getByRole('img', { name: 'Portishead’s logo' }).getAttribute('src')!
-  expect(logoNow()).toMatch(/^\/api\/servers\/1\/library\/artists\/99\/fanart\/logo\?v=/)
+  expect(logoNow()).toMatch(/^\/api\/libraries\/1\/library\/artists\/99\/fanart\/logo\?v=/)
   const preview = screen.getByTestId('header-preview')
   const shape = () => preview.style.aspectRatio
   const standard = shape()
@@ -130,7 +130,7 @@ it('finds an artist, picks a logo, and nothing changes until it’s saved', asyn
   fireEvent.click(screen.getByRole('button', { name: 'Logo 12, 1 like' }))
   expect(screen.getByText('The one you picked, once saved.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Logo 12, 1 like' })).toHaveAttribute('aria-pressed', 'true')
-  expect(logoNow()).toBe('/api/servers/1/library/artists/99/fanart/logo/choices/12')
+  expect(logoNow()).toBe('/api/libraries/1/library/artists/99/fanart/logo/choices/12')
   expect(screen.getByText('Not saved yet.')).toBeInTheDocument()
   expect(changes(calls)).toEqual([])
   // Given up: as it was.
@@ -142,7 +142,7 @@ it('finds an artist, picks a logo, and nothing changes until it’s saved', asyn
   fireEvent.click(screen.getByRole('button', { name: 'Logo 12, 1 like' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByText('One you chose.')).toBeInTheDocument()
-  expect(changes(calls)).toEqual([{ call: 'PUT /api/servers/1/library/artists/99/fanart/logo', body: { id: '12' } }])
+  expect(changes(calls)).toEqual([{ call: 'PUT /api/libraries/1/library/artists/99/fanart/logo', body: { id: '12' } }])
 
   // An upload that won't do: said when it's saved.
   fireEvent.change(screen.getByLabelText('Upload a logo'), { target: { files: [new File(['x'], 'logo.png', { type: 'image/png' })] } })
@@ -153,7 +153,7 @@ it('finds an artist, picks a logo, and nothing changes until it’s saved', asyn
   fireEvent.click(screen.getByRole('button', { name: 'Back to the most liked' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByText(/The most liked one on fanart.tv, chosen by itself/)).toBeInTheDocument()
-  expect(changes(calls).at(-1)?.call).toBe('DELETE /api/servers/1/library/artists/99/fanart/logo')
+  expect(changes(calls).at(-1)?.call).toBe('DELETE /api/libraries/1/library/artists/99/fanart/logo')
 })
 
 it('is the owner’s to choose', async () => {
@@ -176,7 +176,7 @@ it('searches the web for a header picture, zooms in and chooses the part that sh
   expect(found).toHaveAttribute('aria-pressed', 'true')
   // The picture picked, whole, in the preview: nothing kept yet.
   const picture = screen.getByRole('img', { name: 'Portishead’s header picture' })
-  expect(picture.getAttribute('src')).toBe('/api/servers/1/library/artists/99/fanart/background/draft?token=tok-1')
+  expect(picture.getAttribute('src')).toBe('/api/libraries/1/library/artists/99/fanart/background/draft?token=tok-1')
   expect(changes(calls)).toEqual([])
 
   // Big enough to zoom into, and taller than the header: a slider to zoom, and it can be dragged.
@@ -204,8 +204,8 @@ it('searches the web for a header picture, zooms in and chooses the part that sh
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByText('One you found.')).toBeInTheDocument()
   expect(changes(calls)).toEqual([
-    { call: 'PUT /api/servers/1/library/artists/99/fanart/background', body: { token: 'tok-1' } },
-    { call: 'PUT /api/servers/1/library/artists/99/fanart/background/spot', body: { spot: 1, zoom: 2, across: 0.75 } },
+    { call: 'PUT /api/libraries/1/library/artists/99/fanart/background', body: { token: 'tok-1' } },
+    { call: 'PUT /api/libraries/1/library/artists/99/fanart/background/spot', body: { spot: 1, zoom: 2, across: 0.75 } },
   ])
   // What it has now is the whole picture kept; and back to how it is by itself.
   await waitFor(() =>

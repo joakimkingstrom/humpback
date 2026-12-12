@@ -47,8 +47,8 @@ describe('Music files', () => {
   afterEach(() => localStorage.clear())
 
   it("shows an album's file tags, with differences from Plex highlighted", async () => {
-    renderWith(<AlbumFiles serverId={1} albumKey={200} />, {
-      'GET /api/servers/1/files/albums/200': {
+    renderWith(<AlbumFiles libraryId={1} albumKey={200} />, {
+      'GET /api/libraries/1/files/albums/200': {
         scanned: true,
         tracks: [
           {
@@ -119,7 +119,7 @@ describe('Music files', () => {
   it('starts closed, saying whether the files differ, and opens on a click (remembered)', async () => {
     localStorage.clear()
     const album = {
-      'GET /api/servers/1/files/albums/200': {
+      'GET /api/libraries/1/files/albums/200': {
         scanned: true,
         tracks: [
           {
@@ -138,7 +138,7 @@ describe('Music files', () => {
         ],
       },
     }
-    renderWith(<AlbumFiles serverId={1} albumKey={200} />, album)
+    renderWith(<AlbumFiles libraryId={1} albumKey={200} />, album)
     const toggle = await screen.findByRole('button', { name: 'Tags in the files' })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     expect(screen.getByText('1 of 1 tracks differ from the library')).toHaveClass('text-warn')
@@ -149,8 +149,8 @@ describe('Music files', () => {
   })
 
   it('points to the scan when the folder has never been scanned', async () => {
-    renderWith(<AlbumFiles serverId={1} albumKey={200} />, {
-      'GET /api/servers/1/files/albums/200': { scanned: false, tracks: [] },
+    renderWith(<AlbumFiles libraryId={1} albumKey={200} />, {
+      'GET /api/libraries/1/files/albums/200': { scanned: false, tracks: [] },
     })
     expect(await screen.findByRole('link', { name: 'Settings → Library → Folders' })).toHaveAttribute(
       'href',

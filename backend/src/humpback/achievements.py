@@ -203,13 +203,13 @@ async def counted(db: AsyncSession, user_id: int) -> Any:
     only that one: what came over from Plex is there too, and counting both libraries
     counts every rating twice (it showed 17,000 ratings for 9,400 rated tracks)."""
     own = await db.scalar(
-        select(UserServer.server_id)
-        .join(Library, Library.id == UserServer.server_id)
+        select(UserServer.library_id)
+        .join(Library, Library.id == UserServer.library_id)
         .where(UserServer.user_id == user_id, Library.kind == "own")
         .limit(1)
     )
     mine = UserItemState.user_id == user_id
-    return mine if own is None else and_(mine, UserItemState.server_id == own)
+    return mine if own is None else and_(mine, UserItemState.library_id == own)
 
 
 async def rated(db: AsyncSession, user_id: int) -> dict[str, int]:

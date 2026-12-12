@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest'
 import { tvTime, type TvState } from './tv'
 
 const state = (over: Partial<TvState>): TvState => ({
-  serverId: 5,
+  libraryId: 5,
   item: null,
   position: 30,
   duration: 200,

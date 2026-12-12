@@ -59,7 +59,7 @@ async def write_all(db: AsyncSession, server: Library, data_dir: Path) -> dict[s
     artists = list(
         await db.scalars(
             select(Artist)
-            .where(Artist.server_id == server.id, Artist.thumb.is_not(None))
+            .where(Artist.library_id == server.id, Artist.thumb.is_not(None))
             .order_by(Artist.rating_key)
         )
     )

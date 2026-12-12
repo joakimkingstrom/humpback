@@ -39,7 +39,7 @@ const show = () =>
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <CoverDialog serverId={1} trackKey={3201} onClose={() => {}} />
+        <CoverDialog libraryId={1} trackKey={3201} onClose={() => {}} />
       </MemoryRouter>
     </QueryClientProvider>,
   )

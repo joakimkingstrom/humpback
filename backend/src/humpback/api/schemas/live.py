@@ -55,7 +55,7 @@ class PlaceOut(BaseModel):
 class LiveArtistOut(BaseModel):
     name: str
     headliner: bool
-    server_id: int | None = None
+    library_id: int | None = None
     rating_key: int | None = None
 
 

@@ -20,7 +20,7 @@ from humpback.errors import LibraryError
     responses={200: {"content": {"image/jpeg": {}}}},
 )
 async def image(
-    server_id: int,
+    library_id: int,
     db: DbDep,
     user: UserDep,
     cipher: CipherDep,
@@ -35,7 +35,7 @@ async def image(
     """
     if not IMAGE_PATH.match(path):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Not a Plex artwork path")
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     snapped = next((s for s in IMAGE_SIZES if s >= size), IMAGE_SIZES[-1])
     client = server_client(us, cipher, settings, http)
     # A copy kept on disk is served without asking Plex, so only for an item their own
@@ -44,7 +44,7 @@ async def image(
     theirs = key is not None and await db.scalar(
         select(literal(True)).where(
             UserItemState.user_id == user.id,
-            UserItemState.server_id == us.server_id,
+            UserItemState.library_id == us.library_id,
             UserItemState.rating_key == key,
         )
     )
@@ -52,7 +52,7 @@ async def image(
     try:
         if theirs:
             content, content_type = await plex_images.photo(
-                settings, client, us.server_id, path, snapped
+                settings, client, us.library_id, path, snapped
             )
         else:
             content, content_type = await client.photo(path, snapped)

@@ -48,7 +48,7 @@ it('shows what the player plays, then karaoke, as the player tells it', async ()
     act(() =>
       player.postMessage({
         type: 'state',
-        state: { serverId: 5, item, position: 1, duration: 200, playing: true, sentAt: Date.now(), karaoke: null, ...over },
+        state: { libraryId: 5, item, position: 1, duration: 200, playing: true, sentAt: Date.now(), karaoke: null, ...over },
       }),
     )
   say({})

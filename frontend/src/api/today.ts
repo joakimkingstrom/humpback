@@ -10,12 +10,12 @@ export function localDay(now = new Date()): string {
 
 /** Today in music: your library's anniversaries and music's, for the browser's day. Asked
  * again every 20 s while the server is still fetching (`pending`). */
-export function useToday(serverId: number) {
+export function useToday(libraryId: number) {
   const charts = useMe().data?.preferences?.today_charts
   const date = localDay()
   return useQuery({
-    queryKey: ['today', serverId, date, charts?.join(',') ?? ''],
-    queryFn: () => unwrap(api.GET('/api/today', { params: { query: { server_id: serverId, date } } })),
+    queryKey: ['today', libraryId, date, charts?.join(',') ?? ''],
+    queryFn: () => unwrap(api.GET('/api/today', { params: { query: { library_id: libraryId, date } } })),
     staleTime: 30 * 60_000,
     refetchInterval: (q) => (q.state.data?.pending ? 20_000 : false),
   })

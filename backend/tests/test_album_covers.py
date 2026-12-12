@@ -170,7 +170,7 @@ async def test_album_covers(
     app: FastAPI, plex: FakePlex, web: dict[str, list[httpx.Request]]
 ) -> None:
     owner, sid = await library(app)
-    base = f"/api/servers/{sid}/artwork/albums"
+    base = f"/api/libraries/{sid}/artwork/albums"
 
     # Before measuring: not checked yet (and a measuring run is queued).
     first = (await owner.get(base, params={"show": "all"})).json()
@@ -292,7 +292,7 @@ async def test_album_covers(
     # A wide image cropped to a square.
     async def upload(data: bytes) -> str:
         resp = await owner.post(
-            f"/api/servers/{sid}/artwork/uploads", content=data,
+            f"/api/libraries/{sid}/artwork/uploads", content=data,
             headers={**CSRF, "content-type": "application/octet-stream"},
         )  # fmt: skip
         return str(resp.json()["upload_id"])
@@ -335,7 +335,7 @@ async def test_best_match(
     monkeypatch.setattr(covers, "BEST_PACE", 0)
     owner, sid = await library(app)
     await measure()
-    base = f"/api/servers/{sid}/artwork/albums"
+    base = f"/api/libraries/{sid}/artwork/albums"
 
     # The sources to use, and the one albums open on, are the user's preferences.
     me = (await owner.get("/api/auth/me")).json()["preferences"]
@@ -388,7 +388,7 @@ async def test_best_match(
     job = started.json()
     assert job["kind"] == "covers"
     await artwork_job.func(job_id=job["id"])  # what the worker runs
-    [done] = (await owner.get(f"/api/servers/{sid}/artwork/jobs")).json()[:1]
+    [done] = (await owner.get(f"/api/libraries/{sid}/artwork/jobs")).json()[:1]
     assert (done["status"], done["progress"]) == ("succeeded", {"done": 1, "total": 1})
     assert done["stats"] == {"applied": 0, "not_found": 1, "already": 0, "failed": 0}
     nothing = await owner.post(f"{base}/best", json={"show": "low"}, headers=CSRF)
@@ -402,7 +402,7 @@ async def test_best_match(
     )
     assert ticked.status_code == 201, ticked.text
     await artwork_job.func(job_id=ticked.json()["id"])
-    [done] = (await owner.get(f"/api/servers/{sid}/artwork/jobs")).json()[:1]
+    [done] = (await owner.get(f"/api/libraries/{sid}/artwork/jobs")).json()[:1]
     assert (done["status"], done["progress"]) == ("succeeded", {"done": 1, "total": 1})
 
     # An admin can turn the open sources off: gone from the page and from best matches.
@@ -419,10 +419,12 @@ async def test_best_match(
     assert (usable["upload"], usable["search"]) == (False, False)
     for url, args in (
         (f"{base}/201/candidates", {"source": "search"}),
-        (f"/api/servers/{sid}/artwork/artists/101/candidates", {"source": "search"}),
+        (f"/api/libraries/{sid}/artwork/artists/101/candidates", {"source": "search"}),
     ):
         assert (await owner.get(url, params=args)).status_code == 409, url
-    no_upload = await owner.post(f"/api/servers/{sid}/artwork/uploads", content=b"x", headers=CSRF)
+    no_upload = await owner.post(
+        f"/api/libraries/{sid}/artwork/uploads", content=b"x", headers=CSRF
+    )
     assert no_upload.status_code == 409
     refused = await owner.get(f"{base}/201/candidates", params={"source": "deezer"})
     assert refused.status_code == 409

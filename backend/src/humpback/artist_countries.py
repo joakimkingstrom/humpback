@@ -45,12 +45,12 @@ class ArtistKey:
         return None
 
 
-async def plex_countries(db: AsyncSession, server_id: int) -> dict[int, str]:
+async def plex_countries(db: AsyncSession, library_id: int) -> dict[int, str]:
     """Artists' countries from Plex's country tags (the first one Humpback knows)."""
     rows = await db.execute(
         select(ItemTag.rating_key, Tag.name)
         .join(Tag, Tag.id == ItemTag.tag_id)
-        .where(ItemTag.server_id == server_id, Tag.kind == "country")
+        .where(ItemTag.library_id == library_id, Tag.kind == "country")
         .order_by(ItemTag.rating_key, Tag.name)
     )
     out: dict[int, str] = {}
@@ -60,13 +60,13 @@ async def plex_countries(db: AsyncSession, server_id: int) -> dict[int, str]:
     return out
 
 
-async def artist_country(db: AsyncSession, server_id: int, artist: ArtistKey) -> str | None:
+async def artist_country(db: AsyncSession, library_id: int, artist: ArtistKey) -> str | None:
     """One artist's country (ISO code): Plex's, else MusicBrainz's (None: not known yet)."""
     names = await db.scalars(
         select(Tag.name)
         .join(ItemTag, ItemTag.tag_id == Tag.id)
         .where(
-            ItemTag.server_id == server_id,
+            ItemTag.library_id == library_id,
             ItemTag.rating_key == artist.rating_key,
             Tag.kind == "country",
         )
@@ -84,12 +84,12 @@ async def artist_country(db: AsyncSession, server_id: int, artist: ArtistKey) ->
 
 
 async def countries_for(
-    db: AsyncSession, server_id: int, artists: Iterable[ArtistKey]
+    db: AsyncSession, library_id: int, artists: Iterable[ArtistKey]
 ) -> tuple[dict[int, str], int]:
     """Each artist's country (Plex's, else MusicBrainz's), and how many are still waiting
     for a MusicBrainz lookup."""
     artists = list(artists)
-    plex = await plex_countries(db, server_id)
+    plex = await plex_countries(db, library_id)
     keys = {a.area_key for a in artists if a.rating_key not in plex and a.area_key}
     areas: dict[str, str | None] = {}
     key_list = list(keys)
@@ -119,7 +119,7 @@ async def to_look_up(db: AsyncSession, now: dt.datetime, limit: int = BATCH) -> 
         select(ItemTag.rating_key)
         .join(Tag, Tag.id == ItemTag.tag_id)
         .where(
-            ItemTag.server_id == Artist.server_id,
+            ItemTag.library_id == Artist.library_id,
             ItemTag.rating_key == Artist.rating_key,
             Tag.kind == "country",
         )
@@ -128,7 +128,7 @@ async def to_look_up(db: AsyncSession, now: dt.datetime, limit: int = BATCH) -> 
     rows = await db.execute(
         select(Artist.rating_key, Artist.title, Artist.mbid, Artist.name_key)
         .where(~has_country)
-        .order_by(Artist.mbid.is_(None), Artist.server_id, Artist.rating_key)
+        .order_by(Artist.mbid.is_(None), Artist.library_id, Artist.rating_key)
     )
     candidates: dict[str, ArtistKey] = {}
     for key, title, mbid, name_key in rows.all():

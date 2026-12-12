@@ -38,7 +38,7 @@ function common(files: EditableFile[], field: TagField): string {
  * Editing an album's tags: the album-wide fields for every song at once, and per song the
  * track number, title and artist. Nothing is written until the changes are reviewed.
  */
-export function TagEditor({ serverId, tracks, onClose }: { serverId: number; tracks: TrackFile[]; onClose: () => void }) {
+export function TagEditor({ libraryId, tracks, onClose }: { libraryId: number; tracks: TrackFile[]; onClose: () => void }) {
   const files: EditableFile[] = useMemo(
     () =>
       tracks
@@ -170,7 +170,7 @@ export function TagEditor({ serverId, tracks, onClose }: { serverId: number; tra
       </div>
       {reviewing && (
         <ReviewDialog
-          serverId={serverId}
+          libraryId={libraryId}
           changes={changes}
           onClose={() => setReviewing(false)}
           onWritten={() => {
@@ -184,17 +184,17 @@ export function TagEditor({ serverId, tracks, onClose }: { serverId: number; tra
 }
 
 function ReviewDialog({
-  serverId,
+  libraryId,
   changes,
   onClose,
   onWritten,
 }: {
-  serverId: number
+  libraryId: number
   changes: PlannedChange[]
   onClose: () => void
   onWritten: () => void
 }) {
-  const edit = useEditTags(serverId)
+  const edit = useEditTags(libraryId)
   const [description, setDescription] = useState('')
   const byFile = new Map<string, PlannedChange[]>()
   for (const c of changes) byFile.set(c.path, [...(byFile.get(c.path) ?? []), c])
@@ -267,11 +267,21 @@ const STATUS: Record<TagChangeSet['status'], { label: string; tone: 'muted' | 'a
 const undoable = (c: TagChange) => c.status === 'applied' && !c.undone
 
 /** A value as the history shows it: MusicBrainz IDs shortened, linked to their page. */
-function HistoryValue({ serverId, field, value, old }: { serverId: number; field: string; value: TagChange['new_value']; old?: boolean }) {
+function HistoryValue({
+  libraryId,
+  field,
+  value,
+  old,
+}: {
+  libraryId: number
+  field: string
+  value: TagChange['new_value']
+  old?: boolean
+}) {
   if ((field === 'picture' || field === 'image') && typeof value === 'string' && /^[0-9a-f]{40}$/.test(value))
     return (
       <img
-        src={pictureUrl(serverId, value)}
+        src={pictureUrl(libraryId, value)}
         alt={old ? 'Before' : 'After'}
         className="inline-block size-12 rounded object-cover align-middle"
       />
@@ -300,12 +310,12 @@ function HistoryValue({ serverId, field, value, old }: { serverId: number; field
 }
 
 function ChangeRow({
-  serverId,
+  libraryId,
   change: c,
   picked,
   onToggle,
 }: {
-  serverId: number
+  libraryId: number
   change: TagChange
   picked: boolean
   onToggle: () => void
@@ -325,7 +335,7 @@ function ChangeRow({
           {c.old_value === null ? (
             <span className="italic">none</span>
           ) : (
-            <HistoryValue serverId={serverId} field={c.field} value={c.old_value} old />
+            <HistoryValue libraryId={libraryId} field={c.field} value={c.old_value} old />
           )}
         </span>
         <span aria-hidden className="text-muted">
@@ -335,7 +345,7 @@ function ChangeRow({
           {c.new_value === null ? (
             <span className="italic">removed</span>
           ) : (
-            <HistoryValue serverId={serverId} field={c.field} value={c.new_value} />
+            <HistoryValue libraryId={libraryId} field={c.field} value={c.new_value} />
           )}
         </span>
         {c.undone && <Badge>undone</Badge>}
@@ -359,19 +369,19 @@ function ChangeRow({
  * edit lists its changes file by file; it can be undone as a whole, or change by change.
  */
 export function TagHistory({
-  serverId,
+  libraryId,
   album,
   artist,
   collapsible,
 }: {
-  serverId: number
+  libraryId: number
   album?: number
   artist?: number
   /** Closed until opened, remembered under this name (see Card). */
   collapsible?: string
 }) {
-  const history = useTagHistory(serverId, album !== undefined ? { album } : { artist })
-  const undo = useUndoTags(serverId)
+  const history = useTagHistory(libraryId, album !== undefined ? { album } : { artist })
+  const undo = useUndoTags(libraryId)
   const [picked, setPicked] = useState<Set<number>>(new Set())
   if (history.isPending || history.isError || history.data.length === 0) return null
   const toggle = (id: number) =>
@@ -462,7 +472,13 @@ export function TagHistory({
                         </h4>
                         <ul className="mt-0.5">
                           {changes.map((c) => (
-                            <ChangeRow key={c.id} serverId={serverId} change={c} picked={picked.has(c.id)} onToggle={() => toggle(c.id)} />
+                            <ChangeRow
+                              key={c.id}
+                              libraryId={libraryId}
+                              change={c}
+                              picked={picked.has(c.id)}
+                              onToggle={() => toggle(c.id)}
+                            />
                           ))}
                         </ul>
                       </section>

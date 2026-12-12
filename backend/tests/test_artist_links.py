@@ -19,12 +19,12 @@ async def test_islands_and_hubs(app: FastAPI, plex: FakePlex) -> None:
     async with get_sessionmaker()() as db:
         await db.execute(
             text(
-                "INSERT INTO similar_artists (server_id, artist_rating_key, position, name)"
-                " SELECT server_id, 102, 0, 'radiohead' FROM artists WHERE rating_key = 102"
+                "INSERT INTO similar_artists (library_id, artist_rating_key, position, name)"
+                " SELECT library_id, 102, 0, 'radiohead' FROM artists WHERE rating_key = 102"
             )
         )
         await db.commit()
-    url = f"/api/servers/{sid}/library/artist-links"
+    url = f"/api/libraries/{sid}/library/artist-links"
     hubs = (await owner.get(url, params={"order": "hubs"})).json()
     assert (hubs[0]["title"], hubs[0]["links"]) == ("Radiohead", 2)
     assert sorted((a["title"], a["links"]) for a in hubs) == [
@@ -50,9 +50,9 @@ async def test_sonic_neighbours_count_too(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_library(app, plex)
     plex.library.nearest = {101: [102]}
     async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
-        server_id = await db.scalar(text("SELECT server_id FROM user_servers LIMIT 1"))
-        assert await sonic.scan(db, http, get_settings(), server_id) == 1
-    url = f"/api/servers/{sid}/library/artist-links"
+        library_id = await db.scalar(text("SELECT library_id FROM user_servers LIMIT 1"))
+        assert await sonic.scan(db, http, get_settings(), library_id) == 1
+    url = f"/api/libraries/{sid}/library/artist-links"
     hubs = (await owner.get(url, params={"order": "hubs"})).json()
     assert sorted((a["title"], a["links"]) for a in hubs) == [
         ("Portishead", 2),
@@ -64,6 +64,6 @@ async def test_sonic_neighbours_count_too(app: FastAPI, plex: FakePlex) -> None:
     plex.library.nearest = {}
     plex.library.requests.clear()
     async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
-        assert await sonic.scan(db, http, get_settings(), server_id) == 0
+        assert await sonic.scan(db, http, get_settings(), library_id) == 0
     hubs = (await owner.get(url, params={"order": "hubs"})).json()
     assert sorted((a["title"], a["links"]) for a in hubs) == [("Portishead", 1), ("Radiohead", 1)]

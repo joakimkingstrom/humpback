@@ -39,7 +39,7 @@ beforeEach(() => {
         return json(me())
       }
       if (url.pathname === '/api/auth/me') return json(me())
-      if (url.pathname === '/api/servers')
+      if (url.pathname === '/api/libraries')
         return json([
           {
             id: 1,
@@ -52,7 +52,7 @@ beforeEach(() => {
             music_section_keys: ['3'],
           },
         ])
-      if (url.pathname === '/api/servers/1/library/stats/backgrounds')
+      if (url.pathname === '/api/libraries/1/library/stats/backgrounds')
         return json([
           { rating_key: 200, thumb: '/library/metadata/200/thumb/1', title: 'Riot!', artist: 'Paramore', artist_rating_key: 100 },
           { rating_key: 201, thumb: '/library/metadata/201/thumb/1', title: 'Dummy', artist: 'Portishead', artist_rating_key: 101 },

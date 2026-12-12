@@ -37,7 +37,7 @@ async def test_rewind(app: FastAPI, plex: FakePlex) -> None:
         assert server is not None
         db.add(
             AlbumColour(
-                server_id=server.id,
+                library_id=server.id,
                 rating_key=200,
                 thumb="/library/metadata/200/thumb/1700000000",
                 hex="#2850c8",
@@ -63,7 +63,7 @@ async def test_rewind(app: FastAPI, plex: FakePlex) -> None:
         "start": str(today - dt.timedelta(days=6)),
         "end": str(today),
         "tz": "UTC",
-        "server_id": sid,
+        "library_id": sid,
     }
     r = (await owner.get("/api/rewind", params=params)).json()
     assert (r["listens"], r["days"], r["period_days"], r["artists"]) == (14, 3, 7, 2)

@@ -387,24 +387,24 @@ async def make_playlist(
     )
 
 
-@router.get("/artists/{server_id}/{rating_key}/gigs", response_model=list[LiveShowOut])
+@router.get("/artists/{library_id}/{rating_key}/gigs", response_model=list[LiveShowOut])
 async def artist_gigs(
-    server_id: int, rating_key: int, db: DbDep, user: UserDep
+    library_id: int, rating_key: int, db: DbDep, user: UserDep
 ) -> list[LiveShowOut]:
     """One library artist's upcoming gigs (for their page)."""
-    us = await get_user_server(db, user, server_id)
-    match = LiveShow.artists.contains([{"server_id": us.server_id, "rating_key": rating_key}])
+    us = await get_user_server(db, user, library_id)
+    match = LiveShow.artists.contains([{"library_id": us.library_id, "rating_key": rating_key}])
     return await _upcoming(db, user.id, None, None, match)
 
 
-@router.get("/artists/{server_id}", response_model=list[int])
-async def artists_with_gigs(server_id: int, db: DbDep, user: UserDep) -> list[int]:
+@router.get("/artists/{library_id}", response_model=list[int])
+async def artists_with_gigs(library_id: int, db: DbDep, user: UserDep) -> list[int]:
     """The library artists (rating keys) with an upcoming gig, to mark their pictures."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     keys: set[int] = set()
     for show in await _upcoming(db, user.id):
         keys.update(
-            a.rating_key for a in show.artists if a.server_id == us.server_id and a.rating_key
+            a.rating_key for a in show.artists if a.library_id == us.library_id and a.rating_key
         )
     return sorted(keys)
 

@@ -28,7 +28,7 @@ def test_core_title() -> None:
 @pytest.mark.db
 async def test_song_versions(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    found = (await owner.get(f"/api/servers/{sid}/library/tracks/302/versions")).json()
+    found = (await owner.get(f"/api/libraries/{sid}/library/tracks/302/versions")).json()
     assert (found["title"], found["artist"]) == ("Karma Police (Remastered)", "Radiohead")
     assert [
         (v["rating_key"], v["album_title"], v["year"], v["release_type"], v["current"])
@@ -37,9 +37,9 @@ async def test_song_versions(app: FastAPI, plex: FakePlex) -> None:
         (301, "OK Computer", 1997, "Album", False),
         (302, "OK Computer OKNOTOK", 2017, "Compilation", True),
     ]
-    only = (await owner.get(f"/api/servers/{sid}/library/tracks/300/versions")).json()
+    only = (await owner.get(f"/api/libraries/{sid}/library/tracks/300/versions")).json()
     assert [v["rating_key"] for v in only["versions"]] == [300]
-    missing = await owner.get(f"/api/servers/{sid}/library/tracks/999/versions")
+    missing = await owner.get(f"/api/libraries/{sid}/library/tracks/999/versions")
     assert missing.status_code == 404
 
 
@@ -61,7 +61,7 @@ async def test_live_album_sources(app: FastAPI, plex: FakePlex) -> None:
     await change("albums", 206, release_type="Live")
     await change("albums", 207, release_type="Single")
 
-    live = (await owner.get(f"/api/servers/{sid}/library/albums/206")).json()
+    live = (await owner.get(f"/api/libraries/{sid}/library/albums/206")).json()
     assert live["release_type"] == "Live"
     # Lucky is on OKNOTOK too, but that's a compilation: the single is its studio release.
     assert [
@@ -76,7 +76,7 @@ async def test_live_album_sources(app: FastAPI, plex: FakePlex) -> None:
         ["Paranoid Android (Live)", "Karma Police - Live in Oslo"],
     ]
     assert live["sources_unmatched"] == 1  # Like Spinning Plates: no studio version here
-    studio = (await owner.get(f"/api/servers/{sid}/library/albums/200")).json()
+    studio = (await owner.get(f"/api/libraries/{sid}/library/albums/200")).json()
     assert (studio["song_sources"], studio["sources_unmatched"]) == (None, 0)
 
 
@@ -101,14 +101,14 @@ async def test_compilation_sources(app: FastAPI, plex: FakePlex) -> None:
     # (Nothing says it's a compilation: its artist does.)
     owner, sid = await owner_with_own_library(app, more, {"Trip-Hop Classics": 208})
 
-    best_of = (await owner.get(f"/api/servers/{sid}/library/albums/201")).json()
+    best_of = (await owner.get(f"/api/libraries/{sid}/library/albums/201")).json()
     assert best_of["release_type"] == "Compilation"
     assert [(s["rating_key"], s["artist"], s["songs"]) for s in best_of["song_sources"]] == [
         (200, "Radiohead", 1)  # Karma Police; not the remaster itself
     ]
     assert best_of["sources_unmatched"] == 1  # Lucky: only on the compilation
 
-    various = (await owner.get(f"/api/servers/{sid}/library/albums/208")).json()
+    various = (await owner.get(f"/api/libraries/{sid}/library/albums/208")).json()
     assert [
         (s["rating_key"], s["title"], s["artist"], s["release_type"], s["songs"])
         for s in various["song_sources"]

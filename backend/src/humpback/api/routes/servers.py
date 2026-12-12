@@ -41,12 +41,12 @@ from humpback.security.crypto import DecryptionError, TokenCipher
 from humpback.worker import enqueue_sync
 
 log = logging.getLogger(__name__)
-router = APIRouter(prefix="/api/servers", tags=["servers"])
+router = APIRouter(prefix="/api/libraries", tags=["servers"])
 
 
 def server_out(us: UserServer) -> ServerOut:
     return ServerOut(
-        id=us.server_id,
+        id=us.library_id,
         machine_identifier=us.server.machine_identifier,
         name=us.server.name,
         is_owner=us.is_owner,
@@ -69,11 +69,11 @@ def user_plex_token(user: User, cipher: TokenCipher) -> str:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Please sign in again") from exc
 
 
-async def get_user_server(db: DbDep, user: User, server_id: int) -> UserServer:
+async def get_user_server(db: DbDep, user: User, library_id: int) -> UserServer:
     """The person's connection to a library, by the library's id (the number in the API's
     addresses): 404 when they have none."""
     us = await db.scalar(
-        select(UserServer).where(UserServer.server_id == server_id, UserServer.user_id == user.id)
+        select(UserServer).where(UserServer.library_id == library_id, UserServer.user_id == user.id)
     )
     if us is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Server not found")
@@ -222,10 +222,10 @@ async def connect_server(
     await db.flush()
 
     us = await db.scalar(
-        select(UserServer).where(UserServer.user_id == user.id, UserServer.server_id == server.id)
+        select(UserServer).where(UserServer.user_id == user.id, UserServer.library_id == server.id)
     )
     if us is None:
-        us = UserServer(user_id=user.id, server_id=server.id, music_section_keys=[])
+        us = UserServer(user_id=user.id, library_id=server.id, music_section_keys=[])
         db.add(us)
     us.server = server
     us.access_token_enc = cipher.encrypt(resource.access_token, purpose="user_server.access_token")
@@ -256,16 +256,16 @@ async def _has_synced(db: DbDep, us: UserServer) -> bool:
     ) is not None
 
 
-@router.get("/{server_id}/sections", response_model=list[SectionOut])
+@router.get("/{library_id}/sections", response_model=list[SectionOut])
 async def list_sections(
-    server_id: int,
+    library_id: int,
     db: DbDep,
     user: UserDep,
     cipher: CipherDep,
     settings: SettingsDep,
     http: HttpDep,
 ) -> list[SectionOut]:
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     if us.server.kind == own_library.KIND:  # (one library, always chosen)
         return [SectionOut(key=own_library.SECTION, title=us.server.name, selected=True)]
     client = server_client(us, cipher, settings, http)
@@ -279,9 +279,9 @@ async def list_sections(
     return [SectionOut(key=s.key, title=s.title, selected=s.key in selected) for s in sections]
 
 
-@router.put("/{server_id}/sections", response_model=ServerOut)
+@router.put("/{library_id}/sections", response_model=ServerOut)
 async def select_sections(
-    server_id: int,
+    library_id: int,
     body: SelectSectionsIn,
     db: DbDep,
     user: UserDep,
@@ -289,7 +289,7 @@ async def select_sections(
     settings: SettingsDep,
     http: HttpDep,
 ) -> ServerOut:
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     if us.server.kind == own_library.KIND:
         return server_out(us)
     client = server_client(us, cipher, settings, http)
@@ -309,21 +309,21 @@ async def select_sections(
     return server_out(us)
 
 
-@router.put("/{server_id}/shared", response_model=ServerOut)
-async def show_shared(server_id: int, body: ServerSharedIn, db: DbDep, user: UserDep) -> ServerOut:
+@router.put("/{library_id}/shared", response_model=ServerOut)
+async def show_shared(library_id: int, body: ServerSharedIn, db: DbDep, user: UserDep) -> ServerOut:
     """Everything (your own music and the libraries shared with you, as one library) or
     only your own: the library's "Everything / Only mine". Nothing is given up: the shared
     libraries stay yours to switch back to."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     if not await shared_libraries.show(db, us, body.shown):
         raise HTTPException(status.HTTP_409_CONFLICT, "No library is shared with you.")
     await db.commit()
     return server_out(us)
 
 
-@router.delete("/{server_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def disconnect_server(server_id: int, db: DbDep, user: UserDep) -> None:
-    us = await get_user_server(db, user, server_id)
+@router.delete("/{library_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def disconnect_server(library_id: int, db: DbDep, user: UserDep) -> None:
+    us = await get_user_server(db, user, library_id)
     if us.server.kind == own_library.KIND:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Humpback's own library is everyone's: it stays"
@@ -331,7 +331,7 @@ async def disconnect_server(server_id: int, db: DbDep, user: UserDep) -> None:
     # Personal state is keyed by server, not connection: remove it explicitly.
     await db.execute(
         delete(UserItemState).where(
-            UserItemState.user_id == user.id, UserItemState.server_id == us.server_id
+            UserItemState.user_id == user.id, UserItemState.library_id == us.library_id
         )
     )
     await db.delete(us)

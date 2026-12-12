@@ -121,7 +121,7 @@ async def test_band_members(app: FastAPI, plex: FakePlex, monkeypatch: pytest.Mo
     )
     del solo["musicbrainz_albumartistid"]
     owner, sid = await owner_with_own_library(app, {3100: solo}, {"Thom Yorke": 106})
-    url = f"/api/servers/{sid}/library/artists/100/members"
+    url = f"/api/libraries/{sid}/library/artists/100/members"
     # Not looked up yet: the worker is asked to.
     assert (await owner.get(url)).json() == {"status": "looking", "members": []}
     assert queued == [BAND]
@@ -144,7 +144,7 @@ async def test_band_members(app: FastAPI, plex: FakePlex, monkeypatch: pytest.Mo
     assert (await owner.get("/api/band-member-photos/not-an-mbid")).status_code == 404
 
     # A solo artist, or one without a MusicBrainz ID: nothing to show.
-    assert (await owner.get(f"/api/servers/{sid}/library/artists/101/members")).json() == {
+    assert (await owner.get(f"/api/libraries/{sid}/library/artists/101/members")).json() == {
         "status": "none",
         "members": [],
     }

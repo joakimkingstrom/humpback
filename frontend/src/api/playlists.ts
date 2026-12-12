@@ -11,84 +11,84 @@ export type PlaylistIn = Schemas['PlaylistIn']
 export type Schedule = NonNullable<PlaylistIn['schedule']>
 
 export const playlistKeys = {
-  all: (serverId: number) => ['servers', serverId, 'playlists'] as const,
-  one: (serverId: number, id: number) => ['servers', serverId, 'playlists', id] as const,
-  plex: (serverId: number) => ['servers', serverId, 'plex-playlists'] as const,
-  search: (serverId: number, q: string) => ['servers', serverId, 'playlist-search', q] as const,
-  suggestions: (serverId: number, artists: number[], tracks: number[]) =>
-    ['servers', serverId, 'playlist-suggestions', { artists, tracks }] as const,
-  preview: (serverId: number, definition: Definition | null) => ['servers', serverId, 'playlist-preview', definition] as const,
+  all: (libraryId: number) => ['servers', libraryId, 'playlists'] as const,
+  one: (libraryId: number, id: number) => ['servers', libraryId, 'playlists', id] as const,
+  plex: (libraryId: number) => ['servers', libraryId, 'plex-playlists'] as const,
+  search: (libraryId: number, q: string) => ['servers', libraryId, 'playlist-search', q] as const,
+  suggestions: (libraryId: number, artists: number[], tracks: number[]) =>
+    ['servers', libraryId, 'playlist-suggestions', { artists, tracks }] as const,
+  preview: (libraryId: number, definition: Definition | null) => ['servers', libraryId, 'playlist-preview', definition] as const,
 }
 
 const building = (p: Playlist) => p.status === 'queued' || p.status === 'running'
 
-export function usePlaylists(serverId: number) {
+export function usePlaylists(libraryId: number) {
   return useQuery({
-    queryKey: playlistKeys.all(serverId),
-    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/playlists', { params: { path: { server_id: serverId } } })),
+    queryKey: playlistKeys.all(libraryId),
+    queryFn: () => unwrap(api.GET('/api/libraries/{library_id}/playlists', { params: { path: { library_id: libraryId } } })),
     // Watch builds finish.
     refetchInterval: (query) => (query.state.data?.some(building) ? 2000 : false),
   })
 }
 
 /** Your playlists in Plex that Humpback didn't make (made in Plex or Plexamp, or imported). */
-export function usePlexPlaylists(serverId: number) {
+export function usePlexPlaylists(libraryId: number) {
   return useQuery({
-    queryKey: playlistKeys.plex(serverId),
-    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/playlists/plex', { params: { path: { server_id: serverId } } })),
+    queryKey: playlistKeys.plex(libraryId),
+    queryFn: () => unwrap(api.GET('/api/libraries/{library_id}/playlists/plex', { params: { path: { library_id: libraryId } } })),
     staleTime: 5 * 60_000,
   })
 }
 
 /** Bring a regular Plex playlist into Humpback (the same playlist, to edit here). */
-export function useAdoptPlexPlaylist(serverId: number) {
+export function useAdoptPlexPlaylist(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (key: number) =>
-      unwrap(api.POST('/api/servers/{server_id}/playlists/plex/{key}/adopt', { params: { path: { server_id: serverId, key } } })),
+      unwrap(api.POST('/api/libraries/{library_id}/playlists/plex/{key}/adopt', { params: { path: { library_id: libraryId, key } } })),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: playlistKeys.all(serverId) })
-      void qc.invalidateQueries({ queryKey: playlistKeys.plex(serverId) })
+      void qc.invalidateQueries({ queryKey: playlistKeys.all(libraryId) })
+      void qc.invalidateQueries({ queryKey: playlistKeys.plex(libraryId) })
     },
   })
 }
 
-export function usePlaylist(serverId: number, id: number | null) {
+export function usePlaylist(libraryId: number, id: number | null) {
   return useQuery({
-    queryKey: playlistKeys.one(serverId, id ?? 0),
+    queryKey: playlistKeys.one(libraryId, id ?? 0),
     enabled: id !== null,
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/playlists/{playlist_id}', {
-          params: { path: { server_id: serverId, playlist_id: id! } },
+        api.GET('/api/libraries/{library_id}/playlists/{playlist_id}', {
+          params: { path: { library_id: libraryId, playlist_id: id! } },
         }),
       ),
   })
 }
 
 /** A playlist's songs as last built (asked again after each build). */
-export function usePlaylistSongs(serverId: number, id: number, builtAt: string | null | undefined) {
+export function usePlaylistSongs(libraryId: number, id: number, builtAt: string | null | undefined) {
   return useQuery({
-    queryKey: [...playlistKeys.one(serverId, id), 'songs', builtAt ?? null] as const,
+    queryKey: [...playlistKeys.one(libraryId, id), 'songs', builtAt ?? null] as const,
     // (The last ones stay while it's asked again, so a track moved doesn't blink.)
     placeholderData: (last) => last,
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/playlists/{playlist_id}/songs', {
-          params: { path: { server_id: serverId, playlist_id: id } },
+        api.GET('/api/libraries/{library_id}/playlists/{playlist_id}/songs', {
+          params: { path: { library_id: libraryId, playlist_id: id } },
         }),
       ),
   })
 }
 
-export function usePlaylistSearch(serverId: number, q: string) {
+export function usePlaylistSearch(libraryId: number, q: string) {
   return useQuery({
-    queryKey: playlistKeys.search(serverId, q),
+    queryKey: playlistKeys.search(libraryId, q),
     enabled: q.length >= 2,
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/playlists/search', {
-          params: { path: { server_id: serverId }, query: { q } },
+        api.GET('/api/libraries/{library_id}/playlists/search', {
+          params: { path: { library_id: libraryId }, query: { q } },
         }),
       ),
     placeholderData: keepPreviousData,
@@ -96,22 +96,22 @@ export function usePlaylistSearch(serverId: number, q: string) {
   })
 }
 
-export async function fetchTagArtists(serverId: number, tagId: number) {
+export async function fetchTagArtists(libraryId: number, tagId: number) {
   return unwrap(
-    api.GET('/api/servers/{server_id}/playlists/tag-artists', {
-      params: { path: { server_id: serverId }, query: { tag_id: tagId } },
+    api.GET('/api/libraries/{library_id}/playlists/tag-artists', {
+      params: { path: { library_id: libraryId }, query: { tag_id: tagId } },
     }),
   )
 }
 
-export function useSuggestions(serverId: number, artists: number[], tracks: number[]) {
+export function useSuggestions(libraryId: number, artists: number[], tracks: number[]) {
   return useQuery({
-    queryKey: playlistKeys.suggestions(serverId, artists, tracks),
+    queryKey: playlistKeys.suggestions(libraryId, artists, tracks),
     enabled: artists.length + tracks.length > 0,
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/playlists/suggestions', {
-          params: { path: { server_id: serverId }, query: { artists, tracks } },
+        api.GET('/api/libraries/{library_id}/playlists/suggestions', {
+          params: { path: { library_id: libraryId }, query: { artists, tracks } },
         }),
       ),
     placeholderData: keepPreviousData,
@@ -119,14 +119,14 @@ export function useSuggestions(serverId: number, artists: number[], tracks: numb
   })
 }
 
-export function usePreview(serverId: number, definition: Definition | null) {
+export function usePreview(libraryId: number, definition: Definition | null) {
   return useQuery({
-    queryKey: playlistKeys.preview(serverId, definition),
+    queryKey: playlistKeys.preview(libraryId, definition),
     enabled: definition !== null,
     queryFn: () =>
       unwrap(
-        api.POST('/api/servers/{server_id}/playlists/preview', {
-          params: { path: { server_id: serverId } },
+        api.POST('/api/libraries/{library_id}/playlists/preview', {
+          params: { path: { library_id: libraryId } },
           body: definition!,
         }),
       ),
@@ -135,84 +135,84 @@ export function usePreview(serverId: number, definition: Definition | null) {
   })
 }
 
-export function useSavePlaylist(serverId: number, id: number | null) {
+export function useSavePlaylist(libraryId: number, id: number | null) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: PlaylistIn) =>
       id === null
-        ? unwrap(api.POST('/api/servers/{server_id}/playlists', { params: { path: { server_id: serverId } }, body }))
+        ? unwrap(api.POST('/api/libraries/{library_id}/playlists', { params: { path: { library_id: libraryId } }, body }))
         : unwrap(
-            api.PUT('/api/servers/{server_id}/playlists/{playlist_id}', {
-              params: { path: { server_id: serverId, playlist_id: id } },
+            api.PUT('/api/libraries/{library_id}/playlists/{playlist_id}', {
+              params: { path: { library_id: libraryId, playlist_id: id } },
               body,
             }),
           ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: playlistKeys.all(serverId) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: playlistKeys.all(libraryId) }),
   })
 }
 
 /** The tracks of a playlist made by hand, in their new order (one moved or taken out). */
-export function useSetPlaylistTracks(serverId: number, id: number) {
+export function useSetPlaylistTracks(libraryId: number, id: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (ratingKeys: number[]) =>
       unwrap(
-        api.PUT('/api/servers/{server_id}/playlists/{playlist_id}/songs', {
-          params: { path: { server_id: serverId, playlist_id: id } },
+        api.PUT('/api/libraries/{library_id}/playlists/{playlist_id}/songs', {
+          params: { path: { library_id: libraryId, playlist_id: id } },
           body: { rating_keys: ratingKeys },
         }),
       ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: playlistKeys.all(serverId) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: playlistKeys.all(libraryId) }),
   })
 }
 
-export function useRebuildPlaylist(serverId: number) {
+export function useRebuildPlaylist(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: number) =>
       unwrap(
-        api.POST('/api/servers/{server_id}/playlists/{playlist_id}/build', {
-          params: { path: { server_id: serverId, playlist_id: id } },
+        api.POST('/api/libraries/{library_id}/playlists/{playlist_id}/build', {
+          params: { path: { library_id: libraryId, playlist_id: id } },
         }),
       ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: playlistKeys.all(serverId) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: playlistKeys.all(libraryId) }),
   })
 }
 
-export function useDeletePlaylist(serverId: number) {
+export function useDeletePlaylist(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ id, fromPlex }: { id: number; fromPlex: boolean }) =>
       unwrap(
-        api.DELETE('/api/servers/{server_id}/playlists/{playlist_id}', {
-          params: { path: { server_id: serverId, playlist_id: id }, query: { from_plex: fromPlex } },
+        api.DELETE('/api/libraries/{library_id}/playlists/{playlist_id}', {
+          params: { path: { library_id: libraryId, playlist_id: id }, query: { from_plex: fromPlex } },
         }),
       ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: playlistKeys.all(serverId) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: playlistKeys.all(libraryId) }),
   })
 }
 
 export type PlaylistImportPreview = Schemas['PlaylistImportPreviewOut']
 
 /** Read a playlist file (CSV, M3U, JSPF) and match its songs to this server's library. */
-export function usePreviewPlaylistImport(serverId: number) {
+export function usePreviewPlaylistImport(libraryId: number) {
   return useMutation({
     mutationFn: (file: File) =>
       postRaw<PlaylistImportPreview>(
-        `/api/servers/${serverId}/playlists/import/preview?filename=${encodeURIComponent(file.name)}`,
+        `/api/libraries/${libraryId}/playlists/import/preview?filename=${encodeURIComponent(file.name)}`,
         file,
         file.type || 'application/octet-stream',
       ),
   })
 }
 
-export function useCreatePlaylistImport(serverId: number) {
+export function useCreatePlaylistImport(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: Schemas['PlaylistImportIn']) =>
-      unwrap(api.POST('/api/servers/{server_id}/playlists/import', { params: { path: { server_id: serverId } }, body })),
+      unwrap(api.POST('/api/libraries/{library_id}/playlists/import', { params: { path: { library_id: libraryId } }, body })),
     // (It's one of your Plex playlists now: Play lists it.)
-    onSuccess: () => void qc.invalidateQueries({ queryKey: playlistKeys.plex(serverId) }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: playlistKeys.plex(libraryId) }),
   })
 }
 
@@ -220,14 +220,14 @@ export function useCreatePlaylistImport(serverId: number) {
 const linkService = (url: string): 'tidal' | 'spotify' => (/(^|[/.])tidal\.com\//i.test(url) ? 'tidal' : 'spotify')
 
 /** Read a public Spotify or Tidal playlist (its link) and match its songs. */
-export function usePreviewLinkImport(serverId: number) {
+export function usePreviewLinkImport(libraryId: number) {
   return useMutation({
     mutationFn: (url: string) => {
-      const params = { path: { server_id: serverId } }
+      const params = { path: { library_id: libraryId } }
       return unwrap(
         linkService(url) === 'tidal'
-          ? api.POST('/api/servers/{server_id}/playlists/import/tidal', { params, body: { url } })
-          : api.POST('/api/servers/{server_id}/playlists/import/spotify', { params, body: { url } }),
+          ? api.POST('/api/libraries/{library_id}/playlists/import/tidal', { params, body: { url } })
+          : api.POST('/api/libraries/{library_id}/playlists/import/spotify', { params, body: { url } }),
       )
     },
   })
@@ -246,20 +246,20 @@ export function useSetSpotifyApp() {
 }
 
 /** Songs onto the end of a playlist (the menu's "Add to a playlist"). */
-export function addToPlaylist(serverId: number, id: number, ratingKeys: number[]): Promise<Playlist> {
+export function addToPlaylist(libraryId: number, id: number, ratingKeys: number[]): Promise<Playlist> {
   return unwrap(
-    api.POST('/api/servers/{server_id}/playlists/{playlist_id}/songs', {
-      params: { path: { server_id: serverId, playlist_id: id } },
+    api.POST('/api/libraries/{library_id}/playlists/{playlist_id}/songs', {
+      params: { path: { library_id: libraryId, playlist_id: id } },
       body: { rating_keys: ratingKeys },
     }),
   )
 }
 
 /** A new playlist of just these songs, in this order (the menu's "A new playlist…"). */
-export function newPlaylistOf(serverId: number, name: string, ratingKeys: number[]): Promise<Playlist> {
+export function newPlaylistOf(libraryId: number, name: string, ratingKeys: number[]): Promise<Playlist> {
   return unwrap(
-    api.POST('/api/servers/{server_id}/playlists', {
-      params: { path: { server_id: serverId } },
+    api.POST('/api/libraries/{library_id}/playlists', {
+      params: { path: { library_id: libraryId } },
       body: {
         name,
         definition: {

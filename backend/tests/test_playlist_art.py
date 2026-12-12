@@ -119,7 +119,7 @@ async def test_presets(
 
     monkeypatch.setattr(images, "font_file", font_file)
     owner, sid = await owner_with_own_library(app)
-    url = f"/api/servers/{sid}/playlist-art/presets"
+    url = f"/api/libraries/{sid}/playlist-art/presets"
 
     # The starter set, the first time: a default for one-click playlists, and one for gigs.
     starters = (await owner.get(url)).json()
@@ -156,7 +156,7 @@ async def test_presets(
     # A preview: the image, and whether the name fits.
     shown = (
         await owner.post(
-            f"/api/servers/{sid}/playlist-art/preview",
+            f"/api/libraries/{sid}/playlist-art/preview",
             json={"style": style, "title": "Songs for a long drive", "seed": 2, "size": 240},
             headers=CSRF,
         )
@@ -201,7 +201,7 @@ async def test_preview_with_an_artist_photo(
         await db.commit()
     shown = (
         await owner.post(
-            f"/api/servers/{sid}/playlist-art/preview",
+            f"/api/libraries/{sid}/playlist-art/preview",
             json={
                 "style": ArtStyle(background="artist").model_dump(),
                 "title": "Radiohead pre-gig playlist",
@@ -215,7 +215,7 @@ async def test_preview_with_an_artist_photo(
     # The photos to choose from, with small versions through Humpback.
     photos = (
         await owner.get(
-            f"/api/servers/{sid}/playlist-art/artist-photos", params={"artist_key": 100}
+            f"/api/libraries/{sid}/playlist-art/artist-photos", params={"artist_key": 100}
         )
     ).json()
     assert [p["url"] for p in photos] == [
@@ -225,7 +225,8 @@ async def test_preview_with_an_artist_photo(
     small = await owner.get(photos[0]["thumb"])
     assert small.status_code == 200 and small.headers["content-type"] == "image/jpeg"
     elsewhere = await owner.get(
-        f"/api/servers/{sid}/playlist-art/artist-photo", params={"url": "https://example.com/x.jpg"}
+        f"/api/libraries/{sid}/playlist-art/artist-photo",
+        params={"url": "https://example.com/x.jpg"},
     )
     assert elsewhere.status_code == 404
 
@@ -238,7 +239,7 @@ async def test_a_playlists_image_is_kept(app: FastAPI, plex: FakePlex) -> None:
     from tests.test_playlists import run_queued_builds
 
     owner, sid = await owner_with_own_library(app)
-    base = f"/api/servers/{sid}/playlists"
+    base = f"/api/libraries/{sid}/playlists"
     body: dict[str, Any] = {"name": "Radiohead essentials", "definition": {"artists": [100]}}
     created = (await owner.post(base, json=body, headers=CSRF)).json()
     assert created["art"]["kind"] == "preset"  # the server's default, unless chosen
@@ -278,7 +279,7 @@ async def test_an_uploaded_image(app: FastAPI, plex: FakePlex) -> None:
     from tests.test_playlists import run_queued_builds
 
     owner, sid = await owner_with_own_library(app)
-    url = f"/api/servers/{sid}/playlist-art/uploads"
+    url = f"/api/libraries/{sid}/playlist-art/uploads"
     bad = await owner.post(
         url, content=b"not an image", headers={**CSRF, "content-type": "application/octet-stream"}
     )
@@ -291,7 +292,7 @@ async def test_an_uploaded_image(app: FastAPI, plex: FakePlex) -> None:
     upload_id = made.json()["upload_id"]
     shown = (
         await owner.post(
-            f"/api/servers/{sid}/playlist-art/preview",
+            f"/api/libraries/{sid}/playlist-art/preview",
             json={
                 "style": ArtStyle().model_dump(),
                 "title": "Mine",
@@ -309,14 +310,14 @@ async def test_an_uploaded_image(app: FastAPI, plex: FakePlex) -> None:
         "art": {"kind": "upload", "upload": upload_id, "name_on_upload": False},
     }
     assert (
-        await owner.post(f"/api/servers/{sid}/playlists", json=body, headers=CSRF)
+        await owner.post(f"/api/libraries/{sid}/playlists", json=body, headers=CSRF)
     ).status_code == 201
     [built] = await run_queued_builds()
     assert built.status == "ok"
     assert [p["pictured"] for p in (await kept_playlists()).values()] == [True]
     # Ids are checked.
     wrong = await owner.post(
-        f"/api/servers/{sid}/playlists",
+        f"/api/libraries/{sid}/playlists",
         json={**body, "art": {"kind": "upload", "upload": "../../etc"}},
         headers=CSRF,
     )
@@ -357,7 +358,7 @@ async def test_unsplash_photos(
         return_value=httpx.Response(200, content=picture("JPEG", (1080, 720)))
     )
     owner, sid = await owner_with_own_library(app)
-    url = f"/api/servers/{sid}/playlist-art/unsplash"
+    url = f"/api/libraries/{sid}/playlist-art/unsplash"
     # No key yet: nothing to search.
     assert (await owner.get(url, params={"q": "night"})).json() == {
         "configured": False,
@@ -401,7 +402,7 @@ async def test_unsplash_photos(
         },
     }
     assert (
-        await owner.post(f"/api/servers/{sid}/playlists", json=body, headers=CSRF)
+        await owner.post(f"/api/libraries/{sid}/playlists", json=body, headers=CSRF)
     ).status_code == 201
     [built] = await run_queued_builds()
     assert built.status == "ok"
@@ -428,7 +429,7 @@ async def test_a_mixs_picture_uses_its_own_albums(
 
     # A mix's tracks: their albums' covers, each once, in the tracks' order.
     made = await owner.post(
-        f"/api/servers/{sid}/playlist-art/preview",
+        f"/api/libraries/{sid}/playlist-art/preview",
         json={**body, "songs": [303, 300, 301, 302]},
         headers=CSRF,
     )
@@ -436,5 +437,5 @@ async def test_a_mixs_picture_uses_its_own_albums(
     assert asked[-1] == [COVERS[201], COVERS[200]]
 
     # None (or none known): the library's best-known albums, as before.
-    await owner.post(f"/api/servers/{sid}/playlist-art/preview", json=body, headers=CSRF)
+    await owner.post(f"/api/libraries/{sid}/playlist-art/preview", json=body, headers=CSRF)
     assert len(asked[-1]) >= 3

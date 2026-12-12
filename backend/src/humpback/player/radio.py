@@ -96,23 +96,23 @@ async def _pool(
             return [], {}
         d = Definition.model_validate(playlist.definition)
     songs = await matching_songs(
-        db, user_id=user_id, server_id=us.server_id, sections=us.music_section_keys, d=d
+        db, user_id=user_id, library_id=us.library_id, sections=us.music_section_keys, d=d
     )
-    await add_sound(db, us.server_id, songs, own=True)
-    found = await mixes(db, us.server_id, [s.rating_key for s in songs])
+    await add_sound(db, us.library_id, songs, own=True)
+    found = await mixes(db, us.library_id, [s.rating_key for s in songs])
     _pools[key] = (time.monotonic(), songs, found)
     if len(_pools) > 64:  # (an old one goes)
         _pools.pop(next(iter(_pools)))
     return songs, found
 
 
-async def _having(db: AsyncSession, server_id: int, name: str) -> dict[int, float]:
+async def _having(db: AsyncSession, library_id: int, name: str) -> dict[int, float]:
     """The tracks an instrument is heard in at all, and how much, kept a few minutes."""
-    hit = _instruments.get((server_id, name))
+    hit = _instruments.get((library_id, name))
     if hit and time.monotonic() - hit[0] < POOL_TTL:
         return hit[1]
-    found = await sonic_instruments.having(db, server_id, name, 0)
-    _instruments[(server_id, name)] = (time.monotonic(), found)
+    found = await sonic_instruments.having(db, library_id, name, 0)
+    _instruments[(library_id, name)] = (time.monotonic(), found)
     if len(_instruments) > 64:
         _instruments.pop(next(iter(_instruments)))
     return found
@@ -128,9 +128,10 @@ async def _left_out(
     if tags:
         rows = await db.execute(
             text(
-                "SELECT rating_key FROM item_tags WHERE server_id = :server AND tag_id = ANY(:tags)"
+                "SELECT rating_key FROM item_tags"
+                " WHERE library_id = :server AND tag_id = ANY(:tags)"
             ),
-            {"server": us.server_id, "tags": tags},
+            {"server": us.library_id, "tags": tags},
         )
         tagged = {int(r[0]) for r in rows.all()}
     return artists, tagged
@@ -177,13 +178,13 @@ async def next_songs(
     songs, mix = await _pool(db, us, user_id, spec)
     more: dict[int, float] = {}
     if spec.instrument:
-        has = await _having(db, us.server_id, spec.instrument.name)
+        has = await _having(db, us.library_id, spec.instrument.name)
         least = sonic_instruments.MUCH[spec.instrument.much]
         songs = [s for s in songs if has.get(s.rating_key, 0.0) >= least]
         # More of the instrument, likelier: twice as likely all through as with a touch.
         more = {s.rating_key: 1.0 + has[s.rating_key] for s in songs}
     for out_of in spec.without:
-        has = await _having(db, us.server_id, out_of.name)
+        has = await _having(db, us.library_id, out_of.name)
         most = sonic_instruments.MUCH[out_of.much]
         songs = [s for s in songs if has.get(s.rating_key, 0.0) < most]
     artists_out, tagged = await _left_out(db, us, spec)

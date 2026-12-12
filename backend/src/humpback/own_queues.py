@@ -51,21 +51,23 @@ def _gone() -> LibraryError:
 # --- what plays ---------------------------------------------------------------------------
 
 
-async def tracks_of(db: AsyncSession, server_id: int, user_id: int, uri: str) -> list[int]:
+async def tracks_of(db: AsyncSession, library_id: int, user_id: int, uri: str) -> list[int]:
     """The tracks a source stands for, in playing order: tracks as given (twice if given
     twice), an album's by disc and number, an artist's album by album, a playlist of the
     person's own in its order. Anything else Plex could play (its stations, mixes,
     collections) isn't here."""
     listed = PLAYLIST.match(uri)
     if listed:
-        return await own_playlists.track_keys(db, server_id, user_id, int(listed[1]))
+        return await own_playlists.track_keys(db, library_id, user_id, int(listed[1]))
     found = METADATA.match(uri)
     if not found:
         raise LibraryError("Not something this library can play", 404)
     keys = [int(k) for k in found[1].split(",")]
     tracks = set(
         await db.scalars(
-            select(Track.rating_key).where(Track.server_id == server_id, Track.rating_key.in_(keys))
+            select(Track.rating_key).where(
+                Track.library_id == library_id, Track.rating_key.in_(keys)
+            )
         )
     )
     out: list[int] = []
@@ -78,11 +80,11 @@ async def tracks_of(db: AsyncSession, server_id: int, user_id: int, uri: str) ->
             .outerjoin(
                 Album,
                 and_(
-                    Album.server_id == Track.server_id, Album.rating_key == Track.album_rating_key
+                    Album.library_id == Track.library_id, Album.rating_key == Track.album_rating_key
                 ),
             )
             .where(
-                Track.server_id == server_id,
+                Track.library_id == library_id,
                 (Track.album_rating_key == key) | (Track.artist_rating_key == key),
             )
             .order_by(
@@ -102,10 +104,10 @@ async def tracks_of(db: AsyncSession, server_id: int, user_id: int, uri: str) ->
 
 
 async def queue_row(
-    db: AsyncSession, server_id: int, user_id: int, queue_id: int, *, change: bool = False
+    db: AsyncSession, library_id: int, user_id: int, queue_id: int, *, change: bool = False
 ) -> OwnQueue:
     stmt = select(OwnQueue).where(
-        OwnQueue.id == queue_id, OwnQueue.server_id == server_id, OwnQueue.user_id == user_id
+        OwnQueue.id == queue_id, OwnQueue.library_id == library_id, OwnQueue.user_id == user_id
     )
     queue = await db.scalar(stmt.with_for_update() if change else stmt)
     if queue is None:
@@ -132,14 +134,14 @@ def _changed(queue: OwnQueue, items: list[Any]) -> None:
 
 async def create(
     db: AsyncSession,
-    server_id: int,
+    library_id: int,
     user_id: int,
     uri: str,
     *,
     shuffle: bool = False,
     start_key: int | None = None,
 ) -> dict[str, Any]:
-    keys = await tracks_of(db, server_id, user_id, uri)
+    keys = await tracks_of(db, library_id, user_id, uri)
     if not keys:
         raise LibraryError("Nothing to play", 404)
     await db.execute(
@@ -157,7 +159,7 @@ async def create(
             items.remove(start)
             items.insert(0, start)
     queue = OwnQueue(
-        server_id=server_id,
+        library_id=library_id,
         user_id=user_id,
         version=1,
         selected_item_id=(start or items[0])[0],
@@ -174,25 +176,25 @@ async def create(
 
 async def read(
     db: AsyncSession,
-    server_id: int,
+    library_id: int,
     user_id: int,
     queue_id: int,
     *,
     center: int | None = None,
     window: int = 30,
 ) -> dict[str, Any]:
-    queue = await queue_row(db, server_id, user_id, queue_id)
+    queue = await queue_row(db, library_id, user_id, queue_id)
     return await container(db, queue, user_id, center=center, window=window)
 
 
 async def add(
-    db: AsyncSession, server_id: int, user_id: int, queue_id: int, uri: str, *, after: int | None
+    db: AsyncSession, library_id: int, user_id: int, queue_id: int, uri: str, *, after: int | None
 ) -> dict[str, Any]:
     """Put a source's tracks in after item `after`, or at the end."""
-    keys = await tracks_of(db, server_id, user_id, uri)
+    keys = await tracks_of(db, library_id, user_id, uri)
     if not keys:
         raise LibraryError("Nothing to add", 404)
-    queue = await queue_row(db, server_id, user_id, queue_id, change=True)
+    queue = await queue_row(db, library_id, user_id, queue_id, change=True)
     new = [[queue.next_item_id + i, key] for i, key in enumerate(keys)]
     queue.next_item_id += len(new)
     items = list(queue.items)
@@ -215,7 +217,7 @@ async def add(
 
 async def move(
     db: AsyncSession,
-    server_id: int,
+    library_id: int,
     user_id: int,
     queue_id: int,
     item_id: int,
@@ -223,7 +225,7 @@ async def move(
     after: int | None,
 ) -> dict[str, Any]:
     """An item after another, or (None) to the start."""
-    queue = await queue_row(db, server_id, user_id, queue_id, change=True)
+    queue = await queue_row(db, library_id, user_id, queue_id, change=True)
     items = list(queue.items)
     item = items.pop(_place(queue, item_id))
     at = [int(i) for i, _ in items].index(after) + 1 if after is not None else 0
@@ -233,11 +235,11 @@ async def move(
 
 
 async def shuffle(
-    db: AsyncSession, server_id: int, user_id: int, queue_id: int, on: bool
+    db: AsyncSession, library_id: int, user_id: int, queue_id: int, on: bool
 ) -> dict[str, Any]:
     """Shuffle what's after the playing track (what's played stays as it was), or put the
     queue back in the order it had."""
-    queue = await queue_row(db, server_id, user_id, queue_id, change=True)
+    queue = await queue_row(db, library_id, user_id, queue_id, change=True)
     items = list(queue.items)
     if on:
         if queue.unshuffled is None:
@@ -256,9 +258,9 @@ async def shuffle(
 
 
 async def remove(
-    db: AsyncSession, server_id: int, user_id: int, queue_id: int, item_id: int
+    db: AsyncSession, library_id: int, user_id: int, queue_id: int, item_id: int
 ) -> None:
-    queue = await queue_row(db, server_id, user_id, queue_id, change=True)
+    queue = await queue_row(db, library_id, user_id, queue_id, change=True)
     at = _place(queue, item_id)
     items = list(queue.items)
     del items[at]
@@ -276,7 +278,7 @@ def _gain(lufs: Any) -> float | None:
     return round(REFERENCE_LUFS - float(lufs), 2) if isinstance(lufs, int | float) else None
 
 
-async def _album_loudness(db: AsyncSession, server_id: int, albums: set[int]) -> dict[int, float]:
+async def _album_loudness(db: AsyncSession, library_id: int, albums: set[int]) -> dict[int, float]:
     """Each album's loudness: its analysed tracks' together, each by its length."""
     if not albums:
         return {}
@@ -289,11 +291,11 @@ async def _album_loudness(db: AsyncSession, server_id: int, albums: set[int]) ->
         .join(
             TrackAnalysis,
             and_(
-                TrackAnalysis.server_id == Track.server_id,
+                TrackAnalysis.library_id == Track.library_id,
                 TrackAnalysis.rating_key == Track.rating_key,
             ),
         )
-        .where(Track.server_id == server_id, Track.album_rating_key.in_(albums))
+        .where(Track.library_id == library_id, Track.album_rating_key.in_(albums))
     )
     power: dict[int, float] = {}
     length: dict[int, float] = {}
@@ -370,7 +372,7 @@ async def container(
     at = ids.index(middle) if middle in ids else 0
     shown = queue.items[max(0, at - window) : at + window + 1]
     keys = {int(key) for _, key in shown}
-    sid = queue.server_id
+    sid = queue.library_id
     rows = await db.execute(
         select(
             Track,
@@ -381,26 +383,26 @@ async def container(
             MediaFile.audio,
             TrackAnalysis.measures["loudness_lufs"].as_float(),
         )
-        .outerjoin(Album, and_(Album.server_id == sid, Album.rating_key == Track.album_rating_key))
+        .outerjoin(Album, and_(Album.library_id == sid, Album.rating_key == Track.album_rating_key))
         .outerjoin(
-            Artist, and_(Artist.server_id == sid, Artist.rating_key == Track.artist_rating_key)
+            Artist, and_(Artist.library_id == sid, Artist.rating_key == Track.artist_rating_key)
         )
         .outerjoin(
             UserItemState,
             and_(
                 UserItemState.user_id == user_id,
-                UserItemState.server_id == sid,
+                UserItemState.library_id == sid,
                 UserItemState.rating_key == Track.rating_key,
             ),
         )
         .outerjoin(
-            MediaFile, and_(MediaFile.server_id == sid, MediaFile.rating_key == Track.rating_key)
+            MediaFile, and_(MediaFile.library_id == sid, MediaFile.rating_key == Track.rating_key)
         )
         .outerjoin(
             TrackAnalysis,
-            and_(TrackAnalysis.server_id == sid, TrackAnalysis.rating_key == Track.rating_key),
+            and_(TrackAnalysis.library_id == sid, TrackAnalysis.rating_key == Track.rating_key),
         )
-        .where(Track.server_id == sid, Track.rating_key.in_(keys))
+        .where(Track.library_id == sid, Track.rating_key.in_(keys))
     )
     found = {row[0].rating_key: row for row in rows}
     albums = await _album_loudness(

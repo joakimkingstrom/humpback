@@ -36,7 +36,7 @@ function Photo({ member, className }: { member: Member; className: string }) {
   )
 }
 
-function MemberRow({ serverId, member, onOpen }: { serverId: number; member: Member; onOpen: () => void }) {
+function MemberRow({ libraryId, member, onOpen }: { libraryId: number; member: Member; onOpen: () => void }) {
   const about = [member.instruments.join(', '), years(member)].filter(Boolean).join(' · ')
   return (
     <li className="flex items-center gap-3 py-1.5">
@@ -57,7 +57,7 @@ function MemberRow({ serverId, member, onOpen }: { serverId: number; member: Mem
           <Link
             to={`/library/artists/${member.rating_key}`}
             aria-label={`${member.name} in your library`}
-            {...menuProps({ kind: 'artist', serverId, key: member.rating_key, title: member.name })}
+            {...menuProps({ kind: 'artist', libraryId, key: member.rating_key, title: member.name })}
             className="shrink-0 rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text"
           >
             <svg
@@ -115,8 +115,8 @@ function MemberDialog({ member, onClose }: { member: Member; onClose: () => void
 
 /** A band's members (MusicBrainz), current ones first and past ones folded away; each opens a
  * short bio from Wikipedia. Nothing for solo artists. */
-export function BandMembers({ serverId, artistKey }: { serverId: number; artistKey: number }) {
-  const members = useArtistMembers(serverId, artistKey)
+export function BandMembers({ libraryId, artistKey }: { libraryId: number; artistKey: number }) {
+  const members = useArtistMembers(libraryId, artistKey)
   const [open, setOpen] = useState<Member | null>(null)
   const [past, setPast] = useState(false)
   const data = members.data
@@ -138,7 +138,7 @@ export function BandMembers({ serverId, artistKey }: { serverId: number; artistK
       {current.length > 0 ? (
         <ul>
           {current.map((m) => (
-            <MemberRow key={m.mbid} serverId={serverId} member={m} onOpen={() => setOpen(m)} />
+            <MemberRow key={m.mbid} libraryId={libraryId} member={m} onOpen={() => setOpen(m)} />
           ))}
         </ul>
       ) : (
@@ -169,7 +169,7 @@ export function BandMembers({ serverId, artistKey }: { serverId: number; artistK
           {past && (
             <ul className="mt-1">
               {former.map((m) => (
-                <MemberRow key={m.mbid} serverId={serverId} member={m} onOpen={() => setOpen(m)} />
+                <MemberRow key={m.mbid} libraryId={libraryId} member={m} onOpen={() => setOpen(m)} />
               ))}
             </ul>
           )}

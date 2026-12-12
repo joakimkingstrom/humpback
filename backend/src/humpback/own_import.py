@@ -118,14 +118,14 @@ def _copy(ratings: bool, plays: bool, *, mine: bool = False) -> Any:
         f"""
     UPDATE user_item_state o SET{sets}
     FROM unnest(CAST(:theirs AS bigint[]), CAST(:ours AS bigint[])) AS m(theirs, ours)
-    JOIN user_item_state p ON p.server_id = :plex AND p.rating_key = m.theirs
-    WHERE o.server_id = :own AND o.rating_key = m.ours AND o.user_id = p.user_id
+    JOIN user_item_state p ON p.library_id = :plex AND p.rating_key = m.theirs
+    WHERE o.library_id = :own AND o.rating_key = m.ours AND o.user_id = p.user_id
       AND ({has}){" AND p.user_id = :user" if mine else ""}
     """
     )
 
 
-async def _tracks(db: AsyncSession, server_id: int) -> list[Any]:
+async def _tracks(db: AsyncSession, library_id: int) -> list[Any]:
     rows = await db.execute(
         select(
             Track.rating_key,
@@ -138,9 +138,9 @@ async def _tracks(db: AsyncSession, server_id: int) -> list[Any]:
         )
         .outerjoin(
             Album,
-            and_(Album.server_id == Track.server_id, Album.rating_key == Track.album_rating_key),
+            and_(Album.library_id == Track.library_id, Album.rating_key == Track.album_rating_key),
         )
-        .where(Track.server_id == server_id)
+        .where(Track.library_id == library_id)
     )
     return list(rows.all())
 
@@ -274,10 +274,10 @@ async def playlists_from_plex(
 ) -> int:
     """Each person's Plex playlists, made here from the tracks that are here too (`tracks`:
     Plex's track → ours). Returns how many were made. The caller commits."""
-    here = set(await db.scalars(select(UserServer.user_id).where(UserServer.server_id == own.id)))
+    here = set(await db.scalars(select(UserServer.user_id).where(UserServer.library_id == own.id)))
     theirs = await db.scalars(
         select(UserServer).where(
-            UserServer.server_id == plex.id, UserServer.connection_kind != "own"
+            UserServer.library_id == plex.id, UserServer.connection_kind != "own"
         )
     )
     made = 0
@@ -289,7 +289,7 @@ async def playlists_from_plex(
             title.casefold(): (key, pictured is not None)
             for title, key, pictured in await db.execute(
                 select(OwnPlaylist.title, OwnPlaylist.id, OwnPlaylist.pictured_at).where(
-                    OwnPlaylist.server_id == own.id, OwnPlaylist.user_id == us.user_id
+                    OwnPlaylist.library_id == own.id, OwnPlaylist.user_id == us.user_id
                 )
             )
         }
@@ -332,17 +332,17 @@ async def stations_from_plex(
     tags = {
         (kind, name.casefold()): tag_id
         for tag_id, kind, name in await db.execute(
-            select(Tag.id, Tag.kind, Tag.name).where(Tag.server_id == own.id)
+            select(Tag.id, Tag.kind, Tag.name).where(Tag.library_id == own.id)
         )
     }
     mine = {
         us.user_id: us
-        for us in await db.scalars(select(UserServer).where(UserServer.server_id == own.id))
+        for us in await db.scalars(select(UserServer).where(UserServer.library_id == own.id))
     }
     theirs = await db.execute(
         select(RadioStation, UserServer.user_id)
         .join(UserServer, UserServer.id == RadioStation.user_server_id)
-        .where(UserServer.server_id == plex.id, RadioStation.ready_made.is_(None))
+        .where(UserServer.library_id == plex.id, RadioStation.ready_made.is_(None))
         .order_by(RadioStation.position, RadioStation.id)
     )
     have: dict[int, set[str]] = {}
@@ -410,7 +410,7 @@ async def similar_from_plex(
         title.casefold(): key
         for key, title in await db.execute(
             select(Artist.rating_key, Artist.title)
-            .where(Artist.server_id == own.id)
+            .where(Artist.library_id == own.id)
             .order_by(Artist.rating_key.desc())
         )
     }
@@ -418,14 +418,14 @@ async def similar_from_plex(
     by_name = {
         key: named[title.casefold()]
         for key, title in await db.execute(
-            select(Artist.rating_key, Artist.title).where(Artist.server_id == plex.id)
+            select(Artist.rating_key, Artist.title).where(Artist.library_id == plex.id)
         )
         if title.casefold() in named
     }
     matched = by_name | {k: v for k, v in matched.items() if v in mine}
     rows = await db.execute(
         select(SimilarArtist.artist_rating_key, SimilarArtist.name)
-        .where(SimilarArtist.server_id == plex.id)
+        .where(SimilarArtist.library_id == plex.id)
         .order_by(SimilarArtist.artist_rating_key, SimilarArtist.position)
     )
     names: dict[int, list[str]] = {}
@@ -438,11 +438,11 @@ async def similar_from_plex(
         part = keys[start : start + CHUNK]
         await db.execute(
             delete(SimilarArtist).where(
-                SimilarArtist.server_id == own.id, SimilarArtist.artist_rating_key.in_(part)
+                SimilarArtist.library_id == own.id, SimilarArtist.artist_rating_key.in_(part)
             )
         )
         new = [
-            {"server_id": own.id, "artist_rating_key": key, "position": at, "name": name}
+            {"library_id": own.id, "artist_rating_key": key, "position": at, "name": name}
             for key in part
             for at, name in enumerate(names[key])
         ]
@@ -468,13 +468,13 @@ async def about_from_plex(
     what's taken in applied again."""
     mine: set[int] = set()
     for model in (Album, Artist):
-        mine |= set(await db.scalars(select(model.rating_key).where(model.server_id == own.id)))
+        mine |= set(await db.scalars(select(model.rating_key).where(model.library_id == own.id)))
     got: set[int] = set()
     tags: dict[tuple[str, str], set[int]] = {}
     rows = await db.execute(
         select(ItemTag.rating_key, Tag.kind, Tag.name)
         .join(Tag, Tag.id == ItemTag.tag_id)
-        .where(ItemTag.server_id == plex.id, Tag.kind.in_(("style", "mood", "country")))
+        .where(ItemTag.library_id == plex.id, Tag.kind.in_(("style", "mood", "country")))
     )
     for theirs, kind, name in rows:
         ours = matched.get(theirs)
@@ -485,16 +485,16 @@ async def about_from_plex(
     for start in range(0, len(named), 5000):
         values = insert(Tag).values(
             [
-                {"server_id": own.id, "kind": kind, "name": name}
+                {"library_id": own.id, "kind": kind, "name": name}
                 for kind, name in named[start : start + 5000]
             ]
         )
         upsert = values.on_conflict_do_update(
-            index_elements=["server_id", "kind", "name"], set_={"name": values.excluded.name}
+            index_elements=["library_id", "kind", "name"], set_={"name": values.excluded.name}
         ).returning(Tag.kind, Tag.name, Tag.id)
         ids.update({(kind, name): id_ for kind, name, id_ in await db.execute(upsert)})
     links = [
-        {"server_id": own.id, "rating_key": key, "tag_id": ids[tag]}
+        {"library_id": own.id, "rating_key": key, "tag_id": ids[tag]}
         for tag, keys in tags.items()
         for key in sorted(keys)
     ]
@@ -511,10 +511,10 @@ async def about_from_plex(
                 db, own.id, said.STYLES if kind == "style" else said.MOODS, sorted(these)
             )
     kinds: list[dict[str, Any]] = [
-        {"server_id": own.id, "rating_key": matched[theirs], "release_type": kind}
+        {"library_id": own.id, "rating_key": matched[theirs], "release_type": kind}
         for theirs, kind in await db.execute(
             select(Album.rating_key, Album.release_type).where(
-                Album.server_id == plex.id, Album.release_type != "Album"
+                Album.library_id == plex.id, Album.release_type != "Album"
             )
         )
         if matched.get(theirs) in mine
@@ -525,7 +525,7 @@ async def about_from_plex(
         values = insert(BroughtReleaseType).values(kinds[start : start + 5000])
         await db.execute(
             values.on_conflict_do_update(
-                index_elements=["server_id", "rating_key"],
+                index_elements=["library_id", "rating_key"],
                 set_={"release_type": values.excluded.release_type},
             )
         )
@@ -550,22 +550,22 @@ async def about_from_plex(
 
 _FACTS = text(
     """
-    INSERT INTO brought_facts (server_id, rating_key, added_at, label, critic_rating)
+    INSERT INTO brought_facts (library_id, rating_key, added_at, label, critic_rating)
     SELECT :own, m.ours, min(p.added_at), max(p.label), max(p.critic_rating)
     FROM unnest(CAST(:theirs AS bigint[]), CAST(:ours AS bigint[])) AS m(theirs, ours)
     JOIN (
         SELECT rating_key, added_at, NULL::text AS label, NULL::float AS critic_rating
-          FROM artists WHERE server_id = :plex
+          FROM artists WHERE library_id = :plex
         UNION ALL
         SELECT rating_key, added_at, nullif(studio, ''), critic_rating
-          FROM albums WHERE server_id = :plex
+          FROM albums WHERE library_id = :plex
         UNION ALL
-        SELECT rating_key, added_at, NULL, NULL FROM tracks WHERE server_id = :plex
+        SELECT rating_key, added_at, NULL, NULL FROM tracks WHERE library_id = :plex
     ) p ON p.rating_key = m.theirs
     GROUP BY m.ours
     HAVING min(p.added_at) IS NOT NULL OR max(p.label) IS NOT NULL
         OR max(p.critic_rating) IS NOT NULL
-    ON CONFLICT (server_id, rating_key) DO UPDATE SET
+    ON CONFLICT (library_id, rating_key) DO UPDATE SET
         added_at = COALESCE(excluded.added_at, brought_facts.added_at),
         label = COALESCE(excluded.label, brought_facts.label),
         critic_rating = COALESCE(excluded.critic_rating, brought_facts.critic_rating)
@@ -578,7 +578,7 @@ _FACTS = text(
 # (`table` is one of three names written here, never anything a person gave.)
 _APPLY = """
     UPDATE {table} o SET added_at = b.added_at FROM brought_facts b
-    WHERE o.server_id = :own AND b.server_id = :own AND b.rating_key = o.rating_key
+    WHERE o.library_id = :own AND b.library_id = :own AND b.rating_key = o.rating_key
       AND b.added_at IS NOT NULL AND o.added_at IS DISTINCT FROM b.added_at
 """
 _APPLY_ALBUMS = text(
@@ -587,7 +587,7 @@ _APPLY_ALBUMS = text(
         studio = COALESCE(nullif(o.studio, ''), b.label),
         critic_rating = COALESCE(b.critic_rating, o.critic_rating)
     FROM brought_facts b
-    WHERE o.server_id = :own AND b.server_id = :own AND b.rating_key = o.rating_key
+    WHERE o.library_id = :own AND b.library_id = :own AND b.rating_key = o.rating_key
       AND (b.label IS NOT NULL OR b.critic_rating IS NOT NULL)
     """
 )
@@ -624,7 +624,7 @@ async def facts_from_plex(
     await apply_brought(db, own.id)
     return int(
         await db.scalar(
-            select(func.count()).select_from(BroughtFact).where(BroughtFact.server_id == own.id)
+            select(func.count()).select_from(BroughtFact).where(BroughtFact.library_id == own.id)
         )
         or 0
     )
@@ -634,8 +634,8 @@ async def facts_from_plex(
 _TEXTS = """
     UPDATE {table} o SET summary = p.summary
     FROM unnest(CAST(:theirs AS bigint[]), CAST(:ours AS bigint[])) AS m(theirs, ours)
-    JOIN {table} p ON p.server_id = :plex AND p.rating_key = m.theirs
-    WHERE o.server_id = :own AND o.rating_key = m.ours
+    JOIN {table} p ON p.library_id = :plex AND p.rating_key = m.theirs
+    WHERE o.library_id = :own AND o.rating_key = m.ours
       AND coalesce(p.summary, '') <> '' AND coalesce(o.summary, '') = ''
     RETURNING o.rating_key
 """
@@ -644,8 +644,8 @@ _POPULARITY = text(
     """
     UPDATE tracks o SET popularity = p.popularity
     FROM unnest(CAST(:theirs AS bigint[]), CAST(:ours AS bigint[])) AS m(theirs, ours)
-    JOIN tracks p ON p.server_id = :plex AND p.rating_key = m.theirs
-    WHERE o.server_id = :own AND o.rating_key = m.ours
+    JOIN tracks p ON p.library_id = :plex AND p.rating_key = m.theirs
+    WHERE o.library_id = :own AND o.rating_key = m.ours
       AND p.popularity IS NOT NULL AND o.popularity IS DISTINCT FROM p.popularity
     """
 )
@@ -682,12 +682,14 @@ async def popularity_from_plex(
     return got
 
 
-async def _carried(db: AsyncSession, server_id: int, user_id: int | None = None) -> tuple[int, int]:
+async def _carried(
+    db: AsyncSession, library_id: int, user_id: int | None = None
+) -> tuple[int, int]:
     """(ratings, items with plays) on the library: everyone's together, or one person's."""
     query = (
         select(text("count(user_rating)"), text("count(*) FILTER (WHERE view_count > 0)"))
         .select_from(UserItemState)
-        .where(UserItemState.server_id == server_id)
+        .where(UserItemState.library_id == library_id)
     )
     if user_id is not None:
         query = query.where(UserItemState.user_id == user_id)
@@ -713,7 +715,7 @@ async def remember(db: AsyncSession, plex: Library, came: dict[str, Any]) -> Non
         IMPORT,
         came
         | {
-            "server_id": plex.id,
+            "library_id": plex.id,
             "server_name": plex.name,
             "at": dt.datetime.now(dt.UTC).isoformat(),
             "pictures_fetched": 0,
@@ -729,7 +731,7 @@ async def remembered(db: AsyncSession) -> dict[str, Any] | None:
 async def pictures_fetched(db: AsyncSession, plex_id: int, done: int) -> None:
     """The worker's done fetching: how many artists' pictures came."""
     last = await get_instance_value(db, IMPORT)
-    if last and last.get("server_id") == plex_id:
+    if last and last.get("library_id") == plex_id:
         await put_instance_value(
             db, IMPORT, last | {"pictures_fetched": done, "pictures_done": True}
         )
@@ -743,14 +745,14 @@ async def pictures_to_bring(db: AsyncSession, own: Library, plex: Library) -> li
     there = {
         key: (thumb, art)
         for key, thumb, art in await db.execute(
-            select(Artist.rating_key, Artist.thumb, Artist.art).where(Artist.server_id == plex.id)
+            select(Artist.rating_key, Artist.thumb, Artist.art).where(Artist.library_id == plex.id)
         )
     }
     have = {
         key: (thumb, art)
         for key, thumb, art in await db.execute(
             select(OwnArtistPicture.rating_key, OwnArtistPicture.thumb, OwnArtistPicture.art).where(
-                OwnArtistPicture.server_id == own.id
+                OwnArtistPicture.library_id == own.id
             )
         )
     }
@@ -778,8 +780,8 @@ async def pictures_from_plex(
     from humpback import own_library
 
     owner = await db.scalar(
-        select(UserServer).where(UserServer.server_id == plex.id, UserServer.is_owner.is_(True))
-    ) or await db.scalar(select(UserServer).where(UserServer.server_id == plex.id))
+        select(UserServer).where(UserServer.library_id == plex.id, UserServer.is_owner.is_(True))
+    ) or await db.scalar(select(UserServer).where(UserServer.library_id == plex.id))
     todo = await pictures_to_bring(db, own, plex)
     if owner is None or not todo:
         return 0
@@ -825,11 +827,11 @@ async def pictures_from_plex(
                 continue
             done += 1
             row = insert(OwnArtistPicture).values(
-                server_id=own.id, rating_key=key, thumb=thumb, art=art
+                library_id=own.id, rating_key=key, thumb=thumb, art=art
             )
             await db.execute(
                 row.on_conflict_do_update(
-                    index_elements=["server_id", "rating_key"],
+                    index_elements=["library_id", "rating_key"],
                     set_={
                         "thumb": func.coalesce(OwnArtistPicture.thumb, row.excluded.thumb),
                         "art": func.coalesce(OwnArtistPicture.art, row.excluded.art),
@@ -839,7 +841,7 @@ async def pictures_from_plex(
             # Shown at once (the next read of the folder keeps them: own_library.build).
             await db.execute(
                 update(Artist)
-                .where(Artist.server_id == own.id, Artist.rating_key == key)
+                .where(Artist.library_id == own.id, Artist.rating_key == key)
                 .values(
                     thumb=func.coalesce(thumb, Artist.thumb)
                     if plex_first

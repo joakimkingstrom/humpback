@@ -30,10 +30,10 @@ beforeEach(() => {
             songs: 14,
             playlist_id: 7,
             name: 'Radiohead pre-gig playlist',
-            server_id: 1,
+            library_id: 1,
             status: 'ok',
           },
-          { kind: 'after', gig_date: '2026-11-20', songs: 0, playlist_id: null, name: null, server_id: null, status: null },
+          { kind: 'after', gig_date: '2026-11-20', songs: 0, playlist_id: null, name: null, library_id: null, status: null },
         ],
       })
     return json({ detail: 'Not found' }, 404)

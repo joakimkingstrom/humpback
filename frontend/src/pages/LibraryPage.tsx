@@ -88,13 +88,13 @@ export function LibraryPage() {
 /** Library → Artists: searchable, and filtered by genre, style, or mood. */
 export function LibraryArtistsPage() {
   const { active, blocker } = useLibraryServer()
-  return blocker ?? <ArtistsView serverId={active!.id} />
+  return blocker ?? <ArtistsView libraryId={active!.id} />
 }
 
 /** Library → Albums: searchable by album or artist, filtered by tag and release type. */
 export function LibraryAlbumsPage() {
   const { active, blocker } = useLibraryServer()
-  return blocker ?? <AlbumsView serverId={active!.id} />
+  return blocker ?? <AlbumsView libraryId={active!.id} />
 }
 
 /** Genres, styles, or moods: which the chips under the search row are. */
@@ -103,7 +103,7 @@ function TagKindSwitch({ value, onChange }: { value: TagKind; onChange: (kind: T
   return <Segmented label="Filter by" value={value} options={FILTER_KINDS} onChange={onChange} className="max-sm:hidden" />
 }
 
-function ArtistsView({ serverId }: { serverId: number }) {
+function ArtistsView({ libraryId }: { libraryId: number }) {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useStoredChoice<ArtistSort>('library-artists-sort', ARTIST_SORT_KEYS, 'title')
   const [tag, setTag] = useState<number | null>(null)
@@ -121,7 +121,7 @@ function ArtistsView({ serverId }: { serverId: number }) {
         aria-label="Search artists"
       />
       <TagFilter
-        serverId={serverId}
+        libraryId={libraryId}
         kind={kind}
         selected={tag}
         onSelect={setTag}
@@ -141,7 +141,7 @@ function ArtistsView({ serverId }: { serverId: number }) {
           </>
         }
       />
-      <ArtistGrid serverId={serverId} q={deferredQuery} sort={sort} tag={tag} size={size} />
+      <ArtistGrid libraryId={libraryId} q={deferredQuery} sort={sort} tag={tag} size={size} />
     </>
   )
 }
@@ -171,7 +171,7 @@ const TYPE_NAMES: Record<string, string> = {
   Mixtape: 'Mixtapes',
 }
 
-function AlbumsView({ serverId }: { serverId: number }) {
+function AlbumsView({ libraryId }: { libraryId: number }) {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useStoredChoice<AlbumSort>('library-albums-sort', ALBUM_SORT_KEYS, 'artist')
   const [tag, setTag] = useState<number | null>(null)
@@ -187,7 +187,7 @@ function AlbumsView({ serverId }: { serverId: number }) {
   const [stageWide, setWide] = useStageWide()
   const wide = play || stageWide
   const q = useDeferredValue(query.trim())
-  const albums = useLibraryAlbums(serverId, q, sort, tag, type)
+  const albums = useLibraryAlbums(libraryId, q, sort, tag, type)
   const counts = albums.data?.pages[0]?.types ?? {}
   const types = Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
   const all = types.reduce((n, [, c]) => n + c, 0)
@@ -202,7 +202,7 @@ function AlbumsView({ serverId }: { serverId: number }) {
         aria-label="Search albums or artists"
       />
       <TagFilter
-        serverId={serverId}
+        libraryId={libraryId}
         kind={kind}
         selected={tag}
         onSelect={setTag}
@@ -239,13 +239,13 @@ function AlbumsView({ serverId }: { serverId: number }) {
         </div>
       </div>
       {view === 'grid' ? (
-        <AlbumGrid key={`${q}|${sort}|${tag}|${type}`} serverId={serverId} albums={albums} size={size} filters={{ q, sort, tag, type }} />
+        <AlbumGrid key={`${q}|${sort}|${tag}|${type}`} libraryId={libraryId} albums={albums} size={size} filters={{ q, sort, tag, type }} />
       ) : (
         // Back to the first album when what's shown changes.
         <AlbumFlowView
           key={`${q}|${sort}|${tag}|${type}`}
-          remember={`albums:${serverId}:${q}|${sort}|${tag}|${type}`}
-          serverId={serverId}
+          remember={`albums:${libraryId}:${q}|${sort}|${tag}|${type}`}
+          libraryId={libraryId}
           albums={albums}
           filters={{ q, sort, tag, type }}
           mode={view}
@@ -258,7 +258,7 @@ function AlbumsView({ serverId }: { serverId: number }) {
 }
 
 function AlbumFlowView({
-  serverId,
+  libraryId,
   albums,
   filters,
   mode,
@@ -266,7 +266,7 @@ function AlbumFlowView({
   onWide,
   remember,
 }: {
-  serverId: number
+  libraryId: number
   albums: ReturnType<typeof useLibraryAlbums>
   /** What the list is filtered and sorted by. */
   filters: { q: string; sort: AlbumSort; tag: number | null; type: string | null }
@@ -279,13 +279,13 @@ function AlbumFlowView({
   const first = albums.isPlaceholderData ? undefined : albums.data?.pages[0]
   // The albums by position: the page it was left on is fetched along with the first.
   const saved = useMemo(() => savedIndex(remember), [remember])
-  const window = useAlbumWindow(serverId, filters.q, filters.sort, filters.tag, filters.type, first, saved === undefined ? [] : [saved])
-  const index = useAlbumIndex(serverId, filters.q, filters.sort, filters.tag, filters.type)
+  const window = useAlbumWindow(libraryId, filters.q, filters.sort, filters.tag, filters.type, first, saved === undefined ? [] : [saved])
+  const index = useAlbumIndex(libraryId, filters.q, filters.sort, filters.tag, filters.type)
   if (albums.isPending || albums.isPlaceholderData) return <Spinner />
   if (albums.isError) return <Notice tone="error">{errorMessage(albums.error)}</Notice>
   return (
     <AlbumFlow
-      serverId={serverId}
+      libraryId={libraryId}
       albums={window.albums}
       total={first?.total ?? 0}
       want={window.want}
@@ -299,7 +299,7 @@ function AlbumFlowView({
 }
 
 /** An album in a grid of covers: the cover, its title, the artist and year, the rating. */
-function AlbumTile({ serverId, al, size }: { serverId: number; al: Schemas['AlbumListPage']['items'][number]; size: CoverSize }) {
+function AlbumTile({ libraryId, al, size }: { libraryId: number; al: Schemas['AlbumListPage']['items'][number]; size: CoverSize }) {
   return (
     <>
       <Link
@@ -307,7 +307,7 @@ function AlbumTile({ serverId, al, size }: { serverId: number; al: Schemas['Albu
         className="group block"
         {...menuProps({
           kind: 'album',
-          serverId,
+          libraryId,
           key: al.rating_key,
           title: al.title,
           artist: al.artist_title,
@@ -317,7 +317,7 @@ function AlbumTile({ serverId, al, size }: { serverId: number; al: Schemas['Albu
       >
         <VideoCover video={al.video}>
           <Artwork
-            serverId={serverId}
+            libraryId={libraryId}
             path={al.thumb}
             title={al.title}
             size={COVER_PIXELS[size]}
@@ -331,7 +331,7 @@ function AlbumTile({ serverId, al, size }: { serverId: number; al: Schemas['Albu
           <Link
             to={`/library/artists/${al.artist_rating_key}`}
             className="hover:text-text hover:underline"
-            {...menuProps({ kind: 'artist', serverId, key: al.artist_rating_key, title: al.artist_title ?? 'Artist' })}
+            {...menuProps({ kind: 'artist', libraryId, key: al.artist_rating_key, title: al.artist_title ?? 'Artist' })}
           >
             {al.artist_title}
           </Link>
@@ -343,18 +343,18 @@ function AlbumTile({ serverId, al, size }: { serverId: number; al: Schemas['Albu
           .map((p) => ` · ${p}`)
           .join('')}
       </div>
-      <RateStars serverId={serverId} ratingKey={al.rating_key} value={al.user_rating} label={`Rate ${al.title}`} size="size-3.5" />
+      <RateStars libraryId={libraryId} ratingKey={al.rating_key} value={al.user_rating} label={`Rate ${al.title}`} size="size-3.5" />
     </>
   )
 }
 
 function AlbumGrid({
-  serverId,
+  libraryId,
   albums,
   size,
   filters,
 }: {
-  serverId: number
+  libraryId: number
   albums: ReturnType<typeof useLibraryAlbums>
   size: CoverSize
   /** What the list is filtered and sorted by. */
@@ -363,8 +363,8 @@ function AlbumGrid({
   // Letters, or decades, down the side to jump to.
   const first = albums.data?.pages[0]
   // The albums by position: the grid is as long as the list, filled in where it's looked at.
-  const { albums: items, want } = useAlbumWindow(serverId, filters.q, filters.sort, filters.tag, filters.type, first)
-  const index = useAlbumIndex(serverId, filters.q, filters.sort, filters.tag, filters.type)
+  const { albums: items, want } = useAlbumWindow(libraryId, filters.q, filters.sort, filters.tag, filters.type, first)
+  const index = useAlbumIndex(libraryId, filters.q, filters.sort, filters.tag, filters.type)
   if (albums.isPending) return <Spinner />
   if (albums.isError) return <Notice tone="error">{errorMessage(albums.error)}</Notice>
   const total = first?.total ?? 0
@@ -383,7 +383,7 @@ function AlbumGrid({
           label="Albums"
           index={albums.isPlaceholderData ? undefined : index.data}
         >
-          {(al) => <AlbumTile serverId={serverId} al={al} size={size} />}
+          {(al) => <AlbumTile libraryId={libraryId} al={al} size={size} />}
         </WindowGrid>
       )}
     </>
@@ -500,7 +500,7 @@ const TAG_KIND_KEYS = FILTER_KINDS.map(([k]) => k)
  * filter by as chips, and the cover size and sort on the right (`end`). The switch and the chips
  * are left out on narrow windows. */
 function TagFilter({
-  serverId,
+  libraryId,
   kind,
   selected,
   onSelect,
@@ -508,7 +508,7 @@ function TagFilter({
   end,
   className = 'mb-5',
 }: {
-  serverId: number
+  libraryId: number
   kind: TagKind
   selected: number | null
   onSelect: (id: number | null) => void
@@ -518,7 +518,7 @@ function TagFilter({
   end?: ReactNode
   className?: string
 }) {
-  const tags = useTags(serverId, kind)
+  const tags = useTags(libraryId, kind)
   const label = FILTER_KINDS.find(([k]) => k === kind)?.[1] ?? ''
   const chosen = tags.data?.find((t) => t.id === selected)
   return (
@@ -565,12 +565,12 @@ const ALBUM_GRIDS: Record<CoverSize, string> = {
 
 /** An artist in a grid: the picture (marked when there's a gig coming), the name, the rating. */
 function ArtistTile({
-  serverId,
+  libraryId,
   a,
   size,
   gig,
 }: {
-  serverId: number
+  libraryId: number
   a: Schemas['ArtistPage']['items'][number]
   size: CoverSize
   gig: boolean
@@ -580,11 +580,11 @@ function ArtistTile({
       <Link
         to={`/library/artists/${a.rating_key}`}
         className="group block"
-        {...menuProps({ kind: 'artist', serverId, key: a.rating_key, title: a.title, thumb: a.thumb })}
+        {...menuProps({ kind: 'artist', libraryId, key: a.rating_key, title: a.title, thumb: a.thumb })}
       >
         <div className="relative">
           <Artwork
-            serverId={serverId}
+            libraryId={libraryId}
             path={a.thumb}
             title={a.title}
             size={COVER_PIXELS[size]}
@@ -596,49 +596,49 @@ function ArtistTile({
         <div className="mt-2 truncate text-center text-sm font-medium">{a.title}</div>
       </Link>
       <div className="flex justify-center">
-        <RateStars serverId={serverId} ratingKey={a.rating_key} value={a.user_rating} label={`Rate ${a.title}`} size="size-3.5" />
+        <RateStars libraryId={libraryId} ratingKey={a.rating_key} value={a.user_rating} label={`Rate ${a.title}`} size="size-3.5" />
       </div>
     </>
   )
 }
 
 function ArtistGrid({
-  serverId,
+  libraryId,
   q,
   sort,
   tag,
   size,
 }: {
-  serverId: number
+  libraryId: number
   q: string
   sort: ArtistSort
   tag: number | null
   size: CoverSize
 }) {
-  if (sort === 'country') return <ArtistsByCountry serverId={serverId} q={q} tag={tag} size={size} />
+  if (sort === 'country') return <ArtistsByCountry libraryId={libraryId} q={q} tag={tag} size={size} />
   // (Made afresh when what's listed changes: it starts at the top of the new list.)
-  return <ArtistsByPosition key={`${q}|${sort}|${tag}`} serverId={serverId} q={q} sort={sort} tag={tag} size={size} />
+  return <ArtistsByPosition key={`${q}|${sort}|${tag}`} libraryId={libraryId} q={q} sort={sort} tag={tag} size={size} />
 }
 
 function ArtistsByPosition({
-  serverId,
+  libraryId,
   q,
   sort,
   tag,
   size,
 }: {
-  serverId: number
+  libraryId: number
   q: string
   sort: ArtistSort
   tag: number | null
   size: CoverSize
 }) {
   // Letters down the side to jump to.
-  const artists = useArtists(serverId, q, sort, tag)
-  const withGigs = useArtistsWithGigs(serverId)
+  const artists = useArtists(libraryId, q, sort, tag)
+  const withGigs = useArtistsWithGigs(libraryId)
   const first = artists.data?.pages[0]
-  const { items, want } = useArtistWindow(serverId, q, sort, tag, first)
-  const index = useArtistIndex(serverId, q, sort, tag)
+  const { items, want } = useArtistWindow(libraryId, q, sort, tag, first)
+  const index = useArtistIndex(libraryId, q, sort, tag)
   if (artists.isPending) return <Spinner />
   if (artists.isError) return <Notice tone="error">{errorMessage(artists.error)}</Notice>
   const total = first?.total ?? 0
@@ -658,7 +658,7 @@ function ArtistsByPosition({
           round
           index={artists.isPlaceholderData ? undefined : index.data}
         >
-          {(a) => <ArtistTile serverId={serverId} a={a} size={size} gig={withGigs.data?.has(a.rating_key) === true} />}
+          {(a) => <ArtistTile libraryId={libraryId} a={a} size={size} gig={withGigs.data?.has(a.rating_key) === true} />}
         </WindowGrid>
       )}
     </>
@@ -666,9 +666,9 @@ function ArtistsByPosition({
 }
 
 /** Artists by country: each country a heading, more fetched as the end comes into view. */
-function ArtistsByCountry({ serverId, q, tag, size }: { serverId: number; q: string; tag: number | null; size: CoverSize }) {
-  const artists = useArtists(serverId, q, 'country', tag)
-  const withGigs = useArtistsWithGigs(serverId)
+function ArtistsByCountry({ libraryId, q, tag, size }: { libraryId: number; q: string; tag: number | null; size: CoverSize }) {
+  const artists = useArtists(libraryId, q, 'country', tag)
+  const withGigs = useArtistsWithGigs(libraryId)
   const sentinel = useRef<HTMLDivElement>(null)
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = artists
 
@@ -714,7 +714,7 @@ function ArtistsByCountry({ serverId, q, tag, size }: { serverId: number; q: str
                 </li>
               )}
               <li>
-                <ArtistTile serverId={serverId} a={a} size={size} gig={withGigs.data?.has(a.rating_key) === true} />
+                <ArtistTile libraryId={libraryId} a={a} size={size} gig={withGigs.data?.has(a.rating_key) === true} />
               </li>
             </Fragment>
           ))}
@@ -728,12 +728,12 @@ function ArtistsByCountry({ serverId, q, tag, size }: { serverId: number; q: str
 }
 
 function TrackList({
-  serverId,
+  libraryId,
   tracks,
   showAlbum = false,
   showListens = false,
 }: {
-  serverId: number
+  libraryId: number
   tracks: Schemas['TrackOut'][]
   showAlbum?: boolean
   /** A column with the user's own listens of each song. */
@@ -744,11 +744,11 @@ function TrackList({
   const play = usePlayMode()
   const [versionsOf, setVersionsOf] = useState<Schemas['TrackOut'] | null>(null)
   const player = usePlayer()
-  const nowKey = player.serverId === serverId ? (player.items[player.index]?.rating_key ?? null) : null
+  const nowKey = player.libraryId === libraryId ? (player.items[player.index]?.rating_key ?? null) : null
   const twoTap = usePlayerSettings().tap === 'two'
   const songTarget = (t: Schemas['TrackOut']): MenuTarget => ({
     kind: 'song',
-    serverId,
+    libraryId,
     key: t.rating_key,
     title: t.title,
     artist: t.original_title,
@@ -761,7 +761,12 @@ function TrackList({
   return (
     <>
       {versionsOf && (
-        <SongVersions serverId={serverId} ratingKey={versionsOf.rating_key} title={versionsOf.title} onClose={() => setVersionsOf(null)} />
+        <SongVersions
+          libraryId={libraryId}
+          ratingKey={versionsOf.rating_key}
+          title={versionsOf.title}
+          onClose={() => setVersionsOf(null)}
+        />
       )}
       <ol className="divide-y divide-border">
         {tracks.map((t, i) => (
@@ -781,7 +786,7 @@ function TrackList({
                     twoTap
                       ? openQuickMenu(songTarget(t), e.currentTarget)
                       : void startPlaying(
-                          serverId,
+                          libraryId,
                           { kind: 'songs', rating_keys: tracks.map((x) => x.rating_key), start_rating_key: t.rating_key },
                           t.album_title ?? null,
                         )
@@ -796,7 +801,7 @@ function TrackList({
               </Tooltip>
             </span>
             {/* (Play: the preview is in the song's menu instead.) */}
-            {previews && !play && <PlayButton serverId={serverId} ratingKey={t.rating_key} title={t.title} size="size-7" />}
+            {previews && !play && <PlayButton libraryId={libraryId} ratingKey={t.rating_key} title={t.title} size="size-7" />}
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-1.5">
                 <button
@@ -815,7 +820,7 @@ function TrackList({
                   {[t.original_title, showAlbum ? t.album_title : null].filter(Boolean).join(' · ')}
                 </span>
               )}
-              {t.cover_of && <CoverOf serverId={serverId} trackKey={t.rating_key} cover={t.cover_of} />}
+              {t.cover_of && <CoverOf libraryId={libraryId} trackKey={t.rating_key} cover={t.cover_of} />}
             </span>
             <Tooltip content="Last.fm listeners" className="hidden w-14 justify-end sm:inline-flex">
               <span className="text-xs text-muted tabular-nums">{formatCompact(t.popularity)}</span>
@@ -825,7 +830,7 @@ function TrackList({
                 <span className="text-xs text-muted tabular-nums">{t.listens ? `${formatCount(t.listens)}×` : ''}</span>
               </Tooltip>
             )}
-            <RateStars serverId={serverId} ratingKey={t.rating_key} value={t.user_rating} label={`Rate ${t.title}`} size="size-4" />
+            <RateStars libraryId={libraryId} ratingKey={t.rating_key} value={t.user_rating} label={`Rate ${t.title}`} size="size-4" />
             <span className="w-10 text-right text-xs text-muted tabular-nums">{formatDuration(t.duration_ms)}</span>
             <MoreButton
               target={songTarget(t)}
@@ -858,8 +863,8 @@ const folded = (name: string) =>
     .trim()
 
 /** The gigs you've been to where this artist played, each with what they played. */
-function PastGigs({ serverId, artistKey, name }: { serverId: number; artistKey: number; name: string }) {
-  const gigs = useArtistPastGigs(serverId, artistKey)
+function PastGigs({ libraryId, artistKey, name }: { libraryId: number; artistKey: number; name: string }) {
+  const gigs = useArtistPastGigs(libraryId, artistKey)
   const [open, setOpen] = useState<number | null>(null)
   if (!gigs.data?.length) return null
   return (
@@ -1044,7 +1049,7 @@ function releaseGroups(albums: Schemas['AlbumSummary'][]): [string, Schemas['Alb
 /** An artist's releases: grouped by type (albums, EPs, singles, live, compilations…), or
  * all in one Stage or crate, in the same order. */
 function Releases({
-  serverId,
+  libraryId,
   remember,
   artist,
   albums,
@@ -1053,7 +1058,7 @@ function Releases({
   view,
   setView,
 }: {
-  serverId: number
+  libraryId: number
   /** The artist's list's name, to come back to the album it was on. */
   remember: string
   artist: string
@@ -1073,7 +1078,7 @@ function Releases({
   if (view === 'crate' && albums.length > 0)
     return (
       <Card title={title} action={<AlbumViewSwitch value={view} onChange={setView} views={ARTIST_VIEWS} />}>
-        <AlbumFlow serverId={serverId} albums={strip} total={strip.length} mode="crate" showArtist={false} remember={remember} />
+        <AlbumFlow libraryId={libraryId} albums={strip} total={strip.length} mode="crate" showArtist={false} remember={remember} />
       </Card>
     )
   return (
@@ -1097,11 +1102,11 @@ function Releases({
                 <Link
                   to={`/library/albums/${al.rating_key}`}
                   className="group block"
-                  {...menuProps({ kind: 'album', serverId, key: al.rating_key, title: al.title, artist, thumb: al.thumb })}
+                  {...menuProps({ kind: 'album', libraryId, key: al.rating_key, title: al.title, artist, thumb: al.thumb })}
                 >
                   <VideoCover video={al.video}>
                     <Artwork
-                      serverId={serverId}
+                      libraryId={libraryId}
                       path={al.thumb}
                       title={al.title}
                       size={COVER_PIXELS[size]}
@@ -1116,7 +1121,7 @@ function Releases({
                     {lyricsIcons && <AlbumLyricsIcon lyrics={al.lyrics} />}
                   </span>
                   <RateStars
-                    serverId={serverId}
+                    libraryId={libraryId}
                     ratingKey={al.rating_key}
                     value={al.user_rating}
                     label={`Rate ${al.title}`}
@@ -1133,8 +1138,8 @@ function Releases({
 }
 
 /** Others' albums the artist is on (compilations, guest spots), with their songs on each. */
-function AppearsOn({ serverId, artistKey, size }: { serverId: number; artistKey: number; size: CoverSize }) {
-  const appears = useArtistAppearsOn(serverId, artistKey)
+function AppearsOn({ libraryId, artistKey, size }: { libraryId: number; artistKey: number; size: CoverSize }) {
+  const appears = useArtistAppearsOn(libraryId, artistKey)
   if (!appears.data || appears.data.albums.length === 0) return null
   return (
     <Card title="Appears on">
@@ -1148,7 +1153,7 @@ function AppearsOn({ serverId, artistKey, size }: { serverId: number; artistKey:
                 className="group block"
                 {...menuProps({
                   kind: 'album',
-                  serverId,
+                  libraryId,
                   key: al.rating_key,
                   title: al.title,
                   artist: al.artist_title,
@@ -1158,7 +1163,7 @@ function AppearsOn({ serverId, artistKey, size }: { serverId: number; artistKey:
               >
                 <VideoCover video={al.video}>
                   <Artwork
-                    serverId={serverId}
+                    libraryId={libraryId}
                     path={al.thumb}
                     title={al.title}
                     size={COVER_PIXELS[size]}
@@ -1172,7 +1177,7 @@ function AppearsOn({ serverId, artistKey, size }: { serverId: number; artistKey:
                   <Link
                     to={`/library/artists/${al.artist_rating_key}`}
                     className="hover:text-text hover:underline"
-                    {...menuProps({ kind: 'artist', serverId, key: al.artist_rating_key, title: al.artist_title ?? 'Artist' })}
+                    {...menuProps({ kind: 'artist', libraryId, key: al.artist_rating_key, title: al.artist_title ?? 'Artist' })}
                   >
                     {al.artist_title}
                   </Link>
@@ -1199,13 +1204,13 @@ export function ArtistPage() {
   if (blocker) return blocker
   return (
     <>
-      <ArtistView serverId={active!.id} artistKey={key} />
+      <ArtistView libraryId={active!.id} artistKey={key} />
       {/* Edits to this artist's files, with undo (server owners; Explore: Play is for playing). */}
       {active!.is_owner && !play && (
         <div className="mt-4 space-y-4">
-          <ArtistFiles serverId={active!.id} artistKey={key} />
-          <ArtistNfo serverId={active!.id} artistKey={key} />
-          <TagHistory serverId={active!.id} artist={key} collapsible="artist-tag-history" />
+          <ArtistFiles libraryId={active!.id} artistKey={key} />
+          <ArtistNfo libraryId={active!.id} artistKey={key} />
+          <TagHistory libraryId={active!.id} artist={key} collapsible="artist-tag-history" />
         </div>
       )}
     </>
@@ -1271,13 +1276,13 @@ const HERO_SIZING = {
 
 /** Play mode's artist header: the artist's picture from Plex (else fanart.tv's background), the
  * logo (else the name), and play and shuffle. Nothing to show: no header. */
-function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArtist }) {
-  const fanart = `/api/servers/${serverId}/library/artists/${a.rating_key}/fanart`
+function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist: HeroArtist }) {
+  const fanart = `/api/libraries/${libraryId}/library/artists/${a.rating_key}/fanart`
   // (In the pictures' addresses: it changes when the owner chooses another, so that one shows.)
   const stamp = a.fanart?.version ? `?v=${a.fanart.version}` : ''
   const [background, setBackground] = useState<'fanart' | 'plex' | 'collage' | null>(() => heroPicture(a))
   // The collage's order: kept in this browser, so it's the same picture until it's shuffled.
-  const seedKey = `hero-collage:${serverId}:${a.rating_key}`
+  const seedKey = `hero-collage:${libraryId}:${a.rating_key}`
   const [seed, setSeed] = useState(() => Number(localStorage.getItem(seedKey)) || 1)
   const covers = useMemo(() => (background === 'collage' ? collageOf(heroCovers(a), seed) : []), [background, a, seed])
   const [logo, setLogo] = useState(a.fanart ? a.fanart.logo : true)
@@ -1313,10 +1318,10 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
     probe.src = `${fanart}/background`
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  const src = background === 'fanart' ? `${fanart}/background${stamp}` : background === 'plex' ? imageUrl(serverId, a.art, 1600) : null
+  const src = background === 'fanart' ? `${fanart}/background${stamp}` : background === 'plex' ? imageUrl(libraryId, a.art, 1600) : null
   if (!src && covers.length === 0) return null
   const round = 'flex items-center justify-center rounded-full shadow-lg transition-transform hover:scale-105'
-  const menu = menuProps({ kind: 'artist', serverId, key: a.rating_key, title: a.title })
+  const menu = menuProps({ kind: 'artist', libraryId, key: a.rating_key, title: a.title })
   return (
     <div
       ref={setBox}
@@ -1333,7 +1338,7 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
           {covers.map((cover, at) => (
             <img
               key={`${at}:${cover}`}
-              src={imageUrl(serverId, cover, 256) ?? undefined}
+              src={imageUrl(libraryId, cover, 256) ?? undefined}
               alt=""
               loading="lazy"
               decoding="async"
@@ -1394,10 +1399,10 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
       {owner && (
         <span className={`absolute top-3 ${sizing ? 'right-14' : 'right-3'}`}>
           <ArtistHeaderButton
-            serverId={serverId}
+            libraryId={libraryId}
             artist={a.rating_key}
             title={a.title}
-            libraryPicture={a.art ? imageUrl(serverId, a.art, 1600) : null}
+            libraryPicture={a.art ? imageUrl(libraryId, a.art, 1600) : null}
             className="flex size-9 items-center justify-center rounded-full bg-black/35 text-white shadow-lg backdrop-blur transition-transform hover:scale-105"
           />
         </span>
@@ -1449,7 +1454,7 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
             <button
               type="button"
               aria-label={`Shuffle ${a.title}`}
-              onClick={() => void startPlaying(serverId, { kind: 'artist', key: a.rating_key, shuffle: true }, a.title)}
+              onClick={() => void startPlaying(libraryId, { kind: 'artist', key: a.rating_key, shuffle: true }, a.title)}
               className={`${round} size-11 bg-white/20 text-white backdrop-blur`}
             >
               <svg
@@ -1470,7 +1475,7 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
             <button
               type="button"
               aria-label={`Play ${a.title}`}
-              onClick={() => void startPlaying(serverId, { kind: 'artist', key: a.rating_key }, a.title)}
+              onClick={() => void startPlaying(libraryId, { kind: 'artist', key: a.rating_key }, a.title)}
               className={`${round} size-14 bg-accent text-on-accent`}
             >
               <svg viewBox="0 0 12 12" className="ml-0.5 size-5" aria-hidden>
@@ -1545,16 +1550,16 @@ function PageSteps({
 }
 
 /** Previous and next artist, by name as the library lists them. */
-function ArtistSteps({ serverId, artistKey }: { serverId: number; artistKey: number }) {
-  const found = useArtistNeighbours(serverId, artistKey)
-  useArtistsAhead(serverId, [found.data?.previous?.rating_key, found.data?.next?.rating_key])
+function ArtistSteps({ libraryId, artistKey }: { libraryId: number; artistKey: number }) {
+  const found = useArtistNeighbours(libraryId, artistKey)
+  useArtistsAhead(libraryId, [found.data?.previous?.rating_key, found.data?.next?.rating_key])
   return <PageSteps what="artist" path="/library/artists" previous={found.data?.previous} next={found.data?.next} />
 }
 
 /** Previous and next of the artist's releases, in the order their page shows them: by type
  * (albums, EPs, singles…), each oldest first. */
-function AlbumSteps({ serverId, albumKey, artistKey }: { serverId: number; albumKey: number; artistKey: number }) {
-  const artist = useArtist(serverId, artistKey)
+function AlbumSteps({ libraryId, albumKey, artistKey }: { libraryId: number; albumKey: number; artistKey: number }) {
+  const artist = useArtist(libraryId, artistKey)
   const order = releaseGroups(artist.data?.albums ?? []).flatMap(([, items]) => items)
   const i = order.findIndex((al) => al.rating_key === albumKey)
   if (i < 0) return null
@@ -1592,19 +1597,19 @@ function usePageMargins(): { left: number; right: number } | null {
   return margins
 }
 
-function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: number }) {
-  const artist = useArtist(serverId, artistKey)
+function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: number }) {
+  const artist = useArtist(libraryId, artistKey)
   // What the page's parts below ask for, asked for now: alongside the artist, not after.
-  useArtistNeighbours(serverId, artistKey)
-  useArtistAppearsOn(serverId, artistKey)
-  useArtistMembers(serverId, artistKey)
-  useArtistCovers(serverId, artistKey)
-  useArtistSoundsLike(serverId, artistKey)
+  useArtistNeighbours(libraryId, artistKey)
+  useArtistAppearsOn(libraryId, artistKey)
+  useArtistMembers(libraryId, artistKey)
+  useArtistCovers(libraryId, artistKey)
+  useArtistSoundsLike(libraryId, artistKey)
   // The releases' cover size, for "Appears on" too.
   const [size, setSize] = useCoverSize('artist-cover-size')
   // How the releases are shown: a grid or a crate (no Stage here).
   const [view, setView] = useStoredChoice<AlbumsShownAs>('artist-albums-view', ARTIST_VIEWS, 'grid')
-  const gigs = useArtistGigs(serverId, artistKey)
+  const gigs = useArtistGigs(libraryId, artistKey)
   const play = usePlayMode()
   const hidePicture = usePlayerSettings().hide_artist_picture
   const owner = useActiveServer().active?.is_owner === true
@@ -1620,8 +1625,8 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
   )
   const releases = (
     <Releases
-      serverId={serverId}
-      remember={`artist:${serverId}:${artistKey}`}
+      libraryId={libraryId}
+      remember={`artist:${libraryId}:${artistKey}`}
       artist={a.title}
       albums={a.albums}
       size={size}
@@ -1639,8 +1644,8 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
           artist's picture and logo already.) */}
       {!(play && hidePicture && heroPicture(a) && a.fanart?.logo) && (
         <div className="relative w-40 shrink-0 self-center sm:self-start">
-          <ArtistPictureView serverId={serverId} artist={a} className="w-full">
-            <Artwork serverId={serverId} path={a.thumb} title={a.title} size={400} round className="w-full" />
+          <ArtistPictureView libraryId={libraryId} artist={a} className="w-full">
+            <Artwork libraryId={libraryId} path={a.thumb} title={a.title} size={400} round className="w-full" />
           </ArtistPictureView>
           {(gigs.data?.length ?? 0) > 0 && <GigMarker className="bottom-[6%] right-[6%] size-9" />}
         </div>
@@ -1653,7 +1658,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
             <h1 className="min-w-0 text-3xl font-bold tracking-tight">{a.title}</h1>
             {!play && (
               <MoreButton
-                target={{ kind: 'artist', serverId, key: a.rating_key, title: a.title, thumb: a.thumb }}
+                target={{ kind: 'artist', libraryId, key: a.rating_key, title: a.title, thumb: a.thumb }}
                 className="hidden md:flex"
               />
             )}
@@ -1661,10 +1666,10 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
                 Play: here when there's no picture header to hold the pencil.) */}
             {(!play || !heroPicture(a)) && owner && (
               <ArtistHeaderButton
-                serverId={serverId}
+                libraryId={libraryId}
                 artist={a.rating_key}
                 title={a.title}
-                libraryPicture={a.art ? imageUrl(serverId, a.art, 1600) : null}
+                libraryPicture={a.art ? imageUrl(libraryId, a.art, 1600) : null}
                 className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
               />
             )}
@@ -1674,7 +1679,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
           {play && flag}
           <RateStars
-            serverId={serverId}
+            libraryId={libraryId}
             ratingKey={a.rating_key}
             value={a.user_rating}
             label={`Rate the artist ${a.title}`}
@@ -1708,27 +1713,27 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
         >
           <ul className="-mx-3 divide-y divide-border">
             {gigs.data.map((show) => (
-              <GigRow key={show.id} show={show} serverId={serverId} />
+              <GigRow key={show.id} show={show} libraryId={libraryId} />
             ))}
           </ul>
         </Card>
       )}
-      <PastGigs serverId={serverId} artistKey={artistKey} name={a.title} />
+      <PastGigs libraryId={libraryId} artistKey={artistKey} name={a.title} />
       {a.top_tracks.length > 0 && (
         <Card title="Most popular tracks">
-          <TrackList serverId={serverId} tracks={a.top_tracks} showAlbum showListens={a.your_listens.listens > 0} />
+          <TrackList libraryId={libraryId} tracks={a.top_tracks} showAlbum showListens={a.your_listens.listens > 0} />
         </Card>
       )}
       {releases}
-      <AppearsOn serverId={serverId} artistKey={artistKey} size={size} />
+      <AppearsOn libraryId={libraryId} artistKey={artistKey} size={size} />
     </>
   )
   const side = (
     <>
       <YourListens listens={a.your_listens} showSongs name={a.title} />
-      <BandMembers serverId={serverId} artistKey={a.rating_key} />
-      <ArtistCovers serverId={serverId} artistKey={a.rating_key} />
-      <SoundsLike serverId={serverId} artistKey={a.rating_key} />
+      <BandMembers libraryId={libraryId} artistKey={a.rating_key} />
+      <ArtistCovers libraryId={libraryId} artistKey={a.rating_key} />
+      <SoundsLike libraryId={libraryId} artistKey={a.rating_key} />
       {a.similar.length > 0 && (
         <Card
           title="Similar artists"
@@ -1746,7 +1751,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
                   <Link
                     to={`/library/artists/${s.rating_key}`}
                     className={`block ${pillClass('accent', 'md')}`}
-                    {...menuProps({ kind: 'artist', serverId, key: s.rating_key, title: s.name })}
+                    {...menuProps({ kind: 'artist', libraryId, key: s.rating_key, title: s.name })}
                   >
                     {s.name}
                   </Link>
@@ -1754,7 +1759,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
               ) : (
                 <li key={s.name}>
                   <Tooltip content="Not in your library">
-                    <OutsideArtist serverId={serverId} name={s.name} className={`block ${pillClass('muted', 'md')}`} />
+                    <OutsideArtist libraryId={libraryId} name={s.name} className={`block ${pillClass('muted', 'md')}`} />
                   </Tooltip>
                 </li>
               ),
@@ -1770,9 +1775,9 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
     // with the widgets beside them.)
     <div className={play ? 'mx-auto max-w-[165rem]' : undefined}>
       <BackLink to="/library/artists" label="Library" />
-      <ArtistSteps serverId={serverId} artistKey={artistKey} />
+      <ArtistSteps libraryId={libraryId} artistKey={artistKey} />
       {/* (Made afresh when the owner changes its picture or logo: it starts from what there is.) */}
-      {play && <ArtistHero key={`${a.rating_key}:${JSON.stringify(a.fanart ?? null)}`} serverId={serverId} artist={a} />}
+      {play && <ArtistHero key={`${a.rating_key}:${JSON.stringify(a.fanart ?? null)}`} libraryId={libraryId} artist={a} />}
       {play ? (
         // Play: the widgets beside the header too, so the bio isn't as wide as the window.
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -1802,11 +1807,11 @@ export function AlbumPage() {
   if (blocker) return blocker
   return (
     <>
-      <AlbumView serverId={active!.id} albumKey={key} />
+      <AlbumView libraryId={active!.id} albumKey={key} />
       {/* (Explore only: Play is for playing.) */}
       {active!.is_owner && !play && (
         <div className="mt-4">
-          <AlbumFiles serverId={active!.id} albumKey={key} />
+          <AlbumFiles libraryId={active!.id} albumKey={key} />
         </div>
       )}
     </>
@@ -1815,14 +1820,14 @@ export function AlbumPage() {
 
 /** Play the album (or shuffled), in the player. Desktop only, as the player is. */
 function PlayAlbum({
-  serverId,
+  libraryId,
   albumKey,
   title,
   artist,
   artistKey,
   thumb,
 }: {
-  serverId: number
+  libraryId: number
   albumKey: number
   title: string
   artist: string | null
@@ -1832,11 +1837,11 @@ function PlayAlbum({
   return (
     <div
       className="hidden items-center gap-2 md:flex"
-      {...menuProps({ kind: 'album', serverId, key: albumKey, title, artist, artistKey, thumb })}
+      {...menuProps({ kind: 'album', libraryId, key: albumKey, title, artist, artistKey, thumb })}
     >
       <button
         type="button"
-        onClick={() => void startPlaying(serverId, { kind: 'album', key: albumKey }, title)}
+        onClick={() => void startPlaying(libraryId, { kind: 'album', key: albumKey }, title)}
         className="pop-btn inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong"
       >
         <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
@@ -1848,7 +1853,7 @@ function PlayAlbum({
         <button
           type="button"
           aria-label={`Shuffle ${title}`}
-          onClick={() => void startPlaying(serverId, { kind: 'album', key: albumKey, shuffle: true }, title)}
+          onClick={() => void startPlaying(libraryId, { kind: 'album', key: albumKey, shuffle: true }, title)}
           className="pop-outline flex size-9 items-center justify-center rounded-full bg-surface-2 text-text hover:bg-border"
         >
           <svg
@@ -1865,13 +1870,13 @@ function PlayAlbum({
           </svg>
         </button>
       </Tooltip>
-      <MoreButton target={{ kind: 'album', serverId, key: albumKey, title, artist, artistKey, thumb }} />
+      <MoreButton target={{ kind: 'album', libraryId, key: albumKey, title, artist, artistKey, thumb }} />
     </div>
   )
 }
 
-function AlbumView({ serverId, albumKey }: { serverId: number; albumKey: number }) {
-  const album = useAlbum(serverId, albumKey)
+function AlbumView({ libraryId, albumKey }: { libraryId: number; albumKey: number }) {
+  const album = useAlbum(libraryId, albumKey)
   const lyricsIcons = useLyricsIcons()
   if (album.isPending) return <Spinner />
   if (album.isError) return <Notice tone="error">{errorMessage(album.error)}</Notice>
@@ -1883,15 +1888,15 @@ function AlbumView({ serverId, albumKey }: { serverId: number; albumKey: number 
       {al.artist_rating_key ? (
         <>
           <BackLink to={`/library/artists/${al.artist_rating_key}`} label={al.artist_title ?? 'Artist'} />
-          <AlbumSteps serverId={serverId} albumKey={al.rating_key} artistKey={al.artist_rating_key} />
+          <AlbumSteps libraryId={libraryId} albumKey={al.rating_key} artistKey={al.artist_rating_key} />
         </>
       ) : (
         <BackLink to="/library/albums" label="Library" />
       )}
       <div className="mb-8 flex flex-col gap-6 sm:flex-row">
-        <AlbumCoverView serverId={serverId} album={al} className="w-56 shrink-0 self-center sm:self-start">
+        <AlbumCoverView libraryId={libraryId} album={al} className="w-56 shrink-0 self-center sm:self-start">
           <VideoCover video={al.video}>
-            <Artwork serverId={serverId} path={al.thumb} title={al.title} size={600} className="w-full" />
+            <Artwork libraryId={libraryId} path={al.thumb} title={al.title} size={600} className="w-full" />
           </VideoCover>
         </AlbumCoverView>
         <div className="min-w-0 flex-1 space-y-3">
@@ -1899,7 +1904,7 @@ function AlbumView({ serverId, albumKey }: { serverId: number; albumKey: number 
           <p className="text-sm text-muted">{[al.artist_title, al.year, al.studio].filter(Boolean).join(' · ')}</p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
             <RateStars
-              serverId={serverId}
+              libraryId={libraryId}
               ratingKey={al.rating_key}
               value={al.user_rating}
               label={`Rate the album ${al.title}`}
@@ -1925,7 +1930,7 @@ function AlbumView({ serverId, albumKey }: { serverId: number; albumKey: number 
             {lyricsIcons && <AlbumLyricsIcon lyrics={al.lyrics} />}
           </div>
           <PlayAlbum
-            serverId={serverId}
+            libraryId={libraryId}
             albumKey={al.rating_key}
             title={al.title}
             artist={al.artist_title}
@@ -1945,7 +1950,7 @@ function AlbumView({ serverId, albumKey }: { serverId: number; albumKey: number 
               <div key={disc}>
                 {discs.size > 1 && <h3 className="mb-1 mt-3 text-xs font-semibold uppercase tracking-wider text-muted">Disc {disc}</h3>}
                 <TrackList
-                  serverId={serverId}
+                  libraryId={libraryId}
                   tracks={al.tracks.filter((t) => (t.disc ?? 1) === disc)}
                   showListens={al.your_listens.listens > 0}
                 />
@@ -1956,7 +1961,7 @@ function AlbumView({ serverId, albumKey }: { serverId: number; albumKey: number 
           <YourListens listens={al.your_listens} showSongs={false} name={al.title} />
           {al.song_sources && (
             <SongSources
-              serverId={serverId}
+              libraryId={libraryId}
               sources={al.song_sources}
               unmatched={al.sources_unmatched ?? 0}
               albumArtist={al.artist_title}
@@ -1971,8 +1976,8 @@ function AlbumView({ serverId, albumKey }: { serverId: number; albumKey: number 
 
 /** Artists in the library that sound like this one (Humpback's own analysis), beside the
  * similar ones (by listeners): none without the analysis, no card. */
-function SoundsLike({ serverId, artistKey }: { serverId: number; artistKey: number }) {
-  const found = useArtistSoundsLike(serverId, artistKey)
+function SoundsLike({ libraryId, artistKey }: { libraryId: number; artistKey: number }) {
+  const found = useArtistSoundsLike(libraryId, artistKey)
   if (!found.data?.length) return null
   return (
     <Card
@@ -1990,7 +1995,7 @@ function SoundsLike({ serverId, artistKey }: { serverId: number; artistKey: numb
             <Link
               to={`/library/artists/${s.rating_key}`}
               className={`block ${pillClass('accent', 'md')}`}
-              {...(s.rating_key ? menuProps({ kind: 'artist', serverId, key: s.rating_key, title: s.name }) : {})}
+              {...(s.rating_key ? menuProps({ kind: 'artist', libraryId, key: s.rating_key, title: s.name }) : {})}
             >
               {s.name}
             </Link>

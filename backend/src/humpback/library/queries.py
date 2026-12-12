@@ -17,10 +17,10 @@ def visible(model: type[Artist] | type[Album] | type[Track], user_id: int, us: U
     state = aliased(UserItemState)
     condition = and_(
         state.user_id == user_id,
-        state.server_id == model.server_id,
+        state.library_id == model.library_id,
         state.rating_key == model.rating_key,
     )
-    where = (model.server_id == us.server_id, model.section_key.in_(us.music_section_keys))
+    where = (model.library_id == us.library_id, model.section_key.in_(us.music_section_keys))
     return state, condition, where
 
 
@@ -47,23 +47,23 @@ def album_count(user_id: int, us: UserServer) -> Any:
     )
 
 
-def album_has_tag(server_id: int, tag_id: int) -> ColumnElement[bool]:
+def album_has_tag(library_id: int, tag_id: int) -> ColumnElement[bool]:
     """The album has the tag, or its artist has it."""
     tagged = select(ItemTag.rating_key).where(
-        ItemTag.server_id == server_id, ItemTag.tag_id == tag_id
+        ItemTag.library_id == library_id, ItemTag.tag_id == tag_id
     )
     return Album.rating_key.in_(tagged) | Album.artist_rating_key.in_(tagged)
 
 
-def artist_has_tag(server_id: int, tag_id: int) -> ColumnElement[bool]:
+def artist_has_tag(library_id: int, tag_id: int) -> ColumnElement[bool]:
     """The artist has the tag, or one of their albums has it. Plex puts most styles and
     moods on albums, so an artist's own tags alone would miss them."""
     tagged = select(ItemTag.rating_key).where(
-        ItemTag.server_id == server_id, ItemTag.tag_id == tag_id
+        ItemTag.library_id == library_id, ItemTag.tag_id == tag_id
     )
     return Artist.rating_key.in_(tagged) | Artist.rating_key.in_(
         select(Album.artist_rating_key).where(
-            Album.server_id == server_id, Album.rating_key.in_(tagged)
+            Album.library_id == library_id, Album.rating_key.in_(tagged)
         )
     )
 

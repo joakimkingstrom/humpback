@@ -152,7 +152,7 @@ async def test_cover_songs(app: FastAPI, plex: FakePlex, monkeypatch: pytest.Mon
     async with get_sessionmaker()() as db:
         lucky = await db.get(SongCover, ("radiohead", "lucky"))
         assert lucky is not None and (lucky.status, lucky.original_url) == ("cover", None)
-    ok_computer = (await owner.get(f"/api/servers/{sid}/library/albums/200")).json()
+    ok_computer = (await owner.get(f"/api/libraries/{sid}/library/albums/200")).json()
     assert {t["cover_of"] for t in ok_computer["tracks"]} == {None}  # not yet
     monkeypatch.setattr(
         cover_songs, "WITHOUT_KEY", cover_songs.Limits(per_minute=60_000, per_hour=90, per_day=900)
@@ -191,7 +191,7 @@ async def test_cover_songs(app: FastAPI, plex: FakePlex, monkeypatch: pytest.Mon
     assert glory.original_url == "https://secondhandsongs.com/performance/20"
 
     # On the song's row.
-    album = (await owner.get(f"/api/servers/{sid}/library/albums/202")).json()
+    album = (await owner.get(f"/api/libraries/{sid}/library/albums/202")).json()
     assert album["tracks"][0]["cover_of"] == {
         "artist": "Isaac Hayes",
         "title": "Ike's Rap II",
@@ -204,7 +204,7 @@ async def test_cover_songs(app: FastAPI, plex: FakePlex, monkeypatch: pytest.Mon
         "original_album_rating_key": None,
         "original_versions": 0,
     }
-    ok_computer = (await owner.get(f"/api/servers/{sid}/library/albums/200")).json()
+    ok_computer = (await owner.get(f"/api/libraries/{sid}/library/albums/200")).json()
     assert {t["cover_of"] for t in ok_computer["tracks"]} == {None}
     status = (await owner.get("/api/admin/cover-songs")).json()
     assert (status["songs"], status["checked"], status["covers"]) == (5, 5, 1)
@@ -393,7 +393,7 @@ async def test_covers_link_to_the_library(app: FastAPI, plex: FakePlex) -> None:
         await db.commit()
         await take_in.covers_everywhere(db)
 
-    dummy = (await owner.get(f"/api/servers/{sid}/library/albums/202")).json()
+    dummy = (await owner.get(f"/api/libraries/{sid}/library/albums/202")).json()
     assert dummy["tracks"][0]["cover_of"] == {
         "artist": "Radiohead",
         "title": "Karma Police",
@@ -405,12 +405,12 @@ async def test_covers_link_to_the_library(app: FastAPI, plex: FakePlex) -> None:
         "original_album_rating_key": 200,
         "original_versions": 2,
     }
-    oknotok = (await owner.get(f"/api/servers/{sid}/library/albums/201")).json()
+    oknotok = (await owner.get(f"/api/libraries/{sid}/library/albums/201")).json()
     lucky = next(t for t in oknotok["tracks"] if t["title"] == "Lucky")["cover_of"]
     in_library = ("artist_rating_key", "original_rating_key", "original_versions")
     assert [lucky[k] for k in in_library] == [None, None, 0]
 
-    radiohead = (await owner.get(f"/api/servers/{sid}/library/artists/100/covers")).json()
+    radiohead = (await owner.get(f"/api/libraries/{sid}/library/artists/100/covers")).json()
     assert [(c["rating_key"], c["cover_of"]["artist"]) for c in radiohead["covers"]] == [
         (303, "The Unknowns")
     ]
@@ -419,12 +419,12 @@ async def test_covers_link_to_the_library(app: FastAPI, plex: FakePlex) -> None:
          c["original_rating_key"], c["original_versions"])
         for c in radiohead["covered"]
     ] == [(304, "Portishead", 101, "Karma Police", 301, 2)]  # fmt: skip
-    portishead = (await owner.get(f"/api/servers/{sid}/library/artists/101/covers")).json()
+    portishead = (await owner.get(f"/api/libraries/{sid}/library/artists/101/covers")).json()
     assert [(c["title"], c["cover_of"]["artist_rating_key"]) for c in portishead["covers"]] == [
         ("Glory Box", 100)
     ]
     assert portishead["covered"] == []
-    missing = await owner.get(f"/api/servers/{sid}/library/artists/999/covers")
+    missing = await owner.get(f"/api/libraries/{sid}/library/artists/999/covers")
     assert missing.status_code == 404
 
 
@@ -452,7 +452,7 @@ async def test_cover_stats(app: FastAPI, plex: FakePlex) -> None:
         await db.commit()
         await take_in.covers_everywhere(db)
 
-    stats = (await owner.get(f"/api/servers/{sid}/library/stats/covers")).json()
+    stats = (await owner.get(f"/api/libraries/{sid}/library/stats/covers")).json()
     assert (stats["covers"], stats["checked"]) == (3, 4)
     assert stats["songs"] >= 5
     assert [(a["name"], a["songs"]) for a in stats["most_covers"]] == [
@@ -500,7 +500,7 @@ async def test_choosing_a_covers_original(app: FastAPI, plex: FakePlex) -> None:
         )  # fmt: skip
         await db.commit()
         await take_in.covers_everywhere(db)
-    base = f"/api/servers/{sid}/library/tracks/304"
+    base = f"/api/libraries/{sid}/library/tracks/304"
     listed = (await owner.get(f"{base}/originals")).json()
     assert (listed["title"], listed["can_choose"]) == ("Glory Box", True)
     assert [(s["rating_key"], s["artist"], s["year"], s["original"]) for s in listed["songs"]] == [
@@ -508,13 +508,13 @@ async def test_choosing_a_covers_original(app: FastAPI, plex: FakePlex) -> None:
         (3201, "Radiohead", 1997, False),
     ]  # not Portishead's own
     # Not a cover: an admin gets its title's songs all the same (to mark it as one).
-    not_a_cover = (await owner.get(f"/api/servers/{sid}/library/tracks/301/originals")).json()
+    not_a_cover = (await owner.get(f"/api/libraries/{sid}/library/tracks/301/originals")).json()
     assert (not_a_cover["status"], not_a_cover["by_hand"]) == ("unknown", False)
 
     chosen = await owner.put(f"{base}/original", json={"rating_key": 3200}, headers=CSRF)
     assert chosen.status_code == 200, chosen.text
     assert [s["original"] for s in chosen.json()["songs"]] == [True, False]
-    dummy = (await owner.get(f"/api/servers/{sid}/library/albums/202")).json()
+    dummy = (await owner.get(f"/api/libraries/{sid}/library/albums/202")).json()
     cover_of = dummy["tracks"][0]["cover_of"]
     assert (cover_of["artist"], cover_of["title"], cover_of["artist_rating_key"]) == (
         "Isaac Hayes", "Glory Box", 120,
@@ -528,12 +528,12 @@ async def test_choosing_a_covers_original(app: FastAPI, plex: FakePlex) -> None:
     # Others see the list, but only admins choose.
     friend = await signed_in(app, "friend", admin=owner)
     friend_sid = await connection(friend)
-    seen = (await friend.get(f"/api/servers/{friend_sid}/library/tracks/304/originals")).json()
+    seen = (await friend.get(f"/api/libraries/{friend_sid}/library/tracks/304/originals")).json()
     assert seen["can_choose"] is False
-    not_theirs = await friend.get(f"/api/servers/{friend_sid}/library/tracks/301/originals")
+    not_theirs = await friend.get(f"/api/libraries/{friend_sid}/library/tracks/301/originals")
     assert not_theirs.status_code == 404
     refused = await friend.put(
-        f"/api/servers/{friend_sid}/library/tracks/304/original",
+        f"/api/libraries/{friend_sid}/library/tracks/304/original",
         json={"rating_key": 3200},
         headers=CSRF,
     )
@@ -549,7 +549,7 @@ async def test_marking_a_cover_by_hand(app: FastAPI, plex: FakePlex) -> None:
         3201: more_tags(200, "Glory Box (Live)", 14),  # Radiohead's
     }
     owner, sid = await owner_with_own_library(app, more)
-    base = f"/api/servers/{sid}/library/tracks/3201"
+    base = f"/api/libraries/{sid}/library/tracks/3201"
     before = (await owner.get(f"{base}/originals")).json()
     assert (before["status"], before["title"]) == ("unknown", "Glory Box (Live)")
     assert [s["rating_key"] for s in before["songs"]] == [3200, 304]  # (and Portishead's)
@@ -560,7 +560,7 @@ async def test_marking_a_cover_by_hand(app: FastAPI, plex: FakePlex) -> None:
     assert (got["status"], got["by_hand"], [s["original"] for s in got["songs"]]) == (
         "cover", True, [True, False],
     )  # fmt: skip
-    album = (await owner.get(f"/api/servers/{sid}/library/albums/200")).json()
+    album = (await owner.get(f"/api/libraries/{sid}/library/albums/200")).json()
     live = next(t for t in album["tracks"] if t["rating_key"] == 3201)
     assert (live["cover_of"]["artist"], live["cover_of"]["source"]) == ("Isaac Hayes", "manual")
     # Cover songs' answers don't go over it.
@@ -613,9 +613,9 @@ async def test_artist_covers_whatever_the_songs_credit(app: FastAPI, plex: FakeP
         )  # fmt: skip
         await db.commit()
         await take_in.covers_everywhere(db)
-    album = (await owner.get(f"/api/servers/{sid}/library/albums/200")).json()
+    album = (await owner.get(f"/api/libraries/{sid}/library/albums/200")).json()
     assert next(t for t in album["tracks"] if t["title"] == "Guest Song")["cover_of"]
-    covers = (await owner.get(f"/api/servers/{sid}/library/artists/100/covers")).json()
+    covers = (await owner.get(f"/api/libraries/{sid}/library/artists/100/covers")).json()
     assert [(c["title"], c["cover_of"]["source"]) for c in covers["covers"]] == [
         ("Guest Song", "musicbrainz")
     ]
@@ -728,7 +728,7 @@ async def test_cover_songs_from_musicbrainz(
         ):
             db.add(
                 MediaFile(
-                    server_id=us.server_id, path=f"{key}.flac", size=1, mtime=1.0,
+                    library_id=us.library_id, path=f"{key}.flac", size=1, mtime=1.0,
                     tags={"musicbrainz_trackid": mbid}, rating_key=key,
                 )
             )  # fmt: skip
@@ -771,7 +771,7 @@ async def test_cover_songs_from_musicbrainz(
             {"mbid": HAYES, "name": "Isaac Hayes", "count": 1},
         ],
     }  # fmt: skip
-    album = (await owner.get(f"/api/servers/{sid}/library/albums/202")).json()
+    album = (await owner.get(f"/api/libraries/{sid}/library/albums/202")).json()
     cover_of = album["tracks"][0]["cover_of"]
     assert (cover_of["artist"], cover_of["title"], cover_of["source"]) == (
         None, "Glory Box", "musicbrainz",
@@ -841,7 +841,7 @@ async def test_writing_cover_tags(app: FastAPI, plex: FakePlex, tmp_path: Path) 
     make_audio(root / "304.flac")
     tag_flac(root / "304.flac", title="Glory Box", artist="Portishead")
     owner, sid = await owner_with_files(app, root)
-    base = f"/api/servers/{sid}/files"
+    base = f"/api/libraries/{sid}/files"
     await owner.put(f"{base}/settings", json={"tag_editing": True}, headers=CSRF)
     scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
     await scan_music_files.func(scan_id=scan["id"])

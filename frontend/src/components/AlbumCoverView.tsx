@@ -22,12 +22,12 @@ type Album = {
  * by side, Save to Plex), without leaving the album.
  */
 export function AlbumCoverView({
-  serverId,
+  libraryId,
   album,
   children,
   className = '',
 }: {
-  serverId: number
+  libraryId: number
   album: Album
   children: ReactNode
   className?: string
@@ -66,9 +66,9 @@ export function AlbumCoverView({
           fill={finding}
         >
           {finding ? (
-            <FindCover serverId={serverId} albumKey={album.rating_key} onBack={() => setFinding(false)} />
+            <FindCover libraryId={libraryId} albumKey={album.rating_key} onBack={() => setFinding(false)} />
           ) : (
-            <Large serverId={serverId} album={album} onFind={owner ? () => setFinding(true) : null} />
+            <Large libraryId={libraryId} album={album} onFind={owner ? () => setFinding(true) : null} />
           )}
         </Dialog>
       )}
@@ -77,9 +77,9 @@ export function AlbumCoverView({
 }
 
 /** The cover (or its video) as big as fits, and the way to a better one. */
-function Large({ serverId, album, onFind }: { serverId: number; album: Album; onFind: (() => void) | null }) {
+function Large({ libraryId, album, onFind }: { libraryId: number; album: Album; onFind: (() => void) | null }) {
   const reduced = useReducedMotion()
-  const src = album.thumb ? imageUrl(serverId, album.thumb, 1000) : null
+  const src = album.thumb ? imageUrl(libraryId, album.thumb, 1000) : null
   return (
     <div className="space-y-4">
       {album.video ? (
@@ -109,22 +109,22 @@ function Large({ serverId, album, onFind }: { serverId: number; album: Album; on
 }
 
 /** The album covers page's editor, for this album: back goes to the large cover. */
-function FindCover({ serverId, albumKey, onBack }: { serverId: number; albumKey: number; onBack: () => void }) {
+function FindCover({ libraryId, albumKey, onBack }: { libraryId: number; albumKey: number; onBack: () => void }) {
   const qc = useQueryClient()
-  const cover = useAlbumCover(serverId, albumKey)
+  const cover = useAlbumCover(libraryId, albumKey)
   if (cover.isPending) return <Spinner />
   if (cover.isError) return <Notice tone="error">{errorMessage(cover.error)}</Notice>
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <CoverEditor
-        serverId={serverId}
+        libraryId={libraryId}
         album={cover.data}
         back="The cover"
         onBack={onBack}
         // Filling the dialog: its preview sizes the two covers from the height it gets.
         className="flex-1"
         // The album's page shows the new cover too.
-        onSaved={() => void qc.invalidateQueries({ queryKey: libraryKeys.library(serverId) })}
+        onSaved={() => void qc.invalidateQueries({ queryKey: libraryKeys.library(libraryId) })}
       />
     </div>
   )

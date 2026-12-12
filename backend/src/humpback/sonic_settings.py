@@ -64,7 +64,7 @@ async def more_folders(db: AsyncSession) -> list[str]:
     rows = await db.execute(
         text(
             """
-            SELECT f.path FROM music_folders f JOIN libraries s ON s.id = f.server_id
+            SELECT f.path FROM music_folders f JOIN libraries s ON s.id = f.library_id
             WHERE s.kind = 'own' ORDER BY f.position, f.id OFFSET 1
             """
         )
@@ -80,16 +80,16 @@ async def first(db: AsyncSession) -> list[str]:
     rows = await db.execute(
         text(
             """
-            SELECT server_id, file_path FROM (
-                SELECT t.server_id, t.file_path, t.rating_key, COALESCE(p.plays, 0) AS plays,
+            SELECT library_id, file_path FROM (
+                SELECT t.library_id, t.file_path, t.rating_key, COALESCE(p.plays, 0) AS plays,
                        SUM(COALESCE(p.plays, 0))
-                           OVER (PARTITION BY t.server_id, t.artist_rating_key) AS artist_plays
+                           OVER (PARTITION BY t.library_id, t.artist_rating_key) AS artist_plays
                 FROM tracks t
                 LEFT JOIN (
-                    SELECT server_id, rating_key, SUM(GREATEST(listens, view_count)) AS plays
+                    SELECT library_id, rating_key, SUM(GREATEST(listens, view_count)) AS plays
                     FROM user_item_state WHERE item_type = 'track'
-                    GROUP BY server_id, rating_key
-                ) p ON p.server_id = t.server_id AND p.rating_key = t.rating_key
+                    GROUP BY library_id, rating_key
+                ) p ON p.library_id = t.library_id AND p.rating_key = t.rating_key
                 WHERE t.file_path IS NOT NULL
             ) played
             WHERE artist_plays > 0
@@ -101,19 +101,19 @@ async def first(db: AsyncSession) -> list[str]:
     )
     prefixes = {}
     own = set()
-    for server_id, kind, plex, local in await db.execute(
+    for library_id, kind, plex, local in await db.execute(
         text("SELECT id, kind, plex_path_prefix, local_path_prefix FROM libraries")
     ):
         if kind == "own":
-            own.add(server_id)
+            own.add(library_id)
         elif plex and local:
-            prefixes[server_id] = (plex, local)
+            prefixes[library_id] = (plex, local)
     out: list[str] = []
-    for server_id, file_path in rows:
-        if server_id in own:
+    for library_id, file_path in rows:
+        if library_id in own:
             out.append(file_path)  # (already where the file is, whichever folder it's in)
-        elif server_id in prefixes:
-            local = map_path(file_path, *prefixes[server_id])
+        elif library_id in prefixes:
+            local = map_path(file_path, *prefixes[library_id])
             if local is not None:
                 out.append(str(local))
     return out

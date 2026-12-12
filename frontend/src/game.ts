@@ -72,7 +72,7 @@ export type GuessResult = { correct: boolean; artistCorrect: boolean | null }
  */
 export function useIntroRound({
   active,
-  serverId,
+  libraryId,
   mode,
   ratingKey,
   nextKey,
@@ -80,7 +80,7 @@ export function useIntroRound({
   onUnplayable,
 }: {
   active: boolean
-  serverId: number
+  libraryId: number
   mode: GameMode
   ratingKey: number
   nextKey: number | null
@@ -88,7 +88,7 @@ export function useIntroRound({
   onUnplayable: (reason: string | null) => void
 }) {
   const length = settings.round_seconds
-  const key = `${serverId}:${mode}:${ratingKey}`
+  const key = `${libraryId}:${mode}:${ratingKey}`
   const [round, setRound] = useState<Round>(() => fresh(''))
   const [now, setNow] = useState(0)
   const [session, setSession] = useState({ score: 0, streak: 0 })
@@ -114,7 +114,7 @@ export function useIntroRound({
   useEffect(() => {
     if (!active) return
     let cancelled = false
-    fetchRound(serverId, mode, ratingKey)
+    fetchRound(libraryId, mode, ratingKey)
       .then(async (r) => {
         if (cancelled) return
         if (!r.playable || !r.preview) {
@@ -140,11 +140,11 @@ export function useIntroRound({
       .catch((e: unknown) => {
         if (!cancelled) setRound({ ...fresh(key), phase: 'error', error: errorMessage(e) })
       })
-    if (nextKey !== null) void fetchRound(serverId, mode, nextKey).catch(() => undefined)
+    if (nextKey !== null) void fetchRound(libraryId, mode, nextKey).catch(() => undefined)
     return () => {
       cancelled = true
     }
-  }, [active, key, serverId, mode, ratingKey, nextKey])
+  }, [active, key, libraryId, mode, ratingKey, nextKey])
 
   // Leaving the game stops the music.
   useEffect(() => {
@@ -197,7 +197,7 @@ export function useIntroRound({
    */
   const guess = async (item: GameSearchItem): Promise<GuessResult> => {
     if (current.phase !== 'playing') return { correct: false, artistCorrect: null }
-    const result = await checkGuess(serverId, mode, ratingKey, item.rating_key, item.kind)
+    const result = await checkGuess(libraryId, mode, ratingKey, item.rating_key, item.kind)
     const artistCorrect = result.artist_correct ?? null
     const found = current.artistFound || artistCorrect === true
 

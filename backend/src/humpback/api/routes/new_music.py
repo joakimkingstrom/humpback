@@ -12,13 +12,13 @@ from humpback.api.schemas import NewMusicIn, NewMusicLyricsWrite, NewMusicOut
 from humpback.db.instance import get_fanart_api_key
 from humpback.db.models import Library
 
-router = APIRouter(prefix="/api/servers/{server_id}/new-music", tags=["new music"])
+router = APIRouter(prefix="/api/libraries/{library_id}/new-music", tags=["new music"])
 
 
 async def _out(
-    db: DbDep, settings: SettingsDep, server_id: int, value: new_music.NewMusicSettings
+    db: DbDep, settings: SettingsDep, library_id: int, value: new_music.NewMusicSettings
 ) -> NewMusicOut:
-    server = await db.get(Library, server_id)
+    server = await db.get(Library, library_id)
     api_key, _ = await get_fanart_api_key(db, settings)
     return NewMusicOut(
         logos=value.logos,
@@ -36,19 +36,19 @@ async def _out(
 
 @router.get("", response_model=NewMusicOut)
 async def get_new_music(
-    server_id: int, db: DbDep, user: UserDep, settings: SettingsDep
+    library_id: int, db: DbDep, user: UserDep, settings: SettingsDep
 ) -> NewMusicOut:
-    us = await owner_server(db, user, server_id)
-    return await _out(db, settings, us.server_id, await new_music.load(db, us.server_id))
+    us = await owner_server(db, user, library_id)
+    return await _out(db, settings, us.library_id, await new_music.load(db, us.library_id))
 
 
 @router.put("", response_model=NewMusicOut)
 async def put_new_music(
-    server_id: int, body: NewMusicIn, db: DbDep, user: UserDep, settings: SettingsDep
+    library_id: int, body: NewMusicIn, db: DbDep, user: UserDep, settings: SettingsDep
 ) -> NewMusicOut:
     """Choose what's done for new artists and albums, after each library sync. Only what's
     added from now on counts as new."""
-    us = await owner_server(db, user, server_id)
+    us = await owner_server(db, user, library_id)
     value = new_music.NewMusicSettings(
         logos=body.logos,
         covers=body.covers,
@@ -57,6 +57,6 @@ async def put_new_music(
         if body.lyrics_write
         else None,
     )
-    saved = await new_music.save(db, us.server_id, value)
+    saved = await new_music.save(db, us.library_id, value)
     await db.commit()
-    return await _out(db, settings, us.server_id, saved)
+    return await _out(db, settings, us.library_id, saved)

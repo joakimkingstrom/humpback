@@ -25,22 +25,22 @@ export function PlayRadiosPage() {
           button).
         </p>
         {/* (One way to make a station: the button at the top.) */}
-        <YourStations serverId={active!.id} large />
+        <YourStations libraryId={active!.id} large />
       </section>
     </div>
   )
 }
 
 export function AlbumTile({
-  serverId,
+  libraryId,
   album: a,
 }: {
-  serverId: number
+  libraryId: number
   album: { rating_key: number; title: string; thumb: string | null; artist_title: string | null; artist_rating_key: number | null }
 }) {
   const target = {
     kind: 'album' as const,
-    serverId,
+    libraryId,
     key: a.rating_key,
     title: a.title,
     artist: a.artist_title,
@@ -52,7 +52,7 @@ export function AlbumTile({
     <li className="group relative min-w-0" {...menu.props}>
       <Link to={`/library/albums/${a.rating_key}`} className="block" onClick={(e) => menu.tapped(e)}>
         <img
-          src={imageUrl(serverId, a.thumb, 300) ?? undefined}
+          src={imageUrl(libraryId, a.thumb, 300) ?? undefined}
           alt=""
           className="aspect-square w-full rounded-lg bg-surface-2 object-cover shadow"
           loading="lazy"
@@ -69,7 +69,7 @@ export function AlbumTile({
             <button
               type="button"
               aria-label={`Play ${a.title}`}
-              onClick={() => void start(serverId, { kind: 'album', key: a.rating_key }, a.title)}
+              onClick={() => void start(libraryId, { kind: 'album', key: a.rating_key }, a.title)}
               className="flex size-10 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg hover:bg-accent-strong"
             >
               <svg viewBox="0 0 12 12" className="ml-0.5 size-3.5" aria-hidden>

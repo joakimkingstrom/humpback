@@ -82,7 +82,7 @@ from humpback.player.queues import (
 )
 from humpback.security.crypto import TokenCipher
 
-router = APIRouter(prefix="/api/servers/{server_id}/player", tags=["player"])
+router = APIRouter(prefix="/api/libraries/{library_id}/player", tags=["player"])
 
 RECENT_DAYS = 90  # how far back Play home's Recently played looks
 log = logging.getLogger(__name__)
@@ -106,12 +106,12 @@ AUDIO_TYPES = {
 async def _client(
     db: DbDep,
     user: UserDep,
-    server_id: int,
+    library_id: int,
     settings: SettingsDep,
     http: HttpDep,
     cipher: TokenCipher,
 ) -> tuple[UserServer, LibraryClient]:
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     return us, playing_client(us, cipher, settings, http)
 
 
@@ -134,11 +134,11 @@ async def _queue_out(db: AsyncSession, us: UserServer, queue: Queue) -> QueueOut
             .outerjoin(
                 AlbumColour,
                 and_(
-                    AlbumColour.server_id == Album.server_id,
+                    AlbumColour.library_id == Album.library_id,
                     AlbumColour.rating_key == Album.rating_key,
                 ),
             )
-            .where(Album.server_id == us.server_id, Album.rating_key.in_(albums))
+            .where(Album.library_id == us.library_id, Album.rating_key.in_(albums))
         )
         for key, year, hex_ in rows.all():
             if hex_:
@@ -147,7 +147,7 @@ async def _queue_out(db: AsyncSession, us: UserServer, queue: Queue) -> QueueOut
                 years[key] = year
     covers: dict[int, CoverOf] = {}
     if queue.items:
-        found = await cover_rows(db, us.server_id, {i.rating_key for i in queue.items})
+        found = await cover_rows(db, us.library_id, {i.rating_key for i in queue.items})
         # (Where the original is in the library, as album pages have it: Now playing links there.)
         originals = await _originals(
             db, us.user_id, us, {(by, c.original_title) for _, by, c in found if by and c}
@@ -183,7 +183,7 @@ async def _queue_out(db: AsyncSession, us: UserServer, queue: Queue) -> QueueOut
 
 @router.get("/tracks/{rating_key}/stream", response_class=StreamingResponse)
 async def stream(
-    server_id: int,
+    library_id: int,
     rating_key: int,
     request: Request,
     db: DbDep,
@@ -201,7 +201,7 @@ async def stream(
     ] = None,
 ) -> StreamingResponse:
     """A track's file as it is (FLAC, MP3, …), or converted, with byte ranges for seeking."""
-    us, client = await _client(db, user, server_id, settings, http, cipher)
+    us, client = await _client(db, user, library_id, settings, http, cipher)
     track = await visible_track(db, user, us, rating_key)
     if not track.part_key and us.server.kind == "own":
         # A track a paired server shares: played straight from there (converted there too).
@@ -334,7 +334,7 @@ async def stream_file(
 
 @router.get("/albums/{rating_key}/neighbour", response_model=AlbumNeighbourOut)
 async def album_neighbour(
-    server_id: int,
+    library_id: int,
     rating_key: int,
     db: DbDep,
     user: UserDep,
@@ -345,7 +345,7 @@ async def album_neighbour(
     autoplay plays when an album ends. `wrap`: after the newest, the oldest (before the
     oldest, the newest), as long as it's another album. 404: none, or the album has no
     date."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     state, cond, where = visible(Album, user.id, us)
     album = await db.scalar(
         select(Album).join(state, cond).where(*where, Album.rating_key == rating_key)
@@ -356,7 +356,7 @@ async def album_neighbour(
     if album.released is None and album.year is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This album has no date")
     its_when = await db.scalar(
-        select(when).where(Album.server_id == us.server_id, Album.rating_key == rating_key)
+        select(when).where(Album.library_id == us.library_id, Album.rating_key == rating_key)
     )
     after = direction == "next"
     order = tuple_(when, Album.rating_key)
@@ -382,24 +382,24 @@ async def album_neighbour(
 
 @router.get("/recent", response_model=list[HubItemOut])
 async def recently_played(
-    server_id: int,
+    library_id: int,
     db: DbDep,
     user: UserDep,
     limit: Annotated[int, Query(ge=1, le=60)] = 24,
 ) -> list[HubItemOut]:
     """The albums played lately, the latest first: from the listening history (every play
     Plex saw, from Plexamp, Humpback or anywhere, radios and all), each album once."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     since = dt.datetime.now(dt.UTC) - dt.timedelta(days=RECENT_DAYS)
     latest = (
         select(Track.album_rating_key.label("album"), func.max(Listen.listened_at).label("at"))
         .join(
             Track,
-            and_(Track.server_id == Listen.server_id, Track.rating_key == Listen.rating_key),
+            and_(Track.library_id == Listen.library_id, Track.rating_key == Listen.rating_key),
         )
         .where(
             Listen.user_id == user.id,
-            Listen.server_id == us.server_id,
+            Listen.library_id == us.library_id,
             Listen.listened_at >= since,
             Listen.duplicate_of.is_(None),
             Track.album_rating_key.is_not(None),
@@ -414,7 +414,9 @@ async def recently_played(
         .join(latest, latest.c.album == Album.rating_key)
         .outerjoin(
             Artist,
-            and_(Artist.server_id == Album.server_id, Artist.rating_key == Album.artist_rating_key),
+            and_(
+                Artist.library_id == Album.library_id, Artist.rating_key == Album.artist_rating_key
+            ),
         )
         .where(*where)
         .order_by(latest.c.at.desc())
@@ -432,7 +434,7 @@ _levels: dict[tuple[int, int], list[float]] = {}
 
 @router.get("/tracks/{rating_key}/levels", response_model=LevelsOut)
 async def levels(
-    server_id: int,
+    library_id: int,
     rating_key: int,
     db: DbDep,
     user: UserDep,
@@ -442,9 +444,9 @@ async def levels(
 ) -> LevelsOut:
     """A track's loudness along it, read from the file itself (the first time it's asked
     for, then kept)."""
-    us, client = await _client(db, user, server_id, settings, http, cipher)
+    us, client = await _client(db, user, library_id, settings, http, cipher)
     await visible_track(db, user, us, rating_key)
-    key = (us.server_id, rating_key)
+    key = (us.library_id, rating_key)
     if key not in _levels:
         try:
             found = await client.levels(rating_key)
@@ -461,7 +463,7 @@ async def levels(
 
 @router.get("/tracks/{rating_key}/lyrics", response_model=LyricsOut)
 async def lyrics(
-    server_id: int,
+    library_id: int,
     rating_key: int,
     db: DbDep,
     user: UserDep,
@@ -470,9 +472,9 @@ async def lyrics(
     cipher: CipherDep,
 ) -> LyricsOut:
     """A track's lyrics, timed by the word or the line, or plain: from its own files."""
-    us, _ = await _client(db, user, server_id, settings, http, cipher)
+    us, _ = await _client(db, user, library_id, settings, http, cipher)
     await visible_track(db, user, us, rating_key)
-    kind, lines = await _file_lyrics(db, us.server_id, rating_key)
+    kind, lines = await _file_lyrics(db, us.library_id, rating_key)
     if kind == "none":
         return LyricsOut(kind="none", lines=[])
     return LyricsOut(
@@ -492,17 +494,17 @@ async def lyrics(
 
 
 async def _file_lyrics(
-    db: AsyncSession, server_id: int, rating_key: int
+    db: AsyncSession, library_id: int, rating_key: int
 ) -> tuple[LyricsKind, list[LyricLine]]:
     """The song's lyrics from its own files, when the music folder is mapped and the song's
     file is known."""
-    server = await db.get(Library, server_id)
+    server = await db.get(Library, library_id)
     if server is None or not server.local_path_prefix:
         return "none", []
     found = (
         await db.execute(
             select(MediaFile.folder_id, MediaFile.path)
-            .where(MediaFile.server_id == server_id, MediaFile.rating_key == rating_key)
+            .where(MediaFile.library_id == library_id, MediaFile.rating_key == rating_key)
             .order_by(MediaFile.id)
             .limit(1)
         )
@@ -531,7 +533,7 @@ def _source_uri(us: UserServer, body: QueueCreate) -> str:
 
 @router.post("/queues", response_model=QueueOut)
 async def create_queue(
-    server_id: int,
+    library_id: int,
     body: QueueCreate,
     db: DbDep,
     user: UserDep,
@@ -541,7 +543,7 @@ async def create_queue(
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> QueueOut:
     """Start a play queue (as Plexamp starts one: with each song's loudness ramps)."""
-    us, client = await _client(db, user, server_id, settings, http, cipher)
+    us, client = await _client(db, user, library_id, settings, http, cipher)
     try:
         container = await client.create_play_queue(
             _source_uri(us, body),
@@ -556,7 +558,7 @@ async def create_queue(
 
 @router.get("/queues/{queue_id}", response_model=QueueOut)
 async def get_queue(
-    server_id: int,
+    library_id: int,
     queue_id: int,
     db: DbDep,
     user: UserDep,
@@ -568,7 +570,7 @@ async def get_queue(
     window: Annotated[int, Query(ge=1, le=100)] = 30,
 ) -> QueueOut:
     """Part of a queue: `window` songs either side of item `center` (or the selected one)."""
-    us, client = await _client(db, user, server_id, settings, http, cipher)
+    us, client = await _client(db, user, library_id, settings, http, cipher)
     try:
         container = await client.play_queue(
             queue_id, center=center, window=window, player=x_humpback_player
@@ -580,7 +582,7 @@ async def get_queue(
 
 @router.post("/queues/{queue_id}/items", response_model=QueueOut)
 async def add_to_queue(
-    server_id: int,
+    library_id: int,
     queue_id: int,
     body: QueueAdd,
     db: DbDep,
@@ -591,11 +593,11 @@ async def add_to_queue(
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> QueueOut:
     """Put songs into the queue, in exactly this order (after an item, or at the end)."""
-    us, client = await _client(db, user, server_id, settings, http, cipher)
+    us, client = await _client(db, user, library_id, settings, http, cipher)
     try:
         added = await insert_in_order(
             client,
-            str(us.server_id),
+            str(us.library_id),
             us.server.machine_identifier,
             queue_id,
             body.rating_keys,
@@ -612,7 +614,7 @@ async def add_to_queue(
 
 @router.post("/queues/{queue_id}/items/{item_id}/move", response_model=QueueOut)
 async def move_in_queue(
-    server_id: int,
+    library_id: int,
     queue_id: int,
     item_id: int,
     body: QueueMove,
@@ -623,9 +625,9 @@ async def move_in_queue(
     cipher: CipherDep,
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> QueueOut:
-    us, client = await _client(db, user, server_id, settings, http, cipher)
+    us, client = await _client(db, user, library_id, settings, http, cipher)
     try:
-        async with queue_lock(str(us.server_id), queue_id):
+        async with queue_lock(str(us.library_id), queue_id):
             container = await client.play_queue_move(
                 queue_id, item_id, after=body.after_item_id, player=x_humpback_player
             )
@@ -636,7 +638,7 @@ async def move_in_queue(
 
 @router.post("/queues/{queue_id}/shuffle", response_model=QueueOut)
 async def shuffle_queue(
-    server_id: int,
+    library_id: int,
     queue_id: int,
     body: QueueShuffle,
     db: DbDep,
@@ -647,9 +649,9 @@ async def shuffle_queue(
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> QueueOut:
     """Shuffle what's after the playing song, or put the queue back in its order."""
-    us, client = await _client(db, user, server_id, settings, http, cipher)
+    us, client = await _client(db, user, library_id, settings, http, cipher)
     try:
-        async with queue_lock(str(us.server_id), queue_id):
+        async with queue_lock(str(us.library_id), queue_id):
             container = await client.play_queue_shuffle(
                 queue_id, body.shuffle, player=x_humpback_player
             )
@@ -660,7 +662,7 @@ async def shuffle_queue(
 
 @router.delete("/queues/{queue_id}/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def remove_from_queue(
-    server_id: int,
+    library_id: int,
     queue_id: int,
     item_id: int,
     db: DbDep,
@@ -670,9 +672,9 @@ async def remove_from_queue(
     cipher: CipherDep,
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> None:
-    us, client = await _client(db, user, server_id, settings, http, cipher)
+    us, client = await _client(db, user, library_id, settings, http, cipher)
     try:
-        async with queue_lock(str(us.server_id), queue_id):
+        async with queue_lock(str(us.library_id), queue_id):
             await client.play_queue_remove(queue_id, item_id, player=x_humpback_player)
     except LibraryError as exc:
         raise _plex_failed(exc) from exc
@@ -683,7 +685,7 @@ async def remove_from_queue(
 
 @router.post("/timeline", status_code=status.HTTP_204_NO_CONTENT)
 async def timeline(
-    server_id: int,
+    library_id: int,
     body: TimelineIn,
     db: DbDep,
     user: UserDep,
@@ -698,7 +700,7 @@ async def timeline(
     scrobbled."""
     if not PlayerSettings.model_validate((user.preferences or {}).get("player") or {}).history:
         return
-    _us, client = await _client(db, user, server_id, settings, http, cipher)
+    _us, client = await _client(db, user, library_id, settings, http, cipher)
     client.where = own_plays.Where(  # (kept with the play)
         client=own_plays.player_of(request.headers.get("user-agent")),
         address=request.client.host if request.client else None,

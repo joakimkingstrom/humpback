@@ -137,9 +137,9 @@ function FolderDialog({ folder, isFirst, busy, onClose }: { folder: Folder; isFi
 /** Common → Library → Folders (admins, a library of Humpback's own): the music folders, each
  * with how many files were read from it, its settings, reading it again and taking it out;
  * adding another; and how the last reading went. They make one library. */
-export function FoldersCard({ serverId }: { serverId: number }) {
+export function FoldersCard({ libraryId }: { libraryId: number }) {
   const library = useOwnLibrary(true)
-  const summary = useFilesSummary(serverId).data
+  const summary = useFilesSummary(libraryId).data
   const read = useReadOwnLibrary()
   const change = useMusicFolder()
   const [path, setPath] = useState('')
@@ -341,11 +341,11 @@ export function FoldersCard({ serverId }: { serverId: number }) {
 /** Common → Library → Folders (admins, a library of Humpback's own): how large album covers
  * are kept, which of an artist's pictures comes first, and artist.jpg in the artists'
  * folders: saved as pictures are chosen, and written for every artist's current one. */
-export function PicturesCard({ serverId }: { serverId: number }) {
+export function PicturesCard({ libraryId }: { libraryId: number }) {
   const library = useOwnLibrary(true)
   const read = useReadOwnLibrary()
-  const saving = useFolderSettings(serverId)
-  const setSaving = useSetFolderSettings(serverId)
+  const saving = useFolderSettings(libraryId)
+  const setSaving = useSetFolderSettings(libraryId)
   const write = useWriteArtistPictures()
   const now = library.data
   const folder = now?.folder

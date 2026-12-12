@@ -35,7 +35,7 @@ const gig = (
   ticket_url: null,
   seller: null,
   page_url: null,
-  artists: [{ name: artist, headliner: true, server_id: 1, rating_key: id }],
+  artists: [{ name: artist, headliner: true, library_id: 1, rating_key: id }],
   performers: [{ name: artist, headliner: true }],
   ...extra,
 })
@@ -58,7 +58,7 @@ const wrap = () =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <UpcomingGigs serverId={1} />
+        <UpcomingGigs libraryId={1} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -127,7 +127,7 @@ describe('LatestRatings', () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter>
-          <LatestRatings serverId={1} />
+          <LatestRatings libraryId={1} />
         </MemoryRouter>
       </QueryClientProvider>,
     )

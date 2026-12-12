@@ -62,7 +62,7 @@ from humpback.playlists.service import (
 from humpback.plex.server import READ_ONLY
 from humpback.worker import ACTIVE, enqueue_playlist_build
 
-router = APIRouter(prefix="/api/servers/{server_id}/playlists", tags=["playlists"])
+router = APIRouter(prefix="/api/libraries/{library_id}/playlists", tags=["playlists"])
 
 # The most songs a playlist always has (Definition.tracks).
 MAX_ALWAYS = 2000
@@ -90,7 +90,7 @@ def _track(r: Any) -> SeedTrack:
 def _scope(us: UserServer) -> dict[str, Any]:
     return {
         "user_id": us.user_id,
-        "server_id": us.server_id,
+        "library_id": us.library_id,
         "sections": list(us.music_section_keys),
     }
 
@@ -147,9 +147,12 @@ async def _get(db: DbDep, us: UserServer, playlist_id: int) -> Playlist:
 
 @router.get("/search", response_model=PlaylistSearchOut)
 async def search(
-    server_id: int, db: DbDep, user: UserDep, q: Annotated[str, Query(min_length=1, max_length=100)]
+    library_id: int,
+    db: DbDep,
+    user: UserDep,
+    q: Annotated[str, Query(min_length=1, max_length=100)],
 ) -> PlaylistSearchOut:
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     artists, tracks = await builder.search(db, q=q.strip(), **_scope(us))
     return PlaylistSearchOut(
         artists=[_artist(a) for a in artists], tracks=[_track(t) for t in tracks]
@@ -157,16 +160,16 @@ async def search(
 
 
 @router.get("/tag-artists", response_model=list[SeedArtist])
-async def tag_artists(server_id: int, tag_id: int, db: DbDep, user: UserDep) -> list[SeedArtist]:
+async def tag_artists(library_id: int, tag_id: int, db: DbDep, user: UserDep) -> list[SeedArtist]:
     """A genre's or mood's top 10 artists, to start a playlist from."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     rows = await builder.top_artists_for_tag(db, tag_id=tag_id, **_scope(us))
     return [_artist(r) for r in rows]
 
 
 @router.get("/suggestions", response_model=PlaylistSuggestionsOut)
 async def suggestions(
-    server_id: int,
+    library_id: int,
     db: DbDep,
     user: UserDep,
     settings: SettingsDep,
@@ -176,7 +179,7 @@ async def suggestions(
     tracks: KeyList = [],  # noqa: B006
 ) -> PlaylistSuggestionsOut:
     """Artists similar to the chosen ones, and sonically similar artists and songs."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     scope = _scope(us)
     similar = await builder.similar_artists(db, artists=artists, **scope)
 
@@ -188,13 +191,13 @@ async def suggestions(
         near = await db.scalars(
             select(SonicNeighbour.neighbour_rating_key)
             .where(
-                SonicNeighbour.server_id == us.server_id,
+                SonicNeighbour.library_id == us.library_id,
                 SonicNeighbour.artist_rating_key.in_(artists[:SONIC_SEEDS]),
             )
             .order_by(SonicNeighbour.rank.nulls_last(), SonicNeighbour.neighbour_rating_key)
         )
         sonic_artist_keys = [k for k in dict.fromkeys(near) if k not in chosen]
-    ears = OwnEars(db, settings.data_dir, us.server_id, user.id)
+    ears = OwnEars(db, settings.data_dir, us.library_id, user.id)
     sonic_track_keys: list[int] = []
     for key in tracks[:SONIC_SEEDS]:
         for other in (await ears.nearest(key))[:20]:
@@ -220,9 +223,9 @@ async def suggestions(
     dependencies=[rate_limit("playlist-preview", limit=120, window=60)],
 )
 async def preview(
-    server_id: int, definition: Definition, db: DbDep, user: UserDep
+    library_id: int, definition: Definition, db: DbDep, user: UserDep
 ) -> PlaylistPreviewOut:
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     songs, matched = await select_songs(db, us, definition, random.Random())  # noqa: S311
     summary = summarise(songs)
     return PlaylistPreviewOut(
@@ -251,8 +254,8 @@ async def preview(
 
 
 @router.get("", response_model=list[PlaylistOut])
-async def list_playlists(server_id: int, db: DbDep, user: UserDep) -> list[PlaylistOut]:
-    us = await get_user_server(db, user, server_id)
+async def list_playlists(library_id: int, db: DbDep, user: UserDep) -> list[PlaylistOut]:
+    us = await get_user_server(db, user, library_id)
     rows = await db.scalars(
         select(Playlist).where(Playlist.user_server_id == us.id).order_by(Playlist.name)
     )
@@ -268,11 +271,11 @@ def _int(value: Any) -> int | None:
 
 @router.get("/plex", response_model=list[PlexPlaylistOut])
 async def plex_playlists(
-    server_id: int, db: DbDep, user: UserDep, settings: SettingsDep, http: HttpDep
+    library_id: int, db: DbDep, user: UserDep, settings: SettingsDep, http: HttpDep
 ) -> list[PlexPlaylistOut]:
     """Your audio playlists in Plex that aren't Humpback's own (those are in the list
     above): made in Plex or Plexamp, or imported from a file or a link."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     ours = set(
         await db.scalars(
             select(Playlist.playlist_key).where(
@@ -307,11 +310,11 @@ async def plex_playlists(
 
 @router.post("/plex/{key}/adopt", response_model=PlaylistOut, status_code=status.HTTP_201_CREATED)
 async def adopt_plex_playlist(
-    server_id: int, key: int, db: DbDep, user: UserDep, settings: SettingsDep, http: HttpDep
+    library_id: int, key: int, db: DbDep, user: UserDep, settings: SettingsDep, http: HttpDep
 ) -> PlaylistOut:
     """Bring one of your regular Plex playlists into Humpback: the same playlist (nothing
     is copied or changed in Plex), its tracks kept in their order, to edit like any other."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     if await db.scalar(
         select(Playlist.id).where(Playlist.user_server_id == us.id, Playlist.playlist_key == key)
     ):
@@ -368,10 +371,10 @@ async def adopt_plex_playlist(
     responses={200: {"content": {"image/jpeg": {}}}, 404: {}},
 )
 async def playlist_image(
-    server_id: int, playlist_id: int, db: DbDep, user: UserDep, settings: SettingsDep
+    library_id: int, playlist_id: int, db: DbDep, user: UserDep, settings: SettingsDep
 ) -> Response:
     """The image last uploaded to Plex for the playlist (by Humpback)."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     playlist = await _get(db, us, playlist_id)
     try:
         body = await asyncio.to_thread(images.built_path(settings, playlist.id).read_bytes)
@@ -384,10 +387,10 @@ async def playlist_image(
 
 @router.get("/{playlist_id}/songs", response_model=PlaylistSongsOut)
 async def playlist_songs(
-    server_id: int, playlist_id: int, db: DbDep, user: UserDep
+    library_id: int, playlist_id: int, db: DbDep, user: UserDep
 ) -> PlaylistSongsOut:
     """The songs of the last build, in the playlist's order (only those the person can see)."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     playlist = await _get(db, us, playlist_id)
     keys = [int(k) for k in playlist.song_keys or []]
     if not keys:
@@ -404,11 +407,12 @@ async def playlist_songs(
         .join(state, cond)
         .outerjoin(
             Artist,
-            (Artist.server_id == Track.server_id) & (Artist.rating_key == Track.artist_rating_key),
+            (Artist.library_id == Track.library_id)
+            & (Artist.rating_key == Track.artist_rating_key),
         )
         .outerjoin(
             Album,
-            (Album.server_id == Track.server_id) & (Album.rating_key == Track.album_rating_key),
+            (Album.library_id == Track.library_id) & (Album.rating_key == Track.album_rating_key),
         )
         .where(*where, Track.rating_key.in_(keys))
     )
@@ -431,9 +435,9 @@ async def playlist_songs(
 
 @router.get("/{playlist_id}", response_model=PlaylistDetail)
 async def get_playlist(
-    server_id: int, playlist_id: int, db: DbDep, user: UserDep
+    library_id: int, playlist_id: int, db: DbDep, user: UserDep
 ) -> PlaylistDetail:
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     playlist = await _get(db, us, playlist_id)
     definition = playlist.definition or {}
     artist_keys = [int(k) for k in definition.get("artists", [])]
@@ -474,10 +478,10 @@ def _apply(playlist: Playlist, body: PlaylistIn) -> None:
 
 @router.post("", response_model=PlaylistOut, status_code=status.HTTP_201_CREATED)
 async def create_playlist(
-    server_id: int, body: PlaylistIn, db: DbDep, user: UserDep
+    library_id: int, body: PlaylistIn, db: DbDep, user: UserDep
 ) -> PlaylistOut:
     """Save a playlist and build it in Plex (in the background)."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     playlist = Playlist(user_server_id=us.id)
     _apply(playlist, body)
     db.add(playlist)
@@ -486,10 +490,10 @@ async def create_playlist(
 
 @router.put("/{playlist_id}", response_model=PlaylistOut)
 async def update_playlist(
-    server_id: int, playlist_id: int, body: PlaylistIn, db: DbDep, user: UserDep
+    library_id: int, playlist_id: int, body: PlaylistIn, db: DbDep, user: UserDep
 ) -> PlaylistOut:
     """Change a playlist and rebuild it (its songs are replaced in place in Plex)."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     playlist = await _get(db, us, playlist_id)
     if playlist.status == "running":
         raise HTTPException(status.HTTP_409_CONFLICT, "This playlist is being built; try again.")
@@ -499,7 +503,7 @@ async def update_playlist(
 
 @router.post("/{playlist_id}/songs", response_model=PlaylistOut)
 async def add_songs(
-    server_id: int,
+    library_id: int,
     playlist_id: int,
     body: PlaylistAddIn,
     db: DbDep,
@@ -511,7 +515,7 @@ async def add_songs(
     """Add songs to a playlist (the menu's "Add to a playlist"): they go on the end of it in
     Plex now (nothing's rebuilt, so its order stays), and among the songs it always has, so
     a refresh keeps them. Songs it already has, or that you can't see, are left out."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     playlist = await _get(db, us, playlist_id)
     if playlist.status == "running":
         raise HTTPException(status.HTTP_409_CONFLICT, "This playlist is being built; try again.")
@@ -569,7 +573,7 @@ async def _write_now(
 
 @router.put("/{playlist_id}/songs", response_model=PlaylistOut)
 async def set_songs(
-    server_id: int,
+    library_id: int,
     playlist_id: int,
     body: PlaylistTracksIn,
     db: DbDep,
@@ -579,7 +583,7 @@ async def set_songs(
 ) -> PlaylistOut:
     """The tracks of a playlist made by hand, in their new order: how one is taken out or
     moved. (A playlist made from rules is changed by its rules.)"""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     playlist = await _get(db, us, playlist_id)
     if playlist.status in ACTIVE:
         raise HTTPException(status.HTTP_409_CONFLICT, "This playlist is being built; try again.")
@@ -606,9 +610,9 @@ async def set_songs(
 
 @router.post("/{playlist_id}/build", response_model=PlaylistOut)
 async def rebuild_playlist(
-    server_id: int, playlist_id: int, db: DbDep, user: UserDep
+    library_id: int, playlist_id: int, db: DbDep, user: UserDep
 ) -> PlaylistOut:
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     playlist = await _get(db, us, playlist_id)
     if playlist.status in ACTIVE:
         return _out(playlist)
@@ -621,7 +625,7 @@ async def rebuild_playlist(
     responses={200: {"content": {"audio/x-mpegurl": {}}}},
 )
 async def export_m3u(
-    server_id: int,
+    library_id: int,
     playlist_id: int,
     db: DbDep,
     user: UserDep,
@@ -629,7 +633,7 @@ async def export_m3u(
 ) -> PlainTextResponse:
     """The songs of the last build as an M3U8 (UTF-8) file, for other players. Paths are as Plex
     sees them, or relative to the music library's root folder."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     playlist = await _get(db, us, playlist_id)
     if not playlist.song_keys:
         raise HTTPException(status.HTTP_409_CONFLICT, "Build the playlist first.")
@@ -644,7 +648,7 @@ async def export_m3u(
 
 @router.delete("/{playlist_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_playlist(
-    server_id: int,
+    library_id: int,
     playlist_id: int,
     db: DbDep,
     user: UserDep,
@@ -653,7 +657,7 @@ async def delete_playlist(
     from_plex: bool = True,
 ) -> Response:
     """Delete the playlist here, and (by default) in Plex too."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     playlist = await _get(db, us, playlist_id)
     if from_plex:
         try:
@@ -679,7 +683,7 @@ MAX_FILE = 5 * 1024 * 1024
     },
 )
 async def preview_import(
-    server_id: int,
+    library_id: int,
     request: Request,
     db: DbDep,
     user: UserDep,
@@ -687,7 +691,7 @@ async def preview_import(
 ) -> PlaylistImportPreviewOut:
     """Read a playlist file (CSV such as Exportify's, M3U, JSPF) and match its songs to the
     library on this server. Nothing is made until it's confirmed."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     body = await request.body()
     if len(body) > MAX_FILE:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Files can be up to 5 MB.")
@@ -724,7 +728,7 @@ async def _preview(
     dependencies=[rate_limit("playlist-import", 30, 60)],
 )
 async def preview_spotify(
-    server_id: int,
+    library_id: int,
     body: SpotifyImportIn,
     db: DbDep,
     user: UserDep,
@@ -732,7 +736,7 @@ async def preview_spotify(
     http: HttpDep,
 ) -> PlaylistImportPreviewOut:
     """Read a public Spotify playlist (its link) and match its songs, like a file."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     app = await get_spotify_app(db, settings)
     if app is None:
         raise HTTPException(
@@ -756,7 +760,7 @@ async def preview_spotify(
     dependencies=[rate_limit("playlist-import", 30, 60)],
 )
 async def preview_tidal(
-    server_id: int,
+    library_id: int,
     body: SpotifyImportIn,
     db: DbDep,
     user: UserDep,
@@ -764,7 +768,7 @@ async def preview_tidal(
     http: HttpDep,
 ) -> PlaylistImportPreviewOut:
     """Read a public Tidal playlist (its link) and match its songs, like a file."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     client = await get_tidal_client(db, settings)
     if client is None:
         raise HTTPException(
@@ -787,7 +791,7 @@ async def preview_tidal(
     dependencies=[rate_limit("playlist-import", 30, 60)],
 )
 async def create_import(
-    server_id: int,
+    library_id: int,
     body: PlaylistImportIn,
     db: DbDep,
     user: UserDep,
@@ -795,7 +799,7 @@ async def create_import(
     http: HttpDep,
 ) -> PlaylistImportOut:
     """Make the imported playlist in Plex (under the user's own account), songs in order."""
-    us = await get_user_server(db, user, server_id)
+    us = await get_user_server(db, user, library_id)
     state, cond, where = visible(Track, user.id, us)
     allowed = set(
         await db.scalars(

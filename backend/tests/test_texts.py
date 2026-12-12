@@ -137,7 +137,7 @@ async def test_texts_several_servers_give_alike_are_taken_and_checked(
     async with get_sessionmaker()() as db:  # (only Wikipedia is asked in this test)
         await about.set_order(db, [], {"lastfm", "discogs", "critiquebrainz"})
         await db.commit()
-    page = (await owner.get(f"/api/servers/{mine}/library/artists/{artists['Radiohead']}")).json()
+    page = (await owner.get(f"/api/libraries/{mine}/library/artists/{artists['Radiohead']}")).json()
     assert page["about"]["text"] == BAND_TEXT and page["about"]["source"] == "Wikipedia"
     seen = (await owner.get(URL)).json()
     assert (seen["taken"], seen["listed"], seen["given"], seen["needed"]) == (1, 2, 0, 3)

@@ -2,7 +2,7 @@
 (areas, members, colours, covers, similar and sonically close artists, covers of songs).
 
 Metadata (artists, albums, tracks, tags) is stored once per Plex server and keyed by
-(server_id, rating_key). Everything personal lives in `user_item_state`, which also
+(library_id, rating_key). Everything personal lives in `user_item_state`, which also
 records *which* items each user's own token can see: library queries always go through
 it, so a shared user never sees items their Plex account has no access to."""
 
@@ -36,9 +36,9 @@ class LibrarySection(Base):
     """Server-level sync state for one music library."""
 
     __tablename__ = "library_sections"
-    __table_args__ = (PrimaryKeyConstraint("server_id", "section_key"),)
+    __table_args__ = (PrimaryKeyConstraint("library_id", "section_key"),)
 
-    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     section_key: Mapped[str] = mapped_column(String(16))
     title: Mapped[str | None] = mapped_column(String(255))
     # Last full sync run by the server owner (the only kind that may delete metadata).
@@ -60,7 +60,7 @@ class UserSectionSync(Base):
 
 
 class _LibraryItem:
-    server_id: Mapped[int] = mapped_column(
+    library_id: Mapped[int] = mapped_column(
         ForeignKey("libraries.id", ondelete="CASCADE"), primary_key=True
     )
     rating_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -87,10 +87,10 @@ class OwnItem(Base):
     coming back. One run of numbers for artists, albums and tracks, as Plex's keys are."""
 
     __tablename__ = "own_items"
-    __table_args__ = (UniqueConstraint("server_id", "kind", "identity"),)
+    __table_args__ = (UniqueConstraint("library_id", "kind", "identity"),)
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(String(8))  # artist | album | track
     identity: Mapped[str] = mapped_column(Text)
 
@@ -104,7 +104,7 @@ class BroughtFact(Base):
 
     __tablename__ = "brought_facts"
 
-    server_id: Mapped[int] = mapped_column(
+    library_id: Mapped[int] = mapped_column(
         ForeignKey("libraries.id", ondelete="CASCADE"), primary_key=True
     )
     rating_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -121,7 +121,7 @@ class BroughtReleaseType(Base):
 
     __tablename__ = "brought_release_types"
 
-    server_id: Mapped[int] = mapped_column(
+    library_id: Mapped[int] = mapped_column(
         ForeignKey("libraries.id", ondelete="CASCADE"), primary_key=True
     )
     rating_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -136,7 +136,7 @@ class OwnArtistPicture(Base):
 
     __tablename__ = "own_artist_pictures"
 
-    server_id: Mapped[int] = mapped_column(
+    library_id: Mapped[int] = mapped_column(
         ForeignKey("libraries.id", ondelete="CASCADE"), primary_key=True
     )
     rating_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -151,7 +151,7 @@ class OwnChosenPicture(Base):
 
     __tablename__ = "own_chosen_pictures"
 
-    server_id: Mapped[int] = mapped_column(
+    library_id: Mapped[int] = mapped_column(
         ForeignKey("libraries.id", ondelete="CASCADE"), primary_key=True
     )
     kind: Mapped[str] = mapped_column(String(8), primary_key=True)  # artist | album
@@ -165,10 +165,10 @@ class OwnMerge(Base):
     every read of the music folder. By identity, not by key: it's what the files say."""
 
     __tablename__ = "own_merges"
-    __table_args__ = (UniqueConstraint("server_id", "kind", "identity"),)
+    __table_args__ = (UniqueConstraint("library_id", "kind", "identity"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(String(8))  # artist | album
     identity: Mapped[str] = mapped_column(Text)
     into: Mapped[str] = mapped_column(Text)
@@ -180,7 +180,7 @@ class OwnMerge(Base):
 
 class Artist(_LibraryItem, Base):
     __tablename__ = "artists"
-    __table_args__ = (Index("ix_artists_server_section", "server_id", "section_key"),)
+    __table_args__ = (Index("ix_artists_server_section", "library_id", "section_key"),)
 
     country: Mapped[str | None] = mapped_column(String(128))
     # When it came into the library (None: before this was kept). What "new" is for a
@@ -193,8 +193,8 @@ class Artist(_LibraryItem, Base):
 class Album(_LibraryItem, Base):
     __tablename__ = "albums"
     __table_args__ = (
-        Index("ix_albums_server_section", "server_id", "section_key"),
-        Index("ix_albums_server_artist", "server_id", "artist_rating_key"),
+        Index("ix_albums_server_section", "library_id", "section_key"),
+        Index("ix_albums_server_artist", "library_id", "artist_rating_key"),
     )
 
     # When it came into the library (None: before this was kept): see Artist.
@@ -217,11 +217,11 @@ class Album(_LibraryItem, Base):
 class Track(_LibraryItem, Base):
     __tablename__ = "tracks"
     __table_args__ = (
-        Index("ix_tracks_server_section", "server_id", "section_key"),
-        Index("ix_tracks_server_album", "server_id", "album_rating_key"),
-        Index("ix_tracks_server_artist", "server_id", "artist_rating_key"),
-        Index("ix_tracks_versions", "server_id", "artist_key", "title_core"),
-        Index("ix_tracks_server_format", "server_id", "file_format"),
+        Index("ix_tracks_server_section", "library_id", "section_key"),
+        Index("ix_tracks_server_album", "library_id", "album_rating_key"),
+        Index("ix_tracks_server_artist", "library_id", "artist_rating_key"),
+        Index("ix_tracks_versions", "library_id", "artist_key", "title_core"),
+        Index("ix_tracks_server_format", "library_id", "file_format"),
     )
 
     album_rating_key: Mapped[int | None] = mapped_column(BigInteger)
@@ -263,10 +263,10 @@ class Track(_LibraryItem, Base):
 
 class Tag(Base):
     __tablename__ = "tags"
-    __table_args__ = (UniqueConstraint("server_id", "kind", "name"),)
+    __table_args__ = (UniqueConstraint("library_id", "kind", "name"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(String(16))  # genre | mood | style | country
     name: Mapped[str] = mapped_column(String(255))
 
@@ -274,11 +274,11 @@ class Tag(Base):
 class ItemTag(Base):
     __tablename__ = "item_tags"
     __table_args__ = (
-        PrimaryKeyConstraint("server_id", "rating_key", "tag_id"),
+        PrimaryKeyConstraint("library_id", "rating_key", "tag_id"),
         Index("ix_item_tags_tag", "tag_id"),
     )
 
-    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     rating_key: Mapped[int] = mapped_column(BigInteger)
     tag_id: Mapped[int] = mapped_column(ForeignKey("tags.id", ondelete="CASCADE"))
 
@@ -363,9 +363,9 @@ class AlbumColour(Base):
     was taken from: a new cover is looked at again. No colour: the cover couldn't be read."""
 
     __tablename__ = "album_colours"
-    __table_args__ = (PrimaryKeyConstraint("server_id", "rating_key"),)
+    __table_args__ = (PrimaryKeyConstraint("library_id", "rating_key"),)
 
-    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     rating_key: Mapped[int] = mapped_column(BigInteger)
     thumb: Mapped[str] = mapped_column(Text)
     hex: Mapped[str | None] = mapped_column(String(7))
@@ -385,7 +385,7 @@ class AlbumCover(Base):
 
     __tablename__ = "album_covers"
 
-    server_id: Mapped[int] = mapped_column(
+    library_id: Mapped[int] = mapped_column(
         ForeignKey("libraries.id", ondelete="CASCADE"), primary_key=True
     )
     rating_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -406,9 +406,9 @@ class AlbumCover(Base):
 
 class SimilarArtist(Base):
     __tablename__ = "similar_artists"
-    __table_args__ = (PrimaryKeyConstraint("server_id", "artist_rating_key", "position"),)
+    __table_args__ = (PrimaryKeyConstraint("library_id", "artist_rating_key", "position"),)
 
-    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     artist_rating_key: Mapped[int] = mapped_column(BigInteger)
     position: Mapped[int]
     name: Mapped[str] = mapped_column(String(255))
@@ -419,12 +419,12 @@ class UserItemState(Base):
 
     __tablename__ = "user_item_state"
     __table_args__ = (
-        PrimaryKeyConstraint("user_id", "server_id", "rating_key"),
-        Index("ix_user_item_state_type", "user_id", "server_id", "item_type"),
+        PrimaryKeyConstraint("user_id", "library_id", "rating_key"),
+        Index("ix_user_item_state_type", "user_id", "library_id", "item_type"),
     )
 
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     rating_key: Mapped[int] = mapped_column(BigInteger)
     item_type: Mapped[str] = mapped_column(String(8))  # artist | album | track
     section_key: Mapped[str] = mapped_column(String(16))
@@ -507,10 +507,10 @@ class SonicNeighbour(Base):
 
     __tablename__ = "sonic_neighbours"
     __table_args__ = (
-        PrimaryKeyConstraint("server_id", "artist_rating_key", "neighbour_rating_key"),
+        PrimaryKeyConstraint("library_id", "artist_rating_key", "neighbour_rating_key"),
     )
 
-    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     artist_rating_key: Mapped[int] = mapped_column(BigInteger)
     neighbour_rating_key: Mapped[int] = mapped_column(BigInteger)
     # How near, among the artist's neighbours: 0 the nearest (None: Plex's, kept unordered).
@@ -523,7 +523,7 @@ class SonicScan(Base):
 
     __tablename__ = "sonic_scans"
 
-    server_id: Mapped[int] = mapped_column(
+    library_id: Mapped[int] = mapped_column(
         ForeignKey("libraries.id", ondelete="CASCADE"), primary_key=True
     )
     scanned_at: Mapped[dt.datetime]
@@ -537,9 +537,9 @@ class TrackAnalysis(Base):
     and its likeliest styles. The numbers for comparing tracks stay out of the database."""
 
     __tablename__ = "track_analyses"
-    __table_args__ = (PrimaryKeyConstraint("server_id", "rating_key"),)
+    __table_args__ = (PrimaryKeyConstraint("library_id", "rating_key"),)
 
-    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     rating_key: Mapped[int] = mapped_column(BigInteger)
     audio_id: Mapped[str] = mapped_column(Text, index=True)
     # {"loudness_lufs": -9.3, "key": "A minor", "aggressive": 0.71, ...}
@@ -563,7 +563,7 @@ class SonicImport(Base):
 
     __tablename__ = "sonic_imports"
 
-    server_id: Mapped[int] = mapped_column(
+    library_id: Mapped[int] = mapped_column(
         ForeignKey("libraries.id", ondelete="CASCADE"), primary_key=True
     )
     imported_at: Mapped[dt.datetime]
@@ -592,10 +592,10 @@ class PlexSonicTrack(Base):
     (humpback.sonic_tracks)."""
 
     __tablename__ = "plex_sonic_tracks"
-    __table_args__ = (UniqueConstraint("server_id", "rating_key"),)
+    __table_args__ = (UniqueConstraint("library_id", "rating_key"),)
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     rating_key: Mapped[int] = mapped_column(BigInteger)
     mbid: Mapped[str | None] = mapped_column(String(64))
     file_path: Mapped[str | None] = mapped_column(Text)
@@ -629,9 +629,9 @@ class PlexTrackHarvest(Base):
     then, how many were asked about, and how many different neighbours came back."""
 
     __tablename__ = "plex_track_harvests"
-    __table_args__ = (PrimaryKeyConstraint("server_id", "artist_rating_key"),)
+    __table_args__ = (PrimaryKeyConstraint("library_id", "artist_rating_key"),)
 
-    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     artist_rating_key: Mapped[int] = mapped_column(BigInteger)
     tracks: Mapped[int]
     asked: Mapped[int]
@@ -645,11 +645,11 @@ class SonicFollowRound(Base):
     listener can't tell them by. Unanswered until `choice` is set."""
 
     __tablename__ = "sonic_follow_rounds"
-    __table_args__ = (Index("ix_sonic_follow_rounds_user", "user_id", "server_id"),)
+    __table_args__ = (Index("ix_sonic_follow_rounds_user", "user_id", "library_id"),)
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(String(32))  # which of our sets of numbers picked
     rating_key: Mapped[int] = mapped_column(BigInteger)
     plex_key: Mapped[int] = mapped_column(BigInteger)
@@ -670,11 +670,11 @@ class TrackInstrument(Base):
 
     __tablename__ = "track_instruments"
     __table_args__ = (
-        PrimaryKeyConstraint("server_id", "audio_id", "name"),
-        Index("ix_track_instruments_name", "server_id", "name", "share"),
+        PrimaryKeyConstraint("library_id", "audio_id", "name"),
+        Index("ix_track_instruments_name", "library_id", "name", "share"),
     )
 
-    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     audio_id: Mapped[str] = mapped_column(Text)
     name: Mapped[str] = mapped_column(Text)  # as the analyser names it: "Hammond organ"
     share: Mapped[float] = mapped_column(Float)  # of the track's ten-second stretches, 0-1
@@ -689,10 +689,10 @@ class SonicOwnDial(Base):
     stand for each end. See humpback.sonic_own."""
 
     __tablename__ = "sonic_own_dials"
-    __table_args__ = (UniqueConstraint("server_id", "slug"),)
+    __table_args__ = (UniqueConstraint("library_id", "slug"),)
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     # What the rounds, the places and the rules know it by (it fits a round's `dial`).
     slug: Mapped[str] = mapped_column(String(16))
     low: Mapped[str] = mapped_column(Text)  # the name of each end: "Dark"
@@ -718,11 +718,11 @@ class SonicHearRound(Base):
     the time."""
 
     __tablename__ = "sonic_hear_rounds"
-    __table_args__ = (Index("ix_sonic_hear_rounds_user", "user_id", "server_id", "name"),)
+    __table_args__ = (Index("ix_sonic_hear_rounds_user", "user_id", "library_id", "name"),)
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(Text)  # the instrument, as the analyser names it
     rating_key: Mapped[int] = mapped_column(BigInteger)
     audio_id: Mapped[str] = mapped_column(Text)
@@ -738,11 +738,11 @@ class SonicHeavierRound(Base):
     the audio itself as well, which outlives Plex's keys."""
 
     __tablename__ = "sonic_heavier_rounds"
-    __table_args__ = (Index("ix_sonic_heavier_rounds_user", "user_id", "server_id"),)
+    __table_args__ = (Index("ix_sonic_heavier_rounds_user", "user_id", "library_id"),)
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    server_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     a_key: Mapped[int] = mapped_column(BigInteger)
     b_key: Mapped[int] = mapped_column(BigInteger)
     a_audio: Mapped[str] = mapped_column(Text)

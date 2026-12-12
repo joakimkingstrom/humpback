@@ -284,7 +284,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
   [/^\/api\/auth\/me$/, 'GET', () => me()],
   [/^\/api\/auth\/me\/preferences$/, 'PUT', (b) => ((prefs = { ...prefs, ...(b as object) }), me())],
   [
-    /^\/api\/servers$/,
+    /^\/api\/libraries$/,
     'GET',
     () => [
       {
@@ -299,14 +299,14 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
       },
     ],
   ],
-  [/^\/api\/servers\/1\/sync$/, 'GET', () => ({ active: null, last: { status: 'succeeded' }, counts: {} })],
+  [/^\/api\/libraries\/1\/sync$/, 'GET', () => ({ active: null, last: { status: 'succeeded' }, counts: {} })],
   [
-    /^\/api\/servers\/1\/player\/recent$/,
+    /^\/api\/libraries\/1\/player\/recent$/,
     'GET',
     () => MUSIC.map((a, i) => ({ kind: 'album', rating_key: 200 + i, title: a.title, subtitle: a.artist, thumb: `/cover/${a.title}` })),
   ],
   [
-    /^\/api\/servers\/1\/player\/hubs$/,
+    /^\/api\/libraries\/1\/player\/hubs$/,
     'GET',
     () => [
       {
@@ -323,7 +323,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
     ],
   ],
   [
-    /^\/api\/servers\/1\/player\/mixes$/,
+    /^\/api\/libraries\/1\/player\/mixes$/,
     'GET',
     () =>
       MIXES.map(([t, bands], i) => ({
@@ -387,13 +387,13 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
     }),
   ],
   [
-    /^\/api\/servers\/1\/library\/recent$/,
+    /^\/api\/libraries\/1\/library\/recent$/,
     'GET',
     () => MUSIC.map((a, i) => ({ rating_key: 200 + i, title: a.title, subtitle: a.artist, thumb: `/cover/${a.title}` })).reverse(),
   ],
-  [/^\/api\/servers\/1\/radio\/stations$/, 'GET', () => stationsMine],
+  [/^\/api\/libraries\/1\/radio\/stations$/, 'GET', () => stationsMine],
   [
-    /^\/api\/servers\/1\/player\/stations$/,
+    /^\/api\/libraries\/1\/player\/stations$/,
     'GET',
     () =>
       ['Library Radio', 'Deep Cuts Radio', 'Time Travel Radio'].map((title, i) => ({
@@ -402,17 +402,17 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
         thumb: null,
       })),
   ],
-  [/^\/api\/servers\/1\/player\/sessions$/, 'GET', () => []],
-  [/^\/api\/servers\/1\/playlists$/, 'GET', () => []],
+  [/^\/api\/libraries\/1\/player\/sessions$/, 'GET', () => []],
+  [/^\/api\/libraries\/1\/playlists$/, 'GET', () => []],
   [
-    /^\/api\/servers\/1\/ratings\/(\d+)$/,
+    /^\/api\/libraries\/1\/ratings\/(\d+)$/,
     'GET',
     (_b, u) => ({ rating_key: Number(u.pathname.split('/').pop()), item_type: 'album', user_rating: 7 }),
   ],
-  [/^\/api\/servers\/1\/player\/queues$/, 'POST', (b) => newQueue(b as QueueAsk)],
+  [/^\/api\/libraries\/1\/player\/queues$/, 'POST', (b) => newQueue(b as QueueAsk)],
   // Your own stations' next tracks: from anywhere in the library, none it has played.
   [
-    /^\/api\/servers\/1\/radio\/next$/,
+    /^\/api\/libraries\/1\/radio\/next$/,
     'POST',
     (b) => {
       const ask = b as { history?: number[]; count?: number }
@@ -424,9 +424,9 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
       }
     },
   ],
-  [/^\/api\/servers\/1\/player\/queues\/\d+$/, 'GET', () => playing],
+  [/^\/api\/libraries\/1\/player\/queues\/\d+$/, 'GET', () => playing],
   [
-    /^\/api\/servers\/1\/player\/queues\/\d+\/items$/,
+    /^\/api\/libraries\/1\/player\/queues\/\d+\/items$/,
     'POST',
     (b) =>
       changed((items) => {
@@ -436,7 +436,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
       }),
   ],
   [
-    /^\/api\/servers\/1\/player\/queues\/\d+\/items\/\d+\/move$/,
+    /^\/api\/libraries\/1\/player\/queues\/\d+\/items\/\d+\/move$/,
     'POST',
     (b, url) =>
       changed((items) => {
@@ -450,7 +450,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
       }),
   ],
   [
-    /^\/api\/servers\/1\/player\/queues\/\d+\/shuffle$/,
+    /^\/api\/libraries\/1\/player\/queues\/\d+\/shuffle$/,
     'POST',
     (b) =>
       changed(
@@ -461,7 +461,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
       ),
   ],
   [
-    /^\/api\/servers\/1\/player\/queues\/\d+\/items\/\d+$/,
+    /^\/api\/libraries\/1\/player\/queues\/\d+\/items\/\d+$/,
     'DELETE',
     (_, url) =>
       changed((items) => {
@@ -472,19 +472,19 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
         )
       }),
   ],
-  [/^\/api\/servers\/1\/player\/timeline$/, 'POST', () => null],
+  [/^\/api\/libraries\/1\/player\/timeline$/, 'POST', () => null],
   [
-    /^\/api\/servers\/1\/player\/tracks\/\d+\/lyrics$/,
+    /^\/api\/libraries\/1\/player\/tracks\/\d+\/lyrics$/,
     'GET',
     () => ({ kind: 'synced', lines: LYRICS.map((text, k) => ({ time_ms: k * 5000, text, words: [] })) }),
   ],
   [
-    /^\/api\/servers\/1\/library\/albums$/,
+    /^\/api\/libraries\/1\/library\/albums$/,
     'GET',
     () => ({ items: MUSIC.map((_, i) => albumItem(i)), total: N, offset: 0, types: { Album: N } }),
   ],
   [
-    /^\/api\/servers\/1\/library\/albums\/\d+$/,
+    /^\/api\/libraries\/1\/library\/albums\/\d+$/,
     'GET',
     (_, url) => {
       const a = which(url, 200)
@@ -504,7 +504,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
     },
   ],
   [
-    /^\/api\/servers\/1\/library\/artists\/\d+$/,
+    /^\/api\/libraries\/1\/library\/artists\/\d+$/,
     'GET',
     (_, url) => {
       const a = which(url, 100)
@@ -530,10 +530,10 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
       }
     },
   ],
-  [/^\/api\/servers\/1\/library\/artists\/\d+\/members$/, 'GET', () => ({ status: 'none', members: [] })],
+  [/^\/api\/libraries\/1\/library\/artists\/\d+\/members$/, 'GET', () => ({ status: 'none', members: [] })],
   // An artist's picture, from their page (the owner's): the record, and pictures to choose from.
   [
-    /^\/api\/servers\/1\/artwork\/artists\/\d+$/,
+    /^\/api\/libraries\/1\/artwork\/artists\/\d+$/,
     'GET',
     (_, url) => {
       const a = which(url, 100)
@@ -552,7 +552,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
     },
   ],
   [
-    /^\/api\/servers\/1\/artwork\/artists\/\d+\/candidates$/,
+    /^\/api\/libraries\/1\/artwork\/artists\/\d+\/candidates$/,
     'GET',
     () => ({
       candidates: [0, 1, 2, 3, 4, 5].map((k) => ({
@@ -567,7 +567,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
     }),
   ],
   [
-    /^\/api\/servers\/1\/library\/tags$/,
+    /^\/api\/libraries\/1\/library\/tags$/,
     'GET',
     () => [
       { id: 1, kind: 'genre', name: 'Art Rock', count: 4 },
@@ -575,7 +575,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
     ],
   ],
   [
-    /^\/api\/servers\/1\/playlist-art\/presets$/,
+    /^\/api\/libraries\/1\/playlist-art\/presets$/,
     'GET',
     () => [
       preset(1, 'Sunset', {}, true),
@@ -584,7 +584,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
     ],
   ],
   [
-    /^\/api\/servers\/1\/playlist-art\/preview$/,
+    /^\/api\/libraries\/1\/playlist-art\/preview$/,
     'POST',
     (b) => {
       const st = b as { style: { colors: string[] }; title: string }
@@ -598,10 +598,10 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
       }
     },
   ],
-  [/^\/api\/servers\/1\/mixes$/, 'GET', () => []],
+  [/^\/api\/libraries\/1\/mixes$/, 'GET', () => []],
   // Tracks to put on a mix: by title or band.
   [
-    /^\/api\/servers\/1\/mixes\/search$/,
+    /^\/api\/libraries\/1\/mixes\/search$/,
     'GET',
     (_, url) => {
       const q = (url.searchParams.get('q') ?? '').toLowerCase()
@@ -649,7 +649,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
     }),
   ],
   [
-    /^\/api\/servers\/1\/library\/artists$/,
+    /^\/api\/libraries\/1\/library\/artists$/,
     'GET',
     () => ({
       items: ARTISTS.map((_, a) => ({
@@ -664,12 +664,12 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
       limit: 100,
     }),
   ],
-  [/^\/api\/servers\/1\/library\/albums\/index$/, 'GET', () => []],
+  [/^\/api\/libraries\/1\/library\/albums\/index$/, 'GET', () => []],
   [/^\/api\/live\/artists\/1$/, 'GET', () => []],
   [/^\/api\/live\/artists\/1\/\d+\/gigs$/, 'GET', () => []],
   [/^\/api\/artwork\/fonts$/, 'GET', () => []],
   [
-    /^\/api\/servers\/1\/library\/artists\/\d+\/neighbours$/,
+    /^\/api\/libraries\/1\/library\/artists\/\d+\/neighbours$/,
     'GET',
     (_, url) => {
       const a = Number(/artists\/(\d+)/.exec(url.pathname)![1]) - 100
@@ -678,8 +678,8 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
     },
   ],
   [/^\/api\/gigs\/artist\/1\/\d+$/, 'GET', () => []],
-  [/^\/api\/servers\/1\/library\/artists\/\d+\/appears-on$/, 'GET', () => ({ albums: [] })],
-  [/^\/api\/servers\/1\/library\/artists\/\d+\/covers$/, 'GET', () => ({ covers: [], covered: [] })],
+  [/^\/api\/libraries\/1\/library\/artists\/\d+\/appears-on$/, 'GET', () => ({ albums: [] })],
+  [/^\/api\/libraries\/1\/library\/artists\/\d+\/covers$/, 'GET', () => ({ covers: [], covered: [] })],
   // Music news.
   [
     /^\/api\/news$/,
@@ -734,13 +734,13 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
   ],
   // Heard so far.
   [
-    /^\/api\/servers\/1\/library\/heard$/,
+    /^\/api\/libraries\/1\/library\/heard$/,
     'GET',
     () => ({ heard: 35912, songs: 94498, share: 38, artists_heard: 812, artists: 1367, albums_heard: 4120, albums: 7790 }),
   ],
   // Plex's collections.
   [
-    /^\/api\/servers\/1\/library\/collections$/,
+    /^\/api\/libraries\/1\/library\/collections$/,
     'GET',
     () => [
       { rating_key: 950, title: 'Rainy Sundays', thumb: albumItem(3).thumb, kind: 'album', count: 6, summary: null },
@@ -748,7 +748,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
     ],
   ],
   [
-    /^\/api\/servers\/1\/library\/collections\/\d+$/,
+    /^\/api\/libraries\/1\/library\/collections\/\d+$/,
     'GET',
     () => ({
       collection: {
@@ -771,7 +771,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
   ],
   // Islands and hubs: the artists by how many of their similar artists are in the library.
   [
-    /^\/api\/servers\/1\/library\/artist-links$/,
+    /^\/api\/libraries\/1\/library\/artist-links$/,
     'GET',
     (_, url) => {
       const hubs = url.searchParams.get('order') !== 'islands'
@@ -867,7 +867,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
       ].map((name, i) => ({ name, listens: 640 - i * 71, last_listened_at: '2026-11-20T18:00:00Z' })),
   ],
   [
-    /^\/api\/servers\/1\/library\/artists\/\d+\/sounds-like$/,
+    /^\/api\/libraries\/1\/library\/artists\/\d+\/sounds-like$/,
     'GET',
     (_, url) => {
       const a = Number(/artists\/(\d+)/.exec(url.pathname)![1]) - 100
@@ -962,7 +962,7 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
           .clone()
           .json()
           .catch(() => null)
-  if (url.pathname === '/api/servers/1/library/tracks') {
+  if (url.pathname === '/api/libraries/1/library/tracks') {
     const o = Number(url.searchParams.get('offset') ?? 0),
       l = Number(url.searchParams.get('limit') ?? 100),
       total = 4812

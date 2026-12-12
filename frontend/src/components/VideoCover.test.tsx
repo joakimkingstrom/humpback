@@ -13,7 +13,7 @@ const motion = (reduced: boolean) =>
 it('plays the video cover, muted and looping, only while the pointer is on it', () => {
   motion(false)
   render(
-    <VideoCover video="/api/servers/1/library/albums/200/video">
+    <VideoCover video="/api/libraries/1/library/albums/200/video">
       <img alt="OK Computer" />
     </VideoCover>,
   )
@@ -22,7 +22,7 @@ it('plays the video cover, muted and looping, only while the pointer is on it', 
   const cover = screen.getByAltText('OK Computer').parentElement!
   fireEvent.pointerEnter(cover)
   const video = screen.getByTestId('video-cover') as HTMLVideoElement
-  expect(video.getAttribute('src')).toBe('/api/servers/1/library/albums/200/video')
+  expect(video.getAttribute('src')).toBe('/api/libraries/1/library/albums/200/video')
   expect(video.muted && video.loop).toBe(true)
   fireEvent.pointerLeave(cover)
   expect(screen.queryByTestId('video-cover')).not.toBeInTheDocument()

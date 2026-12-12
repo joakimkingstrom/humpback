@@ -30,13 +30,13 @@ GOOD_ENOUGH = 0.75
 CHUNK = 5000
 
 
-async def _answers(db: AsyncSession, server_id: int, dial: str) -> int:
+async def _answers(db: AsyncSession, library_id: int, dial: str) -> int:
     return (
         await db.scalar(
             select(func.count())
             .select_from(SonicHeavierRound)
             .where(
-                SonicHeavierRound.server_id == server_id,
+                SonicHeavierRound.library_id == library_id,
                 SonicHeavierRound.dial == dial,
                 SonicHeavierRound.choice.is_not(None),
             )
@@ -56,17 +56,17 @@ def _places(scores: Any) -> Any:
     return (low + high) / (len(scores) - 1) - 1
 
 
-async def place(db: AsyncSession, data_dir: Path, server_id: int) -> dict[str, int]:
+async def place(db: AsyncSession, data_dir: Path, library_id: int) -> dict[str, int]:
     """Work out the server's tracks' places on each dial that has new answers or newly
     analysed tracks. Returns the tracks placed, by dial (0: the dial isn't good enough yet,
     and its places were taken away)."""
-    found = await db.get(SonicImport, server_id)
+    found = await db.get(SonicImport, library_id)
     if found is None:
         return {}
     audio_ids = list(
         await db.scalars(
             select(TrackAnalysis.audio_id)
-            .where(TrackAnalysis.server_id == server_id)
+            .where(TrackAnalysis.library_id == library_id)
             .distinct()
             .order_by(TrackAnalysis.audio_id)
         )
@@ -74,7 +74,7 @@ async def place(db: AsyncSession, data_dir: Path, server_id: int) -> dict[str, i
     done: dict[str, int] = {}
     state = dict(found.dials or {})
     for dial in sonic_rounds.DIALS:
-        answers = await _answers(db, server_id, dial)
+        answers = await _answers(db, library_id, dial)
         before = state.get(dial) or {}
         # (The words at its ends, once the analyser has worked them out: a first guess.)
         words = sonic_words.start(data_dir, dial) is not None
@@ -84,29 +84,29 @@ async def place(db: AsyncSession, data_dir: Path, server_id: int) -> dict[str, i
             words,
         ):
             continue
-        known = await sonic_rounds.taught(db, data_dir, None, server_id, dial)
+        known = await sonic_rounds.taught(db, data_dir, None, library_id, dial)
         agreement = dict(known.sets).get(known.best or "", 0.0)
         column = getattr(TrackAnalysis, dial)
         good = known.guess or agreement >= GOOD_ENOUGH
         if not known.taught or not good or len(audio_ids) < 2:
             await db.execute(
                 update(TrackAnalysis)
-                .where(TrackAnalysis.server_id == server_id, column.is_not(None))
+                .where(TrackAnalysis.library_id == library_id, column.is_not(None))
                 .values({dial: None})
             )
             placed = 0
         else:
-            places = await _all(db, data_dir, server_id, audio_ids, known)
+            places = await _all(db, data_dir, library_id, audio_ids, known)
             for start in range(0, len(audio_ids), CHUNK):
                 await db.execute(
                     text(
                         f"UPDATE track_analyses t SET {dial} = v.place"  # noqa: S608 (a dial's name)
                         " FROM unnest(CAST(:ids AS text[]), CAST(:places AS float8[]))"
                         " AS v(audio_id, place)"
-                        " WHERE t.server_id = :server_id AND t.audio_id = v.audio_id"
+                        " WHERE t.library_id = :library_id AND t.audio_id = v.audio_id"
                     ),
                     {
-                        "server_id": server_id,
+                        "library_id": library_id,
                         "ids": audio_ids[start : start + CHUNK],
                         "places": [round(float(p), 4) for p in places[start : start + CHUNK]],
                     },
@@ -124,33 +124,33 @@ async def place(db: AsyncSession, data_dir: Path, server_id: int) -> dict[str, i
         done[dial] = placed
     if done:
         found.dials = state
-    done |= await _place_own(db, data_dir, server_id, audio_ids)
+    done |= await _place_own(db, data_dir, library_id, audio_ids)
     if done:
         await db.commit()
     return done
 
 
 async def _all(
-    db: AsyncSession, data_dir: Path, server_id: int, audio_ids: list[str], known: Any
+    db: AsyncSession, data_dir: Path, library_id: int, audio_ids: list[str], known: Any
 ) -> Any:
     """Every one of these tracks' place on a taught dial."""
     scores = []
     for start in range(0, len(audio_ids), CHUNK):
         ids = audio_ids[start : start + CHUNK]
-        measures, vectors = await sonic_rounds.numbers(db, data_dir, server_id, ids)
+        measures, vectors = await sonic_rounds.numbers(db, data_dir, library_id, ids)
         scores.append(await asyncio.to_thread(known.scores, measures, vectors, ids))
     return _places(np.concatenate(scores))
 
 
 async def _place_own(
-    db: AsyncSession, data_dir: Path, server_id: int, audio_ids: list[str]
+    db: AsyncSession, data_dir: Path, library_id: int, audio_ids: list[str]
 ) -> dict[str, int]:
     """The same for the server's own dials (humpback.sonic_own), into
     `track_analyses.own`. One made from examples is used as a first guess until it has
     answers enough to be scored; from then on it has to be good enough, as the others."""
     done: dict[str, int] = {}
-    for own in await sonic_own.dials(db, server_id):
-        answers = await _answers(db, server_id, own.slug)
+    for own in await sonic_own.dials(db, library_id):
+        answers = await _answers(db, library_id, own.slug)
         before = own.state or {}
         words = sonic_words.start(data_dir, own.slug) is not None
         if (before.get("answers"), before.get("tracks"), bool(before.get("words"))) == (
@@ -159,19 +159,19 @@ async def _place_own(
             words,
         ):
             continue
-        known = await sonic_rounds.taught(db, data_dir, None, server_id, own.slug)
+        known = await sonic_rounds.taught(db, data_dir, None, library_id, own.slug)
         agreement = dict(known.sets).get(known.best or "", 0.0)
         use = known.taught and len(audio_ids) >= 2 and (known.guess or agreement >= GOOD_ENOUGH)
         if not use:
             await db.execute(
                 text(
                     "UPDATE track_analyses SET own = own - CAST(:slug AS text)"
-                    " WHERE server_id = :server_id AND own ? CAST(:slug AS text)"
+                    " WHERE library_id = :library_id AND own ? CAST(:slug AS text)"
                 ),
-                {"server_id": server_id, "slug": own.slug},
+                {"library_id": library_id, "slug": own.slug},
             )
         else:
-            places = await _all(db, data_dir, server_id, audio_ids, known)
+            places = await _all(db, data_dir, library_id, audio_ids, known)
             for start in range(0, len(audio_ids), CHUNK):
                 await db.execute(
                     text(
@@ -179,10 +179,10 @@ async def _place_own(
                         " || jsonb_build_object(CAST(:slug AS text), v.place)"
                         " FROM unnest(CAST(:ids AS text[]), CAST(:places AS float8[]))"
                         " AS v(audio_id, place)"
-                        " WHERE t.server_id = :server_id AND t.audio_id = v.audio_id"
+                        " WHERE t.library_id = :library_id AND t.audio_id = v.audio_id"
                     ),
                     {
-                        "server_id": server_id,
+                        "library_id": library_id,
                         "slug": own.slug,
                         "ids": audio_ids[start : start + CHUNK],
                         "places": [round(float(p), 4) for p in places[start : start + CHUNK]],
@@ -214,20 +214,20 @@ def _digits(scores: Any, low: float, high: float) -> str:
     return "".join(str(int(p)) for p in np.clip(places, 0, STEPS - 1))
 
 
-async def draw(db: AsyncSession, data_dir: Path, sonic_db: Path, server_id: int) -> dict[str, int]:
+async def draw(db: AsyncSession, data_dir: Path, sonic_db: Path, library_id: int) -> dict[str, int]:
     """Work out each dial along every analysed track, a digit for every ten seconds of it
     (`track_analyses.curves`: {"heavy": "0013468…", "energy": …}), for the player's progress
     bar. Only CLAP's numbers are kept for every ten seconds, so a dial is drawn only when
     CLAP's numbers alone agree well enough with the answers; otherwise its curves are taken
     away. Done again when there are new answers or newly analysed tracks. Returns the tracks
     drawn, by dial."""
-    found = await db.get(SonicImport, server_id)
+    found = await db.get(SonicImport, library_id)
     if found is None:
         return {}
     tracks = (
         await db.scalar(
             select(func.count(TrackAnalysis.audio_id.distinct())).where(
-                TrackAnalysis.server_id == server_id
+                TrackAnalysis.library_id == library_id
             )
         )
         or 0
@@ -235,21 +235,21 @@ async def draw(db: AsyncSession, data_dir: Path, sonic_db: Path, server_id: int)
     done: dict[str, int] = {}
     state = dict(found.dials or {})
     for dial in sonic_rounds.DIALS:
-        answers = await _answers(db, server_id, dial)
+        answers = await _answers(db, library_id, dial)
         before = (state.get(dial) or {}).get("curve") or {}
         if (before.get("answers"), before.get("tracks")) == (answers, tracks):
             continue
-        known = await sonic_rounds.taught(db, data_dir, None, server_id, dial)
+        known = await sonic_rounds.taught(db, data_dir, None, library_id, dial)
         drawn = 0
         if known.clap is not None and known.clap[0] >= GOOD_ENOUGH:
-            drawn = await _draw(db, sonic_db, server_id, dial, known.clap[1])
+            drawn = await _draw(db, sonic_db, library_id, dial, known.clap[1])
         else:
             await db.execute(
                 text(
                     "UPDATE track_analyses SET curves = curves - :dial"
-                    " WHERE server_id = :server_id AND curves ? :dial"
+                    " WHERE library_id = :library_id AND curves ? :dial"
                 ),
-                {"server_id": server_id, "dial": dial},
+                {"library_id": library_id, "dial": dial},
             )
         state[dial] = {
             **(state.get(dial) or {}),
@@ -262,10 +262,10 @@ async def draw(db: AsyncSession, data_dir: Path, sonic_db: Path, server_id: int)
     return done
 
 
-async def _draw(db: AsyncSession, sonic_db: Path, server_id: int, dial: str, weights: Any) -> int:
+async def _draw(db: AsyncSession, sonic_db: Path, library_id: int, dial: str, weights: Any) -> int:
     ours = set(
         await db.scalars(
-            select(TrackAnalysis.audio_id).where(TrackAnalysis.server_id == server_id).distinct()
+            select(TrackAnalysis.audio_id).where(TrackAnalysis.library_id == library_id).distinct()
         )
     )
     weights = np.asarray(weights, dtype=np.float32)
@@ -294,10 +294,10 @@ async def _draw(db: AsyncSession, sonic_db: Path, server_id: int, dial: str, wei
                 " coalesce(t.curves, '{}'::jsonb)"
                 " || jsonb_build_object(CAST(:dial AS text), v.curve)"
                 " FROM unnest(CAST(:ids AS text[]), CAST(:curves AS text[])) AS v(audio_id, curve)"
-                " WHERE t.server_id = :server_id AND t.audio_id = v.audio_id"
+                " WHERE t.library_id = :library_id AND t.audio_id = v.audio_id"
             ),
             {
-                "server_id": server_id,
+                "library_id": library_id,
                 "dial": dial,
                 "ids": chunk,
                 "curves": [_digits(scores[a], float(low), float(high)) for a in chunk],

@@ -5,32 +5,32 @@ import { libraryKeys } from './library'
 /** The two pictures of an artist's header. */
 export type HeaderPicture = 'background' | 'logo'
 
-const key = (serverId: number, artist: number, kind: HeaderPicture) => ['artist-header', serverId, artist, kind] as const
-const path = (serverId: number, artist: number, kind: HeaderPicture) => ({
-  params: { path: { server_id: serverId, rating_key: artist, kind } },
+const key = (libraryId: number, artist: number, kind: HeaderPicture) => ['artist-header', libraryId, artist, kind] as const
+const path = (libraryId: number, artist: number, kind: HeaderPicture) => ({
+  params: { path: { library_id: libraryId, rating_key: artist, kind } },
 })
 
 /** An artist's header pictures or logos to choose from (fanart.tv's; logos only with a
  * see-through background), and which is chosen. The server's owner only. */
-export function useHeaderChoices(serverId: number, artist: number, kind: HeaderPicture) {
+export function useHeaderChoices(libraryId: number, artist: number, kind: HeaderPicture) {
   return useQuery({
-    queryKey: key(serverId, artist, kind),
+    queryKey: key(libraryId, artist, kind),
     queryFn: () =>
-      unwrap(api.GET('/api/servers/{server_id}/library/artists/{rating_key}/fanart/{kind}/choices', path(serverId, artist, kind))),
+      unwrap(api.GET('/api/libraries/{library_id}/library/artists/{rating_key}/fanart/{kind}/choices', path(libraryId, artist, kind))),
   })
 }
 
 /** Pictures from the image search for a header: of the artist, or what `q` asks for. Only
  * ones wide enough, wide and big ones first. */
-export function useHeaderSearch(serverId: number, artist: number, q: string, enabled: boolean) {
+export function useHeaderSearch(libraryId: number, artist: number, q: string, enabled: boolean) {
   return useQuery({
-    queryKey: [...key(serverId, artist, 'background'), 'search', q],
+    queryKey: [...key(libraryId, artist, 'background'), 'search', q],
     enabled,
     staleTime: 10 * 60_000,
     queryFn: () =>
       unwrap(
-        api.GET('/api/servers/{server_id}/library/artists/{rating_key}/fanart/background/search', {
-          params: { path: { server_id: serverId, rating_key: artist }, query: { q: q || undefined } },
+        api.GET('/api/libraries/{library_id}/library/artists/{rating_key}/fanart/background/search', {
+          params: { path: { library_id: libraryId, rating_key: artist }, query: { q: q || undefined } },
         }),
       ),
   })
@@ -46,21 +46,21 @@ export type HeaderChoice = string | File | { token: string; thumb: string } | nu
 
 /** Everything chosen in the editor, kept in one go: the logo, the picture, then which part
  * of the picture shows. What's undefined stays as it is. */
-export function useSaveHeader(serverId: number, artist: number) {
+export function useSaveHeader(libraryId: number, artist: number) {
   const qc = useQueryClient()
   const put = async (kind: HeaderPicture, picture: HeaderChoice) => {
     if (picture === null)
-      await unwrap(api.DELETE('/api/servers/{server_id}/library/artists/{rating_key}/fanart/{kind}', path(serverId, artist, kind)))
+      await unwrap(api.DELETE('/api/libraries/{library_id}/library/artists/{rating_key}/fanart/{kind}', path(libraryId, artist, kind)))
     else if (picture instanceof File)
       await postRaw<null>(
-        `/api/servers/${serverId}/library/artists/${artist}/fanart/${kind}`,
+        `/api/libraries/${libraryId}/library/artists/${artist}/fanart/${kind}`,
         picture,
         picture.type || 'application/octet-stream',
       )
     else
       await unwrap(
-        api.PUT('/api/servers/{server_id}/library/artists/{rating_key}/fanart/{kind}', {
-          ...path(serverId, artist, kind),
+        api.PUT('/api/libraries/{library_id}/library/artists/{rating_key}/fanart/{kind}', {
+          ...path(libraryId, artist, kind),
           body: typeof picture === 'string' ? { id: picture } : { token: picture.token },
         }),
       )
@@ -71,17 +71,17 @@ export function useSaveHeader(serverId: number, artist: number) {
       if (to.background !== undefined) await put('background', to.background)
       if (to.view !== undefined)
         await unwrap(
-          api.PUT('/api/servers/{server_id}/library/artists/{rating_key}/fanart/background/spot', {
-            params: { path: { server_id: serverId, rating_key: artist } },
+          api.PUT('/api/libraries/{library_id}/library/artists/{rating_key}/fanart/background/spot', {
+            params: { path: { library_id: libraryId, rating_key: artist } },
             body: to.view,
           }),
         )
     },
     onSettled: () => {
-      void qc.invalidateQueries({ queryKey: key(serverId, artist, 'background') })
-      void qc.invalidateQueries({ queryKey: key(serverId, artist, 'logo') })
+      void qc.invalidateQueries({ queryKey: key(libraryId, artist, 'background') })
+      void qc.invalidateQueries({ queryKey: key(libraryId, artist, 'logo') })
       // (The artist's page says what its header has.)
-      void qc.invalidateQueries({ queryKey: libraryKeys.library(serverId) })
+      void qc.invalidateQueries({ queryKey: libraryKeys.library(libraryId) })
     },
   })
 }

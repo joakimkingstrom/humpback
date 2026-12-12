@@ -65,7 +65,7 @@ def test_interleave_with_one_artist_keeps_order() -> None:
 
 
 async def queue(client: httpx.AsyncClient, sid: int, **body: object) -> list[int]:
-    resp = await client.post(f"/api/servers/{sid}/rate/queue", json=body, headers=CSRF)
+    resp = await client.post(f"/api/libraries/{sid}/rate/queue", json=body, headers=CSRF)
     assert resp.status_code == 200, resp.text
     return [i["rating_key"] for i in resp.json()]
 
@@ -105,7 +105,7 @@ async def test_queues(app: FastAPI, plex: FakePlex) -> None:
     ) == [305]
 
     resp = await owner.post(
-        f"/api/servers/{sid}/rate/queue",
+        f"/api/libraries/{sid}/rate/queue",
         json={"kind": "track", "pool": "all", "order": "plays", "limit": 50},
         headers=CSRF,
     )
@@ -194,37 +194,37 @@ async def test_rating_and_undo(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
 
     rated = await owner.post(
-        f"/api/servers/{sid}/ratings", json={"rating_key": 303, "rating": 7}, headers=CSRF
+        f"/api/libraries/{sid}/ratings", json={"rating_key": 303, "rating": 7}, headers=CSRF
     )
     assert rated.status_code == 200, rated.text
     assert rated.json() == {"rating_key": 303, "item_type": "track", "user_rating": 7.0}
     # (Read back one item at a time, for the quick menu's stars.)
-    one = await owner.get(f"/api/servers/{sid}/ratings/303")
+    one = await owner.get(f"/api/libraries/{sid}/ratings/303")
     assert one.json() == {"rating_key": 303, "item_type": "track", "user_rating": 7.0}
-    assert (await owner.get(f"/api/servers/{sid}/ratings/999999")).status_code == 404
-    album = (await owner.get(f"/api/servers/{sid}/library/albums/201")).json()
+    assert (await owner.get(f"/api/libraries/{sid}/ratings/999999")).status_code == 404
+    album = (await owner.get(f"/api/libraries/{sid}/library/albums/201")).json()
     assert {t["title"]: t["user_rating"] for t in album["tracks"]}["Lucky"] == 7.0
     assert 303 not in await queue(owner, sid, kind="track", pool="unrated", limit=50)
 
     cleared = await owner.post(
-        f"/api/servers/{sid}/ratings", json={"rating_key": 303, "rating": None}, headers=CSRF
+        f"/api/libraries/{sid}/ratings", json={"rating_key": 303, "rating": None}, headers=CSRF
     )
     assert cleared.json()["user_rating"] is None
 
     await owner.post(
-        f"/api/servers/{sid}/ratings", json={"rating_key": 202, "rating": 9}, headers=CSRF
+        f"/api/libraries/{sid}/ratings", json={"rating_key": 202, "rating": 9}, headers=CSRF
     )
-    undo = await owner.post(f"/api/servers/{sid}/ratings/undo", headers=CSRF)
+    undo = await owner.post(f"/api/libraries/{sid}/ratings/undo", headers=CSRF)
     assert undo.json() == {"rating_key": 202, "item_type": "album", "user_rating": None}
-    undo = await owner.post(f"/api/servers/{sid}/ratings/undo", headers=CSRF)
+    undo = await owner.post(f"/api/libraries/{sid}/ratings/undo", headers=CSRF)
     assert undo.json()["user_rating"] == 7.0  # the clear is undone: back to 7
-    undo = await owner.post(f"/api/servers/{sid}/ratings/undo", headers=CSRF)
+    undo = await owner.post(f"/api/libraries/{sid}/ratings/undo", headers=CSRF)
     assert undo.json()["user_rating"] is None
-    assert (await owner.post(f"/api/servers/{sid}/ratings/undo", headers=CSRF)).status_code == 404
+    assert (await owner.post(f"/api/libraries/{sid}/ratings/undo", headers=CSRF)).status_code == 404
 
     assert (
         await owner.post(
-            f"/api/servers/{sid}/ratings", json={"rating_key": 303, "rating": 11}, headers=CSRF
+            f"/api/libraries/{sid}/ratings", json={"rating_key": 303, "rating": 11}, headers=CSRF
         )
     ).status_code == 422
 
@@ -234,12 +234,12 @@ async def test_nothing_is_rated_in_a_plex_library(app: FastAPI, plex: FakePlex) 
     """A Plex library is only read: a rating is refused, and nothing is sent to Plex."""
     owner, sid = await owner_with_library(app, plex)
     refused = await owner.post(
-        f"/api/servers/{sid}/ratings", json={"rating_key": 303, "rating": 4}, headers=CSRF
+        f"/api/libraries/{sid}/ratings", json={"rating_key": 303, "rating": 4}, headers=CSRF
     )
     assert refused.status_code == 409, refused.text
     assert "bring it over" in refused.json()["detail"]
-    assert (await owner.post(f"/api/servers/{sid}/ratings/undo", headers=CSRF)).status_code == 409
-    album = (await owner.get(f"/api/servers/{sid}/library/albums/201")).json()
+    assert (await owner.post(f"/api/libraries/{sid}/ratings/undo", headers=CSRF)).status_code == 409
+    album = (await owner.get(f"/api/libraries/{sid}/library/albums/201")).json()
     assert {t["title"]: t["user_rating"] for t in album["tracks"]}["Lucky"] is None
 
 
@@ -254,27 +254,27 @@ async def test_library_plays_include_the_listening_history(app: FastAPI, plex: F
         + [(30, "Radiohead", "OK Computer", "Paranoid Android")],
     )
     # Before the per-item counts are refreshed, detail pages already include the history.
-    portishead = (await owner.get(f"/api/servers/{sid}/library/artists/101")).json()
+    portishead = (await owner.get(f"/api/libraries/{sid}/library/artists/101")).json()
     assert portishead["plays"] == 8
-    dummy = (await owner.get(f"/api/servers/{sid}/library/albums/202")).json()
+    dummy = (await owner.get(f"/api/libraries/{sid}/library/albums/202")).json()
     assert dummy["plays"] == 8
 
     await refresh(owner)
     by_plays = (
-        await owner.get(f"/api/servers/{sid}/library/artists", params={"sort": "plays"})
+        await owner.get(f"/api/libraries/{sid}/library/artists", params={"sort": "plays"})
     ).json()["items"]
     assert [(a["title"], a["plays"]) for a in by_plays][:2] == [("Portishead", 8), ("Radiohead", 1)]
     # Plex's own count wins where it's higher (Paranoid Android: 5 Plex plays, 1 listen).
-    radiohead = (await owner.get(f"/api/servers/{sid}/library/artists/100")).json()
+    radiohead = (await owner.get(f"/api/libraries/{sid}/library/artists/100")).json()
     assert {t["title"]: t["plays"] for t in radiohead["top_tracks"]}["Paranoid Android"] == 5
-    status = (await owner.get(f"/api/servers/{sid}/sync")).json()
+    status = (await owner.get(f"/api/libraries/{sid}/sync")).json()
     assert status["counts"]["plays"] == 5 + 8  # per song: the higher of the two
 
 
 @pytest.mark.db
 async def test_queue_genre_filter(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    tags = (await owner.get(f"/api/servers/{sid}/library/tags", params={"kind": "genre"})).json()
+    tags = (await owner.get(f"/api/libraries/{sid}/library/tags", params={"kind": "genre"})).json()
     trip_hop = next(t["id"] for t in tags if t["name"] == "Trip Hop")
     rock = next(t["id"] for t in tags if t["name"] == "Rock")
     # Glory Box inherits Trip Hop from Portishead (its album has no genre of its own).
@@ -291,7 +291,7 @@ async def test_queue_genre_filter(app: FastAPI, plex: FakePlex) -> None:
     ]
     # Moods and styles too; an artist matches through an album's tags (Paranoid is only
     # on OK Computer).
-    moods = (await owner.get(f"/api/servers/{sid}/library/tags", params={"kind": "mood"})).json()
+    moods = (await owner.get(f"/api/libraries/{sid}/library/tags", params={"kind": "mood"})).json()
     paranoid = next(t["id"] for t in moods if t["name"] == "Paranoid")
     assert await queue(owner, sid, kind="artist", pool="all", tag_id=paranoid, limit=50) == [100]
 
@@ -299,7 +299,7 @@ async def test_queue_genre_filter(app: FastAPI, plex: FakePlex) -> None:
 @pytest.mark.db
 async def test_your_ratings_newest_first(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    base = f"/api/servers/{sid}/ratings"
+    base = f"/api/libraries/{sid}/ratings"
 
     def summary(page: dict) -> list[tuple]:
         return [(i["kind"], i["title"], i["subtitle"], i["user_rating"]) for i in page["items"]]
@@ -333,7 +333,7 @@ async def test_your_ratings_newest_first(app: FastAPI, plex: FakePlex) -> None:
 @pytest.mark.db
 async def test_undo_one_rating(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    base = f"/api/servers/{sid}/ratings"
+    base = f"/api/libraries/{sid}/ratings"
 
     async def listed() -> dict[int, dict]:
         return {i["rating_key"]: i for i in (await owner.get(base)).json()["items"]}

@@ -21,11 +21,11 @@ function about(kind: MergeKind, side: MergeSide): string {
   return parts.filter(Boolean).join(' · ')
 }
 
-function Side({ serverId, kind, side }: { serverId: number; kind: MergeKind; side: MergeSide }) {
+function Side({ libraryId, kind, side }: { libraryId: number; kind: MergeKind; side: MergeSide }) {
   return (
     <>
       <Artwork
-        serverId={serverId}
+        libraryId={libraryId}
         path={side.thumb}
         title={side.title}
         size={96}
@@ -50,14 +50,14 @@ function Side({ serverId, kind, side }: { serverId: number; kind: MergeKind; sid
  * tracks become part of it. The files aren't changed.
  */
 export function MergeDialog({
-  serverId,
+  libraryId,
   kind,
   itemKey,
   title,
   onClose,
   onMerged,
 }: {
-  serverId: number
+  libraryId: number
   kind: MergeKind
   itemKey: number
   title: string
@@ -69,7 +69,7 @@ export function MergeDialog({
   const [other, setOther] = useState<MergeSide | null>(null)
   const [keep, setKeep] = useState<number | null>(null)
   const found = useMergeCandidates(kind, itemKey, query.trim())
-  const merge = useMerge(serverId)
+  const merge = useMerge(libraryId)
   const item = found.data?.item
   const what = kind === 'artist' ? 'artist' : 'album'
 
@@ -95,7 +95,7 @@ export function MergeDialog({
                     kept === side.rating_key ? 'border-accent bg-surface-2' : 'border-border hover:bg-surface-2'
                   }`}
                 >
-                  <Side serverId={serverId} kind={kind} side={side} />
+                  <Side libraryId={libraryId} kind={kind} side={side} />
                 </button>
               </li>
             ))}
@@ -168,7 +168,7 @@ export function MergeDialog({
                   }}
                   className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-surface-2"
                 >
-                  <Side serverId={serverId} kind={kind} side={side} />
+                  <Side libraryId={libraryId} kind={kind} side={side} />
                 </button>
               </li>
             ))}
@@ -180,9 +180,9 @@ export function MergeDialog({
 }
 
 /** What's been merged by hand, each to take back (Settings → Library → Merges). */
-export function MergedCard({ serverId }: { serverId: number }) {
+export function MergedCard({ libraryId }: { libraryId: number }) {
   const merges = useMerges()
-  const back = useTakeBackMerge(serverId)
+  const back = useTakeBackMerge(libraryId)
   const rows = merges.data?.merges ?? []
   return (
     <Card title="Merged artists and albums">

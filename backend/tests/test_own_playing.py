@@ -88,7 +88,7 @@ async def _library(app: FastAPI, plex: FakePlex, root: Path) -> tuple[httpx.Asyn
     put = await owner.put(URL, json={"folder": str(root)}, headers=CSRF)
     assert put.status_code == 200, put.text
     assert (await _scanned(owner))["scan_status"] == "succeeded"
-    mine = next(s["id"] for s in (await owner.get("/api/servers")).json() if s["kind"] == "own")
+    mine = next(s["id"] for s in (await owner.get("/api/libraries")).json() if s["kind"] == "own")
     async with get_sessionmaker()() as db:
         sid = await db.scalar(select(Library.id).where(Library.kind == "own"))
     assert sid is not None
@@ -104,7 +104,9 @@ async def _library(app: FastAPI, plex: FakePlex, root: Path) -> tuple[httpx.Asyn
 
 async def _keys(sid: int) -> dict[str, int]:
     async with get_sessionmaker()() as db:
-        rows = await db.execute(select(Track.title, Track.rating_key).where(Track.server_id == sid))
+        rows = await db.execute(
+            select(Track.title, Track.rating_key).where(Track.library_id == sid)
+        )
         return {title: key for title, key in rows}
 
 
@@ -117,7 +119,7 @@ async def test_a_track_plays_from_the_media_service(
     owner, mine, sid = await _library(app, plex, folder)
     keys = await _keys(sid)
     file = folder / "Radiohead" / "OK Computer" / "06 Karma Police.flac"
-    stream = f"/api/servers/{mine}/player/tracks/{keys['Karma Police']}/stream"
+    stream = f"/api/libraries/{mine}/player/tracks/{keys['Karma Police']}/stream"
 
     whole = await owner.get(stream, params={"player": PLAYER})
     assert whole.status_code == 200, whole.text
@@ -133,12 +135,12 @@ async def test_a_track_plays_from_the_media_service(
     assert lower.headers["content-type"] == "audio/mp4" and lower.content[4:8] == b"ftyp"
 
     # How loud it is along the way, read from the file itself and kept.
-    levels = f"/api/servers/{mine}/player/tracks/{keys['Karma Police']}/levels"
+    levels = f"/api/libraries/{mine}/player/tracks/{keys['Karma Police']}/levels"
     loud = (await owner.get(levels)).json()["levels"]
     assert len(loud) == 128 and all(-90 <= v <= 0 for v in loud)
     kept = list((get_settings().data_dir / "levels").glob("*/*.json"))
     assert len(kept) == 1 and not list(kept[0].parent.glob("*.pcm"))
-    other = f"/api/servers/{mine}/player/tracks/{keys['Paranoid Android']}/levels"
+    other = f"/api/libraries/{mine}/player/tracks/{keys['Paranoid Android']}/levels"
 
     # A file that's gone since the scan: no curve, and nothing to fail over.
     file.unlink()
@@ -161,7 +163,7 @@ async def test_play_queues_are_kept_here(
 ) -> None:
     owner, mine, sid = await _library(app, plex, folder)
     keys = await _keys(sid)
-    base = f"/api/servers/{mine}/player"
+    base = f"/api/libraries/{mine}/player"
     async with get_sessionmaker()() as db:
         album = await db.scalar(
             select(Track.album_rating_key).where(Track.rating_key == keys["Karma Police"])
@@ -169,7 +171,7 @@ async def test_play_queues_are_kept_here(
         for title, lufs in (("Paranoid Android", -8.0), ("Karma Police", -12.0)):
             db.add(
                 TrackAnalysis(
-                    server_id=sid,
+                    library_id=sid,
                     rating_key=keys[title],
                     audio_id=title,
                     measures={"loudness_lufs": lufs},
@@ -269,8 +271,10 @@ async def test_play_queues_are_kept_here(
 
     # A queue is its owner's: someone else's player doesn't get it.
     friend = await signed_in(app, "friend", admin=owner)
-    theirs = next(s["id"] for s in (await friend.get("/api/servers")).json() if s["kind"] == "own")
-    other = await friend.get(f"/api/servers/{theirs}/player/queues/{qid}", headers=HEAD)
+    theirs = next(
+        s["id"] for s in (await friend.get("/api/libraries")).json() if s["kind"] == "own"
+    )
+    other = await friend.get(f"/api/libraries/{theirs}/player/queues/{qid}", headers=HEAD)
     assert other.status_code == 404
 
 
@@ -293,7 +297,7 @@ async def test_plays_and_ratings_are_kept_here(
 ) -> None:
     owner, mine, sid = await _library(app, plex, folder)
     keys = await _keys(sid)
-    base = f"/api/servers/{mine}/player"
+    base = f"/api/libraries/{mine}/player"
     made = await owner.post(
         f"{base}/queues",
         json={"kind": "songs", "rating_keys": [keys["Glory Box"], keys["Mysterons"]]},
@@ -307,7 +311,7 @@ async def test_plays_and_ratings_are_kept_here(
             row = await db.execute(
                 select(
                     UserItemState.user_rating, UserItemState.view_count, UserItemState.skip_count
-                ).where(UserItemState.server_id == sid, UserItemState.rating_key == keys[title])
+                ).where(UserItemState.library_id == sid, UserItemState.rating_key == keys[title])
             )
             return tuple(row.one())
 
@@ -353,16 +357,16 @@ async def test_plays_and_ratings_are_kept_here(
 
     # Each track is noted as it plays: left with less than most of it heard, and another
     # starting straight after, is a skip in the statistics. (What's playing now isn't in yet.)
-    skipped = (await owner.get("/api/stats/skips", params={"server_id": mine})).json()
+    skipped = (await owner.get("/api/stats/skips", params={"library_id": mine})).json()
     assert (skipped["threshold"], skipped["watching"]) == (80, True)
     assert {(i["name"], i["artist"], i["skips"], i["plays"]) for i in skipped["items"]} == {
         ("Glory Box", "Portishead", 1, 1),  # (46 s of the minute, then on to the next)
         ("Mysterons", "Portishead feat. A Guest", 1, 1),
     }
-    rate = (await owner.get("/api/stats/skip-rate", params={"server_id": mine})).json()
+    rate = (await owner.get("/api/stats/skip-rate", params={"library_id": mine})).json()
     assert (rate["skips"], rate["plays"]) == (2, 2)
     await owner.put("/api/auth/me/preferences", json={"skip_threshold": 50}, headers=CSRF)
-    lenient = (await owner.get("/api/stats/skips", params={"server_id": mine})).json()
+    lenient = (await owner.get("/api/stats/skips", params={"library_id": mine})).json()
     assert [(i["name"], i["skips"]) for i in lenient["items"]] == [("Mysterons", 1)]
     seen = await _rows(
         "SELECT client, network, max_offset_ms, duration_ms, ended_at IS NULL AS open"
@@ -375,7 +379,7 @@ async def test_plays_and_ratings_are_kept_here(
     ]
 
     # A rating is Humpback's own to keep, and to undo.
-    ratings = f"/api/servers/{mine}/ratings"
+    ratings = f"/api/libraries/{mine}/ratings"
     rated = await owner.post(
         ratings, json={"rating_key": keys["Glory Box"], "rating": 8}, headers=CSRF
     )
@@ -412,7 +416,7 @@ async def test_playlists_are_kept_here(
 
     owner, mine, sid = await _library(app, plex, folder)
     keys = await _keys(sid)
-    base = f"/api/servers/{mine}/playlists"
+    base = f"/api/libraries/{mine}/playlists"
 
     # One of Humpback's playlists (these tracks, as listed), built: it's a playlist here,
     # with a key no track has, and an image of its own.
@@ -435,14 +439,14 @@ async def test_playlists_are_kept_here(
     assert [tuple(row)[:3] for row in kept] == [("Trip", "Slow ones", wanted)]
     assert kept[0][3] is not None
     picture = await owner.get(
-        f"/api/servers/{mine}/image",
+        f"/api/libraries/{mine}/image",
         params={"path": f"/playlists/{key}/composite/1", "size": 256},
     )
     assert picture.status_code == 200 and picture.headers["content-type"] == "image/jpeg"
 
     # It plays, in its order.
     queue = await owner.post(
-        f"/api/servers/{mine}/player/queues", json={"kind": "playlist", "key": key}, headers=HEAD
+        f"/api/libraries/{mine}/player/queues", json={"kind": "playlist", "key": key}, headers=HEAD
     )
     assert queue.status_code == 200, queue.text
     assert _titles(queue.json()) == ["Mysterons", "Glory Box", "Karma Police"]
@@ -459,10 +463,14 @@ async def test_playlists_are_kept_here(
 
     # Each person's playlists are their own.
     friend = await signed_in(app, "friend", admin=owner)
-    theirs = next(s["id"] for s in (await friend.get("/api/servers")).json() if s["kind"] == "own")
-    assert (await friend.get(f"/api/servers/{theirs}/playlists/plex")).json() == []
+    theirs = next(
+        s["id"] for s in (await friend.get("/api/libraries")).json() if s["kind"] == "own"
+    )
+    assert (await friend.get(f"/api/libraries/{theirs}/playlists/plex")).json() == []
     stolen = await friend.post(
-        f"/api/servers/{theirs}/player/queues", json={"kind": "playlist", "key": key}, headers=HEAD
+        f"/api/libraries/{theirs}/player/queues",
+        json={"kind": "playlist", "key": key},
+        headers=HEAD,
     )
     assert stolen.status_code == 404
 

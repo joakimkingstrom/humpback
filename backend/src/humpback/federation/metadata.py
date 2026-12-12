@@ -662,9 +662,9 @@ _COVERS_WANTED = text(
     """
     SELECT DISTINCT coalesce(m.tags ->> 'musicbrainz_trackid', t.mbid) AS mbid
     FROM tracks t
-    LEFT JOIN media_files m ON m.server_id = t.server_id AND m.rating_key = t.rating_key
+    LEFT JOIN media_files m ON m.library_id = t.library_id AND m.rating_key = t.rating_key
     LEFT JOIN song_covers c ON c.artist_key = t.artist_key AND c.title_norm = t.title_norm
-    WHERE t.server_id = :sid AND t.section_key = :section
+    WHERE t.library_id = :sid AND t.section_key = :section
       AND coalesce(m.tags ->> 'musicbrainz_trackid', t.mbid) IS NOT NULL
       AND (c.artist_key IS NULL OR c.status IN ('unknown', 'error')
            OR (c.status = 'cover' AND c.original_artist IS NULL))
@@ -691,7 +691,7 @@ async def wanted(db: AsyncSession, source: str = FRIENDS) -> list[str]:
             for mbid in await db.scalars(
                 select(Album.mbid)
                 .where(
-                    Album.server_id == own.id,
+                    Album.library_id == own.id,
                     Album.section_key == own_library.SECTION,
                     Album.mbid.is_not(None),
                     ~has.exists(),
@@ -700,7 +700,7 @@ async def wanted(db: AsyncSession, source: str = FRIENDS) -> list[str]:
             )
         ]
     mine = (
-        Artist.server_id == own.id,
+        Artist.library_id == own.id,
         Artist.section_key == own_library.SECTION,
         Artist.mbid.is_not(None),
     )
@@ -1246,7 +1246,7 @@ async def mismatches(
             select(Album.mbid, Album.title, Artist.title)
             .outerjoin(
                 Artist,
-                (Artist.server_id == Album.server_id)
+                (Artist.library_id == Album.library_id)
                 & (Artist.rating_key == Album.artist_rating_key),
             )
             .where(Album.mbid.in_(releases))

@@ -57,8 +57,8 @@ export function nativeBridge(): NativeBridge | null {
 export function nowPlayingForApp(): NowPlayingForApp | null {
   const s = getPlayerState()
   const item = current()
-  if (!item || s.serverId === null) return null
-  const cover = imageUrl(s.serverId, item.thumb, 256)
+  if (!item || s.libraryId === null) return null
+  const cover = imageUrl(s.libraryId, item.thumb, 256)
   return {
     key: String(item.item_id),
     title: item.title,
@@ -123,17 +123,17 @@ const STARS = ['★', '★★', '★★★', '★★★★', '★★★★★']
 async function rateCurrent(stars: 1 | 2 | 3 | 4 | 5, qc: QueryClient) {
   const s = getPlayerState()
   const item = current()
-  if (!item || s.serverId === null || !Number.isInteger(stars) || stars < 1 || stars > 5) return
+  if (!item || s.libraryId === null || !Number.isInteger(stars) || stars < 1 || stars > 5) return
   const rating = stars * 2
   try {
     await unwrap(
-      api.POST('/api/servers/{server_id}/ratings', {
-        params: { path: { server_id: s.serverId } },
+      api.POST('/api/libraries/{library_id}/ratings', {
+        params: { path: { library_id: s.libraryId } },
         body: { rating_key: item.rating_key, rating },
       }),
     )
     setItemRating(item.rating_key, rating)
-    void qc.invalidateQueries({ queryKey: libraryKeys.library(s.serverId) })
+    void qc.invalidateQueries({ queryKey: libraryKeys.library(s.libraryId) })
     showNote(`${item.title}: ${STARS[stars - 1]}`)
   } catch (error) {
     showNote(`Couldn’t rate ${item.title}: ${errorMessage(error)}`)

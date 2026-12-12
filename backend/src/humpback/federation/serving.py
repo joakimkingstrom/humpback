@@ -111,7 +111,7 @@ async def described(db: AsyncSession, own: Library | None) -> dict[str, Any] | N
     counts = await own_library.counts(db, own.id)
     scanned = await db.scalar(
         select(LibrarySection.last_owner_full_sync_at).where(
-            LibrarySection.server_id == own.id, LibrarySection.section_key == own_library.SECTION
+            LibrarySection.library_id == own.id, LibrarySection.section_key == own_library.SECTION
         )
     )
     said = f"{scanned.isoformat() if scanned else ''}|{counts}"
@@ -131,14 +131,14 @@ def _iso(when: dt.datetime | None) -> str | None:
     return when.isoformat() if when else None
 
 
-async def _genres(db: AsyncSession, server_id: int, keys: list[int]) -> dict[int, list[str]]:
+async def _genres(db: AsyncSession, library_id: int, keys: list[int]) -> dict[int, list[str]]:
     out: dict[int, list[str]] = {}
     if keys:
         for key, name in await db.execute(
             select(ItemTag.rating_key, Tag.name)
             .join(Tag, Tag.id == ItemTag.tag_id)
             .where(
-                ItemTag.server_id == server_id, ItemTag.rating_key.in_(keys), Tag.kind == "genre"
+                ItemTag.library_id == library_id, ItemTag.rating_key.in_(keys), Tag.kind == "genre"
             )
             .order_by(Tag.name)
         ):
@@ -157,7 +157,7 @@ async def page(
             select(model, OwnItem.identity)
             .join(OwnItem, OwnItem.id == model.rating_key)
             .where(
-                model.server_id == own.id,
+                model.library_id == own.id,
                 model.section_key == own_library.SECTION,
                 model.rating_key > after,
             )

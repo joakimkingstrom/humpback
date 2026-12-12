@@ -229,14 +229,14 @@ async def previous_ranks(
 
 
 async def link_library(
-    db: AsyncSession, user_id: int, server_id: int, kind: str, items: list[Top]
+    db: AsyncSession, user_id: int, library_id: int, kind: str, items: list[Top]
 ) -> None:
     """Attach the matching library item (and its artwork) where one exists for this user."""
     if not items:
         return
     visible = and_(
         UserItemState.user_id == user_id,
-        UserItemState.server_id == server_id,
+        UserItemState.library_id == library_id,
     )
     if kind == "artist":
         rows = await db.execute(
@@ -245,7 +245,7 @@ async def link_library(
                 UserItemState,
                 and_(visible, UserItemState.rating_key == Artist.rating_key),
             )
-            .where(Artist.server_id == server_id)
+            .where(Artist.library_id == library_id)
         )
         artists = {normalise_artist(t): (k, th) for k, t, th in rows.all()}
         # (An artist scrobbled under another name, linked to the library's one.)
@@ -274,11 +274,11 @@ async def link_library(
             .outerjoin(
                 album_artist,
                 and_(
-                    album_artist.c.server_id == Album.server_id,
+                    album_artist.c.library_id == Album.library_id,
                     album_artist.c.rating_key == Album.artist_rating_key,
                 ),
             )
-            .where(Album.server_id == server_id)
+            .where(Album.library_id == library_id)
         )
         albums: dict[tuple[str, ...], tuple[int, str | None]] = {}
         for key, title, artist, thumb in album_rows.all():
@@ -302,16 +302,16 @@ async def link_library(
         .join(UserItemState, and_(visible, UserItemState.rating_key == Track.rating_key))
         .outerjoin(
             Album,
-            and_(Album.server_id == Track.server_id, Album.rating_key == Track.album_rating_key),
+            and_(Album.library_id == Track.library_id, Album.rating_key == Track.album_rating_key),
         )
         .outerjoin(
             album_artist,
             and_(
-                album_artist.c.server_id == Track.server_id,
+                album_artist.c.library_id == Track.library_id,
                 album_artist.c.rating_key == Track.artist_rating_key,
             ),
         )
-        .where(Track.server_id == server_id, Track.title_norm.in_({i.keys[1] for i in items}))
+        .where(Track.library_id == library_id, Track.title_norm.in_({i.keys[1] for i in items}))
         .order_by(Track.album_rating_key)
     )
     tracks: dict[tuple[str, ...], tuple[int | None, str | None, int, int | None]] = {}
@@ -506,7 +506,7 @@ _SKIP_PLAYS = """
                                            AND ps.ended_at + :gap
                ) AS skipped
         FROM play_sessions ps
-        WHERE ps.user_id = :user_id AND ps.server_id = :server_id
+        WHERE ps.user_id = :user_id AND ps.library_id = :library_id
           AND (ps.ended_at IS NOT NULL OR ps.last_seen_at < now() - :quiet)
           AND ps.duration_ms > 0
           AND ps.started_at < :end
@@ -523,7 +523,7 @@ _SKIP_ORDER = {
 async def skipped(
     db: AsyncSession,
     user_id: int,
-    server_id: int,
+    library_id: int,
     kind: Literal["artist", "track"],
     start: dt.datetime | None,
     end: dt.datetime,
@@ -542,9 +542,9 @@ async def skipped(
                count(*) FILTER (WHERE p.skipped) AS skips,
                count(*) AS plays
         FROM plays p
-        JOIN tracks t ON t.server_id = :server_id AND t.rating_key = p.rating_key
-        LEFT JOIN albums al ON al.server_id = t.server_id AND al.rating_key = t.album_rating_key
-        LEFT JOIN artists ar ON ar.server_id = t.server_id AND ar.rating_key = t.artist_rating_key
+        JOIN tracks t ON t.library_id = :library_id AND t.rating_key = p.rating_key
+        LEFT JOIN albums al ON al.library_id = t.library_id AND al.rating_key = t.album_rating_key
+        LEFT JOIN artists ar ON ar.library_id = t.library_id AND ar.rating_key = t.artist_rating_key
         WHERE {key} IS NOT NULL
         GROUP BY {key}
         HAVING count(*) FILTER (WHERE p.skipped) > 0 AND count(*) >= :min_plays
@@ -554,7 +554,7 @@ async def skipped(
     )
     rows = await db.execute(
         query,
-        _skip_params(user_id, server_id, start, end, threshold)
+        _skip_params(user_id, library_id, start, end, threshold)
         | {"limit": limit, "min_plays": min_plays},
     )
     return [Skipped(r.rating_key, r.name, r.artist, r.thumb, r.skips, r.plays) for r in rows.all()]
@@ -563,7 +563,7 @@ async def skipped(
 async def skip_totals(
     db: AsyncSession,
     user_id: int,
-    server_id: int,
+    library_id: int,
     start: dt.datetime | None,
     end: dt.datetime,
     threshold: int,
@@ -573,18 +573,18 @@ async def skip_totals(
     row = (
         await db.execute(
             text(totals),
-            _skip_params(user_id, server_id, start, end, threshold),
+            _skip_params(user_id, library_id, start, end, threshold),
         )
     ).one()
     return row[0], row[1]
 
 
 def _skip_params(
-    user_id: int, server_id: int, start: dt.datetime | None, end: dt.datetime, threshold: int
+    user_id: int, library_id: int, start: dt.datetime | None, end: dt.datetime, threshold: int
 ) -> dict[str, object]:
     return {
         "user_id": user_id,
-        "server_id": server_id,
+        "library_id": library_id,
         "start": start,
         "end": end,
         "threshold": threshold,
@@ -615,7 +615,7 @@ _WITH = re.compile(r"\s+(?:feat\.?|ft\.?|featuring|with|vs\.?)\s+|,\s*")
 
 
 async def missing_artists(
-    db: AsyncSession, user_id: int, server_id: int, limit: int
+    db: AsyncSession, user_id: int, library_id: int, limit: int
 ) -> list[MissingArtist]:
     """The artists the user's history has most listens of (Plex plays and imported Last.fm and
     ListenBrainz scrobbles) that aren't in the library they can see: not by name, nor as the
@@ -626,11 +626,11 @@ async def missing_artists(
             UserItemState,
             and_(
                 UserItemState.user_id == user_id,
-                UserItemState.server_id == server_id,
+                UserItemState.library_id == library_id,
                 UserItemState.rating_key == Artist.rating_key,
             ),
         )
-        .where(Artist.server_id == server_id)
+        .where(Artist.library_id == library_id)
     )
     have = {normalise_artist(n) for n in names}
     # (Not the ones hidden from the list, nor linked to one of the library's artists.)

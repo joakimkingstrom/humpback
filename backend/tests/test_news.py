@@ -78,7 +78,7 @@ async def test_news(app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatc
 
     owner, sid = await owner_with_own_library(app)
     # Off to begin with: nothing fetched, nothing shown.
-    assert (await owner.get("/api/news", params={"server_id": sid})).json() == {
+    assert (await owner.get("/api/news", params={"library_id": sid})).json() == {
         "enabled": False,
         "stories": [],
     }
@@ -92,22 +92,22 @@ async def test_news(app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatc
         assert await news.refresh(db, http) == 0  # (unchanged: a 304)
     assert asked[-1].headers["if-none-match"] == '"v1"'
 
-    got = (await owner.get("/api/news", params={"server_id": sid})).json()
+    got = (await owner.get("/api/news", params={"library_id": sid})).json()
     assert got["enabled"] is True
     first = got["stories"][0]
     assert first["title"] == "Radiohead's new album is out"
     assert [a["name"] for a in first["artists"]] == ["Radiohead"]
     assert first["site"] == "The Guardian (Music)" and first["picture"] is True
     assert len(got["stories"]) == 3
-    only = (await owner.get("/api/news", params={"server_id": sid, "about": "artists"})).json()
+    only = (await owner.get("/api/news", params={"library_id": sid, "about": "artists"})).json()
     assert [s["title"] for s in only["stories"]] == ["Radiohead's new album is out"]
     # No news about an artist (a story's cross): stories naming them are gone, until undone.
     await owner.put(
         "/api/auth/me/preferences", json={"news_no_artists": ["radiohead"]}, headers=CSRF
     )
-    fewer = (await owner.get("/api/news", params={"server_id": sid})).json()["stories"]
+    fewer = (await owner.get("/api/news", params={"library_id": sid})).json()["stories"]
     assert len(fewer) == 2 and all("Radiohead" not in s["title"] for s in fewer)
-    only = (await owner.get("/api/news", params={"server_id": sid, "about": "artists"})).json()
+    only = (await owner.get("/api/news", params={"library_id": sid, "about": "artists"})).json()
     assert only["stories"] == []
     await owner.put("/api/auth/me/preferences", json={"news_no_artists": []}, headers=CSRF)
     # A source left out (a news widget's cog): none of its stories, until it's back.
@@ -120,7 +120,7 @@ async def test_news(app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatc
         "/api/auth/me/preferences", json={"news_left_out": [guardian_id]}, headers=CSRF
     )
     assert put.status_code == 200, put.text
-    assert (await owner.get("/api/news", params={"server_id": sid})).json()["stories"] == []
+    assert (await owner.get("/api/news", params={"library_id": sid})).json()["stories"] == []
     assert (await owner.get("/api/news/sources")).json()[0]["left_out"] is True
     await owner.put("/api/auth/me/preferences", json={"news_left_out": []}, headers=CSRF)
     pic = await owner.get(f"/api/news/stories/{first['id']}/picture")
@@ -133,7 +133,7 @@ async def test_news(app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatc
         await news.refresh(db, http)
     titles = [
         s["title"]
-        for s in (await owner.get("/api/news", params={"server_id": sid})).json()["stories"]
+        for s in (await owner.get("/api/news", params={"library_id": sid})).json()["stories"]
     ]
     assert "Portishead live" in titles
     assert [f["url"] for f in (await owner.get("/api/news/mine")).json()["feeds"]] == [MINE]

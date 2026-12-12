@@ -24,24 +24,24 @@ export function useMerges(enabled = true) {
 
 /** The library is read again in the background after a change: looked at again twice, soon
  * and a little later (a large library takes a moment). */
-function useLibraryAgain(serverId: number) {
+function useLibraryAgain(libraryId: number) {
   const qc = useQueryClient()
   return () => {
     void qc.invalidateQueries({ queryKey: KEY })
-    for (const ms of [2_000, 10_000]) window.setTimeout(() => void qc.invalidateQueries({ queryKey: libraryKeys.library(serverId) }), ms)
+    for (const ms of [2_000, 10_000]) window.setTimeout(() => void qc.invalidateQueries({ queryKey: libraryKeys.library(libraryId) }), ms)
   }
 }
 
-export function useMerge(serverId: number) {
-  const again = useLibraryAgain(serverId)
+export function useMerge(libraryId: number) {
+  const again = useLibraryAgain(libraryId)
   return useMutation({
     mutationFn: (body: Schemas['MergeIn']) => unwrap(api.POST('/api/merges', { body })),
     onSuccess: again,
   })
 }
 
-export function useTakeBackMerge(serverId: number) {
-  const again = useLibraryAgain(serverId)
+export function useTakeBackMerge(libraryId: number) {
+  const again = useLibraryAgain(libraryId)
   return useMutation({
     mutationFn: (id: number) => unwrap(api.DELETE('/api/merges/{merge_id}', { params: { path: { merge_id: id } } })),
     onSuccess: again,
