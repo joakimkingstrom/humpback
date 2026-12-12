@@ -382,7 +382,7 @@ async def agreed(db: AsyncSession, now: dt.datetime | None = None) -> dict[str, 
         spelt: dict[str, dict[str, int]] = {}
         for row in rows:
             if row.server not in nets:
-                nets[row.server] = await standing.network_of(servers[row.server].address)
+                nets.update(await standing.unrelated(servers.values()))
             net = nets[row.server]
             if net is None:
                 continue

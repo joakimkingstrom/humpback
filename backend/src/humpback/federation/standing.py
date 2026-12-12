@@ -76,6 +76,7 @@ import ipaddress
 import json
 import logging
 import random
+from collections.abc import Iterable
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -631,6 +632,64 @@ async def network_of(address: str) -> str | None:
     return None
 
 
+# Names under which many people's servers live: there, the label before it is the owner's.
+SHARED_NAMES = frozenset(
+    {
+        "humpback.network", "duckdns.org", "ts.net", "ddns.net", "no-ip.org", "dyndns.org",
+        "synology.me", "myds.me", "nip.io", "sslip.io", "co.uk", "org.uk", "me.uk", "com.au",
+        "net.au", "co.nz", "co.jp", "com.br", "co.za",
+    }
+)  # fmt: skip
+
+
+def site_of(address: str) -> str | None:
+    """Whose name a server's address is under: `music.example.org` and `two.example.org`
+    are both `example.org`'s. None for an address that's a number."""
+    host = (urlsplit(address).hostname or "").lower().rstrip(".")
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    else:
+        return None
+    labels = host.split(".")
+    if len(labels) < 2:
+        return host or None
+    base = ".".join(labels[-2:])
+    return ".".join(labels[-3:]) if base in SHARED_NAMES and len(labels) > 2 else base
+
+
+async def unrelated(servers: Iterable[OpenServer]) -> dict[str, str | None]:
+    """Which of these servers can count as unrelated, for agreement: key → a group. Servers
+    are one group when they're on the same network (`network_of`) or under the same name
+    (`site_of`), and so are servers linked through a third (same network as one, same name
+    as another). None: a server whose network can't be told, which counts for nothing.
+
+    It's what this server can see for itself. Servers run by one person from different
+    networks under different names look unrelated here: what holds those back is that each
+    must earn standing by itself, over weeks, and loses it for all at the first mismatch."""
+    found = list(servers)
+    net = {s.key_id: await network_of(s.address) for s in found}
+    if open_network.trial():
+        return net  # (a trial's servers are told apart by their ports alone)
+    group = {s.key_id: s.key_id for s in found}
+
+    def top(key: str) -> str:
+        while group[key] != key:
+            group[key] = group[group[key]]
+            key = group[key]
+        return key
+
+    seen: dict[tuple[str, str], str] = {}
+    for s in found:
+        for mark in (("net", net[s.key_id]), ("site", site_of(s.address))):
+            if mark[1] is None:
+                continue
+            first = seen.setdefault((mark[0], mark[1]), s.key_id)
+            group[top(s.key_id)] = top(first)
+    return {s.key_id: top(s.key_id) if net[s.key_id] is not None else None for s in found}
+
+
 async def agree(db: AsyncSession, now: dt.datetime | None = None) -> int:
     """Work out what servers with standing agree on: an answer three of them, on unrelated
     networks, give alike; established when five do and each answer has been held here a
@@ -679,7 +738,7 @@ async def agree(db: AsyncSession, now: dt.datetime | None = None) -> int:
             apart: dict[str, OpenClaim] = {}
             for c in sorted(alike, key=lambda c: (c.got_at, c.server)):
                 if c.server not in nets:
-                    nets[c.server] = await network_of(servers[c.server].address)
+                    nets.update(await unrelated(servers.values()))
                 if (net := nets[c.server]) is not None:
                     apart.setdefault(net, c)  # (a network's longest-held answer)
             if len(apart) >= AGREE:

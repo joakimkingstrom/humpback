@@ -369,7 +369,7 @@ async def agreed(db: AsyncSession, now: dt.datetime | None = None) -> dict[tuple
             networks: set[str] = set()
             for row in backers:
                 if row.server not in nets:
-                    nets[row.server] = await standing.network_of(servers[row.server].address)
+                    nets.update(await standing.unrelated(servers.values()))
                 net = nets[row.server]
                 if net is not None:
                     networks.add(net)

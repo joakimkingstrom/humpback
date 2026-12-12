@@ -570,9 +570,7 @@ async def agree(db: AsyncSession, data_dir: Path, own: PlexServer) -> int:
         if standing.has_standing(s, now)
     }
     need = 1 if await has_own(db, own) else NETWORKS
-    nets = (
-        {key: await standing.network_of(s.address) for key, s in givers.items()} if need > 1 else {}
-    )
+    nets = await standing.unrelated(givers.values()) if need > 1 else {}
     by_track: dict[int, list[NetworkAnalysisOffer]] = {}
     for offer in offers:
         if offer.key_id in givers:

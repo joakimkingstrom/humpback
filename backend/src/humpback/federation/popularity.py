@@ -268,7 +268,7 @@ async def agreed(db: AsyncSession, now: dt.datetime | None = None) -> dict[str, 
     }
     if len(servers) < standing.AGREE:
         return {}
-    nets = {key: await standing.network_of(s.address) for key, s in servers.items()}
+    nets = await standing.unrelated(servers.values())
     by_mbid: dict[str, dict[str, list[int]]] = {}
     for mbid, server, value in await db.execute(
         select(NetworkPopularity.mbid, NetworkPopularity.server, NetworkPopularity.value).where(
