@@ -15,6 +15,7 @@ from PIL import Image, ImageFont
 from humpback.playlists import images
 from humpback.playlists.artwork import ArtStyle, fit, render
 from tests.fakes import CSRF, FakePlex
+from tests.own import owner_with_own_library
 from tests.test_discover import picture
 from tests.test_sync import owner_with_library
 
@@ -118,7 +119,7 @@ async def test_presets(
         return bundled_font
 
     monkeypatch.setattr(images, "font_file", font_file)
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     url = f"/api/servers/{sid}/playlist-art/presets"
 
     # The starter set, the first time: a default for one-click playlists, and one for gigs.
@@ -195,7 +196,7 @@ async def test_preview_with_an_artist_photo(
     plex.router.get(url__startswith="https://assets.fanart.tv/").mock(
         return_value=httpx.Response(200, content=picture("JPEG", (1000, 1000)))
     )
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         await set_fanart_api_key(db, get_settings(), "f" * 32)
         await db.commit()

@@ -16,6 +16,7 @@ from humpback import cover_songs, take_in
 from humpback.db import get_sessionmaker
 from humpback.db.models import Claim, SongCover, Track
 from tests.fakes import CSRF, FakePlex, sign_in
+from tests.own import owner_with_own_library
 from tests.test_sync import owner_with_library
 
 pytestmark = pytest.mark.db
@@ -96,7 +97,7 @@ async def test_cover_songs(app: FastAPI, plex: FakePlex, monkeypatch: pytest.Mon
         )
 
     plex.router.route(host="api.secondhandsongs.com").mock(side_effect=shs)
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
 
     async def run() -> int:
         async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
@@ -371,7 +372,7 @@ async def test_a_songs_other_versions(
 async def test_covers_link_to_the_library(app: FastAPI, plex: FakePlex) -> None:
     """A cover's original artist and song in the library (one release: its album; more: the
     versions), and both sides on artist pages: their covers, and their songs covered."""
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     now = dt.datetime.now(dt.UTC)
     async with get_sessionmaker()() as db:
         for artist_key, title_norm, artist, title in (
@@ -430,7 +431,7 @@ async def test_covers_link_to_the_library(app: FastAPI, plex: FakePlex) -> None:
 async def test_cover_stats(app: FastAPI, plex: FakePlex) -> None:
     """The artists with the most covers, the artists others cover most, and the songs with
     the most covers, from what's been looked up."""
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     now = dt.datetime.now(dt.UTC)
     karma = "https://secondhandsongs.com/performance/1"
     async with get_sessionmaker()() as db:
@@ -731,7 +732,7 @@ async def test_cover_songs_from_musicbrainz(
         return httpx.Response(404, json={"error": "Not Found"})
 
     plex.router.route(host="musicbrainz.org").mock(side_effect=mb)
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         from humpback.db.models import MediaFile, User, UserServer
 

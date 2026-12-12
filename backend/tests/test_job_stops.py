@@ -30,6 +30,7 @@ from humpback.history import lastfm_import
 from humpback.plex.server import client_for
 from humpback.tags import apply
 from tests.fakes import CSRF, FakeLastFm, FakePlex, sign_in
+from tests.own import signed_in
 from tests.test_album_covers import SIZES, measure, web  # noqa: F401 - the cover sources fixture
 from tests.test_files import music  # noqa: F401 - the music folder fixture
 from tests.test_listens import START, admin_with_key, run_queued_imports
@@ -98,7 +99,7 @@ async def test_the_stop_endpoint(app: FastAPI, plex: FakePlex, lastfm: FakeLastF
     ).json()
     stop = f"/api/jobs/imports/{job['id']}/stop"
 
-    friend, _ = await sign_in(app, plex, "friend-token")
+    friend = await signed_in(app, "friend", admin=owner)
     assert (await friend.post(stop, json={}, headers=CSRF)).status_code == 404  # not theirs
     missing = await owner.post("/api/jobs/imports/999999/stop", json={}, headers=CSRF)
     assert missing.status_code == 404

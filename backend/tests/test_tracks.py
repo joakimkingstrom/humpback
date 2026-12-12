@@ -15,6 +15,7 @@ from humpback.db import get_sessionmaker
 from humpback.db.models import MediaFile, User, UserServer
 from humpback.tags.read import LYRICS_READER
 from tests.fakes import FakePlex, sign_in
+from tests.own import owner_with_own_library
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
 pytestmark = pytest.mark.db
@@ -163,7 +164,7 @@ async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
 
 
 async def test_each_song_once_with_its_versions(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     url = f"/api/servers/{sid}/library/tracks"
 
     # Karma Police (OK Computer, 1997) and its 2017 remaster: one row, the oldest, with 2.
@@ -204,7 +205,7 @@ async def test_covers_marked(app: FastAPI, plex: FakePlex) -> None:
 
     from humpback.db.models import SongCover
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         db.add(
             SongCover(
@@ -244,7 +245,7 @@ async def test_the_listed_version_by_its_albums_kind(app: FastAPI, plex: FakePle
 
     from humpback.db.models import Album, ItemTag, PlexServer, Tag
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     url = f"/api/servers/{sid}/library/tracks"
     async with get_sessionmaker()() as db:
         server_id = await db.scalar(select(PlexServer.id))
@@ -282,7 +283,7 @@ async def test_a_rating_shows_at_once(app: FastAPI, plex: FakePlex) -> None:
     has been rated."""
     from tests.fakes import CSRF
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     url = f"/api/servers/{sid}/library/tracks"
 
     async def rated_at_least_four(sort: str = "artist") -> set[int]:
@@ -308,7 +309,7 @@ async def test_sorted_by_plays_in_the_last_30_days(app: FastAPI, plex: FakePlex)
     from humpback.db.models import Listen
     from humpback.sync.parse import normalise_artist, normalise_title
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     now = dt.datetime.now(dt.UTC)
     async with get_sessionmaker()() as db:
         user = (await db.scalars(select(User))).one()
@@ -366,7 +367,7 @@ async def test_sorted_by_the_albums_artist(app: FastAPI, plex: FakePlex) -> None
 
     from humpback.db.models import Album, Artist, PlexServer, Track
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     url = f"/api/servers/{sid}/library/tracks"
     async with get_sessionmaker()() as db:
         for key, by in ((300, "Radiohead feat. Zed"), (301, "Radiohead (featuring Abe)")):

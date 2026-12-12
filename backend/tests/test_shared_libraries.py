@@ -26,7 +26,8 @@ from humpback.db.models import Peer, PeerGrant, TrackAnalysis
 from humpback.federation import analysis, serving, shared, signing
 from humpback.federation.signing import key_id
 from humpback.player.own_ears import OwnEars
-from tests.fakes import CSRF, FakePlex, client_for, sign_in
+from tests.fakes import CSRF, FakePlex, client_for
+from tests.own import signed_in
 from tests.test_federation import URL, Away
 from tests.test_files import picture_bytes
 from tests.test_own_library import folder  # noqa: F401 - a fixture
@@ -300,7 +301,7 @@ async def test_a_friends_library_becomes_part_of_ones_own(
     folder: Path,  # noqa: F811
 ) -> None:
     owner, mine, sid = await _library(app, plex, folder)
-    friend, _ = await sign_in(app, plex, "friend-token")
+    friend = await signed_in(app, "friend", admin=owner)
     theirs = next(s["id"] for s in (await friend.get("/api/servers")).json() if s["kind"] == "own")
     away, peer = await _pair(owner, plex)
     library = Library(away, plex)
@@ -438,7 +439,7 @@ async def test_leaving_a_shared_library_and_ending_the_pairing(
     folder: Path,  # noqa: F811
 ) -> None:
     owner, mine, _ = await _library(app, plex, folder)
-    friend, _ = await sign_in(app, plex, "friend-token")
+    friend = await signed_in(app, "friend", admin=owner)
     theirs = next(s["id"] for s in (await friend.get("/api/servers")).json() if s["kind"] == "own")
     away, peer = await _pair(owner, plex)
     library = Library(away, plex)
@@ -634,7 +635,7 @@ async def test_a_friends_tracks_join_what_goes_by_sound(
     sonic_dir: Path,
 ) -> None:
     owner, mine, sid = await _library(app, plex, folder)
-    friend, _ = await sign_in(app, plex, "friend-token")
+    friend = await signed_in(app, "friend", admin=owner)
     away, peer = await _pair(owner, plex)
     library = Library(away, plex)
     theirs = _with_analysis(library, plex)

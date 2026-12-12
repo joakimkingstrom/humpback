@@ -14,6 +14,7 @@ from humpback.db.models import ArtistArea, SyncRun
 from humpback.sync.schedule import due_sync
 from humpback.worker import recompute_all_popularity, schedule_due_syncs
 from tests.fakes import CSRF, FakePlex, _album, _artist, _track, sign_in
+from tests.own import owner_with_own_library
 from tests.test_sync import connect, owner_with_library
 
 NOW = dt.datetime(2026, 11, 18, 12, 0, tzinfo=dt.UTC)
@@ -40,7 +41,7 @@ def test_due_sync(
 
 @pytest.mark.db
 async def test_admin_edits_library_settings(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
 
     defaults = (await owner.get("/api/admin/library")).json()
     assert defaults == {
@@ -159,7 +160,7 @@ async def test_preview_leaves_out_various_artists(app: FastAPI, plex: FakePlex) 
     plex.library.items[110] = _artist(110, "Various Artists")
     plex.library.items[210] = _album(210, "Now That's What I Call Music", 110, 2001)
     plex.library.items[310] = _track(310, "Big Hit", 210, 110, 1, 9_000_000)
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
 
     preview = (
         await owner.get("/api/admin/library/preview", params={"server_id": sid, "artist_top_n": 10})

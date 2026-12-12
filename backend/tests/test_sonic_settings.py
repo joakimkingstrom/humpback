@@ -15,6 +15,7 @@ from humpback import sonic_dials, sonic_file, sonic_settings, sonic_words
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from tests.fakes import FakePlex
+from tests.own import owner_with_own_library
 from tests.test_sonic_file import SOUNDS, _folder, results_file
 from tests.test_sync import CSRF, owner_with_library
 
@@ -42,7 +43,7 @@ async def _played(plays: dict[int, int]) -> None:
 
 
 async def test_the_choices_reach_the_analyser(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     await _folder()
     path = tmp_path / "sonic.db"
 
@@ -131,7 +132,7 @@ async def test_the_most_played_first(app: FastAPI, plex: FakePlex, tmp_path: Pat
 async def test_a_folder_that_cant_be_written_to(
     app: FastAPI, plex: FakePlex, tmp_path: Path
 ) -> None:
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     assert await _write(tmp_path / "none" / "sonic.db") is None  # (no analyser set up)
     folder = tmp_path / "ro"
     folder.mkdir()

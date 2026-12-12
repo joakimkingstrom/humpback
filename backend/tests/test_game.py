@@ -13,6 +13,7 @@ from humpback.config import get_settings
 from humpback.db.models import Track
 from humpback.previews import ffmpeg_exe, leading_silence_ms
 from tests.fakes import CSRF, FakePlex, sign_in
+from tests.own import owner_with_own_library, signed_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
 
@@ -301,8 +302,8 @@ async def test_leaderboard(app: FastAPI, plex: FakePlex) -> None:
 
     from humpback.db import get_sessionmaker
 
-    owner, _ = await owner_with_library(app, plex)
-    friend, _ = await sign_in(app, plex, "friend-token")
+    owner, _ = await owner_with_own_library(app)
+    friend = await signed_in(app, "friend", admin=owner)
 
     async def play(client, mode: str, results: list[tuple[bool, int, int]]) -> None:
         for correct, points, streak in results:
@@ -369,7 +370,7 @@ async def test_a_compilation_version_is_right(app: FastAPI, plex: FakePlex) -> N
 
     from humpback.db import get_sessionmaker
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     # Karma Police again, on a "Various Artists" compilation, credited to the band.
     async with get_sessionmaker()() as db:
         await db.execute(text("CREATE TEMP TABLE t AS SELECT * FROM tracks WHERE rating_key = 301"))

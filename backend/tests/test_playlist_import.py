@@ -11,6 +11,7 @@ from fastapi import FastAPI
 
 from humpback.playlists.imports import PlaylistFileError, parse, split_artists
 from tests.fakes import CSRF, FakePlex
+from tests.own import owner_with_own_library
 from tests.test_sync import owner_with_library
 
 EXPORTIFY = (
@@ -174,7 +175,7 @@ async def test_import_from_spotify(
 
     plex.router.post("https://accounts.spotify.com/api/token").mock(side_effect=token)
     plex.router.route(host="api.spotify.com").mock(side_effect=api)
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     url = f"https://open.spotify.com/playlist/{pid}?si=x"
 
     missing = await owner.post(
@@ -284,7 +285,7 @@ async def test_import_from_tidal(app: FastAPI, plex: FakePlex) -> None:
 
     plex.router.post("https://auth.tidal.com/v1/oauth2/token").mock(side_effect=token)
     plex.router.route(host="openapi.tidal.com").mock(side_effect=api)
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     url = f"https://tidal.com/browse/playlist/{pid}"
 
     missing = await owner.post(

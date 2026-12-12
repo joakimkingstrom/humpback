@@ -19,6 +19,7 @@ from humpback.db import get_sessionmaker
 from humpback.db.models import AlbumColour, PlexServer, SongCover, Track
 from humpback.player.queues import _in_order, parse_ramp
 from tests.fakes import CSRF, FakePlex, sign_in
+from tests.own import owner_with_own_library
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
 pytestmark = pytest.mark.db
@@ -437,7 +438,7 @@ async def test_an_items_own_radio(app: FastAPI, plex: FakePlex) -> None:
 async def test_queue_songs_carry_their_cover_colour(app: FastAPI, plex: FakePlex) -> None:
     """For the app's colours from what's playing: each song's album colour, when worked out;
     and its album's year, shown after the album's title."""
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         server_id = (await db.scalars(select(PlexServer.id))).one()
         db.add(
@@ -619,7 +620,7 @@ async def test_home_hubs(app: FastAPI, plex: FakePlex) -> None:
 async def test_a_cover_says_whose_song_it_is(app: FastAPI, plex: FakePlex) -> None:
     """A song Cover songs found to be a cover says whose song it is, in the queue (for now
     playing's note); one still waiting to hear whose, or not a cover, says nothing."""
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         songs = {t.rating_key: t for t in await db.scalars(select(Track))}
         now = dt.datetime.now(dt.UTC)
@@ -650,7 +651,7 @@ async def test_recently_played_albums(app: FastAPI, plex: FakePlex) -> None:
     from humpback.db import get_sessionmaker
     from humpback.db.models import Listen, PlexServer, User
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     now = dt.datetime.now(dt.UTC)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))

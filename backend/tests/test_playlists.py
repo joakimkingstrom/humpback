@@ -28,6 +28,7 @@ from humpback.playlists.service import build
 from humpback.tags.read import LYRICS_READER
 from humpback.worker import schedule_due_playlists
 from tests.fakes import CSRF, FakePlex, sign_in
+from tests.own import owner_with_own_library, signed_in
 from tests.test_sync import owner_with_library
 
 pytestmark = pytest.mark.db
@@ -110,7 +111,7 @@ async def test_choosing_songs(app: FastAPI, plex: FakePlex) -> None:
 
 async def test_fresh_picks(app: FastAPI, plex: FakePlex) -> None:
     """The best songs of albums added lately, picked again at each refresh."""
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     now = dt.datetime.now(dt.UTC)
     async with get_sessionmaker()() as db:
         await db.execute(update(Album).values(added_at=now - dt.timedelta(days=200)))
@@ -144,7 +145,7 @@ async def test_fresh_picks(app: FastAPI, plex: FakePlex) -> None:
 
 async def test_songs_about_a_word(app: FastAPI, plex: FakePlex) -> None:
     """Songs with a word in their title, as the word cloud counts them."""
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
 
     async def songs(*words: str, **more: Any) -> list[int]:
         return keys(await preview(owner, sid, title_words=list(words), order="popular", **more))
@@ -168,7 +169,7 @@ async def test_songs_about_a_word(app: FastAPI, plex: FakePlex) -> None:
 
 async def test_cover_and_lyrics_rules(app: FastAPI, plex: FakePlex) -> None:
     """Only covers (or none), and only songs whose files have lyrics of a kind."""
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
         us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))
@@ -356,7 +357,7 @@ async def test_playlists_in_plex(app: FastAPI, plex: FakePlex) -> None:
 async def test_whole_library_and_the_energy_dial(app: FastAPI, plex: FakePlex) -> None:
     """Every song, like Library Radio; the far ends of the energy dial leave out songs
     clearly the other way (by their artist's moods here)."""
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     each = [keys(await preview(owner, sid, artists=[a], order="popular")) for a in (100, 101, 102)]
     everything = await preview(owner, sid, whole_library=True, order="popular")
     assert sorted(keys(everything)) == sorted(k for found in each for k in found)
@@ -387,7 +388,7 @@ async def test_whole_library_and_the_energy_dial(app: FastAPI, plex: FakePlex) -
 async def test_the_dials_go_by_the_tracks_own_sound(app: FastAPI, plex: FakePlex) -> None:
     """A track with a place on a dial (from our own analysis) is picked by it, whatever the
     words say; the heavy dial has only the places to go on."""
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     everything = set(keys(await preview(owner, sid, whole_library=True, order="popular")))
     radiohead = keys(await preview(owner, sid, artists=[100], order="popular"))
     quiet, rest = radiohead[0], set(radiohead[1:])
@@ -419,7 +420,7 @@ async def test_the_dials_go_by_the_tracks_own_sound(app: FastAPI, plex: FakePlex
 async def test_a_dial_of_the_servers_own_leans_the_pick(app: FastAPI, plex: FakePlex) -> None:
     """One of the server's own dials (made on the Sonic page) in a playlist: like heavy, by
     the tracks' places on it."""
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     everything = keys(await preview(owner, sid, whole_library=True, order="popular"))
     dark, bright = everything[0], everything[1]
     async with get_sessionmaker()() as db:
@@ -449,7 +450,7 @@ async def test_a_dial_of_the_servers_own_leans_the_pick(app: FastAPI, plex: Fake
 
 async def test_a_playlists_songs(app: FastAPI, plex: FakePlex) -> None:
     """The songs of the last build, in the playlist's order, for its page."""
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/playlists"
     body = {"name": "Radiohead", "definition": {"artists": [100], "order": "popular"}}
     created = (await owner.post(base, json=body, headers=CSRF)).json()
@@ -470,7 +471,7 @@ async def test_a_playlists_songs(app: FastAPI, plex: FakePlex) -> None:
     assert first["album_key"] is not None and first["album"]
 
     # Someone else's playlist isn't found.
-    friend, _ = await sign_in(app, plex, "friend-token")
+    friend = await signed_in(app, "friend", admin=owner)
     assert (await friend.get(f"{base}/{created['id']}/songs")).status_code in (403, 404)
 
 

@@ -24,6 +24,7 @@ from humpback.gigs.playlists import (
 )
 from humpback.playlists.definition import Definition
 from tests.fakes import CSRF, FakePlex
+from tests.own import owner_with_own_library
 from tests.test_playlists import run_queued_builds
 from tests.test_sync import owner_with_library
 
@@ -117,7 +118,7 @@ async def test_gig_playlists(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
         return httpx.Response(404, json={"code": 404})
 
     plex.router.route(host="api.setlist.fm").mock(side_effect=search)
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     await owner.put("/api/admin/setlistfm", json={"api_key": "k" * 36}, headers=CSRF)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))

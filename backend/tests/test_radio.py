@@ -17,6 +17,7 @@ from humpback.playlists import images
 from humpback.playlists.builder import Song
 from humpback.playlists.definition import Dials
 from tests.fakes import CSRF, FakePlex
+from tests.own import owner_with_own_library
 from tests.test_playlist_art import bundled_font  # noqa: F401 - (a fixture, used by name)
 from tests.test_sync import owner_with_library
 
@@ -42,7 +43,7 @@ def test_the_arc_and_the_bridge() -> None:
 
 @pytest.mark.db
 async def test_stations(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     url = f"/api/servers/{sid}/radio/stations"
     first = (await owner.get(url)).json()
     assert [(s["ready_made"], s["name"]) for s in first] == [
@@ -116,7 +117,7 @@ def test_a_station_leans_by_the_servers_own_dials() -> None:
 
 @pytest.mark.db
 async def test_next_songs(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     url = f"/api/servers/{sid}/radio/next"
     library = {"source": {"kind": "library"}, "dj": "none"}
 
@@ -174,7 +175,7 @@ async def test_a_station_has_a_picture(
         return tmp_path / "unused.ttf"  # (Pillow's own font is drawn instead)
 
     monkeypatch.setattr(images, "font_file", font_file)
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     url = f"/api/servers/{sid}/radio/stations"
     station = (await owner.get(url)).json()[0]
     assert station["picture_preset"] is None  # (the server's default look)
@@ -218,7 +219,7 @@ async def test_not_heard_in_ten_years(
     from humpback.api.routes import radio as routes
     from humpback.db import get_sessionmaker
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     user_id = (await owner.get("/api/auth/me")).json()["id"]
     url = f"/api/servers/{sid}/radio/stations"
     # Not listed while there's too little for it.

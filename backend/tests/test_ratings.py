@@ -14,6 +14,7 @@ from humpback.db import get_sessionmaker
 from humpback.history.listen_counts import refresh_listen_counts
 from humpback.ratings.queue import ARTIST_GAP, QueueItem, interleave
 from tests.fakes import CSRF, FakePlex, sign_in
+from tests.own import owner_with_own_library
 from tests.test_stats import add_listens
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
@@ -78,7 +79,7 @@ async def refresh(client: httpx.AsyncClient) -> None:
 
 @pytest.mark.db
 async def test_queues(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     user_id = (await owner.get("/api/auth/me")).json()["id"]
     await add_listens(
         user_id,
@@ -137,7 +138,7 @@ async def test_known_order_is_any_of_each_artists_best_known(
     from humpback.ratings import queue as queue_module
 
     monkeypatch.setattr(queue_module, "KNOWN_TOP", 2)
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     # Radiohead: Karma Police (2000), Paranoid Android (1000), not Lucky (500, third).
     firsts = set()
     for _ in range(30):
@@ -149,7 +150,7 @@ async def test_known_order_is_any_of_each_artists_best_known(
 
 @pytest.mark.db
 async def test_listen_counts_per_item(app: FastAPI, plex: FakePlex) -> None:
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     user_id = (await owner.get("/api/auth/me")).json()["id"]
     await add_listens(
         user_id,
@@ -260,7 +261,7 @@ async def test_friends_rate_with_their_own_account(app: FastAPI, plex: FakePlex)
 @pytest.mark.db
 async def test_library_plays_include_the_listening_history(app: FastAPI, plex: FakePlex) -> None:
     """Plex only knows plays from when it was in use; imported history counts too."""
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     user_id = (await owner.get("/api/auth/me")).json()["id"]
     await add_listens(
         user_id,
@@ -287,7 +288,7 @@ async def test_library_plays_include_the_listening_history(app: FastAPI, plex: F
 
 @pytest.mark.db
 async def test_queue_genre_filter(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     tags = (await owner.get(f"/api/servers/{sid}/library/tags", params={"kind": "genre"})).json()
     trip_hop = next(t["id"] for t in tags if t["name"] == "Trip Hop")
     rock = next(t["id"] for t in tags if t["name"] == "Rock")
@@ -312,7 +313,7 @@ async def test_queue_genre_filter(app: FastAPI, plex: FakePlex) -> None:
 
 @pytest.mark.db
 async def test_your_ratings_newest_first(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/ratings"
 
     def summary(page: dict) -> list[tuple]:

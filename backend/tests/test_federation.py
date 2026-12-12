@@ -16,6 +16,7 @@ from fastapi import FastAPI
 from humpback.federation import keys, signing
 from humpback.federation.signing import BadSignature, b64, key_id, unb64
 from tests.fakes import CSRF, FakePlex
+from tests.own import owner_with_own_library
 from tests.test_sync import owner_with_library
 
 pytestmark = pytest.mark.db
@@ -147,7 +148,7 @@ class Away:
 
 async def _paired(app: FastAPI, plex: FakePlex) -> tuple[httpx.AsyncClient, Away, int]:
     """The app's admin, Away, and the pairing's id: Away used a link made here."""
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     away = Away(owner, plex)
     made = await owner.post(f"{URL}/invites", json={"note": "For Away"}, headers=CSRF)
     assert made.status_code == 201, made.text
@@ -157,7 +158,7 @@ async def _paired(app: FastAPI, plex: FakePlex) -> tuple[httpx.AsyncClient, Away
 
 
 async def test_a_server_says_who_it_is(app: FastAPI, plex: FakePlex) -> None:
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     said = (await owner.get("/.well-known/humpback")).json()
     assert said["name"] == "testserver" and said["address"] == HOME
     assert len(unb64(said["key"])) == 32 and said["key_id"] == key_id(unb64(said["key"]))
@@ -174,7 +175,7 @@ async def test_a_server_says_who_it_is(app: FastAPI, plex: FakePlex) -> None:
 async def test_pairing_with_a_link_made_here_and_signed_requests(
     app: FastAPI, plex: FakePlex
 ) -> None:
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     away = Away(owner, plex)
     made = (await owner.post(f"{URL}/invites", json={"note": "For Away"}, headers=CSRF)).json()
     link = made["link"]
@@ -256,7 +257,7 @@ async def test_revoking_is_instant(app: FastAPI, plex: FakePlex) -> None:
 
 
 async def test_pairing_with_another_servers_link(app: FastAPI, plex: FakePlex) -> None:
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     away = Away(owner, plex)
 
     async def pair(link: str) -> httpx.Response:

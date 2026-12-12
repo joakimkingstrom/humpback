@@ -9,6 +9,7 @@ from sqlalchemy import select, text
 from humpback.db import get_sessionmaker
 from humpback.db.models import FileScan, TagChange, TagChangeSet, UserServer
 from tests.fakes import FakePlex, sign_in
+from tests.own import owner_with_own_library
 from tests.test_sync import owner_with_library
 
 
@@ -87,7 +88,7 @@ async def test_jobs_a_stopped_worker_left_running_are_closed(app: FastAPI, plex:
     from humpback.job_list import close_abandoned
     from humpback.worker import enqueue_file_scan
 
-    await owner_with_library(app, plex)
+    await owner_with_own_library(app)
     long_ago = dt.datetime.now(dt.UTC) - dt.timedelta(minutes=20)
     async with get_sessionmaker()() as db:
         server_id = await db.scalar(select(UserServer.server_id).where(UserServer.is_owner))

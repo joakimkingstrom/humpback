@@ -92,7 +92,8 @@ async def test_records_of_servers_met_are_added_up(app: FastAPI, plex: FakePlex)
     assert kept == {one.id, two.id}
     # Nobody has standing here yet: their word about themselves isn't counted.
     seen = (await owner.get(f"{URL}/census")).json()
-    assert (seen["servers"], seen["waiting"], seen["added_up"]["tracks"]) == (1, 2, 0)
+    # (Only this server's own six tracks are in the sum.)
+    assert (seen["servers"], seen["waiting"], seen["added_up"]["tracks"]) == (1, 2, 6)
     async with get_sessionmaker()() as db:
         for row in await db.scalars(select(OpenServer).where(OpenServer.key_id.in_(kept))):
             row.checked = standing.EARN
@@ -101,11 +102,11 @@ async def test_records_of_servers_met_are_added_up(app: FastAPI, plex: FakePlex)
     seen = (await owner.get(f"{URL}/census")).json()
     assert seen["waiting"] == 0
     assert seen["counted"] is True and seen["servers"] == 3 and seen["known"] == 4
-    assert seen["added_up"]["tracks"] == 2000 and seen["answers"] == 80
+    assert seen["added_up"]["tracks"] == 2006 and seen["answers"] == 80
     assert abs(seen["different"]["tracks"] - 1500) < 120  # (not two thousand)
     assert seen["different"]["tracks"] % 100 == 0  # (two digits: the rest would be noise)
     assert seen["versions"]["9.9.9"] == 2 and sum(seen["versions"].values()) == 3
-    assert seen["mine"]["tracks"] == 0 and seen["mine"]["stopped"] == 0
+    assert seen["mine"]["tracks"] == 6 and seen["mine"]["stopped"] == 0
 
     # This server's own record goes to those that meet it, unless it's not to be counted.
     async with get_sessionmaker()() as db:

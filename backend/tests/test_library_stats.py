@@ -12,13 +12,14 @@ from humpback.db import get_sessionmaker
 from humpback.db.models import Album, Track
 from humpback.library_stats import words
 from tests.fakes import SERVER_URI, FakePlex, sign_in
+from tests.own import owner_with_own_library
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
 pytestmark = pytest.mark.db
 
 
 async def test_growth_and_decades(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/library/stats"
     # Dummy was added two months before the rest.
     async with get_sessionmaker()() as db:
@@ -56,7 +57,7 @@ async def test_growth_and_decades(app: FastAPI, plex: FakePlex) -> None:
 
 
 async def test_words_in_names(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     found = (
         await owner.get(f"/api/servers/{sid}/library/stats/words", params={"kind": "track"})
     ).json()
@@ -117,7 +118,7 @@ async def test_where_artists_are_from(
 
     plex.router.get("https://musicbrainz.org/ws/2/artist").mock(side_effect=search)
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/library/stats/countries"
     # Radiohead's country comes from Plex; the others wait for MusicBrainz.
     before = (await owner.get(base)).json()
@@ -269,7 +270,7 @@ async def test_cover_colours(app: FastAPI, plex: FakePlex) -> None:
 
 
 async def test_recently_added(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/library/recent"
     # The fake adds items in key order: the highest key last.
     albums = (await owner.get(base, params={"limit": 2})).json()

@@ -17,6 +17,7 @@ from humpback.config import get_settings
 from humpback.previews import ffmpeg_exe
 from humpback.tags.read import read_file
 from tests.fakes import CSRF, FakePlex, sign_in
+from tests.own import owner_with_own_library
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
 
@@ -1706,7 +1707,7 @@ async def test_unknown_files_by_folder(app: FastAPI, plex: FakePlex) -> None:
     from humpback.db import get_sessionmaker
     from humpback.db.models import MediaFile, User, UserServer
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
         us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))
@@ -1741,7 +1742,7 @@ async def test_unknown_files_by_music_folder(app: FastAPI, plex: FakePlex) -> No
     from humpback.db import get_sessionmaker
     from humpback.db.models import MediaFile, MusicFolder, User, UserServer
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
         us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))

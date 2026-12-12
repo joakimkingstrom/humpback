@@ -19,6 +19,7 @@ from humpback import origins, sharing
 from humpback.db import get_sessionmaker
 from humpback.db.models import Playlist, ShareLink, ShareVisitor, User, UserServer
 from tests.fakes import CSRF, FakePlex, client_for, sample_image, sign_in
+from tests.own import owner_with_own_library
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
 pytestmark = pytest.mark.db
@@ -108,7 +109,7 @@ async def test_links_made_under_another_key_are_still_listed(app: FastAPI, plex:
 
     from humpback.security.crypto import TokenCipher
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     origins.add("https://music.example.org")
     on = {"enabled": True, "expiry": "never", "bandwidth_mb": 2000}
     assert (await owner.put("/api/admin/sharing", json=on, headers=CSRF)).status_code == 200
@@ -132,7 +133,7 @@ async def test_links_made_under_another_key_are_still_listed(app: FastAPI, plex:
 
 
 async def test_a_link_ends(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     origins.add("https://music.example.org")
     on = {"enabled": True, "expiry": "7", "bandwidth_mb": None}
     await owner.put("/api/admin/sharing", json=on, headers=CSRF)
@@ -257,7 +258,7 @@ async def test_a_mix_in_a_font_of_its_own(
     plex.router.get("https://fonts.gstatic.com/s/pacifico/v1/a.ttf").respond(
         200, content=b"pacifico-ttf"
     )
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
 
     # The maker: an offered font (Pacifico is among the default handwriting ones), not others.
     got = await owner.get("/api/artwork/fonts/file", params={"family": "Pacifico"})

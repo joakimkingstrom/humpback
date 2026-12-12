@@ -6,6 +6,7 @@ import pytest
 from fastapi import FastAPI
 
 from tests.fakes import CSRF, FakePlex, sign_in
+from tests.own import owner_with_own_library
 from tests.test_playlists import keys, preview
 from tests.test_sync import owner_with_library, run_queued_syncs
 
@@ -13,7 +14,7 @@ pytestmark = pytest.mark.db
 
 
 async def test_tags_count_artists_through_their_albums(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/library"
 
     # Melancholy is on Radiohead; Paranoid only on their album OK Computer.
@@ -66,7 +67,7 @@ async def test_tag_page(app: FastAPI, plex: FakePlex) -> None:
 
 
 async def test_playlist_tag_rule(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     moods = {
         t["name"]: t["id"]
         for t in (

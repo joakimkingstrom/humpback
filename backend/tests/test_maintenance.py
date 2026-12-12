@@ -14,6 +14,7 @@ from humpback import maintenance
 from humpback.db import get_sessionmaker
 from humpback.db.models import FileScan, PlexServer, SyncRun, TagChange, TagChangeSet
 from tests.fakes import FakePlex
+from tests.own import owner_with_own_library
 from tests.test_sync import owner_with_library
 
 
@@ -71,7 +72,7 @@ async def test_old_task_records_go_but_the_latest_stay(app: FastAPI, plex: FakeP
 
 @pytest.mark.db
 async def test_edits_leave_tag_history_after_90_days(app: FastAPI, plex: FakePlex) -> None:
-    await owner_with_library(app, plex)
+    await owner_with_own_library(app)
     now = dt.datetime.now(dt.UTC)
 
     def days_ago(n: int) -> dt.datetime:

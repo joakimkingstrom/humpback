@@ -7,6 +7,7 @@ from fastapi import FastAPI
 
 from humpback.sync.parse import core_title
 from tests.fakes import FakePlex
+from tests.own import owner_with_own_library
 from tests.test_sync import owner_with_library
 
 
@@ -25,7 +26,7 @@ def test_core_title() -> None:
 
 @pytest.mark.db
 async def test_song_versions(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     found = (await owner.get(f"/api/servers/{sid}/library/tracks/302/versions")).json()
     assert (found["title"], found["artist"]) == ("Karma Police (Remastered)", "Radiohead")
     assert [

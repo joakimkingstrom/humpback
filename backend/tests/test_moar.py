@@ -11,6 +11,7 @@ from fastapi import FastAPI
 
 from humpback.player.moar import nearest_the_spot
 from tests.fakes import CSRF, FakePlex
+from tests.own import owner_with_own_library
 from tests.test_sync import owner_with_library
 
 
@@ -28,7 +29,7 @@ def test_deep_cuts_to_favourites() -> None:
 
 @pytest.mark.db
 async def test_moar_by_the_artist(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     url = f"/api/servers/{sid}/player/moar"
 
     async def moar(exclude: list[int] | None = None) -> Any:
@@ -55,7 +56,7 @@ async def test_moar_by_the_artist(app: FastAPI, plex: FakePlex) -> None:
 
 @pytest.mark.db
 async def test_moar_that_sounds_alike(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     me = (await owner.get("/api/auth/me")).json()
     prefs = {**me["preferences"], "player": {**me["preferences"]["player"], "moar_mode": "alike"}}
     assert (

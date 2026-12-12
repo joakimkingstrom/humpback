@@ -17,6 +17,7 @@ from humpback.db import get_sessionmaker
 from humpback.db.instance import set_fanart_api_key
 from humpback.db.models import Artist
 from tests.fakes import CSRF, FakePlex
+from tests.own import owner_with_own_library
 from tests.test_discover import FANART, picture
 from tests.test_sync import owner_with_library
 
@@ -50,7 +51,7 @@ async def test_artist_fanart(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
 
     plex.router.get(url__startswith=FANART).mock(side_effect=image)
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         key = await db.scalar(select(Artist.rating_key).where(Artist.title == "Radiohead"))
         await db.execute(update(Artist).where(Artist.title == "Radiohead").values(mbid=RADIOHEAD))
@@ -131,7 +132,7 @@ async def test_the_owner_chooses_an_artists_logo(
         )
 
     plex.router.get(url__startswith=FANART).mock(side_effect=image)
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         key = await db.scalar(select(Artist.rating_key).where(Artist.title == "Radiohead"))
         await db.execute(update(Artist).where(Artist.title == "Radiohead").values(mbid=RADIOHEAD))
