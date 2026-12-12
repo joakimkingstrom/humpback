@@ -31,7 +31,8 @@ lists), for the artists that are here too.
 
 What Plex knew about the music comes over too (`about_from_plex`,
 `popularity_from_plex`): how popular each track is, each album's and
-artist's styles and moods, and what kind of release an album is. The files' tags hold
+artist's styles and moods, what kind of release an album is, and the artists' biographies
+and the albums' reviews. The files' tags hold
 neither, so the styles and moods are added to the library's own and left alone when the
 folder is read again, and the kinds are kept in `brought_release_types` and put on wherever
 no lookup has given one (humpback.take_in).
@@ -447,9 +448,10 @@ async def about_from_plex(
 ) -> int:
     """What Plex knew about the music, for the albums and artists that are here too (the
     last sync's, nothing is asked of Plex): their styles and moods, added to what they have
-    here, and what kind of release each album is (Live, Compilation, EP…), kept apart
+    here, what kind of release each album is (Live, Compilation, EP…), kept apart
     (`brought_release_types`) and put on by humpback.take_in wherever no lookup has given a
-    kind. Returns how many albums and artists got something. The caller commits, and has
+    kind, and each artist's biography and album's review, where there's none here.
+    Returns how many albums and artists got something. The caller commits, and has
     what's taken in applied again."""
     mine: set[int] = set()
     for model in (Album, Artist):
@@ -508,8 +510,33 @@ async def about_from_plex(
             )
         )
     got |= {int(row["rating_key"]) for row in kinds}
+    # Artists' biographies and albums' reviews, where there's none here.
+    keys = [(theirs, ours) for theirs, ours in matched.items() if ours in mine]
+    for table in ("albums", "artists"):
+        for start in range(0, len(keys), CHUNK):
+            part = keys[start : start + CHUNK]
+            done = await db.execute(
+                text(_TEXTS.format(table=table)),
+                {
+                    "theirs": [k for k, _ in part],
+                    "ours": [k for _, k in part],
+                    "plex": plex.id,
+                    "own": own.id,
+                },
+            )
+            got |= {int(row[0]) for row in done}
     return len(got)
 
+
+# (`table` is one of two names written here, never anything a person gave.)
+_TEXTS = """
+    UPDATE {table} o SET summary = p.summary
+    FROM unnest(CAST(:theirs AS bigint[]), CAST(:ours AS bigint[])) AS m(theirs, ours)
+    JOIN {table} p ON p.server_id = :plex AND p.rating_key = m.theirs
+    WHERE o.server_id = :own AND o.rating_key = m.ours
+      AND coalesce(p.summary, '') <> '' AND coalesce(o.summary, '') = ''
+    RETURNING o.rating_key
+"""
 
 _POPULARITY = text(
     """

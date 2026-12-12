@@ -501,6 +501,11 @@ async def test_ratings_and_plays_come_over_from_plex(
             text("UPDATE tracks SET popularity = 5000 WHERE server_id = :s AND rating_key = :t"),
             {"s": theirs, "t": plex_keys[one_here]},
         )
+        await db.execute(
+            text("UPDATE artists SET summary = 'Formed in Bristol.' WHERE server_id = :s"
+                 " AND rating_key = :a"),
+            {"s": theirs, "a": artist},
+        )  # fmt: skip
         mood = Tag(server_id=theirs, kind="mood", name="Brooding")
         db.add(mood)
         await db.flush()
@@ -554,6 +559,9 @@ async def test_ratings_and_plays_come_over_from_plex(
         await take_in.retake(db, own)
     assert await _rows(about, ours=ours) == [(1, 1)]
     assert await _rows(popular, ours=ours) == [(1, 1, 1)]
+    # ...and the artist's biography.
+    bio = "SELECT count(*) FROM artists WHERE server_id = :ours AND summary = 'Formed in Bristol.'"
+    assert await _rows(bio, ours=ours) == [(1,)]
     assert await _rows(
         "SELECT s.name, a.title = :other FROM similar_artists s JOIN artists a"
         " ON a.server_id = s.server_id AND a.rating_key = s.artist_rating_key"

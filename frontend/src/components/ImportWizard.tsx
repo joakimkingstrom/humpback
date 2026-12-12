@@ -40,9 +40,9 @@ const PARTS: { id: ImportPart; label: string; about: string }[] = [
   { id: 'similar', label: 'Similar artists', about: 'Who Plex says each artist is similar to, for their pages.' },
   {
     id: 'about',
-    label: 'Styles, moods, release types and popularity',
+    label: 'What Plex knew about the music',
     about:
-      'What Plex knew about the music: each album’s and artist’s styles and moods, whether an album is live, a compilation, an EP…, and how popular each track is.',
+      'Each album’s and artist’s styles and moods, whether an album is live, a compilation, an EP…, how popular each track is, and the artists’ biographies and the albums’ reviews.',
   },
   { id: 'pictures', label: 'Artists’ pictures', about: 'Plex’s picture of each artist, and the large one on their page.' },
 ]
@@ -317,7 +317,8 @@ function brought(came: Came): string {
       asked(came, 'playlists') && count(came.playlists, 'playlist'),
       asked(came, 'stations') && count(came.stations, 'radio station'),
       asked(came, 'similar') && `similar artists for ${count(came.similar ?? 0, 'artist')}`,
-      asked(came, 'about') && `styles, moods or a release type for ${count(came.about ?? 0, 'album or artist', 'albums and artists')}`,
+      asked(came, 'about') &&
+        `styles, moods, a release type, a biography or a review for ${count(came.about ?? 0, 'album or artist', 'albums and artists')}`,
       asked(came, 'about') && (came.popular ?? 0) > 0 && `popularity for ${count(came.popular ?? 0, 'track', 'tracks')}`,
     ].filter((t): t is string => Boolean(t)),
   )

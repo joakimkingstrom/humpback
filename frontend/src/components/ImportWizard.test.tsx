@@ -132,7 +132,7 @@ it('brings things over, can be put away while the pictures come, and picks up wh
   fireEvent.click(await screen.findByRole('button', { name: 'Bring it over from Home' }))
   expect(
     await screen.findByText(
-      /3 of Home’s 6 tracks are here too. 2 ratings, 1 play count, 4 playlists, 2 radio stations, similar artists for 3 artists and styles, moods or a release type for 7 albums and artists came over/,
+      /3 of Home’s 6 tracks are here too. 2 ratings, 1 play count, 4 playlists, 2 radio stations, similar artists for 3 artists and styles, moods, a release type, a biography or a review for 7 albums and artists came over/,
     ),
   ).toBeTruthy()
   expect(current()).toBe('4. Done')
@@ -163,7 +163,14 @@ it('brings over only what’s chosen, and says only that', async () => {
   openImportWizard()
   show()
   const bring = await screen.findByRole('button', { name: 'Bring it over from Home' })
-  for (const name of [/^Ratings/, /^Play counts/, /^Radio stations/, /^Similar artists/, /^Styles, moods/, /^Artists’ pictures/])
+  for (const name of [
+    /^Ratings/,
+    /^Play counts/,
+    /^Radio stations/,
+    /^Similar artists/,
+    /^What Plex knew about the music/,
+    /^Artists’ pictures/,
+  ])
     fireEvent.click(screen.getByRole('checkbox', { name }))
   fireEvent.click(bring)
   expect(await screen.findByText(/3 of Home’s 6 tracks are here too. 4 playlists came over/)).toBeTruthy()
