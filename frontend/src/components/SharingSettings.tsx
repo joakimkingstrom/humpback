@@ -108,8 +108,9 @@ function AdminSharing({ value }: { value: Sharing }) {
             </div>
             <div className="grid items-center gap-3 sm:grid-cols-[12rem_1fr]">
               <span>
-                <span className="block font-medium">New links use</span>
-                <span className="text-xs text-muted">Offered first; whoever makes one can pick another.</span>
+                <span className="block font-medium">
+                  <Help text="Offered first; whoever makes one can pick another.">New links use</Help>
+                </span>
               </span>
               <Select
                 label="New links use"
@@ -123,8 +124,9 @@ function AdminSharing({ value }: { value: Sharing }) {
               </span>
               <Select label="Links last" value={value.expiry} options={EXPIRIES} onChange={(expiry) => void put({ expiry })} />
               <span>
-                <span className="block font-medium">Bandwidth</span>
-                <span className="text-xs text-muted">Each link. An hour of CD-quality FLAC is about 600 MB.</span>
+                <span className="block font-medium">
+                  <Help text="Each link. An hour of CD-quality FLAC is about 600 MB.">Bandwidth</Help>
+                </span>
               </span>
               <Select
                 label="Bandwidth"

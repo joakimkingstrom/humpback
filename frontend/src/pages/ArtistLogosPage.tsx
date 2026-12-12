@@ -583,13 +583,11 @@ export function ArtistLogosPage() {
   if (!active.is_owner) return <Notice>Only the server’s owner chooses the artists’ headers.</Notice>
   const matches = q.trim().length >= 2 ? (artists.data?.pages[0]?.items ?? []).slice(0, 8) : []
   return (
-    <Card title="Artists’ headers">
+    <Card
+      help="The picture and the logo at the top of an artist’s page in Play. Each is the most liked one on fanart.tv (the picture: after the library’s own) unless you choose another, here or with the pencil on the artist’s page: any of fanart.tv’s, or an upload. A logo needs a see-through background. The choice is for everyone on this server."
+      title="Artists’ headers"
+    >
       <div className="space-y-4 text-sm">
-        <p className="text-muted">
-          The picture and the logo at the top of an artist’s page in Play. Each is the most liked one on fanart.tv (the picture: after the
-          library’s own) unless you choose another, here or with the pencil on the artist’s page: any of fanart.tv’s, or an upload. A logo
-          needs a see-through background. The choice is for everyone on this server.
-        </p>
         <label className="block">
           <span className="mb-1 block font-medium">Artist</span>
           <input

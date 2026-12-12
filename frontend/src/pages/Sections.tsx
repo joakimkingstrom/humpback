@@ -182,7 +182,7 @@ export function GigsLayout() {
       <TabNav
         label="Gigs"
         tabs={[
-          { to: '/gigs', label: 'Upcoming', end: true },
+          { to: '/gigs', label: 'Upcoming', end: true, help: 'Upcoming gigs near you by the artists you listen to most.' },
           { to: '/gigs/been-to', label: 'Been to' },
         ]}
       />

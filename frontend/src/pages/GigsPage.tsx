@@ -258,8 +258,7 @@ function Suggestions() {
   const star = useStarShow()
   if (!suggestions.data?.length) return null
   return (
-    <Card title="Did you go?">
-      <p className="mb-2 text-sm text-muted">Gigs you starred under Upcoming, from the day after.</p>
+    <Card help="Gigs you starred under Upcoming, from the day after." title="Did you go?">
       <ul className="divide-y divide-border">
         {suggestions.data.map((s) => (
           <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">

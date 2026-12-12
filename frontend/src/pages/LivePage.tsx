@@ -51,7 +51,6 @@ export function LivePage() {
   const [editing, setEditing] = useState(false)
   return (
     <>
-      <p className="mb-4 text-sm text-muted">Upcoming gigs near you by the artists you listen to most.</p>
       {settings.isPending ? (
         <Spinner />
       ) : settings.isError ? (
@@ -191,7 +190,7 @@ function SetupCard({ settings, onDone, onCancel }: { settings: LiveSettings; onD
   }
 
   return (
-    <Card title="Where are you?">
+    <Card help="Only the place is stored, and it's used just to look up gigs (about once a day)." title="Where are you?">
       <div className="space-y-4">
         {!settings.source_ready && <SourceMissing />}
         <div className="space-y-2">
@@ -309,7 +308,6 @@ function SetupCard({ settings, onDone, onCancel }: { settings: LiveSettings; onD
           </p>
         </div>
 
-        <p className="text-xs text-muted">Only the place is stored, and it's used just to look up gigs (about once a day).</p>
         <div className="flex flex-wrap gap-2">
           <Button
             variant="primary"

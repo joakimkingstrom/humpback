@@ -4,6 +4,7 @@ import { FontPicker } from './FontPicker'
 import { Segmented } from './Segmented'
 import { ColorPicker } from './controls'
 import { fieldClass } from './looks'
+import { Help } from './ui'
 
 const PATTERNS: [ArtStyle['pattern'], string][] = [
   ['stripes', 'Stripes'],
@@ -43,9 +44,8 @@ export function ColourPickers({ style, onChange }: { style: ArtStyle; onChange: 
 function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   return (
     <div className="space-y-1.5">
-      <span className="block text-sm font-medium">{label}</span>
+      <span className="block text-sm font-medium">{hint ? <Help text={hint}>{label}</Help> : label}</span>
       {children}
-      {hint && <span className="block text-xs text-muted">{hint}</span>}
     </div>
   )
 }

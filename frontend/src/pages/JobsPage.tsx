@@ -117,7 +117,11 @@ export function JobsPage() {
   const { active, finished } = jobs.data
   return (
     <div className="space-y-4">
-      <Card title="Active and queued" action={active.length > 0 ? <Badge>{formatCount(active.length)}</Badge> : undefined}>
+      <Card
+        help="Jobs on the same music folder take turns (a scan, writing tags, renaming, finding duplicates), so one can wait for another; a waiting job says what for."
+        title="Active and queued"
+        action={active.length > 0 ? <Badge>{formatCount(active.length)}</Badge> : undefined}
+      >
         {active.length === 0 ? (
           <p className="text-sm text-muted">Nothing's running or waiting.</p>
         ) : (
@@ -127,10 +131,6 @@ export function JobsPage() {
             ))}
           </ul>
         )}
-        <p className="mt-3 text-xs text-muted">
-          Jobs on the same music folder take turns (a scan, writing tags, renaming, finding duplicates), so one can wait for another; a
-          waiting job says what for.
-        </p>
       </Card>
       <Card title="Finished">
         {finished.length === 0 ? (

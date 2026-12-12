@@ -80,12 +80,11 @@ function GameSettingsForm({ initial }: { initial: GameSettings }) {
           </Row>
         </div>
       </Card>
-      <Card title="Playlist">
+      <Card
+        help="After a round, a button adds the artist's five most popular tracks to this playlist. It's created the first time if it doesn't exist."
+        title="Playlist"
+      >
         <div className="space-y-3 text-sm">
-          <p className="text-muted">
-            After a round, a button adds the artist's five most popular tracks to this playlist. It's created the first time if it doesn't
-            exist.
-          </p>
           <label className="block">
             <span className="mb-1 block font-medium">Playlist name</span>
             <input

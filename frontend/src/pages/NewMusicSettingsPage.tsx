@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
 import { useNewMusic, useSetNewMusic, type NewMusic, type NewMusicChoice } from '../api/newMusic'
-import { Card, Notice, Spinner } from '../components/ui'
+import { Card, Help, Notice, Spinner } from '../components/ui'
 import { formatRelative } from '../format'
 
 type Write = NonNullable<NewMusicChoice['lyrics_write']>
@@ -99,8 +99,9 @@ function Choice({
     <label className="flex items-start gap-2">
       <input type="checkbox" className="mt-0.5" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span>
-        <span className="font-medium">{label}</span>
-        <span className="block text-xs text-muted">{hint}</span>
+        <span className="font-medium">
+          <Help text={hint}>{label}</Help>
+        </span>
         {problem && checked && <span className="block text-xs text-warn">{problem}</span>}
       </span>
     </label>

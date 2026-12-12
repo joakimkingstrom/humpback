@@ -8,7 +8,7 @@ import { GigPlaylistsCard } from '../components/GigPlaylistsCard'
 import { iconButton } from '../components/looks'
 import { SharedWithYouCard } from '../components/SharedWithYouCard'
 import { Tooltip } from '../components/Tooltip'
-import { Avatar, Badge, Card, Columns, Notice, Spinner } from '../components/ui'
+import { Avatar, Badge, Card, Columns, Help, Notice, Spinner } from '../components/ui'
 import { formatCount, formatDate } from '../format'
 import { PhoneCard } from './SettingsPage'
 
@@ -30,10 +30,7 @@ function Toggle({
   return (
     <label className="flex items-start gap-3 text-sm">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5" />
-      <span>
-        <span className="font-medium">{label}</span>
-        {children && <span className="block text-muted">{children}</span>}
-      </span>
+      <span className="font-medium">{children ? <Help text={children}>{label}</Help> : label}</span>
     </label>
   )
 }

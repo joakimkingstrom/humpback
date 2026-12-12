@@ -4,7 +4,7 @@ import { useRediscover } from '../api/stats'
 import { MoreButton } from '../components/QuickMenu'
 import { RateStars } from '../components/RateStars'
 import { Tooltip } from '../components/Tooltip'
-import { Notice, Spinner } from '../components/ui'
+import { Help, Notice, Spinner } from '../components/ui'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { formatCount, formatDate } from '../format'
 import { setItemRating, start, usePlayer } from '../player/engine'
@@ -35,8 +35,9 @@ function Lists({ libraryId }: { libraryId: number }) {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="font-display text-3xl font-bold tracking-tight">Rediscover</h1>
-        <p className="mt-1 max-w-2xl text-sm text-muted">Tracks you rated highly and haven&rsquo;t been playing.</p>
+        <h1 className="font-display text-3xl font-bold tracking-tight">
+          <Help text="Tracks you rated highly and haven’t been playing.">Rediscover</Help>
+        </h1>
       </div>
       <Tracks
         libraryId={libraryId}

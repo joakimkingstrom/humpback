@@ -132,10 +132,7 @@ export function LyricsPanel({
               checked={to[key]}
               onChange={(e) => setTo((t) => ({ ...t, [key]: e.target.checked }))}
             />
-            <span>
-              {label}
-              <span className="block text-xs text-muted">{hint}</span>
-            </span>
+            <Help text={hint}>{label}</Help>
           </label>
         ))}
       </fieldset>

@@ -57,7 +57,7 @@ export function Playing({ part }: { part: PlayingPart }) {
     return <Columns left={<Autoplay settings={settings} put={put} />} right={<History settings={settings} put={put} />} />
   return (
     <div className="space-y-4">
-      <Card title="Tapping a cover">
+      <Card help="A right click opens the quick menu either way." title="Tapping a cover">
         <div role="radiogroup" aria-label="Tapping a cover" className="grid gap-3 sm:grid-cols-2">
           {taps.map(([value, name, about]) => (
             <label
@@ -72,7 +72,6 @@ export function Playing({ part }: { part: PlayingPart }) {
             </label>
           ))}
         </div>
-        <p className="mt-3 text-xs text-muted">A right click opens the quick menu either way.</p>
       </Card>
       <Card title="Click and hold">
         <div className="space-y-4 text-sm">
@@ -97,9 +96,8 @@ export function Playing({ part }: { part: PlayingPart }) {
           <div className="flex items-start justify-between gap-4">
             <span className="min-w-0">
               <span id="hold-ms" className="block font-medium">
-                How long
+                <Help text="Until a hold does its thing (a click is anything shorter).">How long</Help>
               </span>
-              <span className="block text-muted">Until a hold does its thing (a click is anything shorter).</span>
             </span>
             <span className="shrink-0">
               <Select<number>
@@ -172,7 +170,9 @@ function Autoplay({ settings, put }: { settings: PlayerSettings; put: (patch: Pa
         <div className={`flex flex-wrap items-center justify-between gap-3 ${settings.autoplay ? '' : 'pointer-events-none opacity-50'}`}>
           <span>
             <span id="autoplay-albums" className="block font-medium">
-              <Help text="Anything else (and an album with none after it): a radio of its last track.">After an album</Help>
+              <Help text="The artist’s next album is the one released after it (1970’s, then 1971’s). Anything else (and an album with none after it): a radio of its last track.">
+                After an album
+              </Help>
             </span>
           </span>
           <Segmented
@@ -201,7 +201,6 @@ function Autoplay({ settings, put }: { settings: PlayerSettings; put: (patch: Pa
             </span>
           </span>
         </label>
-        <p className="text-xs text-muted">The artist&rsquo;s next album is the one released after it (1970&rsquo;s, then 1971&rsquo;s).</p>
       </div>
     </Card>
   )
@@ -210,13 +209,11 @@ function Autoplay({ settings, put }: { settings: PlayerSettings; put: (patch: Pa
 /** How tracks are sent: at home and on mobile data. */
 function Quality({ settings, put }: { settings: PlayerSettings; put: (patch: Partial<PlayerSettings>) => void }) {
   return (
-    <Card title="Quality">
+    <Card
+      help="How tracks are sent to you. A file above the quality chosen is converted by Humpback on its way (to AAC, or hi-res to CD quality), and so is a format this browser can’t play (ALAC in Chrome, DSD, WavPack, APE). Humpback converts each track once, a second or two’s work, and keeps it for a while; otherwise the file is sent as it is."
+      title="Quality"
+    >
       <div className="space-y-4 text-sm">
-        <p className="text-muted">
-          How tracks are sent to you. A file above the quality chosen is converted by Humpback on its way (to AAC, or hi-res to CD quality),
-          and so is a format this browser can&rsquo;t play (ALAC in Chrome, DSD, WavPack, APE). Humpback converts each track once, a second
-          or two&rsquo;s work, and keeps it for a while; otherwise the file is sent as it is.
-        </p>
         {(
           [
             ['quality', 'quality-home', 'On Wi-Fi and wired'],
@@ -254,9 +251,8 @@ function Levelling({ settings, put }: { settings: PlayerSettings; put: (patch: P
     <div className={`flex items-start justify-between gap-4 ${dim ? 'opacity-50' : ''}`}>
       <span className="min-w-0">
         <span id={id} className="block font-medium">
-          {name}
+          <Help text={about}>{name}</Help>
         </span>
-        <span className="block text-xs text-muted">{about}</span>
       </span>
       <span className="shrink-0">{control}</span>
     </div>
@@ -343,7 +339,9 @@ function MoarPick({ settings, put }: { settings: PlayerSettings; put: (patch: Pa
   const byArtist = settings.moar_mode === 'artist'
   return (
     <div className={`mt-4 text-sm ${byArtist ? '' : 'opacity-50'}`}>
-      <span className="block font-medium">More by the artist: which tracks</span>
+      <span className="block font-medium">
+        <Help text="How popular a track is (Last.fm) and how you’ve rated it, together.">More by the artist: which tracks</Help>
+      </span>
       <span className="mt-2 flex items-center gap-3 text-xs text-muted">
         <span>Deep cuts</span>
         <input
@@ -360,7 +358,6 @@ function MoarPick({ settings, put }: { settings: PlayerSettings; put: (patch: Pa
         />
         <span>Favourites</span>
       </span>
-      <span className="mt-1 block text-xs text-muted">How popular a track is (Last.fm) and how you’ve rated it, together.</span>
     </div>
   )
 }
@@ -411,8 +408,9 @@ export function Fades() {
             ).map(([name, about, key]) => (
               <div key={key} className="flex flex-wrap items-center justify-between gap-3">
                 <span>
-                  <span className="block font-medium">{name}</span>
-                  <span className="block text-muted">{about}</span>
+                  <span className="block font-medium">
+                    <Help text={about}>{name}</Help>
+                  </span>
                 </span>
                 <Segmented
                   label={name}
@@ -514,8 +512,9 @@ export function PlayLayout() {
   const row = (name: string, about: string, control: ReactNode) => (
     <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
       <span>
-        <span className="block font-medium">{name}</span>
-        <span className="block text-muted">{about}</span>
+        <span className="block font-medium">
+          <Help text={about}>{name}</Help>
+        </span>
       </span>
       {control}
     </div>

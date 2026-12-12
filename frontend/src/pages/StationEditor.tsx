@@ -22,7 +22,7 @@ import { Segmented } from '../components/Segmented'
 import { SearchPick, type Found } from '../components/SearchPick'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
-import { Button, Notice, Spinner } from '../components/ui'
+import { Button, Help, Notice, Spinner } from '../components/ui'
 import { fieldClass } from '../components/looks'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { dialGrid, NO_DIALS, turnedOwnDials, useDials, useOwnDials } from '../dials'
@@ -467,8 +467,7 @@ function LookTile({
 function Field({ title, about, children }: { title: string; about?: string; children: ReactNode }) {
   return (
     <fieldset className="space-y-2.5">
-      <legend className="mb-1 font-semibold">{title}</legend>
-      {about && <p className="-mt-1 text-xs text-muted">{about}</p>}
+      <legend className="mb-1 font-semibold">{about ? <Help text={about}>{title}</Help> : title}</legend>
       {children}
     </fieldset>
   )
@@ -478,9 +477,8 @@ function Check({ label, about, checked, onChange }: { label: string; about: stri
   return (
     <label className="flex items-start gap-3 text-sm">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5" />
-      <span>
-        <span className="font-medium">{label}</span>
-        <span className="block text-xs text-muted">{about}</span>
+      <span className="font-medium">
+        <Help text={about}>{label}</Help>
       </span>
     </label>
   )

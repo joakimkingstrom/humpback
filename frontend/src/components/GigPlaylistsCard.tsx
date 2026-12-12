@@ -5,7 +5,7 @@ import { api, errorMessage, unwrap, type Schemas } from '../api/client'
 import { useMe, useSetPreferences } from '../api/hooks'
 import { formatDate } from '../format'
 import { Select } from './Select'
-import { Card, Notice, Spinner } from './ui'
+import { Card, Help, Notice, Spinner } from './ui'
 
 const KEY = ['gigs', 'playlists'] as const
 type Choice = Required<Schemas['GigPlaylistSettings']>
@@ -73,9 +73,8 @@ export function GigPlaylistsCard() {
                   set({ [key]: on }, () => on && check.mutate())
                 }}
               />
-              <span>
-                <span className="font-medium">{label}</span>
-                <span className="block text-xs text-muted">{hint}</span>
+              <span className="font-medium">
+                <Help text={hint}>{label}</Help>
               </span>
             </label>
           ))}

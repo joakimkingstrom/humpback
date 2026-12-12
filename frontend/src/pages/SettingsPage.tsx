@@ -459,16 +459,10 @@ function LibrarySettingsForm({ initial }: { initial: Settings }) {
     <Columns
       left={
         <>
-          <Card title="Popularity">
-            <p className="mb-4 text-sm text-muted">
-              Only <em>tracks</em> have a popularity of their own (their Last.fm listener counts). Albums and artists are scored by adding
-              up their most popular tracks. Counting only the top few stops artists with huge discographies or lots of compilations from
-              outranking artists with a handful of big hits.
-            </p>
-            <p className="mb-4 text-sm text-muted">
-              It’s used wherever things are put in order of popularity: sorting the library, an artist’s top tracks, what Rate offers first,
-              playlists made by rules, MOAR!’s favourites and deep cuts, and Guess the intro.
-            </p>
+          <Card
+            help="Only tracks have a popularity of their own (their Last.fm listener counts). Albums and artists are scored by adding up their most popular tracks. Counting only the top few stops artists with huge discographies or lots of compilations from outranking artists with a handful of big hits. It’s used wherever things are put in order of popularity: sorting the library, an artist’s top tracks, what Rate offers first, playlists made by rules, MOAR!’s favourites and deep cuts, and Guess the intro."
+            title="Popularity"
+          >
             <div className="space-y-5">
               <NumberField
                 label="Album popularity"

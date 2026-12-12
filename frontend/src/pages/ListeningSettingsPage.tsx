@@ -19,7 +19,7 @@ import {
 } from '../api/listens'
 import { Stepper } from '../components/controls'
 import { JobStop } from '../components/JobStop'
-import { Button, Card, Notice, Spinner } from '../components/ui'
+import { Button, Card, Help, Notice, Spinner } from '../components/ui'
 import { fieldClass } from '../components/looks'
 import { formatCount, formatRelative } from '../format'
 
@@ -384,15 +384,15 @@ function SendHistory() {
   const stats = (last?.stats ?? {}) as { sent?: number; existing?: number; refused?: number }
   return (
     <div className="space-y-3 border-t border-border pt-4">
-      <h3 className="text-sm font-semibold">Your whole history</h3>
+      <h3 className="text-sm font-semibold">
+        <Help text="Sends every listen in Humpback (your plays and imported Last.fm scrobbles, each play once). Listens already on ListenBrainz, including ones from its own Last.fm import, are left out, so it's safe to run again later.">
+          Your whole history
+        </Help>
+      </h3>
       {active ? (
         <SendProgress job={active} />
       ) : (
         <>
-          <p className="text-sm text-muted">
-            Sends every listen in Humpback (your plays and imported Last.fm scrobbles, each play once). Listens already on ListenBrainz,
-            including ones from its own Last.fm import, are left out, so it's safe to run again later.
-          </p>
           {last?.status === 'succeeded' && (
             <p className="text-sm">
               Last run {last.finished_at && formatRelative(last.finished_at)}: {formatCount(stats.sent ?? 0)} sent,{' '}
@@ -499,9 +499,8 @@ function ConfirmDelete({ label, source }: { label: string; source: ListenSource 
 
 export function DeleteHistoryCard() {
   return (
-    <Card title="Delete">
+    <Card help="Deleting removes listens from Humpback only. Last.fm and ListenBrainz keep their own copies." title="Delete">
       <div className="space-y-4">
-        <p className="text-sm text-muted">Deleting removes listens from Humpback only. Last.fm and ListenBrainz keep their own copies.</p>
         <div className="flex flex-wrap gap-4">
           <ConfirmDelete label="Delete imported Last.fm listens" source="lastfm" />
           <ConfirmDelete label="Delete imported ListenBrainz listens" source="listenbrainz" />

@@ -46,7 +46,7 @@ import { Select } from '../components/Select'
 import { StarRating } from '../components/StarRating'
 import { Tooltip } from '../components/Tooltip'
 import { PlayButton } from '../components/PlayButton'
-import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
+import { Badge, Button, Card, Help, Notice, Spinner } from '../components/ui'
 import { buttonClass, fieldClass } from '../components/looks'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { useStoredChoice } from '../storedChoice'
@@ -341,9 +341,8 @@ function OtherPlaylists({ libraryId }: { libraryId: number }) {
     <section className="space-y-3" aria-labelledby="other-playlists">
       <div>
         <h2 id="other-playlists" className="font-display text-lg font-bold">
-          Other playlists
+          <Help text="Your other playlists: made by hand, in another app, or imported.">Other playlists</Help>
         </h2>
-        <p className="text-sm text-muted">Your other playlists: made by hand, in another app, or imported.</p>
       </div>
       {error && <Notice tone="error">{error}</Notice>}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="Other playlists">
@@ -1568,11 +1567,10 @@ function SoundsLike({ libraryId, draft, set }: { libraryId: number; draft: Draft
       <div className="flex items-center justify-between gap-3">
         <div>
           <h4 id="sounds-like" className="text-sm font-medium">
-            Also what sounds like them
+            <Help text="Tracks by anyone that sound like these artists’ tracks, found again at each refresh. Best with about ten artists.">
+              Also what sounds like them
+            </Help>
           </h4>
-          <p className="text-xs text-muted">
-            Tracks by anyone that sound like these artists’ tracks, found again at each refresh. Best with about ten artists.
-          </p>
         </div>
         <Switch on={sound !== null} onChange={(on) => set({ sound: on ? { astray: 1, notArtists: [] } : null })} labelledBy="sounds-like" />
       </div>
@@ -1727,10 +1725,10 @@ function SuggestionRow({ title, children }: { title: string; children: ReactNode
 
 /** A rule: its name, then its control. On phones the control sits on the right, under the
  * name when there's no room beside it. */
-function RuleRow({ label, children }: { label: string; children: ReactNode }) {
+function RuleRow({ label, help, children }: { label: string; help?: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <span className="font-medium sm:w-40">{label}</span>
+      <span className="font-medium sm:w-40">{help ? <Help text={help}>{label}</Help> : label}</span>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 max-sm:ml-auto max-sm:justify-end">{children}</div>
     </div>
   )
@@ -1764,23 +1762,18 @@ function Rules({ draft, set, libraryId }: { draft: Draft; set: (patch: Partial<D
           }))}
         />
       </RuleRow>
-      <RuleRow label="Covers">
+      <RuleRow label="Covers" help="Tracks found to be covers (Settings → Services → Music).">
         <Select label="Covers" value={draft.covers} onChange={(covers) => set({ covers })} options={COVERS} />
-        {draft.covers !== 'any' && <span className="text-xs text-muted">Tracks found to be covers (Settings → Services → Music).</span>}
       </RuleRow>
-      <RuleRow label="Lyrics">
+      <RuleRow label="Lyrics" help="In the tracks’ files (or next to them).">
         <Select label="Lyrics" value={draft.lyrics} onChange={(lyrics) => set({ lyrics })} options={LYRICS} />
-        {draft.lyrics !== 'any' && <span className="text-xs text-muted">In the tracks’ files (or next to them).</span>}
       </RuleRow>
       {instruments && (
-        <RuleRow label="Instrument (beta)">
+        <RuleRow
+          label="Instrument (beta)"
+          help="Beta: Humpback’s own guess. It finds the tracks where an instrument stands out most, and can’t yet say whether a track has it at all. Tracks not analysed yet are left out."
+        >
           <InstrumentPick libraryId={libraryId} value={draft.instrument} onChange={(instrument) => set({ instrument })} />
-          {draft.instrument && (
-            <span className="text-xs text-muted">
-              Beta: Humpback’s own guess. It finds the tracks where an instrument stands out most, and can’t yet say whether a track has it
-              at all. Tracks not analysed yet are left out.
-            </span>
-          )}
         </RuleRow>
       )}
       {both && (

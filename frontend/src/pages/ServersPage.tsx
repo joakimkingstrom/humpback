@@ -279,8 +279,9 @@ export function OwnLibraryCard({ children }: { children?: ReactNode }) {
         {
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <span id="own-cover-size">
-              <span className="block font-medium">Album covers kept at</span>
-              <span className="block text-muted">For where a cover is shown large. Another size makes them all again.</span>
+              <span className="block font-medium">
+                <Help text="For where a cover is shown large. Another size makes them all again.">Album covers kept at</Help>
+              </span>
             </span>
             {/* (Changed once the folder's been read: the scan under way makes them.) */}
             <Select

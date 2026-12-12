@@ -133,9 +133,8 @@ export function Analyser() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span>
             <span id="sonic-jobs" className="block font-medium">
-              Tracks at once
+              <Help text="A core and about a gigabyte of memory each.">Tracks at once</Help>
             </span>
-            <span className="block text-muted">A core and about a gigabyte of memory each.</span>
           </span>
           <Select value={now.jobs ?? 0} options={JOBS} onChange={(jobs) => set({ jobs: jobs || null })} labelledBy="sonic-jobs" size="sm" />
         </div>
@@ -169,12 +168,11 @@ export function AnalyserModels() {
   const kinds = (found.data ?? []).filter((kind) => kind.models.length > 1)
   if (kinds.length === 0) return null
   return (
-    <Card title="Models">
+    <Card
+      help="Tracks here have numbers by more than one model (from a newer analyser, or from other servers). The app goes by one at a time; the others are kept, so you can change back."
+      title="Models"
+    >
       <div className="space-y-4 text-sm">
-        <p className="text-muted">
-          Tracks here have numbers by more than one model (from a newer analyser, or from other servers). The app goes by one at a time; the
-          others are kept, so you can change back.
-        </p>
         {kinds.map((kind) => (
           <div key={kind.kind} className="flex flex-wrap items-center justify-between gap-3">
             <span>
@@ -701,12 +699,10 @@ function OwnDials({ libraryId }: { libraryId: number }) {
   ]
   return (
     <>
-      <Card title="Dials of your own">
-        <p className="mb-3 text-sm text-muted">
-          Make up a dial: name its two ends, and give each a few artists that sound like it if you like. With artists at both ends it has a
-          first guess straight away; without, it gets one from the two names within a couple of hours. Your answers then teach it properly,
-          as with the two on Model training.
-        </p>
+      <Card
+        help="Make up a dial: name its two ends, and give each a few artists that sound like it if you like. With artists at both ends it has a first guess straight away; without, it gets one from the two names within a couple of hours. Your answers then teach it properly, as with the two on Model training."
+        title="Dials of your own"
+      >
         {dials.isError && <Notice tone="error">{errorMessage(dials.error)}</Notice>}
         {made.length >= MOST_DIALS ? (
           <p className="text-sm text-muted">That’s as many as a server has: {MOST_DIALS}. Delete one to make another.</p>
@@ -822,12 +818,10 @@ function Instruments({ libraryId }: { libraryId: number }) {
   const chosen = picked ?? instruments.find((i) => i.name === 'Hammond organ')?.name ?? instruments[0]?.name ?? null
   const tracks = useInstrumentTracks(libraryId, chosen)
   return (
-    <Card title="Instruments list">
-      <p className="mb-3 text-sm text-muted">
-        The analysis’s own guess at where each instrument plays, from words alone (nobody has told it what’s right yet). Listen to what it
-        finds: each track plays from where it hears the instrument most clearly. It’s worked out every hour, once the analyser has fetched
-        its words (a 500 MB download, once).
-      </p>
+    <Card
+      help="The analysis’s own guess at where each instrument plays, from words alone (nobody has told it what’s right yet). Listen to what it finds: each track plays from where it hears the instrument most clearly. It’s worked out every hour, once the analyser has fetched its words (a 500 MB download, once)."
+      title="Instruments list"
+    >
       {found.isPending ? (
         <Spinner />
       ) : instruments.length === 0 || chosen === null ? (
@@ -882,12 +876,10 @@ function IsItThere({ libraryId }: { libraryId: number }) {
   const chosen = picked ?? instruments.find((i) => i.name === 'Hammond organ')?.name ?? instruments[0]?.name ?? null
   if (chosen === null) return null
   return (
-    <Card title="Instruments tuning">
-      <p className="mb-3 text-sm text-muted">
-        Ten seconds of a track: do you hear the instrument in them? It asks about stretches it’s sure of, stretches it’s in two minds about,
-        stretches where it hears another instrument, and stretches from anywhere, one from a track. Your answers say how often it’s right,
-        and are kept to teach it with.
-      </p>
+    <Card
+      help="Ten seconds of a track: do you hear the instrument in them? It asks about stretches it’s sure of, stretches it’s in two minds about, stretches where it hears another instrument, and stretches from anywhere, one from a track. Your answers say how often it’s right, and are kept to teach it with."
+      title="Instruments tuning"
+    >
       <div className="space-y-3 text-sm">
         <div>
           <Select

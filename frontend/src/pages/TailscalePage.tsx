@@ -166,8 +166,9 @@ export function TailscalePage() {
                 onChange={(e) => set(e.target.checked, false)}
               />
               <span>
-                <span className="font-medium">Serve Humpback on the tailnet</span>
-                <span className="block text-xs text-muted">Over HTTPS, for the devices on your tailnet only.</span>
+                <span className="font-medium">
+                  <Help text="Over HTTPS, for the devices on your tailnet only.">Serve Humpback on the tailnet</Help>
+                </span>
               </span>
             </label>
             <label className="flex items-start gap-2">

@@ -137,8 +137,7 @@ function Tools() {
   return (
     <Stack>
       <Columns left={<ArtworkCard libraryId={active.id} />} right={<CoverTagsCard libraryId={active.id} />} />
-      <Card title="Logo packs">
-        <p className="mb-4 text-sm text-muted">The artist logos you’ve picked, to move to another server or to share.</p>
+      <Card help="The artist logos you’ve picked, to move to another server or to share." title="Logo packs">
         <div className={`${cardGrid} gap-6`}>
           <LogoPackImport libraryId={active.id} plain />
           <LogoPackExport libraryId={active.id} plain />
