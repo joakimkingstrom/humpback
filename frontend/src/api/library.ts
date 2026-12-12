@@ -118,9 +118,10 @@ export function useLibraryAlbums(serverId: number, q: string, sort: AlbumSort, t
 
 /** Where each letter (by artist or title) or decade (newest or oldest) starts in Library → Albums,
  * for the same search, filters and sort: for jumping there. Empty for the other sorts. */
-export function useAlbumIndex(serverId: number, q: string, sort: AlbumSort, tag: number | null, type: string | null) {
+export function useAlbumIndex(serverId: number, q: string, sort: AlbumSort, tag: number | null, type: string | null, enabled = true) {
   return useQuery({
     queryKey: [...libraryKeys.albums(serverId, q, sort, tag, type), 'index'] as const,
+    enabled,
     staleTime: 5 * 60_000,
     queryFn: () =>
       unwrap(
@@ -158,13 +159,71 @@ export function useAlbumWindow(
   first: AlbumPage | undefined,
   initial: number[] = [],
 ) {
+  const { items, want } = useWindow<AlbumItem>(
+    libraryKeys.albums(serverId, q, sort, tag, type),
+    (offset) =>
+      unwrap(
+        api.GET('/api/servers/{server_id}/library/albums', {
+          params: {
+            path: { server_id: serverId },
+            query: { q: q || undefined, sort, tag: tag ?? undefined, release_type: type ?? undefined, offset, limit: PAGE },
+          },
+        }),
+      ),
+    first,
+    initial,
+  )
+  return { albums: items, want }
+}
+
+type ArtistListPage = Schemas['ArtistPage']
+type ArtistItem = ArtistListPage['items'][number]
+
+/** The artists of Library → Artists by position, as `useAlbumWindow` has the albums. */
+export function useArtistWindow(serverId: number, q: string, sort: ArtistSort, tag: number | null, first: ArtistListPage | undefined) {
+  return useWindow<ArtistItem>(
+    libraryKeys.artists(serverId, q, sort, tag),
+    (offset) =>
+      unwrap(
+        api.GET('/api/servers/{server_id}/library/artists', {
+          params: { path: { server_id: serverId }, query: { q: q || undefined, sort, tag: tag ?? undefined, offset, limit: PAGE } },
+        }),
+      ),
+    first,
+  )
+}
+
+/** Where each letter starts in Library → Artists by name, for the same search and filter.
+ * Empty for the other sorts. */
+export function useArtistIndex(serverId: number, q: string, sort: ArtistSort, tag: number | null, enabled = true) {
+  return useQuery({
+    queryKey: [...libraryKeys.artists(serverId, q, sort, tag), 'index'] as const,
+    enabled,
+    staleTime: 5 * 60_000,
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/servers/{server_id}/library/artists/index', {
+          params: { path: { server_id: serverId }, query: { q: q || undefined, sort, tag: tag ?? undefined } },
+        }),
+      ),
+  })
+}
+
+type WindowPage<T> = { items: T[]; offset: number; total: number }
+
+/** A list by position: as long as the whole list, the items on pages fetched so far filled
+ * in (the rest `null`). See `useAlbumWindow`. */
+function useWindow<T>(
+  key: readonly unknown[],
+  fetchPage: (offset: number) => Promise<WindowPage<T>>,
+  first: WindowPage<T> | undefined,
+  initial: number[] = [],
+) {
   const [pages, setPages] = useState<number[]>(() => [...new Set(initial.map((i) => Math.floor(i / PAGE)))].filter((p) => p > 0))
-  const wanted = useRef<number[]>([])
   const timer = useRef<number | undefined>(undefined)
   const want = useCallback((from: number, to: number) => {
     const needed: number[] = []
     for (let p = Math.floor(Math.max(0, from) / PAGE); p <= Math.floor(Math.max(0, to) / PAGE); p++) if (p > 0) needed.push(p)
-    wanted.current = needed
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(
       () => setPages((have) => (needed.every((p) => have.includes(p)) ? have : [...new Set([...have, ...needed])])),
@@ -172,24 +231,17 @@ export function useAlbumWindow(
     )
   }, [])
   useEffect(() => () => window.clearTimeout(timer.current), [])
+  const total = first?.total ?? 0
   const results = useQueries({
     queries: pages.map((p) => ({
-      queryKey: [...libraryKeys.albums(serverId, q, sort, tag, type), 'page', p] as const,
+      queryKey: [...key, 'page', p] as const,
       staleTime: WINDOW_STALE,
-      queryFn: () =>
-        unwrap(
-          api.GET('/api/servers/{server_id}/library/albums', {
-            params: {
-              path: { server_id: serverId },
-              query: { q: q || undefined, sort, tag: tag ?? undefined, release_type: type ?? undefined, offset: p * PAGE, limit: PAGE },
-            },
-          }),
-        ),
+      queryFn: () => fetchPage(p * PAGE),
     })),
   })
   const version = results.map((r) => r.dataUpdatedAt).join()
-  const albums = useMemo(() => {
-    const out: (AlbumItem | null)[] = new Array(first?.total ?? 0).fill(null)
+  const items = useMemo(() => {
+    const out: (T | null)[] = new Array(total).fill(null)
     for (const page of [first, ...results.map((r) => r.data)])
       page?.items.forEach((item, i) => {
         if (page.offset + i < out.length) out[page.offset + i] = item
@@ -197,7 +249,7 @@ export function useAlbumWindow(
     return out
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [first, version])
-  return { albums, want }
+  return { items, want }
 }
 
 export function useTags(serverId: number, kind: TagKind) {

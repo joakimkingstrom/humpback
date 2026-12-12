@@ -233,6 +233,47 @@ it('shows the letters to jump to on the Stage, from where each starts in the lis
   localStorage.clear()
 })
 
+it('has the letters down the side of the grid in Play, and jumps to where one starts', async () => {
+  localStorage.clear()
+  localStorage.setItem('humpback-play-mode', '1')
+  localStorage.setItem('play-albums-view', 'grid')
+  localStorage.setItem('library-albums-sort', 'title')
+  const real = globalThis.fetch
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: Request | string) => {
+      const url = new URL(typeof input === 'string' ? input : input.url, 'http://localhost')
+      if (url.pathname === '/api/servers/1/library/albums/index')
+        return new Response(
+          JSON.stringify([
+            { label: 'D', position: 0, count: 1 },
+            { label: 'O', position: 1, count: 2 },
+          ]),
+          { headers: { 'content-type': 'application/json' } },
+        )
+      return real(input as Request)
+    }),
+  )
+  const scrolled = vi.fn()
+  Element.prototype.scrollIntoView = scrolled
+  renderLibrary('/library/albums')
+  const grid = await screen.findByRole('list', { name: 'Albums' })
+  const jump = await screen.findByRole('navigation', { name: 'Jump to' })
+  expect(within(jump).getByRole('button', { name: 'Jump to Z' })).toBeDisabled()
+  fireEvent.click(within(jump).getByRole('button', { name: 'Jump to O' }))
+  // The second album's place in the grid is scrolled to.
+  expect(scrolled.mock.contexts[0]).toBe(grid.children[1])
+  localStorage.clear()
+})
+
+it('has no letters beside the grid in Explore', async () => {
+  localStorage.clear()
+  renderLibrary('/library/albums')
+  await screen.findByRole('list', { name: 'Albums' })
+  expect(screen.queryByRole('navigation', { name: 'Jump to' })).not.toBeInTheDocument()
+  expect(asked.some((u) => u.pathname.endsWith('/index'))).toBe(false)
+})
+
 it('sorts artists by country, with each country as a heading', async () => {
   localStorage.setItem('library-artists-sort', 'country')
   renderLibrary('/artists-here')

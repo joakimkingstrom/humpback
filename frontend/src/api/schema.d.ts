@@ -936,6 +936,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/library/artists/index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Artist Index
+         * @description Where each letter starts in Library → Artists by name, for the same search and
+         *     filter: its position in the list, and how many artists are under it. Nothing for the
+         *     other sorts (they have no such order).
+         */
+        get: operations["artist_index_api_servers__server_id__library_artists_index_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/library/artists/{rating_key}/neighbours": {
         parameters: {
             query?: never;
@@ -23322,6 +23344,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ArtistPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    artist_index_api_servers__server_id__library_artists_index_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                tag?: number | null;
+                sort?: "title" | "popularity" | "plays" | "rating" | "added" | "country";
+            };
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlbumIndexEntry"][];
                 };
             };
             /** @description Validation Error */

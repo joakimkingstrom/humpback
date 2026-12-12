@@ -157,3 +157,23 @@ def test_narrower_jumps_under_a_letter() -> None:
     assert [p.position for p in parts] == sorted(p.position for p in parts)
     lab = parts[0]
     assert (lab.position, lab.count) == (0, 3)
+
+
+async def test_where_each_letter_starts_among_the_artists(app: FastAPI, plex: FakePlex) -> None:
+    """The artist index: where each letter starts by name, for the same search as the list."""
+    owner, sid = await owner_with_own_library(app)
+
+    async def index(**params: Any) -> list[tuple[str, int, int]]:
+        resp = await owner.get(f"/api/servers/{sid}/library/artists/index", params=params)
+        assert resp.status_code == 200, resp.text
+        return [(e["label"], e["position"], e["count"]) for e in resp.json()]
+
+    listed = (await owner.get(f"/api/servers/{sid}/library/artists")).json()["items"]
+    found = await index()
+    # Every letter is where the list has its first artist of it.
+    assert found and sum(count for _, _, count in found) == len(listed)
+    for label, position, _ in found:
+        assert listed[position]["title"][0].upper() == label
+    assert await index(q="radiohead") == [("R", 0, 1)]
+    # The other sorts have no such order.
+    assert await index(sort="plays") == []

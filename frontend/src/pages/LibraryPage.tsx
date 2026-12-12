@@ -17,7 +17,7 @@ import { AlbumLyricsIcon, SongLyricsIcon } from '../components/LyricsIcon'
 import { useLyricsIcons, usePlayerSettings, useSetPreferences, useTrackPreviews } from '../api/hooks'
 import { PlayButton } from '../components/PlayButton'
 import { Fragment, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { AlbumFlow, AlbumViewSwitch } from '../components/AlbumFlow'
+import { AlbumFlow, AlbumViewSwitch, JumpTo, type IndexEntry } from '../components/AlbumFlow'
 import { savedIndex } from '../flowSpots'
 import { ALBUM_VIEWS, ARTIST_VIEWS, PLAY_VIEWS, useStageWide, type AlbumView as AlbumsShownAs, type FlowMode } from '../albumViews'
 import { ListensDialog } from '../components/listens'
@@ -39,6 +39,8 @@ import {
   useAlbumIndex,
   useActiveServer,
   useAlbumWindow,
+  useArtistIndex,
+  useArtistWindow,
   useArtists,
   useLibraryAlbums,
   useTags,
@@ -237,7 +239,7 @@ function AlbumsView({ serverId }: { serverId: number }) {
         </div>
       </div>
       {view === 'grid' ? (
-        <AlbumGrid serverId={serverId} albums={albums} size={size} />
+        <AlbumGrid key={`${q}|${sort}|${tag}|${type}`} serverId={serverId} albums={albums} size={size} filters={{ q, sort, tag, type }} />
       ) : (
         // Back to the first album when what's shown changes.
         <AlbumFlowView
@@ -296,88 +298,195 @@ function AlbumFlowView({
   )
 }
 
-function AlbumGrid({ serverId, albums, size }: { serverId: number; albums: ReturnType<typeof useLibraryAlbums>; size: CoverSize }) {
-  const sentinel = useRef<HTMLDivElement>(null)
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = albums
-  // Load the next page when the end of the grid scrolls into view.
-  useEffect(() => {
-    const el = sentinel.current
-    if (!el || !hasNextPage) return
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting && !isFetchingNextPage) void fetchNextPage()
-      },
-      { rootMargin: '600px' },
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+/** An album in a grid of covers: the cover, its title, the artist and year, the rating. */
+function AlbumTile({ serverId, al, size }: { serverId: number; al: Schemas['AlbumListPage']['items'][number]; size: CoverSize }) {
+  return (
+    <>
+      <Link
+        to={`/library/albums/${al.rating_key}`}
+        className="group block"
+        {...menuProps({
+          kind: 'album',
+          serverId,
+          key: al.rating_key,
+          title: al.title,
+          artist: al.artist_title,
+          artistKey: al.artist_rating_key,
+          thumb: al.thumb,
+        })}
+      >
+        <VideoCover video={al.video}>
+          <Artwork
+            serverId={serverId}
+            path={al.thumb}
+            title={al.title}
+            size={COVER_PIXELS[size]}
+            className="w-full transition-opacity group-hover:opacity-85"
+          />
+        </VideoCover>
+        <div className="mt-2 truncate text-sm font-medium">{al.title}</div>
+      </Link>
+      <div className="truncate text-xs text-muted">
+        {al.artist_rating_key ? (
+          <Link
+            to={`/library/artists/${al.artist_rating_key}`}
+            className="hover:text-text hover:underline"
+            {...menuProps({ kind: 'artist', serverId, key: al.artist_rating_key, title: al.artist_title ?? 'Artist' })}
+          >
+            {al.artist_title}
+          </Link>
+        ) : (
+          al.artist_title
+        )}
+        {[al.year, al.release_type !== 'Album' ? al.release_type : null]
+          .filter(Boolean)
+          .map((p) => ` · ${p}`)
+          .join('')}
+      </div>
+      <RateStars serverId={serverId} ratingKey={al.rating_key} value={al.user_rating} label={`Rate ${al.title}`} size="size-3.5" />
+    </>
+  )
+}
 
+function AlbumGrid({
+  serverId,
+  albums,
+  size,
+  filters,
+}: {
+  serverId: number
+  albums: ReturnType<typeof useLibraryAlbums>
+  size: CoverSize
+  /** What the list is filtered and sorted by. */
+  filters: { q: string; sort: AlbumSort; tag: number | null; type: string | null }
+}) {
+  // (Play: letters, or decades, down the side to jump to.)
+  const play = usePlayMode()
+  const first = albums.data?.pages[0]
+  // The albums by position: the grid is as long as the list, filled in where it's looked at.
+  const { albums: items, want } = useAlbumWindow(serverId, filters.q, filters.sort, filters.tag, filters.type, first)
+  const index = useAlbumIndex(serverId, filters.q, filters.sort, filters.tag, filters.type, play)
   if (albums.isPending) return <Spinner />
   if (albums.isError) return <Notice tone="error">{errorMessage(albums.error)}</Notice>
-  const items = albums.data.pages.flatMap((p) => p.items)
-  const total = albums.data.pages[0]?.total ?? 0
+  const total = first?.total ?? 0
   return (
     <>
       <p className="mb-3 text-xs text-muted">
         {formatCount(total)} {total === 1 ? 'album' : 'albums'}
       </p>
-      {items.length === 0 ? (
+      {total === 0 ? (
         <p className="text-sm text-muted">No albums match.</p>
       ) : (
-        <ul className={ARTIST_GRIDS[size]} aria-label="Albums">
-          {items.map((al) => (
-            <li key={al.rating_key}>
-              <Link
-                to={`/library/albums/${al.rating_key}`}
-                className="group block"
-                {...menuProps({
-                  kind: 'album',
-                  serverId,
-                  key: al.rating_key,
-                  title: al.title,
-                  artist: al.artist_title,
-                  artistKey: al.artist_rating_key,
-                  thumb: al.thumb,
-                })}
-              >
-                <VideoCover video={al.video}>
-                  <Artwork
-                    serverId={serverId}
-                    path={al.thumb}
-                    title={al.title}
-                    size={COVER_PIXELS[size]}
-                    className="w-full transition-opacity group-hover:opacity-85"
-                  />
-                </VideoCover>
-                <div className="mt-2 truncate text-sm font-medium">{al.title}</div>
-              </Link>
-              <div className="truncate text-xs text-muted">
-                {al.artist_rating_key ? (
-                  <Link
-                    to={`/library/artists/${al.artist_rating_key}`}
-                    className="hover:text-text hover:underline"
-                    {...menuProps({ kind: 'artist', serverId, key: al.artist_rating_key, title: al.artist_title ?? 'Artist' })}
-                  >
-                    {al.artist_title}
-                  </Link>
-                ) : (
-                  al.artist_title
-                )}
-                {[al.year, al.release_type !== 'Album' ? al.release_type : null]
-                  .filter(Boolean)
-                  .map((p) => ` · ${p}`)
-                  .join('')}
-              </div>
-              <RateStars serverId={serverId} ratingKey={al.rating_key} value={al.user_rating} label={`Rate ${al.title}`} size="size-3.5" />
-            </li>
-          ))}
-        </ul>
+        <WindowGrid
+          items={items}
+          want={albums.isPlaceholderData ? nothing : want}
+          size={size}
+          label="Albums"
+          index={play && !albums.isPlaceholderData ? index.data : undefined}
+        >
+          {(al) => <AlbumTile serverId={serverId} al={al} size={size} />}
+        </WindowGrid>
       )}
-      <div ref={sentinel} className="flex justify-center py-6">
-        {isFetchingNextPage && <Spinner small />}
-      </div>
     </>
+  )
+}
+
+const nothing = () => {}
+/** How far above and below the window a grid's covers are asked for (px). */
+const AHEAD = 600
+/** What a sticky header covers at the top of the window (px): the row under it is the first in view. */
+const UNDER_HEADER = 96
+
+/** A grid of covers as long as the whole list: the ones not fetched yet are empty squares,
+ * and `want` hears which positions are in view (so the scrollbar is the whole library's, and
+ * any position can be jumped to). `index`: letters (or decades) to jump to, down the side. */
+function WindowGrid<T>({
+  items,
+  want,
+  size,
+  label,
+  round = false,
+  index,
+  children,
+}: {
+  items: (T | null)[]
+  want: (from: number, to: number) => void
+  size: CoverSize
+  label: string
+  /** Round pictures (artists). */
+  round?: boolean
+  index?: IndexEntry[]
+  children: (item: T) => ReactNode
+}) {
+  const list = useRef<HTMLUListElement>(null)
+  // The first position in view (for the letter that's lit).
+  const [top, setTop] = useState(0)
+  const count = items.length
+  useLayoutEffect(() => {
+    const ul = list.current
+    if (!ul || count === 0) return
+    let frame = 0
+    const measure = () => {
+      frame = 0
+      // Every row as tall as the first cover with its lines, so an empty square takes the
+      // room its cover will.
+      const height = (ul.firstElementChild?.firstElementChild as HTMLElement | null)?.offsetHeight ?? 0
+      if (!height) return
+      ul.style.gridAutoRows = `${height}px`
+      const style = getComputedStyle(ul)
+      const columns = Math.max(1, style.gridTemplateColumns.split(' ').length)
+      const row = height + (parseFloat(style.rowGap) || 0)
+      const box = ul.getBoundingClientRect()
+      const from = Math.max(0, Math.floor((-box.top - AHEAD) / row)) * columns
+      const to = Math.max(0, Math.ceil((window.innerHeight - box.top + AHEAD) / row)) * columns
+      want(Math.min(from, count - 1), Math.min(to, count - 1))
+      setTop(Math.min(count - 1, Math.max(0, Math.floor((UNDER_HEADER - box.top) / row)) * columns))
+    }
+    const soon = () => {
+      if (!frame) frame = requestAnimationFrame(measure)
+    }
+    measure()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(soon)
+    observer?.observe(ul)
+    // (The first cover too: its lines can change height with the font, which the grid, at a
+    // set row height, wouldn't show.)
+    if (ul.firstElementChild?.firstElementChild) observer?.observe(ul.firstElementChild.firstElementChild)
+    // (Whichever element scrolls: scroll events don't bubble, so they're caught on the way down.)
+    window.addEventListener('scroll', soon, { capture: true, passive: true })
+    window.addEventListener('resize', soon)
+    return () => {
+      cancelAnimationFrame(frame)
+      observer?.disconnect()
+      window.removeEventListener('scroll', soon, { capture: true })
+      window.removeEventListener('resize', soon)
+    }
+  }, [count, size, want])
+  const jump = (position: number) => list.current?.children[position]?.scrollIntoView?.({ block: 'start' })
+  return (
+    <div className="flex items-start gap-2">
+      <ul ref={list} className={`${ARTIST_GRIDS[size]} min-w-0 flex-1`} aria-label={label}>
+        {items.map((item, i) =>
+          item ? (
+            <li key={i} className="scroll-mt-24">
+              <div>{children(item)}</div>
+            </li>
+          ) : (
+            <li key={i} aria-hidden className="scroll-mt-24 [content-visibility:auto]">
+              <div className={`aspect-square w-full bg-surface-2/60 ${round ? 'rounded-full' : 'rounded-lg'}`} />
+            </li>
+          ),
+        )}
+      </ul>
+      {index && index.length > 1 && (
+        <JumpTo
+          vertical
+          index={index}
+          current={top}
+          onJump={jump}
+          className="sticky top-20 h-[calc(100dvh-13rem)] max-h-[40rem] shrink-0"
+        />
+      )}
+    </div>
   )
 }
 
@@ -455,6 +564,45 @@ const ALBUM_GRIDS: Record<CoverSize, string> = {
   large: 'grid grid-cols-1 gap-5 min-[420px]:grid-cols-2',
 }
 
+/** An artist in a grid: the picture (marked when there's a gig coming), the name, the rating. */
+function ArtistTile({
+  serverId,
+  a,
+  size,
+  gig,
+}: {
+  serverId: number
+  a: Schemas['ArtistPage']['items'][number]
+  size: CoverSize
+  gig: boolean
+}) {
+  return (
+    <>
+      <Link
+        to={`/library/artists/${a.rating_key}`}
+        className="group block"
+        {...menuProps({ kind: 'artist', serverId, key: a.rating_key, title: a.title, thumb: a.thumb })}
+      >
+        <div className="relative">
+          <Artwork
+            serverId={serverId}
+            path={a.thumb}
+            title={a.title}
+            size={COVER_PIXELS[size]}
+            round
+            className="w-full transition-opacity group-hover:opacity-85"
+          />
+          {gig && <GigMarker className="bottom-[6%] right-[6%] size-7" />}
+        </div>
+        <div className="mt-2 truncate text-center text-sm font-medium">{a.title}</div>
+      </Link>
+      <div className="flex justify-center">
+        <RateStars serverId={serverId} ratingKey={a.rating_key} value={a.user_rating} label={`Rate ${a.title}`} size="size-3.5" />
+      </div>
+    </>
+  )
+}
+
 function ArtistGrid({
   serverId,
   q,
@@ -468,7 +616,60 @@ function ArtistGrid({
   tag: number | null
   size: CoverSize
 }) {
+  if (sort === 'country') return <ArtistsByCountry serverId={serverId} q={q} tag={tag} size={size} />
+  // (Made afresh when what's listed changes: it starts at the top of the new list.)
+  return <ArtistsByPosition key={`${q}|${sort}|${tag}`} serverId={serverId} q={q} sort={sort} tag={tag} size={size} />
+}
+
+function ArtistsByPosition({
+  serverId,
+  q,
+  sort,
+  tag,
+  size,
+}: {
+  serverId: number
+  q: string
+  sort: ArtistSort
+  tag: number | null
+  size: CoverSize
+}) {
+  // (Play: letters down the side to jump to.)
+  const play = usePlayMode()
   const artists = useArtists(serverId, q, sort, tag)
+  const withGigs = useArtistsWithGigs(serverId)
+  const first = artists.data?.pages[0]
+  const { items, want } = useArtistWindow(serverId, q, sort, tag, first)
+  const index = useArtistIndex(serverId, q, sort, tag, play)
+  if (artists.isPending) return <Spinner />
+  if (artists.isError) return <Notice tone="error">{errorMessage(artists.error)}</Notice>
+  const total = first?.total ?? 0
+  return (
+    <>
+      <p className="mb-3 text-xs text-muted">
+        {formatCount(total)} {total === 1 ? 'artist' : 'artists'}
+      </p>
+      {total === 0 ? (
+        <p className="text-sm text-muted">No artists match.</p>
+      ) : (
+        <WindowGrid
+          items={items}
+          want={artists.isPlaceholderData ? nothing : want}
+          size={size}
+          label="Artists"
+          round
+          index={play && !artists.isPlaceholderData ? index.data : undefined}
+        >
+          {(a) => <ArtistTile serverId={serverId} a={a} size={size} gig={withGigs.data?.has(a.rating_key) === true} />}
+        </WindowGrid>
+      )}
+    </>
+  )
+}
+
+/** Artists by country: each country a heading, more fetched as the end comes into view. */
+function ArtistsByCountry({ serverId, q, tag, size }: { serverId: number; q: string; tag: number | null; size: CoverSize }) {
+  const artists = useArtists(serverId, q, 'country', tag)
   const withGigs = useArtistsWithGigs(serverId)
   const sentinel = useRef<HTMLDivElement>(null)
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = artists
@@ -503,7 +704,7 @@ function ArtistGrid({
         <ul className={ARTIST_GRIDS[size]}>
           {items.map((a, i) => (
             <Fragment key={a.rating_key}>
-              {sort === 'country' && (i === 0 || (items[i - 1].country_code ?? null) !== (a.country_code ?? null)) && (
+              {(i === 0 || (items[i - 1].country_code ?? null) !== (a.country_code ?? null)) && (
                 <li
                   className="col-span-full mt-2 flex items-center gap-2 border-b border-border pb-1 text-sm font-semibold first:mt-0"
                   aria-label={a.country_code ? countryName(a.country_code) : 'Country not known'}
@@ -515,27 +716,7 @@ function ArtistGrid({
                 </li>
               )}
               <li>
-                <Link
-                  to={`/library/artists/${a.rating_key}`}
-                  className="group block"
-                  {...menuProps({ kind: 'artist', serverId, key: a.rating_key, title: a.title, thumb: a.thumb })}
-                >
-                  <div className="relative">
-                    <Artwork
-                      serverId={serverId}
-                      path={a.thumb}
-                      title={a.title}
-                      size={COVER_PIXELS[size]}
-                      round
-                      className="w-full transition-opacity group-hover:opacity-85"
-                    />
-                    {withGigs.data?.has(a.rating_key) && <GigMarker className="bottom-[6%] right-[6%] size-7" />}
-                  </div>
-                  <div className="mt-2 truncate text-center text-sm font-medium">{a.title}</div>
-                </Link>
-                <div className="flex justify-center">
-                  <RateStars serverId={serverId} ratingKey={a.rating_key} value={a.user_rating} label={`Rate ${a.title}`} size="size-3.5" />
-                </div>
+                <ArtistTile serverId={serverId} a={a} size={size} gig={withGigs.data?.has(a.rating_key) === true} />
               </li>
             </Fragment>
           ))}

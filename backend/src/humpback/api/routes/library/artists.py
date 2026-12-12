@@ -14,6 +14,7 @@ from sqlalchemy import ColumnElement, and_, func, literal, or_, select, text, tu
 from humpback import band_members, musicbrainz
 from humpback.api.deps import DbDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
+from humpback.api.routes.library.albums import index_entries
 from humpback.api.routes.library.base import ArtistSort, artist_summary, photos_router, router
 from humpback.api.routes.library.parts import (
     TzQuery,
@@ -34,6 +35,7 @@ from humpback.api.routes.library.parts import (
 )
 from humpback.api.routes.servers import get_user_server
 from humpback.api.schemas import (
+    AlbumIndexEntry,
     AppearsOnAlbum,
     AppearsOnOut,
     AppearsOnSong,
@@ -166,6 +168,34 @@ async def _artists_by_country(
             item.country_code = found.get(key)
             items.append(item)
     return ArtistPage(items=items, total=len(ordered), offset=offset, limit=limit)
+
+
+@router.get("/library/artists/index", response_model=list[AlbumIndexEntry])
+async def artist_index(
+    server_id: int,
+    db: DbDep,
+    user: UserDep,
+    q: str | None = Query(default=None, max_length=200),
+    tag: int | None = None,
+    sort: ArtistSort = "title",
+) -> list[AlbumIndexEntry]:
+    """Where each letter starts in Library → Artists by name, for the same search and
+    filter: its position in the list, and how many artists are under it. Nothing for the
+    other sorts (they have no such order)."""
+    us = await get_user_server(db, user, server_id)
+    if sort != "title":
+        return []
+    state, cond, where = visible(Artist, user.id, us)
+    filters: list[ColumnElement[bool]] = list(where)
+    if q:
+        filters.append(Artist.title.ilike(like_pattern(q), escape="\\"))
+    if tag is not None:
+        filters.append(artist_has_tag(us.server_id, tag))
+    name = func.coalesce(Artist.title_sort, Artist.title)
+    rows = await db.execute(
+        select(name).join(state, cond).where(*filters).order_by(func.lower(name), Artist.rating_key)
+    )
+    return index_entries([value for (value,) in rows.all()], letters=True)
 
 
 @router.get("/library/artists/{rating_key}/neighbours", response_model=ArtistNeighboursOut)

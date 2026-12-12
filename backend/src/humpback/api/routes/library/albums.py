@@ -209,6 +209,29 @@ def _letter(name: object) -> str:
     return first if "A" <= first <= "Z" else "#"
 
 
+def index_entries(values: list[Any], *, letters: bool) -> list[AlbumIndexEntry]:
+    """Where each letter (or decade, of years) starts in a list of names in its order."""
+    # Each label where its first is (one that comes up again, as "#" can, counts for the
+    # first).
+    entries: dict[str, AlbumIndexEntry] = {}
+    names: dict[str, list[tuple[int, object]]] = {}
+    for position, value in enumerate(values):
+        if letters:
+            label = _letter(value)
+            names.setdefault(label, []).append((position, value))
+        else:
+            label = f"{value // 10 * 10}s" if isinstance(value, int) and value else "?"
+        if label in entries:
+            entries[label].count += 1
+        else:
+            entries[label] = AlbumIndexEntry(label=label, position=position, count=1)
+    # A letter with many: narrower jumps under it (not "#": numbers and symbols).
+    for label, found in names.items():
+        if label != "#":
+            entries[label].parts = letter_parts(found)
+    return list(entries.values())
+
+
 @router.get("/library/albums/index", response_model=list[AlbumIndexEntry])
 async def album_index(
     server_id: int,
@@ -249,25 +272,7 @@ async def album_index(
             .order_by(*_album_order(state, sort), Album.rating_key)
         )
     ).all()
-    # Each label where its first album is (one that comes up again, as "#" can, counts for
-    # the first).
-    entries: dict[str, AlbumIndexEntry] = {}
-    names: dict[str, list[tuple[int, object]]] = {}
-    for position, (value,) in enumerate(rows):
-        if sort in LETTER_SORTS:
-            label = _letter(value)
-            names.setdefault(label, []).append((position, value))
-        else:
-            label = f"{value // 10 * 10}s" if isinstance(value, int) and value else "?"
-        if label in entries:
-            entries[label].count += 1
-        else:
-            entries[label] = AlbumIndexEntry(label=label, position=position, count=1)
-    # A letter with many albums: narrower jumps under it (not "#": numbers and symbols).
-    for label, found in names.items():
-        if label != "#":
-            entries[label].parts = letter_parts(found)
-    return list(entries.values())
+    return index_entries([value for (value,) in rows], letters=sort in LETTER_SORTS)
 
 
 @router.get("/library/recent", response_model=list[RecentItem])

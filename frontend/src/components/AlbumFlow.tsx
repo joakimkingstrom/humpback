@@ -1148,13 +1148,26 @@ function BackSongs({
 const LETTERS = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i))
 
 /** Letters (or decades) to jump to: A to Z with the ones nothing starts with dimmed, or the
- * decades there are; the one the album in front is under is lit. */
-type IndexEntry = { label: string; position: number; parts?: { label: string; position: number }[] }
+ * decades there are; the one the album in front is under is lit. `vertical`: down a page's
+ * side, not across (a letter's narrower jumps pop out beside it). */
+export type IndexEntry = { label: string; position: number; parts?: { label: string; position: number }[] }
 
 /** How long the pointer rests on a letter before its narrower jumps pop out (ms). */
 const PARTS_AFTER = 1000
 
-function JumpTo({ index, current, onJump }: { index: IndexEntry[]; current: number; onJump: (position: number) => void }) {
+export function JumpTo({
+  index,
+  current,
+  onJump,
+  vertical = false,
+  className = '',
+}: {
+  index: IndexEntry[]
+  current: number
+  onJump: (position: number) => void
+  vertical?: boolean
+  className?: string
+}) {
   const at = new Map(index.map((e) => [e.label, e]))
   const letters = index.every((e) => e.label.length === 1)
   const labels = letters ? [...(at.has('#') ? ['#'] : []), ...LETTERS] : index.map((e) => e.label)
@@ -1175,12 +1188,16 @@ function JumpTo({ index, current, onJump }: { index: IndexEntry[]; current: numb
   }
   const parts = open ? (at.get(open)?.parts ?? []) : []
   return (
-    <nav aria-label="Jump to" className="relative flex max-w-full flex-wrap justify-center gap-x-0.5 gap-y-1" onMouseLeave={leave}>
+    <nav
+      aria-label="Jump to"
+      className={`flex ${vertical ? 'flex-col items-stretch' : 'relative max-w-full flex-wrap justify-center gap-x-0.5 gap-y-1'} ${className}`}
+      onMouseLeave={leave}
+    >
       {labels.map((label) => {
         const entry = at.get(label)
         const position = entry?.position
         return (
-          <span key={label} className="relative">
+          <span key={label} className={vertical ? 'relative flex min-h-0 flex-1 basis-5' : 'relative'}>
             <button
               type="button"
               disabled={position === undefined}
@@ -1189,7 +1206,7 @@ function JumpTo({ index, current, onJump }: { index: IndexEntry[]; current: numb
               aria-expanded={entry?.parts?.length ? open === label : undefined}
               onMouseEnter={() => rest(label)}
               onClick={() => position !== undefined && onJump(position)}
-              className={`min-w-6 rounded px-1 py-0.5 text-xs font-medium tabular-nums ${
+              className={`min-w-6 rounded px-1 text-xs font-medium tabular-nums ${vertical ? 'min-h-0 flex-1 leading-none' : 'py-0.5'} ${
                 label === here
                   ? 'bg-accent text-on-accent'
                   : position === undefined
@@ -1204,7 +1221,9 @@ function JumpTo({ index, current, onJump }: { index: IndexEntry[]; current: numb
                 role="group"
                 aria-label={`Within ${label}`}
                 onMouseEnter={() => window.clearTimeout(timer.current)}
-                className="absolute left-1/2 top-full z-30 mt-1 flex -translate-x-1/2 gap-0.5 rounded-lg border border-border bg-surface p-1 shadow-xl"
+                className={`absolute z-30 flex gap-0.5 rounded-lg border border-border bg-surface p-1 shadow-xl ${
+                  vertical ? 'right-full top-1/2 mr-1 -translate-y-1/2' : 'left-1/2 top-full mt-1 -translate-x-1/2'
+                }`}
               >
                 {parts.map((p) => (
                   <button
