@@ -1,10 +1,9 @@
-import { useId } from 'react'
 import { errorMessage } from '../api/client'
 import { useNetworkMap, useOpenNetwork, useSetNetworkMap } from '../api/federation'
 import type { components } from '../api/schema'
 import { formatCount } from '../format'
-import { Switch } from './Switch'
-import { Card, Notice, Spinner } from './ui'
+import { SwitchRow } from './Switch'
+import { Card, Help, Notice, Spinner } from './ui'
 
 type Gap = components['schemas']['MapGapOut']
 
@@ -56,7 +55,6 @@ export function NetworkMapCard({ className = '' }: { className?: string }) {
   const open = useOpenNetwork()
   const found = useNetworkMap(open.data?.on === true)
   const set = useSetNetworkMap()
-  const label = useId()
   if (!open.data?.on) return null
   if (found.isPending) return <Spinner />
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
@@ -65,12 +63,12 @@ export function NetworkMapCard({ className = '' }: { className?: string }) {
   const near = now.gaps.filter((gap) => gap.near)
   const far = now.gaps.filter((gap) => !gap.near)
   return (
-    <Card title="Gaps in this library" className={className}>
+    <Card
+      title="Gaps in this library"
+      help="Kinds of music the network has well more of than this library, by how each library’s albums are spread over a shared map of sound. Worked out on this server; what it finds goes nowhere."
+      className={className}
+    >
       <div className="space-y-3 text-sm">
-        <p className="text-muted">
-          Kinds of music the network has well more of than this library, by how each library’s albums are spread over a shared map of sound.
-          Worked out on this server; what it finds goes nowhere.
-        </p>
         {!now.enough_here ? (
           <p className="text-muted">
             {now.tracks > 0
@@ -90,21 +88,19 @@ export function NetworkMapCard({ className = '' }: { className?: string }) {
           <>
             <Gaps title="Next to music you have" gaps={near} most={most} />
             <Gaps title="Further afield" gaps={far} most={most} />
-            <p className="text-muted">{`Compared with ${formatCount(now.servers)} servers with standing here, by the middle value among them, so no one server decides it.`}</p>
+            <p className="text-muted">
+              <Help text="By the middle value among them, so no one server decides it.">{`Compared with ${formatCount(now.servers)} servers with standing here.`}</Help>
+            </p>
           </>
         )}
-        <div className="flex items-start gap-3 border-t border-border pt-3">
-          <Switch on={now.shared} onChange={(on) => set.mutate(on)} labelledBy={label} disabled={set.isPending} />
-          <span>
-            <span id={label} className="block font-medium">
-              Give this library’s shape
-            </span>
-            <span className="block text-muted">
-              Servers that meet this one are told what share of its albums falls in each of the map’s {formatCount(now.cells)} parts, once a
-              day. It says what kinds of music there’s much of here, never which albums, artists or tracks.
-            </span>
-          </span>
-        </div>
+        <SwitchRow
+          className="border-t border-border pt-3"
+          label="Give this library’s shape"
+          help={`Servers that meet this one are told what share of its albums falls in each of the map’s ${formatCount(now.cells)} parts, once a day. It says what kinds of music there’s much of here, never which albums, artists or tracks.`}
+          on={now.shared}
+          onChange={(on) => set.mutate(on)}
+          disabled={set.isPending}
+        />
         {set.isError && <Notice tone="error">{errorMessage(set.error)}</Notice>}
       </div>
     </Card>

@@ -1,6 +1,7 @@
 import { useState, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react'
 import { Loader } from './Mark'
 import { buttonClass, cardGrid, type ButtonSize, type Variant } from './looks'
+import { Tooltip } from './Tooltip'
 
 /** A pill that's on or off: one of a row of filters or periods. */
 export function Chip({
@@ -77,8 +78,27 @@ function useCardOpen(key: string | undefined): [boolean, () => void] {
   return [open, toggle]
 }
 
+/**
+ * Something with an explanation: the explanation shows in a tooltip on hovering it (or on
+ * reaching it by keyboard or a tap), and a dotted line under it says there is one. For help
+ * texts, which never take room on the page or cover what's clickable.
+ */
+export function Help({ text, children, className = '' }: { text: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <Tooltip content={text}>
+      <span
+        tabIndex={0}
+        className={`cursor-help rounded-sm underline decoration-muted/60 decoration-dotted underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${className}`}
+      >
+        {children}
+      </span>
+    </Tooltip>
+  )
+}
+
 export function Card({
   title,
+  help,
   action,
   children,
   className = '',
@@ -89,6 +109,8 @@ export function Card({
   /** A part of another card: its title and contents with no frame of their own. */
   plain?: boolean
   title?: ReactNode
+  /** What the card is for: a tooltip on its title. */
+  help?: ReactNode
   action?: ReactNode
   children: ReactNode
   className?: string
@@ -125,6 +147,7 @@ export function Card({
                   type="button"
                   aria-expanded={open}
                   onClick={toggle}
+                  title={typeof help === 'string' ? help : undefined}
                   className="flex items-center gap-2 text-left group-hover:text-accent hover:text-accent"
                 >
                   <svg
@@ -141,6 +164,8 @@ export function Card({
                   </svg>
                   {title}
                 </button>
+              ) : help ? (
+                <Help text={help}>{title}</Help>
               ) : (
                 title
               )}

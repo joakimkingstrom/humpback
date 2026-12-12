@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { helpOf } from '../test/help'
 import { afterEach, expect, it, vi } from 'vitest'
 import { NetworkFiguresCard } from './NetworkFiguresCard'
 
@@ -63,7 +64,7 @@ it('adds up what the servers met say of themselves, and says it’s this server�
   expect(screen.getByText('of 40 known')).toBeInTheDocument()
   expect(screen.getByText('310,000')).toBeInTheDocument()
   expect(screen.getByText('900,000 added up')).toBeInTheDocument()
-  expect(screen.getByText(/another server may show somewhat different figures/)).toBeInTheDocument()
+  expect(await helpOf('The network, as seen from here')).toMatch(/another server may show somewhat different figures/)
   expect(
     screen.getByText(/5 more servers have said what they hold, and aren’t counted until they have earned standing here/),
   ).toBeInTheDocument()

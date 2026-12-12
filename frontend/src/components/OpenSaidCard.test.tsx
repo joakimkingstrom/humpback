@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { helpOf } from '../test/help'
 import { afterEach, expect, it, vi } from 'vitest'
 import { OpenSaidCard } from './OpenSaidCard'
 
@@ -45,8 +46,8 @@ afterEach(() => {
 it('says what was filled in and from how many servers a name is used', async () => {
   serve()
   expect(await screen.findByText(/similar artists for 120, styles for 45, moods for 0, popularity for 3,100 tracks/)).toBeTruthy()
-  expect(screen.getByText(/servers on 3 unrelated networks/)).toBeTruthy()
-  expect(screen.getByText(/of 2,400 artists and albums here/)).toBeTruthy()
+  expect(await helpOf('Similar artists, styles, and moods')).toMatch(/servers on 3 unrelated networks/)
+  expect(screen.getByText('2,400 artists and albums')).toBeTruthy()
 })
 
 it('turns taking off', async () => {

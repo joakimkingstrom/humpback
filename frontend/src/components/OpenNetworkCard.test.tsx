@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { helpOf } from '../test/help'
 import { afterEach, expect, it, vi } from 'vitest'
 import { OpenNetworkCard } from './OpenNetworkCard'
 
@@ -85,7 +86,7 @@ it('is off until it’s turned on, and says what taking part makes known', async
   const calls = serve({ on: false, can: true })
   const part = await screen.findByRole('switch', { name: 'Take part in the open network' })
   expect(part).toHaveAttribute('aria-checked', 'false')
-  expect(screen.getByText(/makes this server’s address and name known/)).toBeInTheDocument()
+  expect(await helpOf('Take part in the open network')).toMatch(/makes this server’s address and name known/)
   expect(screen.queryByText('A server that takes part')).not.toBeInTheDocument()
   fireEvent.click(part)
   await waitFor(() => expect(part).toHaveAttribute('aria-checked', 'true'))

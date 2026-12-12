@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { helpOf } from '../test/help'
 import { afterEach, expect, it, vi } from 'vitest'
 import { OpenTextsCard } from './OpenTextsCard'
 
@@ -45,9 +46,9 @@ afterEach(() => {
 it('says how many texts came from other servers and how many must give the same', async () => {
   serve()
   expect(await screen.findByText(/12 texts here are from other servers/)).toBeTruthy()
-  expect(screen.getByText(/servers on 3 unrelated networks/)).toBeTruthy()
+  expect(await helpOf('Biographies and reviews')).toMatch(/servers on 3 unrelated networks/)
   expect(screen.getByText(/texts for 310 of the 900 artists and albums/)).toBeTruthy()
-  expect(screen.getByText(/2,400 so far, from Wikipedia/)).toBeTruthy()
+  expect(screen.getByText('2,400 so far')).toBeTruthy()
 })
 
 it('turns giving off', async () => {

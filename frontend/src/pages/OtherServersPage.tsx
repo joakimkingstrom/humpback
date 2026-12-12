@@ -27,7 +27,8 @@ import { OpenTextsCard } from '../components/OpenTextsCard'
 import { SharedGigsCard } from '../components/SharedGigsCard'
 import { OpenNetworkCard } from '../components/OpenNetworkCard'
 import { ToCopy } from '../components/ToCopy'
-import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
+import { Tooltip } from '../components/Tooltip'
+import { Badge, Button, Card, Help, Notice, Spinner } from '../components/ui'
 import { formatBytes, formatCount, formatRelative, formatTime } from '../format'
 
 /** A key's id in fours, to read out or compare by eye. */
@@ -51,7 +52,11 @@ function ThisServer({ name, address, keyId, reachable }: { name: string; address
           }}
         >
           <label className="min-w-0 flex-1">
-            <span className="mb-1 block font-medium">What other servers call it</span>
+            <span className="mb-1 block font-medium">
+              <Help text="The name other servers show for this one. Its address and key are how they know it.">
+                What other servers call it
+              </Help>
+            </span>
             <input value={shown} onChange={(e) => setTyped(e.target.value)} maxLength={120} className={`w-full ${fieldClass}`} />
           </label>
           <Button type="submit" busy={rename.isPending} disabled={!shown.trim() || shown.trim() === name}>
@@ -377,8 +382,12 @@ function Paired({ peer, canShare, full }: { peer: Peer; canShare: boolean; full:
 function NetworkLogo() {
   return (
     <div className="flex justify-center">
-      <img src={networkLogoDark} alt="Humpback network" className="logo-on-dark h-16 w-auto" />
-      <img src={networkLogoLight} alt="Humpback network" className="logo-on-light h-16 w-auto" />
+      <Tooltip content="Humpback servers working together. There’s no central service, and everything one server asks of another is signed.">
+        <span tabIndex={0}>
+          <img src={networkLogoDark} alt="Humpback network" className="logo-on-dark h-16 w-auto" />
+          <img src={networkLogoLight} alt="Humpback network" className="logo-on-light h-16 w-auto" />
+        </span>
+      </Tooltip>
     </div>
   )
 }
@@ -395,18 +404,15 @@ export function OtherServersPage() {
   return (
     <div className="space-y-4">
       <NetworkLogo />
-      <p className="text-sm text-muted">
-        Humpback servers working together. There’s no central service, and everything one server asks of another is signed.
-      </p>
       <div className={cardGrid}>
         <ThisServer name={now.name} address={now.address} keyId={now.key_id} reachable={now.reachable} />
         <OpenNetworkCard className="lg:col-span-2" />
         <NetworkFiguresCard className="lg:col-span-2" />
-        <NetworkMapCard className="lg:col-span-2" />
-        <OpenAnalysisCard className="lg:col-span-2" />
-        <OpenSaidCard className="lg:col-span-2" />
-        <OpenTextsCard className="lg:col-span-2" />
-        <SharedGigsCard className="lg:col-span-2" />
+        <NetworkMapCard />
+        <OpenAnalysisCard />
+        <OpenSaidCard />
+        <OpenTextsCard />
+        <SharedGigsCard />
       </div>
     </div>
   )

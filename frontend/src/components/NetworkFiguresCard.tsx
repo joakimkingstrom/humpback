@@ -1,9 +1,8 @@
-import { useId } from 'react'
 import { errorMessage } from '../api/client'
 import { useCensus, useOpenNetwork, useSetCensus } from '../api/federation'
 import { formatCount } from '../format'
 import { statTile } from './looks'
-import { Switch } from './Switch'
+import { SwitchRow } from './Switch'
 import { Card, Notice, Spinner } from './ui'
 
 function Figure({ label, value, note }: { label: string; value: number; note?: string }) {
@@ -25,7 +24,6 @@ export function NetworkFiguresCard({ className = '' }: { className?: string }) {
   const open = useOpenNetwork()
   const found = useCensus(open.data?.on === true)
   const set = useSetCensus()
-  const label = useId()
   if (!open.data?.on) return null
   if (found.isPending) return <Spinner />
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
@@ -34,12 +32,12 @@ export function NetworkFiguresCard({ className = '' }: { className?: string }) {
   const alone = now.servers === 1
   const versions = Object.entries(now.versions)
   return (
-    <Card title="The network, as seen from here" className={className}>
+    <Card
+      title="The network, as seen from here"
+      help="Added up by this server from what servers with standing here say of themselves. Nobody counts for everyone, so another server may show somewhat different figures."
+      className={className}
+    >
       <div className="space-y-3 text-sm">
-        <p className="text-muted">
-          Added up by this server from what servers with standing here say of themselves. Nobody counts for everyone, so another server may
-          show somewhat different figures.
-        </p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Figure
             label={now.servers === 1 ? 'server counted' : 'servers counted'}
@@ -75,18 +73,14 @@ export function NetworkFiguresCard({ className = '' }: { className?: string }) {
             {`. ${formatCount(mine.given_mb ?? 0)} MB given today.`}
           </p>
         </div>
-        <div className="flex items-start gap-3 border-t border-border pt-3">
-          <Switch on={now.counted} onChange={(on) => set.mutate(on)} labelledBy={label} disabled={set.isPending} />
-          <span>
-            <span id={label} className="block font-medium">
-              Be counted
-            </span>
-            <span className="block text-muted">
-              Servers that meet this one are given its counts and three sketches: numbers that let different tracks, albums and artists be
-              estimated across servers, and can’t be turned back into a list. Never names, addresses or what the library holds.
-            </span>
-          </span>
-        </div>
+        <SwitchRow
+          className="border-t border-border pt-3"
+          label="Be counted"
+          help="Servers that meet this one are given its counts and three sketches: numbers that let different tracks, albums and artists be estimated across servers, and can’t be turned back into a list. Never names, addresses or what the library holds."
+          on={now.counted}
+          onChange={(on) => set.mutate(on)}
+          disabled={set.isPending}
+        />
         {set.isError && <Notice tone="error">{errorMessage(set.error)}</Notice>}
       </div>
     </Card>

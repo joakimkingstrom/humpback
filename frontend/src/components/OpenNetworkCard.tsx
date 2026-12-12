@@ -1,13 +1,13 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { errorMessage } from '../api/client'
 import { useAddOpenServer, useForgetOpenServers, useOpenNetwork, useSetOpenBudget, useSetOpenNetwork } from '../api/federation'
 import { formatCount, formatRelative } from '../format'
 import { useConfirm } from './Confirm'
 import { Stepper } from './controls'
 import { fieldClass } from './looks'
-import { Switch } from './Switch'
+import { SwitchRow } from './Switch'
 import { Tooltip } from './Tooltip'
-import { Badge, Button, Card, Notice, Spinner } from './ui'
+import { Badge, Button, Card, Help, Notice, Spinner } from './ui'
 import type { Schemas } from '../api/client'
 
 /** How far this server trusts another, from what it has itself seen of it: its name, its
@@ -42,7 +42,6 @@ export function OpenNetworkCard({ className = '' }: { className?: string }) {
   const forget = useForgetOpenServers()
   const budget = useSetOpenBudget()
   const [ask, asking] = useConfirm()
-  const label = useId()
   const [address, setAddress] = useState('')
   if (found.isPending) return <Spinner />
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
@@ -50,22 +49,13 @@ export function OpenNetworkCard({ className = '' }: { className?: string }) {
   return (
     <Card title="The open network" className={className}>
       <div className="space-y-3 text-sm">
-        <div className="flex items-start gap-3">
-          <Switch on={now.on} onChange={(on) => set.mutate(on)} labelledBy={label} disabled={set.isPending || (!now.on && !now.can)} />
-          <span>
-            <span id={label} className="block font-medium">
-              Take part in the open network
-            </span>
-            <span className="block text-muted">
-              Humpback servers that find each other without being paired, so that what one has looked up the others needn’t. Your library is
-              never shared this way, and nothing these servers say is believed without being checked.
-            </span>
-          </span>
-        </div>
-        <p className="text-muted">
-          Taking part makes this server’s address and name known to servers nobody here has paired with. Turning it off keeps the servers it
-          learnt of, for when it’s turned on again.
-        </p>
+        <SwitchRow
+          label="Take part in the open network"
+          help="Humpback servers that find each other without being paired, so that what one has looked up the others needn’t. Your library is never shared this way, and nothing these servers say is believed without being checked. Taking part makes this server’s address and name known to servers nobody here has paired with. Turning it off keeps the servers it learnt of, for when it’s turned on again."
+          on={now.on}
+          onChange={(on) => set.mutate(on)}
+          disabled={set.isPending || (!now.on && !now.can)}
+        />
         {now.trial && (
           <Notice tone="warn">
             This is a trial (OPEN_NETWORK_TRIAL is set): servers at private and http addresses may take part. Never leave it set on a real
@@ -99,17 +89,16 @@ export function OpenNetworkCard({ className = '' }: { className?: string }) {
         {now.on && (
           <>
             <p className="text-muted">
-              {now.known === 0
-                ? 'No servers known yet. A paired server that takes part is found by itself; or give the address of one that does.'
-                : `${formatCount(now.known)} ${now.known === 1 ? 'server' : 'servers'} known, ${formatCount(now.servers.filter((s) => s.neighbour).length)} of them asked in turn every few minutes.`}
-            </p>
-            <p className="text-muted">
-              What these servers have looked up is kept apart and used by nothing. A few of each one’s answers a day are checked against the
-              source; a server has standing once fifty have matched over three weeks, and is stopped when they keep being wrong. One that’s
-              only off by a spelling or an accent is put right and not held against it.
+              <Help text="What these servers have looked up is kept apart and used by nothing. A few of each one’s answers a day are checked against the source; a server has standing once fifty have matched over three weeks, and is stopped when they keep being wrong. One that’s only off by a spelling or an accent is put right and not held against it.">
+                {now.known === 0
+                  ? 'No servers known yet.'
+                  : `${formatCount(now.known)} ${now.known === 1 ? 'server' : 'servers'} known, ${formatCount(now.servers.filter((s) => s.neighbour).length)} of them asked in turn every few minutes.`}
+              </Help>
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <span>Give these servers at most</span>
+              <Help text="What this server sends to servers of the open network in a day. Past it they’re asked to try later.">
+                Give these servers at most
+              </Help>
               <Stepper
                 label="Megabytes a day given to the open network"
                 value={now.mb_a_day}
@@ -118,10 +107,7 @@ export function OpenNetworkCard({ className = '' }: { className?: string }) {
                 onChange={(value) => Number.isFinite(value) && value !== now.mb_a_day && budget.mutate(Math.round(value))}
               />
               <span className="min-w-0 flex-1">
-                MB a day{' '}
-                <span className="text-muted">
-                  ({formatCount(Math.round(now.used_mb))} so far today). Past it they’re asked to try later.
-                </span>
+                MB a day <span className="text-muted">({formatCount(Math.round(now.used_mb))} so far today)</span>
               </span>
             </div>
             {budget.isError && <Notice tone="error">{errorMessage(budget.error)}</Notice>}
@@ -172,7 +158,11 @@ export function OpenNetworkCard({ className = '' }: { className?: string }) {
               }}
             >
               <label className="min-w-0 flex-1">
-                <span className="mb-1 block font-medium">A server that takes part</span>
+                <span className="mb-1 block font-medium">
+                  <Help text="A paired server that takes part is found by itself. To start from another, give its address.">
+                    A server that takes part
+                  </Help>
+                </span>
                 <input
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
