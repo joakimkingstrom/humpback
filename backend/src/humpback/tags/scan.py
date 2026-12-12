@@ -69,7 +69,7 @@ STEPS = {
     "lyrics": "Lyrics files",
     "nfo": ".nfo files",
     "images": "Folder pictures",
-    "matching": "Matching files to Plex",
+    "matching": "Matching files to the library",
 }
 # Saves a step's progress (and stops the scan there when it's been asked to): done, total.
 Report = Callable[[int, int], Awaitable[None]] | None
