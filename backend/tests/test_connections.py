@@ -12,7 +12,7 @@ from fastapi import FastAPI
 
 from humpback import db, origins
 from tests.fakes import CSRF, FakePlex, client_for
-from tests.test_sync import owner_with_library
+from tests.own import owner_with_own_library
 
 pytestmark = pytest.mark.db
 
@@ -48,7 +48,7 @@ async def two_connections(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[None
 async def test_open_streams_hold_no_connection(
     two_connections: None, app: FastAPI, plex: FakePlex
 ) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     origins.add("https://music.example.org")
     on = {"enabled": True, "expiry": "never", "bandwidth_mb": 2000}
     assert (await owner.put("/api/admin/sharing", json=on, headers=CSRF)).status_code == 200
@@ -59,7 +59,7 @@ async def test_open_streams_hold_no_connection(
     )
     assert made.status_code == 201, made.text
 
-    # Plex sends the start of a file, then nothing more until it's told to.
+    # The media service sends the start of a file, then nothing more until it's told to.
     playing, finish = 0, asyncio.Event()
 
     async def file() -> AsyncIterator[bytes]:
@@ -70,7 +70,7 @@ async def test_open_streams_hold_no_connection(
         yield b"end"
 
     for route in plex.router.routes:
-        if route.pattern and "library/parts" in str(route.pattern):
+        if route.pattern and "media:8081/file" in str(route.pattern):
             route.side_effect = lambda _request: httpx.Response(200, content=file())
 
     stranger = client_for(app)

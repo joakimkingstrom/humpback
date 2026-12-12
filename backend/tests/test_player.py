@@ -45,7 +45,7 @@ def test_ramps_and_order_checks() -> None:
 async def test_stream_with_ranges(app: FastAPI, plex: FakePlex) -> None:
     data = bytes(range(256)) * 40
     plex.library.part_files = {300: data}
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     url = f"/api/servers/{sid}/player/tracks/300/stream"
 
     whole = await owner.get(url, params={"player": PLAYER})

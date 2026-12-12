@@ -603,6 +603,27 @@ class FakeLibrary:
             )
         return httpx.Response(200, content=data)
 
+    def media_request(self, request: httpx.Request) -> httpx.Response:
+        """The media service, for a library of Humpback's own whose files are named by their
+        tracks' keys (tests.own): the same bytes `part_files` gives a Plex library."""
+        self.part_requests += 1
+        stem = request.url.params.get("path", "").rsplit("/", 1)[-1].split(".")[0]
+        data = self.part_files.get(int(stem)) if stem.isdigit() else None
+        if data is None:
+            return httpx.Response(404)
+        rng = request.headers.get("Range", "")
+        if m := re.match(r"bytes=(\d*)-(\d*)$", rng):
+            start = int(m[1] or 0)
+            end = min(int(m[2]) if m[2] else len(data) - 1, len(data) - 1)
+            if start >= len(data):
+                return httpx.Response(416)
+            return httpx.Response(
+                206,
+                content=data[start : end + 1],
+                headers={"Content-Range": f"bytes {start}-{end}/{len(data)}"},
+            )
+        return httpx.Response(200, content=data)
+
     def photo(self, request: httpx.Request) -> httpx.Response:
         if request.headers.get("X-Plex-Token") not in SERVER_TOKENS:
             return httpx.Response(401)
@@ -655,6 +676,9 @@ class FakePlex:
         router.get(f"{SERVER_URI}/status/sessions").mock(side_effect=self.library.sessions_list)
         router.get(url__regex=rf"{re.escape(SERVER_URI)}/library/parts/\d+/").mock(
             side_effect=self.library.part_request
+        )
+        router.get(url__startswith="http://media:8081/file").mock(
+            side_effect=self.library.media_request
         )
         router.get(url__regex=rf"{re.escape(SERVER_URI)}/library/sections/\d+/refresh").mock(
             side_effect=self.library.refresh_request

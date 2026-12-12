@@ -7,14 +7,14 @@ import pytest
 from fastapi import FastAPI
 
 from tests.fakes import FakePlex, client_for
-from tests.test_sync import owner_with_library
+from tests.own import COVERS, keep_covers, owner_with_own_library
 
 pytestmark = pytest.mark.db
 
 
 async def test_json_is_compressed_and_music_is_not(app: FastAPI, plex: FakePlex) -> None:
     plex.library.part_files = {300: bytes(range(256)) * 40}
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     anyone = client_for(app)
 
     schema = await anyone.get("/api/openapi.json", headers={"Accept-Encoding": "gzip"})
@@ -39,9 +39,10 @@ async def test_json_is_compressed_and_music_is_not(app: FastAPI, plex: FakePlex)
     assert "content-encoding" not in song.headers
     assert song.headers["content-length"] == str(256 * 40)
 
+    keep_covers()
     cover = await owner.get(
         f"/api/servers/{sid}/image",
-        params={"path": "/library/metadata/200/thumb/1700000000"},
+        params={"path": COVERS[200]},
         headers={"Accept-Encoding": "gzip"},
     )
     assert cover.status_code == 200 and "content-encoding" not in cover.headers

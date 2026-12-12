@@ -12,9 +12,8 @@ from humpback.api.routes.game import title_ok
 from humpback.config import get_settings
 from humpback.db.models import Track
 from humpback.previews import ffmpeg_exe, leading_silence_ms
-from tests.fakes import CSRF, FakePlex, sign_in
-from tests.own import owner_with_own_library, signed_in
-from tests.test_sync import connect, owner_with_library, run_queued_syncs
+from tests.fakes import CSRF, FakePlex
+from tests.own import connection, kept_playlists, owner_with_own_library, signed_in
 
 
 def audio(tmp: Path, name: str, silence: float, tone: float) -> bytes:
@@ -72,7 +71,7 @@ def test_title_and_silence_rules() -> None:
 async def test_previews(app: FastAPI, plex: FakePlex, songs: dict[str, bytes]) -> None:
     lib = plex.library
     lib.part_files = {300: songs["starts_soon"], 301: songs["silent_intro"]}
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/tracks"
 
     resp = await owner.get(f"{base}/300/preview")
@@ -99,22 +98,21 @@ async def test_previews(app: FastAPI, plex: FakePlex, songs: dict[str, bytes]) -
     assert 10_000 <= quiet["start_ms"] <= 11_000
 
     missing = await owner.get(f"{base}/303/preview")
-    assert missing.status_code == 502  # Plex has no file for it
+    assert missing.status_code == 502  # there's no file for it
     assert (await owner.get(f"{base}/999/preview")).status_code == 404
 
-    # A shared user can't preview what their access doesn't cover.
-    friend, _ = await sign_in(app, plex, "friend-token")
-    friend_sid = await connect(friend)
-    await run_queued_syncs()
-    hidden = await friend.get(f"/api/servers/{friend_sid}/tracks/305/preview")
-    assert hidden.status_code == 404
+    # Someone else gets previews of the same library.
+    friend = await signed_in(app, "friend", admin=owner)
+    friend_sid = await connection(friend)
+    theirs = await friend.get(f"/api/servers/{friend_sid}/tracks/300/preview")
+    assert theirs.status_code == 200
 
 
 @pytest.mark.db
 async def test_guess_the_intro(app: FastAPI, plex: FakePlex, songs: dict[str, bytes]) -> None:
     lib = plex.library
     lib.part_files = {300: songs["starts_soon"], 301: songs["silent_intro"]}
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/game"
 
     async def round_(mode: str, key: int) -> dict:
@@ -192,7 +190,7 @@ async def test_guess_the_intro(app: FastAPI, plex: FakePlex, songs: dict[str, by
 @pytest.mark.db
 async def test_previews_survive_plex_errors(app: FastAPI, plex: FakePlex) -> None:
     plex.library.part_files = {300: b"this is not audio"}
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     resp = await owner.get(f"/api/servers/{sid}/tracks/300/preview")
     assert resp.status_code == 502
     assert "couldn't be read" in resp.json()["detail"]
@@ -202,7 +200,7 @@ async def test_previews_survive_plex_errors(app: FastAPI, plex: FakePlex) -> Non
 async def test_songs_to_rate_by(app: FastAPI, plex: FakePlex, songs: dict[str, bytes]) -> None:
     """Rating cards can play their song too: the song itself from where the music starts,
     or an album's or artist's popular song without a silent intro."""
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
 
     async def sample(mode: str, key: int) -> dict:
         resp = await owner.get(
@@ -232,7 +230,7 @@ async def test_game_extras(app: FastAPI, plex: FakePlex, songs: dict[str, bytes]
     """Right-artist feedback, the song title as a hint, settings, and the game playlist."""
     lib = plex.library
     lib.part_files = {300: songs["starts_soon"], 303: songs["starts_soon"]}
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/game"
 
     album = (await owner.get(f"{base}/round", params={"mode": "album", "rating_key": 200})).json()
@@ -279,7 +277,7 @@ async def test_game_extras(app: FastAPI, plex: FakePlex, songs: dict[str, bytes]
     first = resp.json()
     assert first["playlist"] == "Intro finds" and first["already"] == 0
     assert first["added"] == ["Karma Police", "Paranoid Android", "Lucky"]
-    [made] = lib.playlists.values()
+    [made] = (await kept_playlists()).values()
     assert made["title"] == "Intro finds" and made["items"] == [301, 300, 303]
     again = (
         await owner.post(f"{base}/playlist", json={"mode": "album", "target": 200}, headers=CSRF)

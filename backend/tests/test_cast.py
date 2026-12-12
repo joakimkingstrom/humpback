@@ -13,7 +13,7 @@ from humpback import casting, origins
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from tests.fakes import CSRF, FakePlex, client_for
-from tests.test_sync import owner_with_library
+from tests.own import owner_with_own_library
 
 pytestmark = pytest.mark.db
 
@@ -36,7 +36,7 @@ def test_links_are_signed_and_run_out() -> None:
 
 async def test_casting(app: FastAPI, plex: FakePlex) -> None:
     plex.library.part_files = {300: b"paranoid android"}
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
 
     # By default plekstender.com's receiver (Google's default while it isn't registered);
     # this app's own receiver's address at each https address, for an admin's own.

@@ -21,7 +21,7 @@ from sqlalchemy import select, text
 from humpback import own_library
 from humpback.db import get_sessionmaker
 from humpback.db.models import MediaFile, OwnItem, User
-from tests.fakes import CSRF, NOW, SETUP_CODE, client_for
+from tests.fakes import CSRF, NOW, SETUP_CODE, client_for, sample_image
 
 PASSWORD = "correct horse battery"
 FOLDER = "/m"
@@ -261,6 +261,16 @@ async def make_library(
                 )
         await db.commit()
         return sid
+
+
+def keep_covers() -> None:
+    """The albums' covers as kept pictures (a small JPEG each), for a test that shows one:
+    the library above only says they're there."""
+    from humpback.config import get_settings
+    from humpback.own_client import _keep
+
+    for album in ALBUMS:
+        _keep(get_settings().data_dir, sample_image("JPEG"), _sha1(album))
 
 
 async def kept_playlists() -> dict[int, dict[str, Any]]:

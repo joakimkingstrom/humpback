@@ -18,7 +18,7 @@ from humpback.db.models import Track
 from humpback.player import transcode
 from humpback.previews import ffmpeg_exe
 from tests.fakes import CSRF, FakePlex, client_for
-from tests.test_sync import owner_with_library
+from tests.own import owner_with_own_library
 
 PLAYER = "test-player-0001"
 
@@ -112,7 +112,7 @@ async def test_converted_streams(
     app: FastAPI, plex: FakePlex, files: dict[str, bytes], tmp_path: Path
 ) -> None:
     plex.library.part_files = {300: files["cd"], 301: files["hires"]}
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/player/tracks"
 
     # AAC at a bitrate: an MP4 file, in ranges.
@@ -177,7 +177,7 @@ async def test_shared_links_are_capped(
     app: FastAPI, plex: FakePlex, files: dict[str, bytes]
 ) -> None:
     plex.library.part_files = {300: files["cd"]}
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     origins.add("https://music.example.org")
     on = {"enabled": True, "expiry": "never", "bandwidth_mb": 2000, "quality": "128"}
     turned = await owner.put("/api/admin/sharing", json=on, headers=CSRF)
@@ -227,7 +227,7 @@ async def test_airplay_screen(
     plex.library.part_files = {300: files["cd"]}
     # (Google Fonts out of reach: the screen uses Pillow's own font.)
     plex.router.get(url__regex=r"https://fonts\.(google|googleapis|gstatic)\.com/.*").respond(404)
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     made = await owner.post(f"/api/servers/{sid}/airplay", headers=CSRF)
     assert made.status_code == 200, made.text
     base = made.json()["base"].removeprefix("http://testserver")

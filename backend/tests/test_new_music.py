@@ -14,18 +14,18 @@ from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.instance import set_fanart_api_key
 from humpback.db.models import Album, Artist, ArtworkJob, FileScan, Notification, PlexServer
-from tests.fakes import CSRF, FakePlex, sign_in
-from tests.test_sync import owner_with_library
+from tests.fakes import CSRF, FakePlex
+from tests.own import connection, owner_with_own_library, signed_in
 
 pytestmark = pytest.mark.db
 
 
 async def test_new_music_gets_logos_covers_and_lyrics(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     url = f"/api/servers/{sid}/new-music"
     off = (await owner.get(url)).json()
     assert (off["logos"], off["covers"], off["lyrics"], off["since"]) == (False, False, False, None)
-    assert (off["fanart_ready"], off["folder_ready"], off["tag_editing"]) == (False, False, False)
+    assert (off["fanart_ready"], off["folder_ready"], off["tag_editing"]) == (False, True, False)
 
     async with get_sessionmaker()() as db:
         await set_fanart_api_key(db, get_settings(), "f" * 32)
@@ -44,10 +44,10 @@ async def test_new_music_gets_logos_covers_and_lyrics(app: FastAPI, plex: FakePl
         assert server_id is not None
         # What was in the library already isn't new.
         assert await new_music.act(db, get_settings(), server_id) == {}
-        # Plex gains an album (and its artist).
+        # The library gains an album (and its artist).
         later = since + dt.timedelta(minutes=5)
-        await db.execute(update(Album).where(Album.rating_key == 200).values(added_at=later))
-        await db.execute(update(Artist).where(Artist.rating_key == 100).values(added_at=later))
+        await db.execute(update(Album).where(Album.rating_key == 200).values(first_seen_at=later))
+        await db.execute(update(Artist).where(Artist.rating_key == 100).values(first_seen_at=later))
         await db.commit()
 
         done = await new_music.act(db, get_settings(), server_id)
@@ -61,23 +61,22 @@ async def test_new_music_gets_logos_covers_and_lyrics(app: FastAPI, plex: FakePl
         assert lookup.params["write"]["sidecar"] is True  # tag editing is on
         note = await db.scalar(select(Notification).where(Notification.key.like("new-music:%")))
         assert note is not None
-        assert note.title == "New in Plex: 1 album and 1 new artist"
+        assert note.title == "New in your library: 1 album and 1 new artist"
         assert note.detail == "Radiohead · OK Computer. Getting logos, best covers and lyrics."
         assert note.link == "/settings/about/jobs"
         # Done once: the next sync finds nothing new.
         assert await new_music.act(db, get_settings(), server_id) == {}
 
     # Only the server's owner chooses.
-    friend, _ = await sign_in(app, plex, "friend-token")
-    from tests.test_sync import connect
+    friend = await signed_in(app, "friend", admin=owner)
 
-    friend_sid = await connect(friend)
+    friend_sid = await connection(friend)
     assert (await friend.get(f"/api/servers/{friend_sid}/new-music")).status_code == 403
 
 
 async def test_what_cant_be_done_is_said(app: FastAPI, plex: FakePlex) -> None:
     """No fanart.tv key: no logos; tag editing off: lyrics looked up, not written."""
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         await db.execute(update(PlexServer).values(local_path_prefix="/music"))
         await db.commit()
@@ -89,8 +88,8 @@ async def test_what_cant_be_done_is_said(app: FastAPI, plex: FakePlex) -> None:
         server_id = await db.scalar(select(PlexServer.id))
         assert server_id is not None
         later = since + dt.timedelta(minutes=1)
-        await db.execute(update(Album).where(Album.rating_key == 202).values(added_at=later))
-        await db.execute(update(Artist).where(Artist.rating_key == 101).values(added_at=later))
+        await db.execute(update(Album).where(Album.rating_key == 202).values(first_seen_at=later))
+        await db.execute(update(Artist).where(Artist.rating_key == 101).values(first_seen_at=later))
         await db.commit()
         done = await new_music.act(db, get_settings(), server_id)
         assert done == {"artists": 1, "albums": 1, "lyrics": 1}

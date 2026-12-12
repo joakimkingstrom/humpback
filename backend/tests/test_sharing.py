@@ -18,9 +18,9 @@ from sqlalchemy import select, update
 from humpback import origins, sharing
 from humpback.db import get_sessionmaker
 from humpback.db.models import Playlist, ShareLink, ShareVisitor, User, UserServer
-from tests.fakes import CSRF, FakePlex, client_for, sample_image, sign_in
-from tests.own import owner_with_own_library
-from tests.test_sync import connect, owner_with_library, run_queued_syncs
+from tests.fakes import CSRF, FakePlex, client_for, sample_image
+from tests.own import connection, owner_with_own_library, signed_in
+from tests.test_sync import run_queued_syncs
 
 pytestmark = pytest.mark.db
 
@@ -36,7 +36,7 @@ def _fresh() -> Iterator[None]:
 async def test_public_links(app: FastAPI, plex: FakePlex) -> None:
     data = bytes(range(256)) * 40
     plex.library.part_files = {300: data, 301: data[:500]}
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
 
     # Off, and only possible with an https address.
     status = (await owner.get("/api/sharing")).json()
@@ -93,8 +93,8 @@ async def test_public_links(app: FastAPI, plex: FakePlex) -> None:
     assert (await stranger.get("/api/s/not-a-token")).status_code == 404
 
     # Someone else can't revoke it; its maker can, and it stops working.
-    friend, _ = await sign_in(app, plex, "friend-token")
-    await connect(friend)
+    friend = await signed_in(app, "friend", admin=owner)
+    await connection(friend)
     await run_queued_syncs()
     assert (await friend.delete(f"/api/shares/{link['id']}", headers=CSRF)).status_code == 404
     assert (await owner.delete(f"/api/shares/{link['id']}", headers=CSRF)).status_code == 204
@@ -178,7 +178,7 @@ def test_what_fits_on_a_mix() -> None:
 
 async def test_mix_tapes(app: FastAPI, plex: FakePlex) -> None:
     plex.library.part_files = {304: b"glory box", 300: b"paranoid android"}
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     origins.add("https://music.example.org")
     on = {"enabled": True, "expiry": "never", "bandwidth_mb": None}
     await owner.put("/api/admin/sharing", json=on, headers=CSRF)
@@ -317,7 +317,7 @@ async def test_a_links_numbers(
     monkeypatch.setattr(sharing, "geo_lookup", lambda _settings: Geo())
     data = bytes(range(256)) * 40
     plex.library.part_files = {300: data}
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     origins.add("https://music.example.org")
     on = {"enabled": True, "expiry": "never", "bandwidth_mb": None}
     await owner.put("/api/admin/sharing", json=on, headers=CSRF)
