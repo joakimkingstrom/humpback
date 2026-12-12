@@ -18,7 +18,7 @@ it('keeps the sections in the saved order, each once, adding any new kind', () =
 })
 
 it('remembers albums, playlists and radios played (not tracks), newest first, once each', () => {
-  const lists = [{ id: 4, name: 'Rainy Sunday', plex_playlist_key: 900 }]
+  const lists = [{ id: 4, name: 'Rainy Sunday', playlist_key: 900 }]
   const item = { album: 'Mezzanine', artist: 'Massive Attack', thumb: '/t/201' }
   const album = playedPin({ kind: 'album', key: 201, rating_keys: [] }, null, item, 'Mezzanine', lists)!
   expect(album).toMatchObject({ kind: 'album', key: '201', title: 'Mezzanine', subtitle: 'Massive Attack' })

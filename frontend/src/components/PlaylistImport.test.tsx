@@ -28,7 +28,7 @@ beforeEach(() => {
     if (url.pathname.endsWith('/import/preview')) return json(preview)
     if (url.pathname.endsWith('/import/spotify')) return json({ ...preview, name: 'Sunday' })
     if (url.pathname.endsWith('/import/tidal')) return json({ ...preview, name: 'Tidal Sunday' })
-    if (url.pathname.endsWith('/playlists/import')) return json({ plex_playlist_key: 9, songs: 1 }, 201)
+    if (url.pathname.endsWith('/playlists/import')) return json({ playlist_key: 9, songs: 1 }, 201)
     return json({ detail: 'Not found' }, 404)
   })
   vi.stubGlobal('fetch', fetchMock)

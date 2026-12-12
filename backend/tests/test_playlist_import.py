@@ -105,7 +105,7 @@ async def test_import_a_playlist(app: FastAPI, plex: FakePlex) -> None:
     )
     assert made.status_code == 201, made.text
     assert made.json()["songs"] == 2  # not in the library: left out
-    created = (await kept_playlists())[made.json()["plex_playlist_key"]]
+    created = (await kept_playlists())[made.json()["playlist_key"]]
     assert (created["title"], created["items"]) == ("My Mix", [301, 304])
 
     bad = await owner.post(

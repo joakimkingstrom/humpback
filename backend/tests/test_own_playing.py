@@ -429,7 +429,7 @@ async def test_playlists_are_kept_here(
     assert made.status_code == 201, made.text
     built = await run_queued_builds()
     assert [(p.status, p.error) for p in built] == [("ok", None)]
-    key = built[0].plex_playlist_key
+    key = built[0].playlist_key
     assert key is not None and key not in keys.values()
     kept = await _rows("SELECT title, summary, track_keys, pictured_at FROM own_playlists")
     assert [tuple(row)[:3] for row in kept] == [("Trip", "Slow ones", wanted)]

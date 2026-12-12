@@ -315,7 +315,7 @@ async def test_deleting_old_gig_playlists(
         )  # fmt: skip
         await db.commit()
     built = await run_queued_builds()
-    assert all(p.plex_playlist_key for p in built)
+    assert all(p.playlist_key for p in built)
 
     # Kept (the default): nothing goes.
     await delete_old_gig_playlists_periodically.func(timestamp=0)

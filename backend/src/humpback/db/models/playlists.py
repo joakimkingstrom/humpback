@@ -57,7 +57,7 @@ class Playlist(Base):
     schedule: Mapped[str] = mapped_column(
         String(16), default="manual"
     )  # manual|daily|weekly|monthly
-    plex_playlist_key: Mapped[int | None] = mapped_column(BigInteger)
+    playlist_key: Mapped[int | None] = mapped_column(BigInteger)
     status: Mapped[str] = mapped_column(String(16), default="new")  # new|queued|running|ok|error
     error: Mapped[str | None] = mapped_column(Text)
     last_result: Mapped[dict[str, Any]] = mapped_column(default=dict)

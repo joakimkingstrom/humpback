@@ -244,9 +244,9 @@ async def test_a_playlists_image_is_kept(app: FastAPI, plex: FakePlex) -> None:
     assert created["art"]["kind"] == "preset"  # the server's default, unless chosen
     [built] = await run_queued_builds()
     assert built.status == "ok", built.error
-    file = poster_path(get_settings().data_dir, built.plex_playlist_key)
+    file = poster_path(get_settings().data_dir, built.playlist_key)
     jpeg = file.read_bytes()
-    assert (await kept_playlists())[built.plex_playlist_key]["pictured"]
+    assert (await kept_playlists())[built.playlist_key]["pictured"]
     assert Image.open(io.BytesIO(jpeg)).size == (1000, 1000)
     # The playlists page shows the same image, and a few album covers are kept too.
     shown = await owner.get(f"{base}/{created['id']}/image")

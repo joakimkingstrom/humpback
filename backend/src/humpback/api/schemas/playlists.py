@@ -95,7 +95,7 @@ class PlaylistOut(BaseModel):
     definition: dict[str, Any]
     display: dict[str, Any]
     schedule: Schedule
-    plex_playlist_key: int | None
+    playlist_key: int | None
     status: Literal["new", "queued", "running", "ok", "error"]
     error: str | None
     last_result: dict[str, Any]
@@ -162,7 +162,7 @@ class PlexPlaylistOut(BaseModel):
 
 
 class PlaylistImportOut(BaseModel):
-    plex_playlist_key: int
+    playlist_key: int
     songs: int
 
 

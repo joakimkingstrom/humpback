@@ -153,7 +153,7 @@ it("shows a radio's and a playlist's picture in its menu", async () => {
     leave_out: {},
     rules: { queue: 'shown', skip: true, back: true },
   }
-  const playlist = { id: 4, name: 'Rainy Sunday', plex_playlist_key: 900, art: { applied: 'abc' }, last_result: { covers: [] } }
+  const playlist = { id: 4, name: 'Rainy Sunday', playlist_key: 900, art: { applied: 'abc' }, last_result: { covers: [] } }
   const base = vi.mocked(fetch).getMockImplementation()!
   vi.mocked(fetch).mockImplementation(async (input) => {
     const url = new URL((input as Request).url).pathname
@@ -185,8 +185,8 @@ it("shows a radio's and a playlist's picture in its menu", async () => {
 it('shows what was played lately, takes a pinned one out of its own section, and swipes', async () => {
   const saved: Record<string, unknown>[] = []
   const playlists = [
-    { id: 4, name: 'Rainy Sunday', plex_playlist_key: 900, art: null, last_result: { covers: [] } },
-    { id: 5, name: 'Road trip', plex_playlist_key: 901, art: null, last_result: { covers: [] } },
+    { id: 4, name: 'Rainy Sunday', playlist_key: 900, art: null, last_result: { covers: [] } },
+    { id: 5, name: 'Road trip', playlist_key: 901, art: null, last_result: { covers: [] } },
   ]
   let prefs: Record<string, unknown> = {
     play_pins: [{ kind: 'playlist', key: '5', title: 'Road trip', subtitle: 'Playlist', thumb: null }],

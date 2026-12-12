@@ -678,17 +678,17 @@ function PlaylistList({ serverId, view }: { serverId: number; view: CardView }) 
 
 function DeleteDialog({ serverId, playlist, onClose }: { serverId: number; playlist: Playlist; onClose: () => void }) {
   const remove = useDeletePlaylist(serverId)
-  const [fromPlex, setFromPlex] = useState(playlist.plex_playlist_key !== null)
+  const [fromPlex, setFromPlex] = useState(playlist.playlist_key !== null)
   return (
     <Dialog title={`Delete “${playlist.name}”?`} onClose={onClose}>
       <div className="space-y-4">
-        {playlist.plex_playlist_key !== null && (
+        {playlist.playlist_key !== null && (
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={fromPlex} onChange={(e) => setFromPlex(e.target.checked)} />
             Delete the built playlist too
           </label>
         )}
-        {!fromPlex && playlist.plex_playlist_key !== null && (
+        {!fromPlex && playlist.playlist_key !== null && (
           <p className="text-sm text-muted">It stays as an ordinary playlist and won't refresh any more.</p>
         )}
         {remove.isError && <Notice tone="error">{errorMessage(remove.error)}</Notice>}

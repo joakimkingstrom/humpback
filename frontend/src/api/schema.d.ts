@@ -16999,8 +16999,8 @@ export interface components {
              * @enum {string}
              */
             schedule: "manual" | "daily" | "weekly" | "monthly";
-            /** Plex Playlist Key */
-            plex_playlist_key: number | null;
+            /** Playlist Key */
+            playlist_key: number | null;
             /**
              * Status
              * @enum {string}
@@ -17066,8 +17066,8 @@ export interface components {
         };
         /** PlaylistImportOut */
         PlaylistImportOut: {
-            /** Plex Playlist Key */
-            plex_playlist_key: number;
+            /** Playlist Key */
+            playlist_key: number;
             /** Songs */
             songs: number;
         };
@@ -17137,8 +17137,8 @@ export interface components {
              * @enum {string}
              */
             schedule: "manual" | "daily" | "weekly" | "monthly";
-            /** Plex Playlist Key */
-            plex_playlist_key: number | null;
+            /** Playlist Key */
+            playlist_key: number | null;
             /**
              * Status
              * @enum {string}

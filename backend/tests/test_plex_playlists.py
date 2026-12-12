@@ -44,7 +44,7 @@ async def test_plex_playlists(app: FastAPI, plex: FakePlex) -> None:
     made = await owner.post(f"{base}/plex/900/adopt", headers=CSRF)
     assert made.status_code == 201, made.text
     body = made.json()
-    assert (body["name"], body["description"], body["plex_playlist_key"], body["status"]) == (
+    assert (body["name"], body["description"], body["playlist_key"], body["status"]) == (
         "Road trip",
         "Long drives",
         900,

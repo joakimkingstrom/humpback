@@ -258,7 +258,7 @@ async def test_playlists_are_built_and_kept(app: FastAPI, plex: FakePlex) -> Non
 
     [built] = await run_queued_builds()
     assert built.status == "ok", built.error
-    key = built.plex_playlist_key
+    key = built.playlist_key
     assert key is not None
     kept = (await kept_playlists())[key]
     assert (kept["title"], kept["items"]) == ("Radiohead essentials", [301, 300, 303])
@@ -300,7 +300,7 @@ async def test_playlists_are_built_and_kept(app: FastAPI, plex: FakePlex) -> Non
     resp = await owner.put(f"{base}/{created['id']}", json=body, headers=CSRF)
     assert resp.status_code == 200, resp.text
     [built] = await run_queued_builds()
-    assert built.plex_playlist_key == key
+    assert built.playlist_key == key
     kept = (await kept_playlists())[key]
     assert (kept["title"], sorted(kept["items"])) == ("Favourites", [300, 304])
 
@@ -462,18 +462,18 @@ async def test_adding_songs_to_a_playlist(app: FastAPI, plex: FakePlex) -> None:
     body = {"name": "Mine", "definition": {"artists": [100], "order": "popular"}}
     created = (await owner.post(base, json=body, headers=CSRF)).json()
     [built] = await run_queued_builds()
-    assert (await kept_playlists())[built.plex_playlist_key]["items"] == [301, 300, 303]
+    assert (await kept_playlists())[built.playlist_key]["items"] == [301, 300, 303]
 
     add = f"{base}/{created['id']}/songs"
     resp = await owner.post(add, json={"rating_keys": [304, 300, 304]}, headers=CSRF)
     assert resp.status_code == 200, resp.text
     assert resp.json()["definition"]["tracks"] == [304, 300]  # (sent on: only the new one)
-    assert (await kept_playlists())[built.plex_playlist_key]["items"] == [301, 300, 303, 304]
+    assert (await kept_playlists())[built.playlist_key]["items"] == [301, 300, 303, 304]
     assert resp.json()["status"] == "ok"  # nothing rebuilt
     # Again: nothing new, nothing sent.
     again = await owner.post(add, json={"rating_keys": [304]}, headers=CSRF)
     assert again.status_code == 200
-    assert (await kept_playlists())[built.plex_playlist_key]["items"] == [301, 300, 303, 304]
+    assert (await kept_playlists())[built.playlist_key]["items"] == [301, 300, 303, 304]
     missing = await owner.post(add, json={"rating_keys": [999_999]}, headers=CSRF)
     assert missing.status_code == 404
     other = await owner.post(f"{base}/9999/songs", json={"rating_keys": [304]}, headers=CSRF)
@@ -493,7 +493,7 @@ async def test_a_playlist_made_by_hand(app: FastAPI, plex: FakePlex) -> None:
     created = (await owner.post(base, json=body, headers=CSRF)).json()
     assert created["by_hand"] is True
     [built] = await run_queued_builds()
-    key = built.plex_playlist_key
+    key = built.playlist_key
     assert (await kept_playlists())[key]["items"] == [303, 300, 301]
 
     songs = f"{base}/{created['id']}/songs"

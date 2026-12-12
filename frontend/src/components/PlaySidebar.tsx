@@ -215,7 +215,7 @@ function Sidebar({
   const side = useSidebar()
   const sessions = useSavedSessions(serverId)
   const playlists = usePlaylists(serverId)
-  const inPlex = (playlists.data ?? []).filter((p) => p.plex_playlist_key !== null)
+  const inPlex = (playlists.data ?? []).filter((p) => p.playlist_key !== null)
   const plexOnes = usePlexPlaylists(serverId).data ?? []
 
   const ours = useRadioStations(serverId).data ?? []
@@ -230,7 +230,7 @@ function Sidebar({
   })
   const playlist = (id: number, title: string, thumb: string | null): Entry => {
     const p = inPlex.find((x) => x.id === id)
-    const plexKey = p?.plex_playlist_key ?? null
+    const plexKey = p?.playlist_key ?? null
     const play = () =>
       plexKey !== null ? void start(serverId, { kind: 'playlist', key: plexKey }, title) : showError(`${title} isn't built yet.`)
     const pic = picture(serverId, thumb ?? (p ? playlistPicture(serverId, p) : null))

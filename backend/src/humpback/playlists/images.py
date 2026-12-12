@@ -407,7 +407,7 @@ async def apply(
 ) -> None:
     """Draw the playlist's image and upload it to Plex, unless what's there is the same."""
     art = PlaylistArt.model_validate(playlist.art or {})
-    if art.kind == "none" or playlist.plex_playlist_key is None:
+    if art.kind == "none" or playlist.playlist_key is None:
         return
     style = await style_for(db, us.server_id, art)
     upload = read_upload(settings, art.upload) if art.kind == "upload" and art.upload else None
@@ -419,7 +419,7 @@ async def apply(
     if style.background == "artist" and upload is None:
         mbid = await artist_mbid(db, us.server_id, artist)
     inputs = json.dumps(
-        [playlist.plex_playlist_key, playlist.name, style.model_dump(), art.seed, art.kind,
+        [playlist.playlist_key, playlist.name, style.model_dump(), art.seed, art.kind,
          art.upload, art.name_on_upload, art.photo, thumbs, mbid,
          art.unsplash.id if art.unsplash else None],
         sort_keys=True,
@@ -439,7 +439,7 @@ async def apply(
     )  # fmt: skip
     from humpback.plex.server import writable
 
-    await writable(client).upload_poster(playlist.plex_playlist_key, jpeg)
+    await writable(client).upload_poster(playlist.playlist_key, jpeg)
     target = built_path(settings, playlist.id)
     await asyncio.to_thread(target.parent.mkdir, parents=True, exist_ok=True)
     await asyncio.to_thread(target.write_bytes, jpeg)

@@ -51,7 +51,7 @@ from humpback.playlists.service import (
     PlaylistError,
     _client,
     m3u,
-    remove_from_plex,
+    remove_from_library,
     select_songs,
     summarise,
     utcnow,
@@ -275,8 +275,8 @@ async def plex_playlists(
     us = await get_user_server(db, user, server_id)
     ours = set(
         await db.scalars(
-            select(Playlist.plex_playlist_key).where(
-                Playlist.user_server_id == us.id, Playlist.plex_playlist_key.is_not(None)
+            select(Playlist.playlist_key).where(
+                Playlist.user_server_id == us.id, Playlist.playlist_key.is_not(None)
             )
         )
     )
@@ -313,9 +313,7 @@ async def adopt_plex_playlist(
     is copied or changed in Plex), its tracks kept in their order, to edit like any other."""
     us = await get_user_server(db, user, server_id)
     if await db.scalar(
-        select(Playlist.id).where(
-            Playlist.user_server_id == us.id, Playlist.plex_playlist_key == key
-        )
+        select(Playlist.id).where(Playlist.user_server_id == us.id, Playlist.playlist_key == key)
     ):
         raise HTTPException(status.HTTP_409_CONFLICT, "That playlist is in Humpback already.")
     try:
@@ -351,7 +349,7 @@ async def adopt_plex_playlist(
         definition=definition.model_dump(),
         display={},
         schedule="manual",
-        plex_playlist_key=key,
+        playlist_key=key,
         status="ok",
         last_result={**summarise(songs), "matched": matched},
         song_keys=[s.rating_key for s in songs],
@@ -541,16 +539,16 @@ async def add_songs(
     if by_hand(playlist):
         # Made by hand: its tracks are the ones chosen, so it's simply written again.
         return await _write_now(db, http, settings, playlist)
-    if playlist.plex_playlist_key is None:
+    if playlist.playlist_key is None:
         # Not in Plex yet: build it (with them).
         return await _save_and_build(db, playlist)
     client = writing_client(us, cipher, settings, http)
     try:
         # (Only those it hasn't got: one may be in it already, by its rules.)
-        there = set(await client.playlist_rating_keys(playlist.plex_playlist_key))
+        there = set(await client.playlist_rating_keys(playlist.playlist_key))
         if missing := [k for k in new if k not in there]:
             await client.add_to_playlist(
-                playlist.plex_playlist_key, us.server.machine_identifier, missing
+                playlist.playlist_key, us.server.machine_identifier, missing
             )
     except (LibraryError, httpx.HTTPError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Plex didn't take them: {exc}") from exc
@@ -659,7 +657,7 @@ async def delete_playlist(
     playlist = await _get(db, us, playlist_id)
     if from_plex:
         try:
-            await remove_from_plex(db, http, settings, playlist)
+            await remove_from_library(db, http, settings, playlist)
         except PlaylistError as exc:
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
     await db.delete(playlist)
@@ -827,4 +825,4 @@ async def create_import(
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY, f"Plex didn't make the playlist: {exc}"
         ) from exc
-    return PlaylistImportOut(plex_playlist_key=key, songs=len(keys))
+    return PlaylistImportOut(playlist_key=key, songs=len(keys))

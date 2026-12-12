@@ -79,7 +79,7 @@ def _client(settings: Settings, http: httpx.AsyncClient, us: UserServer) -> AnyC
         raise PlaylistError("Reconnect this server in Settings, then try again.") from exc
 
 
-async def write_to_plex(
+async def write_to_library(
     client: AnyClient,
     machine_id: str,
     playlist: Playlist,
@@ -87,7 +87,7 @@ async def write_to_plex(
 ) -> int:
     """Create the Plex playlist, or replace an existing one's songs in place. Returns its key."""
     batches = [keys[i : i + BATCH] for i in range(0, len(keys), BATCH)]
-    key = playlist.plex_playlist_key
+    key = playlist.playlist_key
     if key is not None:
         try:
             await writable(client).clear_playlist(key)
@@ -137,7 +137,7 @@ async def build(
         if not songs:
             raise PlaylistError("No tracks match this playlist; nothing was changed in Plex.")
         client = _client(settings, http, us)
-        playlist.plex_playlist_key = await write_to_plex(
+        playlist.playlist_key = await write_to_library(
             client, server.machine_identifier, playlist, [s.rating_key for s in songs]
         )
         playlist.status = "ok"
@@ -167,17 +167,17 @@ async def build(
     await db.commit()
 
 
-async def remove_from_plex(
+async def remove_from_library(
     db: AsyncSession, http: httpx.AsyncClient, settings: Settings, playlist: Playlist
 ) -> None:
     """Delete the Plex playlist too (best effort: it may already be gone)."""
-    if playlist.plex_playlist_key is None:
+    if playlist.playlist_key is None:
         return
     us = await db.get(UserServer, playlist.user_server_id)
     if us is None:
         return
     try:
-        await writable(_client(settings, http, us)).delete_playlist(playlist.plex_playlist_key)
+        await writable(_client(settings, http, us)).delete_playlist(playlist.playlist_key)
     except LibraryError as exc:
         if exc.status != 404:
             raise PlaylistError("Plex couldn't delete the playlist; try again later.") from exc
