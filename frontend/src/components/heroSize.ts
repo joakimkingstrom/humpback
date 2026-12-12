@@ -21,6 +21,24 @@ export function heroSteps(width: number, base: number, natural: { w: number; h: 
   return [base, Math.round(base * LARGER), whole]
 }
 
+/**
+ * How far down the room left over a header's picture is shown (per cent, as CSS's
+ * `object-position` has it), for a picture `pictureHeight` tall at the header's width, in a
+ * header `shownHeight` tall. `spot` is which part the owner chose: how far down the picture
+ * the middle of the header's usual size is (0 to 1). A taller header grows from the same
+ * spot, equally up and down, and past an edge of the picture only the other way. With no
+ * spot: nearer the top than the middle, as it always was.
+ */
+export function heroPosition(pictureHeight: number, shownHeight: number, spot: number | null | undefined): number {
+  const slack = pictureHeight - shownHeight
+  if (slack <= 0) return 50
+  if (spot === null || spot === undefined) return 30
+  return (Math.min(Math.max(spot * pictureHeight - shownHeight / 2, 0), slack) / slack) * 100
+}
+
+/** A header's picture is never taller for its width than this (as the library's own are). */
+export const HERO_WIDE = 16 / 9
+
 /** The size a step is, to remember (the middle one is "large"). */
 export function heroSizeOf(steps: number[], at: number): HeroSize {
   return at === 0 ? 'standard' : at === steps.length - 1 ? 'whole' : 'large'

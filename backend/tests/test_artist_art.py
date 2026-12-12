@@ -66,6 +66,7 @@ async def test_artist_fanart(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
         "logo": False,
         "background_chosen": False,
         "version": 0,
+        "spot": None,
     }
 
     async with get_sessionmaker()() as db:
@@ -84,7 +85,9 @@ async def test_artist_fanart(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
     seen = (await owner.get(page)).json()["fanart"]
     # (A number for the pictures' addresses, which changes when a picture does.)
     assert seen.pop("version") > 0
-    assert seen == {"background": True, "logo": True, "background_chosen": False}
+    assert seen == {
+        "background": True, "logo": True, "background_chosen": False, "spot": None,
+    }  # fmt: skip
     assert (await owner.get(f"{url}/poster")).status_code == 422
     assert (
         await owner.get(f"/api/servers/{sid}/library/artists/999999/fanart/logo")
@@ -149,6 +152,8 @@ async def test_the_owner_chooses_an_artists_logo(
         "choices": [{"id": "11", "likes": 9}, {"id": "12", "likes": 2}],
         "chosen": None,
         "note": None,
+        "spot": None,
+        "search": False,
     }
     small = await owner.get(f"{url}/logo/choices/12")
     assert small.status_code == 200 and small.headers["content-type"] == "image/png"
@@ -193,6 +198,8 @@ async def test_the_owner_chooses_an_artists_logo(
         "choices": [{"id": "21", "likes": 3}],
         "chosen": None,
         "note": None,
+        "spot": None,
+        "search": False,
     }
     assert (
         await owner.post(f"{url}/background", content=_logo(False, 70), headers=CSRF)
@@ -205,6 +212,81 @@ async def test_the_owner_chooses_an_artists_logo(
     ).status_code == 204
     assert (await owner.delete(f"{url}/background", headers=CSRF)).status_code == 204
     assert (await owner.get(f"{url}/logo/choices")).json()["chosen"] == "upload"  # (untouched)
+
+    # A picture taller than a header's may be is kept whole, and the one shown is cut from
+    # it at 16:9: nearer the top than the middle, until a part is chosen.
+    def tall() -> bytes:
+        img = Image.new("RGB", (600, 900), (0, 0, 0))
+        img.paste((255, 255, 255), (0, 800, 600, 900))  # (white along the bottom)
+        out = io.BytesIO()
+        img.save(out, "PNG")
+        return out.getvalue()
+
+    def size(body: bytes) -> tuple[int, int]:
+        return Image.open(io.BytesIO(body)).size
+
+    def bottom(body: bytes) -> int:
+        img = Image.open(io.BytesIO(body)).convert("L")
+        return int(img.getpixel((300, img.height - 5)))  # type: ignore[arg-type]
+
+    assert (await owner.post(f"{url}/background", content=tall(), headers=CSRF)).status_code == 204
+    shown = (await owner.get(f"{url}/background")).content
+    assert size(shown) == (600, 338) and bottom(shown) < 50
+    assert size((await owner.get(f"{url}/background/whole")).content) == (600, 900)
+    assert (await owner.get(f"{url}/background/choices")).json()["spot"] is None
+    assert (await owner.get(page)).json()["fanart"]["spot"] is None
+    # Which part shows: the bottom. The one shown is cut again round it, as far as the edge
+    # allows, and the page is told where the spot is on that.
+    put = await owner.put(f"{url}/background/spot", json={"spot": 0.95}, headers=CSRF)
+    assert put.status_code == 204
+    shown = (await owner.get(f"{url}/background")).content
+    assert size(shown) == (600, 338) and bottom(shown) > 200
+    assert (await owner.get(f"{url}/background/choices")).json()["spot"] == 0.95
+    on_shown = (await owner.get(page)).json()["fanart"]["spot"]
+    assert on_shown == pytest.approx((0.95 * 900 - (900 - 338)) / 338, abs=0.01)
+    assert (
+        await owner.put(f"{url}/background/spot", json={"spot": 1.5}, headers=CSRF)
+    ).status_code == 422
+    # One that isn't too tall is kept as it is: the spot is where it shows, nothing is cut.
+    assert (
+        await owner.post(f"{url}/background", content=_logo(False, 70), headers=CSRF)
+    ).status_code == 204
+    assert (await owner.get(page)).json()["fanart"]["spot"] is None  # (another picture)
+    await owner.put(f"{url}/background/spot", json={"spot": 0.2}, headers=CSRF)
+    assert (await owner.get(page)).json()["fanart"]["spot"] == 0.2
+    assert size((await owner.get(f"{url}/background")).content) == (800, 310)
+
+    # A header picture can be looked for with the image search: wide, big ones first.
+    assert (await owner.get(f"{url}/background/choices")).json()["search"] is False
+    monkeypatch.setattr(get_settings(), "searxng_url", "http://searxng:8080")
+    plex.router.get("http://searxng:8080/search").mock(
+        return_value=httpx.Response(200, json={"results": [
+            {"img_src": "https://pics.example.org/portrait.jpg", "url": "https://pics.example.org",
+             "title": "Radiohead", "resolution": "800x1200"},
+            {"img_src": "https://pics.example.org/wide.jpg", "url": "https://pics.example.org",
+             "title": "Radiohead live", "resolution": "1920x1080"},
+        ]})
+    )  # fmt: skip
+    plex.router.get("https://pics.example.org/wide.jpg").mock(
+        return_value=httpx.Response(200, content=tall())
+    )
+    assert (await owner.get(f"{url}/background/choices")).json()["search"] is True
+    assert (await owner.get(f"{url}/logo/choices")).json()["search"] is False
+    found = (await owner.get(f"{url}/background/search")).json()["candidates"]
+    assert [c["width"] for c in found] == [1920, 800]
+    assert (
+        await owner.put(f"{url}/background", json={"token": found[0]["token"]}, headers=CSRF)
+    ).status_code == 204
+    assert (await owner.get(f"{url}/background/choices")).json()["chosen"] == "search"
+    assert size((await owner.get(f"{url}/background")).content) == (600, 338)
+    assert (
+        await owner.put(f"{url}/logo", json={"token": found[0]["token"]}, headers=CSRF)
+    ).status_code == 422
+    assert (await owner.put(f"{url}/background", json={}, headers=CSRF)).status_code == 422
+    # Back to the most liked: the whole one and the spot go too.
+    assert (await owner.delete(f"{url}/background", headers=CSRF)).status_code == 204
+    again = (await owner.get(f"{url}/background/choices")).json()
+    assert (again["chosen"], again["spot"]) == (None, None)
 
     # And back to the most liked.
     assert (await owner.delete(f"{url}/logo", headers=CSRF)).status_code == 204

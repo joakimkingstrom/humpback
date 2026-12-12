@@ -4792,6 +4792,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/library/artists/{rating_key}/fanart/background/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Artist Header Search
+         * @description Pictures of the artist from the image search, wide and big ones first, to choose a
+         *     header picture from (`token` goes back to choose one). The server's owner only.
+         */
+        get: operations["artist_header_search_api_servers__server_id__library_artists__rating_key__fanart_background_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/library/artists/{rating_key}/fanart/background/whole": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Artist Header Whole
+         * @description The artist's header picture before any cutting to a header's shape: for choosing
+         *     which part shows. The server's owner only.
+         */
+        get: operations["artist_header_whole_api_servers__server_id__library_artists__rating_key__fanart_background_whole_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/library/artists/{rating_key}/fanart/background/spot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Artist Header Spot
+         * @description Choose which part of the artist's header picture shows at the header's usual size
+         *     (taller sizes grow from it, equally up and down as far as the picture goes). It goes
+         *     for whichever picture the header has. The server's owner only.
+         */
+        put: operations["artist_header_spot_api_servers__server_id__library_artists__rating_key__fanart_background_spot_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/library/artists/{rating_key}/fanart/{kind}/choices/{picture_id}": {
         parameters: {
             query?: never;
@@ -4829,7 +4893,8 @@ export interface paths {
         /**
          * Choose Artist Fanart
          * @description Make one of fanart.tv's pictures the artist's header picture or logo, in place of the
-         *     most liked. The server's owner only.
+         *     most liked; or, for a header picture, one the image search found. The server's owner
+         *     only.
          */
         put: operations["choose_artist_fanart_api_servers__server_id__library_artists__rating_key__fanart__kind__put"];
         /**
@@ -10030,6 +10095,11 @@ export interface components {
              * @default 0
              */
             version: number;
+            /**
+             * Spot
+             * @description Which part of the header picture shows: how far down it the middle of the header's usual size is (0 to 1). Null: as the page shows it by itself.
+             */
+            spot?: number | null;
         };
         /**
          * ArtistLinksOut
@@ -10650,10 +10720,15 @@ export interface components {
                 [key: string]: number;
             };
         };
-        /** ChoiceIn */
+        /**
+         * ChoiceIn
+         * @description One of fanart.tv's (`id`), or one the image search found (`token`).
+         */
         ChoiceIn: {
             /** Id */
-            id: string;
+            id?: string | null;
+            /** Token */
+            token?: string | null;
         };
         /** ChoiceOut */
         ChoiceOut: {
@@ -10675,7 +10750,7 @@ export interface components {
             choices: components["schemas"]["ChoiceOut"][];
             /**
              * Chosen
-             * @description The one chosen: its id, 'upload' for an uploaded one, or null: the most liked, by itself.
+             * @description The one chosen: its id, 'upload' for an uploaded one, 'search' for one the image search found, or null: the most liked, by itself.
              */
             chosen: string | null;
             /**
@@ -10683,6 +10758,17 @@ export interface components {
              * @description Why there are none to choose from.
              */
             note?: string | null;
+            /**
+             * Spot
+             * @description A header picture: which part shows, as how far down the whole picture the middle of the header's usual size is (0 to 1). Null: not chosen.
+             */
+            spot?: number | null;
+            /**
+             * Search
+             * @description A header picture can be looked for with the image search.
+             * @default false
+             */
+            search: boolean;
         };
         /** CityListensOut */
         CityListensOut: {
@@ -19852,6 +19938,14 @@ export interface components {
             /** Upload Id */
             upload_id?: string | null;
             text?: components["schemas"]["TextLogo"] | null;
+        };
+        /** SpotIn */
+        SpotIn: {
+            /**
+             * Spot
+             * @description How far down the picture; null: as it was.
+             */
+            spot: number | null;
         };
         /** SpotifyAppIn */
         SpotifyAppIn: {
@@ -29997,6 +30091,112 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ChoicesOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    artist_header_search_api_servers__server_id__library_artists__rating_key__fanart_background_search_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidatesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    artist_header_whole_api_servers__server_id__library_artists__rating_key__fanart_background_whole_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                    "image/png": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    artist_header_spot_api_servers__server_id__library_artists__rating_key__fanart_background_spot_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpotIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

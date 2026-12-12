@@ -607,19 +607,23 @@ async def get_artist(
     from humpback import artist_art  # (here: it imports the artwork code, which imports this)
 
     fanart: ArtistFanartOut | None
+    mbid = artist.mbid
+    if not mbid:
+        found = await db.get(ArtistArtwork, (artist.server_id, artist.rating_key))
+        mbid = found.mbid if found else None
     if not (await get_fanart_api_key(db, settings))[0]:
-        fanart = ArtistFanartOut(background=False, logo=False)
+        # (Which part of the picture shows goes for the library's own picture too.)
+        fanart = ArtistFanartOut(
+            background=False, logo=False, spot=artist_art.spot_of(settings, mbid)[0]
+        )
     else:
-        mbid = artist.mbid
-        if not mbid:
-            found = await db.get(ArtistArtwork, (artist.server_id, artist.rating_key))
-            mbid = found.mbid if found else None
         seen = artist_art.known(settings, mbid)
         fanart = (
             ArtistFanartOut(
                 **seen,
                 background_chosen=artist_art.chosen(settings, mbid, "background"),
                 version=artist_art.version(settings, mbid),
+                spot=artist_art.spot_of(settings, mbid)[0],
             )
             if seen is not None
             else None

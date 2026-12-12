@@ -157,6 +157,13 @@ def _score(result: dict[str, Any], kind: str = "logo") -> int:
             w, h = size
             score += 3 if abs(w - h) <= max(w, h) * 0.03 else -2
             score += 3 if min(w, h) >= 1000 else 1 if min(w, h) >= 600 else -2
+    elif kind == "header":
+        # A picture for the top of an artist's page: wide and big first.
+        score = 0
+        if size := _size(result):
+            w, h = size
+            score += 3 if w >= 1600 else 1 if w >= 1000 else -3
+            score += 3 if w >= h * 1.5 else 0 if w >= h else -2
     else:
         score = sum(2 for hint in GOOD_HINTS if hint in text)
         if url.lower().split("?")[0].endswith((".png", ".svg", ".webp")):

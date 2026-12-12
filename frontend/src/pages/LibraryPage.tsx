@@ -1,7 +1,7 @@
 import { useArtistPastGigs } from '../api/gigs'
 import { MoreButton, OutsideArtist } from '../components/QuickMenu'
 import { menuProps, openQuickMenu, type MenuTarget } from '../player/quickMenu'
-import { heroBase, heroSizeOf, heroStart, heroSteps } from '../components/heroSize'
+import { heroBase, heroPosition, heroSizeOf, heroStart, heroSteps } from '../components/heroSize'
 import { start as startPlaying, usePlayer } from '../player/engine'
 import { usePlayMode } from '../player/mode'
 import { useArtistGigs, useArtistsWithGigs } from '../api/live'
@@ -1092,6 +1092,12 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
         }}
         onError={() => setBackground(background === 'plex' && a.fanart?.background !== false ? 'fanart' : null)}
         className={`absolute inset-0 size-full object-cover object-[50%_30%] transition-opacity duration-700 ${shown ? 'opacity-100' : 'opacity-0'}`}
+        // (The part the owner chose to show; a taller header grows from it both ways.)
+        style={
+          natural && room.width && a.fanart?.spot != null
+            ? { objectPosition: `50% ${heroPosition((room.width * natural.h) / natural.w, steps[at], a.fanart.spot)}%` }
+            : undefined
+        }
       />
       <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
       {owner && (
@@ -1100,6 +1106,7 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
             serverId={serverId}
             artist={a.rating_key}
             title={a.title}
+            libraryPicture={a.art ? imageUrl(serverId, a.art, 1600) : null}
             className="flex size-9 items-center justify-center rounded-full bg-black/35 text-white shadow-lg backdrop-blur transition-transform hover:scale-105"
           />
         </span>
@@ -1357,6 +1364,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
                 serverId={serverId}
                 artist={a.rating_key}
                 title={a.title}
+                libraryPicture={a.art ? imageUrl(serverId, a.art, 1600) : null}
                 className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
               />
             )}

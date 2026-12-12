@@ -1049,6 +1049,11 @@ class ArtistFanartOut(BaseModel):
         default=0,
         description="Changes when the header picture or the logo does: for their addresses.",
     )
+    spot: float | None = Field(
+        default=None,
+        description="Which part of the header picture shows: how far down it the middle of "
+        "the header's usual size is (0 to 1). Null: as the page shows it by itself.",
+    )
 
 
 class ArtistDetail(ArtistSummary):

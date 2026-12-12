@@ -8,6 +8,17 @@ Artists' headers): any of fanart.tv's backgrounds or logos for the artist, or an
 logo's background has to be see-through (looked at on the picture itself: a PNG can be
 opaque). A marker beside the picture says it was chosen, so the monthly look doesn't put the
 most liked one back; a chosen background also comes before the library's own picture.
+
+**A header picture's shape.** As wide as the library's own pictures of artists are (1,920
+at most) and never taller for its width than those (16:9); it may be shorter. A taller one
+(an upload, or one found by the image search) is kept whole beside the one shown
+(`.orig`), and the one shown is cut from it.
+
+**Which part shows** (`.focus`): how far down the picture the middle of the header's
+usual size is, from 0 (the top) to 1. The page shows that band; a taller size grows from
+it equally up and down, and past an edge only the other way. For a picture kept whole, the
+one shown is cut round the same spot. Without one, a header shows what it always did
+(nearer the top than the middle).
 """
 
 from __future__ import annotations
@@ -28,7 +39,7 @@ from humpback.artwork import images
 from humpback.artwork import service as artwork
 from humpback.artwork.fetch import FetchError, fetch
 from humpback.artwork.images import ImageError
-from humpback.artwork.sources import SourceError
+from humpback.artwork.sources import Candidate, SourceError
 from humpback.config import Settings
 from humpback.db.instance import get_fanart_api_key
 from humpback.db.models import Artist
@@ -43,6 +54,9 @@ FANART: dict[Kind, tuple[tuple[str, ...], int]] = {
 }
 LOOK_AGAIN = dt.timedelta(days=30)
 MAX_BYTES = 15 * 1024 * 1024
+WIDE = 16 / 9  # a header picture is never taller for its width than this
+DEFAULT_SPOT = 0.3  # with no part chosen: how far the slack is from the top (as the page shows it)
+FOUND = "search"  # (in the marker: one found by the image search)
 CHOICES = 24  # of an artist's pictures of one kind looked at, the most liked first
 PREVIEW = 400
 UPLOADED = "upload"
@@ -70,6 +84,15 @@ def _chosen(settings: Settings, mbid: str, kind: Kind) -> Path:
     return folder(settings) / f"{mbid}-{kind}.chosen"
 
 
+def _original(settings: Settings, mbid: str) -> Path:
+    """A header picture taller than a header's may be, whole: the one shown is cut from it."""
+    return folder(settings) / f"{mbid}-background.orig"
+
+
+def _focus(settings: Settings, mbid: str) -> Path:
+    return folder(settings) / f"{mbid}-background.focus"
+
+
 def _preview(settings: Settings, mbid: str, kind: Kind, picture_id: str) -> Path:
     return folder(settings) / f"{mbid}-{kind}-{picture_id}.img"
 
@@ -90,12 +113,14 @@ def version(settings: Settings, mbid: str | None) -> int:
     if not mbid or not musicbrainz.MBID.fullmatch(mbid):
         return 0
     latest = 0.0
+    files = [_focus(settings, mbid)]
     for kind in FANART:
-        for file in (path(settings, mbid, kind), _chosen(settings, mbid, kind)):
-            try:
-                latest = max(latest, file.stat().st_mtime)
-            except OSError:
-                pass
+        files += [path(settings, mbid, kind), _chosen(settings, mbid, kind)]
+    for file in files:
+        try:
+            latest = max(latest, file.stat().st_mtime)
+        except OSError:
+            pass
     return int(latest * 1000)
 
 
@@ -261,15 +286,139 @@ async def preview(
         return None
 
 
+def window(width: int, height: int, spot: float | None) -> tuple[int, int]:
+    """Where a header picture is cut from one too tall for its width: (top, height) of the
+    part kept. Round `spot` (how far down, 0 to 1) as far as the edges allow; with none,
+    nearer the top than the middle."""
+    kept = min(height, round(width / WIDE))
+    slack = height - kept
+    if spot is None:
+        return round(slack * DEFAULT_SPOT), kept
+    return min(max(round(spot * height - kept / 2), 0), slack), kept
+
+
+def _cut(whole: bytes, spot: float | None) -> bytes:
+    img = images.open_image(whole)
+    top, kept = window(img.width, img.height, spot)
+    return images.to_jpeg(img.convert("RGB").crop((0, top, img.width, top + kept)), quality=88)
+
+
+def _too_tall(body: bytes) -> bool:
+    img = images.open_image(body)
+    return img.height > round(img.width / WIDE) + 2
+
+
+def spot_of(settings: Settings, mbid: str | None) -> tuple[float | None, float | None]:
+    """Which part of the artist's header picture shows: on the picture as it's shown, and
+    on the whole picture it was cut from (the same, when it wasn't cut). (None, None): not
+    chosen. Nothing is fetched."""
+    if not mbid or not musicbrainz.MBID.fullmatch(mbid):
+        return None, None
+    try:
+        spot = min(max(float(_focus(settings, mbid).read_text().strip()), 0.0), 1.0)
+    except OSError, ValueError:
+        return None, None
+    try:
+        whole = images.open_image(_original(settings, mbid).read_bytes())
+    except OSError, ImageError:
+        return spot, spot
+    top, kept = window(whole.width, whole.height, spot)
+    return min(max((spot * whole.height - top) / kept, 0.0), 1.0), spot
+
+
 async def _keep(settings: Settings, mbid: str, kind: Kind, raw: bytes, which: str) -> None:
+    whole: bytes | None = None
     try:
         if kind == "logo" and not await asyncio.to_thread(see_through, raw):
             raise NoChoice("That picture's background isn't see-through, so it can't be a logo.")
         body, _ = await asyncio.to_thread(images.thumbnail, raw, FANART[kind][1])
+        if kind == "background" and await asyncio.to_thread(_too_tall, body):
+            # Taller than a header's picture may be: kept whole, and the one shown cut from it.
+            whole, body = body, await asyncio.to_thread(_cut, body, None)
     except ImageError as exc:
         raise NoChoice("That isn't a picture Humpback can read.") from exc
+    if kind == "background":
+        # (Another picture: the part chosen of the last one says nothing about this one.)
+        await asyncio.to_thread(_focus(settings, mbid).unlink, missing_ok=True)
+        if whole is None:
+            await asyncio.to_thread(_original(settings, mbid).unlink, missing_ok=True)
+        else:
+            await asyncio.to_thread(discover_art.save, _original(settings, mbid), whole)
     await asyncio.to_thread(discover_art.save, path(settings, mbid, kind), body)
     await asyncio.to_thread(discover_art.save, _chosen(settings, mbid, kind), which.encode())
+
+
+async def set_spot(
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    settings: Settings,
+    artist: Artist,
+    spot: float | None,
+) -> None:
+    """Choose which part of the artist's header picture shows (None: as it was by itself).
+    A picture kept whole is cut again round it. NoChoice when the artist can't have one."""
+    mbid = await _mbid(db, http, settings, artist)
+    marker = _focus(settings, mbid)
+    if spot is None:
+        await asyncio.to_thread(marker.unlink, missing_ok=True)
+    else:
+        spot = min(max(spot, 0.0), 1.0)
+        await asyncio.to_thread(discover_art.save, marker, f"{spot:.4f}".encode())
+    try:
+        whole = await asyncio.to_thread(_original(settings, mbid).read_bytes)
+    except OSError:
+        return
+    try:
+        body = await asyncio.to_thread(_cut, whole, spot)
+    except ImageError:
+        return
+    await asyncio.to_thread(discover_art.save, path(settings, mbid, "background"), body)
+
+
+async def whole_picture(
+    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, artist: Artist
+) -> bytes | None:
+    """The artist's header picture before any cutting: for choosing which part shows."""
+    try:
+        mbid = await _mbid(db, http, settings, artist)
+    except NoChoice:
+        return None
+    try:
+        return await asyncio.to_thread(_original(settings, mbid).read_bytes)
+    except OSError:
+        return await picture(db, http, settings, artist, "background")
+
+
+async def found_by_search(
+    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, artist: Artist
+) -> tuple[list[Candidate], str | None]:
+    """Pictures of the artist from the image search, wide and big ones first, and a note
+    when there's nothing to search with."""
+    if not settings.searxng_url:
+        return [], "Image search isn't set up on this instance (SEARXNG_URL)."
+    try:
+        found = await artwork.cached_search(
+            db, http, settings.searxng_url, f"{artist.title} band", kind="header"
+        )
+    except artwork.ArtworkError as exc:
+        raise NoChoice(str(exc)) from exc
+    return found, None if found else "The image search found nothing for this artist."
+
+
+async def choose_found(
+    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, artist: Artist, token: str
+) -> None:
+    """Make a picture the image search found the artist's header picture. NoChoice when it
+    can't be."""
+    mbid = await _mbid(db, http, settings, artist)
+    try:
+        ref = artwork.unsign_ref(settings, token)
+        if not ref.startswith(("http://", "https://")):
+            raise NoChoice("That isn't a picture from the search.")
+        raw, _ = await fetch(http, ref, max_bytes=MAX_BYTES)
+    except (artwork.ArtworkError, FetchError) as exc:
+        raise NoChoice(str(exc) or "The picture couldn't be fetched.") from exc
+    await _keep(settings, mbid, "background", raw, FOUND)
 
 
 async def choose(
@@ -314,5 +463,8 @@ async def unchoose(
 ) -> None:
     """Back to fanart.tv's most liked (looked up again the next time it's asked for)."""
     mbid = await _mbid(db, http, settings, artist)
-    for file in (_chosen(settings, mbid, kind), _checked(settings, mbid)):
+    gone = [_chosen(settings, mbid, kind), _checked(settings, mbid)]
+    if kind == "background":
+        gone += [_original(settings, mbid), _focus(settings, mbid)]
+    for file in gone:
         await asyncio.to_thread(file.unlink, missing_ok=True)

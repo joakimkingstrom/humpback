@@ -9,6 +9,8 @@ const json = (body: unknown, status = 200) =>
 function serve(owner = true) {
   const calls: { call: string; body: unknown }[] = []
   let chosen: string | null = null
+  let header: string | null = null
+  let spot: number | null = null
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -50,7 +52,23 @@ function serve(owner = true) {
         chosen = null
         return json(null, 204)
       }
-      if (call === 'GET /api/servers/1/library/artists/99/fanart/background/choices') return json({ choices: [], chosen: null, note: null })
+      if (call === 'GET /api/servers/1/library/artists/99/fanart/background/choices')
+        return json({ choices: [], chosen: header, note: null, spot, search: true })
+      if (call === 'PUT /api/servers/1/library/artists/99/fanart/background/spot') {
+        spot = JSON.parse(text).spot
+        return json(null, 204)
+      }
+      if (call === 'GET /api/servers/1/library/artists/99/fanart/background/search')
+        return json({
+          candidates: [
+            { token: 'tok-1', thumb: '/thumb/1', label: 'pics.example.org', likes: null, width: 1920, height: 1080, up_to: null },
+          ],
+          note: null,
+        })
+      if (call === 'PUT /api/servers/1/library/artists/99/fanart/background') {
+        header = 'search'
+        return json(null, 204)
+      }
       return json([])
     }),
   )
@@ -117,4 +135,39 @@ it('finds an artist, chooses a logo, says why an upload won’t do, and goes bac
 it('is the owner’s to choose', async () => {
   serve(false)
   expect(await screen.findByText('Only the server’s owner chooses the artists’ headers.')).toBeInTheDocument()
+})
+
+it('searches the web for a header picture, and chooses which part of it shows', async () => {
+  const calls = serve()
+  fireEvent.change(await screen.findByPlaceholderText('Search your artists'), { target: { value: 'port' } })
+  fireEvent.click(await screen.findByRole('button', { name: 'Portishead' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Header picture' }))
+  // Searching is asked for, not done by itself.
+  expect(calls.some((c) => c.call.endsWith('/background/search'))).toBe(false)
+  fireEvent.click(await screen.findByRole('button', { name: 'Search for pictures' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Found picture 1, from pics.example.org, 1,920 × 1,080' }))
+  expect(await screen.findByText('One you found.')).toBeInTheDocument()
+  expect(calls.find((c) => c.call === 'PUT /api/servers/1/library/artists/99/fanart/background')?.body).toEqual({ token: 'tok-1' })
+
+  // The whole picture, so any part of it can be chosen: a slider, once the picture is taller than the header.
+  const picture = screen.getByRole('img', { name: 'Portishead’s header picture' })
+  expect(picture.getAttribute('src')).toMatch(/\/fanart\/background\/whole\?v=/)
+  expect(screen.queryByLabelText(/Which part of the picture shows/)).toBeNull()
+  Object.defineProperty(picture, 'naturalWidth', { value: 1000 })
+  Object.defineProperty(picture, 'naturalHeight', { value: 1500 })
+  fireEvent.load(picture)
+  const slider = await screen.findByLabelText(/Which part of the picture shows/)
+  expect(screen.getByText('As it is by itself')).toBeInTheDocument()
+  const before = picture.style.objectPosition
+  fireEvent.change(slider, { target: { value: '100' } })
+  // Shown at once; kept a moment later.
+  expect(screen.getByText('The bottom')).toBeInTheDocument()
+  expect(picture.style.objectPosition).toBe('50% 100%')
+  expect(picture.style.objectPosition).not.toBe(before)
+  await waitFor(() => expect(calls.find((c) => c.call.endsWith('/background/spot'))?.body).toEqual({ spot: 1 }), { timeout: 2000 })
+  // And back to how it is by itself.
+  fireEvent.click(await screen.findByRole('button', { name: 'As it is by itself' }))
+  await waitFor(() => expect(calls.filter((c) => c.call.endsWith('/background/spot')).at(-1)?.body).toEqual({ spot: null }), {
+    timeout: 2000,
+  })
 })
