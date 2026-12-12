@@ -381,12 +381,8 @@ async def _finish_edit(
     set_id: int,
     touched: set[tuple[int | None, str]],
 ) -> None:
-    """Close the edit written along the way (dropped if it wrote nothing), and ask Plex to
-    rescan what changed."""
-    from humpback.tags.apply import _tell_plex  # apply imports this module
-
-    if await close_edit(db, job, set_id):
-        await _tell_plex(db, http, settings, server, touched)
+    """Close the edit written along the way (dropped if it wrote nothing)."""
+    await close_edit(db, job, set_id)
 
 
 async def close_edit(db: AsyncSession, job: FileScan, set_id: int) -> bool:

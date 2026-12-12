@@ -13,7 +13,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from PIL import Image
-from sqlalchemy import select, update
+from sqlalchemy import update
 
 from humpback import tidal as tidal_api
 from humpback.artwork import covers, sources
@@ -21,8 +21,8 @@ from humpback.artwork import fetch as fetch_mod
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.models import Album
-from tests.fakes import CSRF, SERVER_URI, FakePlex, sign_in
-from tests.test_sync import owner_with_library
+from tests.fakes import CSRF, SERVER_URI, FakePlex
+from tests.own import chosen_pictures, owner_with_own_library, signed_in
 
 pytestmark = pytest.mark.db
 
@@ -34,7 +34,8 @@ def jpeg(width: int, height: int, colour: str = "navy") -> bytes:
 
 
 # The fake library's covers: OK Computer big, OKNOTOK small, Secret Album wide; Dummy has none.
-SIZES = {200: (3000, 3000), 201: (300, 300), 203: (1200, 800)}
+# (A cover is kept at 1000 px at most.)
+SIZES = {200: (1000, 1000), 201: (300, 300), 203: (1000, 800)}
 DEEZER_COVER = "https://cdn-images.dzcdn.net/images/cover/abc/1000x1000-000000-80-0-0.jpg"
 RG = "b1392450-e666-3926-a536-22c65f834433"
 
@@ -144,6 +145,22 @@ def web(plex: FakePlex, monkeypatch: pytest.MonkeyPatch) -> dict[str, list[httpx
     return asked
 
 
+async def library(app: FastAPI, *, dummy: bool = False) -> tuple[httpx.AsyncClient, int]:
+    """The owner with the library, its albums' covers kept in the sizes above (Dummy with
+    none, unless `dummy`)."""
+    from humpback.own_client import _keep
+    from tests.own import _sha1
+
+    owner, sid = await owner_with_own_library(app)
+    for album in (200, 201, 202, 203):
+        _keep(get_settings().data_dir, jpeg(*SIZES.get(album, (1000, 1000))), _sha1(album))
+    if not dummy:
+        async with get_sessionmaker()() as db:
+            await db.execute(update(Album).where(Album.rating_key == 202).values(thumb=None))
+            await db.commit()
+    return owner, sid
+
+
 async def measure() -> int:
     async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
         return await covers.measure_covers(db, http, get_settings())
@@ -152,10 +169,7 @@ async def measure() -> int:
 async def test_album_covers(
     app: FastAPI, plex: FakePlex, web: dict[str, list[httpx.Request]]
 ) -> None:
-    owner, sid = await owner_with_library(app, plex)
-    async with get_sessionmaker()() as db:  # Dummy has no cover in Plex
-        await db.execute(update(Album).where(Album.rating_key == 202).values(thumb=None))
-        await db.commit()
+    owner, sid = await library(app)
     base = f"/api/servers/{sid}/artwork/albums"
 
     # Before measuring: not checked yet (and a measuring run is queued).
@@ -177,7 +191,7 @@ async def test_album_covers(
         for a in (await owner.get(base, params={"show": "all"})).json()["items"]
         if a["rating_key"] == 203
     )
-    assert (wide["width"], wide["height"], wide["state"]) == (1200, 800, "ok")  # 800 px is fine
+    assert (wide["width"], wide["height"], wide["state"]) == (1000, 800, "ok")  # 800 px is fine
     # One album, as the list has it (for the album's page).
     one = (await owner.get(f"{base}/201")).json()
     assert (one["title"], one["artist"], one["state"], one["width"]) == (
@@ -230,7 +244,7 @@ async def test_album_covers(
     assert tidal["candidates"] == [] and "Tidal isn't set up" in tidal["note"]
     # The sources offered: the open ones, and the ones set up (not Tidal yet, nor web search).
     offered = (await owner.get(f"{base}/sources")).json()["sources"]
-    assert offered == ["deezer", "itunes", "coverartarchive", "plex"]
+    assert offered == ["deezer", "itunes", "coverartarchive"]
     wrong = await owner.put(
         "/api/admin/tidal",
         json={"client_id": "tidalclient1", "client_secret": "nope-nope"},
@@ -253,7 +267,7 @@ async def test_album_covers(
     ]
     assert parse_qs(urlsplit(str(web["tidal"][1].url)).query)["filter[id]"] == ["77"]
 
-    # Preview, then save the Deezer cover to Plex: measured straight away, out of the list.
+    # Preview, then save the Deezer cover: measured straight away, out of the list.
     token = deezer["candidates"][0]["token"]
     shown = await owner.post(
         f"{album}/preview", json={"source": {"kind": "candidate", "token": token}}, headers=CSRF
@@ -268,7 +282,7 @@ async def test_album_covers(
         "ok",
         "deezer",
     )
-    assert plex.library.uploaded[-1][0] == 201
+    assert 201 in await chosen_pictures("album")
     assert [a["title"] for a in (await owner.get(base)).json()["items"]] == ["Dummy"]
     # Recently changed: the one just saved first, the rest by name.
     changed = (await owner.get(base, params={"show": "all", "sort": "changed"})).json()["items"]
@@ -304,13 +318,8 @@ async def test_album_covers(
     assert after["items"] == [] and after["counts"]["kept"] == 1
 
     # Only the server's owner.
-    friend, _ = await sign_in(app, plex, "friend-token")
+    friend = await signed_in(app, "friend", admin=owner)
     assert (await friend.get(base)).status_code in (403, 404)
-    async with get_sessionmaker()() as db:
-        assert (
-            await db.scalar(select(Album.thumb).where(Album.rating_key == 201))
-            != "/library/metadata/201/thumb/1700000000"
-        )
 
 
 async def test_best_match(
@@ -324,10 +333,7 @@ async def test_best_match(
     from humpback.worker import artwork_job
 
     monkeypatch.setattr(covers, "BEST_PACE", 0)
-    owner, sid = await owner_with_library(app, plex)
-    async with get_sessionmaker()() as db:  # Dummy has no cover in Plex
-        await db.execute(update(Album).where(Album.rating_key == 202).values(thumb=None))
-        await db.commit()
+    owner, sid = await library(app)
     await measure()
     base = f"/api/servers/{sid}/artwork/albums"
 
@@ -365,11 +371,10 @@ async def test_best_match(
     assert (best["cover"]["width"], best["cover"]["state"], best["cover"]["source"]) == (
         1400, "ok", "itunes",
     )  # fmt: skip
-    assert plex.library.uploaded[-1][0] == 201
-    uploads = len(plex.library.uploaded)
-    # Asked again: Plex's is as big already, so nothing is saved.
+    chosen = (await chosen_pictures("album"))[201]
+    # Asked again: the one it has is as big already, so nothing is saved.
     again = (await owner.post(f"{base}/201/best", headers=CSRF)).json()
-    assert again["outcome"] == "already" and len(plex.library.uploaded) == uploads
+    assert again["outcome"] == "already" and (await chosen_pictures("album"))[201] == chosen
 
     # Dummy: nothing anywhere is this album.
     none = (await owner.post(f"{base}/202/best", headers=CSRF)).json()

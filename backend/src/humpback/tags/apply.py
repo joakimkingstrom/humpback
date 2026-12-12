@@ -22,11 +22,9 @@ from humpback.db.models import (
     TagChangeSet,
     TagSnapshot,
     Track,
-    UserServer,
 )
 from humpback.jobs import JobStopped, check_stop
 from humpback.music_folders import Roots
-from humpback.plex.tv import PlexError
 from humpback.tags.lyrics import FIELDS as LYRICS_FIELDS
 from humpback.tags.lyrics import apply_lyrics, undo_edit
 from humpback.tags.picture_changes import apply_pictures
@@ -79,11 +77,10 @@ async def run_change_set(
     roots = await music_folders.resolved(db, server)
     await music_folders.refuse_locked(db, set_id, roots.locked)
     await db.commit()
-    touched: set[tuple[int | None, str]] = set()  # (Plex track, folder) for Plex rescans
-    moved: set[int] = set()
+    touched: set[tuple[int | None, str]] = set()  # (track, folder): what changed
     stopped: JobStopped | None = None
     try:
-        moved = await _apply_moves(db, roots, server, set_id)
+        await _apply_moves(db, roots, server, set_id)
         await apply_pictures(db, http, settings, roots, server, set_id, touched)
         await apply_lyrics(db, roots, server, set_id, touched)
         await _apply_files(db, roots, set_id, change_set, touched)
@@ -103,7 +100,6 @@ async def run_change_set(
             "not written." + (" What was written is being undone." if stopped.cancel else "")
         )
     await finish(db, change_set, set_id)
-    await _tell_plex(db, http, settings, server, touched, moved)
     if stopped is not None and stopped.cancel:
         await undo_edit(db, set_id, change_set.user_id, why="a cancelled edit")
 
@@ -182,7 +178,7 @@ async def finish(db: AsyncSession, change_set: TagChangeSet, set_id: int) -> Non
 
 async def _apply_moves(db: AsyncSession, roots: Roots, server: PlexServer, set_id: int) -> set[int]:
     """Move files (renames): each one only if it's still where it was and nothing is where it
-    goes. Returns the Plex tracks moved (their library sections are rescanned)."""
+    goes. Returns the tracks moved."""
     changes = list(
         await db.scalars(
             select(TagChange)
@@ -297,58 +293,3 @@ async def _reread(media: MediaFile, path: Path) -> None:
     media.reader = READER
     media.size, media.mtime = st.st_size, st.st_mtime
     media.error = None
-
-
-async def _tell_plex(
-    db: AsyncSession,
-    http: httpx.AsyncClient,
-    settings: Settings,
-    server: PlexServer,
-    touched: set[tuple[int | None, str]],
-    moved: set[int] | None = None,
-) -> None:
-    """Ask Plex to rescan the folders whose files changed (best effort). Moved files: their
-    whole library sections, so Plex sees the old and new places in one scan (and can tell a
-    moved file from a deleted one)."""
-    if not (touched or moved) or not server.plex_path_prefix or server.kind == "own":
-        return  # (a library of our own has no Plex to tell)
-    from humpback.plex.server import client_for
-
-    owner = await db.scalar(
-        select(UserServer).where(UserServer.server_id == server.id, UserServer.is_owner.is_(True))
-    )
-    if owner is None:
-        return
-    client = client_for(settings, http, owner)
-    folders: dict[str, str] = {}
-    for rating_key, folder in touched:
-        section = (
-            await db.scalar(
-                select(Track.section_key).where(
-                    Track.server_id == server.id, Track.rating_key == rating_key
-                )
-            )
-            if rating_key
-            else None
-        )
-        if section:
-            folders[str(PurePosixPath(server.plex_path_prefix) / folder)] = section
-    whole: set[str] = set()
-    for rating_key in moved or set():
-        section = await db.scalar(
-            select(Track.section_key).where(
-                Track.server_id == server.id, Track.rating_key == rating_key
-            )
-        )
-        if section:
-            whole.add(section)
-    if len(folders) > MAX_FOLDER_RESCANS:
-        whole |= set(folders.values())
-    try:
-        for section in whole:
-            await client.refresh_folder(section, None)
-        for folder, section in folders.items():
-            if section not in whole:  # already rescanned as a whole
-                await client.refresh_folder(section, folder)
-    except (PlexError, httpx.HTTPError) as exc:
-        log.info("Plex rescan failed: %s", exc)

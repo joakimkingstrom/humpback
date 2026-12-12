@@ -21,7 +21,6 @@ from humpback import own_pictures
 from humpback.db.models import Album, AlbumCover, Artist, ArtistArtwork, ArtworkJob
 from humpback.own_client import OwnClient
 from humpback.plex.server import PlexServerClient
-from humpback.plex.tv import PlexError
 
 log = logging.getLogger(__name__)
 
@@ -55,19 +54,6 @@ async def _item(
     return await db.get(Artist, (server_id, rating_key))
 
 
-async def selected_poster(client: PlexServerClient, rating_key: int) -> str | None:
-    """The poster Plex has selected for an item (to select again later), if it says."""
-    try:
-        posters = await client.posters(rating_key)
-    except PlexError:
-        return None
-    for poster in posters:
-        if poster.get("selected"):
-            ref = poster.get("ratingKey") or poster.get("key")
-            return str(ref) if ref else None
-    return None
-
-
 async def remember(
     db: AsyncSession, client: PlexServerClient, job: ArtworkJob, kind: str, rating_key: int
 ) -> dict[str, Any]:
@@ -89,7 +75,7 @@ async def remember(
             "record": {f: _plain(getattr(row, f)) for f in fields} if row is not None else None,
         }
     return {
-        "poster": await selected_poster(client, rating_key),
+        "poster": None,
         "record": {f: _plain(getattr(row, f)) for f in fields} if row is not None else None,
     }
 
@@ -113,12 +99,6 @@ async def put_back(db: AsyncSession, client: PlexServerClient, job: ArtworkJob) 
     ):
         for key, before in ((job.undo or {}).get(kind) or {}).items():
             rating_key = int(key)
-            if before.get("poster"):
-                try:
-                    await client.select_poster(rating_key, before["poster"])
-                except PlexError as exc:
-                    log.info("couldn't put back the poster of %s: %s", rating_key, exc)
-                    continue
             if before.get("own") is not None:
                 item = await _item(db, kind, job.server_id, rating_key)
                 if item is not None:

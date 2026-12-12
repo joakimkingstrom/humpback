@@ -15,8 +15,8 @@ from PIL import Image, ImageFont
 from humpback.artwork import fetch as fetch_mod
 from humpback.artwork import sources, text
 from humpback.artwork.images import ImageError, Transform, apply_transform, open_image
-from tests.fakes import CSRF, FakePlex, sample_image, sign_in
-from tests.test_sync import connect, owner_with_library, run_queued_syncs
+from tests.fakes import CSRF, FakePlex, sample_image
+from tests.own import chosen_pictures, connection, owner_with_own_library, signed_in
 
 FANART_KEY = "f" * 32
 RADIOHEAD = "a74b1b7f-71a5-4011-9441-d0b5e4122711"
@@ -237,7 +237,7 @@ def web(plex: FakePlex, monkeypatch: pytest.MonkeyPatch) -> respx.MockRouter:
 
 
 async def setup(app: FastAPI, plex: FakePlex) -> tuple[httpx.AsyncClient, int]:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     resp = await owner.put("/api/admin/fanart", json={"api_key": FANART_KEY}, headers=CSRF)
     assert resp.status_code == 200, resp.text
     return owner, sid
@@ -269,17 +269,13 @@ async def test_artwork_editor_flow(app: FastAPI, plex: FakePlex, web: respx.Mock
     assert thumb.status_code == 200 and thumb.headers["content-type"] == "image/png"
     assert (await owner.get(f"{base}/image", params={"t": "forged.123.abc"})).status_code == 502
 
-    # No MBID in Plex: found on MusicBrainz by exact name, and remembered.
+    # No MBID in the tags: found on MusicBrainz by exact name, and remembered.
     portishead = (
         await owner.get(f"{base}/artists/101/candidates", params={"source": "fanart"})
     ).json()
     assert len(portishead["candidates"]) == 4
     assert (await owner.get(f"{base}/artists")).json()["items"][0]["has_mbid"] is True
 
-    plex_posters = (
-        await owner.get(f"{base}/artists/100/candidates", params={"source": "plex"})
-    ).json()
-    assert [c["label"] for c in plex_posters["candidates"]] == ["agent", "Current · upload"]
     search = (await owner.get(f"{base}/artists/100/candidates", params={"source": "search"})).json()
     assert search["candidates"] == [] and "isn't set up" in search["note"]
 
@@ -294,9 +290,12 @@ async def test_artwork_editor_flow(app: FastAPI, plex: FakePlex, web: respx.Mock
     applied = await owner.post(f"{base}/artists/100/apply", json=body, headers=CSRF)
     assert applied.status_code == 200, applied.text
     assert (applied.json()["status"], applied.json()["source"]) == ("done", "fanart")
-    assert applied.json()["thumb"] == "/library/metadata/100/thumb/1"  # the new poster
-    [(key, image)] = plex.library.uploaded
-    assert key == 100 and jpeg_size(image) == (1000, 1000)
+    # The new picture is the artist's, kept here.
+    assert applied.json()["thumb"] == (await chosen_pictures("artist"))[100]
+    shown = await owner.get(
+        f"/api/servers/{sid}/image", params={"path": applied.json()["thumb"], "size": 1000}
+    )
+    assert shown.status_code == 200 and jpeg_size(shown.content) == (1000, 1000)
     # Recently changed: the artist just done first.
     changed = (await owner.get(f"{base}/artists", params={"sort": "changed"})).json()["items"]
     assert changed[0]["rating_key"] == 100
@@ -312,17 +311,15 @@ async def test_artwork_editor_flow(app: FastAPI, plex: FakePlex, web: respx.Mock
     )
     assert (await owner.get(f"{base}/artists/999")).status_code == 404
 
-    # Upload your own, and a Plex poster.
+    # Upload your own, or go on from the one it has.
     upload = await owner.post(
         f"{base}/uploads",
         content=sample_image("PNG"),
         headers={**CSRF, "content-type": "image/png"},
     )
     upload_id = upload.json()["upload_id"]
-    poster_token = plex_posters["candidates"][0]["token"]
     for source in (
         {"kind": "upload", "upload_id": upload_id},
-        {"kind": "candidate", "token": poster_token},
         {"kind": "current"},
     ):
         resp = await owner.post(
@@ -486,10 +483,9 @@ async def test_text_logo_preview(
 async def test_only_the_owner_edits_artwork(
     app: FastAPI, plex: FakePlex, web: respx.MockRouter
 ) -> None:
-    await setup(app, plex)
-    friend, _ = await sign_in(app, plex, "friend-token")
-    fsid = await connect(friend)
-    await run_queued_syncs()
+    owner, _ = await setup(app, plex)
+    friend = await signed_in(app, "friend", admin=owner)
+    fsid = await connection(friend)
     assert (await friend.get(f"/api/servers/{fsid}/artwork/artists")).status_code == 403
     assert (await friend.get(f"/api/servers/{fsid}/artwork/artists/100")).status_code == 403
     resp = await friend.post(
@@ -533,7 +529,7 @@ async def test_bulk_fanart_job(app: FastAPI, plex: FakePlex, web: respx.MockRout
         "failed": 0,
         "folder_errors": 0,
     }
-    assert sorted(k for k, _ in plex.library.uploaded) == [100, 101]
+    assert sorted(await chosen_pictures("artist")) == [100, 101]
     statuses = {
         a["title"]: a["status"] for a in (await owner.get(f"{base}/artists")).json()["items"]
     }
@@ -596,7 +592,7 @@ async def test_bulk_text_logos(
     assert done["status"] == "succeeded", done["error"]
     assert done["progress"] == {"done": 2, "total": 2}
     assert done["stats"] == {"applied": 2, "failed": 0, "folder_errors": 0}
-    assert sorted(k for k, _ in plex.library.uploaded) == [100, 101]
+    assert sorted(await chosen_pictures("artist")) == [100, 101]
     sources = {
         a["title"]: a["source"] for a in (await owner.get(f"{base}/artists")).json()["items"]
     }
@@ -630,129 +626,6 @@ def test_artist_folder_from_track_paths() -> None:
     assert map_path("/other/Radiohead", "/music", "/srv/media") is None
 
 
-@pytest.mark.db
-async def test_saving_to_artist_folders(
-    app: FastAPI, plex: FakePlex, web: respx.MockRouter, tmp_path: Any
-) -> None:
-    from sqlalchemy import text as sql
-
-    from humpback.db import get_sessionmaker
-
-    owner, sid = await setup(app, plex)
-    base = f"/api/servers/{sid}/artwork"
-    async with get_sessionmaker()() as db:  # realistic paths: Artist/Album/track
-        await db.execute(
-            sql(
-                "UPDATE tracks SET file_path = '/music/' || CASE artist_rating_key "
-                "WHEN 100 THEN 'Radiohead' WHEN 101 THEN 'Portishead' ELSE 'Compilations' END "
-                "|| '/Album ' || album_rating_key || '/' || rating_key || '.flac'"
-            )
-        )
-        await db.commit()
-    music = tmp_path / "music"
-    (music / "Radiohead").mkdir(parents=True)
-
-    from humpback.worker import check_artist_folders, save_artist_folder
-
-    server_id = await _server_id()
-
-    async def worker_writes(rating_key: int) -> dict:
-        """What the worker does after an apply; returns the artist's folder outcome."""
-        await save_artist_folder.func(server_id=server_id, rating_key=rating_key)
-        async with get_sessionmaker()() as db:
-            row = (
-                await db.execute(
-                    sql(
-                        "SELECT folder_path, folder_error FROM artist_artwork "
-                        "WHERE rating_key = :key"
-                    ),
-                    {"key": rating_key},
-                )
-            ).one()
-        return {"path": row.folder_path, "error": row.folder_error}
-
-    off = (await owner.get(f"{base}/folder")).json()
-    assert (off["enabled"], off["plex_root"]) == (False, "/music")
-
-    # The web app doesn't look at music folders: the worker checks the mapping.
-    missing = await owner.put(
-        f"{base}/folder",
-        json={"enabled": True, "plex_prefix": "/music", "local_prefix": "/nope"},
-        headers=CSRF,
-    )
-    assert missing.status_code == 200
-    assert (missing.json()["checking"], missing.json()["example"]) == (True, None)
-    await check_artist_folders.func(server_id=server_id)
-    checked = (await owner.get(f"{base}/folder")).json()
-    assert checked["checking"] is False
-    assert "doesn't exist in the worker container" in checked["problem"]
-
-    # An empty folder: the music folder isn't mounted (compose.yaml's empty volume).
-    empty = tmp_path / "empty"
-    empty.mkdir()
-    await owner.put(
-        f"{base}/folder",
-        json={"enabled": True, "plex_prefix": "/music", "local_prefix": str(empty)},
-        headers=CSRF,
-    )
-    await check_artist_folders.func(server_id=server_id)
-    checked = (await owner.get(f"{base}/folder")).json()
-    assert "is empty in the worker container. Set MUSIC_MOUNT" in checked["problem"]
-
-    on = await owner.put(
-        f"{base}/folder",
-        json={"enabled": True, "plex_prefix": "/music/", "local_prefix": str(music)},
-        headers=CSRF,
-    )
-    assert on.status_code == 200, on.text
-    await check_artist_folders.func(server_id=server_id)
-    checked = (await owner.get(f"{base}/folder")).json()
-    assert checked["problem"] is None
-    assert (checked["example"]["artist"], checked["example"]["exists"]) == ("Radiohead", True)
-
-    body = {"source": {"kind": "current"}}
-    radiohead = (await owner.post(f"{base}/artists/100/apply", json=body, headers=CSRF)).json()
-    assert (radiohead["folder"], radiohead["folder_queued"]) == (None, True)
-    assert not (music / "Radiohead" / "artist.jpg").exists()  # not by the web app
-    written = await worker_writes(100)
-    assert written == {"path": str((music / "Radiohead" / "artist.jpg").resolve()), "error": None}
-    assert jpeg_size((music / "Radiohead" / "artist.jpg").read_bytes()) == (1000, 1000)
-    listed = (await owner.get(f"{base}/artists")).json()["items"]
-    saved = next(a for a in listed if a["rating_key"] == 100)
-    assert saved["folder"] == written["path"] and saved["folder_saved_at"]
-    from humpback.artwork.folders import queue_dir
-    from humpback.config import get_settings
-
-    assert not any(queue_dir(get_settings().data_dir).glob("*.jpg"))  # handed over
-
-    # Still saved to Plex when the folder can't be used, with the reason.
-    await owner.post(f"{base}/artists/101/apply", json=body, headers=CSRF)
-    assert "doesn't exist" in (await worker_writes(101))["error"]
-    await owner.post(f"{base}/artists/102/apply", json=body, headers=CSRF)
-    assert "doesn't match" in (await worker_writes(102))["error"]
-    assert len(plex.library.uploaded) == 3
-
-    # A symlink can't lead outside the mapped folder.
-    outside = tmp_path / "elsewhere"
-    outside.mkdir()
-    (music / "Portishead").symlink_to(outside)
-    await owner.post(f"{base}/artists/101/apply", json=body, headers=CSRF)
-    assert "outside" in (await worker_writes(101))["error"]
-    assert not (outside / "artist.jpg").exists()
-
-
-async def _server_id() -> int:
-    from sqlalchemy import select
-
-    from humpback.db import get_sessionmaker
-    from humpback.db.models import PlexServer
-
-    async with get_sessionmaker()() as db:
-        server_id = await db.scalar(select(PlexServer.id))
-    assert server_id is not None
-    return server_id
-
-
 # --- logo packs -------------------------------------------------------------------------------
 
 
@@ -767,9 +640,16 @@ async def test_export_and_import_logo_packs(
 
     owner, sid = await setup(app, plex)
     base = f"/api/servers/{sid}/artwork"
-    await owner.post(
-        f"{base}/artists/100/apply", json={"source": {"kind": "current"}}, headers=CSRF
+    # Two artists with a picture chosen for them (one marked as made by hand).
+    upload = await owner.post(
+        f"{base}/uploads",
+        content=sample_image("PNG"),
+        headers={**CSRF, "content-type": "image/png"},
     )
+    mine = {"source": {"kind": "upload", "upload_id": upload.json()["upload_id"]}}
+    for key in (100, 101):
+        applied = await owner.post(f"{base}/artists/{key}/apply", json=mine, headers=CSRF)
+        assert applied.status_code == 200, applied.text
     await owner.put(f"{base}/artists/101/status", json={"status": "custom"}, headers=CSRF)
 
     job = (await owner.post(f"{base}/jobs/export", headers=CSRF)).json()
@@ -789,9 +669,9 @@ async def test_export_and_import_logo_packs(
     assert manifest["version"] == 1
     assert [(e["artist_name"], e["mbid"]) for e in manifest["entries"]] == [
         ("Portishead", None),
-        ("Radiohead", "a74b1b7f"),
+        ("Radiohead", RADIOHEAD),
     ]
-    # The images are what Plex has now (here the fake server's small JPEG).
+    # The images are the artists' pictures as they are now.
     assert all(Image.open(io.BytesIO(data)).format == "JPEG" for data in images_in_pack.values())
 
     # A pack from elsewhere: matched by MBID or name, plus an artist this server lacks.
@@ -823,7 +703,7 @@ async def test_export_and_import_logo_packs(
     thumb = await owner.get(result["entries"][0]["image"])
     assert thumb.status_code == 200
 
-    before = len(plex.library.uploaded)
+    before = await chosen_pictures("artist")
     items = [
         {"index": e["index"], "rating_key": e["match"]["rating_key"]}
         for e in result["entries"]
@@ -837,7 +717,8 @@ async def test_export_and_import_logo_packs(
     latest = (await owner.get(f"{base}/jobs")).json()[0]
     assert (latest["kind"], latest["status"]) == ("import", "succeeded")
     assert latest["stats"]["applied"] == 2
-    assert len(plex.library.uploaded) == before + 2
+    after = await chosen_pictures("artist")
+    assert sorted(after) == [100, 101] and after != before  # (the pack's pictures now)
     statuses = {
         a["title"]: (a["status"], a["source"])
         for a in (await owner.get(f"{base}/artists")).json()["items"]

@@ -22,6 +22,7 @@ log = logging.getLogger(__name__)
 
 PROBE_TIMEOUT = httpx.Timeout(5.0, connect=3.0)
 API_TIMEOUT = httpx.Timeout(20.0, connect=5.0)
+READ_ONLY = "Nothing is changed in a Plex library: bring it over to a music folder first"
 
 
 class LibrarySection(BaseModel):
@@ -222,33 +223,6 @@ class PlexServerClient:
         items: list[dict[str, Any]] = data.get("MediaContainer", {}).get("Metadata", [])
         return items
 
-    async def upload_poster(self, rating_key: int, image: bytes) -> None:
-        """Upload an image as the item's poster; Plex selects it."""
-        await self._request(
-            f"/library/metadata/{rating_key}/posters",
-            method="POST",
-            content=image,
-            request_timeout=httpx.Timeout(60.0, connect=10.0),
-        )
-
-    async def select_poster(self, rating_key: int, poster: str) -> None:
-        """Select one of the item's posters again (its ratingKey from `posters`)."""
-        await self._request(
-            f"/library/metadata/{rating_key}/poster", params={"url": poster}, method="PUT"
-        )
-
-    async def rate(self, rating_key: int, rating: float | None) -> None:
-        """Set the token owner's rating (0-10, half stars = 1), or clear it with None."""
-        await self._request(
-            "/:/rate",
-            params={
-                "key": rating_key,
-                "identifier": "com.plexapp.plugins.library",
-                "rating": -1 if rating is None else rating,
-            },
-            method="PUT",
-        )
-
     async def photo(self, path: str, size: int) -> tuple[bytes, str]:
         """A resized image from Plex's photo transcoder. Returns (bytes, content type)."""
         resp = await self._request(
@@ -306,44 +280,32 @@ class PlexServerClient:
                     break
         raise PlexError("not an image Humpback can read")
 
-    async def refresh_folder(self, section_key: str, path: str | None) -> None:
-        """Ask Plex to rescan one folder of a library (after its files' tags changed), or
-        the whole library section without a path."""
-        await self._request(
-            f"/library/sections/{section_key}/refresh",
-            params={"path": path} if path else None,
-        )
+    # --- nothing is written to Plex ------------------------------------------------------
+    # (A Plex library is only read, to be brought over. What changes things is a library of
+    # our own's: humpback.own_client.)
 
-    # --- playlists (always under the token owner's account) ---------------------------
+    async def upload_poster(self, rating_key: int, image: bytes) -> None:
+        raise PlexError(READ_ONLY, 409)
 
-    def library_uri(self, machine_id: str, rating_keys: list[int]) -> str:
-        keys = ",".join(str(k) for k in rating_keys)
-        return f"server://{machine_id}/com.plexapp.plugins.library/library/metadata/{keys}"
+    async def rate(self, rating_key: int, rating: float | None) -> None:
+        raise PlexError(READ_ONLY, 409)
 
     async def create_playlist(self, title: str, machine_id: str, rating_keys: list[int]) -> int:
-        """A new (regular, not smart) audio playlist holding `rating_keys`. Returns its key."""
-        resp = await self._request(
-            "/playlists",
-            method="POST",
-            params={
-                "type": "audio",
-                "title": title,
-                "smart": 0,
-                "uri": self.library_uri(machine_id, rating_keys),
-            },
-        )
-        try:
-            items = resp.json().get("MediaContainer", {}).get("Metadata", [])
-            return int(items[0]["ratingKey"])
-        except (ValueError, LookupError, TypeError) as exc:
-            raise PlexError("Plex didn't return the new playlist") from exc
+        raise PlexError(READ_ONLY, 409)
 
     async def add_to_playlist(self, key: int, machine_id: str, rating_keys: list[int]) -> None:
-        await self._request(
-            f"/playlists/{key}/items",
-            method="PUT",
-            params={"uri": self.library_uri(machine_id, rating_keys)},
-        )
+        raise PlexError(READ_ONLY, 409)
+
+    async def clear_playlist(self, key: int) -> None:
+        raise PlexError(READ_ONLY, 409)
+
+    async def rename_playlist(self, key: int, title: str, summary: str | None) -> None:
+        raise PlexError(READ_ONLY, 409)
+
+    async def delete_playlist(self, key: int) -> None:
+        raise PlexError(READ_ONLY, 409)
+
+    # --- playlists (the token owner's) -----------------------------------------------
 
     async def audio_playlists(self) -> list[dict[str, Any]]:
         """The token owner's audio playlists (regular and smart)."""
@@ -355,33 +317,6 @@ class PlexServerClient:
         data = await self._get(f"/playlists/{key}/items")
         items = data.get("MediaContainer", {}).get("Metadata", [])
         return [int(i["ratingKey"]) for i in items if "ratingKey" in i]
-
-    async def playlist_item_ids(self, key: int) -> list[int]:
-        """The playlistItemIDs of a playlist's entries (404 when it's been deleted)."""
-        data = await self._get(f"/playlists/{key}/items")
-        items = data.get("MediaContainer", {}).get("Metadata", [])
-        return [int(i["playlistItemID"]) for i in items if "playlistItemID" in i]
-
-    async def clear_playlist(self, key: int) -> None:
-        """Empty a playlist, keeping it (and its key, cover and place in people's apps)."""
-        try:
-            await self._request(f"/playlists/{key}/items", method="DELETE")
-        except PlexAuthError:
-            raise
-        except PlexError as exc:
-            if exc.status == 404:
-                raise
-            # Older servers: one entry at a time.
-            for item_id in await self.playlist_item_ids(key):
-                await self._request(f"/playlists/{key}/items/{item_id}", method="DELETE")
-
-    async def rename_playlist(self, key: int, title: str, summary: str | None) -> None:
-        await self._request(
-            f"/playlists/{key}", method="PUT", params={"title": title, "summary": summary or ""}
-        )
-
-    async def delete_playlist(self, key: int) -> None:
-        await self._request(f"/playlists/{key}", method="DELETE")
 
     async def nearest(
         self, rating_key: int, limit: int = 30, max_distance: float = 0.25

@@ -9,7 +9,7 @@ from sqlalchemy import text
 
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
-from humpback.api.routes.servers import get_user_server, server_client
+from humpback.api.routes.servers import get_user_server, writing_client
 from humpback.api.schemas import (
     RatedItemOut,
     RatedPage,
@@ -63,7 +63,7 @@ async def rate(
 ) -> RatingOut:
     """Rate a song, album or artist in Plex (with your own Plex account)."""
     us = await get_user_server(db, user, server_id)
-    client = server_client(us, cipher, settings, http)
+    client = writing_client(us, cipher, settings, http)
     try:
         state, _ = await set_rating(
             db,
@@ -93,7 +93,7 @@ async def undo(
 ) -> RatingOut:
     """Undo your latest rating on this server (repeatable, newest first)."""
     us = await get_user_server(db, user, server_id)
-    client = server_client(us, cipher, settings, http)
+    client = writing_client(us, cipher, settings, http)
     try:
         undone = await undo_last(db, client, user_id=user.id, server_id=us.server_id)
     except PlexError as exc:
@@ -153,7 +153,7 @@ async def undo_item(
 ) -> RatingOut:
     """Undo your latest rating of one item (repeatable, stepping further back)."""
     us = await get_user_server(db, user, server_id)
-    client = server_client(us, cipher, settings, http)
+    client = writing_client(us, cipher, settings, http)
     try:
         undone = await undo_last(
             db, client, user_id=user.id, server_id=us.server_id, rating_key=rating_key

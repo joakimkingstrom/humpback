@@ -27,7 +27,7 @@ from humpback.api.schemas import (
 from humpback.db.models import PlexServer, SyncRun, User, UserItemState, UserServer
 from humpback.federation import shared as shared_libraries
 from humpback.own_client import OwnClient
-from humpback.plex.server import PlexServerClient, choose_connection, client_for
+from humpback.plex.server import READ_ONLY, PlexServerClient, choose_connection, client_for
 from humpback.plex.tv import PlexAuthError, PlexError
 from humpback.security.crypto import DecryptionError, TokenCipher
 from humpback.worker import enqueue_sync
@@ -90,6 +90,17 @@ def playing_client(
     client = server_client(us, cipher, settings, http)
     if not isinstance(client, OwnClient):
         raise HTTPException(status.HTTP_409_CONFLICT, NOT_PLAYED)
+    return client
+
+
+def writing_client(
+    us: UserServer, cipher: TokenCipher, settings: SettingsDep, http: httpx.AsyncClient
+) -> OwnClient:
+    """The client of a library things are changed in (ratings, playlists, pictures): one of
+    Humpback's own. Nothing is written to Plex."""
+    client = server_client(us, cipher, settings, http)
+    if not isinstance(client, OwnClient):
+        raise HTTPException(status.HTTP_409_CONFLICT, READ_ONLY)
     return client
 
 

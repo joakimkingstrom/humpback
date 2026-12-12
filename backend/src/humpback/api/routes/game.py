@@ -17,7 +17,12 @@ from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.auth import load_preferences
 from humpback.api.routes.previews import preview_out, visible_track
-from humpback.api.routes.servers import get_user_server, playing_client, server_client
+from humpback.api.routes.servers import (
+    get_user_server,
+    playing_client,
+    server_client,
+    writing_client,
+)
 from humpback.api.schemas import (
     GameCheckIn,
     GameCheckOut,
@@ -452,7 +457,7 @@ async def add_to_game_playlist(
     name = load_preferences(user).game.playlist.strip()
     server = await db.get(PlexServer, us.server_id)
     assert server is not None
-    client = server_client(us, cipher, settings, http)
+    client = writing_client(us, cipher, settings, http)
     try:
         existing = next(
             (

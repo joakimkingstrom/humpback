@@ -1239,7 +1239,6 @@ async def test_renaming_files_and_moving_them_back(
     change_set = resp.json()
     assert change_set["description"] == f"Moved 2 tracks and 1 other file to {template}"
     assert (await owner.post(apply, headers=CSRF)).status_code == 409  # not twice
-    plex.library.refreshed.clear()
     await apply_tag_changes.func(set_id=change_set["id"])
     album = music / "Radiohead" / "OK Computer"
     assert sorted(p.name for p in album.iterdir()) == [

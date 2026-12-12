@@ -27,9 +27,8 @@ from humpback.db.models import (
 from humpback.playlists.service import build
 from humpback.tags.read import LYRICS_READER
 from humpback.worker import schedule_due_playlists
-from tests.fakes import CSRF, FakePlex, sign_in
+from tests.fakes import CSRF, FakePlex
 from tests.own import connection, kept_playlists, owner_with_own_library, signed_in
-from tests.test_sync import owner_with_library
 
 pytestmark = pytest.mark.db
 
@@ -238,10 +237,9 @@ async def test_builder_helpers(app: FastAPI, plex: FakePlex) -> None:
     assert (found["sonic_artists"], found["sonic_tracks"]) == ([], [])
 
 
-async def test_playlists_in_plex(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+async def test_playlists_are_built_and_kept(app: FastAPI, plex: FakePlex) -> None:
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/playlists"
-    lib = plex.library
 
     body = {
         "name": "Radiohead essentials",
@@ -262,17 +260,13 @@ async def test_playlists_in_plex(app: FastAPI, plex: FakePlex) -> None:
     assert built.status == "ok", built.error
     key = built.plex_playlist_key
     assert key is not None
-    assert lib.playlists[key] == {
-        "token": "srv-owner",
-        "title": "Radiohead essentials",
-        "summary": "Best of",
-        "items": [301, 300, 303],
-    }
+    kept = (await kept_playlists())[key]
+    assert (kept["title"], kept["items"]) == ("Radiohead essentials", [301, 300, 303])
     assert built.last_result["count"] == 3
     assert built.next_run_at is not None and built.last_built_at is not None
     assert built.next_run_at - built.last_built_at == dt.timedelta(days=1)
 
-    # The last build as M3U, with Plex's paths or relative to the library's root folder.
+    # The last build as M3U, with the files' paths or relative to the library's root folder.
     resp = await owner.get(f"{base}/{created['id']}/export.m3u8")
     assert resp.status_code == 200
     assert resp.headers["content-type"].startswith("audio/x-mpegurl")
@@ -296,7 +290,7 @@ async def test_playlists_in_plex(app: FastAPI, plex: FakePlex) -> None:
     assert [a["title"] for a in detail["seed_artists"]] == ["Radiohead"]
     assert detail["display"] == {"note": "kept as is"}
 
-    # Editing replaces the songs in place: same Plex playlist.
+    # Editing replaces the tracks in place: the same kept playlist.
     body["definition"] = {
         "artists": [100],
         "tracks": [304],
@@ -305,25 +299,17 @@ async def test_playlists_in_plex(app: FastAPI, plex: FakePlex) -> None:
     body["name"] = "Favourites"
     resp = await owner.put(f"{base}/{created['id']}", json=body, headers=CSRF)
     assert resp.status_code == 200, resp.text
-    lib.bulk_clear_supported = False  # an older server: entries removed one at a time
     [built] = await run_queued_builds()
     assert built.plex_playlist_key == key
-    assert lib.playlists[key]["title"] == "Favourites"
-    assert sorted(lib.playlists[key]["items"]) == [300, 304]
+    kept = (await kept_playlists())[key]
+    assert (kept["title"], sorted(kept["items"])) == ("Favourites", [300, 304])
 
-    # Deleted in Plex: the next build makes a new one.
-    del lib.playlists[key]
-    await owner.post(f"{base}/{created['id']}/build", headers=CSRF)
-    [built] = await run_queued_builds()
-    assert built.status == "ok" and built.plex_playlist_key not in (None, key)
-    key = built.plex_playlist_key
-
-    # Nothing matching: Plex is left alone and the playlist shows the error.
+    # Nothing matching: what's kept is left alone and the playlist shows the error.
     body["definition"] = {"artists": [101], "rules": {"min_rating": 10, "include_unrated": False}}
     await owner.put(f"{base}/{created['id']}", json=body, headers=CSRF)
     [built] = await run_queued_builds()
     assert built.status == "error" and built.error and "No tracks" in built.error
-    assert sorted(lib.playlists[key]["items"]) == [300, 304]
+    assert sorted((await kept_playlists())[key]["items"]) == [300, 304]
 
     # Daily schedule: due again a day later.
     assert await schedule_due_playlists(dt.datetime.now(dt.UTC) + dt.timedelta(hours=1)) == 0
@@ -332,10 +318,8 @@ async def test_playlists_in_plex(app: FastAPI, plex: FakePlex) -> None:
     assert built.status == "error"  # still nothing matches
 
     # Other people can't see it.
-    friend, _ = await sign_in(app, plex, "friend-token")
-    friend_sid = (
-        await friend.post("/api/servers", json={"machine_identifier": "home-machine"}, headers=CSRF)
-    ).json()["server"]["id"]
+    friend = await signed_in(app, "friend", admin=owner)
+    friend_sid = await connection(friend)
     assert (
         await friend.get(f"/api/servers/{friend_sid}/playlists/{created['id']}")
     ).status_code == 404
@@ -345,7 +329,7 @@ async def test_playlists_in_plex(app: FastAPI, plex: FakePlex) -> None:
     assert [p["name"] for p in listed] == ["Favourites"]
     resp = await owner.delete(f"{base}/{created['id']}", headers=CSRF)
     assert resp.status_code == 204
-    assert key not in lib.playlists
+    assert key not in await kept_playlists()
     assert (await owner.get(base)).json() == []
 
 

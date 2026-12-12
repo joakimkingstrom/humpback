@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from humpback import tidal
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
-from humpback.api.routes.servers import get_user_server, server_client
+from humpback.api.routes.servers import get_user_server, writing_client
 from humpback.api.schemas import (
     PlaylistAddIn,
     PlaylistDetail,
@@ -41,6 +41,7 @@ from humpback.config import Settings
 from humpback.db.instance import get_spotify_app, get_tidal_client
 from humpback.db.models import Album, Artist, Playlist, SonicNeighbour, Track, UserServer
 from humpback.library.queries import visible
+from humpback.own_client import OwnClient
 from humpback.player.own_ears import OwnEars
 from humpback.playlists import builder, images, imports, spotify
 from humpback.playlists.definition import Definition
@@ -57,6 +58,7 @@ from humpback.playlists.service import (
 from humpback.playlists.service import (
     build as build_playlist,
 )
+from humpback.plex.server import READ_ONLY
 from humpback.plex.tv import PlexError
 from humpback.worker import ACTIVE, enqueue_playlist_build
 
@@ -542,7 +544,7 @@ async def add_songs(
     if playlist.plex_playlist_key is None:
         # Not in Plex yet: build it (with them).
         return await _save_and_build(db, playlist)
-    client = server_client(us, cipher, settings, http)
+    client = writing_client(us, cipher, settings, http)
     try:
         # (Only those it hasn't got: one may be in it already, by its rules.)
         there = set(await client.playlist_rating_keys(playlist.plex_playlist_key))
@@ -811,6 +813,8 @@ async def create_import(
         )
     try:
         client = _client(settings, http, us)
+        if not isinstance(client, OwnClient):
+            raise HTTPException(status.HTTP_409_CONFLICT, READ_ONLY)
         batches = [keys[i : i + BATCH] for i in range(0, len(keys), BATCH)]
         key = await client.create_playlist(
             body.name.strip(), us.server.machine_identifier, batches[0]

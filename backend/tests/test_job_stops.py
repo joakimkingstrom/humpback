@@ -12,7 +12,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from mutagen.flac import FLAC
-from sqlalchemy import func, update
+from sqlalchemy import func, text, update
 
 from humpback.artwork import undo
 from humpback.config import get_settings
@@ -27,12 +27,11 @@ from humpback.db.models import (
 from humpback.history import lastfm_import
 from humpback.plex.server import client_for
 from humpback.tags import apply
-from tests.fakes import CSRF, FakeLastFm, FakePlex, sign_in
-from tests.own import owner_with_files, signed_in
+from tests.fakes import CSRF, FakeLastFm, FakePlex
+from tests.own import owner_with_files, owner_with_own_library, signed_in
 from tests.test_album_covers import SIZES, measure, web  # noqa: F401 - the cover sources fixture
 from tests.test_files import music  # noqa: F401 - the music folder fixture
 from tests.test_listens import START, admin_with_key, run_queued_imports
-from tests.test_sync import owner_with_library
 
 pytestmark = pytest.mark.db
 
@@ -230,11 +229,13 @@ async def test_stopping_and_cancelling_an_edit(
 
 
 async def test_cancelling_artwork_puts_the_old_pictures_back(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
-    # OK Computer's cover: Plex's own, selected; then a job uploads a new one.
-    plex.library.posters[200] = [
-        {"ratingKey": "metadata://posters/agent", "provider": "agent", "selected": True}
-    ]
+    from humpback import own_pictures
+    from humpback.db.models import Album
+    from tests.own import COVERS, chosen_pictures
+    from tests.test_album_covers import jpeg
+
+    owner, sid = await owner_with_own_library(app)
+    # OK Computer's cover: its files' own; then a job chooses a new one.
     async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
         us = await db.get(UserServer, sid)  # the app's server ids are the user's links
         assert us is not None
@@ -251,8 +252,11 @@ async def test_cancelling_artwork_puts_the_old_pictures_back(app: FastAPI, plex:
         await db.flush()
         client = client_for(get_settings(), http, us)
         before = await undo.remember(db, client, job, "albums", 200)
-        assert before["poster"] == "metadata://posters/agent"
-        await client.upload_poster(200, b"new cover")
+        assert before["own"] == {"chosen": None, "shown": COVERS[200]}
+        album = await db.get(Album, (server_id, 200))
+        assert album is not None
+        new = await own_pictures.choose(db, get_settings().data_dir, album, jpeg(600, 600))
+        assert new != COVERS[200]
         cover = await db.get(AlbumCover, (server_id, 200))
         assert cover is not None
         cover.source, cover.source_url = "itunes", "https://is1-ssl.mzstatic.com/x.jpg"
@@ -260,7 +264,7 @@ async def test_cancelling_artwork_puts_the_old_pictures_back(app: FastAPI, plex:
         job_id = job.id
         await db.commit()
     stop = f"/api/jobs/artwork/{job_id}/stop"
-    friend, _ = await sign_in(app, plex, "friend-token")
+    friend = await signed_in(app, "friend", admin=owner)
     assert (await friend.post(stop, json={}, headers=CSRF)).status_code == 404
 
     # Running: asked to, and the worker would do it. Its worker gone: the app does it.
@@ -279,8 +283,10 @@ async def test_cancelling_artwork_puts_the_old_pictures_back(app: FastAPI, plex:
         "error": "Cancelled: 1 picture was put back as they were.",
         "stop_requested": "cancel",
     }
-    assert plex.library.selected == [(200, "metadata://posters/agent")]
+    assert 200 not in await chosen_pictures("album")
     async with get_sessionmaker()() as db:
+        album = await db.get(Album, (server_id, 200))
+        assert album is not None and album.thumb == COVERS[200]
         cover = await db.get(AlbumCover, (server_id, 200))
         assert cover is not None and (cover.source, cover.source_url) == ("plex", None)
         job_row = await db.get(ArtworkJob, job_id)
@@ -293,18 +299,18 @@ async def test_cancelling_a_covers_job(
     web: dict[str, list[httpx.Request]],  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The worker's side: a covers job cancelled part way selects the covers it replaced
-    again in Plex."""
+    """The worker's side: a covers job cancelled part way puts back the covers it
+    replaced."""
     from humpback.artwork import covers
     from humpback.worker import artwork_job
 
     monkeypatch.setattr(covers, "BEST_PACE", 0)
     monkeypatch.setitem(SIZES, 203, (400, 400))  # Secret Album small too, after OKNOTOK
-    owner, sid = await owner_with_library(app, plex)
+    from tests.own import COVERS, chosen_pictures
+    from tests.test_album_covers import library
+
+    owner, sid = await library(app, dummy=True)
     await measure()
-    plex.library.posters[201] = [
-        {"ratingKey": "metadata://posters/small", "provider": "agent", "selected": True}
-    ]
     job = (
         await owner.post(
             f"/api/servers/{sid}/artwork/albums/best",
@@ -320,5 +326,9 @@ async def test_cancelling_a_covers_job(
         "failed",
         "Cancelled: 1 picture was put back as they were.",
     )
-    assert plex.library.uploaded[-1][0] == 201
-    assert plex.library.selected == [(201, "metadata://posters/small")]
+    assert await chosen_pictures("album") == {}
+    async with get_sessionmaker()() as db:
+        assert (
+            await db.scalar(text("SELECT thumb FROM albums WHERE rating_key = 201"))
+            == (COVERS[201])
+        )

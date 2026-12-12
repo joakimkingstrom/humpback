@@ -17,7 +17,6 @@ from humpback.playlists.artwork import ArtStyle, fit, render
 from tests.fakes import CSRF, FakePlex
 from tests.own import COVERS, kept_playlists, owner_with_own_library
 from tests.test_discover import picture
-from tests.test_sync import owner_with_library
 
 
 @pytest.fixture
@@ -231,20 +230,23 @@ async def test_preview_with_an_artist_photo(
     assert elsewhere.status_code == 404
 
 
-async def test_a_playlists_image_goes_to_plex(app: FastAPI, plex: FakePlex) -> None:
-    """A new playlist gets the default preset's image, uploaded when it's built; the same
-    image isn't uploaded again; "Make another" (a new seed) is; none leaves Plex's own."""
+async def test_a_playlists_image_is_kept(app: FastAPI, plex: FakePlex) -> None:
+    """A new playlist gets the default preset's image, kept when it's built; the same
+    image isn't written again; "Make another" (a new seed) is; none leaves it as it was."""
+    from humpback.config import get_settings
+    from humpback.own_playlists import poster_path
     from tests.test_playlists import run_queued_builds
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/playlists"
     body: dict[str, Any] = {"name": "Radiohead essentials", "definition": {"artists": [100]}}
     created = (await owner.post(base, json=body, headers=CSRF)).json()
     assert created["art"]["kind"] == "preset"  # the server's default, unless chosen
     [built] = await run_queued_builds()
     assert built.status == "ok", built.error
-    [(key, jpeg)] = plex.library.uploaded
-    assert key == built.plex_playlist_key
+    file = poster_path(get_settings().data_dir, built.plex_playlist_key)
+    jpeg = file.read_bytes()
+    assert (await kept_playlists())[built.plex_playlist_key]["pictured"]
     assert Image.open(io.BytesIO(jpeg)).size == (1000, 1000)
     # The playlists page shows the same image, and a few album covers are kept too.
     shown = await owner.get(f"{base}/{created['id']}/image")
@@ -252,22 +254,24 @@ async def test_a_playlists_image_goes_to_plex(app: FastAPI, plex: FakePlex) -> N
     assert built.last_result["covers"]
     assert (await owner.get(f"{base}/9999/image")).status_code == 404
 
-    # Rebuilt unchanged: the image in Plex is the same, so it isn't sent again.
+    # Rebuilt unchanged: the image is the same, so it isn't written again.
+    written = file.stat().st_mtime_ns
     await owner.post(f"{base}/{created['id']}/build", headers=CSRF)
     await run_queued_builds()
-    assert len(plex.library.uploaded) == 1
+    assert file.stat().st_mtime_ns == written
 
     # Another take on the preset, or its own colours: a new image.
     body["art"] = {"kind": "preset", "seed": 5, "colors": ["#000000", "#ffffff", "#ff0000"]}
     await owner.put(f"{base}/{created['id']}", json=body, headers=CSRF)
     await run_queued_builds()
-    assert len(plex.library.uploaded) == 2
+    another = file.read_bytes()
+    assert another != jpeg
 
-    # None: Plex's own mosaic, nothing uploaded.
+    # None: nothing written.
     body["art"] = {"kind": "none"}
     await owner.put(f"{base}/{created['id']}", json=body, headers=CSRF)
     await run_queued_builds()
-    assert len(plex.library.uploaded) == 2
+    assert file.read_bytes() == another
 
 
 async def test_an_uploaded_image(app: FastAPI, plex: FakePlex) -> None:

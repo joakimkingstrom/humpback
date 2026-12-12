@@ -142,7 +142,6 @@ class FakeLibrary:
         # Play history, as /status/sessions/history/all lists it.
         self.history: list[dict[str, Any]] = []
         self.history_denied: set[str] = set()  # tokens Plex refuses history to
-        self.rates: list[tuple[str, int, float]] = []  # (token, key, rating) as Plex got them
         self.posters: dict[int, list[dict[str, Any]]] = {
             100: [
                 {"key": "https://images.example-agent.com/radiohead.jpg", "provider": "agent"},
@@ -154,10 +153,8 @@ class FakeLibrary:
             ]
         }
         self.uploaded: list[tuple[int, bytes]] = []
-        self.selected: list[tuple[int, str]] = []  # (item, poster) selected again
         # /status/sessions: what's playing (each entry needs "User": {"id": ...}).
         self.now_playing: list[dict[str, Any]] = []
-        self.rate_fails = False
         # Playlists by key: {"token", "title", "summary", "items": [rating keys]}.
         self.playlists: dict[int, dict[str, Any]] = {}
         self.next_playlist = 9000
@@ -168,7 +165,6 @@ class FakeLibrary:
         self.part_files: dict[int, bytes] = {}
         self.part_requests = 0
         # Folders Plex was asked to rescan: (section, path).
-        self.refreshed: list[tuple[str, str]] = []
 
         for item in (
             _artist(100, "Radiohead", Guid=[{"id": "mbid://a74b1b7f"}]),
@@ -360,24 +356,6 @@ class FakeLibrary:
         found = [{**i, "librarySectionID": int(SECTION)} for i in found]
         return httpx.Response(200, json={"MediaContainer": {"Metadata": found}})
 
-    def rate_request(self, request: httpx.Request) -> httpx.Response:
-        """PUT /:/rate: -1 clears the token owner's rating."""
-        token = request.headers.get("X-Plex-Token", "")
-        if token not in SERVER_TOKENS:
-            return httpx.Response(401)
-        if self.rate_fails:
-            return httpx.Response(500)
-        params = request.url.params
-        assert params["identifier"] == "com.plexapp.plugins.library"
-        key, rating = int(params["key"]), float(params["rating"])
-        self.rates.append((token, key, rating))
-        state = self.state[token].setdefault(key, {})
-        if rating < 0:
-            state.pop("userRating", None)
-        else:
-            state["userRating"] = rating
-        return httpx.Response(200)
-
     def poster_request(self, request: httpx.Request) -> httpx.Response:
         """GET lists an item's posters; POST uploads one (Plex then selects it)."""
         if request.headers.get("X-Plex-Token") != "srv-owner":
@@ -399,21 +377,6 @@ class FakeLibrary:
             return httpx.Response(200)
         posters = self.posters.get(key, [])
         return httpx.Response(200, json={"MediaContainer": {"Metadata": posters}})
-
-    def poster_select(self, request: httpx.Request) -> httpx.Response:
-        """PUT .../poster?url=…: select one of the item's posters (by its ratingKey)."""
-        if request.headers.get("X-Plex-Token") != "srv-owner":
-            return httpx.Response(401)
-        key = int(request.url.path.split("/")[3])
-        url = request.url.params.get("url")
-        listed = self.posters.get(key, [])
-        if not any(p.get("ratingKey", p.get("key")) == url for p in listed):
-            return httpx.Response(404)
-        for poster in listed:
-            poster["selected"] = poster.get("ratingKey", poster.get("key")) == url
-        self.selected.append((key, str(url)))
-        self.items[key]["thumb"] = f"/library/metadata/{key}/thumb/selected-{len(self.selected)}"
-        return httpx.Response(200)
 
     def playing(
         self, account: int, key: int, offset_ms: int, session: str, *, lan: bool, address: str
@@ -479,22 +442,6 @@ class FakeLibrary:
         )
         assert match, uri
         return [int(k) for k in match.group(1).split(",")]
-
-    def playlists_create(self, request: httpx.Request) -> httpx.Response:
-        token = request.headers.get("X-Plex-Token", "")
-        if token not in SERVER_TOKENS:
-            return httpx.Response(401)
-        params = request.url.params
-        assert (params["type"], params["smart"]) == ("audio", "0")
-        self.next_playlist += 1
-        key = self.next_playlist
-        self.playlists[key] = {
-            "token": token,
-            "title": params["title"],
-            "summary": "",
-            "items": self._uri_keys(params["uri"]),
-        }
-        return httpx.Response(200, json={"MediaContainer": {"Metadata": [{"ratingKey": str(key)}]}})
 
     def playlists_list(self, request: httpx.Request) -> httpx.Response:
         token = request.headers.get("X-Plex-Token", "")
@@ -564,13 +511,6 @@ class FakeLibrary:
         ]
         return httpx.Response(200, json={"MediaContainer": {"Metadata": found}})
 
-    def refresh_request(self, request: httpx.Request) -> httpx.Response:
-        if request.headers.get("X-Plex-Token") not in SERVER_TOKENS:
-            return httpx.Response(401)
-        section = request.url.path.split("/")[3]
-        self.refreshed.append((section, request.url.params.get("path", "")))
-        return httpx.Response(200)
-
     def media_request(self, request: httpx.Request) -> httpx.Response:
         """The media service, for a library of Humpback's own whose files are named by their
         tracks' keys (tests.own): their bytes from `part_files`."""
@@ -632,21 +572,13 @@ class FakePlex:
             side_effect=self.library.metadata
         )
         router.get(f"{SERVER_URI}/photo/:/transcode").mock(side_effect=self.library.photo)
-        router.put(f"{SERVER_URI}/:/rate").mock(side_effect=self.library.rate_request)
         router.route(url__regex=rf"{re.escape(SERVER_URI)}/library/metadata/\d+/posters").mock(
             side_effect=self.library.poster_request
-        )
-        router.put(url__regex=rf"{re.escape(SERVER_URI)}/library/metadata/\d+/poster\b").mock(
-            side_effect=self.library.poster_select
         )
         router.get(f"{SERVER_URI}/status/sessions").mock(side_effect=self.library.sessions_list)
         router.get(url__startswith="http://media:8081/file").mock(
             side_effect=self.library.media_request
         )
-        router.get(url__regex=rf"{re.escape(SERVER_URI)}/library/sections/\d+/refresh").mock(
-            side_effect=self.library.refresh_request
-        )
-        router.post(f"{SERVER_URI}/playlists").mock(side_effect=self.library.playlists_create)
         router.get(f"{SERVER_URI}/playlists").mock(side_effect=self.library.playlists_list)
         router.route(url__regex=rf"{re.escape(SERVER_URI)}/playlists/\d+").mock(
             side_effect=self.library.playlist_request

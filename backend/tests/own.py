@@ -286,6 +286,17 @@ async def kept_playlists() -> dict[int, dict[str, Any]]:
         }
 
 
+async def chosen_pictures(kind: str) -> dict[int, str]:
+    """The pictures chosen for the library's artists ("artist") or albums ("album"), by key:
+    each one's address (`/own/<sha1>`)."""
+    async with get_sessionmaker()() as db:
+        rows = await db.execute(
+            text("SELECT rating_key, thumb FROM own_chosen_pictures WHERE kind = :kind"),
+            {"kind": kind},
+        )
+        return {key: thumb for key, thumb in rows}
+
+
 async def change(table: str, key: int, **values: Any) -> None:
     """Something about one of the library's artists, albums or tracks, set as a test needs
     it (its MusicBrainz id, say): `await change("albums", 200, mbid=...)`."""
