@@ -1425,6 +1425,25 @@ async def test_two_artists_and_two_albums_are_merged_by_hand(
     )
     assert [(c["title"], c["tracks"]) for c in asked.json()["candidates"]] == [("OK Computer", 2)]
 
+    # Portishead has pictures (one chosen, a large one brought over), Radiohead none.
+    async with get_sessionmaker()() as db:
+        pictures = {"key": artists["Portishead"]}
+        await db.execute(
+            text(
+                "INSERT INTO own_chosen_pictures (server_id, kind, rating_key, thumb)"
+                " SELECT id, 'artist', :key, '/own/aaaa' FROM plex_servers WHERE kind = 'own'"
+            ),
+            pictures,
+        )
+        await db.execute(
+            text(
+                "INSERT INTO own_artist_pictures (server_id, rating_key, art)"
+                " SELECT id, :key, '/own/bbbb' FROM plex_servers WHERE kind = 'own'"
+            ),
+            pictures,
+        )
+        await db.commit()
+
     same = {"kind": "artist", "away": artists["Portishead"], "keep": artists["Portishead"]}
     assert (await owner.post("/api/merges", json=same, headers=CSRF)).status_code == 422
     made = await owner.post(
@@ -1443,6 +1462,9 @@ async def test_two_artists_and_two_albums_are_merged_by_hand(
     assert dict(await _rows(by))["Dummy"] == "Radiohead"
     now = dict(await _rows(artists_now))
     assert "Portishead" not in now and now["Radiohead"] == artists["Radiohead"]
+    # The artist kept had no picture: it has the other one's.
+    shown = "SELECT thumb, art FROM artists WHERE rating_key = :key"
+    assert await _rows(shown, key=artists["Radiohead"]) == [("/own/aaaa", "/own/bbbb")]
 
     album = await owner.post(
         "/api/merges",

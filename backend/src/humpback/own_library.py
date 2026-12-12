@@ -210,6 +210,9 @@ class Read:
     # Files that are a track the library already has from another file (the same track on
     # the same release twice: an MP3 beside a FLAC).
     doubles: int = 0
+    # The artists that were joined or merged into another: each one's identity as its files
+    # say it, under the identity of the artist it's part of now.
+    artist_parts: dict[str, set[str]] = field(default_factory=dict)
 
 
 @dataclass
@@ -378,6 +381,8 @@ def read(
         artist = out.artists.setdefault(
             artist_id, _Artist(artist_id, album_artist, _whole(artist_id), added=mtime)
         )
+        if said.artist != artist_id:
+            out.artist_parts.setdefault(artist_id, set()).add(said.artist)
         if said.artist == artist_id and not artist.own:
             artist.title, artist.own = album_artist, True
         artist.added = min(artist.added, mtime)
@@ -655,6 +660,30 @@ async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
 
     chosen_artists = await own_pictures.chosen(db, sid, "artist")
     chosen_albums = await own_pictures.chosen(db, sid, "album")
+    # An artist with no picture of its own has the picture of an artist that was joined or
+    # merged into it: one chosen for it, or brought over for it, under the key it had.
+    parts = {identity for identities in found.artist_parts.values() for identity in identities}
+    part_keys = dict(
+        (
+            await db.execute(
+                select(OwnItem.identity, OwnItem.id).where(
+                    OwnItem.server_id == sid, OwnItem.kind == "artist", OwnItem.identity.in_(parts)
+                )
+            )
+        ).all()
+        if parts
+        else []
+    )
+    for identity, identities in found.artist_parts.items():
+        if identity not in artist_keys:
+            continue
+        kept_key = artist_keys[identity]
+        for part_key_ in sorted(part_keys[i] for i in identities if i in part_keys):
+            if kept_key not in chosen_artists and part_key_ in chosen_artists:
+                chosen_artists[kept_key] = chosen_artists[part_key_]
+            portrait, art = brought.get(kept_key, (None, None))
+            other = brought.get(part_key_, (None, None))
+            brought[kept_key] = (portrait or other[0], art or other[1])
     artists = [
         common(key, a.title, a.mbid, a.added)
         | {
