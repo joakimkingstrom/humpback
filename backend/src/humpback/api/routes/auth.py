@@ -119,6 +119,11 @@ async def start_plex_pin(
         if me.plex_account_id is not None:
             raise HTTPException(status.HTTP_409_CONFLICT, "This account has a Plex account")
         setup_hash = f"{LINK}{me.id}"
+    elif not settings.plex_sign_in:
+        raise HTTPException(
+            status.HTTP_410_GONE,
+            "Signing in with Plex has gone: sign in with your name and password.",
+        )
     elif not await setup.is_claimed(db):
         if await setup.current_hash(db) is None:  # none made at start-up (e.g. no database yet)
             await setup.issue(db, settings.app_url)

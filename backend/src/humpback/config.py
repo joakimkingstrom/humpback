@@ -157,6 +157,10 @@ class Settings(BaseSettings):
     # Tailscale (the `tailscale` compose profile): its LocalAPI socket, and the folder its
     # serve config is in (both shared with the web app), and what Serve passes requests to.
     tailscale_socket: Path = Path("/var/run/tailscale/tailscaled.sock")
+    # Signing in with a Plex account has gone (12 December 2026): accounts have a name and a
+    # password, made from an invite link. Only the tests still sign in that way, until
+    # they've been moved off it; never set on a real server.
+    plex_sign_in: bool = False
     # For trying the open network out on one machine or a private network (the crowd in
     # Docker): servers at http addresses and private ones may take part. Never on a real
     # server: it lets any server of the network point this one at the home network.

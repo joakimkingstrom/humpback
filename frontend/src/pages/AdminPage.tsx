@@ -1,99 +1,10 @@
-import { useState } from 'react'
-import { errorMessage, type Schemas } from '../api/client'
-import {
-  useAdminAccess,
-  useAdminServers,
-  useAdminUsers,
-  useApproveServer,
-  useRemoveUser,
-  useUpdateAdminAccess,
-  useUpdateUser,
-} from '../api/hooks'
+import { errorMessage } from '../api/client'
+import { useAdminServers, useAdminUsers, useApproveServer, useRemoveUser, useUpdateUser } from '../api/hooks'
 import { Avatar, Badge, Button, Card, Notice, Spinner } from '../components/ui'
-import { fieldFrame } from '../components/looks'
 import { useAchievementSettings, useSetAchievementSettings } from '../api/achievements'
 import { useConfirm } from '../components/Confirm'
 import { LinkToCopy } from '../components/InvitesCard'
 import { useResetLink } from '../api/accounts'
-
-type Mode = Schemas['AccessMode']
-
-const MODES: { value: Mode; label: string; text: string }[] = [
-  {
-    value: 'servers',
-    label: 'Approved servers',
-    text: 'Anyone with access to a Plex server you approve below (e.g. friends you share your Plex server with).',
-  },
-  { value: 'allowlist', label: 'Allowlist', text: 'Only the Plex usernames or emails you list.' },
-  { value: 'open', label: 'Open', text: 'Any Plex account. Only use this if you know who can reach this site.' },
-]
-
-export function AccessCard() {
-  const access = useAdminAccess()
-  if (access.isPending)
-    return (
-      <Card title="Who can sign in with Plex">
-        <Spinner small />
-      </Card>
-    )
-  if (access.isError) return <Notice tone="error">{errorMessage(access.error)}</Notice>
-  return <AccessForm initial={access.data} />
-}
-
-function AccessForm({ initial }: { initial: Schemas['AccessSettingsOut'] }) {
-  const update = useUpdateAdminAccess()
-  const [mode, setMode] = useState<Mode>(initial.mode)
-  const [allowlist, setAllowlist] = useState(initial.allowlist.join('\n'))
-
-  const save = () =>
-    update.mutate(
-      {
-        mode,
-        allowlist: allowlist
-          .split(/[\n,]/)
-          .map((s) => s.trim())
-          .filter(Boolean),
-      },
-      { onSuccess: (data) => setAllowlist(data.allowlist.join('\n')) },
-    )
-
-  return (
-    <Card title="Who can sign in with Plex">
-      <div className="space-y-3">
-        <p className="text-sm text-muted">
-          For people signing in with a Plex account. An account with a name and a password is made from an invite link (below), whatever is
-          chosen here.
-        </p>
-        {MODES.map((m) => (
-          <label key={m.value} className="pop-pick flex gap-3 rounded-lg border border-border p-3 has-checked:border-accent">
-            <input type="radio" name="mode" className="mt-1 accent-accent" checked={mode === m.value} onChange={() => setMode(m.value)} />
-            <span>
-              <span className="block text-sm font-medium">{m.label}</span>
-              <span className="block text-xs text-muted">{m.text}</span>
-            </span>
-          </label>
-        ))}
-        {mode === 'allowlist' && (
-          <label className="block text-sm">
-            <span className="mb-1 block text-muted">Plex usernames or emails, one per line</span>
-            <textarea
-              value={allowlist}
-              onChange={(e) => setAllowlist(e.target.value)}
-              rows={4}
-              className={`w-full ${fieldFrame} p-2 text-sm`}
-            />
-          </label>
-        )}
-        <p className="text-xs text-muted">Admins can always sign in.</p>
-        {update.isError && <Notice tone="error">{errorMessage(update.error)}</Notice>}
-        {update.isSuccess && !update.isPending && <p className="text-xs text-ok">Saved.</p>}
-        <Button variant="primary" busy={update.isPending} onClick={save}>
-          Save
-        </Button>
-      </div>
-    </Card>
-  )
-}
 
 export function ServersCard() {
   const servers = useAdminServers()

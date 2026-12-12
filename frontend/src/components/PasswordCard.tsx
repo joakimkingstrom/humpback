@@ -31,9 +31,7 @@ export function PasswordCard() {
         }}
       >
         <p className="text-sm text-muted">
-          {has
-            ? `You can sign in as ${me.username} with your password.`
-            : `Set a password to sign in as ${me.username} without Plex. Signing in with Plex keeps working.`}
+          {has ? `You can sign in as ${me.username} with your password.` : `Set a password to sign in as ${me.username}.`}
         </p>
         {has && (
           <AccountField label="Your password now" type="password" value={current} onChange={setCurrent} autoComplete="current-password" />

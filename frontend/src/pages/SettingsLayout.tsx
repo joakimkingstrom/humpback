@@ -51,7 +51,7 @@ import {
   type Section,
 } from '../settingsSearch'
 import { AboutPage } from './AboutPage'
-import { AccessCard, AchievementsCard, ServersCard, UsersCard } from './AdminPage'
+import { AchievementsCard, ServersCard, UsersCard } from './AdminPage'
 import { HistoryExportCard, LibraryExportCard } from './ExportPage'
 import { GameSettingsPage } from './GameSettingsPage'
 import { JobsPage } from './JobsPage'
@@ -217,7 +217,6 @@ function Plex() {
               </Card>
             )}
             {source && <PlexSyncCard serverId={source.id} />}
-            {admin && <AccessCard />}
             {admin && <ServersCard />}
           </>
         }

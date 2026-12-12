@@ -4,7 +4,7 @@ import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-route
 import { api, errorMessage, unwrap } from '../api/client'
 import { passkeyProblem, passkeysWork, useFirstAccount, useLogin, usePasskeySignIn } from '../api/accounts'
 import { useMe } from '../api/hooks'
-import { broadcastResult, checkPin, usePlexSignIn } from '../auth/plexSignIn'
+import { broadcastResult, checkPin } from '../auth/plexSignIn'
 import { AccountField, MIN_PASSWORD, NAME_HINT, PASSWORD_HINT, validName } from '../components/AccountFields'
 import { Wordmark } from '../components/Mark'
 import { Button, Notice, Spinner } from '../components/ui'
@@ -24,7 +24,7 @@ export function LoginShell({ children }: { children: React.ReactNode }) {
         <div className="mb-2 flex justify-center">
           <Wordmark size="text-3xl" />
         </div>
-        <p className="mb-8 text-sm text-muted">Rate, tidy, and curate your Plex music library.</p>
+        <p className="mb-8 text-sm text-muted">Play, rate, tidy and curate your music library.</p>
         {children}
       </div>
     </div>
@@ -93,7 +93,6 @@ export function LoginPage() {
   const location = useLocation()
   const target = safeRedirect(location.state)
   const onSignedIn = useCallback(() => navigate(target, { replace: true }), [navigate, target])
-  const { state, start, cancel } = usePlexSignIn(onSignedIn)
   // A new instance: whoever signs in first becomes its admin, with the setup code from the log.
   const setup = useQuery({ queryKey: ['auth', 'setup'], queryFn: () => unwrap(api.GET('/api/auth/setup')) })
   const unclaimed = setup.data?.claimed === false
@@ -104,64 +103,32 @@ export function LoginPage() {
 
   return (
     <LoginShell>
-      {state.phase === 'waiting' ? (
-        <div className="space-y-4">
-          <div className="flex items-center justify-center gap-3 text-sm text-muted">
-            <Spinner small /> Waiting for Plex…
+      <div className="space-y-4">
+        {unclaimed && (
+          <div className="space-y-2 text-left text-sm">
+            <p className="text-muted">
+              This Humpback hasn’t been set up yet. Whoever makes the first account becomes its admin, with the setup code from the web
+              app’s log: run <code className="rounded bg-surface-2 px-1">docker compose logs frontend</code>, or open the frontend
+              container’s log in your Docker tool.
+            </p>
+            <label htmlFor={codeId} className="block font-medium">
+              Setup code
+            </label>
+            <input
+              id={codeId}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="XXXX-XXXX-XXXX"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              className={`w-full ${fieldFrame} px-3 py-2 font-mono tracking-wider`}
+            />
           </div>
-          <p className="text-xs text-muted">
-            {state.where === 'browser'
-              ? 'Finish signing in to Plex in your browser, then come back here.'
-              : 'Finish signing in in the Plex window.'}
-          </p>
-          <Button variant="ghost" onClick={cancel}>
-            Cancel
-          </Button>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {state.phase === 'denied' && <Notice tone="warn">{state.message}</Notice>}
-          {state.phase === 'error' && <Notice tone="error">{state.message}</Notice>}
-          {unclaimed && (
-            <div className="space-y-2 text-left text-sm">
-              <p className="text-muted">
-                This Humpback hasn’t been set up yet. Whoever signs in first becomes its admin, with the setup code from the web app’s log:
-                run <code className="rounded bg-surface-2 px-1">docker compose logs frontend</code>, or open the frontend container’s log in
-                your Docker tool.
-              </p>
-              <label htmlFor={codeId} className="block font-medium">
-                Setup code
-              </label>
-              <input
-                id={codeId}
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                placeholder="XXXX-XXXX-XXXX"
-                autoComplete="off"
-                autoCapitalize="characters"
-                spellCheck={false}
-                className={`w-full ${fieldFrame} px-3 py-2 font-mono tracking-wider`}
-              />
-            </div>
-          )}
-          <Button
-            variant="primary"
-            size="lg"
-            className="w-full"
-            disabled={unclaimed && !code.trim()}
-            onClick={() => void start(unclaimed ? code.trim() : undefined)}
-          >
-            Sign in with Plex
-          </Button>
-          <div className="flex items-center gap-3 text-xs text-muted">
-            <span className="h-px flex-1 bg-border" />
-            {unclaimed ? 'or without Plex' : 'or'}
-            <span className="h-px flex-1 bg-border" />
-          </div>
-          <PasswordSignIn setupCode={unclaimed ? code.trim() : undefined} onSignedIn={onSignedIn} />
-          {!unclaimed && passkeysWork() && <PasskeySignIn onSignedIn={onSignedIn} />}
-        </div>
-      )}
+        )}
+        <PasswordSignIn setupCode={unclaimed ? code.trim() : undefined} onSignedIn={onSignedIn} />
+        {!unclaimed && passkeysWork() && <PasskeySignIn onSignedIn={onSignedIn} />}
+      </div>
     </LoginShell>
   )
 }
