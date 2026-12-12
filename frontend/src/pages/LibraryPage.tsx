@@ -925,18 +925,23 @@ function PastGigs({ serverId, artistKey, name }: { serverId: number; artistKey: 
 }
 
 /** What's written about an artist or an album. A long text is set in columns of a width
- * that reads well (two where there's room, three at most, about 500 px each), a short one
- * in one; until it's opened, its first lines only. */
+ * that reads well: two where there's room for them, three where there's a lot (about 500 px
+ * each at most), never more. A short one is in one. Until it's opened, its first lines only. */
 function Summary({ text }: { text: string | null }) {
   const [open, setOpen] = useState(false)
   if (!text) return null
   const columns = text.length > COLUMNS_FROM
+  // (By the room the text has, not the window's: beside the widgets and the panels it varies.)
   const shown = columns
-    ? `gap-x-8 [columns:3_26rem] ${open ? '' : 'h-[6lh] overflow-hidden [column-fill:auto]'}`
+    ? `gap-x-8 @min-[42rem]:columns-2 @min-[78rem]:columns-3 ${open ? '' : 'h-[6lh] overflow-hidden [column-fill:auto]'}`
     : `max-w-[40rem] ${open ? '' : 'line-clamp-4'}`
   return (
-    <div className="max-w-[98rem] text-sm text-muted">
-      <p className={`whitespace-pre-line ${shown}`}>{text}</p>
+    <div className="@container max-w-[98rem] text-sm text-muted">
+      {/* (Opened and closed are two elements: the closed one's set height must not stay on
+          the opened one, which then ran on into columns beside the page.) */}
+      <p key={open ? 'open' : 'closed'} className={`whitespace-pre-line ${shown}`}>
+        {text}
+      </p>
       {text.length > 300 && (
         <button type="button" className="mt-1 text-accent" onClick={() => setOpen(!open)}>
           {open ? 'Less' : 'More'}
