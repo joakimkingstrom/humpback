@@ -19,8 +19,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.config import Settings
 from humpback.db.models import Album, AlbumColour, UserServer
-from humpback.plex.server import PlexServerClient, client_for
-from humpback.plex.tv import PlexError
+from humpback.errors import LibraryError
+from humpback.plex.server import AnyClient, client_for
 
 log = logging.getLogger(__name__)
 
@@ -158,10 +158,10 @@ def family(hue: float, saturation: float, lightness: float) -> str:
     return "red"
 
 
-async def _colour_of(client: PlexServerClient, thumb: str) -> Colour | None:
+async def _colour_of(client: AnyClient, thumb: str) -> Colour | None:
     try:
         content, _type = await client.photo(thumb, THUMB)
-    except PlexError, httpx.HTTPError:
+    except LibraryError, httpx.HTTPError:
         return None
     try:
         return await asyncio.to_thread(main_colour, content)
@@ -208,7 +208,7 @@ async def colour_covers(
         gate = asyncio.Semaphore(AT_ONCE)
 
         async def one(
-            thumb: str, client: PlexServerClient = client, gate: asyncio.Semaphore = gate
+            thumb: str, client: AnyClient = client, gate: asyncio.Semaphore = gate
         ) -> Colour | None:
             async with gate:
                 return await _colour_of(client, thumb)

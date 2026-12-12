@@ -25,10 +25,18 @@ from humpback.api.schemas import (
     ServerSharedIn,
 )
 from humpback.db.models import Library, SyncRun, User, UserItemState, UserServer
+from humpback.errors import LibraryError
 from humpback.federation import shared as shared_libraries
-from humpback.own_client import OwnClient
-from humpback.plex.server import READ_ONLY, PlexServerClient, choose_connection, client_for
-from humpback.plex.tv import PlexAuthError, PlexError
+from humpback.library_client import LibraryClient
+from humpback.plex.server import (
+    READ_ONLY,
+    AnyClient,
+    PlexClient,
+    choose_connection,
+    client_for,
+    plex_only,
+)
+from humpback.plex.tv import PlexAuthError
 from humpback.security.crypto import DecryptionError, TokenCipher
 from humpback.worker import enqueue_sync
 
@@ -72,7 +80,7 @@ async def get_user_server(db: DbDep, user: User, server_id: int) -> UserServer:
 
 def server_client(
     us: UserServer, cipher: TokenCipher, settings: SettingsDep, http: httpx.AsyncClient
-) -> PlexServerClient:
+) -> AnyClient:
     try:
         return client_for(settings, http, us, cipher)
     except DecryptionError as exc:
@@ -84,22 +92,22 @@ NOT_PLAYED = "A Plex library isn't played from here: bring it over to a music fo
 
 def playing_client(
     us: UserServer, cipher: TokenCipher, settings: SettingsDep, http: httpx.AsyncClient
-) -> OwnClient:
+) -> LibraryClient:
     """The client of a library that plays (its files, its queues, its plays): one of
     Humpback's own. A Plex library is only there to be brought over."""
     client = server_client(us, cipher, settings, http)
-    if not isinstance(client, OwnClient):
+    if not isinstance(client, LibraryClient):
         raise HTTPException(status.HTTP_409_CONFLICT, NOT_PLAYED)
     return client
 
 
 def writing_client(
     us: UserServer, cipher: TokenCipher, settings: SettingsDep, http: httpx.AsyncClient
-) -> OwnClient:
+) -> LibraryClient:
     """The client of a library things are changed in (ratings, playlists, pictures): one of
     Humpback's own. Nothing is written to Plex."""
     client = server_client(us, cipher, settings, http)
-    if not isinstance(client, OwnClient):
+    if not isinstance(client, LibraryClient):
         raise HTTPException(status.HTTP_409_CONFLICT, READ_ONLY)
     return client
 
@@ -128,7 +136,7 @@ async def available_servers(
         resources = await plex.get_servers(user_plex_token(user, cipher))
     except PlexAuthError as exc:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Please sign in again") from exc
-    except (httpx.HTTPError, PlexError) as exc:
+    except (httpx.HTTPError, LibraryError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Couldn't reach plex.tv") from exc
 
     servers = {s.machine_identifier: s for s in await db.scalars(select(Library))}
@@ -177,7 +185,7 @@ async def connect_server(
         resources = await plex.get_servers(user_plex_token(user, cipher))
     except PlexAuthError as exc:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Please sign in again") from exc
-    except (httpx.HTTPError, PlexError) as exc:
+    except (httpx.HTTPError, LibraryError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Couldn't reach plex.tv") from exc
     resource = next((r for r in resources if r.client_identifier == body.machine_identifier), None)
     if resource is None or not resource.access_token:
@@ -225,10 +233,10 @@ async def connect_server(
     us.last_connected_at = dt.datetime.now(dt.UTC)
 
     if not us.music_section_keys:
-        client = PlexServerClient(settings, http, chosen.uri, resource.access_token)
+        client = PlexClient(settings, http, chosen.uri, resource.access_token)
         try:
-            sections = await client.music_sections()
-        except httpx.HTTPError, PlexError:
+            sections = await plex_only(client).music_sections()
+        except httpx.HTTPError, LibraryError:
             sections = []
         if len(sections) == 1:
             us.music_section_keys = [sections[0].key]
@@ -260,10 +268,10 @@ async def list_sections(
         return [SectionOut(key=own_library.SECTION, title=us.server.name, selected=True)]
     client = server_client(us, cipher, settings, http)
     try:
-        sections = await client.music_sections()
+        sections = await plex_only(client).music_sections()
     except PlexAuthError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, "Reconnect this server") from exc
-    except (httpx.HTTPError, PlexError) as exc:
+    except (httpx.HTTPError, LibraryError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Couldn't reach the server") from exc
     selected = set(us.music_section_keys)
     return [SectionOut(key=s.key, title=s.title, selected=s.key in selected) for s in sections]
@@ -284,8 +292,8 @@ async def select_sections(
         return server_out(us)
     client = server_client(us, cipher, settings, http)
     try:
-        valid = {s.key for s in await client.music_sections()}
-    except (httpx.HTTPError, PlexError) as exc:
+        valid = {s.key for s in await plex_only(client).music_sections()}
+    except (httpx.HTTPError, LibraryError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Couldn't reach the server") from exc
     unknown = set(body.keys) - valid
     if unknown:

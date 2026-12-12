@@ -14,11 +14,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.config import Settings
 from humpback.db.models import Artist, Library, Playlist, Track, UserServer
+from humpback.errors import LibraryError
 from humpback.playlists import images
 from humpback.playlists.builder import Song, matching_songs, pick
 from humpback.playlists.definition import Definition
-from humpback.plex.server import PlexServerClient, client_for
-from humpback.plex.tv import PlexAuthError, PlexError
+from humpback.plex.server import AnyClient, client_for, writable
+from humpback.plex.tv import PlexAuthError
 from humpback.security.crypto import DecryptionError
 
 log = logging.getLogger(__name__)
@@ -71,7 +72,7 @@ async def select_songs(
     return pick(songs, definition, rng), len(songs)
 
 
-def _client(settings: Settings, http: httpx.AsyncClient, us: UserServer) -> PlexServerClient:
+def _client(settings: Settings, http: httpx.AsyncClient, us: UserServer) -> AnyClient:
     try:
         return client_for(settings, http, us)
     except DecryptionError as exc:
@@ -79,7 +80,7 @@ def _client(settings: Settings, http: httpx.AsyncClient, us: UserServer) -> Plex
 
 
 async def write_to_plex(
-    client: PlexServerClient,
+    client: AnyClient,
     machine_id: str,
     playlist: Playlist,
     keys: list[int],
@@ -89,21 +90,21 @@ async def write_to_plex(
     key = playlist.plex_playlist_key
     if key is not None:
         try:
-            await client.clear_playlist(key)
-            await client.rename_playlist(key, playlist.name, playlist.description)
+            await writable(client).clear_playlist(key)
+            await writable(client).rename_playlist(key, playlist.name, playlist.description)
         except PlexAuthError:
             raise
-        except PlexError as exc:
+        except LibraryError as exc:
             if exc.status != 404:
                 raise
             key = None  # deleted in Plex: make a new one
     if key is None:
-        key = await client.create_playlist(playlist.name, machine_id, batches[0])
+        key = await writable(client).create_playlist(playlist.name, machine_id, batches[0])
         if playlist.description:
-            await client.rename_playlist(key, playlist.name, playlist.description)
+            await writable(client).rename_playlist(key, playlist.name, playlist.description)
         batches = batches[1:]
     for batch in batches:
-        await client.add_to_playlist(key, machine_id, batch)
+        await writable(client).add_to_playlist(key, machine_id, batch)
     return key
 
 
@@ -145,7 +146,7 @@ async def build(
         playlist.song_keys = [s.rating_key for s in songs]
         try:
             await images.apply(db, http, settings, client, us, playlist, songs)
-        except (*images.IMAGE_ERRORS, PlexError, httpx.HTTPError) as exc:
+        except (*images.IMAGE_ERRORS, LibraryError, httpx.HTTPError) as exc:
             # The songs are in Plex either way; the image is tried again next time.
             log.warning("playlist %s: its image: %s", playlist_id, exc)
             playlist.last_result = {**playlist.last_result, "image_error": str(exc)}
@@ -155,7 +156,7 @@ async def build(
     except PlexAuthError:
         playlist.status = "error"
         playlist.error = "Plex rejected your access to this server; reconnect it in Settings."
-    except (PlexError, httpx.HTTPError) as exc:
+    except (LibraryError, httpx.HTTPError) as exc:
         log.warning("playlist %s: Plex error: %s", playlist_id, exc)
         playlist.status = "error"
         playlist.error = "Plex couldn't be reached or refused the change; try again later."
@@ -176,8 +177,8 @@ async def remove_from_plex(
     if us is None:
         return
     try:
-        await _client(settings, http, us).delete_playlist(playlist.plex_playlist_key)
-    except PlexError as exc:
+        await writable(_client(settings, http, us)).delete_playlist(playlist.plex_playlist_key)
+    except LibraryError as exc:
         if exc.status != 404:
             raise PlaylistError("Plex couldn't delete the playlist; try again later.") from exc
     except (PlaylistError, httpx.HTTPError) as exc:

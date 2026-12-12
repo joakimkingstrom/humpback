@@ -67,8 +67,6 @@ from humpback.db.models import (
     UserServer,
 )
 from humpback.library.queries import like_pattern, visible
-from humpback.plex.tv import PlexError
-from humpback.sync.parse import epoch
 from humpback.worker import (
     ACTIVE,
     enqueue_artwork_job,
@@ -518,14 +516,6 @@ async def apply(
     if applied.folder_queued:
         await enqueue_folder_save(artist.server_id, artist.rating_key)
     row = applied.artwork
-    # Pick up the new poster's path so the app shows it straight away.
-    try:
-        [meta] = await client.metadata([rating_key])
-        artist.thumb = meta.get("thumb") or artist.thumb
-        artist.plex_updated_at = epoch(meta.get("updatedAt")) or artist.plex_updated_at
-        await db.commit()
-    except PlexError, ValueError:
-        pass
     return ArtworkArtistOut(
         rating_key=artist.rating_key,
         title=artist.title,

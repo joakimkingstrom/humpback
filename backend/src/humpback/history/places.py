@@ -19,9 +19,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.config import Settings
 from humpback.db.models import Library, Listen, PlaySession, User, UserServer
+from humpback.errors import LibraryError
 from humpback.history import stats
 from humpback.history.geo import GeoLookup, Place, geo_lookup
-from humpback.plex.tv import PlexError, PlexTvClient
+from humpback.plex.tv import PlexTvClient
 from humpback.security.crypto import DecryptionError, token_cipher
 
 log = logging.getLogger(__name__)
@@ -54,7 +55,7 @@ async def refresh_public_addresses(
         try:
             token = cipher.decrypt(owner.plex_token_enc, purpose="user.plex_token")
             resources = await plex.get_servers(token)
-        except (DecryptionError, PlexError, httpx.HTTPError) as exc:
+        except (DecryptionError, LibraryError, httpx.HTTPError) as exc:
             log.debug("public address of server %s unavailable: %s", server.id, exc)
             continue
         for resource in resources:

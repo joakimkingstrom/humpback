@@ -41,8 +41,9 @@ from humpback.db.models import (
     UserSectionSync,
     UserServer,
 )
-from humpback.plex.server import PlexServerClient, client_for
-from humpback.plex.tv import PlexAuthError, PlexError
+from humpback.errors import LibraryError
+from humpback.plex.server import PlexClient, client_for, plex_only
+from humpback.plex.tv import PlexAuthError
 from humpback.security.crypto import DecryptionError
 from humpback.sync.parse import (
     PLEX_TYPES,
@@ -133,7 +134,7 @@ async def upsert_states(db: AsyncSession, rows: list[dict[str, Any]]) -> None:
 @dataclass
 class Sync:
     db: AsyncSession
-    client: PlexServerClient
+    client: PlexClient
     run: SyncRun
     us: UserServer
     started: dt.datetime
@@ -325,7 +326,7 @@ class Sync:
                         try:
                             for item in await self.client.metadata([key]):
                                 found[int(item["ratingKey"])] = item
-                        except PlexError as exc:
+                        except LibraryError as exc:
                             if exc.status != 404:
                                 raise
                 return {k: v for k, v in found.items() if k in wanted}
@@ -349,7 +350,7 @@ class Sync:
                     await self._list_and_store(
                         section, item_type, {field_name: stamp}, f"{item_type}_activity"
                     )
-        except PlexError as exc:
+        except LibraryError as exc:
             if exc.status != 400:
                 raise
             log.info("server doesn't support activity filters; re-reading all state")
@@ -462,7 +463,7 @@ def describe_error(exc: BaseException) -> str:
         return "The Plex server took too long to answer."
     if isinstance(exc, httpx.HTTPError):
         return "Couldn't reach the Plex server. Try Reconnect in Settings."
-    if isinstance(exc, PlexError):
+    if isinstance(exc, LibraryError):
         return f"Plex returned an error ({exc.status or 'invalid response'})."
     return f"Unexpected error ({type(exc).__name__})."
 
@@ -486,7 +487,7 @@ async def run_sync(
 
     sync: Sync | None = None
     try:
-        client = client_for(settings, http, us)
+        client = plex_only(client_for(settings, http, us))
         sync = Sync(
             db,
             client,

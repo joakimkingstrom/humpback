@@ -50,7 +50,7 @@ from humpback.player.own_ears import OwnEars
 from humpback.player.variety import along, heard_lately
 from humpback.playlists.builder import Song, add_sound, matching_songs, weights
 from humpback.playlists.definition import Definition, Dials
-from humpback.plex.server import PlexServerClient
+from humpback.plex.server import AnyClient
 
 NEAR = 0.8  # how often the next song is one that sounds like the last (when there are some)
 ARTIST_GAP = 5  # an artist doesn't come back within this many songs (when there's a choice)
@@ -160,7 +160,7 @@ def _choose(
 
 async def next_songs(
     db: AsyncSession,
-    client: PlexServerClient,
+    client: AnyClient,
     us: UserServer,
     user_id: int,
     spec: StationSpec,

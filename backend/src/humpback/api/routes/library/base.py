@@ -19,7 +19,7 @@ AlbumSort = Literal["artist", "title", "newest", "oldest", "added", "rating", "p
 IMAGE_PATH = re.compile(
     r"^/(?:library/metadata/\d+/(?:thumb|art|composite)|playlists/\d+/composite)"
     r"(?:/\d+)?$"
-    # (a picture of a library of Humpback's own: humpback.own_client)
+    # (a picture of a library of Humpback's own: humpback.library_client)
     # (p<n>/: one a paired server has, for what it shares: humpback.federation.shared)
     r"|^/own/(?:p\d+/)?[0-9a-f]{40}$"
 )

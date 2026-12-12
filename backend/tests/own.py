@@ -267,7 +267,7 @@ def keep_covers() -> None:
     """The albums' covers as kept pictures (a small JPEG each), for a test that shows one:
     the library above only says they're there."""
     from humpback.config import get_settings
-    from humpback.own_client import _keep
+    from humpback.library_client import _keep
 
     for album in ALBUMS:
         _keep(get_settings().data_dir, sample_image("JPEG"), _sha1(album))

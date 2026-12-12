@@ -27,8 +27,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from humpback import disk_cache
 from humpback.config import Settings
 from humpback.db.models import Track, TrackIntro
-from humpback.own_client import OwnClient
-from humpback.plex.tv import PlexError
+from humpback.errors import LibraryError
+from humpback.library_client import LibraryClient
 
 log = logging.getLogger(__name__)
 
@@ -131,7 +131,7 @@ Command = Callable[[str, str, Path], list[str]]
 
 async def _run_piped(
     exe: str,
-    client: OwnClient,
+    client: LibraryClient,
     part_key: str,
     target: Path,
     make: Command = _command,
@@ -176,14 +176,14 @@ async def _run_piped(
     if feeder.done() and not feeder.cancelled() and (exc := feeder.exception()):
         if isinstance(exc, PreviewError):
             raise exc
-        if isinstance(exc, (httpx.HTTPError, PlexError)):
+        if isinstance(exc, (httpx.HTTPError, LibraryError)):
             raise PreviewError("Plex couldn't be reached for the file.") from exc
     return code, (await stderr).decode(errors="replace")
 
 
 async def _run_downloaded(
     exe: str,
-    client: OwnClient,
+    client: LibraryClient,
     part_key: str,
     target: Path,
     make: Command = _command,
@@ -214,13 +214,13 @@ async def _run_downloaded(
             proc.kill()
             raise PreviewError("Making the preview took too long.") from None
         return proc.returncode or 0, err.decode(errors="replace")
-    except (httpx.HTTPError, PlexError) as exc:
+    except (httpx.HTTPError, LibraryError) as exc:
         raise PreviewError("Plex couldn't be reached for the file.") from exc
     finally:
         await asyncio.to_thread(Path(name).unlink, missing_ok=True)
 
 
-async def make_clip(settings: Settings, client: OwnClient, part_key: str, target: Path) -> int:
+async def make_clip(settings: Settings, client: LibraryClient, part_key: str, target: Path) -> int:
     """Cut the clip to `target`; returns the intro's leading silence in ms."""
     exe = ffmpeg_exe(settings)
     await asyncio.to_thread(target.parent.mkdir, parents=True, exist_ok=True)
@@ -242,7 +242,7 @@ async def make_clip(settings: Settings, client: OwnClient, part_key: str, target
 async def get_clip(
     db: AsyncSession,
     settings: Settings,
-    client: OwnClient,
+    client: LibraryClient,
     track: Track,
 ) -> Clip:
     """The track's cached clip, made (and its intro measured) the first time."""

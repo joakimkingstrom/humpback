@@ -19,7 +19,7 @@ from humpback.api.schemas import (
     RatingOut,
 )
 from humpback.db.models import UserItemState
-from humpback.plex.tv import PlexError
+from humpback.errors import LibraryError
 from humpback.ratings.queue import build_queue
 from humpback.ratings.service import NotRateable, set_rating, undo_last
 
@@ -75,7 +75,7 @@ async def rate(
         )
     except NotRateable as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Item not found") from exc
-    except PlexError as exc:
+    except LibraryError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Plex didn't save it: {exc}") from exc
     return RatingOut(
         rating_key=state.rating_key, item_type=state.item_type, user_rating=state.user_rating
@@ -96,7 +96,7 @@ async def undo(
     client = writing_client(us, cipher, settings, http)
     try:
         undone = await undo_last(db, client, user_id=user.id, server_id=us.server_id)
-    except PlexError as exc:
+    except LibraryError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Plex didn't save it: {exc}") from exc
     if undone is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Nothing to undo")
@@ -158,7 +158,7 @@ async def undo_item(
         undone = await undo_last(
             db, client, user_id=user.id, server_id=us.server_id, rating_key=rating_key
         )
-    except PlexError as exc:
+    except LibraryError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Plex didn't save it: {exc}") from exc
     if undone is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Nothing to undo")

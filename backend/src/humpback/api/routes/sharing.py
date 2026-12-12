@@ -59,9 +59,9 @@ from humpback.db.models import (
     User,
     UserServer,
 )
+from humpback.errors import LibraryError
 from humpback.library.queries import visible
 from humpback.player import transcode
-from humpback.plex.tv import PlexError
 from humpback.security.crypto import DecryptionError, TokenCipher
 
 router = APIRouter(prefix="/api", tags=["sharing"])
@@ -487,7 +487,7 @@ async def public_cover(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No cover")
     try:
         body, media_type = await server_client(us, cipher, settings, http).photo(thumb, size)
-    except PlexError as exc:
+    except LibraryError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No cover") from exc
     return RawResponse(body, media_type=media_type, headers=PUBLIC)
 

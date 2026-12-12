@@ -22,7 +22,7 @@ from humpback.api.schemas import GuestDj, RadioSong
 from humpback.db.models import Album, Track, UserItemState, UserServer
 from humpback.player.own_ears import OwnEars
 from humpback.player.variety import along, heard_lately
-from humpback.plex.server import PlexServerClient
+from humpback.plex.server import AnyClient
 
 
 def bridge_length(path: int, low: int = 0, high: int = 5) -> int:
@@ -108,7 +108,7 @@ SAME_ARTIST = 0.3
 
 async def guest_songs(
     db: AsyncSession,
-    client: PlexServerClient,
+    client: AnyClient,
     us: UserServer,
     user_id: int,
     dj: GuestDj,

@@ -32,8 +32,8 @@ from humpback.db.models import (
     Track,
     UserItemState,
 )
-from humpback.plex.server import PlexServerClient, client_for
-from humpback.plex.tv import PlexError
+from humpback.errors import LibraryError
+from humpback.plex.server import AnyClient, client_for, plex_only
 from humpback.sonic import _connection
 
 log = logging.getLogger(__name__)
@@ -97,7 +97,7 @@ def novelty(answers: list[list[int]], seen: set[int]) -> float | None:
     return sum(shares) / len(shares) if shares else None
 
 
-async def _ask(client: PlexServerClient, keys: list[int]) -> list[list[Near]]:
+async def _ask(client: AnyClient, keys: list[int]) -> list[list[Near]]:
     """Plex's nearest tracks for each of these. A track Plex has nothing for (not analysed)
     gives none; a server that can't be reached raises."""
     sem = asyncio.Semaphore(AT_ONCE)
@@ -105,8 +105,8 @@ async def _ask(client: PlexServerClient, keys: list[int]) -> list[list[Near]]:
     async def one(key: int) -> list[Near]:
         async with sem:
             try:
-                items = await client.nearest(key, limit=NEIGHBOURS, max_distance=HOW_FAR)
-            except PlexError as exc:
+                items = await plex_only(client).nearest(key, limit=NEIGHBOURS, max_distance=HOW_FAR)
+            except LibraryError as exc:
                 if exc.status == 404:
                     return []
                 raise
@@ -230,7 +230,7 @@ async def _remember(db: AsyncSession, server_id: int, keys: set[int]) -> dict[in
 
 async def harvest_artist(
     db: AsyncSession,
-    client: PlexServerClient,
+    client: AnyClient,
     server_id: int,
     artist_key: int,
     sections: list[str],

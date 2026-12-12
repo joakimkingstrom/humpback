@@ -7,7 +7,7 @@ numbers as the library's items (`own_items`), so nothing mistakes a playlist for
 Its image is a file under DATA_DIR (`own-playlists/<key>.jpg`), at the path Plex would
 have it at (`/playlists/<key>/composite/<when it changed>`).
 
-The own library's client (humpback.own_client) answers the playlist calls from these, in
+The own library's client (humpback.library_client) answers the playlist calls from these, in
 the shapes Plex answers in.
 """
 
@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.db.models import OwnItem, OwnPlaylist, Track
 from humpback.db.models.base import utcnow
-from humpback.plex.tv import PlexError
+from humpback.errors import LibraryError
 
 
 def poster_path(data_dir: Path, key: int) -> Path:
@@ -40,7 +40,7 @@ async def _mine(db: AsyncSession, server_id: int, user_id: int, key: int) -> Own
         .with_for_update()
     )
     if found is None:
-        raise PlexError("No such playlist", 404)
+        raise LibraryError("No such playlist", 404)
     return found
 
 

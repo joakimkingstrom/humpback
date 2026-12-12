@@ -61,7 +61,7 @@ async def _show(db: AsyncSession, item: Artist | Album, thumb: str | None) -> No
 async def choose(db: AsyncSession, data_dir: Path, item: Artist | Album, image: bytes) -> str:
     """Keep the image and make it the item's picture. Returns it as a `thumb`. Caller commits."""
     from humpback import own_library
-    from humpback.own_client import thumb as thumb_of
+    from humpback.library_client import thumb as thumb_of
 
     digest = sha1(image)
     await asyncio.to_thread(_keep, data_dir, image, digest, await own_library.cover_px(db))

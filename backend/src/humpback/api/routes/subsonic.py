@@ -48,14 +48,14 @@ from humpback.db.models import (
     UserServer,
 )
 from humpback.db.models.base import utcnow
+from humpback.errors import LibraryError
 from humpback.history.duplicates import mark_duplicates
 from humpback.library.queries import like_pattern
-from humpback.own_client import FULL, OwnClient
+from humpback.library_client import FULL, LibraryClient
 from humpback.player import transcode
 from humpback.player.guest_dj import evenly
 from humpback.player.own_ears import KIND, OwnEars
 from humpback.plex.server import client_for
-from humpback.plex.tv import PlexError
 from humpback.ratings.service import NotRateable, set_rating
 from humpback.security.crypto import TokenCipher, token_cipher
 from humpback.subsonic import shapes
@@ -225,7 +225,7 @@ async def call(
         return answer(None, fmt, callback, failed)
     except HTTPException as exc:
         return answer(None, fmt, callback, Failed(70 if exc.status_code == 404 else 0, exc.detail))
-    except PlexError as exc:
+    except LibraryError as exc:
         code = 70 if exc.status == 404 else 0
         return answer(None, fmt, callback, Failed(code, str(exc)))
     return out if isinstance(out, Response) else answer(out, fmt, callback)
@@ -945,7 +945,9 @@ def _target(c: Call, track: Track) -> transcode.Target | None:
 async def stream(c: Call) -> Response:
     _, key = parse(c.need("id"), "track")
     track = await visible_track(c.db, c.user, c.us, key)
-    client = OwnClient(c.settings, c.request.app.state.stream_http, c.us.server_id, c.us.user_id)
+    client = LibraryClient(
+        c.settings, c.request.app.state.stream_http, c.us.server_id, c.us.user_id
+    )
     whole = c.request.url.path.removesuffix(".view").endswith("/download")
     target = None if whole else _target(c, track)
     if not track.part_key:

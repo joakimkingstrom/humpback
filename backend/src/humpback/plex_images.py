@@ -15,7 +15,7 @@ from pathlib import Path
 
 from humpback import disk_cache
 from humpback.config import Settings
-from humpback.plex.server import PlexServerClient
+from humpback.plex.server import AnyClient
 
 log = logging.getLogger(__name__)
 
@@ -68,7 +68,7 @@ def _write(path: Path, data: bytes) -> None:
 
 
 async def photo(
-    settings: Settings, client: PlexServerClient, server_id: int, path: str, size: int
+    settings: Settings, client: AnyClient, server_id: int, path: str, size: int
 ) -> tuple[bytes, str]:
     """As `client.photo`: the kept copy when there is one, else from Plex (and kept, when
     it's a JPEG of something keepable). For a caller that has checked the person may see it:

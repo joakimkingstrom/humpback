@@ -65,8 +65,9 @@ from humpback.db.models import (
     Track,
     UserServer,
 )
+from humpback.errors import LibraryError
 from humpback.library.queries import visible
-from humpback.own_client import OwnClient
+from humpback.library_client import LibraryClient
 from humpback.player import transcode
 from humpback.player.lyrics import Kind as LyricsKind
 from humpback.player.lyrics import Line as LyricLine
@@ -79,7 +80,6 @@ from humpback.player.queues import (
     queue_of,
     songs_uri,
 )
-from humpback.plex.tv import PlexError
 from humpback.security.crypto import TokenCipher
 
 router = APIRouter(prefix="/api/servers/{server_id}/player", tags=["player"])
@@ -110,12 +110,12 @@ async def _client(
     settings: SettingsDep,
     http: HttpDep,
     cipher: TokenCipher,
-) -> tuple[UserServer, OwnClient]:
+) -> tuple[UserServer, LibraryClient]:
     us = await get_user_server(db, user, server_id)
     return us, playing_client(us, cipher, settings, http)
 
 
-def _plex_failed(exc: PlexError) -> HTTPException:
+def _plex_failed(exc: LibraryError) -> HTTPException:
     if exc.status == 404:
         return HTTPException(status.HTTP_404_NOT_FOUND, "Not on the server")
     return HTTPException(status.HTTP_502_BAD_GATEWAY, "Plex couldn't do that")
@@ -214,7 +214,7 @@ async def stream(
 
 async def stream_converted(
     settings: Settings,
-    client: OwnClient,
+    client: LibraryClient,
     track: Track,
     target: transcode.Target,
     byte_range: str | None,
@@ -270,7 +270,7 @@ async def serve_file(path: Path, media_type: str, byte_range: str | None) -> Str
 
 
 async def stream_file(
-    client: OwnClient, track: Track, byte_range: str | None, player: str | None
+    client: LibraryClient, track: Track, byte_range: str | None, player: str | None
 ) -> StreamingResponse:
     """A song's file as it is, from Plex, with byte ranges for seeking."""
     rating_key = track.rating_key
@@ -283,7 +283,7 @@ async def stream_file(
     for attempt in (1, 2):
         try:
             cm = client.stream_part(track.part_key, byte_range=byte_range, player=player)
-        except PlexError as exc:
+        except LibraryError as exc:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "This track has no file") from exc
         try:
             resp: httpx.Response = await cm.__aenter__()
@@ -448,7 +448,7 @@ async def levels(
     if key not in _levels:
         try:
             found = await client.levels(rating_key)
-        except PlexError as exc:
+        except LibraryError as exc:
             raise _plex_failed(exc) from exc
         if len(_levels) > 2000:  # (the oldest go)
             for old in list(_levels)[:500]:
@@ -550,7 +550,7 @@ async def create_queue(
             player=x_humpback_player,
         )
         return await _queue_out(db, us, queue_of(container))
-    except PlexError as exc:
+    except LibraryError as exc:
         raise _plex_failed(exc) from exc
 
 
@@ -574,7 +574,7 @@ async def get_queue(
             queue_id, center=center, window=window, player=x_humpback_player
         )
         return await _queue_out(db, us, queue_of(container))
-    except PlexError as exc:
+    except LibraryError as exc:
         raise _plex_failed(exc) from exc
 
 
@@ -606,7 +606,7 @@ async def add_to_queue(
             queue_id, center=added[0], window=len(added) + 5, player=x_humpback_player
         )
         return await _queue_out(db, us, queue_of(container))
-    except PlexError as exc:
+    except LibraryError as exc:
         raise _plex_failed(exc) from exc
 
 
@@ -630,7 +630,7 @@ async def move_in_queue(
                 queue_id, item_id, after=body.after_item_id, player=x_humpback_player
             )
         return await _queue_out(db, us, queue_of(container))
-    except PlexError as exc:
+    except LibraryError as exc:
         raise _plex_failed(exc) from exc
 
 
@@ -654,7 +654,7 @@ async def shuffle_queue(
                 queue_id, body.shuffle, player=x_humpback_player
             )
         return await _queue_out(db, us, queue_of(container))
-    except PlexError as exc:
+    except LibraryError as exc:
         raise _plex_failed(exc) from exc
 
 
@@ -674,7 +674,7 @@ async def remove_from_queue(
     try:
         async with queue_lock(str(us.server_id), queue_id):
             await client.play_queue_remove(queue_id, item_id, player=x_humpback_player)
-    except PlexError as exc:
+    except LibraryError as exc:
         raise _plex_failed(exc) from exc
 
 
@@ -717,5 +717,5 @@ async def timeline(
     }
     try:
         await client.timeline(params, player=x_humpback_player)
-    except PlexError as exc:
+    except LibraryError as exc:
         raise _plex_failed(exc) from exc

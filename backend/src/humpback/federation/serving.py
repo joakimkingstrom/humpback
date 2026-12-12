@@ -49,7 +49,7 @@ from humpback.db.models import (
     Track,
 )
 from humpback.db.models.base import utcnow
-from humpback.own_client import PICTURE
+from humpback.library_client import PICTURE
 
 WHAT = "library"  # the grant's `what`
 MOST_PEOPLE = 10

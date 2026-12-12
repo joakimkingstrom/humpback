@@ -10,16 +10,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from humpback import __version__
 from humpback.config import Settings
+from humpback.errors import LibraryError
 
 TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 
 
-class PlexError(Exception):
+class PlexError(LibraryError):
     """Plex returned an error or an unexpected response."""
-
-    def __init__(self, message: str, status: int | None = None) -> None:
-        super().__init__(message)
-        self.status = status
 
 
 class PlexAuthError(PlexError):

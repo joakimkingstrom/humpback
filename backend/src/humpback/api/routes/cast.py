@@ -27,9 +27,9 @@ from humpback.api.routes.servers import get_user_server, playing_client, server_
 from humpback.config import Settings
 from humpback.db import release
 from humpback.db.models import Album, Artist, Track, User, UserServer
+from humpback.errors import LibraryError
 from humpback.player import screen
 from humpback.player.transcode import TranscodeError
-from humpback.plex.tv import PlexError
 
 router = APIRouter(prefix="/api", tags=["cast"])
 public_router = APIRouter(
@@ -173,7 +173,7 @@ async def cast_cover(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No cover")
     try:
         body, media_type = await server_client(us, cipher, settings, http).photo(thumb, size)
-    except PlexError as exc:
+    except LibraryError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No cover") from exc
     return RawResponse(
         body,
@@ -236,7 +236,7 @@ async def airplay_screen(
     if thumb := (album.thumb if album else None) or track.thumb:
         try:
             cover, _ = await client.photo(thumb, 1200)
-        except PlexError:
+        except LibraryError:
             cover = None
     # (A compilation's track has its own artist.)
     by = track.original_title or (artist.title if artist else None)

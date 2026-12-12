@@ -14,8 +14,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from humpback import shared
-from humpback.own_client import OwnClient
-from humpback.plex.tv import PlexError
+from humpback.errors import LibraryError
+from humpback.library_client import LibraryClient
 
 LIBRARY = "com.plexapp.plugins.library"
 
@@ -166,7 +166,7 @@ async def queue_lock(server: str, queue_id: int) -> AsyncIterator[None]:
 
 
 async def insert_in_order(
-    client: OwnClient,
+    client: LibraryClient,
     server: str,
     machine_id: str,
     queue_id: int,
@@ -183,5 +183,5 @@ async def insert_in_order(
         )
     added = [int(i) for i in container.get("playQueueAddedItemIDs") or []]
     if not added:
-        raise PlexError("Nothing was added", 404)
+        raise LibraryError("Nothing was added", 404)
     return added

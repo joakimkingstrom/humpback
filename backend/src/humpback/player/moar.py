@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from humpback.db.models import MoarAdded, Track, UserServer
 from humpback.library.queries import visible
 from humpback.player.own_ears import OwnEars
-from humpback.plex.server import PlexServerClient
+from humpback.plex.server import AnyClient
 
 KEEP = dt.timedelta(days=30)
 CLOSEST = 3  # by the artist: one of the few nearest the slider's spot
@@ -85,7 +85,7 @@ def nearest_the_spot(songs: list[tuple[int, int | None, float | None]], at: floa
 
 async def pick(
     db: AsyncSession,
-    client: PlexServerClient,
+    client: AnyClient,
     us: UserServer,
     user_id: int,
     playing: int,

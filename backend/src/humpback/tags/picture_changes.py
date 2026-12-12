@@ -36,9 +36,9 @@ from humpback.db.models import (
     TagChangeSet,
     UserServer,
 )
+from humpback.errors import LibraryError
 from humpback.jobs import check_stop
 from humpback.music_folders import Roots
-from humpback.plex.tv import PlexError
 from humpback.tags.pictures import (
     MAX_PX,
     PictureError,
@@ -81,7 +81,7 @@ async def _plex_picture(
         raise Skip("failed", "No owner account to fetch Plex's poster with.")
     try:
         data, _ = await client_for(settings, http, owner).photo(thumb, PLEX_SIZE)
-    except (PlexError, httpx.HTTPError) as exc:
+    except (LibraryError, httpx.HTTPError) as exc:
         raise Skip("failed", f"Couldn't get Plex's poster: {exc}") from exc
     return data
 

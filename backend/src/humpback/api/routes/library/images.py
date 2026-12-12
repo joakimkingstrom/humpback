@@ -11,7 +11,7 @@ from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.routes.library.base import IMAGE_PATH, IMAGE_SIZES, router
 from humpback.api.routes.servers import get_user_server, server_client
 from humpback.db.models import UserItemState
-from humpback.plex.tv import PlexError
+from humpback.errors import LibraryError
 
 
 @router.get(
@@ -56,7 +56,7 @@ async def image(
             )
         else:
             content, content_type = await client.photo(path, snapped)
-    except PlexError as exc:
+    except LibraryError as exc:
         code = status.HTTP_404_NOT_FOUND if exc.status == 404 else status.HTTP_502_BAD_GATEWAY
         raise HTTPException(code, "Image unavailable") from exc
     except httpx.HTTPError as exc:

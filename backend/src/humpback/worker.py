@@ -48,7 +48,7 @@ from humpback.history.places import fill_places, refresh_public_addresses
 from humpback.history.plex_capture import capture_plays
 from humpback.history.scrobblers import submit_targets
 from humpback.job_list import close_abandoned
-from humpback.own_client import CONNECTION as OWN
+from humpback.library_client import CONNECTION as OWN
 from humpback.player.transcode import trim_cache as trim_transcodes
 from humpback.playlists.service import build as build_playlist_in_plex
 from humpback.plex_images import trim_cache as trim_images

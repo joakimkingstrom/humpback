@@ -31,9 +31,9 @@ from humpback.artwork.images import ImageError
 from humpback.artwork.sources import Candidate, SourceError
 from humpback.config import Settings
 from humpback.db.models import Album, AlbumCover, UserServer
+from humpback.errors import LibraryError
 from humpback.jobs import check_stop
-from humpback.plex.server import READ_ONLY, PlexServerClient, client_for
-from humpback.plex.tv import PlexError
+from humpback.plex.server import READ_ONLY, AnyClient, client_for
 from humpback.sync.parse import normalise_artist, normalise_title
 
 log = logging.getLogger(__name__)
@@ -99,12 +99,12 @@ async def measure_covers(
         gate = asyncio.Semaphore(MEASURE_AT_ONCE)
 
         async def one(
-            thumb: str, client: PlexServerClient = client, gate: asyncio.Semaphore = gate
+            thumb: str, client: AnyClient = client, gate: asyncio.Semaphore = gate
         ) -> tuple[int, int] | None:
             async with gate:
                 try:
                     return await client.image_size(thumb)
-                except (PlexError, httpx.HTTPError) as exc:
+                except (LibraryError, httpx.HTTPError) as exc:
                     log.debug("Cover %s not measured: %s", thumb, exc)
                     return None
 
@@ -583,14 +583,14 @@ def source_of(ref: str) -> str:
 # --- images ------------------------------------------------------------------------------------
 
 
-async def image_bytes(http: httpx.AsyncClient, client: PlexServerClient, ref: str) -> bytes:
+async def image_bytes(http: httpx.AsyncClient, client: AnyClient, ref: str) -> bytes:
     """The full image behind a reference: a public address, or an image in Plex."""
     try:
         if ref.startswith("plex:"):
             return await client.image(ref.removeprefix("plex:"))
         data, _ = await fetch(http, ref, max_bytes=MAX_BYTES)
         return data
-    except (FetchError, PlexError) as exc:
+    except (FetchError, LibraryError) as exc:
         raise CoverError(str(exc) or "The image couldn't be downloaded.") from exc
 
 
@@ -620,7 +620,7 @@ def cover_jpeg(data: bytes, square: bool = False) -> tuple[bytes, tuple[int, int
 
 async def apply(
     db: AsyncSession,
-    client: PlexServerClient,
+    client: AnyClient,
     album: Album,
     jpeg: bytes,
     size: tuple[int, int],
@@ -631,9 +631,9 @@ async def apply(
     """Make the image the album's cover (kept by Humpback), and note its size (so the lists show it
     straight away) and where it came from."""
     from humpback import own_pictures
-    from humpback.own_client import OwnClient
+    from humpback.library_client import LibraryClient
 
-    if not isinstance(client, OwnClient):
+    if not isinstance(client, LibraryClient):
         raise CoverError(READ_ONLY)
     # Kept here, nothing is sent anywhere.
     try:
@@ -683,7 +683,7 @@ async def apply_best(
     db: AsyncSession,
     http: httpx.AsyncClient,
     settings: Settings,
-    client: PlexServerClient,
+    client: AnyClient,
     tidal_client: tuple[str, str] | None,
     album: Album,
     artist: str | None,

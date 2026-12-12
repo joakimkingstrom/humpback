@@ -79,9 +79,9 @@ from humpback.db.models import (
     UserItemState,
     UserServer,
 )
-from humpback.own_client import thumb as thumb_of
+from humpback.errors import LibraryError
+from humpback.library_client import thumb as thumb_of
 from humpback.plex.server import client_for
-from humpback.plex.tv import PlexError
 from humpback.security.crypto import DecryptionError
 from humpback.sync.parse import normalise_title
 from humpback.sync.popularity import recompute_popularity
@@ -254,7 +254,7 @@ async def _playlist_picture(
     try:
         data, _ = await client.photo(path, PLAYLIST_PX)
         jpeg = await asyncio.to_thread(prepare, data, PLAYLIST_PX, 2_000_000)
-    except (PlexError, httpx.HTTPError, PictureError) as exc:
+    except (LibraryError, httpx.HTTPError, PictureError) as exc:
         log.info("no picture for playlist %s from Plex: %s", key, exc)
         return False
     file = own_playlists.poster_path(settings.data_dir, key)
@@ -319,7 +319,7 @@ async def playlists_from_plex(
                 )
                 have[title[:200].casefold()] = (key, pictured)
                 made += 1
-        except (PlexError, httpx.HTTPError, DecryptionError, KeyError, ValueError) as exc:
+        except (LibraryError, httpx.HTTPError, DecryptionError, KeyError, ValueError) as exc:
             log.warning("playlists of user %s not read from Plex: %s", us.user_id, exc)
     return made
 
@@ -785,7 +785,7 @@ async def pictures_from_plex(
         return 0
     try:
         client = client_for(settings, http, owner)
-    except (PlexError, DecryptionError) as exc:
+    except (LibraryError, DecryptionError) as exc:
         log.info("%s: its pictures can't be fetched (%s)", plex.name, exc)
         return 0
     px = await own_library.cover_px(db)
@@ -797,7 +797,7 @@ async def pictures_from_plex(
             return None
         try:
             data, _ = await client.photo(path, size)
-        except PlexError, httpx.HTTPError:
+        except LibraryError, httpx.HTTPError:
             return None
         sha1 = hashlib.sha1(data, usedforsecurity=False).hexdigest()
 

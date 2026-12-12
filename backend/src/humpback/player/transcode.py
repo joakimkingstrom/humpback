@@ -25,7 +25,7 @@ from typing import Literal, get_args
 from humpback import disk_cache, shared
 from humpback.config import Settings
 from humpback.db.models import Track
-from humpback.own_client import OwnClient
+from humpback.library_client import LibraryClient
 from humpback.previews import Command, PreviewError, _run_downloaded, _run_piped, ffmpeg_exe
 
 log = logging.getLogger(__name__)
@@ -95,7 +95,9 @@ def _command(target: Target) -> Command:
     return make
 
 
-async def transcoded(settings: Settings, client: OwnClient, track: Track, target: Target) -> Path:
+async def transcoded(
+    settings: Settings, client: LibraryClient, track: Track, target: Target
+) -> Path:
     """The track converted to `target`: from the cache, or made now."""
     if not track.part_key:
         raise TranscodeError("This track has no file")

@@ -31,7 +31,7 @@ from humpback.db import get_sessionmaker, release
 from humpback.db.models import Peer, PeerGrant, PeerLibrary, PeerShare, Track, User
 from humpback.federation import analysis, keys, pairing, serving, shared
 from humpback.federation.pairing import PairingError
-from humpback.own_client import FULL, OwnClient
+from humpback.library_client import FULL, LibraryClient
 from humpback.player import transcode
 from humpback.security.crypto import TokenCipher
 from humpback.tags.pictures import cover_path
@@ -190,7 +190,7 @@ async def play(
         await db.execute(serving.sent(grant_id, 0, started=byte_range in (None, "", "bytes=0-")))
         await db.commit()
         await release(db)  # (converting can take a while)
-        client = OwnClient(settings, http, server_id, 0)
+        client = LibraryClient(settings, http, server_id, 0)
         if target is not None:
             resp = await stream_converted(settings, client, track, target, byte_range)  # type: ignore[arg-type]
         else:

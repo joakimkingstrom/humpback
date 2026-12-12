@@ -27,8 +27,8 @@ from humpback.artwork import service as art
 from humpback.artwork.images import ImageError, Transform
 from humpback.config import Settings
 from humpback.db.models import Artist, ArtistArtwork, ArtworkJob, UserItemState, UserServer
+from humpback.errors import LibraryError
 from humpback.jobs import check_stop
-from humpback.plex.tv import PlexError
 from humpback.sync.parse import normalise_artist
 
 MANIFEST = "manifest.json"
@@ -105,7 +105,7 @@ async def run_export(
             try:
                 data, _ = await client.photo(artist.thumb or "", 1000)
                 jpeg = images.to_jpeg(images.open_image(data))
-            except PlexError, ImageError:
+            except LibraryError, ImageError:
                 skipped += 1
             else:
                 name = f"images/{n:05d}-{_slug(artist.title)}.jpg"

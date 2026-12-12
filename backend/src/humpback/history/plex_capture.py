@@ -15,9 +15,9 @@ from sqlalchemy.orm import aliased
 
 from humpback.config import Settings
 from humpback.db.models import Album, Artist, HistoryCursor, Listen, Track, User, UserServer
+from humpback.errors import LibraryError
 from humpback.history.duplicates import mark_duplicates
-from humpback.plex.server import client_for
-from humpback.plex.tv import PlexError
+from humpback.plex.server import client_for, plex_only
 from humpback.sync.parse import epoch, normalise_artist, normalise_title
 
 log = logging.getLogger(__name__)
@@ -163,7 +163,7 @@ async def capture_plays(
 ) -> CaptureResult:
     """Read new plays for one server connection, all its music libraries."""
     result = CaptureResult()
-    client = client_for(settings, http, us)
+    client = plex_only(client_for(settings, http, us))
     accounts = await account_map(db, us)
     # Plain values: a rollback after a failed request expires `us`.
     us_id, server_id, sections = us.id, us.server_id, list(us.music_section_keys)
@@ -199,7 +199,7 @@ async def capture_plays(
                 if not items or start >= total:
                     break
             cursor.backfilled_at = cursor.backfilled_at or utcnow()
-        except (httpx.HTTPError, PlexError) as exc:
+        except (httpx.HTTPError, LibraryError) as exc:
             await db.rollback()
             cursor = await db.get(HistoryCursor, (us_id, section), populate_existing=True)
             if cursor is None:
@@ -218,8 +218,8 @@ async def capture_plays(
 
 
 def describe(exc: Exception) -> str:
-    if isinstance(exc, PlexError) and exc.status in (401, 403):
+    if isinstance(exc, LibraryError) and exc.status in (401, 403):
         return "Plex didn't allow reading play history with this account."
-    if isinstance(exc, PlexError):
+    if isinstance(exc, LibraryError):
         return f"Plex error: {exc}"
     return "Couldn't reach the Plex server."

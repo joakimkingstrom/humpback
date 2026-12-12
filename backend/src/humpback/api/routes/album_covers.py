@@ -42,7 +42,7 @@ from humpback.db.instance import (
 )
 from humpback.db.models import Album, AlbumCover, Artist, User, UserServer
 from humpback.library.queries import like_pattern, visible
-from humpback.plex.server import PlexServerClient
+from humpback.plex.server import AnyClient
 from humpback.worker import enqueue_cover_sizes
 
 router = APIRouter(prefix="/api/servers/{server_id}/artwork/albums", tags=["artwork"])
@@ -387,7 +387,7 @@ async def _render(
     album: Album,
     settings: SettingsDep,
     http: HttpDep,
-    client: PlexServerClient,
+    client: AnyClient,
 ) -> tuple[bytes, tuple[int, int], str, str | None]:
     """The cover as it would be saved: (JPEG, size, source, address)."""
     spec = body.source

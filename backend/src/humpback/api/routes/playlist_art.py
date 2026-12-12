@@ -21,7 +21,7 @@ from humpback.db.instance import get_fonts, get_unsplash_access_key
 from humpback.db.models import Album, Artist, PlaylistArtPreset, Track, UserServer
 from humpback.playlists import images
 from humpback.playlists.artwork import ArtStyle
-from humpback.plex.server import PlexServerClient
+from humpback.plex.server import AnyClient
 
 router = APIRouter(prefix="/api/servers/{server_id}/playlist-art", tags=["playlists"])
 
@@ -161,7 +161,7 @@ async def set_role(
     return [_out(p) for p in await images.presets(db, us.server_id)]
 
 
-async def sample_covers(db: DbDep, client: PlexServerClient, server_id: int) -> list[bytes]:
+async def sample_covers(db: DbDep, client: AnyClient, server_id: int) -> list[bytes]:
     """Nine of the library's best-known albums' covers, for previews."""
     thumbs = await db.scalars(
         select(Album.thumb)
@@ -172,9 +172,7 @@ async def sample_covers(db: DbDep, client: PlexServerClient, server_id: int) -> 
     return await images.album_covers(client, [t for t in thumbs if t])
 
 
-async def covers_of(
-    db: DbDep, client: PlexServerClient, us: UserServer, songs: list[int]
-) -> list[bytes]:
+async def covers_of(db: DbDep, client: AnyClient, us: UserServer, songs: list[int]) -> list[bytes]:
     """The covers of these tracks' albums (each once, in the tracks' order, up to nine)."""
     rows = (
         await db.execute(

@@ -51,7 +51,8 @@ from humpback.db.models import (
     User,
     UserServer,
 )
-from humpback.plex.tv import PlexAccount, PlexError
+from humpback.errors import LibraryError
+from humpback.plex.tv import PlexAccount
 from humpback.security.crypto import hash_session_token
 
 log = logging.getLogger(__name__)
@@ -115,7 +116,7 @@ async def start_plex_pin(
     marked = f"{LINK}{me.id}"
     try:
         pin = await plex.create_pin()
-    except (httpx.HTTPError, PlexError) as exc:
+    except (httpx.HTTPError, LibraryError) as exc:
         log.warning("could not create Plex PIN: %s", exc)
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Couldn't reach plex.tv") from exc
     response.set_cookie(
@@ -162,7 +163,7 @@ async def check_plex_pin(
         account = await plex.get_account(token)
         response.delete_cookie(PIN_COOKIE, path="/api/auth")
         return await _link(request, db, cipher, settings, account, token, marked)
-    except (httpx.HTTPError, PlexError) as exc:
+    except (httpx.HTTPError, LibraryError) as exc:
         log.warning("connecting a Plex account failed: %s", exc)
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Couldn't reach plex.tv") from exc
 

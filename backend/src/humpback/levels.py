@@ -25,7 +25,7 @@ from humpback.config import Settings
 from humpback.previews import PreviewError, _run_downloaded, _run_piped, ffmpeg_exe
 
 if TYPE_CHECKING:
-    from humpback.own_client import OwnClient
+    from humpback.library_client import LibraryClient
 
 log = logging.getLogger(__name__)
 
@@ -63,7 +63,7 @@ def _command(exe: str, source: str, out: Path) -> list[str]:
     ]  # fmt: skip
 
 
-async def of_file(settings: Settings, client: OwnClient, part_key: str) -> list[float] | None:
+async def of_file(settings: Settings, client: LibraryClient, part_key: str) -> list[float] | None:
     """The levels of the file `client` gives for `part_key`, kept under it. None when the
     file can't be read."""
     kept = kept_at(settings, part_key)

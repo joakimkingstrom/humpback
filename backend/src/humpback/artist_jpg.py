@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from humpback.artwork.folders import FILE_NAME, FolderError, artist_folder, save_to_folder
 from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import Artist, Library
-from humpback.own_client import FULL, PICTURE
+from humpback.library_client import FULL, PICTURE
 from humpback.tags.pictures import cover_path, sha1
 
 log = logging.getLogger(__name__)

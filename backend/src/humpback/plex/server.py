@@ -12,11 +12,13 @@ from PIL import ImageFile
 from pydantic import BaseModel, Field
 
 from humpback.config import Settings
+from humpback.errors import LibraryError
 from humpback.plex.tv import Connection, PlexAuthError, PlexError, Resource, plex_headers
 from humpback.security.crypto import TokenCipher, token_cipher
 
 if TYPE_CHECKING:
     from humpback.db.models import UserServer
+    from humpback.library_client import LibraryClient
 
 log = logging.getLogger(__name__)
 
@@ -50,7 +52,7 @@ def connection_priority(conn: Connection) -> tuple[int, int, int]:
     return (kind_rank, int(conn.ipv6), int(conn.protocol != "https"))
 
 
-class PlexServerClient:
+class PlexClient:
     """Talks to one server over one connection, with one access token.
 
     Redirects are never followed, so a server can't bounce requests to other hosts.
@@ -259,30 +261,8 @@ class PlexServerClient:
                     break
         raise PlexError("not an image Humpback can read")
 
-    # --- nothing is written to Plex ------------------------------------------------------
-    # (A Plex library is only read, to be brought over. What changes things is a library of
-    # our own's: humpback.own_client.)
-
-    async def upload_poster(self, rating_key: int, image: bytes) -> None:
-        raise PlexError(READ_ONLY, 409)
-
-    async def rate(self, rating_key: int, rating: float | None) -> None:
-        raise PlexError(READ_ONLY, 409)
-
-    async def create_playlist(self, title: str, machine_id: str, rating_keys: list[int]) -> int:
-        raise PlexError(READ_ONLY, 409)
-
-    async def add_to_playlist(self, key: int, machine_id: str, rating_keys: list[int]) -> None:
-        raise PlexError(READ_ONLY, 409)
-
-    async def clear_playlist(self, key: int) -> None:
-        raise PlexError(READ_ONLY, 409)
-
-    async def rename_playlist(self, key: int, title: str, summary: str | None) -> None:
-        raise PlexError(READ_ONLY, 409)
-
-    async def delete_playlist(self, key: int) -> None:
-        raise PlexError(READ_ONLY, 409)
+    # (Nothing is written to Plex: a Plex library is only read, to be brought over. What
+    # changes things is a library of our own's: humpback.library_client.)
 
     # --- playlists (the token owner's) -----------------------------------------------
 
@@ -331,7 +311,7 @@ async def choose_connection(
     conns = sorted(resource.connections, key=connection_priority)
 
     async def probe(conn: Connection) -> ProbeResult:
-        client = PlexServerClient(settings, http, conn.uri, token)
+        client = PlexClient(settings, http, conn.uri, token)
         kind = connection_kind(conn)
         try:
             machine_id = await client.identity(request_timeout=PROBE_TIMEOUT)
@@ -349,21 +329,42 @@ async def choose_connection(
     return None, list(results)
 
 
+type AnyClient = PlexClient | LibraryClient
+"""A library's client, whichever kind: both have its pictures and its playlists."""
+
+
+def plex_only(client: AnyClient) -> PlexClient:
+    """The client, where it's a Plex server's: what's read from Plex (to bring over) has
+    nowhere to come from in a library of our own."""
+    if not isinstance(client, PlexClient):
+        raise LibraryError("This library isn't on a Plex server", 404)
+    return client
+
+
+def writable(client: AnyClient) -> LibraryClient:
+    """The client, where things can be changed in its library (ratings, playlists,
+    pictures): one of Humpback's own. Nothing is written to Plex."""
+    if isinstance(client, PlexClient):
+        raise LibraryError(READ_ONLY, 409)
+    return client
+
+
 def client_for(
     settings: Settings,
     http: httpx.AsyncClient,
     us: UserServer,
     cipher: TokenCipher | None = None,
-) -> PlexServerClient:
-    """A client for a person's connection to a Plex server, with their own token. Raises
+) -> AnyClient:
+    """A client for a person's connection to a library: Humpback's own (humpback.library_client),
+    or a Plex server, with their own token. Raises
     DecryptionError if the token can't be read (APP_SECRET_KEY changed): the server has to
     be connected again. For a library of Humpback's own there's no Plex to talk to: what
-    stands in for it (humpback.own_client)."""
+    stands in for it (humpback.library_client)."""
     if us.connection_kind == "own":
-        from humpback.own_client import OwnClient
+        from humpback.library_client import LibraryClient
 
-        return OwnClient(settings, http, us.server_id, us.user_id)
+        return LibraryClient(settings, http, us.server_id, us.user_id)
     token = (cipher or token_cipher(settings)).decrypt(
         us.access_token_enc, purpose="user_server.access_token"
     )
-    return PlexServerClient(settings, http, us.connection_uri, token)
+    return PlexClient(settings, http, us.connection_uri, token)

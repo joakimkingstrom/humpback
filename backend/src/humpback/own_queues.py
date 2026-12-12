@@ -2,7 +2,7 @@
 
 The player's routes ask "the server" for a queue and get back what Plex would send (a
 container of tracks, each with its item id in the queue), so for a library of our own
-(humpback.own_client) these make the same answers from the database: the queue's order is
+(humpback.library_client) these make the same answers from the database: the queue's order is
 one row (`own_queues`), and each track is described from what the scan and the sonic analysis
 know of it.
 
@@ -34,7 +34,7 @@ from humpback.db.models import (
     UserItemState,
 )
 from humpback.db.models.base import utcnow
-from humpback.plex.tv import PlexError
+from humpback.errors import LibraryError
 
 REFERENCE_LUFS = -18.0
 KEEP_DAYS = 30  # a queue nobody has played from for this long is forgotten
@@ -44,8 +44,8 @@ METADATA = re.compile(r"^server://[^/]+/[^/]+/library/metadata/(\d+(?:,\d+)*)$")
 BY_SUFFIX = {"flac": "flac", "mp3": "mp3", "opus": "opus", "ogg": "vorbis", "wav": "pcm"}
 
 
-def _gone() -> PlexError:
-    return PlexError("No such queue", 404)
+def _gone() -> LibraryError:
+    return LibraryError("No such queue", 404)
 
 
 # --- what plays ---------------------------------------------------------------------------
@@ -61,7 +61,7 @@ async def tracks_of(db: AsyncSession, server_id: int, user_id: int, uri: str) ->
         return await own_playlists.track_keys(db, server_id, user_id, int(listed[1]))
     found = METADATA.match(uri)
     if not found:
-        raise PlexError("Not something this library can play", 404)
+        raise LibraryError("Not something this library can play", 404)
     keys = [int(k) for k in found[1].split(",")]
     tracks = set(
         await db.scalars(
@@ -121,7 +121,7 @@ def _place(queue: OwnQueue, item_id: int) -> int:
     try:
         return _ids(queue).index(item_id)
     except ValueError:
-        raise PlexError("No such item in the queue", 404) from None
+        raise LibraryError("No such item in the queue", 404) from None
 
 
 def _changed(queue: OwnQueue, items: list[Any]) -> None:
@@ -141,7 +141,7 @@ async def create(
 ) -> dict[str, Any]:
     keys = await tracks_of(db, server_id, user_id, uri)
     if not keys:
-        raise PlexError("Nothing to play", 404)
+        raise LibraryError("Nothing to play", 404)
     await db.execute(
         delete(OwnQueue).where(
             OwnQueue.user_id == user_id, OwnQueue.used_at < utcnow() - dt.timedelta(days=KEEP_DAYS)
@@ -191,7 +191,7 @@ async def add(
     """Put a source's tracks in after item `after`, or at the end."""
     keys = await tracks_of(db, server_id, user_id, uri)
     if not keys:
-        raise PlexError("Nothing to add", 404)
+        raise LibraryError("Nothing to add", 404)
     queue = await queue_row(db, server_id, user_id, queue_id, change=True)
     new = [[queue.next_item_id + i, key] for i, key in enumerate(keys)]
     queue.next_item_id += len(new)

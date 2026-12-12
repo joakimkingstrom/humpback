@@ -16,7 +16,7 @@ from humpback.db.models import (
     UserSectionSync,
     UserServer,
 )
-from humpback.own_client import CONNECTION as OWN
+from humpback.library_client import CONNECTION as OWN
 from humpback.worker import ACTIVE, enqueue_sync
 
 router = APIRouter(prefix="/api/servers/{server_id}/sync", tags=["sync"])

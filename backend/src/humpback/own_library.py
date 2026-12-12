@@ -16,7 +16,7 @@ renaming or moving files loses nothing that hangs on a key (ratings, plays, play
 
 The tags are taken as they are: nothing is looked up. Covers are the pictures the scan found
 (embedded in the files, or cover.jpg and artist.jpg beside them), by their SHA-1
-(humpback.own_client). A copy of each is kept for showing large (`keep_covers`), at the
+(humpback.library_client). A copy of each is kept for showing large (`keep_covers`), at the
 size the admin chose (`cover_px`: 1000 pixels unless they say otherwise, up to "as they
 are"); choosing another size makes them again at the next scan.
 
@@ -57,8 +57,8 @@ from humpback.db.models import (
     UserItemState,
     UserServer,
 )
+from humpback.library_client import CONNECTION, part_key, thumb
 from humpback.music_folders import NotAFolder
-from humpback.own_client import CONNECTION, part_key, thumb
 from humpback.sync.parse import core_title, normalise_artist, normalise_title
 from humpback.sync.runner import upsert_items
 from humpback.tags import pictures as kept

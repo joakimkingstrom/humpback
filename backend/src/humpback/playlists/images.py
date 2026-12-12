@@ -36,7 +36,7 @@ from humpback.playlists.artwork import ArtStyle, Fit, render
 
 if TYPE_CHECKING:
     from humpback.playlists.builder import Song
-    from humpback.plex.server import PlexServerClient
+    from humpback.plex.server import AnyClient
 
 log = logging.getLogger(__name__)
 
@@ -369,14 +369,14 @@ async def artist_photo(
 COVER_PX = 340  # each album cover in a 3 x 3 mosaic of a 1000 px image
 
 
-async def album_covers(client: PlexServerClient, thumbs: list[str]) -> list[bytes]:
+async def album_covers(client: AnyClient, thumbs: list[str]) -> list[bytes]:
     """Albums' covers from Plex (small: a ninth of the image each); those that fail are skipped."""
-    from humpback.plex.tv import PlexError
+    from humpback.errors import LibraryError
 
     async def one(thumb: str) -> bytes | None:
         try:
             body, _ = await client.photo(thumb, COVER_PX)
-        except PlexError:
+        except LibraryError:
             return None
         return body
 
@@ -400,7 +400,7 @@ async def apply(
     db: AsyncSession,
     http: httpx.AsyncClient,
     settings: Settings,
-    client: PlexServerClient,
+    client: AnyClient,
     us: UserServer,
     playlist: Playlist,
     songs: list[Song],
@@ -437,7 +437,9 @@ async def apply(
         http, settings, style, playlist.name, seed=art.seed, pictures=pictures,
         name=art.kind != "upload" or art.name_on_upload,
     )  # fmt: skip
-    await client.upload_poster(playlist.plex_playlist_key, jpeg)
+    from humpback.plex.server import writable
+
+    await writable(client).upload_poster(playlist.plex_playlist_key, jpeg)
     target = built_path(settings, playlist.id)
     await asyncio.to_thread(target.parent.mkdir, parents=True, exist_ok=True)
     await asyncio.to_thread(target.write_bytes, jpeg)

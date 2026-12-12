@@ -19,8 +19,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import own_pictures
 from humpback.db.models import Album, AlbumCover, Artist, ArtistArtwork, ArtworkJob
-from humpback.own_client import OwnClient
-from humpback.plex.server import PlexServerClient
+from humpback.library_client import LibraryClient
+from humpback.plex.server import AnyClient
 
 log = logging.getLogger(__name__)
 
@@ -55,14 +55,14 @@ async def _item(
 
 
 async def remember(
-    db: AsyncSession, client: PlexServerClient, job: ArtworkJob, kind: str, rating_key: int
+    db: AsyncSession, client: AnyClient, job: ArtworkJob, kind: str, rating_key: int
 ) -> dict[str, Any]:
     """What an album ("albums") or artist ("artists") looks like before the job changes it.
     Pass the result to `keep` once the change is made."""
     model = AlbumCover if kind == "albums" else ArtistArtwork
     fields = _COVER_FIELDS if kind == "albums" else _ARTIST_FIELDS
     row = await db.get(model, (job.server_id, rating_key))
-    if isinstance(client, OwnClient):
+    if isinstance(client, LibraryClient):
         # A library of our own: the picture chosen before (if any), and the one shown.
         own_kind: own_pictures.Kind = "album" if kind == "albums" else "artist"
         item = await _item(db, kind, job.server_id, rating_key)
@@ -89,7 +89,7 @@ def keep(job: ArtworkJob, kind: str, rating_key: int, before: dict[str, Any]) ->
     job.undo = undo
 
 
-async def put_back(db: AsyncSession, client: PlexServerClient, job: ArtworkJob) -> int:
+async def put_back(db: AsyncSession, client: AnyClient, job: ArtworkJob) -> int:
     """Select the posters the job replaced again and restore their records. Returns how many
     items were put back. Caller commits."""
     restored = 0

@@ -1,6 +1,5 @@
-"""What stands where a Plex server's client does, for a library of Humpback's own
-(humpback.own_library): the code that asks "the server" for something gets it from
-Humpback itself where it has it, and a plain "not there" where it doesn't (yet).
+"""The client of a library of Humpback's own (humpback.own_library): its pictures, its
+files, its play queues and playlists, its ratings.
 
 It has the pictures: an item's `thumb` is `/own/<sha1>`, a cover the music folder's scan
 found in the files (embedded, or cover.jpg and artist.jpg beside them) and kept under
@@ -8,17 +7,16 @@ DATA_DIR.
 
 It has the files: a track's `part_key` is `/own/part/<when the file changed>/<its path>`, and
 the file comes from the media service (humpback.media), the one container that has the
-music folder, in byte ranges as Plex gives its files. So playing, converting and previews
-read it as they read a file from Plex.
+music folder, in byte ranges. Playing, converting and previews read it from there.
 
 And it has the play queues (humpback.own_queues) and each person's playlists
-(humpback.own_playlists), answered in the shape Plex answers in.
-What the player tells it (the timeline) is where plays are counted (humpback.own_plays).
-A rating needs nothing sent anywhere: Humpback's own record of it is the rating.
+(humpback.own_playlists), answered in the shape Plex answered in (the player's routes were
+written for that). What the player tells it (the timeline) is where plays are counted
+(humpback.own_plays). A rating needs nothing sent anywhere: Humpback's own record of it is
+the rating.
 
-Everything else Plex would be asked (its stations and mixes, what sounds
-alike) answers as a server that doesn't have it, which every caller already
-copes with: it's what a Plex server that's away looks like."""
+A Plex server's client (humpback.plex.server.PlexClient) is a different thing: it only
+reads, for what's brought over."""
 
 from __future__ import annotations
 
@@ -34,9 +32,8 @@ from PIL import Image
 from humpback import media, own_playlists, own_plays, own_queues
 from humpback.config import Settings
 from humpback.db import get_sessionmaker
+from humpback.errors import LibraryError
 from humpback.history.duplicates import mark_duplicates
-from humpback.plex.server import PlexServerClient
-from humpback.plex.tv import PlexError
 from humpback.tags.pictures import (
     THUMB_PX,
     PictureError,
@@ -71,22 +68,20 @@ def _keep(data_dir: Path, data: bytes, sha1: str) -> None:
     try:
         thumbnail(data_dir, data, sha1)
     except PictureError as exc:
-        raise PlexError("not an image Humpback can read", 404) from exc
+        raise LibraryError("not an image Humpback can read", 404) from exc
     keep_cover(data_dir, data, sha1)
 
 
-class OwnClient(PlexServerClient):
+class LibraryClient:
     def __init__(
         self, settings: Settings, http: httpx.AsyncClient, server_id: int = 0, user_id: int = 0
     ) -> None:
-        super().__init__(settings, http, "", "")
+        self._settings = settings
+        self._http = http
         self._server_id = server_id
         self._user_id = user_id
         # Where the person asking is playing (the timeline's route says): kept with a play.
         self.where: own_plays.Where | None = None
-
-    async def _request(self, path: str, **_: Any) -> httpx.Response:
-        raise PlexError("This library isn't on a Plex server", 404)
 
     def _picture(self, path: str, size: int) -> Path:
         found = PICTURE.match(path)
@@ -96,7 +91,7 @@ class OwnClient(PlexServerClient):
             file = own_playlists.poster_path(self._settings.data_dir, int(poster[1]))
             file = file if file.is_file() else None
         if file is None:
-            raise PlexError("No such picture", 404)
+            raise LibraryError("No such picture", 404)
         return file
 
     async def _ours(self, path: str) -> str:
@@ -117,11 +112,11 @@ class OwnClient(PlexServerClient):
                 me = await keys.ours(db, token_cipher(self._settings))
                 await db.commit()
             if peer is None:
-                raise PlexError("No such picture", 404)
+                raise LibraryError("No such picture", 404)
             try:
                 data = await shared.fetch_picture(self._http, me, peer, sha1)
             except PairingError as exc:
-                raise PlexError(str(exc), 404) from exc
+                raise LibraryError(str(exc), 404) from exc
             await asyncio.to_thread(_keep, self._settings.data_dir, data, sha1)
         return thumb(sha1)
 
@@ -146,7 +141,7 @@ class OwnClient(PlexServerClient):
             with Image.open(io.BytesIO(data)) as picture:
                 return picture.size
         except Exception as exc:  # Pillow raises many kinds for broken images
-            raise PlexError("not an image Humpback can read") from exc
+            raise LibraryError("not an image Humpback can read") from exc
 
     # --- the files ------------------------------------------------------------------------
 
@@ -157,7 +152,7 @@ class OwnClient(PlexServerClient):
         manager), whole or the bytes `byte_range` (a Range header) asks for."""
         found = PART.match(part_key)
         if not found or ".." in part_key:
-            raise PlexError("not a music file's path")
+            raise LibraryError("not a music file's path")
         headers = {"Accept-Encoding": "identity"}
         if byte_range:
             headers["Range"] = byte_range

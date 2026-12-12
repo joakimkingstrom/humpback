@@ -40,8 +40,9 @@ from humpback.api.schemas import (
 from humpback.config import Settings
 from humpback.db.instance import get_spotify_app, get_tidal_client
 from humpback.db.models import Album, Artist, Playlist, SonicNeighbour, Track, UserServer
+from humpback.errors import LibraryError
 from humpback.library.queries import visible
-from humpback.own_client import OwnClient
+from humpback.library_client import LibraryClient
 from humpback.player.own_ears import OwnEars
 from humpback.playlists import builder, images, imports, spotify
 from humpback.playlists.definition import Definition
@@ -59,7 +60,6 @@ from humpback.playlists.service import (
     build as build_playlist,
 )
 from humpback.plex.server import READ_ONLY
-from humpback.plex.tv import PlexError
 from humpback.worker import ACTIVE, enqueue_playlist_build
 
 router = APIRouter(prefix="/api/servers/{server_id}/playlists", tags=["playlists"])
@@ -284,7 +284,7 @@ async def plex_playlists(
         found = await _client(settings, http, us).audio_playlists()
     except PlaylistError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
-    except (PlexError, httpx.HTTPError) as exc:
+    except (LibraryError, httpx.HTTPError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Plex couldn't be reached.") from exc
     out = []
     for p in found:
@@ -333,7 +333,7 @@ async def adopt_plex_playlist(
         keys = list(dict.fromkeys(await client.playlist_rating_keys(key)))
     except PlaylistError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
-    except (PlexError, httpx.HTTPError) as exc:
+    except (LibraryError, httpx.HTTPError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Plex couldn't be reached.") from exc
     if not keys:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That playlist is empty.")
@@ -552,7 +552,7 @@ async def add_songs(
             await client.add_to_playlist(
                 playlist.plex_playlist_key, us.server.machine_identifier, missing
             )
-    except (PlexError, httpx.HTTPError) as exc:
+    except (LibraryError, httpx.HTTPError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Plex didn't take them: {exc}") from exc
     await db.commit()
     await db.refresh(playlist)
@@ -813,7 +813,7 @@ async def create_import(
         )
     try:
         client = _client(settings, http, us)
-        if not isinstance(client, OwnClient):
+        if not isinstance(client, LibraryClient):
             raise HTTPException(status.HTTP_409_CONFLICT, READ_ONLY)
         batches = [keys[i : i + BATCH] for i in range(0, len(keys), BATCH)]
         key = await client.create_playlist(
@@ -823,7 +823,7 @@ async def create_import(
             await client.add_to_playlist(key, us.server.machine_identifier, batch)
     except PlaylistError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
-    except PlexError as exc:
+    except LibraryError as exc:
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY, f"Plex didn't make the playlist: {exc}"
         ) from exc

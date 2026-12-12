@@ -16,8 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.config import Settings
 from humpback.db.models import Artist, SonicNeighbour, SonicScan, UserServer
-from humpback.plex.server import client_for
-from humpback.plex.tv import PlexError
+from humpback.errors import LibraryError
+from humpback.plex.server import client_for, plex_only
 
 log = logging.getLogger(__name__)
 
@@ -59,8 +59,8 @@ async def scan(
     async def ask(key: int) -> None:
         async with sem:
             try:
-                items = await client.nearest(key, limit=NEIGHBOURS)
-            except PlexError, httpx.HTTPError:
+                items = await plex_only(client).nearest(key, limit=NEIGHBOURS)
+            except LibraryError, httpx.HTTPError:
                 items = []
         near: list[int] = []
         for item in items:

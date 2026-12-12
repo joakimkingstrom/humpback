@@ -27,9 +27,9 @@ from humpback.artwork.text import TextLogo
 from humpback.config import Settings
 from humpback.db.instance import get_fanart_api_key
 from humpback.db.models import Artist, ArtistArtwork, ImageSearchCache, Library
-from humpback.own_client import OwnClient
-from humpback.plex.server import READ_ONLY, PlexServerClient
-from humpback.plex.tv import PlexError
+from humpback.errors import LibraryError
+from humpback.library_client import LibraryClient
+from humpback.plex.server import READ_ONLY, AnyClient
 from humpback.security.crypto import Signer
 
 SourceKind = Literal["fanart", "search"]
@@ -105,7 +105,7 @@ async def candidates(
     db: AsyncSession,
     http: httpx.AsyncClient,
     settings: Settings,
-    client: PlexServerClient,
+    client: AnyClient,
     artist: Artist,
     source: SourceKind,
 ) -> tuple[list[Candidate], str | None]:
@@ -153,7 +153,7 @@ async def cached_search(
 
 
 async def ref_bytes(
-    http: httpx.AsyncClient, client: PlexServerClient, ref: str, size: int = 1000
+    http: httpx.AsyncClient, client: AnyClient, ref: str, size: int = 1000
 ) -> bytes:
     """The image behind a signed reference: a public URL, or a Plex poster."""
     try:
@@ -162,7 +162,7 @@ async def ref_bytes(
             return data
         data, _ = await fetch(http, ref)
         return data
-    except (FetchError, PlexError) as exc:
+    except (FetchError, LibraryError) as exc:
         raise ArtworkError(str(exc) or "The image couldn't be downloaded.") from exc
 
 
@@ -199,7 +199,7 @@ def remove_old_uploads(settings: Settings, older_than: dt.timedelta) -> int:
 async def load_source(
     http: httpx.AsyncClient,
     settings: Settings,
-    client: PlexServerClient,
+    client: AnyClient,
     artist: Artist,
     spec: SourceSpec,
 ) -> Image.Image:
@@ -231,7 +231,7 @@ async def load_source(
 async def render(
     http: httpx.AsyncClient,
     settings: Settings,
-    client: PlexServerClient,
+    client: AnyClient,
     artist: Artist,
     spec: SourceSpec,
     transform: Transform,
@@ -277,7 +277,7 @@ async def apply(
     db: AsyncSession,
     http: httpx.AsyncClient,
     settings: Settings,
-    client: PlexServerClient,
+    client: AnyClient,
     artist: Artist,
     spec: SourceSpec,
     transform: Transform,
@@ -289,7 +289,7 @@ async def apply(
     as artist.jpg in the artist's folder). Only the worker writes music folders: called
     from the web app (`in_worker=False`), the image is queued for it (`Applied.folder_queued`)."""
     jpeg = await render(http, settings, client, artist, spec, transform)
-    if not isinstance(client, OwnClient):
+    if not isinstance(client, LibraryClient):
         raise ArtworkError(READ_ONLY)
     # Kept here, nothing is sent anywhere.
     try:

@@ -45,8 +45,8 @@ from humpback.db.models import (
     User,
     UserServer,
 )
+from humpback.errors import LibraryError
 from humpback.library.queries import like_pattern, visible
-from humpback.plex.tv import PlexError
 from humpback.previews import PreviewError, get_clip
 from humpback.sync.parse import fold, normalise_artist, normalise_title
 
@@ -420,7 +420,7 @@ async def game_playlists(
     us = await get_user_server(db, user, server_id)
     try:
         found = await server_client(us, cipher, settings, http).audio_playlists()
-    except (PlexError, httpx.HTTPError) as exc:
+    except (LibraryError, httpx.HTTPError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Plex couldn't be reached.") from exc
     return sorted({str(p.get("title")) for p in found if p.get("title") and not p.get("smart")})
 
@@ -484,7 +484,7 @@ async def add_to_game_playlist(
             added=[s.title for s in new],
             already=len(songs) - len(new),
         )
-    except (PlexError, httpx.HTTPError) as exc:
+    except (LibraryError, httpx.HTTPError) as exc:
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY, "Plex couldn't update the playlist."
         ) from exc

@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.db.models import RatingEvent, UserItemState
-from humpback.plex.server import PlexServerClient
+from humpback.plex.server import AnyClient, writable
 
 
 class NotRateable(LookupError):
@@ -17,7 +17,7 @@ class NotRateable(LookupError):
 
 async def set_rating(
     db: AsyncSession,
-    client: PlexServerClient,
+    client: AnyClient,
     *,
     user_id: int,
     server_id: int,
@@ -28,7 +28,7 @@ async def set_rating(
     state = await db.get(UserItemState, (user_id, server_id, rating_key))
     if state is None:
         raise NotRateable(rating_key)
-    await client.rate(rating_key, rating)
+    await writable(client).rate(rating_key, rating)
     event = RatingEvent(
         user_id=user_id,
         server_id=server_id,
@@ -47,7 +47,7 @@ async def set_rating(
 
 async def undo_last(
     db: AsyncSession,
-    client: PlexServerClient,
+    client: AnyClient,
     *,
     user_id: int,
     server_id: int,
@@ -72,7 +72,7 @@ async def undo_last(
         event.undone_at = dt.datetime.now(dt.UTC)
         await db.commit()
         return None
-    await client.rate(event.rating_key, event.old_rating)
+    await writable(client).rate(event.rating_key, event.old_rating)
     state.user_rating = event.old_rating
     # Back to when the old rating was set (if it was rated before), not "just now".
     state.last_rated_at = (

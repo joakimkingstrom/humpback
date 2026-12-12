@@ -148,7 +148,7 @@ def web(plex: FakePlex, monkeypatch: pytest.MonkeyPatch) -> dict[str, list[httpx
 async def library(app: FastAPI, *, dummy: bool = False) -> tuple[httpx.AsyncClient, int]:
     """The owner with the library, its albums' covers kept in the sizes above (Dummy with
     none, unless `dummy`)."""
-    from humpback.own_client import _keep
+    from humpback.library_client import _keep
     from tests.own import _sha1
 
     owner, sid = await owner_with_own_library(app)
