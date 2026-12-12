@@ -222,6 +222,7 @@ export function ArtistFiles({ libraryId, artistKey }: { libraryId: number; artis
   if (!summary.data?.mapped || !summary.data.files) return null
   return (
     <Card
+      help="Rename this artist's files into folders, or edit their tags album by album."
       title="Tags in the files"
       // Closed until opened, as on album pages.
       collapsible="artist-tags"
@@ -233,7 +234,6 @@ export function ArtistFiles({ libraryId, artistKey }: { libraryId: number; artis
         </span>
       }
     >
-      <p className="text-sm text-muted">Rename this artist's files into folders, or edit their tags album by album.</p>
       {renaming && (
         <RenameFiles
           libraryId={libraryId}

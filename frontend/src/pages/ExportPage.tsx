@@ -9,12 +9,11 @@ export function LibraryExportCard() {
   if (servers.isPending) return <Spinner />
   const withLibrary = (servers.data ?? []).filter((s) => s.music_section_keys.length > 0)
   return (
-    <Card title="Library, with your ratings and plays">
+    <Card
+      help="Every track with its album and artist, your rating, and play count. The JSON file also has artists and albums with their genres and your ratings."
+      title="Library, with your ratings and plays"
+    >
       <div className="space-y-3 text-sm">
-        <p className="text-muted">
-          Every track with its album and artist, your rating, and play count. The JSON file also has artists and albums with their genres
-          and your ratings.
-        </p>
         {withLibrary.length === 0 ? (
           <p className="text-muted">Connect a server with a music library first.</p>
         ) : (
@@ -41,12 +40,11 @@ export function LibraryExportCard() {
 
 export function HistoryExportCard() {
   return (
-    <Card title="Export">
+    <Card help="One file in ListenBrainz's format (JSON lines), oldest first, with each play once." title="Export">
       <div className="space-y-3 text-sm">
         <a className={linkButton} href="/api/listens/export.jsonl" download>
           Download all listens
         </a>
-        <p className="text-xs text-muted">One file in ListenBrainz's format (JSON lines), oldest first, with each play once.</p>
       </div>
     </Card>
   )

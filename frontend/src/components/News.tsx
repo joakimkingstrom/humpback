@@ -17,7 +17,7 @@ import { formatRelative } from '../format'
 import { Removable } from './Removable'
 import { Switch } from './Switch'
 import { Tooltip } from './Tooltip'
-import { Button, Card, Notice, Spinner } from './ui'
+import { Button, Card, Help, Notice, Spinner } from './ui'
 import { fieldFrame } from './looks'
 
 type Feed = Schemas['NewsFeedOut']
@@ -278,12 +278,9 @@ export function NewsAdminCard() {
         <div className="flex items-start justify-between gap-4">
           <span>
             <span id="news-on" className="block font-medium">
-              Music news
-            </span>
-            <span className="block text-muted">
-              The server reads the feeds below every hour (only what&rsquo;s changed) and keeps their stories two weeks, for Play&rsquo;s
-              news widgets. Their pictures come through Humpback, so readers&rsquo; addresses stay private. People can add feeds of their
-              own too.
+              <Help text="The server reads the feeds below every hour (only what’s changed) and keeps their stories two weeks, for Play’s news widgets. Their pictures come through Humpback, so readers’ addresses stay private. People can add feeds of their own too.">
+                Music news
+              </Help>
             </span>
           </span>
           <Switch on={enabled} onChange={(on) => turn.mutate(on)} labelledBy="news-on" disabled={turn.isPending} />

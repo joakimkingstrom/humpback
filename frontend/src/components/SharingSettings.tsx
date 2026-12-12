@@ -19,7 +19,7 @@ import { countryName } from '../places'
 import { FlagIcon } from './Flag'
 import { Tooltip } from './Tooltip'
 import { Select } from './Select'
-import { Card, Notice, Spinner } from './ui'
+import { Card, Help, Notice, Spinner } from './ui'
 import { QUALITIES, type Quality } from '../player/quality'
 
 const BANDWIDTH: { value: number; label: string }[] = [
@@ -74,9 +74,10 @@ function AdminSharing({ value }: { value: Sharing }) {
             onChange={(e) => void put({ enabled: e.target.checked })}
           />
           <span>
-            <span className="font-medium">Public links</span>
-            <span className="block text-xs text-muted">
-              Links to an album or a track that anyone can open and listen to (not download), without logging in.
+            <span className="font-medium">
+              <Help text="Links to an album or a track that anyone can open and listen to (not download), without logging in.">
+                Public links
+              </Help>
             </span>
           </span>
         </label>
@@ -90,8 +91,9 @@ function AdminSharing({ value }: { value: Sharing }) {
         {value.enabled && (
           <>
             <div>
-              <p className="mb-1 font-medium">Where links work</p>
-              <p className="mb-2 text-xs text-muted">At every https address the app has: the same link, at whichever address you send.</p>
+              <p className="mb-1 font-medium">
+                <Help text="At every https address the app has: the same link, at whichever address you send.">Where links work</Help>
+              </p>
               <ul className="divide-y divide-border rounded-lg border border-border">
                 {value.addresses.map((a) => (
                   <li key={a.url} className={`flex items-center justify-between gap-3 px-3 py-2 ${a.https ? '' : 'text-muted'}`}>
@@ -131,9 +133,8 @@ function AdminSharing({ value }: { value: Sharing }) {
                 onChange={(mb) => void put({ bandwidth_mb: mb || null })}
               />
               <span>
-                <span className="block font-medium">Quality</span>
-                <span className="text-xs text-muted">
-                  The most a link sends: tracks above it are converted, and use less of the bandwidth.
+                <span className="block font-medium">
+                  <Help text="The most a link sends: tracks above it are converted, and use less of the bandwidth.">Quality</Help>
                 </span>
               </span>
               <Select<Quality> label="Quality" value={value.quality} options={QUALITIES} onChange={(quality) => void put({ quality })} />

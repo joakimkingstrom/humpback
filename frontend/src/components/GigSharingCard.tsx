@@ -3,7 +3,7 @@ import { errorMessage } from '../api/client'
 import { useGigSharing, useSetGigSharing } from '../api/live'
 import { OwnGigDialog } from './OwnGigDialog'
 import { Switch } from './Switch'
-import { Button, Card, Notice, Spinner } from './ui'
+import { Button, Card, Help, Notice, Spinner } from './ui'
 
 const NAMES: Record<string, string> = {
   own: 'Gigs you add yourself',
@@ -28,9 +28,8 @@ export function GigSharingCard() {
   // Your own and your calendars' always; a gig service's once it has found you something.
   const may = (now?.sources ?? []).filter((s) => s.may_share && (!s.caution || s.gigs > 0 || s.shared))
   return (
-    <Card title="Your gigs and sharing">
+    <Card help="Know of a gig that isn’t listed? Add it, and share it with other servers if you like." title="Your gigs and sharing">
       <div className="space-y-3 text-sm">
-        <p className="text-muted">Know of a gig that isn’t listed? Add it, and share it with other servers if you like.</p>
         <Button onClick={() => setAdding(true)}>Add a gig</Button>
         {sharing.isPending ? (
           <Spinner small />
@@ -55,10 +54,15 @@ export function GigSharingCard() {
                   />
                   <span>
                     <span id={`${label}-${source.source}`} className="block font-medium">
-                      {NAMES[source.source] ?? source.source}
+                      {source.caution ? (
+                        (NAMES[source.source] ?? source.source)
+                      ) : (
+                        <Help text={source.why}>{NAMES[source.source] ?? source.source}</Help>
+                      )}
                     </span>
                     <span className={`block text-xs ${source.caution ? 'text-warn' : 'text-muted'}`}>
-                      {source.why} {source.gigs === 1 ? '1 upcoming.' : `${source.gigs} upcoming.`}
+                      {source.caution && `${source.why} `}
+                      {source.gigs === 1 ? '1 upcoming.' : `${source.gigs} upcoming.`}
                     </span>
                   </span>
                 </div>
@@ -82,10 +86,9 @@ export function GigSharingCard() {
                 />
                 <span>
                   <span id={`${label}-network`} className="block font-medium">
-                    Show gigs other servers shared
-                  </span>
-                  <span className="block text-xs text-muted">
-                    By artists you listen to, near you. Which those are is worked out here; nobody is asked.
+                    <Help text="By artists you listen to, near you. Which those are is worked out here; nobody is asked.">
+                      Show gigs other servers shared
+                    </Help>
                   </span>
                 </span>
               </div>

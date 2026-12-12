@@ -165,10 +165,6 @@ export function MetadataSettingsPage() {
   const now = found.data
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted">
-        Humpback asks MusicBrainz about the releases and artists in your library, and can ask the servers you’re paired with first, so each
-        thing is looked up once between you. You choose what that may change, field by field.
-      </p>
       {!now.has_library && <Notice>This is for a library of your own files: set up a music folder first (Settings → Library).</Notice>}
       <Card title="Sharing">
         {now.servers.length === 0 ? (

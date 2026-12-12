@@ -5,6 +5,7 @@ import { usePlayerSettings, useSetPreferences } from '../api/hooks'
 import { fetchMoarSeen, forgetMoar } from '../api/player'
 import { moar, usePlayer } from '../player/engine'
 import { Tooltip } from './Tooltip'
+import { Help } from './ui'
 
 /**
  * MOAR! (as in the Play mockup): one tap adds another song like this one, right after it (and
@@ -109,7 +110,7 @@ function MoarSettings({
     }
   }, [anchor, onClose])
 
-  const option = (mode: 'artist' | 'alike', name: string, children: React.ReactNode) => (
+  const option = (mode: 'artist' | 'alike', name: string, help: string, children?: React.ReactNode) => (
     <label
       className={`mb-2 flex cursor-pointer gap-2.5 rounded-xl border p-2.5 text-sm ${settings.moar_mode === mode ? 'border-accent bg-accent/10' : 'border-border hover:border-muted'}`}
     >
@@ -121,7 +122,9 @@ function MoarSettings({
         className="mt-0.5"
       />
       <span className="min-w-0 flex-1">
-        <b className="mb-1 block font-semibold">{name}</b>
+        <b className="mb-1 block font-semibold">
+          <Help text={help}>{name}</Help>
+        </b>
         {children}
       </span>
     </label>
@@ -139,6 +142,7 @@ function MoarSettings({
       {option(
         'artist',
         'More by this artist',
+        "How popular a track is (Last.fm) and how you've rated it, together.",
         <>
           <span className="flex items-center gap-2 text-xs text-muted">
             <span>Deep cuts</span>
@@ -155,16 +159,12 @@ function MoarSettings({
             />
             <span>Favourites</span>
           </span>
-          <span className="mt-1 block text-xs text-muted">How popular a track is (Last.fm) and how you've rated it, together.</span>
         </>,
       )}
       {option(
         'alike',
         'Something that sounds like this',
-        <span className="block text-xs text-muted">
-          From the sonic analysis: one of the closest tracks, picked at random (not always the very closest, so it doesn't keep adding the
-          same few). It can be by the same artist.
-        </span>,
+        "From the sonic analysis: one of the closest tracks, picked at random (not always the very closest, so it doesn't keep adding the same few). It can be by the same artist.",
       )}
       <div className="mt-1 flex items-center justify-between gap-3 text-xs text-muted">
         <span>It remembers what it's added ({count} so far) and leaves those out for 30 days.</span>

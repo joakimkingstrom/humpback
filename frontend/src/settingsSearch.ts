@@ -7,7 +7,8 @@ export type Who = 'admin' | 'owner' | 'owner-admin' | 'plex' | 'news'
 /** What decides which pages someone has. */
 export type Seen = { owner: boolean; admin: boolean; plex: boolean; news: boolean }
 
-/** A page's part: a page of its own under it. `about`: a line under its heading. */
+/** A page's part: a page of its own under it. `about`: what it's for, a tooltip on its name
+ * in the sidebar. */
 export type Part = { slug: string; label: string; keywords?: string; about?: string; who?: Who }
 /** A settings page. `keywords`: what's on it, for the search (the titles of its cards, and
  * the words people would look for). */
@@ -65,7 +66,13 @@ export const TABS: Tab[] = [
             label: 'Sonic analysis',
             who: 'owner-admin',
             parts: [
-              { slug: 'general', label: 'General', keywords: 'humpback-sonic analyser level jobs analysis analysed tracks' },
+              {
+                slug: 'general',
+                label: 'General',
+                keywords: 'humpback-sonic analyser level jobs analysis analysed tracks',
+                about:
+                  'Humpback’s own sonic analysis (the sonic service): how much of the library it has listened to and what it’s asked to do. The dials and instruments it learns from your answers are on the pages beside this one.',
+              },
               { slug: 'dials', label: 'Custom dials', keywords: 'dials of your own how much they agree Plex compare' },
               {
                 slug: 'training',
@@ -100,12 +107,16 @@ export const TABS: Tab[] = [
               {
                 slug: 'metadata',
                 label: 'Metadata',
+                about:
+                  'Humpback asks MusicBrainz about the releases and artists in your library, and can ask the servers you’re paired with first, so each thing is looked up once between you. You choose what that may change, field by field.',
                 keywords:
                   'MusicBrainz genres release dates labels release types countries band members titles tags fill blanks suggest replace never review suggestions paired servers friends take metadata spot checks ingest sharing',
               },
               {
                 slug: 'sharing',
                 label: 'Sharing',
+                about:
+                  'Servers whose admins know each other: two servers are paired by their admins, one making a link and the other using it. Pairing by itself shares nothing.',
                 keywords:
                   'pair pairing paired humpbacks invite link friends another Humpback server revoke end pairing limit share library shared sharing people',
               },
@@ -161,6 +172,8 @@ export const TABS: Tab[] = [
             slug: 'plex',
             label: 'Plex',
             who: 'plex',
+            about:
+              'Plex is where Humpback started. With a music folder of its own it no longer needs Plex: this page is for the servers still connected, and for bringing things over from them.',
             keywords:
               "Plex server connect reconnect disconnect music library sync servers Plex's metadata into the files import bring over",
           },
@@ -184,6 +197,8 @@ export const TABS: Tab[] = [
                 slug: 'general',
                 label: 'General',
                 keywords: 'playlist cover image artwork preset editor preview font colours gradient pattern artist photo fanart.tv gigs',
+                about:
+                  'The looks people choose from for their playlists’ images. The default is used for playlists made in one click (the word cloud, covers), and one is used for pre- and post-gig playlists.',
               },
               { slug: 'services', label: 'Services', keywords: 'Unsplash photos API key' },
             ],
@@ -262,7 +277,13 @@ export const TABS: Tab[] = [
           },
           { slug: 'casting', label: 'Casting', keywords: 'cast chromecast airplay tv receiver' },
           { slug: 'links', label: 'Public links', keywords: 'share sharing public links bandwidth expiry mix tape cd' },
-          { slug: 'shortcuts', label: 'Keyboard shortcuts', keywords: 'keyboard keys shortcuts hotkeys space' },
+          {
+            slug: 'shortcuts',
+            label: 'Keyboard shortcuts',
+            keywords: 'keyboard keys shortcuts hotkeys space',
+            about:
+              'They work on every page, except while you’re typing. To change one, press Change, then the new keys (a second key straight after makes a pair, as G then H); Esc stops it. Keys another shortcut had are swapped with it.',
+          },
         ],
       },
     ],

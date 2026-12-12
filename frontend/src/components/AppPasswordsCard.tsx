@@ -16,11 +16,10 @@ export function AppPasswordsCard() {
   if (!mine.data?.available) return null
   const made = add.data?.password
   return (
-    <Card title="Other apps">
-      <p className="mb-3 text-sm text-muted">
-        Play your music from another app: any that works with Subsonic or OpenSubsonic servers, such as Symfonium, Feishin or Substreamer.
-        Give each app a password of its own here. It isn’t your account’s password, and taking it away signs only that app out.
-      </p>
+    <Card
+      help="Play your music from another app: any that works with Subsonic or OpenSubsonic servers, such as Symfonium, Feishin or Substreamer. Give each app a password of its own here. It isn’t your account’s password, and taking it away signs only that app out."
+      title="Other apps"
+    >
       <form
         className="mb-3 flex flex-wrap items-end gap-2"
         onSubmit={(e) => {

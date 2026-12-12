@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { errorMessage } from '../api/client'
 import { useSetTailscale, useTailscale, useTailscaleAction, type Tailscale } from '../api/tailscale'
 import { Dialog } from '../components/Dialog'
-import { Badge, Button, Card, Columns, Notice, Spinner } from '../components/ui'
+import { Badge, Button, Card, Columns, Help, Notice, Spinner } from '../components/ui'
 
 const STATES: Record<string, string> = {
   Running: 'Connected',
@@ -179,8 +179,11 @@ export function TailscalePage() {
                 onChange={(e) => set(true, e.target.checked)}
               />
               <span>
-                <span className="font-medium">Also on the internet (Funnel)</span>
-                <span className="block text-xs text-muted">The same address, for anyone: people outside your tailnet can open it too.</span>
+                <span className="font-medium">
+                  <Help text="The same address, for anyone: people outside your tailnet can open it too.">
+                    Also on the internet (Funnel)
+                  </Help>
+                </span>
               </span>
             </label>
             {!t.funnel_allowed && (

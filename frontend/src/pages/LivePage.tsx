@@ -577,12 +577,11 @@ function CalendarCard() {
   const url = make.data?.url
   const made = status.data?.created_at
   return (
-    <Card title="Your calendar">
+    <Card
+      help="Star gigs (☆) to keep them and add them to a calendar you subscribe to once in Apple Calendar, Google Calendar, or Outlook. It stays up to date by itself."
+      title="Your calendar"
+    >
       <div className="space-y-3 text-sm">
-        <p className="text-muted">
-          Star gigs (☆) to keep them and add them to a calendar you subscribe to once in Apple Calendar, Google Calendar, or Outlook. It
-          stays up to date by itself.
-        </p>
         {status.isPending ? (
           <Spinner small />
         ) : status.isError ? (
@@ -654,12 +653,11 @@ function FeedsCard() {
   const [url, setUrl] = useState('')
   const valid = /^(https?|webcal):\/\/\S+$/i.test(url.trim())
   return (
-    <Card title="Calendar links">
+    <Card
+      help="Add a calendar link to list its gigs here too, such as your Songkick calendar (its export link, for the artists you track or your plans). It's read along with the other sources."
+      title="Calendar links"
+    >
       <div className="space-y-3 text-sm">
-        <p className="text-muted">
-          Add a calendar link to list its gigs here too, such as your Songkick calendar (its export link, for the artists you track or your
-          plans). It's read along with the other sources.
-        </p>
         {feeds.isPending ? (
           <Spinner small />
         ) : feeds.isError ? (

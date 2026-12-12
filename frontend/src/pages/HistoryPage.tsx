@@ -31,7 +31,7 @@ function Summary({ summary }: { summary: Schemas['ListenSummary'] }) {
 export function HistoryLayout() {
   return (
     <>
-      <PageTitle subtitle="What you've listened to. Only you can see this.">History</PageTitle>
+      <PageTitle help="What you've listened to. Only you can see this.">History</PageTitle>
       <TabNav
         label="History"
         tabs={[
@@ -39,7 +39,11 @@ export function HistoryLayout() {
           { to: '/history/scrobbles', label: 'Scrobbles' },
           { to: '/history/map', label: 'Map' },
           { to: '/history/taste', label: 'Taste' },
-          { to: '/history/rediscover', label: 'Rediscover' },
+          {
+            to: '/history/rediscover',
+            label: 'Rediscover',
+            help: "Tracks where your ratings and your plays disagree: either the rating is wrong, or the track is worth finding again. Change a rating here and the track leaves the list, or hide it if you'd rather not see it (it's left out of the forgotten favourites playlist too). Plays include your whole history, imports too.",
+          },
           { to: '/history/ratings', label: 'Ratings' },
           { to: '/history/scores', label: 'Scores' },
           { to: '/history/rewind', label: 'Rewind' },

@@ -56,6 +56,7 @@ export function TastePage() {
   return (
     <div className="space-y-4">
       <Card
+        help={`Your ${t.genres.length} most played ${words.many}. Each listen counts towards its artist's ${words.many} in the library (split when an artist has several). Based on ${formatShare(withGenre, totalListens)} of your listens: the rest are by artists not in this library, or without a ${words.one}.`}
         title={`Your ${words.many} over the years`}
         action={
           <Segmented
@@ -77,16 +78,14 @@ export function TastePage() {
               caption={`Share of each year's listens by ${words.one}`}
               note={(c) => `of ${formatCount(t.genre_matched[c])} listens with a ${words.one}`}
             />
-            <p className="mt-3 text-xs text-muted">
-              Your {t.genres.length} most played {words.many}. Each listen counts towards its artist's {words.many} in the library (split
-              when an artist has several). Based on {formatShare(withGenre, totalListens)} of your listens: the rest are by artists not in
-              this library, or without a {words.one}.
-            </p>
           </>
         )}
       </Card>
 
-      <Card title="When your music is from">
+      <Card
+        help={`A track's release year is the earliest year of the albums it's on in your library, so a remaster counts from the original. Based on ${formatShare(withYear, totalListens)} of your listens.`}
+        title="When your music is from"
+      >
         {t.decades.length === 0 ? (
           <p className="text-sm text-muted">None of the tracks you've played could be found in this library with a release year.</p>
         ) : (
@@ -116,10 +115,6 @@ export function TastePage() {
                 />
               </>
             )}
-            <p className="mt-3 text-xs text-muted">
-              A track's release year is the earliest year of the albums it's on in your library, so a remaster counts from the original.
-              Based on {formatShare(withYear, totalListens)} of your listens.
-            </p>
           </>
         )}
       </Card>

@@ -7,7 +7,7 @@ import { formatCount } from '../format'
 import { fieldFrame } from './looks'
 import { ScanProgress } from './MusicFiles'
 import { Switch } from './Switch'
-import { Button, Notice, Spinner } from './ui'
+import { Button, Help, Notice, Spinner } from './ui'
 
 /**
  * What writing Plex's tags into the files needs of a Plex library (its owner): where its
@@ -103,14 +103,12 @@ export function PlexFiles({ libraryId }: { libraryId: number }) {
         <div className="space-y-1 border-t border-border pt-3">
           <div className="flex items-center justify-between gap-3">
             <span id={id} className="font-medium">
-              Allow changing these files
+              <Help text="The worker writes the tags you choose below; every change is recorded and can be undone, and nothing changed elsewhere is overwritten.">
+                Allow changing these files
+              </Help>
             </span>
             <Switch on={s.tag_editing} labelledBy={id} disabled={allow.isPending} onChange={(on) => allow.mutate(on)} />
           </div>
-          <p className="text-xs text-muted">
-            The worker writes the tags you choose below; every change is recorded and can be undone, and nothing changed elsewhere is
-            overwritten.
-          </p>
           {allow.isError && <Notice tone="error">{errorMessage(allow.error)}</Notice>}
         </div>
       )}

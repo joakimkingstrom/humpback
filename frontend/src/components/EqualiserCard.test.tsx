@@ -1,3 +1,4 @@
+import { helpOf } from '../test/help'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { FLAT, PRESETS, currentEqualiser, setEqualiser, setOutput } from '../player/equaliser'
@@ -58,10 +59,10 @@ it("says so where the browser can't (Safari)", () => {
   expect(screen.getByText(/Safari plays without the equaliser/)).toBeInTheDocument()
 })
 
-it('says whose it is where the output is known', () => {
+it('says whose it is where the output is known', async () => {
   render(<EqualiserCard />)
-  expect(screen.getByText(/kept in this browser/)).toBeInTheDocument()
+  expect(await helpOf('Equaliser', 1)).toMatch(/kept in this browser/)
   act(() => setOutput('AirPods Pro'))
   expect(screen.getByText('AirPods Pro')).toBeInTheDocument()
-  expect(screen.getByText(/each output keeps its own/)).toBeInTheDocument()
+  expect(await helpOf('Equaliser', 1)).toMatch(/Each output keeps its own/)
 })

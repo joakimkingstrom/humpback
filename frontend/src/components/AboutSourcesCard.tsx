@@ -3,7 +3,7 @@ import { useId } from 'react'
 import { api, errorMessage, unwrap, type Schemas } from '../api/client'
 import { Switch } from './Switch'
 import { Tooltip } from './Tooltip'
-import { Button, Card, Notice, Spinner } from './ui'
+import { Button, Card, Notice, Spinner, Help } from './ui'
 
 type AboutSources = Schemas['AboutSourcesSettings']
 
@@ -53,12 +53,11 @@ export function AboutSourcesCard() {
     save.mutate({ ...shown, off: [...off] })
   }
   return (
-    <Card title="Biographies and reviews">
+    <Card
+      help="Where the text about an artist or an album comes from, when the library has none of its own. The first place in this list that has one is shown, with its name beside it. A place that’s off isn’t asked."
+      title="Biographies and reviews"
+    >
       <div className="space-y-3">
-        <p className="text-sm text-muted">
-          Where the text about an artist or an album comes from, when the library has none of its own. The first place in this list that has
-          one is shown, with its name beside it. A place that&rsquo;s off isn&rsquo;t asked.
-        </p>
         {current.isPending ? (
           <Spinner small />
         ) : current.isError ? (
@@ -95,11 +94,12 @@ export function AboutSourcesCard() {
                     </Tooltip>
                   </span>
                   <span className="min-w-0 flex-1" id={`${id}-${place}`}>
-                    <span className="font-medium">{about.name}</span>
-                    <span className="block text-muted">
-                      {about.about}
-                      {place === 'lastfm' && !current.data.lastfm_key ? ' No key is set, so it isn’t asked.' : ''}
+                    <span className="font-medium">
+                      <Help text={about.about}>{about.name}</Help>
                     </span>
+                    {place === 'lastfm' && !current.data.lastfm_key && (
+                      <span className="block text-muted">No key is set, so it isn’t asked.</span>
+                    )}
                   </span>
                   <Switch on={on} onChange={(next) => turn(place, next)} labelledBy={`${id}-${place}`} />
                 </li>

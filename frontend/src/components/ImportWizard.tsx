@@ -13,7 +13,7 @@ import { pillClass } from './looks'
 import { PlexSync } from './PlexSync'
 import { PlexFiles } from './PlexFiles'
 import { Select } from './Select'
-import { Button, Notice, ProgressBar, Spinner } from './ui'
+import { Button, Help, Notice, ProgressBar, Spinner } from './ui'
 
 /**
  * Bringing things over from Plex, as a run of steps in a window of its own: connect the
@@ -377,10 +377,10 @@ function PlexTags({ libraryId }: { libraryId: number }) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span>
-          <span className="block font-medium">Plex&rsquo;s tags, into the files</span>
-          <span className="block text-muted">
-            Titles, artists, albums, genres and the rest, where they were edited in Plex and the files differ. Do it first, then read the
-            folder again.
+          <span className="block font-medium">
+            <Help text="Titles, artists, albums, genres and the rest, where they were edited in Plex and the files differ. Do it first, then read the folder again.">
+              Plex&rsquo;s tags, into the files
+            </Help>
           </span>
         </span>
         <Button size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>

@@ -35,6 +35,7 @@ export function SharedWithYouCard() {
   const failed = accept.error ?? leave.error ?? refresh.error
   return (
     <Card
+      help="Music from friends’ Humpback servers, as part of your own library. It plays straight from their server: nothing is copied here, and their server sees which of its tracks you play. Your plays and ratings stay on this one."
       title="Shared with you"
       action={
         <Button size="sm" variant="ghost" busy={refresh.isPending} onClick={() => refresh.mutate(undefined)}>
@@ -42,10 +43,6 @@ export function SharedWithYouCard() {
         </Button>
       }
     >
-      <p className="mb-3 text-sm text-muted">
-        Music from friends’ Humpback servers, as part of your own library. It plays straight from their server: nothing is copied here, and
-        their server sees which of its tracks you play. Your plays and ratings stay on this one.
-      </p>
       <ul className="divide-y divide-border">
         {libraries.map((library) => (
           <li key={library.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">

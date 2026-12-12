@@ -29,13 +29,13 @@ export function LogoPackExport({ libraryId, plain }: { libraryId: number; plain?
   const exportJob = useStartExport(libraryId)
   const latestExport = jobs.data?.find((j) => j.kind === 'export')
   return (
-    <Card title="Export artist logos" plain={plain}>
+    <Card
+      help="Export the images of every artist marked Done or Custom as a zip, to back them up or share them. Packs match artists by MusicBrainz ID, so they work on other servers too."
+      title="Export artist logos"
+      plain={plain}
+    >
       <div className="space-y-4 text-sm">
         <div className="space-y-2">
-          <p className="text-xs text-muted">
-            Export the images of every artist marked Done or Custom as a zip, to back them up or share them. Packs match artists by
-            MusicBrainz ID, so they work on other servers too.
-          </p>
           {active(latestExport) ? (
             <JobProgress job={latestExport!} label="Exporting" />
           ) : (
@@ -72,12 +72,12 @@ export function LogoPackImport({ libraryId, plain }: { libraryId: number; plain?
     })
 
   return (
-    <Card title="Import artist logos" plain={plain}>
+    <Card
+      help="A pack exported from Humpback (here or on another server). Artists are matched by MusicBrainz ID, then by name; you choose which to apply."
+      title="Import artist logos"
+      plain={plain}
+    >
       <div className="space-y-4 text-sm">
-        <p className="text-xs text-muted">
-          A pack exported from Humpback (here or on another server). Artists are matched by MusicBrainz ID, then by name; you choose which
-          to apply.
-        </p>
         <div className="space-y-2">
           <FilePicker label="Import a pack (.zip)" accept=".zip,application/zip" onFile={onFile} />
           {upload.isPending && <Spinner small />}

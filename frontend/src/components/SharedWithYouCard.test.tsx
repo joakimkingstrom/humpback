@@ -1,3 +1,4 @@
+import { helpOf } from '../test/help'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -72,7 +73,7 @@ it('adds an offered library, shows it once fetched, and takes it out again', asy
   expect(await screen.findByText('Away')).toBeInTheDocument()
   expect(screen.getByText('Anna’s music')).toBeInTheDocument()
   expect(screen.getByText(/Offered to you/)).toBeInTheDocument()
-  expect(screen.getByText(/their server sees which of its tracks you play/)).toBeInTheDocument()
+  expect(await helpOf('Shared with you')).toMatch(/their server sees which of its tracks you play/)
 
   fireEvent.click(screen.getByRole('button', { name: 'Add to my library' }))
   expect(await screen.findByText(/Being fetched/)).toBeInTheDocument()

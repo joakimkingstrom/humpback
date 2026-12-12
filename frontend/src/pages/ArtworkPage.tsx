@@ -78,12 +78,6 @@ export function ArtworkPage() {
   const albums = useLocation().pathname.replace(/\/$/, '').endsWith('/album-covers')
   return (
     <>
-      <p className="mb-4 text-sm text-muted">
-        {albums
-          ? 'Find albums without a cover or with a blurry one, and replace them from Deezer, iTunes, the Cover Art Archive, Tidal, fanart.tv or the web. '
-          : 'Replace artist photos with logos. '}
-        Changes are saved for everyone using the library.
-      </p>
       {blocker ??
         (!active!.is_owner ? (
           <Notice>

@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router'
 
-export type Tab = { to: string; label: string; end?: boolean }
+/** `help`: what the page is for, a tooltip on the tab. */
+export type Tab = { to: string; label: string; end?: boolean; help?: string }
 
 /** A page's tabs (History, Library, Gigs): links under the title, the current one underlined. */
 export function TabNav({ label, tabs, className = '' }: { label: string; tabs: Tab[]; className?: string }) {
@@ -12,7 +13,7 @@ export function TabNav({ label, tabs, className = '' }: { label: string; tabs: T
       aria-label={label}
     >
       {tabs.map((t) => (
-        <NavLink key={t.to} to={t.to} end={t.end} className={tab}>
+        <NavLink key={t.to} to={t.to} end={t.end} title={t.help} className={tab}>
           {t.label}
         </NavLink>
       ))}

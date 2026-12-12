@@ -8,8 +8,8 @@ import { NewButton } from '../components/NewButton'
 import { PageTitle } from '../components/ui'
 import type { Schemas } from '../api/client'
 
-/** A page under Library, Edit or Explore. */
-type LibraryPageLink = { to: string; label: string; end?: boolean; owners?: boolean }
+/** A page under Library, Edit or Explore. `help`: what it's for, a tooltip on its name. */
+type LibraryPageLink = { to: string; label: string; end?: boolean; owners?: boolean; help?: string }
 type LibraryGroup = { label: string; owners?: boolean; pages: LibraryPageLink[] }
 
 /** Library's three main tabs and the pages under each (server owners: Edit, and Discover). */
@@ -19,7 +19,11 @@ const LIBRARY_GROUPS: LibraryGroup[] = [
     pages: [
       { to: '/library/artists', label: 'Artists' },
       { to: '/library/albums', label: 'Albums' },
-      { to: '/library/playlists', label: 'Playlists' },
+      {
+        to: '/library/playlists',
+        label: 'Playlists',
+        help: 'Playlists built from artists, tracks, and genres, saved to the library under your own account.',
+      },
       { to: '/library/stats', label: 'Stats' },
       { to: '/library/rate', label: 'Rate' },
     ],
@@ -28,9 +32,21 @@ const LIBRARY_GROUPS: LibraryGroup[] = [
     label: 'Edit',
     owners: true,
     pages: [
-      { to: '/library/edit/artist-pics', label: 'Artist pics' },
-      { to: '/library/edit/album-covers', label: 'Album covers' },
-      { to: '/library/edit/tags', label: 'Tags' },
+      {
+        to: '/library/edit/artist-pics',
+        label: 'Artist pics',
+        help: 'Replace artist photos with logos. Changes are saved for everyone using the library.',
+      },
+      {
+        to: '/library/edit/album-covers',
+        label: 'Album covers',
+        help: 'Find albums without a cover or with a blurry one, and replace them from Deezer, iTunes, the Cover Art Archive, Tidal, fanart.tv or the web. Changes are saved for everyone using the library.',
+      },
+      {
+        to: '/library/edit/tags',
+        label: 'Tags',
+        help: "Albums whose files don't match the library, have no MusicBrainz release ID, or are missing tags. Pick a few and look them up on MusicBrainz, rename their files, or add lyrics: each album becomes its own edit, which you can undo on its album page.",
+      },
       { to: '/library/edit/lyrics', label: 'Lyrics' },
     ],
   },
@@ -39,7 +55,12 @@ const LIBRARY_GROUPS: LibraryGroup[] = [
     pages: [
       { to: '/library/releases', label: 'New releases', end: true },
       { to: '/library/releases/upcoming', label: 'Upcoming releases' },
-      { to: '/library/discover', label: 'Discover', owners: true },
+      {
+        to: '/library/discover',
+        label: 'Discover',
+        owners: true,
+        help: "Artists you don't have yet that are said to be similar to the ones you do. The more of your artists they're like, the higher they come; your own listens to them (scrobbles count too) break ties.",
+      },
       { to: '/library/releases/missing', label: 'Missing' },
       { to: '/library/requests', label: 'Requests' },
     ],
@@ -142,7 +163,7 @@ export function LibraryLayout() {
           className="pop-room no-scrollbar mb-6 mt-2.5 flex gap-1 overflow-x-auto whitespace-nowrap"
         >
           {current.pages.map((p) => (
-            <NavLink key={p.to} to={p.to} end={p.end} className={pill}>
+            <NavLink key={p.to} to={p.to} end={p.end} title={p.help} className={pill}>
               {p.label}
             </NavLink>
           ))}

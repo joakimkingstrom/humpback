@@ -53,12 +53,11 @@ function steps(admin: boolean, ready: boolean, own: boolean): Step[] {
       about:
         'Coming from Plex? Everyone’s ratings, play counts, playlists, radio stations and artists’ pictures can come over to the music folder’s library.',
       body: own ? (
-        <Card title="Import from Plex">
+        <Card
+          help="A few steps of its own: connect the Plex server, let it sync, and bring things over. It can be put away while it works, and this comes back when it’s closed."
+          title="Import from Plex"
+        >
           <div className="space-y-3 text-sm">
-            <p className="text-muted">
-              A few steps of its own: connect the Plex server, let it sync, and bring things over. It can be put away while it works, and
-              this comes back when it&rsquo;s closed.
-            </p>
             <Button variant="primary" onClick={openImportWizard}>
               Open the import
             </Button>

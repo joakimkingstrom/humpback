@@ -98,14 +98,7 @@ function scheduleText(schedule: Schedule) {
 
 export function PlaylistsPage() {
   const { active, blocker } = useLibraryServer()
-  return (
-    <>
-      <p className="mb-4 text-sm text-muted">
-        Playlists built from artists, tracks, and genres, saved to the library under your own account.
-      </p>
-      {blocker ?? <Playlists libraryId={active!.id} />}
-    </>
-  )
+  return <>{blocker ?? <Playlists libraryId={active!.id} />}</>
 }
 
 function StatusBadge({ playlist }: { playlist: Playlist }) {

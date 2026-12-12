@@ -93,11 +93,11 @@ export function AddScrobbleServiceCard({
     setAgain(null)
   }
   return (
-    <Card title="Add scrobble service">
+    <Card
+      help="Send your new plays to other services too, like ListenBrainz, Last.fm, Maloja, Koito, Multi-Scrobbler or Libre.fm."
+      title="Add scrobble service"
+    >
       <div className="space-y-3 text-sm">
-        <p className="text-muted">
-          Send your new plays to other services too, like ListenBrainz, Last.fm, Maloja, Koito, Multi-Scrobbler or Libre.fm.
-        </p>
         {adding === 'lastfm' ? (
           <LastFmConnect onDone={done} />
         ) : adding ? (

@@ -63,13 +63,11 @@ export function LidarrCard() {
   const configured = saved.data?.configured ?? false
   const ready = options && folder && quality !== null && metadata !== null
   return (
-    <Card title="Lidarr">
+    <Card
+      help="Add albums to your Lidarr from Library → Explore → New releases and Upcoming releases (download what's out, monitor what's coming) and artists from Discover. Its address as Humpback's server reaches it (e.g. http://lidarr:8686 ), and its API key from Lidarr's Settings → General."
+      title="Lidarr"
+    >
       <div className="space-y-3 text-sm">
-        <p className="text-muted">
-          Add albums to your Lidarr from Library → Explore → New releases and Upcoming releases (download what's out, monitor what's coming)
-          and artists from Discover. Its address as Humpback's server reaches it (e.g. <span className="font-mono">http://lidarr:8686</span>
-          ), and its API key from Lidarr's Settings → General.
-        </p>
         {saved.isPending ? (
           <Spinner small />
         ) : saved.isError ? (

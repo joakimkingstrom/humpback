@@ -115,12 +115,12 @@ function Pair({ invites }: { invites: { id: number; note?: string | null; expire
   const [note, setNote] = useState('')
   const [link, setLink] = useState('')
   return (
-    <Card title="Pair with another humpback" className="lg:col-span-2">
+    <Card
+      help="Two Humpback servers know each other once their admins have paired them: one makes a link, the other uses it. A link works once, for a week. Send it however you like; nobody else can do anything with it but pair with this server."
+      title="Pair with another humpback"
+      className="lg:col-span-2"
+    >
       <div className="space-y-4 text-sm">
-        <p className="text-muted">
-          Two Humpback servers know each other once their admins have paired them: one makes a link, the other uses it. A link works once,
-          for a week. Send it however you like; nobody else can do anything with it but pair with this server.
-        </p>
         <form
           className="flex flex-wrap items-end gap-2"
           onSubmit={(e) => {
@@ -430,10 +430,6 @@ export function SharingPage() {
   const now = found.data
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted">
-        Servers whose admins know each other: two servers are paired by their admins, one making a link and the other using it. Pairing by
-        itself shares nothing.
-      </p>
       {now.has_library && now.peers.length > 0 && (
         <Notice>
           Sharing your library is for people you know, with music that’s yours to share with them: named people only, {now.most_people} at

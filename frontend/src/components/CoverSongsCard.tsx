@@ -3,7 +3,7 @@ import { errorMessage } from '../api/client'
 import { useCoverSongsSettings, useSetCoverSongs } from '../api/coverSongs'
 import { formatCount } from '../format'
 import { Tooltip } from './Tooltip'
-import { Button, Card, Notice, Spinner } from './ui'
+import { Button, Card, Help, Notice, Spinner } from './ui'
 
 /** About how long a number of SecondHandSongs requests take: at the hour's pace, within the
  * day's. */
@@ -56,13 +56,11 @@ export function CoverSongsCard() {
   }
   const left = c.enabled && c.secondhandsongs ? timeLeft(c) : null
   return (
-    <Card title="Cover tracks (SecondHandSongs)">
+    <Card
+      help="Finds out which tracks in the libraries are covers, and whose track they are. Track rows then say “Cover of …”, and server owners can write it into the files (Settings → Library). The worker looks tracks up a few at a time: the tracks people play and rate first."
+      title="Cover tracks (SecondHandSongs)"
+    >
       <div className="space-y-3 text-sm">
-        <p className="text-muted">
-          Finds out which tracks in the libraries are covers, and whose track they are. Track rows then say “Cover of …”, and server owners
-          can write it into the files (Settings → Library). The worker looks tracks up a few at a time: the tracks people play and rate
-          first.
-        </p>
         <label className="flex items-start gap-2">
           <input
             type="checkbox"
@@ -82,13 +80,11 @@ export function CoverSongsCard() {
               onChange={(e) => save.mutate({ ...settings, secondhandsongs: e.target.checked })}
             />
             <span>
-              <a href={SHS} target="_blank" rel="noreferrer" className="font-medium text-accent underline">
-                SecondHandSongs
-              </a>
-              <span className="block text-xs text-muted">
-                Knows the most covers. Track titles and artist names are sent to it, within its rate limits. Its terms ask for permission
-                before using its data beyond private use.
-              </span>
+              <Tooltip content="Knows the most covers. Track titles and artist names are sent to it, within its rate limits. Its terms ask for permission before using its data beyond private use.">
+                <a href={SHS} target="_blank" rel="noreferrer" className="font-medium text-accent underline">
+                  SecondHandSongs
+                </a>
+              </Tooltip>
             </span>
           </label>
           <label className="flex items-start gap-2 pl-6">
@@ -120,10 +116,9 @@ export function CoverSongsCard() {
                     i
                   </button>
                 </Tooltip>
-              </span>
-              <span className="block text-xs text-muted">
-                A cover’s track on SecondHandSongs lists every version of it, so one more request settles the library’s other versions of it
-                too. Only asked for when two or more of them are waiting, so it saves requests in libraries with several versions of tracks.
+                <Help text="A cover’s track on SecondHandSongs lists every version of it, so one more request settles the library’s other versions of it too. Only asked for when two or more of them are waiting, so it saves requests in libraries with several versions of tracks.">
+                  {' '}
+                </Help>
               </span>
             </span>
           </label>
@@ -135,10 +130,10 @@ export function CoverSongsCard() {
               onChange={(e) => save.mutate({ ...settings, musicbrainz: e.target.checked })}
             />
             <span>
-              <span className="font-medium">MusicBrainz</span>
-              <span className="block text-xs text-muted">
-                For tracks SecondHandSongs doesn’t know (or all of them, without it): needs the recording’s MusicBrainz ID in the files (as
-                Picard tags them) or in the library.
+              <span className="font-medium">
+                <Help text="For tracks SecondHandSongs doesn’t know (or all of them, without it): needs the recording’s MusicBrainz ID in the files (as Picard tags them) or in the library.">
+                  MusicBrainz
+                </Help>
               </span>
             </span>
           </label>

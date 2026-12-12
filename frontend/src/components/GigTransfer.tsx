@@ -70,7 +70,10 @@ export function GigImportCard() {
 /** Gigs you've been to, out: CSV, JSON or a calendar file. */
 export function GigExportCard() {
   return (
-    <Card title="Export gigs">
+    <Card
+      help="No gig-tracking service lets apps add gigs for you (setlist.fm can only be read), so to take your gigs elsewhere, import one of these files there."
+      title="Export gigs"
+    >
       <div className="space-y-3 text-sm">
         <div className="flex flex-wrap gap-2">
           <a className={linkButton} href="/api/gigs/export.csv" download>
@@ -83,10 +86,6 @@ export function GigExportCard() {
             Calendar (.ics)
           </a>
         </div>
-        <p className="text-xs text-muted">
-          No gig-tracking service lets apps add gigs for you (setlist.fm can only be read), so to take your gigs elsewhere, import one of
-          these files there.
-        </p>
       </div>
     </Card>
   )

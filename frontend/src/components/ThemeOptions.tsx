@@ -22,6 +22,7 @@ const FAMILIES: [Family, string, string][] = [
   ['black', 'Black', '#1c1d21'],
 ]
 const DEFAULT: Required<BackgroundSettings> = { mode: 'off', family: 'blue', speed: 'normal', blur: 0 }
+import { Help } from './ui'
 
 /** Light, dark or the system's theme, colours from what's playing, and album covers behind the pages (off, covers, or one
  * colour's) with their speed: in the header's menu and on the profile. A theme chosen here is
@@ -93,14 +94,11 @@ export function ThemeOptions({ about = false }: { about?: boolean }) {
           onChange={(e) => save.mutate({ cover_colours: e.target.checked })}
         />
         <span>
-          <span className={about ? 'font-medium' : ''}>Colours from what's playing</span>
-          {/* (Said in Settings; the header's menu keeps it short.) */}
-          {about && (
-            <span className="block text-xs text-muted">
-              The whole app takes its colours from the cover that's playing: the accent, and a tint of the background, changing slowly from
-              track to track. Pausing keeps them; stopping goes back to your own.
-            </span>
-          )}
+          <span className={about ? 'font-medium' : ''}>
+            <Help text="The whole app takes its colours from the cover that's playing: the accent, and a tint of the background, changing slowly from track to track. Pausing keeps them; stopping goes back to your own.">
+              Colours from what's playing
+            </Help>
+          </span>
         </span>
       </label>
       {/* Not on phones: the page covers nearly all of the covers there. */}

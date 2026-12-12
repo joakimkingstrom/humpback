@@ -42,8 +42,7 @@ export function Sources({ sources, fixed, what }: { sources: Source[]; fixed?: R
   const shown = sources.filter(has)
   const rest = sources.filter((s) => !has(s))
   const add = (
-    <Card title="Add new source">
-      <p className="mb-3 text-sm text-muted">More places {what}. Each needs a key or an app of your own, which its card explains.</p>
+    <Card help={`More places ${what}. Each needs a key or an app of your own, which its card explains.`} title="Add new source">
       {rest.length === 0 && <p className="text-sm text-muted">Every source there is has been added.</p>}
       <ul className="divide-y divide-border">
         {rest.map((s) => (

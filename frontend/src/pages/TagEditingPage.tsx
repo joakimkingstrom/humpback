@@ -139,10 +139,6 @@ function TagEditing({ libraryId }: { libraryId: number }) {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted">
-        Albums whose files don't match the library, have no MusicBrainz release ID, or are missing tags. Pick a few and look them up on
-        MusicBrainz, rename their files, or add lyrics: each album becomes its own edit, which you can undo on its album page.
-      </p>
       <div className="flex flex-wrap gap-2">
         <Link to="/library/edit/lyrics" className={buttonClass('secondary', 'sm')}>
           Lyrics for the whole library

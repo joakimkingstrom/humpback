@@ -1,6 +1,6 @@
 import { errorMessage } from '../api/client'
 import { useAdminServers, useAdminUsers, useApproveServer, useRemoveUser, useUpdateUser } from '../api/hooks'
-import { Avatar, Badge, Button, Card, Notice, Spinner } from '../components/ui'
+import { Avatar, Badge, Button, Card, Help, Notice, Spinner } from '../components/ui'
 import { useAchievementSettings, useSetAchievementSettings } from '../api/achievements'
 import { useConfirm } from '../components/Confirm'
 import { LinkToCopy } from '../components/InvitesCard'
@@ -120,10 +120,10 @@ export function AchievementsCard() {
           className="mt-0.5"
         />
         <span>
-          <span className="font-medium">On for everyone</span>
-          <span className="block text-muted">
-            Small rewards for milestones, with a pop-up when one unlocks. Off: no pop-ups and no list, for anyone. Each person can also turn
-            them off for themselves on their profile.
+          <span className="font-medium">
+            <Help text="Small rewards for milestones, with a pop-up when one unlocks. Off: no pop-ups and no list, for anyone. Each person can also turn them off for themselves on their profile.">
+              On for everyone
+            </Help>
           </span>
         </span>
       </label>

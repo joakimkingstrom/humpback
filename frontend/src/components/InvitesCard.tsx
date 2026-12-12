@@ -32,10 +32,11 @@ export function InvitesCard() {
   const remove = useRemoveInvite()
   const [note, setNote] = useState('')
   return (
-    <Card title="Invite user" className="lg:col-span-2">
-      <p className="mb-3 text-sm text-muted">
-        A link lets one person make an account with a name and a password. It works once, for a week. They see this Humpback’s library.
-      </p>
+    <Card
+      help="A link lets one person make an account with a name and a password. It works once, for a week. They see this Humpback’s library."
+      title="Invite user"
+      className="lg:col-span-2"
+    >
       <form
         className="mb-3 flex flex-wrap items-end gap-2"
         onSubmit={(e) => {

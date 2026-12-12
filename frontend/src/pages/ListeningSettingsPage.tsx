@@ -32,11 +32,10 @@ const inputClass = `w-full ${fieldClass}`
 export function PlexPlaysCard() {
   const capture = usePlexCapture()
   return (
-    <Card title="Import from Plex">
-      <p className="mb-4 text-sm text-muted">
-        Humpback reads a Plex server's play history each time the server is synced, including plays from before you connected. A Last.fm
-        scrobble of the same play counts only once.
-      </p>
+    <Card
+      help="Humpback reads a Plex server's play history each time the server is synced, including plays from before you connected. A Last.fm scrobble of the same play counts only once."
+      title="Import from Plex"
+    >
       {capture.isPending ? (
         <Spinner small />
       ) : capture.isError ? (
@@ -175,12 +174,11 @@ export function LastFmImportCard({ isAdmin }: { isAdmin: boolean }) {
   }
 
   return (
-    <Card title="Import from Last.fm">
+    <Card
+      help="Copies your scrobbles into your listening history here. Nothing is changed on Last.fm. Running it again only fetches scrobbles added since the last import."
+      title="Import from Last.fm"
+    >
       <div className="space-y-4">
-        <p className="text-sm text-muted">
-          Copies your scrobbles into your listening history here. Nothing is changed on Last.fm. Running it again only fetches scrobbles
-          added since the last import.
-        </p>
         {BEFORE_LASTFM_PRO && (
           <Notice tone="warn">
             From 1 December 2026, Last.fm only lets apps read scrobbles if the app's API key belongs to a Last.fm Pro subscriber. Import
@@ -261,12 +259,11 @@ export function ListenBrainzImportCard() {
   }
 
   return (
-    <Card title="Import from ListenBrainz">
+    <Card
+      help="Copies a ListenBrainz user's public listens into your history. Useful after 1 December if you've moved your Last.fm history to ListenBrainz with its own importer. Listens you also have from Last.fm or from playing your library count once."
+      title="Import from ListenBrainz"
+    >
       <div className="space-y-4">
-        <p className="text-sm text-muted">
-          Copies a ListenBrainz user's public listens into your history. Useful after 1 December if you've moved your Last.fm history to
-          ListenBrainz with its own importer. Listens you also have from Last.fm or from playing your library count once.
-        </p>
         {active ? (
           <ImportProgress job={active} />
         ) : (
@@ -524,13 +521,11 @@ export function SkipsCard() {
   const current = value ?? saved
   const valid = Number.isInteger(current) && current >= 10 && current <= 95
   return (
-    <Card title="Skips">
+    <Card
+      help={`While something plays, Humpback notes how far each track gets. A play counts as skipped when less than this much of the track was heard and another track started straight after on the same player. Pausing, or stopping with nothing after, isn’t a skip. Used for "Most skipped" on History.`}
+      title="Skips"
+    >
       <div className="space-y-3">
-        <p className="text-sm text-muted">
-          While something plays, Humpback notes how far each track gets. A play counts as skipped when less than this much of the track was
-          heard and another track started straight after on the same player. Pausing, or stopping with nothing after, isn’t a skip. Used for
-          "Most skipped" on History.
-        </p>
         <div className="flex flex-wrap items-center gap-2">
           <Stepper label="Skip threshold" value={current} min={10} max={95} onChange={setValue} invalid={!valid} />
           <span className="text-sm text-muted">% of the track</span>

@@ -178,10 +178,6 @@ function Plex() {
   const source = plex.find((server) => server.is_owner)
   return (
     <Stack>
-      <p className="text-sm text-muted">
-        Plex is where Humpback started. With a music folder of its own it no longer needs Plex: this page is for the servers still
-        connected, and for bringing things over from them.
-      </p>
       <Columns
         left={
           <>
@@ -374,13 +370,13 @@ function Sidebar({ groups, at, all }: { groups: Group[]; at: string; all: boolea
       {g.name && <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted">{g.name}</p>}
       {g.sections.map((s) => (
         <div key={s.to}>
-          <NavLink to={s.children ? s.children[0].to : s.to} className={() => settingsLink({ isActive: within(s) })}>
+          <NavLink to={s.children ? s.children[0].to : s.to} title={s.about} className={() => settingsLink({ isActive: within(s) })}>
             {s.label}
           </NavLink>
           {s.children && (all || within(s)) && (
             <div className="mb-1 ml-3 mt-0.5 border-l border-border pl-2">
               {s.children.map((c) => (
-                <NavLink key={c.to} to={c.to} className={() => settingsSubLink({ isActive: at === c.to })}>
+                <NavLink key={c.to} to={c.to} title={c.about} className={() => settingsSubLink({ isActive: at === c.to })}>
                   {c.label}
                 </NavLink>
               ))}
@@ -437,7 +433,6 @@ export function SettingsLayout() {
         : [{ value: s.to, label: s.label, group: g.name || undefined }],
     ),
   )
-  const about = part?.about ?? page.about
   return (
     <>
       <PageTitle>Settings</PageTitle>
@@ -470,7 +465,6 @@ export function SettingsLayout() {
               onChange={(to) => navigate(to)}
             />
           </div>
-          {about && <p className="mb-4 text-sm text-muted">{about}</p>}
           {view ? view() : null}
         </div>
       </div>

@@ -7,6 +7,7 @@ import { useMenuOpeners } from '../player/quickMenu'
 import { MoreButton } from '../components/QuickMenu'
 import { YourStations } from '../components/RadioStations'
 import { NewButton } from '../components/NewButton'
+import { Help } from '../components/ui'
 
 /** Play mode's radios: the stations for the library. */
 export function PlayRadiosPage() {
@@ -19,11 +20,11 @@ export function PlayRadiosPage() {
         <NewButton to="/play/radios/new" label="New station" />
       </div>
       <section className="space-y-3">
-        <h2 className="font-display text-lg font-semibold">Your stations</h2>
-        <p className="max-w-2xl text-sm text-muted">
-          Humpback's own radio: where it plays from, a DJ, what it leaves out, and which way it leans. Turn the dials while it plays (the DJ
-          button).
-        </p>
+        <h2 className="font-display text-lg font-semibold">
+          <Help text="Humpback's own radio: where it plays from, a DJ, what it leaves out, and which way it leans. Turn the dials while it plays (the DJ button).">
+            Your stations
+          </Help>
+        </h2>
         {/* (One way to make a station: the button at the top.) */}
         <YourStations libraryId={active!.id} large />
       </section>

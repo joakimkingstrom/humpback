@@ -12,10 +12,6 @@ export function ShortcutSettings() {
   const groups = [...new Set(SHORTCUTS.map((s) => s.group))]
   return (
     <div className="space-y-6">
-      <p className="max-w-2xl text-sm text-muted">
-        They work on every page, except while you're typing. To change one, press <b className="font-medium text-text">Change</b>, then the
-        new keys (a second key straight after makes a pair, as G then H); Esc stops it. Keys another shortcut had are swapped with it.
-      </p>
       {said && (
         <p role="status" className="text-sm text-accent">
           {said}

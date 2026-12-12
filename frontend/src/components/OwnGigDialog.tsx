@@ -5,7 +5,7 @@ import { DatePicker } from './DatePicker'
 import { Dialog } from './Dialog'
 import { fieldClass } from './looks'
 import { Switch } from './Switch'
-import { Button, Notice, Spinner } from './ui'
+import { Button, Help, Notice, Spinner } from './ui'
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 const LINK = /^https?:\/\/\S+$/i
@@ -182,11 +182,9 @@ export function OwnGigDialog({ show, onClose }: { show?: LiveShow; onClose: () =
           <Switch on={share} onChange={setShared} labelledBy={ids.share} />
           <span>
             <span id={ids.share} className="block font-medium">
-              Share it with other servers
-            </span>
-            <span className="block text-muted">
-              People on other Humpback servers who listen to these artists, near enough to go, are shown it. Who’s playing, when and where
-              goes out; nothing about you does.
+              <Help text="People on other Humpback servers who listen to these artists, near enough to go, are shown it. Who’s playing, when and where goes out; nothing about you does.">
+                Share it with other servers
+              </Help>
             </span>
           </span>
         </div>

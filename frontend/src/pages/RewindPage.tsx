@@ -44,11 +44,10 @@ export function RewindPage() {
   const [playing, setPlaying] = useState<Range | null>(null)
   return (
     <div className="space-y-4">
-      <Card title="Rewind">
-        <p className="mb-4 text-sm text-muted">
-          A look back at any stretch of your listening: your top artists, albums, and tracks, new obsessions, when you listen, what you had
-          on repeat, and more, one card at a time.
-        </p>
+      <Card
+        help="A look back at any stretch of your listening: your top artists, albums, and tracks, new obsessions, when you listen, what you had on repeat, and more, one card at a time."
+        title="Rewind"
+      >
         <div className="flex flex-wrap gap-2" role="group" aria-label="Period">
           {options.map((o) => (
             <Chip key={o.label} on={range.label === o.label} onClick={() => setRange(o)} size="md">

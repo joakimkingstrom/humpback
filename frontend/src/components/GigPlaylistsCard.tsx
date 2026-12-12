@@ -52,11 +52,11 @@ export function GigPlaylistsCard() {
   const deleting = chosen.delete_after > 0
 
   return (
-    <Card title="Gig playlists">
+    <Card
+      help="Playlists made from setlists on setlist.fm, with the tracks your library has, in the order they're played."
+      title="Gig playlists"
+    >
       <div className="space-y-3 text-sm">
-        <p className="text-muted">
-          Playlists made from setlists on setlist.fm, with the tracks your library has, in the order they're played.
-        </p>
         {made.data && !made.data.setlistfm && (
           <Notice tone="warn">These need setlist.fm: an admin can add its key on Settings → Services → Gigs.</Notice>
         )}

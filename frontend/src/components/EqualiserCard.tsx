@@ -4,7 +4,7 @@ import { equaliserWorks } from '../player/engine'
 import { Select } from './Select'
 import { Switch } from './Switch'
 import { Tooltip } from './Tooltip'
-import { Card, UndoIcon } from './ui'
+import { Card, UndoIcon, Help } from './ui'
 
 const hz = (f: number) => (f >= 1000 ? `${f / 1000}k` : String(f))
 const spoken = (f: number) => (f >= 1000 ? `${f / 1000} kilohertz` : `${f} hertz`)
@@ -71,21 +71,21 @@ export function EqualiserCard() {
         <div className="flex items-start justify-between gap-4">
           <span className="min-w-0">
             <span id="eq-on" className="block font-medium">
-              Equaliser
+              <Help
+                text={
+                  output
+                    ? 'Shapes the sound for what it comes out of. Each output keeps its own, so the headphones and the speakers can differ.'
+                    : 'Shapes the sound for what it comes out of. It’s kept in this browser, so the laptop’s speakers and the headphones at work can each have their own.'
+                }
+              >
+                Equaliser
+              </Help>
             </span>
-            <span className="block text-xs text-muted">
-              {output ? (
-                <>
-                  Shapes the sound for what it comes out of. This is for <span className="font-medium text-text">{output}</span>: each
-                  output keeps its own, so the headphones and the speakers can differ.
-                </>
-              ) : (
-                <>
-                  Shapes the sound for what it comes out of. It&rsquo;s kept in this browser, so the laptop&rsquo;s speakers and the
-                  headphones at work can each have their own.
-                </>
-              )}
-            </span>
+            {output && (
+              <span className="block text-xs text-muted">
+                For <span className="font-medium text-text">{output}</span>
+              </span>
+            )}
           </span>
           <span className="shrink-0">
             <Switch on={works && eq.on} onChange={(on) => setEqualiser({ ...eq, on })} labelledBy="eq-on" disabled={!works} />

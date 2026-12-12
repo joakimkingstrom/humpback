@@ -13,11 +13,10 @@ export function PasskeysCard() {
   const works = passkeysWork()
   const problem = add.isError ? passkeyProblem(add.error) : null
   return (
-    <Card title="Passkeys">
-      <p className="mb-3 text-sm text-muted">
-        Sign in with your fingerprint, your face or a security key instead of typing a password. A passkey works at the address it was made
-        at ({window.location.host}), on the device or password manager that keeps it.
-      </p>
+    <Card
+      help={`Sign in with your fingerprint, your face or a security key instead of typing a password. A passkey works at the address it was made at (${window.location.host}), on the device or password manager that keeps it.`}
+      title="Passkeys"
+    >
       {!works && <Notice tone="warn">This browser can’t make a passkey here. It needs an up-to-date browser and an https address.</Notice>}
       {works && (
         <form

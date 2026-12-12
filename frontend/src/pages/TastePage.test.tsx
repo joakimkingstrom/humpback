@@ -1,3 +1,4 @@
+import { helpOf } from '../test/help'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
@@ -72,7 +73,7 @@ it('shows genres and release decades by year, and how old the music was', async 
       .getAllByRole('row')
       .map((r) => r.textContent),
   ).toEqual(['Genre202420252026', 'Rock50%25%0%', 'Trip Hop50%75%100%'])
-  expect(screen.getByText(/Based on 80% of your listens: the rest/)).toBeInTheDocument()
+  expect(await helpOf('Your genres over the years')).toMatch(/Based on 80% of your listens: the rest/)
   expect(screen.getByText(/In 2026, half of what you played came out in/).textContent).toBe(
     'In 2026, half of what you played came out in 2016 or earlier (10 years before).',
   )
@@ -93,5 +94,5 @@ it('shows genres and release decades by year, and how old the music was', async 
       .getAllByRole('row')
       .map((r) => r.textContent),
   ).toEqual(['Style202420252026', 'Art Rock100%60%20%'])
-  expect(screen.getByText(/Your 1 most played styles\. Each listen counts towards its artist's styles/)).toBeInTheDocument()
+  expect(await helpOf('Your styles over the years')).toMatch(/Your 1 most played styles\. Each listen counts towards its artist's styles/)
 })

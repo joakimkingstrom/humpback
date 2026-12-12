@@ -185,11 +185,10 @@ export function MergedCard({ libraryId }: { libraryId: number }) {
   const back = useTakeBackMerge(libraryId)
   const rows = merges.data?.merges ?? []
   return (
-    <Card title="Merged artists and albums">
-      <p className="mb-2 text-sm text-muted">
-        Artists and albums you said are the same (right click one in the library, then Merge with…). Taking one back makes them two again,
-        as the files say.
-      </p>
+    <Card
+      help="Artists and albums you said are the same (right click one in the library, then Merge with…). Taking one back makes them two again, as the files say."
+      title="Merged artists and albums"
+    >
       {merges.isPending ? (
         <Spinner small />
       ) : merges.isError ? (

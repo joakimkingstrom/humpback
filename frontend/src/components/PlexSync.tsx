@@ -3,7 +3,7 @@ import { errorMessage } from '../api/client'
 import { usePlexSync, usePlexSyncPreview, type PlexSyncPreview, type PlexSyncRequest } from '../api/files'
 import { formatCount } from '../format'
 import { FIELD_LABELS, fieldLabel, showFieldValue, showOld, type TagField } from '../tags'
-import { Button, Notice } from './ui'
+import { Button, Help, Notice } from './ui'
 
 type SyncField = NonNullable<PlexSyncRequest['fields']>[number]
 const FIELDS: SyncField[] = ['title', 'artist', 'album', 'albumartist', 'tracknumber', 'discnumber', 'date', 'genre', 'rating']
@@ -55,10 +55,9 @@ export function PlexSync({
         <label className="flex basis-full items-start gap-1.5 pt-1">
           <input type="checkbox" className="mt-0.5" checked={fields.has('rating')} onChange={() => toggle('rating')} />
           <span>
-            Your ratings
-            <span className="block text-xs text-muted">
-              The tracks you've rated, as POPM in MP3s and RATING (0–100) in FLAC, Ogg, and M4A files, which most players read.
-            </span>
+            <Help text="The tracks you've rated, as POPM in MP3s and RATING (0–100) in FLAC, Ogg, and M4A files, which most players read.">
+              Your ratings
+            </Help>
           </span>
         </label>
       </fieldset>

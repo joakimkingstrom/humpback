@@ -11,7 +11,7 @@ import { ScanProgress } from '../components/MusicFiles'
 import { Select } from '../components/Select'
 import { Switch } from '../components/Switch'
 import { Tooltip } from '../components/Tooltip'
-import { Button, Card, Notice, Spinner } from '../components/ui'
+import { Button, Card, Help, Notice, Spinner } from '../components/ui'
 import { formatCount, formatRelative } from '../format'
 import { ARTIST_PICTURES, COVER_SIZES, type CoverPx } from './ServersPage'
 
@@ -70,10 +70,10 @@ function FolderDialog({ folder, isFirst, busy, onClose }: { folder: Folder; isFi
         </form>
         <div className="flex items-start justify-between gap-4">
           <span id="folder-scan-auto">
-            <span className="block font-medium">Scan automatically</span>
-            <span className="block text-muted">
-              Humpback reads this folder again by itself, as often as is set for the library, so new and changed files turn up without
-              asking. Off, it’s only read when you ask.
+            <span className="block font-medium">
+              <Help text="Humpback reads this folder again by itself, as often as is set for the library, so new and changed files turn up without asking. Off, it’s only read when you ask.">
+                Scan automatically
+              </Help>
             </span>
           </span>
           <Switch
@@ -85,10 +85,10 @@ function FolderDialog({ folder, isFirst, busy, onClose }: { folder: Folder; isFi
         </div>
         <div className="flex items-start justify-between gap-4">
           <span id="folder-actions">
-            <span className="block font-medium">Actions on import</span>
-            <span className="block text-muted">
-              What you’ve chosen under Actions on import (logos, covers, lyrics) is done for artists and albums new in this folder, after
-              each scan. Off, what arrives here is only read.
+            <span className="block font-medium">
+              <Help text="What you’ve chosen under Actions on import (logos, covers, lyrics) is done for artists and albums new in this folder, after each scan. Off, what arrives here is only read.">
+                Actions on import
+              </Help>
             </span>
           </span>
           <Switch
@@ -100,11 +100,10 @@ function FolderDialog({ folder, isFirst, busy, onClose }: { folder: Folder; isFi
         </div>
         <div className="flex items-start justify-between gap-4">
           <span id="folder-allow-changes">
-            <span className="block font-medium">Allow changing files (tags, names, and folders)</span>
-            <span className="block text-muted">
-              Lets Humpback change the music files in this folder: edit tags, write a MusicBrainz release into them, rename or move them,
-              and save pictures and lyrics beside them. Changes are made by the worker after you’ve reviewed them; every change is recorded
-              and can be undone. Off, the folder is only ever read.
+            <span className="block font-medium">
+              <Help text="Lets Humpback change the music files in this folder: edit tags, write a MusicBrainz release into them, rename or move them, and save pictures and lyrics beside them. Changes are made by the worker after you’ve reviewed them; every change is recorded and can be undone. Off, the folder is only ever read.">
+                Allow changing files (tags, names, and folders)
+              </Help>
             </span>
           </span>
           <Switch
@@ -117,10 +116,10 @@ function FolderDialog({ folder, isFirst, busy, onClose }: { folder: Folder; isFi
         {!isFirst && (
           <div className="flex items-start justify-between gap-4">
             <span>
-              <span className="block font-medium">Put this folder first</span>
-              <span className="block text-muted">
-                When two folders have the same track of the same release, the first folder’s file is the one played. The library is read
-                again afterwards.
+              <span className="block font-medium">
+                <Help text="When two folders have the same track of the same release, the first folder’s file is the one played. The library is read again afterwards.">
+                  Put this folder first
+                </Help>
               </span>
             </span>
             <Button disabled={busy || change.isPending} onClick={() => change.mutate({ first: folder.id })}>
@@ -152,13 +151,11 @@ export function FoldersCard({ libraryId }: { libraryId: number }) {
   const fits = typed.startsWith('/') && typed.length > 1
   const settings = folders.find((f) => f.id === open)
   return (
-    <Card title="Folders">
+    <Card
+      help="The library is read straight from the music folders, by the files’ tags. Everyone here sees it, plays from it, and has their own ratings and plays on it. Several folders make one library: an artist with albums in two is one artist, and when two have the same track of the same release, the earlier folder’s file is the one played."
+      title="Folders"
+    >
       <div className="space-y-4 text-sm">
-        <p className="text-muted">
-          The library is read straight from the music folders, by the files’ tags. Everyone here sees it, plays from it, and has their own
-          ratings and plays on it. Several folders make one library: an artist with albums in two is one artist, and when two have the same
-          track of the same release, the earlier folder’s file is the one played.
-        </p>
         {library.isPending ? (
           <Spinner small />
         ) : library.isError ? (
@@ -373,9 +370,10 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span id="own-artist-pictures">
-            <span className="block font-medium">Artists’ pictures</span>
-            <span className="block text-muted">
-              Which comes first when an artist has both an artist.jpg in the folder and a picture brought over from Plex.
+            <span className="block font-medium">
+              <Help text="Which comes first when an artist has both an artist.jpg in the folder and a picture brought over from Plex.">
+                Artists’ pictures
+              </Help>
             </span>
           </span>
           <Select
@@ -389,8 +387,11 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
         </div>
         <div className="flex items-start justify-between gap-4">
           <span id="own-artist-jpg">
-            <span className="block font-medium">Save chosen pictures as artist.jpg</span>
-            <span className="block text-muted">A picture you pick for an artist is also saved as artist.jpg in the artist’s folder.</span>
+            <span className="block font-medium">
+              <Help text="A picture you pick for an artist is also saved as artist.jpg in the artist’s folder.">
+                Save chosen pictures as artist.jpg
+              </Help>
+            </span>
           </span>
           <Switch
             on={Boolean(saving.data?.enabled)}
@@ -408,10 +409,10 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
         </div>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <span className="min-w-0 flex-1">
-            <span className="block font-medium">Write current pictures as artist.jpg</span>
-            <span className="block text-muted">
-              Writes the picture each artist is shown with now into their folder as artist.jpg, where it isn’t that picture already.
-              Read-only folders are left alone.
+            <span className="block font-medium">
+              <Help text="Writes the picture each artist is shown with now into their folder as artist.jpg, where it isn’t that picture already. Read-only folders are left alone.">
+                Write current pictures as artist.jpg
+              </Help>
             </span>
             {writing ? (
               <span className="mt-1 flex items-center gap-2 text-muted" role="status">

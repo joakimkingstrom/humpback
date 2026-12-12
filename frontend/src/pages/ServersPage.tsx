@@ -22,7 +22,7 @@ import { formatCount, formatRelative } from '../format'
 import { openImportWizard } from '../importWizard'
 import { fieldClass, cardGrid } from '../components/looks'
 import { CountTiles, SyncPanel } from '../components/library'
-import { Badge, Button, Card, Notice, PageTitle, Spinner } from '../components/ui'
+import { Badge, Button, Card, Help, Notice, PageTitle, Spinner } from '../components/ui'
 import { useConfirm } from '../components/Confirm'
 import { Select } from '../components/Select'
 
@@ -78,10 +78,10 @@ function BringMine({ libraryId }: { libraryId: number }) {
     <div className="space-y-2 border-t border-border pt-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="min-w-0 flex-1">
-          <span className="block font-medium">Your ratings and plays</span>
-          <span className="block text-muted">
-            Bring them over to the library here, as they were when this library was last synced. Nothing is taken away, so it can be done
-            again.
+          <span className="block font-medium">
+            <Help text="Bring them over to the library here, as they were when this library was last synced. Nothing is taken away, so it can be done again.">
+              Your ratings and plays
+            </Help>
           </span>
         </span>
         <Button size="sm" variant="primary" busy={bring.isPending} onClick={() => bring.mutate(libraryId)}>
@@ -202,6 +202,7 @@ export function OwnFolderCard({ server, title }: { server?: Schemas['ServerOut']
   const busy = now?.scan_status === 'queued' || now?.scan_status === 'running'
   return (
     <Card
+      help="A library read straight from the music folder, by the files’ tags. Everyone here sees it, plays from it, and has their own ratings and plays on it."
       title={
         <span className="flex flex-wrap items-center gap-2">
           {title ?? now?.name ?? 'Your music'}
@@ -210,10 +211,6 @@ export function OwnFolderCard({ server, title }: { server?: Schemas['ServerOut']
       }
     >
       <div className="space-y-4">
-        <p className="text-sm text-muted">
-          A library read straight from the music folder, by the files&rsquo; tags. Everyone here sees it, plays from it, and has their own
-          ratings and plays on it.
-        </p>
         {library.isPending ? (
           <Spinner small />
         ) : library.isError ? (
@@ -299,9 +296,10 @@ export function OwnLibraryCard({ children }: { children?: ReactNode }) {
         {
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <span id="own-artist-pictures">
-              <span className="block font-medium">Artists&rsquo; pictures</span>
-              <span className="block text-muted">
-                Which comes first when an artist has both an artist.jpg in the folder and a picture brought over from Plex.
+              <span className="block font-medium">
+                <Help text="Which comes first when an artist has both an artist.jpg in the folder and a picture brought over from Plex.">
+                  Artists&rsquo; pictures
+                </Help>
               </span>
             </span>
             <Select
@@ -467,7 +465,7 @@ export function ServersPage({ firstRun = false, bare = false }: { firstRun?: boo
   return (
     <>
       {bare ? null : firstRun ? (
-        <PageTitle subtitle="Humpback plays from a music folder of its own. A Plex server can be connected to bring things over from.">
+        <PageTitle help="Humpback plays from a music folder of its own. A Plex server can be connected to bring things over from.">
           Get started
         </PageTitle>
       ) : (

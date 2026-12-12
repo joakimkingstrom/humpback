@@ -6,7 +6,7 @@ import { formatCount } from '../format'
 import { Dialog } from './Dialog'
 import { statTile } from './looks'
 import { Select } from './Select'
-import { Button, Notice, Spinner } from './ui'
+import { Button, Help, Notice, Spinner } from './ui'
 
 const DESTINATIONS: [keyof LyricsDestinations, string, string][] = [
   [
@@ -156,11 +156,9 @@ export function LyricsPanel({
           onChange={(e) => setAsFound(e.target.checked)}
         />
         <span>
-          Write lyrics as they're found
-          <span className="block text-xs text-muted">
-            One edit, written 50 tracks at a time while the lookup runs: if it stops, what it found is written already. Tracks looked up
-            before are written too, without asking LRCLIB again.
-          </span>
+          <Help text="One edit, written 50 tracks at a time while the lookup runs: if it stops, what it found is written already. Tracks looked up before are written too, without asking LRCLIB again.">
+            Write lyrics as they're found
+          </Help>
         </span>
       </label>
       <div className="flex flex-wrap items-center gap-3">

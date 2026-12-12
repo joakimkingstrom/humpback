@@ -547,11 +547,10 @@ export function AccentCard() {
   const set = (hex: string) => save.mutate({ accent: hex === BRAND ? null : hex })
   const isPreset = PRESETS.some(([, hex]) => hex === current)
   return (
-    <Card title="Accent colour">
-      <p className="mb-4 text-sm text-muted">
-        Used for buttons, links, stars and charts. It's saved to your account, so it follows you to other devices. Very light or dark
-        colours are adjusted a little so they stay readable in both themes.
-      </p>
+    <Card
+      help="Used for buttons, links, stars and charts. It's saved to your account, so it follows you to other devices. Very light or dark colours are adjusted a little so they stay readable in both themes."
+      title="Accent colour"
+    >
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Accent colour">
         {PRESETS.map(([name, hex]) => (
           <button
@@ -623,11 +622,10 @@ export function CoverTagsCard({ libraryId }: { libraryId: number }) {
   const summary = useFilesSummary(libraryId)
   if (!summary.data?.mapped || !summary.data.files) return null
   return (
-    <Card title="Covers">
-      <p className="mb-3 text-sm text-muted">
-        For tracks found to be covers of someone else’s (Settings → Services → Music), write whose track it is into the files: the “Original
-        artist” tag, which Picard and many players show. Only files that say something else are changed, and the whole run can be undone.
-      </p>
+    <Card
+      help="For tracks found to be covers of someone else’s (Settings → Services → Music), write whose track it is into the files: the “Original artist” tag, which Picard and many players show. Only files that say something else are changed, and the whole run can be undone."
+      title="Covers"
+    >
       <CoverTags libraryId={libraryId} canWrite={summary.data.tag_editing} />
     </Card>
   )
@@ -641,6 +639,7 @@ export function PlexSyncCard({ libraryId }: { libraryId: number }) {
   if (!summary.data) return null
   return (
     <Card
+      help="Make your files' tags match Plex across the whole library, before the folder is read into Humpback's own. Only tags that differ are changed, and the whole run can be undone."
       title="Plex's metadata"
       action={
         ready && (
@@ -650,10 +649,6 @@ export function PlexSyncCard({ libraryId }: { libraryId: number }) {
         )
       }
     >
-      <p className="mb-3 text-sm text-muted">
-        Make your files' tags match Plex across the whole library, before the folder is read into Humpback's own. Only tags that differ are
-        changed, and the whole run can be undone.
-      </p>
       {(!ready || setUp) && <PlexFiles libraryId={libraryId} />}
       {ready && (
         <div className={setUp ? 'mt-4 border-t border-border pt-4' : undefined}>

@@ -86,10 +86,6 @@ function Presets({ libraryId }: { libraryId: number }) {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted">
-        The looks people choose from for their playlists’ images. The default is used for playlists made in one click (the word cloud,
-        covers), and one is used for pre- and post-gig playlists.
-      </p>
       {error && <Notice tone="error">{errorMessage(error)}</Notice>}
       {/* The presets (a new one first), then the chosen one's settings, then its preview. */}
       <>

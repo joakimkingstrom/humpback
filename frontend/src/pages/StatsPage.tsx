@@ -242,11 +242,10 @@ export function StatsPage() {
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <MostSkipped libraryId={libraryId} range={range} />
           <SkipRate libraryId={libraryId} range={range} />
-          <Card title="Scrobbled, not in your library">
-            <p className="mb-3 text-xs text-muted">
-              The artists you&rsquo;ve listened to most, all time, that your library doesn&rsquo;t have. Click one for Lidarr, Last.fm or
-              gigs.
-            </p>
+          <Card
+            help="The artists you’ve listened to most, all time, that your library doesn’t have. Click one for Lidarr, Last.fm or gigs."
+            title="Scrobbled, not in your library"
+          >
             <ScrobbledMissing libraryId={libraryId} />
           </Card>
         </div>
@@ -289,7 +288,10 @@ function SkipRate({ libraryId, range }: { libraryId: number; range: string }) {
   const rate = useSkipRate(libraryId, range)
   const data = rate.data
   return (
-    <Card title="Skip rate">
+    <Card
+      help={`Of their plays here${data ? `, for artists played at least ${data.min_plays} times` : ''}. Last.fm and ListenBrainz plays aren't counted, since they don't say how much of a track was heard.`}
+      title="Skip rate"
+    >
       {rate.isPending ? (
         <Spinner small />
       ) : rate.isError ? (
@@ -324,10 +326,6 @@ function SkipRate({ libraryId, range }: { libraryId: number; range: string }) {
               ))}
             </ol>
           )}
-          <p className="mt-3 text-xs text-muted">
-            Of their plays here, for artists played at least {data!.min_plays} times. Last.fm and ListenBrainz plays aren't counted, since
-            they don't say how much of a track was heard.
-          </p>
         </>
       )}
     </Card>

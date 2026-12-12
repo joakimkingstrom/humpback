@@ -42,7 +42,7 @@ import { Segmented } from '../components/Segmented'
 import { Switch } from '../components/Switch'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
-import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
+import { Badge, Button, Card, Help, Notice, Spinner } from '../components/ui'
 import { formatAbout, formatCount, formatRelative, formatShare } from '../format'
 import { useQueryClient } from '@tanstack/react-query'
 
@@ -123,11 +123,9 @@ export function Analyser() {
         <div className="flex items-start justify-between gap-4">
           <span>
             <span id="sonic-quick-first" className="block font-medium">
-              Quick first
-            </span>
-            <span className="block text-muted">
-              Everything gets the quick level before anything gets a better one, so the whole library has starts, ends and a first idea of
-              its sound early.
+              <Help text="Everything gets the quick level before anything gets a better one, so the whole library has starts, ends and a first idea of its sound early.">
+                Quick first
+              </Help>
             </span>
           </span>
           <Switch on={now.quick_first === true} onChange={(on) => set({ quick_first: on })} labelledBy="sonic-quick-first" />
@@ -353,10 +351,6 @@ export function SonicPart({ part }: { part: SonicPartName }) {
   if (part === 'general')
     return (
       <div className="space-y-4">
-        <p className="text-sm text-muted">
-          Humpback’s own sonic analysis (the <code>sonic</code> service): how much of the library it has listened to and what it’s asked to
-          do. The dials and instruments it learns from your answers are on the pages beside this one.
-        </p>
         {me.data?.is_admin && <Analyser />}
         {me.data?.is_admin && <AnalyserModels />}
         <Card title="Analysis">

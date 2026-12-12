@@ -19,12 +19,11 @@ export function FontsCard() {
   const chosen = fonts?.[role] ?? null
   const set = (family: string | null) => save.mutate({ fonts: { heading: null, display: null, text: null, ...fonts, [role]: family } })
   return (
-    <Card title="Fonts">
+    <Card
+      help="Your own fonts for Humpback, saved to your account so they follow you to other devices. They come from this server, not from anyone else’s."
+      title="Fonts"
+    >
       <div className="space-y-4 text-sm">
-        <p className="text-muted">
-          Your own fonts for Humpback, saved to your account so they follow you to other devices. They come from this server, not from
-          anyone else&rsquo;s.
-        </p>
         <Segmented label="Which text" value={role} options={FONT_ROLES.map((r) => [r.role, r.label])} onChange={setRole} />
         <p className="text-muted">{part.about}</p>
         <div className="flex flex-wrap items-center gap-2">

@@ -7,7 +7,7 @@ import { Switch } from '../components/Switch'
 import { EqualiserCard } from '../components/EqualiserCard'
 import { ThemeOptions } from '../components/ThemeOptions'
 import { FontsCard } from '../components/FontsCard'
-import { Card, Columns } from '../components/ui'
+import { Card, Columns, Help } from '../components/ui'
 import { cardGrid } from '../components/looks'
 import { Stepper } from '../components/controls'
 import { useStyle, useTheme } from '../theme'
@@ -79,10 +79,9 @@ export function Playing({ part }: { part: PlayingPart }) {
           <div className="flex items-start justify-between gap-4">
             <span className="min-w-0">
               <span id="hold-does" className="block font-medium">
-                Holding a track, an album or an artist
-              </span>
-              <span className="block text-muted">
-                With a mouse or a finger, anywhere in Play. A ring fills while you hold, and a note says what it did.
+                <Help text="With a mouse or a finger, anywhere in Play. A ring fills while you hold, and a note says what it did.">
+                  Holding a track, an album or an artist
+                </Help>
               </span>
             </span>
             <span className="shrink-0">
@@ -115,11 +114,11 @@ export function Playing({ part }: { part: PlayingPart }) {
           <div className={`flex items-start justify-between gap-4 ${settings.tap === 'two' ? 'pointer-events-none opacity-50' : ''}`}>
             <span className="min-w-0">
               <span id="hold-swap" className="block font-medium">
-                Swap them
-              </span>
-              <span className="block text-muted">
-                A click on a track does what holding does, and holding it plays it. With nothing playing yet, a click still plays.
-                {settings.tap === 'two' && ' (Not with 2-tap, where a click opens the menu.)'}
+                <Help
+                  text={`A click on a track does what holding does, and holding it plays it. With nothing playing yet, a click still plays. ${settings.tap === 'two' && ' (Not with 2-tap, where a click opens the menu.)'}`}
+                >
+                  Swap them
+                </Help>
               </span>
             </span>
             <span className="shrink-0">
@@ -144,10 +143,10 @@ function History({ settings, put }: { settings: PlayerSettings; put: (patch: Par
       <label className="flex items-start gap-3 text-sm">
         <input type="checkbox" checked={settings.history} onChange={(e) => put({ history: e.target.checked })} className="mt-0.5" />
         <span>
-          <span className="font-medium">Record what plays</span>
-          <span className="block text-muted">
-            What you play goes into your listening history, and from there to any scrobbling (ListenBrainz, Last.fm). Off: nothing played is
-            recorded, for trying things out (a staging build) or listening privately. While it&rsquo;s off, the play bar says so.
+          <span className="font-medium">
+            <Help text="What you play goes into your listening history, and from there to any scrobbling (ListenBrainz, Last.fm). Off: nothing played is recorded, for trying things out (a staging build) or listening privately. While it’s off, the play bar says so.">
+              Record what plays
+            </Help>
           </span>
         </span>
       </label>
@@ -163,19 +162,18 @@ function Autoplay({ settings, put }: { settings: PlayerSettings; put: (patch: Pa
         <label className="flex items-start gap-3">
           <input type="checkbox" checked={settings.autoplay} onChange={(e) => put({ autoplay: e.target.checked })} className="mt-0.5" />
           <span>
-            <span className="font-medium">On</span>
-            <span className="block text-muted">
-              When what you started ends (an album, a playlist, an artist, a mix), something carries on. Not after tracks you picked one by
-              one, nor a radio (it goes on by itself).
+            <span className="font-medium">
+              <Help text="When what you started ends (an album, a playlist, an artist, a mix), something carries on. Not after tracks you picked one by one, nor a radio (it goes on by itself).">
+                On
+              </Help>
             </span>
           </span>
         </label>
         <div className={`flex flex-wrap items-center justify-between gap-3 ${settings.autoplay ? '' : 'pointer-events-none opacity-50'}`}>
           <span>
             <span id="autoplay-albums" className="block font-medium">
-              After an album
+              <Help text="Anything else (and an album with none after it): a radio of its last track.">After an album</Help>
             </span>
-            <span className="block text-muted">Anything else (and an album with none after it): a radio of its last track.</span>
           </span>
           <Segmented
             label="After an album"
@@ -198,8 +196,9 @@ function Autoplay({ settings, put }: { settings: PlayerSettings; put: (patch: Pa
             className="mt-0.5"
           />
           <span>
-            <span className="font-medium">Add to Recently played</span>
-            <span className="block text-muted">What autoplay starts goes into Play&rsquo;s Recently played, as what you start does.</span>
+            <span className="font-medium">
+              <Help text="What autoplay starts goes into Play’s Recently played, as what you start does.">Add to Recently played</Help>
+            </span>
           </span>
         </label>
         <p className="text-xs text-muted">The artist&rsquo;s next album is the one released after it (1970&rsquo;s, then 1971&rsquo;s).</p>
@@ -380,11 +379,10 @@ export function Fades() {
             <label className="flex items-start gap-3">
               <input type="checkbox" checked={settings.fades} onChange={(e) => put({ fades: e.target.checked })} className="mt-0.5" />
               <span>
-                <span className="font-medium">Sweet fades</span>
-                <span className="block text-muted">
-                  Each track fades into the next, overlapping its quiet ending with the next one's quiet intro (from the loudness analysis),
-                  so the music hardly dips and nothing loud is cut off. Without that analysis it's a plain crossfade. Tracks that follow
-                  each other on an album stay gapless.
+                <span className="font-medium">
+                  <Help text="Each track fades into the next, overlapping its quiet ending with the next one's quiet intro (from the loudness analysis), so the music hardly dips and nothing loud is cut off. Without that analysis it's a plain crossfade. Tracks that follow each other on an album stay gapless.">
+                    Sweet fades
+                  </Help>
                 </span>
               </span>
             </label>
@@ -425,7 +423,11 @@ export function Fades() {
               </div>
             ))}
             <div className={`flex flex-wrap items-center gap-3 ${settings.skip_fade || settings.hold_fade ? '' : 'opacity-50'}`}>
-              <span className="font-medium">Its fade takes</span>
+              <span className="font-medium">
+                <Help text="The track playing fades out over this long, and the next one comes in as a sweet fade brings it in.">
+                  Its fade takes
+                </Help>
+              </span>
               <FadeLength
                 value={settings.skip_fade_seconds}
                 min={1}
@@ -434,9 +436,6 @@ export function Fades() {
                 disabled={!settings.skip_fade && !settings.hold_fade}
                 onSave={(skip_fade_seconds) => put({ skip_fade_seconds })}
               />
-              <span className="basis-full text-muted">
-                The track playing fades out over this long, and the next one comes in as a sweet fade brings it in.
-              </span>
             </div>
           </div>
         </Card>
@@ -455,10 +454,10 @@ export function Radios() {
           <Card title="The bridge DJ">
             <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
               <span>
-                <span className="block font-medium">Tracks it puts between two of yours</span>
-                <span className="block text-muted">
-                  The fewest for two a little apart, the most for two far apart, on what's playing and on stations. Two that already sound
-                  alike get none: the queue says they’re already close enough.
+                <span className="block font-medium">
+                  <Help text="The fewest for two a little apart, the most for two far apart, on what's playing and on stations. Two that already sound alike get none: the queue says they’re already close enough.">
+                    Tracks it puts between two of yours
+                  </Help>
                 </span>
               </span>
               <span className="flex items-center gap-2">
@@ -487,12 +486,12 @@ export function Radios() {
         }
       />
       <div className={cardGrid}>
-        <Card title="MOAR!" className="lg:col-start-2">
+        <Card
+          help="One more track, next: one like what's playing (also chosen from its own menu, in the bar). It's extra, so a station or DJ carries on as it was: the DJ doesn't play off it."
+          title="MOAR!"
+          className="lg:col-start-2"
+        >
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-            <span className="text-muted">
-              One more track, next: one like what's playing (also chosen from its own menu, in the bar). It's extra, so a station or DJ
-              carries on as it was: the DJ doesn't play off it.
-            </span>
             <Segmented
               label="What MOAR! adds"
               value={settings.moar_mode}
@@ -529,10 +528,10 @@ export function PlayLayout() {
             <label className="flex items-start gap-3 text-sm">
               <input type="checkbox" checked={settings.sidebar} onChange={(e) => put({ sidebar: e.target.checked })} className="mt-0.5" />
               <span>
-                <span className="font-medium">Sidebar</span>
-                <span className="block text-muted">
-                  Beside the page: your saved sessions, what you've pinned (from the menus of artists, albums, playlists and radios), your
-                  radios and your playlists.
+                <span className="font-medium">
+                  <Help text="Beside the page: your saved sessions, what you've pinned (from the menus of artists, albums, playlists and radios), your radios and your playlists.">
+                    Sidebar
+                  </Help>
                 </span>
               </span>
             </label>
@@ -714,10 +713,10 @@ export function Appearance() {
                 }}
               />
               <span>
-                <span className="font-medium">Use this theme and style on all your devices</span>
-                <span className="block text-xs text-muted">
-                  Saved to your account, so every device you sign in on follows it (System becomes the theme it shows now). Off: each
-                  browser keeps its own.
+                <span className="font-medium">
+                  <Help text="Saved to your account, so every device you sign in on follows it (System becomes the theme it shows now). Off: each browser keeps its own.">
+                    Use this theme and style on all your devices
+                  </Help>
                 </span>
               </span>
             </label>

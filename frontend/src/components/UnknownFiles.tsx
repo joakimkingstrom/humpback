@@ -73,9 +73,8 @@ export function UnknownFiles({ libraryId, canWrite, isAdmin }: { libraryId: numb
   const folders = files.data?.folders ?? []
 
   return (
-    <Card title="Unknown files">
+    <Card help="Find out what tracks are by what they sound like (AcoustID and MusicBrainz), then write their tags." title="Unknown files">
       <div className="space-y-3 text-sm">
-        <p className="text-muted">Find out what tracks are by what they sound like (AcoustID and MusicBrainz), then write their tags.</p>
         <Segmented
           value={kind}
           options={KINDS}

@@ -40,10 +40,6 @@ function Discover({ libraryId }: { libraryId: number }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <p className="max-w-2xl text-sm text-muted">
-          Artists you don't have yet that are said to be similar to the ones you do. The more of your artists they're like, the higher they
-          come; your own listens to them (scrobbles count too) break ties.
-        </p>
         <Segmented
           label="Show"
           value={view}

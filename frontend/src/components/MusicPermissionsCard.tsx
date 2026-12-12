@@ -141,12 +141,11 @@ export function MusicPermissionsCard() {
   const shown = draft ?? fallback
   const error = setDefault.error ?? setOwn.error
   return (
-    <Card title="Music requests">
+    <Card
+      help="Who may ask for music to be added (Library → Explore → Requests), and who may add it themselves. Admins always add, without limits."
+      title="Music requests"
+    >
       <div className="space-y-5 text-sm">
-        <p className="text-muted">
-          Who may ask for music to be added (Library → Explore → Requests), and who may add it themselves. Admins always add, without
-          limits.
-        </p>
         <div className="space-y-3">
           <p className="font-medium">Everyone, unless set below</p>
           <PermissionEditor value={shown} onChange={setDraft} />

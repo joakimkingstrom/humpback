@@ -115,11 +115,6 @@ function Lists({ libraryId }: { libraryId: number }) {
   const loved = stars(r.loved)
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted">
-        Tracks where your ratings and your plays disagree: either the rating is wrong, or the track is worth finding again. Change a rating
-        here and the track leaves the list, or hide it if you'd rather not see it (it's left out of the forgotten favourites playlist too).
-        Plays include your whole history, imports too.
-      </p>
       <label className="flex items-center gap-2 text-sm text-muted">
         <input type="checkbox" checked={includeHidden} onChange={(e) => setIncludeHidden(e.target.checked)} />
         Show hidden tracks

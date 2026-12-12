@@ -159,12 +159,11 @@ export function ProfilePage() {
       <Columns
         left={
           <>
-            <Card title="Notifications">
+            <Card
+              help="The bell in the header tells you when one of your connections stops working: a server, a scrobble service, a calendar link."
+              title="Notifications"
+            >
               <div className="space-y-3">
-                <p className="text-sm text-muted">
-                  The bell in the header tells you when one of your connections stops working: a server, a scrobble service, a calendar
-                  link.
-                </p>
                 {p.is_admin && (
                   <Toggle
                     label="This Humpback's services too"
