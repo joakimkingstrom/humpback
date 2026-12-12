@@ -1,18 +1,16 @@
-import { PlexOnly } from './PlexOnly'
 import { Link } from 'react-router'
-import { errorMessage, type Schemas } from '../api/client'
+import { type Schemas } from '../api/client'
 import { useState } from 'react'
-import { useAlbumFiles, useFilesSummary, useSetTagEditing, useStartScan, type TrackFile } from '../api/files'
+import { useAlbumFiles, useFilesSummary, type TrackFile } from '../api/files'
 import { MusicBrainzLookup } from './MusicBrainzLookup'
 import { AlbumArtworkCard } from './FileArtwork'
 import { JobStop } from './JobStop'
 import { AlbumNfo } from './NfoCards'
-import { PlexSync } from './PlexSync'
 import { RenameFiles } from './RenameFiles'
 import { TagEditor, TagHistory } from './TagEditor'
-import { formatCount, formatDuration, formatRelative } from '../format'
+import { formatCount, formatDuration } from '../format'
 import { Tooltip } from './Tooltip'
-import { Button, Card, Notice, Spinner } from './ui'
+import { Button, Card } from './ui'
 
 /** A scan of the music folder under way: how far it's got, and stopping it. */
 export function ScanProgress({ active }: { active: NonNullable<Schemas['FilesSummaryOut']['active']> }) {
@@ -45,76 +43,6 @@ export function ScanProgress({ active }: { active: NonNullable<Schemas['FilesSum
   )
 }
 
-/** Scanning the music folder's tags (in the worker), with progress and the last result. */
-export function ScanCard({ serverId }: { serverId: number }) {
-  const summary = useFilesSummary(serverId)
-  const start = useStartScan(serverId)
-  const setEditing = useSetTagEditing(serverId)
-  if (summary.isPending) return <Spinner />
-  if (summary.isError) return <Notice tone="error">{errorMessage(summary.error)}</Notice>
-  const s = summary.data
-  const active = s.active
-  return (
-    <Card title="Folder scans">
-      <div className="space-y-3 text-sm">
-        <p className="text-muted">
-          The worker reads the music folder: every music file's tags (so album pages can show them), and the lyrics, .nfo files, cover and
-          artist images, and video covers beside them. Nothing is changed in the files. Later scans only read new and changed files.
-        </p>
-        {!s.mapped ? (
-          <Notice>Set up the music folder first.</Notice>
-        ) : active ? (
-          <ScanProgress active={active} />
-        ) : (
-          <>
-            {s.files > 0 && (
-              <p>
-                {formatCount(s.files)} files, {formatCount(s.matched)} of them tracks in the library
-                {s.errors > 0 && <span className="text-danger">; {formatCount(s.errors)} couldn't be read</span>}.
-              </p>
-            )}
-            {s.last?.status === 'failed' &&
-              (s.last.stop_requested ? (
-                <p className="text-xs text-muted">{s.last.error}</p>
-              ) : (
-                <Notice tone="error">The last scan stopped: {s.last.error}</Notice>
-              ))}
-            {s.last?.status === 'succeeded' && s.last.finished_at && (
-              <p className="text-xs text-muted">
-                Last scanned {formatRelative(s.last.finished_at)}
-                {videoCovers(s.last.stats)}.
-              </p>
-            )}
-            <Button variant="primary" busy={start.isPending} onClick={() => start.mutate()}>
-              {s.files ? 'Scan again' : 'Scan the music folder'}
-            </Button>
-          </>
-        )}
-        {start.isError && <Notice tone="error">{errorMessage(start.error)}</Notice>}
-        {s.mapped && (
-          <div className="space-y-1 border-t border-border pt-3">
-            <label className="flex items-center gap-2 font-medium">
-              <input
-                type="checkbox"
-                checked={s.tag_editing}
-                disabled={setEditing.isPending}
-                onChange={(e) => setEditing.mutate(e.target.checked)}
-              />
-              Allow changing files (tags, names, and folders)
-            </label>
-            <p className="text-xs text-muted">
-              Lets Humpback change your music files: edit tags, write a MusicBrainz release into them, and rename or move them. Changes are
-              made by the worker after you've reviewed them; every change is recorded and can be undone, and nothing changed elsewhere is
-              overwritten.
-            </p>
-            {setEditing.isError && <Notice tone="error">{errorMessage(setEditing.error)}</Notice>}
-          </div>
-        )}
-      </div>
-    </Card>
-  )
-}
-
 const COLUMNS: [keyof TrackFile['plex'] & string, string][] = [
   ['track', '#'],
   ['title', 'Title'],
@@ -133,12 +61,6 @@ function show(value: unknown): string {
 function fileValue(file: TrackFile, field: string): unknown {
   const tags = file.tags as Record<string, unknown>
   return field === 'year' ? (typeof tags.date === 'string' ? tags.date.slice(0, 4) : null) : tags[field]
-}
-
-/** ", with 3 video covers": what the last scan found besides songs (cover.mp4...). */
-function videoCovers(stats: Record<string, unknown>) {
-  const n = Number(stats.videos ?? 0)
-  return n > 0 ? `, with ${formatCount(n)} video ${n === 1 ? 'cover' : 'covers'}` : ''
 }
 
 /** An album's songs with the tags in their files, where they differ from Plex highlighted. */
@@ -293,10 +215,9 @@ export function AlbumFiles({ serverId, albumKey }: { serverId: number; albumKey:
   )
 }
 
-/** An artist's files: make their tags match Plex (server owners, once scanned). */
+/** An artist's files: rename them into folders (server owners, once scanned). */
 export function ArtistFiles({ serverId, artistKey }: { serverId: number; artistKey: number }) {
   const summary = useFilesSummary(serverId)
-  const [open, setOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
   if (!summary.data?.mapped || !summary.data.files) return null
   return (
@@ -309,21 +230,10 @@ export function ArtistFiles({ serverId, artistKey }: { serverId: number; artistK
           <Button variant="secondary" size="sm" onClick={() => setRenaming(true)}>
             Rename files…
           </Button>
-          {!open && (
-            <PlexOnly>
-              <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
-                Take tags from Plex…
-              </Button>
-            </PlexOnly>
-          )}
         </span>
       }
     >
-      {open ? (
-        <PlexSync serverId={serverId} scope="artist" scopeKey={artistKey} canWrite={summary.data.tag_editing} />
-      ) : (
-        <p className="text-sm text-muted">Rename this artist's files into folders, or edit their tags album by album.</p>
-      )}
+      <p className="text-sm text-muted">Rename this artist's files into folders, or edit their tags album by album.</p>
       {renaming && (
         <RenameFiles
           serverId={serverId}

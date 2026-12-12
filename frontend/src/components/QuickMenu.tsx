@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { useMe, usePlayerSettings } from '../api/hooks'
-import { imageUrl, useIsOwn, useSongVersions } from '../api/library'
+import { imageUrl, useSongVersions } from '../api/library'
 import { stationPicture } from '../api/radio'
 import { playTrack, stopAudio, unlockAudio, useAudio } from '../audio'
 import { canEditQueue, setItemRating, usePlayer } from '../player/engine'
@@ -158,7 +158,6 @@ function Menu({
   const pin = pinFor(t)
   const sharing = useSharing()
   const me = useMe()
-  const own = useIsOwn()
   const audio = useAudio()
   const previewing = t.kind === 'song' && audio.key === `track:${t.serverId}:${t.key}` && audio.status !== 'idle'
   // Its pages: the actions, or the playlists to add it to.
@@ -199,7 +198,7 @@ function Menu({
     cover: t.kind === 'song' && me.data?.is_admin ? () => onCover({ serverId: t.serverId, key: t.key }) : undefined,
     // (Not in Play: nothing there edits the library.)
     merge:
-      (t.kind === 'artist' || t.kind === 'album') && me.data?.is_admin && own && !pathname.startsWith('/play')
+      (t.kind === 'artist' || t.kind === 'album') && me.data?.is_admin && !pathname.startsWith('/play')
         ? () => onMerge({ serverId: t.serverId, kind: t.kind, key: t.key, title: t.title })
         : undefined,
   })

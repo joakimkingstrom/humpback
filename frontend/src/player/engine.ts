@@ -120,7 +120,7 @@ type Saved = {
   radio?: { played: number[]; ids: number[] }
 }
 
-const SOURCES: string[] = ['songs', 'album', 'playlist', 'artist', 'collection']
+const SOURCES: string[] = ['songs', 'album', 'playlist', 'artist']
 function loadSaved(): Partial<Saved> {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? '{}') as Partial<Saved>
@@ -946,7 +946,7 @@ export function setPlayerOptions(next: PlayerOptions) {
   Object.assign(options, next)
 }
 
-/** Start playing something: songs, an album, a playlist, an artist or a collection. (A
+/** Start playing something: songs, an album, a playlist or an artist. (A
  * station starts with `startStation`.) */
 export async function start(serverId: number, what: QueueSource, label: string | null = null): Promise<void> {
   keepBefore()

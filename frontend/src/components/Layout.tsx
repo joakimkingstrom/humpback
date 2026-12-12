@@ -21,7 +21,7 @@ import { iconButton } from './looks'
 import { usePageKey } from '../reload'
 import { FIN_WAVE, WAVE_MS } from '../brand'
 import { Loader, Mark, Wordmark } from './Mark'
-import { Avatar, Button, Card, Spinner } from './ui'
+import { Avatar, Button, Spinner } from './ui'
 import { useAppTime } from '../appTime'
 import { NotificationBell } from './NotificationBell'
 import { AchievementCelebration } from './Achievements'
@@ -34,7 +34,6 @@ import { QuickMenu } from './QuickMenu'
 import { GetStarted } from './GetStarted'
 import { applyFonts } from '../fonts'
 import { ImportWizard } from './ImportWizard'
-import { openGetStarted } from '../getStarted'
 import { TourHost, TourOffer } from './Tour'
 import { useCastSettings } from '../api/cast'
 import { initCast } from '../player/cast'
@@ -68,7 +67,6 @@ const PLAY_NAV: (NavItem | NavGroup)[] = [
     items: [
       { to: '/play/radios', label: 'Radios' },
       { to: '/library/playlists', label: 'Playlists' },
-      { to: '/play/collections', label: 'Collections' },
       { to: '/play/share', label: 'Share' },
     ],
   },
@@ -167,53 +165,13 @@ function ModeSwitch({ play }: { play: boolean }) {
   )
 }
 
-/** Play with a Plex server's library chosen: nothing of it plays, so the way on instead (to
- * the library of our own, or to making one). */
-function NotPlayed({
-  name,
-  own,
-  admin,
-  choose,
-}: {
-  name: string
-  own: { id: number; name: string } | undefined
-  admin: boolean
-  choose: (id: number) => void
-}) {
-  return (
-    <div className="mx-auto max-w-xl">
-      <Card title="Nothing plays from Plex">
-        <p className="mb-4 text-sm text-muted">
-          {name} is a Plex library: it&rsquo;s here to bring things over from, and isn&rsquo;t played.{' '}
-          {own
-            ? `Your music plays from ${own.name}.`
-            : admin
-              ? 'Point Humpback at the music folder, then bring over what you want to keep.'
-              : 'An admin can point Humpback at the music folder.'}
-        </p>
-        {own ? (
-          <Button variant="primary" onClick={() => choose(own.id)}>
-            Play from {own.name}
-          </Button>
-        ) : (
-          admin && (
-            <Button variant="primary" onClick={openGetStarted}>
-              Get started
-            </Button>
-          )
-        )}
-      </Card>
-    </div>
-  )
-}
-
 export function Layout() {
   const { data: me, isPending, isError, refetch, isRefetching } = useMe()
   const play = usePlayMode()
   // (A reload draws the page afresh: see reload.ts.)
   const pageKey = usePageKey()
   const playerSettings = usePlayerSettings()
-  const { servers, active, choose } = useActiveServer()
+  const { active } = useActiveServer()
   // The engine follows the fade settings.
   useEffect(
     () =>
@@ -485,16 +443,7 @@ export function Layout() {
                   </div>
                 }
               >
-                {play && !settingsPage && active && active.kind !== 'own' ? (
-                  <NotPlayed
-                    name={active.name}
-                    own={(servers.data ?? []).find((s) => s.kind === 'own')}
-                    admin={Boolean(me.is_admin)}
-                    choose={choose}
-                  />
-                ) : (
-                  <Outlet />
-                )}
+                <Outlet />
               </Suspense>
             </main>
           </div>

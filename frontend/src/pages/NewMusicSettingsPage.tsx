@@ -15,7 +15,7 @@ const WRITES: [keyof Write, string][] = [
 
 /** Common → Library → Scans (server owners): what's done when new artists and albums arrive
  * in the library, after each library sync. */
-export function NewMusicCard({ serverId, own = false }: { serverId: number; own?: boolean }) {
+export function NewMusicCard({ serverId }: { serverId: number }) {
   const found = useNewMusic(serverId)
   const save = useSetNewMusic(serverId)
   if (found.isPending) return <Spinner />
@@ -28,9 +28,9 @@ export function NewMusicCard({ serverId, own = false }: { serverId: number; own?
     <Card title="Actions on import">
       <div className="space-y-4 text-sm">
         <p className="text-muted">
-          After each {own ? 'scan of the music folders' : 'library sync'}, Humpback can do these for artists and albums new in your library
-          {own ? ' (in the folders that have Actions on import on, in their settings)' : ''}. Only what’s added from the moment you turn one
-          on counts as new; you’re told what was done, and the jobs show on{' '}
+          After each scan of the music folders, Humpback can do these for artists and albums new in your library (in the folders that have
+          Actions on import on, in their settings). Only what’s added from the moment you turn one on counts as new; you’re told what was
+          done, and the jobs show on{' '}
           <Link to="/settings/about/jobs" className="underline hover:text-text">
             Jobs
           </Link>

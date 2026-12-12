@@ -6,7 +6,6 @@ import { Segmented } from '../components/Segmented'
 import { TabNav } from '../components/TabNav'
 import { NewButton } from '../components/NewButton'
 import { PageTitle } from '../components/ui'
-import { Select } from '../components/Select'
 import type { Schemas } from '../api/client'
 
 /** A page under Library, Edit or Explore. */
@@ -47,20 +46,6 @@ const LIBRARY_GROUPS: LibraryGroup[] = [
   },
 ]
 
-/** Which server's library (when there's more than one). */
-function ServerPicker({
-  servers,
-  active,
-  choose,
-}: {
-  servers: Schemas['ServerOut'][]
-  active: Schemas['ServerOut']
-  choose: (id: number) => void
-}) {
-  if (servers.length < 2) return null
-  return <Select label="Server" value={active.id} onChange={choose} options={servers.map((s) => ({ value: s.id, label: s.name }))} />
-}
-
 const SHARED_VIEWS: ['all' | 'mine', string][] = [
   ['all', 'Everything'],
   ['mine', 'Only mine'],
@@ -93,7 +78,7 @@ function SharedView({ server }: { server: Schemas['ServerOut'] }) {
  * row, and the chosen one's pages on a row of their own below. No page title: the header's
  * Library is enough (the page's name is there for screen readers). */
 export function LibraryLayout() {
-  const { servers, active, choose } = useActiveServer()
+  const { active } = useActiveServer()
   const { pathname } = useLocation()
   const play = usePlayMode()
   // Rate fills a phone's screen on its own (see Layout), so the tabs step aside.
@@ -149,7 +134,6 @@ export function LibraryLayout() {
           {active && (
             <div className="mb-1.5 flex shrink-0 items-center gap-2">
               <SharedView server={active} />
-              <ServerPicker servers={servers.data ?? []} active={active} choose={choose} />
             </div>
           )}
         </div>

@@ -15,7 +15,16 @@ const fetchMock = vi.fn(async (input: Request | string) => {
   const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
   if (url.pathname === '/api/servers')
     return json([
-      { id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] },
+      {
+        id: 1,
+        machine_identifier: 'm',
+        name: 'Home',
+        is_owner: true,
+        approved: true,
+        connection_kind: 'local',
+        kind: 'own',
+        music_section_keys: ['3'],
+      },
     ])
   if (url.pathname === '/api/servers/1/artwork/jobs') return json(jobs)
   if (url.pathname === '/api/servers/1/files/lyrics/latest') return json(lyrics)

@@ -15,9 +15,9 @@ photos_router = APIRouter(prefix="/api/band-member-photos", tags=["library"])
 
 ArtistSort = Literal["title", "popularity", "plays", "rating", "added", "country"]
 AlbumSort = Literal["artist", "title", "newest", "oldest", "added", "rating", "plays", "popularity"]
-# (composite: a Plex mix's or collection's picture, its covers together)
+# (composite: a Plex mix's picture, its covers together)
 IMAGE_PATH = re.compile(
-    r"^/(?:library/(?:metadata|collections)/\d+/(?:thumb|art|composite)|playlists/\d+/composite)"
+    r"^/(?:library/metadata/\d+/(?:thumb|art|composite)|playlists/\d+/composite)"
     r"(?:/\d+)?$"
     # (a picture of a library of Humpback's own: humpback.own_client)
     # (p<n>/: one a paired server has, for what it shares: humpback.federation.shared)

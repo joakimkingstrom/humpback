@@ -1101,46 +1101,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/collections": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Collections
-         * @description Plex's collections in the music libraries you use, by title (made and changed in Plex).
-         */
-        get: operations["list_collections_api_servers__server_id__library_collections_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/servers/{server_id}/library/collections/{rating_key}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Collection
-         * @description A collection and what's in it (its albums, artists or tracks, in its order).
-         */
-        get: operations["get_collection_api_servers__server_id__library_collections__rating_key__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/servers/{server_id}/image": {
         parameters: {
             query?: never;
@@ -10963,55 +10923,6 @@ export interface components {
             /** Listens */
             listens: number;
         };
-        /** CollectionDetailOut */
-        CollectionDetailOut: {
-            collection: components["schemas"]["CollectionOut"];
-            /** Items */
-            items: components["schemas"]["CollectionItemOut"][];
-        };
-        /**
-         * CollectionItemOut
-         * @description An album, artist or track in a collection.
-         */
-        CollectionItemOut: {
-            /** Rating Key */
-            rating_key: number;
-            /** Title */
-            title: string;
-            /** Thumb */
-            thumb: string | null;
-            /**
-             * Subtitle
-             * @description An album's or a track's artist.
-             */
-            subtitle?: string | null;
-            /** Artist Rating Key */
-            artist_rating_key?: number | null;
-            /** Year */
-            year?: number | null;
-        };
-        /**
-         * CollectionOut
-         * @description One of Plex's collections in a music library.
-         */
-        CollectionOut: {
-            /** Rating Key */
-            rating_key: number;
-            /** Title */
-            title: string;
-            /** Thumb */
-            thumb: string | null;
-            /**
-             * Kind
-             * @description What it collects.
-             * @enum {string}
-             */
-            kind: "album" | "artist" | "track";
-            /** Count */
-            count: number;
-            /** Summary */
-            summary?: string | null;
-        };
         /** ColourFamily */
         ColourFamily: {
             /**
@@ -17685,20 +17596,19 @@ export interface components {
         };
         /**
          * QueueCreate
-         * @description What to play: songs (in this order), an album, a playlist, an artist or a
-         *     collection.
+         * @description What to play: songs (in this order), an album, a playlist or an artist.
          */
         QueueCreate: {
             /**
              * Kind
              * @enum {string}
              */
-            kind: "songs" | "album" | "playlist" | "artist" | "collection";
+            kind: "songs" | "album" | "playlist" | "artist";
             /** Rating Keys */
             rating_keys?: number[];
             /**
              * Key
-             * @description The album, playlist, artist or collection.
+             * @description The album, playlist or artist.
              */
             key?: number | null;
             /**
@@ -23672,69 +23582,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HeardSoFarOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_collections_api_servers__server_id__library_collections_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                server_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CollectionOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_collection_api_servers__server_id__library_collections__rating_key__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                server_id: number;
-                rating_key: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CollectionDetailOut"];
                 };
             };
             /** @description Validation Error */

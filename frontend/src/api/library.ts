@@ -1,5 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, unwrap, type Schemas } from './client'
 import { useServers } from './hooks'
 import { localTimeZone } from './stats'
@@ -22,65 +22,17 @@ export const libraryKeys = {
   album: (serverId: number, key: number) => ['servers', serverId, 'library', 'album', key] as const,
 }
 
-const ACTIVE_SERVER_KEY = 'humpback.activeServer'
-
-function readStoredServer(): number | null {
-  try {
-    const raw = localStorage.getItem(ACTIVE_SERVER_KEY)
-    return raw ? Number(raw) : null
-  } catch {
-    return null
-  }
-}
-
-// The picked server, shared by every component that asks (the Library header's picker and
-// the page under it), and remembered in localStorage.
-let storedServer: number | null = readStoredServer()
-const serverListeners = new Set<() => void>()
-function subscribeServer(listener: () => void) {
-  serverListeners.add(listener)
-  return () => {
-    serverListeners.delete(listener)
-  }
-}
-function setStored(id: number) {
-  storedServer = id
-  for (const listener of serverListeners) listener()
-}
-
-/** The server the library pages show: the last one picked, else the first with a library. */
-/** Whether the library in use is one of Humpback's own (a music folder), not a Plex server:
- * pages say and offer different things for the two. */
-export function useIsOwn() {
-  return useActiveServer().active?.kind === 'own'
-}
-
 /** Whether a Plex server is connected at all (Plex's own settings show only then). */
 export function usePlexConnected() {
   return (useServers().data ?? []).some((s) => s.kind !== 'own')
 }
 
+/** The library the pages show: Humpback's own (a music folder). A Plex server that's still
+ * connected is only there to bring things over from, and is never it. */
 export function useActiveServer() {
   const servers = useServers()
-  const stored = useSyncExternalStore(subscribeServer, () => storedServer)
-  const list = servers.data ?? []
-  // (The library of our own first: a Plex server's is only there to be brought over.)
-  const active =
-    list.find((s) => s.id === stored) ??
-    list.find((s) => s.kind === 'own') ??
-    list.find((s) => s.music_section_keys.length > 0) ??
-    list[0] ??
-    null
-
-  const choose = (id: number) => {
-    setStored(id)
-    try {
-      localStorage.setItem(ACTIVE_SERVER_KEY, String(id))
-    } catch {
-      // storage unavailable; the choice lasts for this page only
-    }
-  }
-  return { servers, active, choose }
+  const active = (servers.data ?? []).find((s) => s.kind === 'own') ?? null
+  return { servers, active }
 }
 
 /** Plex artwork through the backend's image proxy (which adds the user's own token). */

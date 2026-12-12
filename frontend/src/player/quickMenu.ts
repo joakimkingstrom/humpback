@@ -54,8 +54,6 @@ export type MenuTarget =
   | { kind: 'radio'; serverId: number; station: RadioStation; title: string }
   /** An artist who isn't in the library (a similar one): to add, look up, or find gigs of. */
   | { kind: 'outside'; serverId: number; title: string }
-  /** One of Plex's collections. */
-  | { kind: 'collection'; serverId: number; key: number; title: string; thumb?: string | null }
 
 export type Open = { target: MenuTarget; x: number; y: number }
 let open: Open | null = null
@@ -366,13 +364,6 @@ export function menuItems(
       items.push({ id, label, icon, action: () => void window.open(url, '_blank', 'noopener'), out: true })
     outside('lastfm', 'Open on Last.fm', ICONS.web, `https://www.last.fm/music/${name.replace(/%20/g, '+')}`)
     outside('gigs', 'Find gigs on Songkick', ICONS.ticket, `https://www.songkick.com/search?type=artists&query=${name}`)
-    return items
-  }
-  if (t.kind === 'collection') {
-    add('play', 'Play', ICONS.play, () => start(t.serverId, { kind: 'collection', key: t.key }, t.title))
-    add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.serverId, { kind: 'collection', key: t.key, shuffle: true }, t.title))
-    if (ctx.path !== `/play/collections/${t.key}`)
-      add('collection', 'Go to the collection', ICONS.queue, () => ctx.go(`/play/collections/${t.key}`))
     return items
   }
   if (t.kind === 'radio') {

@@ -36,6 +36,7 @@ it('turns on what happens to new music, and says what it needs', async () => {
             is_owner: true,
             approved: true,
             connection_kind: 'local',
+            kind: 'own',
             music_section_keys: ['3'],
           },
         ])

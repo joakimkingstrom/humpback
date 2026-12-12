@@ -29,11 +29,6 @@ const { ArtworkPage } = pages(() => import('./pages/ArtworkPage'), 'ArtworkPage'
 const { HistoryLayout, ListensPage } = pages(() => import('./pages/HistoryPage'), 'HistoryLayout', 'ListensPage')
 const { TracksPage } = pages(() => import('./pages/TracksPage'), 'TracksPage')
 const { ShareMixesPage } = pages(() => import('./pages/ShareMixesPage'), 'ShareMixesPage')
-const { PlayCollectionPage, PlayCollectionsPage } = pages(
-  () => import('./pages/PlayCollections'),
-  'PlayCollectionPage',
-  'PlayCollectionsPage',
-)
 const { PlayRadiosPage } = pages(() => import('./pages/PlayPages'), 'PlayRadiosPage')
 const { AlbumPage, ArtistPage, LibraryAlbumsPage, LibraryArtistsPage, LibraryPage } = pages(
   () => import('./pages/LibraryPage'),
@@ -130,8 +125,6 @@ const router = createBrowserRouter([
       { path: 'play', element: <PlayHomePage /> },
       { path: 'play/tracks', element: <TracksPage /> },
       { path: 'play/share', element: <ShareMixesPage /> },
-      { path: 'play/collections', element: <PlayCollectionsPage /> },
-      { path: 'play/collections/:key', element: <PlayCollectionPage /> },
       { path: 'play/radios', element: <PlayRadiosPage /> },
       { path: 'play/rediscover', element: <PlayRediscoverPage /> },
       { path: 'play/radios/:id', element: <StationEditorPage /> },

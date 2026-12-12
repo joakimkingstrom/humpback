@@ -131,10 +131,6 @@ class FakeLibrary:
         self.items: dict[int, dict[str, Any]] = {}
         self.details: dict[int, dict[str, Any]] = {}
         self.hidden_from: dict[int, set[str]] = {}
-        # Plex collections in the library: of albums (made in Plex).
-        self.collections: dict[int, dict[str, Any]] = {
-            900: {"title": "Summer", "subtype": "album", "children": [201, 200]}
-        }
         self.state: dict[str, dict[int, dict[str, Any]]] = {t: {} for t in SERVER_TOKENS}
         self.activity_filters_supported = True
         self.multi_key_metadata = True
@@ -289,35 +285,6 @@ class FakeLibrary:
             json={"MediaContainer": {"size": len(page), "totalSize": len(items), "Metadata": page}},
         )
 
-    def _collection(self, key: int) -> dict[str, Any]:
-        c = self.collections[key]
-        return {
-            "ratingKey": str(key),
-            "type": "collection",
-            "title": c["title"],
-            "subtype": c["subtype"],
-            "librarySectionID": int(SECTION),
-            "childCount": len(c["children"]),
-            "thumb": f"/library/collections/{key}/composite/1",
-        }
-
-    def collections_list(self, request: httpx.Request) -> httpx.Response:
-        if request.headers.get("X-Plex-Token", "") not in SERVER_TOKENS:
-            return httpx.Response(401)
-        found = [self._collection(k) for k in self.collections]
-        return httpx.Response(200, json={"MediaContainer": {"size": len(found), "Metadata": found}})
-
-    def collection_children(self, request: httpx.Request) -> httpx.Response:
-        token = request.headers.get("X-Plex-Token", "")
-        if token not in SERVER_TOKENS:
-            return httpx.Response(401)
-        key = int(request.url.path.split("/")[3])
-        if key not in self.collections:
-            return httpx.Response(404)
-        visible = {int(i["ratingKey"]): i for i in self._visible(token)}
-        found = [visible[k] for k in self.collections[key]["children"] if k in visible]
-        return httpx.Response(200, json={"MediaContainer": {"size": len(found), "Metadata": found}})
-
     def metadata(self, request: httpx.Request) -> httpx.Response:
         token = request.headers.get("X-Plex-Token", "")
         if token not in SERVER_TOKENS:
@@ -326,10 +293,6 @@ class FakeLibrary:
         match = re.search(r"/library/metadata/([\d,]+)$", request.url.path)
         assert match
         keys = [int(k) for k in match.group(1).split(",")]
-        if keys[0] in self.collections:
-            return httpx.Response(
-                200, json={"MediaContainer": {"Metadata": [self._collection(keys[0])]}}
-            )
         if not self.multi_key_metadata:
             keys = keys[:1]
         visible = {int(i["ratingKey"]): i for i in self._visible(token)}
@@ -559,12 +522,6 @@ class FakePlex:
             )
         )
         router.get(f"{SERVER_URI}/library/sections").mock(side_effect=self._sections)
-        router.get(f"{SERVER_URI}/library/sections/{SECTION}/collections").mock(
-            side_effect=self.library.collections_list
-        )
-        router.get(url__regex=rf"{re.escape(SERVER_URI)}/library/collections/\d+/children").mock(
-            side_effect=self.library.collection_children
-        )
         router.get(f"{SERVER_URI}/library/sections/{SECTION}/all").mock(
             side_effect=self.library.list_items
         )

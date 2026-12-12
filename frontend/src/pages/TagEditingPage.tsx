@@ -1,4 +1,3 @@
-import { PlexOnly } from '../components/PlexOnly'
 import { useDeferredValue, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
@@ -50,7 +49,7 @@ const FIELD_NAMES: Record<string, string> = {
   genre: 'genre',
 }
 
-type Action = 'musicbrainz' | 'plex' | 'rename' | 'lyrics' | 'duplicates' | 'quality'
+type Action = 'musicbrainz' | 'rename' | 'lyrics' | 'duplicates' | 'quality'
 
 /** Library → Edit → Tags (server owners): albums whose files need a look, fixed in bulk. */
 export function TagEditingPage() {
@@ -275,9 +274,6 @@ function TagEditing({ serverId }: { serverId: number }) {
           <Button variant="primary" onClick={() => setAction('musicbrainz')}>
             Look up on MusicBrainz
           </Button>
-          <PlexOnly>
-            <Button onClick={() => setAction('plex')}>Write Plex's metadata</Button>
-          </PlexOnly>
           <Button onClick={() => setAction('rename')}>Rename files</Button>
           <Button onClick={() => setAction('lyrics')}>Lyrics</Button>
           <Button variant="ghost" onClick={() => setSelected(new Map())}>
@@ -296,9 +292,6 @@ function TagEditing({ serverId }: { serverId: number }) {
           onNext={nextBatch}
           onClose={closeAction}
         />
-      )}
-      {action === 'plex' && (
-        <BulkPlex serverId={serverId} albums={chosen} canWrite={canWrite} onWritten={onWritten} onClose={closeAction} />
       )}
       {action === 'rename' && <BulkRename serverId={serverId} albums={chosen} canWrite={canWrite} onClose={() => setAction(null)} />}
       {action === 'lyrics' && (
@@ -649,85 +642,6 @@ function BulkMusicBrainz({
                     </div>
                   </>
                 )}
-              </li>
-            )
-          })}
-        </ul>
-      </div>
-    </Dialog>
-  )
-}
-
-function BulkPlex({
-  serverId,
-  albums,
-  canWrite,
-  onWritten,
-  onClose,
-}: {
-  serverId: number
-  albums: AlbumIssues[]
-  canWrite: boolean
-  onWritten?: (key: number) => void
-  onClose: () => void
-}) {
-  const { results } = useEach(albums, (a) => bulk.plexPreview(serverId, a.rating_key))
-  const { writes, write } = useWrites(onWritten)
-  const refresh = useRefreshFiles(serverId)
-  const [writing, setWriting] = useState(false)
-  const todo = albums.filter((a) => (results[a.rating_key]?.value?.changes ?? 0) > 0 && !writes[a.rating_key])
-  const looking = albums.some((a) => !results[a.rating_key] || results[a.rating_key].busy)
-
-  return (
-    <Dialog
-      title="Write Plex's metadata into the files"
-      subtitle="Titles, artists, album, album artist, track and disc numbers, year, and genres as Plex has them. Each album is written as its own edit."
-      onClose={() => {
-        void refresh()
-        onClose()
-      }}
-    >
-      <div className="space-y-3 text-sm">
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="primary"
-            disabled={!canWrite || todo.length === 0 || looking}
-            busy={writing}
-            onClick={async () => {
-              setWriting(true)
-              for (const a of todo) await write(a.rating_key, () => bulk.plexWrite(serverId, a.rating_key))
-              setWriting(false)
-            }}
-          >
-            Write to {todo.length || ''} {todo.length === 1 ? 'album' : 'albums'}
-          </Button>
-          {looking && <Spinner small />}
-        </div>
-        <ul className="max-h-[60dvh] divide-y divide-border overflow-y-auto">
-          {albums.map((a) => {
-            const r = results[a.rating_key]
-            const preview = r?.value
-            return (
-              <li key={a.rating_key} className="flex items-center justify-between gap-2 py-2">
-                <div className="min-w-0">
-                  <p className="truncate font-medium">
-                    <span className="font-normal text-muted">{a.artist_title} ·</span> {a.title}
-                  </p>
-                  <p className="text-xs text-muted">
-                    {!r || r.busy
-                      ? 'Comparing…'
-                      : r.error
-                        ? r.error
-                        : preview!.changes === 0
-                          ? 'The files already match Plex.'
-                          : `${preview!.changes} ${preview!.changes === 1 ? 'change' : 'changes'} in ${preview!.files} ${preview!.files === 1 ? 'file' : 'files'}: ${Object.keys(
-                              preview!.by_field,
-                            )
-                              .map((f) => FIELD_NAMES[f] ?? f)
-                              .join(', ')}`}
-                  </p>
-                </div>
-                <WriteState state={writes[a.rating_key]} />
               </li>
             )
           })}

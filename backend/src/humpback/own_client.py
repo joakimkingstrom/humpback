@@ -16,7 +16,7 @@ And it has the play queues (humpback.own_queues) and each person's playlists
 What the player tells it (the timeline) is where plays are counted (humpback.own_plays).
 A rating needs nothing sent anywhere: Humpback's own record of it is the rating.
 
-Everything else Plex would be asked (its stations and mixes, collections, what sounds
+Everything else Plex would be asked (its stations and mixes, what sounds
 alike) answers as a server that doesn't have it, which every caller already
 copes with: it's what a Plex server that's away looks like."""
 

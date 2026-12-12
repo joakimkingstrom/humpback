@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AlbumFiles, ScanCard } from './MusicFiles'
+import { AlbumFiles } from './MusicFiles'
 
 afterEach(() => {
   cleanup()
@@ -45,41 +45,6 @@ describe('Music files', () => {
     for (const card of ['album-tags', 'album-artwork', 'album-tag-history']) localStorage.setItem(`card-open:${card}`, '1')
   })
   afterEach(() => localStorage.clear())
-
-  it('shows the last scan and starts another', async () => {
-    const fetch = renderWith(<ScanCard serverId={1} />, {
-      'GET /api/servers/1/files/summary': {
-        mapped: true,
-        files: 4210,
-        matched: 4188,
-        errors: 3,
-        active: null,
-        last: {
-          id: 2,
-          status: 'succeeded',
-          progress: {},
-          stats: { videos: 3 },
-          error: null,
-          created_at: new Date().toISOString(),
-          finished_at: new Date().toISOString(),
-        },
-      },
-      'POST /api/servers/1/files/scans': {
-        id: 3,
-        status: 'queued',
-        progress: {},
-        stats: {},
-        error: null,
-        created_at: new Date().toISOString(),
-        finished_at: null,
-      },
-    })
-    expect(await screen.findByText(/4,210 files, 4,188 of them tracks in the library/)).toBeInTheDocument()
-    expect(screen.getByText(/3 couldn't be read/)).toBeInTheDocument()
-    expect(screen.getByText(/Last scanned .*, with 3 video covers\./)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Scan again' }))
-    await vi.waitFor(() => expect(fetch.mock.calls.some(([r]) => r.method === 'POST')).toBe(true))
-  })
 
   it("shows an album's file tags, with differences from Plex highlighted", async () => {
     renderWith(<AlbumFiles serverId={1} albumKey={200} />, {

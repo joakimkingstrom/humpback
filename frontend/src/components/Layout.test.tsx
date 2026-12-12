@@ -93,23 +93,6 @@ describe('Layout', () => {
     }
   })
 
-  it("Play: a Plex library isn't played", async () => {
-    const servers = [{ id: 1, kind: 'plex', name: 'Home', is_owner: true, music_section_keys: ['3'] }]
-    const answer = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (input: Request) => {
-        const path = new URL(input.url).pathname
-        return path === '/api/servers' ? answer(servers) : path === '/api/auth/me' ? answer(me) : answer([])
-      }),
-    )
-    phone(false)
-    renderAt('/play')
-    expect(await screen.findByText(/Home is a Plex library/)).toBeInTheDocument()
-    expect(screen.getByText(/An admin can point Humpback at the music folder/)).toBeInTheDocument()
-    expect(screen.queryByText('Play home')).not.toBeInTheDocument()
-  })
-
   it('Play: its own nav (Library and Mixes menus), search before the way back, no bell', async () => {
     const json = () => new Response(JSON.stringify(me), { headers: { 'content-type': 'application/json' } })
     vi.stubGlobal(
@@ -138,7 +121,7 @@ describe('Layout', () => {
       within(screen.getByRole('menu', { name: 'Mixes' }))
         .getAllByRole('menuitem')
         .map((a) => a.textContent),
-    ).toEqual(['Radios', 'Playlists', 'Collections', 'Share'])
+    ).toEqual(['Radios', 'Playlists', 'Share'])
     expect(within(nav).getByRole('link', { name: 'Library' })).toHaveAttribute('href', '/library/artists')
     expect(within(nav).getByRole('link', { name: 'Home' })).toHaveClass('bg-surface-2') // (the page that's open)
     const search = screen.getByRole('combobox', { name: 'Search the library' })

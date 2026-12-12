@@ -117,7 +117,16 @@ describe('Rewind', () => {
 
   it('plays the songs and artists as you go, when asked to', async () => {
     servers = [
-      { id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] },
+      {
+        id: 1,
+        machine_identifier: 'm',
+        name: 'Home',
+        is_owner: true,
+        approved: true,
+        connection_kind: 'local',
+        kind: 'own',
+        music_section_keys: ['3'],
+      },
     ]
     vi.stubGlobal(
       'Audio',

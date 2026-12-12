@@ -5,22 +5,18 @@ import { useActiveServer } from '../api/library'
 import { streamUrl, useLevels } from '../api/player'
 import { usePlaylistSearch } from '../api/playlists'
 import {
-  useAnswerFollow,
   useAnswerHeavier,
   useAnswerHear,
   useDropOwnDial,
-  useFollowResults,
   useHearResults,
   useHearStartOver,
   useHeavierResults,
   useInstruments,
   useInstrumentTracks,
   useMakeOwnDial,
-  useNextFollow,
   useNextHear,
   useNextHeavier,
   useOwnDials,
-  useSonicCompare,
   useAnalyser,
   useChooseAnalyser,
   useChooseSonicModel,
@@ -28,12 +24,10 @@ import {
   useSonicStatus,
   useSoundCurves,
   useStartOver,
-  type FollowRound,
   type HearRound,
   type HeavierRound,
   type OwnDial,
   type SonicDial,
-  type SonicKind,
   type SonicTrack,
 } from '../api/sonic'
 import { playClip, seekAudio, stopAudio, useAudioPosition } from '../audio'
@@ -52,21 +46,6 @@ import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
 import { formatAbout, formatCount, formatRelative, formatShare } from '../format'
 import { useQueryClient } from '@tanstack/react-query'
 
-/** Our sets of numbers for comparing tracks, as the analyser names them. */
-const KINDS: [SonicKind, string][] = [
-  ['effnet_track', 'EffNet, by track'],
-  ['effnet', 'EffNet'],
-  ['clap', 'CLAP'],
-]
-const KIND_TIPS: Record<SonicKind, string> = {
-  effnet_track: 'Discogs-EffNet’s numbers trained to tell one track from another.',
-  effnet: 'Discogs-EffNet’s general numbers, which its styles are read from.',
-  clap: 'CLAP’s numbers: the model that matches sound to descriptions in words.',
-}
-/** One of those compared, by name: Plex, or one of our sets of numbers. */
-function source(name: string): string {
-  return name === 'plex' ? 'Plex' : (KINDS.find(([kind]) => kind === name)?.[1] ?? name)
-}
 const PROBLEMS: Record<string, string> = {
   'no-folder': 'The music folder isn’t set up (Settings → Library), so analysed files can’t be matched to the library’s tracks.',
   unreadable: 'The analyser’s results file couldn’t be read.',
@@ -311,35 +290,6 @@ function Seek({ serverId, track, label }: { serverId: number; track: SonicTrack;
   )
 }
 
-/** Flag one of a round's picks as an odd one (whatever the answer): until it's answered. */
-function OddFlag({ on, label, locked, onChange }: { on: boolean; label: string; locked: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <Tooltip content={on ? 'Flagged as an odd pick' : 'Flag as an odd pick'}>
-      <button
-        type="button"
-        aria-label={`Flag ${label} as an odd pick`}
-        aria-pressed={on}
-        disabled={locked}
-        onClick={() => onChange(!on)}
-        className={`${iconButton} ${on ? 'text-accent! disabled:opacity-100!' : ''}`}
-      >
-        <svg
-          viewBox="0 0 24 24"
-          className="size-4"
-          fill={on ? 'currentColor' : 'none'}
-          stroke="currentColor"
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden
-        >
-          <path d="M5 22V4M5 4h13l-3 4.5 3 4.5H5" />
-        </svg>
-      </button>
-    </Tooltip>
-  )
-}
-
 /** Throw away one listening test's answers: for trying it out before much is analysed. */
 function StartOver({
   serverId,
@@ -395,35 +345,17 @@ export function SonicPart({ part }: { part: SonicPartName }) {
   const { active } = useActiveServer()
   const status = useSonicStatus(active?.id)
   const me = useMe()
-  const [by, setBy] = useState<SonicKind>('effnet_track')
   useEffect(() => () => stopAudio(), [])
   if (!active || status.isPending) return <Spinner />
   if (!active.is_owner) return <Notice>This is for the server’s owner.</Notice>
   if (status.isError) return <Notice tone="error">{errorMessage(status.error)}</Notice>
   const found = status.data
-  // A music folder has no Plex analysis to measure against: only the tests of its own.
-  const own = active.kind === 'own'
-  const compare = !own && (
-    <div className="flex flex-wrap items-center gap-3">
-      <Segmented value={by} options={KINDS} tips={KIND_TIPS} onChange={setBy} label="Compare tracks by" prefix="Compare by" />
-    </div>
-  )
   if (part === 'general')
     return (
       <div className="space-y-4">
         <p className="text-sm text-muted">
-          {own ? (
-            <>
-              Humpback’s own sonic analysis (the <code>sonic</code> service): how much of the library it has listened to and what it’s asked
-              to do. The dials and instruments it learns from your answers are on the pages beside this one.
-            </>
-          ) : (
-            <>
-              Humpback’s own sonic analysis (the <code>sonic</code> service), measured against Plex’s. Three things decide whether it’s good
-              enough to build on: how much the two agree, which one you prefer when you can’t tell them apart, and whether a soft-to-heavy
-              dial can learn your ear.
-            </>
-          )}
+          Humpback’s own sonic analysis (the <code>sonic</code> service): how much of the library it has listened to and what it’s asked to
+          do. The dials and instruments it learns from your answers are on the pages beside this one.
         </p>
         {me.data?.is_admin && <Analyser />}
         {me.data?.is_admin && <AnalyserModels />}
@@ -455,8 +387,6 @@ export function SonicPart({ part }: { part: SonicPartName }) {
   if (part === 'training')
     return (
       <div className="space-y-4">
-        {compare}
-        {!own && <Follow key={`follow-${by}`} serverId={active.id} by={by} />}
         {(['heavy', 'energy'] as const).map((d) => (
           <Heavier key={d} serverId={active.id} dial={d} words={DIALS[d]} title={DIALS[d].question} collapsible={`sonic-train-${d}`} />
         ))}
@@ -466,8 +396,6 @@ export function SonicPart({ part }: { part: SonicPartName }) {
     return (
       <div className="space-y-4">
         <OwnDials serverId={active.id} />
-        {compare}
-        {!own && <Overlap serverId={active.id} by={by} />}
       </div>
     )
   return (
@@ -475,247 +403,6 @@ export function SonicPart({ part }: { part: SonicPartName }) {
       <IsItThere serverId={active.id} />
       <Instruments serverId={active.id} />
     </div>
-  )
-}
-
-function Overlap({ serverId, by }: { serverId: number; by: SonicKind }) {
-  const [asked, setAsked] = useState(false)
-  const compare = useSonicCompare(serverId, by, asked)
-  const found = compare.data
-  return (
-    <Card title="How much they agree" collapsible="sonic-agree">
-      <p className="mb-3 text-sm text-muted">
-        For tracks whose nearest tracks were taken from Plex: of Plex’s 5 nearest, the share that’s among our 5 nearest too, and the same
-        between every two of them. Only analysed tracks count, and a track of which Plex knows fewer than 5 is left out. A low number means
-        different, not worse; the listening below says which is better.
-      </p>
-      {!asked ? (
-        <Button onClick={() => setAsked(true)}>Work it out</Button>
-      ) : compare.isPending ? (
-        <Spinner />
-      ) : compare.isError ? (
-        <Notice tone="error">{errorMessage(compare.error)}</Notice>
-      ) : !found || found.tracks === 0 ? (
-        <p className="text-sm text-muted">Nothing to compare yet: no analysed track has Plex’s nearest tracks.</p>
-      ) : (
-        <div className="space-y-3 text-sm">
-          <p>
-            <span className="text-2xl font-bold tabular-nums">{percent(found.overlap)}</span>{' '}
-            <span className="text-muted">of Plex’s nearest are ours too, over {formatCount(found.tracks)} tracks.</span>
-          </p>
-          <p className="text-muted">
-            By the track’s own artist: {percent(found.plex_same_artist)} of Plex’s nearest, {percent(found.ours_same_artist)} of ours.
-          </p>
-          {found.pairs.length > 1 && (
-            <table className="w-full max-w-md text-left tabular-nums">
-              <thead className="text-xs text-muted">
-                <tr>
-                  <th className="py-1 font-medium">Between</th>
-                  <th className="py-1 text-right font-medium">Agree</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {found.pairs.map((p) => (
-                  <tr key={`${p.one}-${p.other}`}>
-                    <td className="py-1">
-                      {source(p.one)} and {source(p.other)}
-                    </td>
-                    <td className="py-1 text-right">{percent(p.overlap)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-          {found.genres.length > 0 && (
-            <table className="w-full max-w-md text-left tabular-nums">
-              <thead className="text-xs text-muted">
-                <tr>
-                  <th className="py-1 font-medium">Genre</th>
-                  <th className="py-1 text-right font-medium">Tracks</th>
-                  <th className="py-1 text-right font-medium">Agree</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {found.genres.slice(0, 25).map((g) => (
-                  <tr key={g.genre}>
-                    <td className="py-1">{g.genre}</td>
-                    <td className="py-1 text-right text-muted">{formatCount(g.tracks)}</td>
-                    <td className="py-1 text-right">{percent(g.overlap)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      )}
-    </Card>
-  )
-}
-
-function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
-  const next = useNextFollow(serverId)
-  const answer = useAnswerFollow(serverId)
-  const results = useFollowResults(serverId, true)
-  const [round, setRound] = useState<FollowRound | null>(null)
-  const [nothing, setNothing] = useState(false)
-  // Once answered: which of the two was ours.
-  const [ours, setOurs] = useState<'first' | 'second' | null>(null)
-  // The picks flagged as odd ones, sent with the answer.
-  const [odd, setOdd] = useState<('first' | 'second')[]>([])
-  const deal = () => {
-    stopAudio()
-    setOurs(null)
-    setOdd([])
-    next.mutate(by, {
-      onSuccess: (found) => {
-        setRound(found ?? null)
-        setNothing(!found)
-      },
-    })
-  }
-  const pick = (which: 'first' | 'second' | 'both' | 'neither') => {
-    if (!round) return
-    stopAudio()
-    answer.mutate({ id: round.id, pick: which, odd }, { onSuccess: (found) => setOurs(found.ours) })
-  }
-  const mine = results.data?.find((r) => r.by === by)
-  // Neither says nothing about ours against Plex's; a tie that's good does.
-  const decided = mine ? mine.ours + mine.plex + mine.both : 0
-  const who = (which: 'first' | 'second') => (ours === null ? null : ours === which ? 'Ours' : 'Plex’s')
-  return (
-    <Card
-      title="Which sounds more like it?"
-      collapsible="sonic-train-like"
-      action={mine ? <Badge>{formatCount(decided + mine.neither)} answered</Badge> : undefined}
-    >
-      <p className="mb-3 text-sm text-muted">
-        A track, then two that should sound like it: one picked by Plex, one by ours. Judge the likeness, not which track you like more. You
-        aren’t told which is which, or what they are, until you’ve answered. Never by the first track’s own artist. Tracks you’ve played and
-        rated come up more often: they’re easier to judge. A few hundred answers give a clear result.
-      </p>
-      {next.isError && <Notice tone="error">{errorMessage(next.error)}</Notice>}
-      {answer.isError && <Notice tone="error">{errorMessage(answer.error)}</Notice>}
-      {nothing && (
-        <p className="text-sm text-muted">Nothing to ask about yet: no analysed track has Plex’s nearest tracks and ours, differing.</p>
-      )}
-      {!round ? (
-        !nothing && (
-          <Button variant="primary" busy={next.isPending} onClick={deal}>
-            Start
-          </Button>
-        )
-      ) : (
-        <div className="space-y-3">
-          <div className="flex items-center gap-3">
-            <Listen serverId={serverId} track={round.track} label={name(round.track)} />
-            <div className="min-w-0 flex-1">
-              <p className="text-xs text-muted">The track</p>
-              <p className="truncate font-medium">{name(round.track)}</p>
-              <Seek serverId={serverId} track={round.track} label={name(round.track)} />
-            </div>
-          </div>
-          {(['first', 'second'] as const).map((which) => (
-            <div key={which} className="flex items-center gap-3 pl-6">
-              <Listen serverId={serverId} track={round[which]} label={`the ${which} track`} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate">{ours === null ? (which === 'first' ? 'The first' : 'The second') : name(round[which])}</p>
-                <Seek serverId={serverId} track={round[which]} label={`the ${which} track`} />
-              </div>
-              <OddFlag
-                on={odd.includes(which)}
-                label={`the ${which} track`}
-                locked={ours !== null}
-                onChange={(on) => setOdd(on ? [...odd, which] : odd.filter((o) => o !== which))}
-              />
-              {who(which) && <Badge tone={ours === which ? 'accent' : 'muted'}>{who(which)}</Badge>}
-            </div>
-          ))}
-          {ours === null ? (
-            <div className="flex flex-wrap gap-2 pt-1">
-              <Button busy={answer.isPending} onClick={() => pick('first')}>
-                The first sounds more like it
-              </Button>
-              <Button busy={answer.isPending} onClick={() => pick('second')}>
-                The second sounds more like it
-              </Button>
-              <Button busy={answer.isPending} onClick={() => pick('both')}>
-                Equally good
-              </Button>
-              <Button variant="ghost" busy={answer.isPending} onClick={() => pick('neither')}>
-                Neither, or can’t say
-              </Button>
-            </div>
-          ) : (
-            <Button variant="primary" busy={next.isPending} onClick={deal}>
-              Next
-            </Button>
-          )}
-        </div>
-      )}
-      {mine && decided + mine.neither > 0 && (
-        <div className="mt-4 space-y-2 border-t border-border pt-3 text-sm">
-          <p>
-            <span className="font-semibold tabular-nums">Ours {formatCount(mine.ours)}</span> ·{' '}
-            <span className="tabular-nums">Plex’s {formatCount(mine.plex)}</span> ·{' '}
-            <span className="tabular-nums">equally good {formatCount(mine.both)}</span> ·{' '}
-            <span className="tabular-nums text-muted">neither {formatCount(mine.neither)}</span>
-            {decided > 0 && (
-              <span className="text-muted">
-                {' '}
-                · ours as good or better in {percent((mine.ours + mine.both) / decided)}, leaving out neither
-              </span>
-            )}
-          </p>
-          {mine.ours_odd + mine.plex_odd > 0 && (
-            <div>
-              <p className="tabular-nums">
-                Odd picks: ours {formatCount(mine.ours_odd)} · Plex’s {formatCount(mine.plex_odd)}
-              </p>
-              <ul className="mt-1 space-y-0.5 text-muted">
-                {mine.odd.map((o, i) => (
-                  <li key={i} className="truncate">
-                    <span className="text-text">{o.whose === 'ours' ? 'Ours' : 'Plex’s'}:</span> {name(o.pick)} after {name(o.track)}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <StartOver
-            serverId={serverId}
-            test="follow"
-            then={() => {
-              stopAudio()
-              setRound(null)
-              setOurs(null)
-            }}
-          />
-          {mine.genres.length > 0 && (
-            <table className="w-full max-w-md text-left tabular-nums">
-              <thead className="text-xs text-muted">
-                <tr>
-                  <th className="py-1 font-medium">Genre</th>
-                  <th className="py-1 text-right font-medium">Ours</th>
-                  <th className="py-1 text-right font-medium">Plex’s</th>
-                  <th className="py-1 text-right font-medium">Equally good</th>
-                  <th className="py-1 text-right font-medium">Neither</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {mine.genres.slice(0, 25).map((g) => (
-                  <tr key={g.genre}>
-                    <td className="py-1">{g.genre}</td>
-                    <td className="py-1 text-right">{formatCount(g.ours)}</td>
-                    <td className="py-1 text-right">{formatCount(g.plex)}</td>
-                    <td className="py-1 text-right">{formatCount(g.both)}</td>
-                    <td className="py-1 text-right text-muted">{formatCount(g.neither)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      )}
-    </Card>
   )
 }
 

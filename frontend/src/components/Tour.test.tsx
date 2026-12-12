@@ -82,7 +82,7 @@ it('is offered once to a new account with a library, and remembers the answer', 
         sent.push(await req.json())
         return json({ id: 1, username: 'a', preferences: sent.at(-1) })
       }
-      if (path === '/api/servers') return json([{ id: 1, music_section_keys: ['3'] }])
+      if (path === '/api/servers') return json([{ id: 1, kind: 'own', music_section_keys: ['3'] }])
       return json({ id: 1, username: 'a', preferences: { tour_offered: false } })
     }),
   )

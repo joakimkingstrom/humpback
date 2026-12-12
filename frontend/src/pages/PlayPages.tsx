@@ -82,3 +82,21 @@ export function AlbumTile({
     </li>
   )
 }
+
+/** A round play button, on a tile or beside a title. */
+export function PlayRound({ onClick, label, big = false }: { onClick: () => void; label: string; big?: boolean }) {
+  return (
+    <Tooltip content={label}>
+      <button
+        type="button"
+        aria-label={label}
+        onClick={onClick}
+        className={`flex items-center justify-center rounded-full bg-accent text-on-accent shadow-lg transition-transform hover:scale-105 ${big ? 'size-12' : 'size-10'}`}
+      >
+        <svg viewBox="0 0 12 12" className="ml-0.5 size-4" aria-hidden>
+          <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
+        </svg>
+      </button>
+    </Tooltip>
+  )
+}

@@ -9,7 +9,7 @@ import { useLibraryServer } from '../components/useLibraryServer'
 import { formatCount, formatDate } from '../format'
 import { setItemRating, start, usePlayer } from '../player/engine'
 import { menuProps, type MenuTarget } from '../player/quickMenu'
-import { PlayRound } from './PlayCollections'
+import { PlayRound } from './PlayPages'
 import { stars } from './RediscoverPage'
 
 type Song = Schemas['RediscoverSongOut']

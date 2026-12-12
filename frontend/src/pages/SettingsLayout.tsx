@@ -12,7 +12,6 @@ import { CoverSongsCard } from '../components/CoverSongsCard'
 import { AboutSourcesCard } from '../components/AboutSourcesCard'
 import { CoverSourcesCard } from '../components/CoverSourcesCard'
 import { DataThistleCard } from '../components/DataThistleCard'
-import { FolderSettings } from '../components/FolderSettings'
 import { GigExportCard, GigImportCard } from '../components/GigTransfer'
 import { InvitesCard } from '../components/InvitesCard'
 import { JamBaseKeyCard } from '../components/JamBaseKeyCard'
@@ -20,7 +19,6 @@ import { LastFmKeyCard } from '../components/LastFmKeyCard'
 import { LidarrCard } from '../components/LidarrCard'
 import { LogoPackExport, LogoPackImport } from '../components/LogoPacks'
 import { cardGrid } from '../components/looks'
-import { ScanCard } from '../components/MusicFiles'
 import { MusicBrainzContactCard } from '../components/MusicBrainzContactCard'
 import { MusicPermissionsCard } from '../components/MusicPermissionsCard'
 import { NewsAdminCard, YourNewsFeedsCard } from '../components/News'
@@ -107,32 +105,15 @@ function Stack({ children }: { children: ReactNode }) {
 
 /** Common → Library → Folders: the music folders (each read, set and taken out there), then
  * how often the library's looked at again and its pictures, beside what's done with new
- * music. (From a Plex server: where Plex's paths are, for the worker, and its scan.) */
+ * music. */
 function Folders() {
   const { active } = useActiveServer()
   const admin = Boolean(useMe().data?.is_admin)
   if (!active) return null
-  const own = active.kind === 'own'
   return (
     <Stack>
-      {own && admin ? (
-        <FoldersCard serverId={active.id} />
-      ) : own ? (
-        <OwnFolderCard server={active} title="Folders" />
-      ) : (
-        <FolderSettings serverId={active.id} title="Folders" />
-      )}
-      <Columns
-        left={
-          <>
-            {/* (A Plex server's folder is scanned, and its files allowed to change, here.) */}
-            {!own && <ScanCard serverId={active.id} />}
-            {/* (How often Plex is synced: a library of our own has its scan schedule above.) */}
-            {own && admin && <PicturesCard serverId={active.id} />}
-          </>
-        }
-        right={<NewMusicCard serverId={active.id} own={own} />}
-      />
+      {admin ? <FoldersCard serverId={active.id} /> : <OwnFolderCard server={active} title="Folders" />}
+      <Columns left={admin && <PicturesCard serverId={active.id} />} right={<NewMusicCard serverId={active.id} />} />
     </Stack>
   )
 }
@@ -141,7 +122,6 @@ function Folders() {
 function Merges() {
   const { active } = useActiveServer()
   if (!active) return null
-  if (active.kind !== 'own') return <Notice>Merging is for a library of your own files.</Notice>
   return <MergedCard serverId={active.id} />
 }
 
@@ -194,9 +174,8 @@ function Users() {
 function Plex() {
   const servers = useServers()
   const admin = Boolean(useMe().data?.is_admin)
-  const { active } = useActiveServer()
   const plex = (servers.data ?? []).filter((server) => server.kind !== 'own')
-  const source = active && active.kind !== 'own' && active.is_owner ? active : plex.find((server) => server.is_owner)
+  const source = plex.find((server) => server.is_owner)
   return (
     <Stack>
       <p className="text-sm text-muted">

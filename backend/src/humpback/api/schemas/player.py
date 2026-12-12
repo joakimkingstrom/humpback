@@ -113,12 +113,11 @@ class HubItemOut(BaseModel):
 
 
 class QueueCreate(BaseModel):
-    """What to play: songs (in this order), an album, a playlist, an artist or a
-    collection."""
+    """What to play: songs (in this order), an album, a playlist or an artist."""
 
-    kind: Literal["songs", "album", "playlist", "artist", "collection"]
+    kind: Literal["songs", "album", "playlist", "artist"]
     rating_keys: list[int] = Field(default_factory=list, max_length=500)
-    key: int | None = Field(default=None, description="The album, playlist, artist or collection.")
+    key: int | None = Field(default=None, description="The album, playlist or artist.")
     shuffle: bool = False
     start_rating_key: int | None = Field(default=None, description="Start at this song.")
 

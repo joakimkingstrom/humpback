@@ -45,6 +45,7 @@ beforeEach(() => {
             is_owner: false,
             approved: true,
             connection_kind: 'local',
+            kind: 'own',
             music_section_keys: ['3'],
           },
         ])

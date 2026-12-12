@@ -66,6 +66,7 @@ beforeEach(() => {
             is_owner: true,
             approved: true,
             connection_kind: 'local',
+            kind: 'own',
             music_section_keys: ['3'],
             last_connected_at: null,
           },

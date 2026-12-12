@@ -106,6 +106,7 @@ it('leaves people with a library alone', async () => {
       is_owner: true,
       approved: true,
       connection_kind: 'local',
+      kind: 'own',
       music_section_keys: ['3'],
       last_connected_at: null,
     },

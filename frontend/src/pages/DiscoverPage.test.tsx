@@ -42,6 +42,7 @@ beforeEach(() => {
               is_owner: true,
               approved: true,
               connection_kind: 'local',
+              kind: 'own',
               music_section_keys: ['3'],
             },
           ])
@@ -120,6 +121,7 @@ describe('Discover', () => {
               is_owner: true,
               approved: true,
               connection_kind: 'local',
+              kind: 'own',
               music_section_keys: ['3'],
             },
           ])

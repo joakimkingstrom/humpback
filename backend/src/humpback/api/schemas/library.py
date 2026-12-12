@@ -1,5 +1,5 @@
 """Browsing the library: artists (their neighbours and band members), albums, tracks, tags,
-search, versions and tracklists, collections, recently added."""
+search, versions and tracklists, recently added."""
 
 from __future__ import annotations
 
@@ -875,33 +875,6 @@ class ScrobbledArtistOut(BaseModel):
     name: str
     listens: int
     last_listened_at: dt.datetime
-
-
-class CollectionOut(BaseModel):
-    """One of Plex's collections in a music library."""
-
-    rating_key: int
-    title: str
-    thumb: str | None
-    kind: Literal["album", "artist", "track"] = Field(description="What it collects.")
-    count: int
-    summary: str | None = None
-
-
-class CollectionItemOut(BaseModel):
-    """An album, artist or track in a collection."""
-
-    rating_key: int
-    title: str
-    thumb: str | None
-    subtitle: str | None = Field(default=None, description="An album's or a track's artist.")
-    artist_rating_key: int | None = None
-    year: int | None = None
-
-
-class CollectionDetailOut(BaseModel):
-    collection: CollectionOut
-    items: list[CollectionItemOut]
 
 
 class ScrobbledChoiceOut(BaseModel):

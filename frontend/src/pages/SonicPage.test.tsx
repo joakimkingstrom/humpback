@@ -98,6 +98,7 @@ beforeEach(() => {
               is_owner: owner,
               approved: true,
               connection_kind: 'local',
+              kind: 'own',
               music_section_keys: ['3'],
             },
           ])
@@ -263,59 +264,10 @@ it('says why the results could not be matched', async () => {
   expect(await screen.findByText(/The music folder isn’t set up/)).toBeInTheDocument()
 })
 
-it('shows how much is analysed, and the overlap when asked', async () => {
+it('shows how much is analysed', async () => {
   show()
   expect(await screen.findByText('250 of 1,000')).toBeInTheDocument()
   expect(screen.getByText(/2 files couldn’t be read/)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Work it out' }))
-  expect((await screen.findAllByText('31%'))[0]).toBeInTheDocument() // (the headline; also its row among the pairs)
-  expect(screen.getByText('Doom Metal')).toBeInTheDocument()
-  // Every two of them.
-  expect(within(screen.getByText('EffNet, by track and CLAP').closest('tr')!).getByText('47%')).toBeInTheDocument()
-})
-
-it('keeps the two picks nameless until the round is answered', async () => {
-  show()
-  const card = (await screen.findByText('Which sounds more like it?')).closest('section')!
-  // The answers so far.
-  expect(await within(card).findByText('Ours 6')).toBeInTheDocument()
-  expect(within(card).getByText(/ours as good or better in 80%, leaving out neither/)).toBeInTheDocument()
-  expect(within(card).getByText('Odd picks: ours 0 · Plex’s 1')).toBeInTheDocument()
-  expect(within(card).getByText(/ABBA · Waterloo after Radiohead · Lucky/)).toBeInTheDocument()
-  fireEvent.click(within(card).getByRole('button', { name: 'Start' }))
-  expect(await within(card).findByText('Radiohead · Paranoid Android')).toBeInTheDocument()
-  expect(within(card).getByText('The first')).toBeInTheDocument()
-  expect(within(card).queryByText('Portishead · Glory Box')).not.toBeInTheDocument()
-  expect(within(card).getByRole('button', { name: 'Equally good' })).toBeInTheDocument()
-  // Each has a bar to move about in it, with the track's curve where Plex has one: let go
-  // of, the track plays on from there.
-  await waitFor(() => expect(within(card).getAllByTestId('seek-curve')).toHaveLength(1))
-  const bar = within(card).getByRole('slider', { name: 'Position in the second track' })
-  expect(bar).toHaveValue('96') // (where its clip starts: 40% in)
-  fireEvent.change(bar, { target: { value: '60' } })
-  fireEvent.pointerUp(bar)
-  expect(vi.mocked(playClip)).toHaveBeenLastCalledWith('track:1:305', expect.objectContaining({ start_ms: 60_000 }), undefined)
-  // A pick can be flagged as an odd one, while it's still nameless.
-  fireEvent.click(within(card).getByRole('button', { name: 'Flag the first track as an odd pick' }))
-  fireEvent.click(within(card).getByRole('button', { name: 'The first sounds more like it' }))
-  // Answered: what they were, and whose pick each was.
-  expect(await within(card).findByText('Portishead · Glory Box')).toBeInTheDocument()
-  expect(within(card).getByText('Secret Band · Secret Song')).toBeInTheDocument()
-  // (The second was ours; the words are also the results table's headings.)
-  const row = (text: string) => within(within(card).getByText(text).parentElement!.parentElement!)
-  expect(row('Secret Band · Secret Song').getByText('Ours')).toBeInTheDocument()
-  expect(row('Portishead · Glory Box').getByText('Plex’s')).toBeInTheDocument()
-  expect(posted.find((p) => p.path === '/api/servers/1/sonic/follow/7')?.body).toEqual({ pick: 'first', odd: ['first'] })
-  expect(within(card).getByRole('button', { name: 'Next' })).toBeInTheDocument()
-})
-
-it('starts a listening test over, once sure', async () => {
-  show()
-  const card = (await screen.findByText('Which sounds more like it?')).closest('section')!
-  fireEvent.click(await within(card).findByRole('button', { name: 'Start over' }))
-  expect(deleted).toEqual([])
-  fireEvent.click(await screen.findByRole('button', { name: 'Throw them away' }))
-  await waitFor(() => expect(deleted).toEqual(['/api/servers/1/sonic/follow']))
 })
 
 it('asks which is heavier, one pair after another', async () => {
