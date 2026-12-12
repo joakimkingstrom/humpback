@@ -8,7 +8,7 @@ only files that sound the same stay together. Without fpcalc, groups are shown a
 "not checked by sound".
 
 Which copy to keep goes by the files (lossless, bitrate) and, when our own sonic analysis has
-measured every copy in a group, by how they sound: how high the frequencies reach (a FLAC
+measured every copy in a group, by what they sound like: how high the frequencies reach (a FLAC
 made from an MP3 stops where the MP3 did), how dynamic each is (a remaster squashed louder
 has less), and clipping.
 
@@ -272,7 +272,7 @@ class DupeGroup:
     confirmed: bool  # the files sound the same (fingerprints compared)
     similarity: float | None  # the least alike pair
     files: list[DupeFile] = field(default_factory=list)
-    by_sound: bool = False  # the copy to keep was chosen by how the copies sound, too
+    by_sound: bool = False  # the copy to keep was chosen by what the copies sound like, too
 
 
 def _sidecars(root: Path, path: str) -> list[str]:

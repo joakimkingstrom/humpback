@@ -55,7 +55,7 @@ function options(file: UnknownFile): { value: string; label: string }[] {
 
 /**
  * Files Plex shows as unknown (missing tags), files Plex doesn't have, or files without a
- * MusicBrainz ID: identify them by how they sound (AcoustID), pick the matches, preview and
+ * MusicBrainz ID: identify them by what they sound like (AcoustID), pick the matches, preview and
  * write their tags.
  */
 export function UnknownFiles({ serverId, canWrite, isAdmin }: { serverId: number; canWrite: boolean; isAdmin: boolean }) {
@@ -75,7 +75,7 @@ export function UnknownFiles({ serverId, canWrite, isAdmin }: { serverId: number
   return (
     <Card title="Unknown files">
       <div className="space-y-3 text-sm">
-        <p className="text-muted">Find out what tracks are by how they sound (AcoustID and MusicBrainz), then write their tags.</p>
+        <p className="text-muted">Find out what tracks are by what they sound like (AcoustID and MusicBrainz), then write their tags.</p>
         <Segmented
           value={kind}
           options={KINDS}

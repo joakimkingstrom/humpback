@@ -133,7 +133,7 @@ it('says what’s wrong with a copy by its sound, and that the suggestion goes b
   latest = by
   renderDialog()
   expect(await screen.findByText('Nothing above 16.1 kHz: may have been made from a lossy file · Clipped')).toBeInTheDocument()
-  expect(screen.getByText(/MP3 · 320 kbps .* suggested, by how they sound/)).toBeInTheDocument()
+  expect(screen.getByText(/MP3 · 320 kbps .* suggested, by what they sound like/)).toBeInTheDocument()
   expect(screen.getByRole('radio', { name: /Keep b\/Paranoid Android\.mp3/ })).toBeChecked()
 })
 

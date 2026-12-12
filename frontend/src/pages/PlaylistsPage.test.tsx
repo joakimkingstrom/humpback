@@ -449,7 +449,7 @@ describe('Playlists', () => {
     const dials = screen.getByRole('region', { name: 'DJ dials' })
     fireEvent.change(await within(dials).findByRole('slider', { name: 'Heaviness' }), { target: { value: '2' } })
     expect(within(dials).getByText('Heavy as hell', { selector: '.text-accent' })).toBeInTheDocument()
-    expect(within(dials).getByText(/Energy goes by how each track sounds/)).toBeInTheDocument()
+    expect(within(dials).getByText(/Energy goes by what each track sounds like/)).toBeInTheDocument()
     await vi.waitFor(async () =>
       expect((await posted('/api/servers/1/playlists/preview')).at(-1)).toMatchObject({
         dials: { energy: 0, popularity: 0, rating: 0, heavy: 2 },

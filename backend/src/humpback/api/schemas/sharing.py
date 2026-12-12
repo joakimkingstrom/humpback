@@ -30,7 +30,7 @@ class SharingOut(BaseModel):
 
 class MixLook(BaseModel):
     """How a mix tape or a CD looks: what's written on it, the note beside it (in one of the
-    handwritings), its colours, and (a tape) how it sounds."""
+    handwritings), its colours, and (a tape) what it sounds like."""
 
     title: str = Field(min_length=1, max_length=28, description="On the card, the tape, the disc.")
     note: str = Field(default="", max_length=100, description="Written underneath.")

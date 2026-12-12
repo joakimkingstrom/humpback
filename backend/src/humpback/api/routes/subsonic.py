@@ -709,7 +709,7 @@ async def sonic_similar(c: Call) -> dict[str, Any]:
 
 @method("findSonicPath")
 async def sonic_path(c: Call) -> dict[str, Any]:
-    """The tracks on the way from one to another by how they sound, the two included: each
+    """The tracks on the way from one to another by what they sound like, the two included: each
     with how much it sounds like the first."""
     _, start = parse(c.need("startSongId"), "track")
     _, end = parse(c.need("endSongId"), "track")

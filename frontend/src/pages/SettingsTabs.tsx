@@ -648,7 +648,7 @@ export function PlayLayout() {
               )}
               {row(
                 'Sound curve (beta)',
-                'The progress curve also shows how the track sounds along it: thin bars for soft, wide for heavy; blue for calm, through amber, to red for energetic. Only for tracks Humpback has analysed, and only once the dials have been taught. Non-analysed tracks use the standard loudness curve.',
+                'The progress curve also shows what the track sounds like along it: thin bars for soft, wide for heavy; blue for calm, through amber, to red for energetic. Only for tracks Humpback has analysed, and only once the dials have been taught. Non-analysed tracks use the standard loudness curve.',
                 <Switch on={settings.sound_curve ?? false} onChange={(sound_curve) => put({ sound_curve })} label="Sound curve (beta)" />,
               )}
             </div>

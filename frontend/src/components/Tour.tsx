@@ -103,7 +103,7 @@ const TOURS: Record<TourId, { name: string; home: string; steps: Step[] }> = {
       {
         target: 'nav[aria-label="Main"] a[href="/settings"]',
         title: 'Settings',
-        body: 'Your server and library, the player, scrobbling and other services, and how Humpback looks.',
+        body: 'Your server and library, the player, scrobbling and other services, and what Humpback looks like.',
       },
       {
         target: 'header [aria-label^="Notifications"]',

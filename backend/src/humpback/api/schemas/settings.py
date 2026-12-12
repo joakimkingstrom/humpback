@@ -226,7 +226,7 @@ class PlayerSettings(BaseModel):
     )
     sound_curve: bool = Field(
         default=False,
-        description="Beta. The progress curve also shows how the track sounds along it, from "
+        description="Beta. The progress curve also shows what the track sounds like along it, from "
         "our own analysis: how wide its bars are is how heavy, their colour how energetic. Off: "
         "the loudness curve alone. Only for tracks that have been analysed.",
     )

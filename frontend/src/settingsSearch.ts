@@ -227,7 +227,7 @@ export const TABS: Tab[] = [
               {
                 slug: 'audio',
                 label: 'Audio',
-                about: 'How tracks reach you and how they sound: the quality, the equaliser and the loudness.',
+                about: 'How tracks reach you and what they sound like: the quality, the equaliser and the loudness.',
                 keywords:
                   'sound quality mobile data AAC hi-res FLAC loudness levelling ReplayGain preamp limiter headroom DSD downmix stereo equaliser EQ',
               },

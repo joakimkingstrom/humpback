@@ -40,7 +40,7 @@ export function FontsCard() {
         </div>
         <FontPicker value={chosen ?? ''} onChange={set} />
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
-        <div className="space-y-1 border-t border-border pt-4" aria-label="How it looks">
+        <div className="space-y-1 border-t border-border pt-4" aria-label="What it looks like">
           <h2 className="text-xl">A heading like this one</h2>
           <p className="font-display text-2xl font-bold tabular-nums">Paramore · 1,234 plays</p>
           <p className="text-muted">And the text everything else is written in, like this line.</p>

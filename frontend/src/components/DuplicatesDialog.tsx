@@ -228,7 +228,7 @@ function Results({
                           f.album,
                           f.rating_key !== null ? 'in the library' : 'not in the library',
                           f.sidecars.length > 0 && `with ${f.sidecars.length === 1 ? 'a lyrics file' : 'lyrics files'}`,
-                          f.keep && (g.by_sound ? 'suggested, by how they sound' : 'suggested'),
+                          f.keep && (g.by_sound ? 'suggested, by what they sound like' : 'suggested'),
                         ]
                           .filter(Boolean)
                           .join(' · ')}

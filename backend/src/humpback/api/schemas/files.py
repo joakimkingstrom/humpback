@@ -119,7 +119,7 @@ class DupeGroupOut(BaseModel):
     similarity: float | None = Field(description="How alike the least alike pair sounds (0-1).")
     files: list[DupeFileOut]
     by_sound: bool = Field(
-        default=False, description="The copy to keep was chosen by how the copies sound, too."
+        default=False, description="The copy to keep was chosen by what the copies sound like, too."
     )
 
 

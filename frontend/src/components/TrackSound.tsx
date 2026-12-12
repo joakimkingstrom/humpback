@@ -15,7 +15,7 @@ const STYLE_SURE = 0.15
 const styleName = (style: string) => style.split('---').at(-1) ?? style
 
 /**
- * How the track sounds, from Humpback's own analysis: its key and tempo, where it sits on
+ * What the track sounds like, from Humpback's own analysis: its key and tempo, where it sits on
  * the dials, the styles it sounds like and the instruments heard in it (and where along it).
  * Nothing for a track that hasn't been analysed.
  */

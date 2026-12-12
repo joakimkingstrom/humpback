@@ -106,7 +106,7 @@ it('stays with the album’s artist when the track’s own isn’t in the librar
   expect(await screen.findByRole('button', { name: 'Various Artists' })).toBeTruthy()
 })
 
-it('says how the track sounds, once it has been analysed', async () => {
+it('says what the track sounds like, once it has been analysed', async () => {
   show(item({}))
   const sound = await screen.findByRole('region', { name: 'The sound' })
   expect(sound.textContent).toContain('KeyA minor')

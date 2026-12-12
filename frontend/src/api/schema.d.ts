@@ -11929,7 +11929,7 @@ export interface components {
             files: components["schemas"]["DupeFileOut"][];
             /**
              * By Sound
-             * @description The copy to keep was chosen by how the copies sound, too.
+             * @description The copy to keep was chosen by what the copies sound like, too.
              * @default false
              */
             by_sound: boolean;
@@ -15372,7 +15372,7 @@ export interface components {
         /**
          * MixLook
          * @description How a mix tape or a CD looks: what's written on it, the note beside it (in one of the
-         *     handwritings), its colours, and (a tape) how it sounds.
+         *     handwritings), its colours, and (a tape) what it sounds like.
          */
         MixLook: {
             /**
@@ -16995,7 +16995,7 @@ export interface components {
             radio_degrees: number;
             /**
              * Sound Curve
-             * @description Beta. The progress curve also shows how the track sounds along it, from our own analysis: how wide its bars are is how heavy, their colour how energetic. Off: the loudness curve alone. Only for tracks that have been analysed.
+             * @description Beta. The progress curve also shows what the track sounds like along it, from our own analysis: how wide its bars are is how heavy, their colour how energetic. Off: the loudness curve alone. Only for tracks that have been analysed.
              * @default false
              */
             sound_curve: boolean;
