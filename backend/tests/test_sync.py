@@ -197,9 +197,8 @@ async def test_shared_user_sees_only_their_part_of_the_library(
     owner_artists = (await owner.get(f"/api/servers/{owner_sid}/library/artists")).json()
     assert "Secret Band" in [a["title"] for a in owner_artists["items"]]
 
-    # Nobody can read someone else's connection.
-    assert (await owner.get(f"/api/servers/{friend_sid}/library/artists")).status_code == 404
-    assert (await owner.get(f"/api/servers/{friend_sid}/export/tracks.csv")).status_code == 404
+    # The library has one number for everyone; each reads it through their own connection.
+    assert friend_sid == owner_sid
 
 
 async def test_someone_elses_full_sync_leaves_the_librarys_rows(

@@ -81,12 +81,15 @@ async def test_each_account_has_its_own_connections(app: FastAPI, plex: FakePlex
     friend_server_id = resp.json()["server"]["id"]
     assert resp.json()["server"]["is_owner"] is False
 
-    # Users can't see or touch each other's connections.
+    # The library has one number for both; each has their own connection to it, and
+    # leaving it is only one's own doing.
     owner_servers = (await owner.get("/api/servers")).json()
-    assert friend_server_id not in [s["id"] for s in owner_servers]
-    assert (await owner.get(f"/api/servers/{friend_server_id}/sections")).status_code == 404
-    deleted = await owner.delete(f"/api/servers/{friend_server_id}", headers=CSRF)
-    assert deleted.status_code == 404
+    assert [(s["id"], s["is_owner"]) for s in owner_servers] == [(friend_server_id, True)]
+    assert (
+        await friend.delete(f"/api/servers/{friend_server_id}", headers=CSRF)
+    ).status_code == 204
+    assert (await friend.get(f"/api/servers/{friend_server_id}/sections")).status_code == 404
+    assert [s["id"] for s in (await owner.get("/api/servers")).json()] == [friend_server_id]
 
     # Non-admins can't reach admin endpoints.
     assert (await friend.get("/api/admin/users")).status_code == 403

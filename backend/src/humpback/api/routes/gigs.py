@@ -37,7 +37,7 @@ from humpback.api.schemas import (
     SetlistSearchOut,
 )
 from humpback.db.instance import get_setlistfm_api_key
-from humpback.db.models import Artist, Gig, GigPlaylist, LiveShow, Playlist
+from humpback.db.models import Artist, Gig, GigPlaylist, LiveShow, Playlist, UserServer
 from humpback.gigs import imports
 from humpback.gigs.places import PlaceError, search_places
 from humpback.gigs.service import (
@@ -356,8 +356,9 @@ async def gig_playlists(db: DbDep, user: UserDep, settings: SettingsDep) -> GigP
     key, _ = await get_setlistfm_api_key(db, settings)
     rows = (
         await db.execute(
-            select(GigPlaylist, Playlist)
+            select(GigPlaylist, Playlist, UserServer.server_id)
             .outerjoin(Playlist, Playlist.id == GigPlaylist.playlist_id)
+            .outerjoin(UserServer, UserServer.id == Playlist.user_server_id)
             .where(GigPlaylist.user_id == user.id)
             .order_by(GigPlaylist.gig_date.desc(), GigPlaylist.kind)
             .limit(20)
@@ -372,10 +373,10 @@ async def gig_playlists(db: DbDep, user: UserDep, settings: SettingsDep) -> GigP
                 songs=record.songs,
                 playlist_id=playlist.id if playlist else None,
                 name=playlist.name if playlist else None,
-                server_id=playlist.user_server_id if playlist else None,
+                server_id=library if playlist else None,
                 status=playlist.status if playlist else None,
             )
-            for record, playlist in rows
+            for record, playlist, library in rows
         ],
     )
 

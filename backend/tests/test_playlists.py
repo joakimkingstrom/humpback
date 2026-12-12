@@ -343,7 +343,7 @@ async def test_whole_library_and_the_energy_dial(app: FastAPI, plex: FakePlex) -
     radiohead, other = set(each[0]), set(each[1])
 
     async with get_sessionmaker()() as db:
-        plex_id = await db.scalar(select(UserServer.server_id).where(UserServer.id == sid))
+        plex_id = sid
         loud = Tag(server_id=plex_id, kind="mood", name="Aggressive")
         calm = Tag(server_id=plex_id, kind="mood", name="Peaceful")
         db.add_all([loud, calm])
@@ -373,7 +373,7 @@ async def test_the_dials_go_by_the_tracks_own_sound(app: FastAPI, plex: FakePlex
     quiet, rest = radiohead[0], set(radiohead[1:])
 
     async with get_sessionmaker()() as db:
-        plex_id = await db.scalar(select(UserServer.server_id).where(UserServer.id == sid))
+        plex_id = sid
         loud = Tag(server_id=plex_id, kind="mood", name="Aggressive")
         db.add(loud)
         await db.flush()
@@ -403,7 +403,7 @@ async def test_a_dial_of_the_servers_own_leans_the_pick(app: FastAPI, plex: Fake
     everything = keys(await preview(owner, sid, whole_library=True, order="popular"))
     dark, bright = everything[0], everything[1]
     async with get_sessionmaker()() as db:
-        plex_id = await db.scalar(select(UserServer.server_id).where(UserServer.id == sid))
+        plex_id = sid
         for key, place in ((dark, -0.9), (bright, 0.9)):
             db.add(
                 TrackAnalysis(

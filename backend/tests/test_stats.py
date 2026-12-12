@@ -169,9 +169,9 @@ async def test_stats_are_private(app: FastAPI, plex: FakePlex) -> None:
     mine = (await friend.get("/api/stats/overview", params={"range": "all"})).json()
     assert mine["totals"]["listens"] == 0
     assert mine["top_artists"] == []
-    # The owner's server id doesn't belong to the friend.
+    # A library the friend has no connection to isn't theirs to link to.
     assert (
-        await friend.get("/api/stats/overview", params={"range": "all", "server_id": sid})
+        await friend.get("/api/stats/overview", params={"range": "all", "server_id": sid + 999})
     ).status_code == 404
 
 

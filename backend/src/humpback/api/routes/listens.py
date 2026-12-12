@@ -266,7 +266,7 @@ async def plex_capture_status(db: DbDep, user: UserDep) -> list[PlexCaptureOut]:
         complete = bool(sections) and len(current) == len(sections)
         out.append(
             PlexCaptureOut(
-                server_id=us.id,
+                server_id=us.server_id,
                 server_name=us.server.name,
                 via_owner=owner is not None,
                 checked_at=(

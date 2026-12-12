@@ -158,7 +158,7 @@ async def pick_song(
         found = GameRoundOut(
             playable=True,
             reason=None,
-            preview=preview_out(us.id, track.rating_key, clip),
+            preview=preview_out(us.server_id, track.rating_key, clip),
             song_title=track.title,
         )
         if not clip.quiet_intro:

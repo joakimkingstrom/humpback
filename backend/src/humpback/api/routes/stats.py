@@ -168,13 +168,8 @@ async def scrobbled_choices(db: DbDep, user: UserDep) -> list[ScrobbledChoiceOut
         .where(ScrobbledArtistChoice.user_id == user.id)
         .order_by(ScrobbledArtistChoice.chosen_at.desc())
     )
-    # (The server as the app knows it: the user's connection to it.)
-    mine = {
-        server: own
-        for own, server in await db.execute(
-            select(UserServer.id, UserServer.server_id).where(UserServer.user_id == user.id)
-        )
-    }
+    # (Only a library the person is connected to.)
+    mine = set(await db.scalars(select(UserServer.server_id).where(UserServer.user_id == user.id)))
     out: list[ScrobbledChoiceOut] = []
     for c, title in rows.all():
         out.append(
@@ -182,7 +177,7 @@ async def scrobbled_choices(db: DbDep, user: UserDep) -> list[ScrobbledChoiceOut
                 key=c.artist_key,
                 name=c.name,
                 hidden=c.hidden,
-                server_id=mine.get(c.server_id) if c.server_id is not None else None,
+                server_id=c.server_id if c.server_id in mine else None,
                 rating_key=c.rating_key,
                 linked_to=title,
             )

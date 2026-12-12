@@ -12,7 +12,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from mutagen.flac import FLAC
-from sqlalchemy import func, text, update
+from sqlalchemy import func, select, text, update
 
 from humpback.artwork import undo
 from humpback.config import get_settings
@@ -237,7 +237,7 @@ async def test_cancelling_artwork_puts_the_old_pictures_back(app: FastAPI, plex:
     owner, sid = await owner_with_own_library(app)
     # OK Computer's cover: its files' own; then a job chooses a new one.
     async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
-        us = await db.get(UserServer, sid)  # the app's server ids are the user's links
+        us = await db.scalar(select(UserServer).where(UserServer.server_id == sid))
         assert us is not None
         server_id = us.server_id
         db.add(AlbumCover(server_id=server_id, rating_key=200, source="plex"))

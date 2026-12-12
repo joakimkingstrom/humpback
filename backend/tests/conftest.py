@@ -100,6 +100,10 @@ def migrated_db() -> None:
         conn.execute("DROP SCHEMA public CASCADE")
         conn.execute("CREATE SCHEMA public")
     migrate()
+    # A person's connection to a library never has the library's own number here, so code
+    # that takes one for the other fails a test, not only on a server with several people.
+    with psycopg.connect(get_settings().libpq_url, autocommit=True) as conn:
+        conn.execute("ALTER SEQUENCE user_servers_id_seq RESTART WITH 100000")
 
 
 @pytest.fixture

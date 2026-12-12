@@ -154,7 +154,7 @@ async def _albums(db: DbDep, user_id: int, us: UserServer, *filters: Any) -> lis
             play_rank=ranks.get(a.rating_key),
             release_type=a.release_type,
             video=(
-                f"/api/servers/{us.id}/library/albums/{a.rating_key}/video"
+                f"/api/servers/{us.server_id}/library/albums/{a.rating_key}/video"
                 if a.rating_key in videos
                 else None
             ),

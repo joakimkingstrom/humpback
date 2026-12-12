@@ -8,10 +8,9 @@ from collections import Counter
 
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import select
 
 from humpback.db import get_sessionmaker
-from humpback.db.models import TrackAnalysis, UserServer
+from humpback.db.models import TrackAnalysis
 from humpback.player.mixing import MOST, Mix, follows, key_fit, mix, mixes, tempo_fit
 from humpback.player.radio import _choose
 from humpback.playlists.builder import Song
@@ -89,8 +88,7 @@ def test_the_radio_leans_towards_what_follows_well() -> None:
 async def test_reads_the_tracks_keys_and_tempos(app: FastAPI, plex: FakePlex) -> None:
     _, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
-        server_id = await db.scalar(select(UserServer.server_id).where(UserServer.id == sid))
-        assert server_id is not None
+        server_id = sid
         db.add_all([
             TrackAnalysis(server_id=server_id, rating_key=300, audio_id="a", measures={
                 "key": "A", "mode": "minor", "key_strength": 0.9,

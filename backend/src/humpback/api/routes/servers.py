@@ -46,7 +46,7 @@ router = APIRouter(prefix="/api/servers", tags=["servers"])
 
 def server_out(us: UserServer) -> ServerOut:
     return ServerOut(
-        id=us.id,
+        id=us.server_id,
         machine_identifier=us.server.machine_identifier,
         name=us.server.name,
         is_owner=us.is_owner,
@@ -70,8 +70,10 @@ def user_plex_token(user: User, cipher: TokenCipher) -> str:
 
 
 async def get_user_server(db: DbDep, user: User, server_id: int) -> UserServer:
+    """The person's connection to a library, by the library's id (the number in the API's
+    addresses): 404 when they have none."""
     us = await db.scalar(
-        select(UserServer).where(UserServer.id == server_id, UserServer.user_id == user.id)
+        select(UserServer).where(UserServer.server_id == server_id, UserServer.user_id == user.id)
     )
     if us is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Server not found")

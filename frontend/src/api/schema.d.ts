@@ -12432,7 +12432,7 @@ export interface components {
             name: string | null;
             /**
              * Server Id
-             * @description The server (your connection) it's on.
+             * @description The library it's in.
              */
             server_id: number | null;
             /** Status */
