@@ -85,8 +85,7 @@ async def test_sounds_like_on_a_library_of_our_own(
         await db.commit()
         assert await sonic_artists.scan_due(db, data_dir, later) == {server_id: 6}
         assert (await db.scalar(select(SonicScan.links))) == 6
-    # The artist's page: the closest first (Plex has none to give: it would be empty).
-    plex.library.nearest = {}
+    # The artist's page: the closest first.
     near = (await owner.get(url)).json()
     assert [a["rating_key"] for a in near] == [101, 102]
     assert near[0]["name"] == "Portishead"

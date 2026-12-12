@@ -250,7 +250,7 @@ async def next_songs(
                 own=turned,
             )
         else:
-            near_keys = await nearest(client, prev, own)
+            near_keys = await nearest(prev, own)
             near = [by_key[k] for k in near_keys if k in by_key and fresh(by_key[k], recent)]
             if near and rng.random() < NEAR:
                 pick = _choose(near, dials, rng, lately, last, mix, own=turned)
@@ -263,7 +263,7 @@ async def next_songs(
             break  # (nothing left to play)
         far = pick.rating_key not in near_keys
         if prev is not None and spec.dj == "bridge" and far:
-            path = await sonic_path(client, db, us, prev, pick.rating_key, own)
+            path = await sonic_path(prev, pick.rating_key, own)
             on = [by_key[k] for k in path if k in by_key]
             for song in along(on, bridge_length(len(on), *bridge), heard, rng):
                 extra(song)

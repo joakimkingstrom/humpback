@@ -19,7 +19,6 @@ from humpback.db.models import Artist
 from tests.fakes import CSRF, FakePlex
 from tests.own import owner_with_own_library
 from tests.test_discover import FANART, picture
-from tests.test_sync import owner_with_library
 
 pytestmark = pytest.mark.db
 
@@ -337,15 +336,3 @@ async def test_the_owner_chooses_an_artists_logo(
     assert (await owner.delete(f"{url}/logo", headers=CSRF)).status_code == 204
     assert (await owner.get(f"{url}/logo")).content == first.content
     assert (await owner.get(f"{url}/logo/choices")).json()["chosen"] is None
-
-
-async def test_artists_that_sound_alike(app: FastAPI, plex: FakePlex) -> None:
-    """Sounds like: Plex's sonic neighbours that are artists in the library, closest first
-    (none without the analysis)."""
-    owner, sid = await owner_with_library(app, plex)
-    url = f"/api/servers/{sid}/library/artists/100/sounds-like"
-    assert (await owner.get(url)).json() == []  # (no analysis: Plex says 404)
-    plex.library.nearest[100] = [300, 102, 100, 101]  # a track, then artists (itself left out)
-    found = (await owner.get(url)).json()
-    assert [a["rating_key"] for a in found] == [102, 101]
-    assert all(a["name"] for a in found)

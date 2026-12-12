@@ -37,11 +37,7 @@ async def moar_pick(
         prefs.moar_mode,
         prefs.moar_pick,
         set(body.exclude),
-        own=(
-            OwnEars(db, settings.data_dir, us.server_id, user.id)
-            if prefs.own_ears or us.server.kind != "plex"
-            else None
-        ),
+        own=OwnEars(db, settings.data_dir, us.server_id, user.id),
     )
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "MOAR! has nothing new to add for this one")

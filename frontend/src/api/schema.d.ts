@@ -1067,10 +1067,9 @@ export interface paths {
         };
         /**
          * Sounds Like
-         * @description Artists in the library that sound like this one, closest first: by our own analysis
-         *     for a library of Humpback's own (humpback.sonic_artists), by Plex's sonic analysis (Plex
-         *     Pass) for a Plex server; none without either. (Similar artists, by listeners, are the
-         *     artist's own.)
+         * @description Artists in the library that sound like this one, closest first, by our own analysis
+         *     (humpback.sonic_artists); none while there's none. (Similar artists, by listeners, are
+         *     the artist's own.)
          */
         get: operations["sounds_like_api_servers__server_id__library_artists__rating_key__sounds_like_get"];
         put?: never;
@@ -16811,12 +16810,6 @@ export interface components {
              * @default false
              */
             sound_curve: boolean;
-            /**
-             * Own Ears
-             * @description Beta. The DJs and stations go by our own analysis of the sound in place of Plex's (which tracks sound like one, and the path between two), for the tracks that have been analysed; Plex's for the rest.
-             * @default false
-             */
-            own_ears: boolean;
             /**
              * Moar Mode
              * @description MOAR!: another song by the playing artist, or one that sounds like it.

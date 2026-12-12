@@ -1,5 +1,6 @@
 """Sonic neighbours: for each artist on a server, the artists Plex's sonic analysis says sound
-like them (Plex Pass), asked once a week (one request an artist, a few at a time) and kept,
+like them (Plex Pass), asked once after a Plex server's first sync (one request an artist, a
+few at a time) and kept,
 for Play's Islands and Hubs (with Plex's similar-artist lists, which the syncs keep)."""
 
 from __future__ import annotations
@@ -20,7 +21,6 @@ from humpback.plex.tv import PlexError
 
 log = logging.getLogger(__name__)
 
-EVERY = dt.timedelta(days=7)
 AT_ONCE = 4
 NEIGHBOURS = 40
 # With no sonic analysis Plex has nothing for any artist: after this many in a row with
@@ -34,20 +34,6 @@ async def _connection(db: AsyncSession, server_id: int) -> UserServer | None:
     found = [us for us in found if us.music_section_keys]
     found.sort(key=lambda us: not us.is_owner)
     return found[0] if found else None
-
-
-async def due(db: AsyncSession, now: dt.datetime) -> list[int]:
-    """The servers whose artists haven't been asked about for a week (or ever)."""
-    servers = {
-        us.server_id
-        for us in await db.scalars(select(UserServer))
-        if us.music_section_keys and us.connection_kind != "own"  # (Plex's: nothing to ask)
-    }
-    scanned = {
-        s.server_id: s.scanned_at
-        for s in await db.scalars(select(SonicScan).where(SonicScan.server_id.in_(servers)))
-    }
-    return sorted(k for k in servers if k not in scanned or now - scanned[k] >= EVERY)
 
 
 async def scan(

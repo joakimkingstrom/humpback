@@ -8,12 +8,11 @@ import datetime as dt
 import re
 from typing import Annotated, Any, Literal
 
-import httpx
 from fastapi import HTTPException, Query, Response, status
 from sqlalchemy import ColumnElement, and_, func, literal, or_, select, text, tuple_
 
 from humpback import band_members, musicbrainz
-from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.deps import DbDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.library.base import ArtistSort, artist_summary, photos_router, router
 from humpback.api.routes.library.parts import (
@@ -33,7 +32,7 @@ from humpback.api.routes.library.parts import (
     _zone,
     about_for,
 )
-from humpback.api.routes.servers import get_user_server, server_client
+from humpback.api.routes.servers import get_user_server
 from humpback.api.schemas import (
     AppearsOnAlbum,
     AppearsOnOut,
@@ -69,7 +68,6 @@ from humpback.db.models import (
 )
 from humpback.history import stats
 from humpback.library.queries import album_count, artist_has_tag, like_pattern, plays_of, visible
-from humpback.plex.tv import PlexError
 from humpback.sync.parse import normalise_artist
 from humpback.worker import enqueue_band_members
 
@@ -750,49 +748,22 @@ async def sounds_like(
     rating_key: int,
     db: DbDep,
     user: UserDep,
-    settings: SettingsDep,
-    http: HttpDep,
-    cipher: CipherDep,
 ) -> list[SimilarArtistOut]:
-    """Artists in the library that sound like this one, closest first: by our own analysis
-    for a library of Humpback's own (humpback.sonic_artists), by Plex's sonic analysis (Plex
-    Pass) for a Plex server; none without either. (Similar artists, by listeners, are the
-    artist's own.)"""
+    """Artists in the library that sound like this one, closest first, by our own analysis
+    (humpback.sonic_artists); none while there's none. (Similar artists, by listeners, are
+    the artist's own.)"""
     us = await get_user_server(db, user, server_id)
-    if us.connection_kind == "own":
-        state, cond, where = visible(Artist, user.id, us)
-        near = await db.execute(
-            select(Artist.rating_key, Artist.title)
-            .join(state, cond)
-            .join(
-                SonicNeighbour,
-                (SonicNeighbour.server_id == Artist.server_id)
-                & (SonicNeighbour.neighbour_rating_key == Artist.rating_key),
-            )
-            .where(*where, SonicNeighbour.artist_rating_key == rating_key)
-            .order_by(SonicNeighbour.rank.nulls_last(), Artist.title)
-            .limit(20)
-        )
-        return [SimilarArtistOut(name=title, rating_key=key) for key, title in near]
-    try:
-        found = await server_client(us, cipher, settings, http).nearest(rating_key, limit=40)
-    except PlexError, httpx.HTTPError:
-        return []
-    keys: list[int] = []
-    for item in found:
-        try:
-            key = int(item["ratingKey"])
-        except KeyError, TypeError, ValueError:
-            continue
-        if item.get("type") == "artist" and key != rating_key and key not in keys:
-            keys.append(key)
-    if not keys:
-        return []
     state, cond, where = visible(Artist, user.id, us)
-    rows = await db.execute(
+    near = await db.execute(
         select(Artist.rating_key, Artist.title)
         .join(state, cond)
-        .where(*where, Artist.rating_key.in_(keys))
+        .join(
+            SonicNeighbour,
+            (SonicNeighbour.server_id == Artist.server_id)
+            & (SonicNeighbour.neighbour_rating_key == Artist.rating_key),
+        )
+        .where(*where, SonicNeighbour.artist_rating_key == rating_key)
+        .order_by(SonicNeighbour.rank.nulls_last(), Artist.title)
+        .limit(20)
     )
-    names: dict[int, str] = {key: title for key, title in rows}
-    return [SimilarArtistOut(name=names[k], rating_key=k) for k in keys if k in names][:20]
+    return [SimilarArtistOut(name=title, rating_key=key) for key, title in near]

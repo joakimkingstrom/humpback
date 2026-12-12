@@ -39,8 +39,9 @@ from humpback.api.schemas import (
 )
 from humpback.config import Settings
 from humpback.db.instance import get_spotify_app, get_tidal_client
-from humpback.db.models import Album, Artist, Playlist, Track, UserServer
+from humpback.db.models import Album, Artist, Playlist, SonicNeighbour, Track, UserServer
 from humpback.library.queries import visible
+from humpback.player.own_ears import OwnEars
 from humpback.playlists import builder, images, imports, spotify
 from humpback.playlists.definition import Definition
 from humpback.playlists.service import (
@@ -177,30 +178,26 @@ async def suggestions(
     scope = _scope(us)
     similar = await builder.similar_artists(db, artists=artists, **scope)
 
-    # Sonic similarity comes from Plex (Plex Pass sonic analysis); skip it on any error.
-    client = server_client(us, cipher, settings, http)
-    seeds = artists[:SONIC_SEEDS] + tracks[:SONIC_SEEDS]
-    results = await asyncio.gather(
-        *(client.nearest(key, limit=20) for key in seeds), return_exceptions=True
-    )
+    # What sounds like them, by our own analysis: the artists' neighbours (as an artist's
+    # page has them), and the tracks nearest each track.
     chosen = set(artists) | set(tracks) | {a.rating_key for a in similar}
     sonic_artist_keys: list[int] = []
-    sonic_track_keys: list[int] = []
-    for found in results:
-        if isinstance(found, BaseException):
-            if not isinstance(found, (PlexError, httpx.HTTPError)):
-                raise found
-            continue
-        for item in found:
-            try:
-                key = int(item["ratingKey"])
-            except KeyError, TypeError, ValueError:
-                continue
-            target = {"artist": sonic_artist_keys, "track": sonic_track_keys}.get(
-                str(item.get("type"))
+    if artists[:SONIC_SEEDS]:
+        near = await db.scalars(
+            select(SonicNeighbour.neighbour_rating_key)
+            .where(
+                SonicNeighbour.server_id == us.server_id,
+                SonicNeighbour.artist_rating_key.in_(artists[:SONIC_SEEDS]),
             )
-            if target is not None and key not in chosen and key not in target:
-                target.append(key)
+            .order_by(SonicNeighbour.rank.nulls_last(), SonicNeighbour.neighbour_rating_key)
+        )
+        sonic_artist_keys = [k for k in dict.fromkeys(near) if k not in chosen]
+    ears = OwnEars(db, settings.data_dir, us.server_id, user.id)
+    sonic_track_keys: list[int] = []
+    for key in tracks[:SONIC_SEEDS]:
+        for other in (await ears.nearest(key))[:20]:
+            if other not in chosen and other not in sonic_track_keys:
+                sonic_track_keys.append(other)
     sonic_a, sonic_t = await builder.visible_items(
         db, artist_keys=sonic_artist_keys, track_keys=sonic_track_keys, **scope
     )

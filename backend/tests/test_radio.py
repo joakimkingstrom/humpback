@@ -19,7 +19,6 @@ from humpback.playlists.definition import Dials
 from tests.fakes import CSRF, FakePlex
 from tests.own import owner_with_own_library
 from tests.test_playlist_art import bundled_font  # noqa: F401 - (a fixture, used by name)
-from tests.test_sync import owner_with_library
 
 
 def test_the_arc_and_the_bridge() -> None:
@@ -147,13 +146,28 @@ async def test_next_songs(app: FastAPI, plex: FakePlex) -> None:
 
 
 @pytest.mark.db
-async def test_the_bridge_leads_the_way(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
-    # Nothing sounds like Paranoid Android, so the next song comes from anywhere, and the
-    # sonic path from it to that song gives the songs between.
-    plex.library.nearest[300] = []
-    for end in (301, 302, 303, 304, 305):  # (whichever it picks)
-        plex.library.paths[(300, end)] = [300, *[k for k in (303, 304, 301) if k != end], end]
+async def test_the_bridge_leads_the_way(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
+    from humpback import sonic_file
+    from humpback.config import get_settings
+    from humpback.db import get_sessionmaker
+    from tests.test_sonic_file import _folder, results_file
+
+    owner, sid = await owner_with_own_library(app)
+    await _folder()
+    # Only Karma Police sounds like Paranoid Android, and Radiohead has just played: the
+    # next track comes from anywhere else, Glory Box or Secret Band's. Either is far, and
+    # the other is on the way there.
+    sounds = {
+        300: [1, 0, 0, 0],
+        301: [0.8, 0.3, 0, 0],
+        304: [0.3, 0.8, 0, 0],
+        305: [0, 1, 0, 0],
+        302: [0, 0, 1, 0],
+        303: [0, 0, 0, 1],
+    }
+    results_file(tmp_path / "sonic.db", sounds)
+    async with get_sessionmaker()() as db:
+        await sonic_file.read(db, tmp_path / "sonic.db", get_settings().data_dir)
     station = {"source": {"kind": "library"}, "dj": "bridge"}
     got = await owner.post(
         f"/api/servers/{sid}/radio/next",
@@ -161,6 +175,7 @@ async def test_the_bridge_leads_the_way(app: FastAPI, plex: FakePlex) -> None:
         headers=CSRF,
     )
     songs = got.json()["songs"]
+    print("SONGS", [(x["rating_key"], x["bridge"]) for x in songs])
     assert songs[-1]["bridge"] is False  # the pick, after the songs leading to it
     assert songs[0]["bridge"] is True and len(songs) >= 2
     assert 300 not in {s["rating_key"] for s in songs}

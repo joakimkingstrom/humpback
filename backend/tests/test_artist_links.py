@@ -38,10 +38,9 @@ async def test_islands_and_hubs(app: FastAPI, plex: FakePlex) -> None:
 
 
 async def test_sonic_neighbours_count_too(app: FastAPI, plex: FakePlex) -> None:
-    """Plex's sonic analysis (scanned weekly) links artists as well: Portishead sounds like
+    """Plex's sonic analysis (asked once) links artists as well: Portishead sounds like
     Secret Band, who has no similar list but is now known; a server without sonic analysis
     is given up on after a few."""
-    import datetime as dt
 
     import httpx
 
@@ -52,9 +51,7 @@ async def test_sonic_neighbours_count_too(app: FastAPI, plex: FakePlex) -> None:
     plex.library.nearest = {101: [102]}
     async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
         server_id = await db.scalar(text("SELECT server_id FROM user_servers LIMIT 1"))
-        assert await sonic.due(db, dt.datetime.now(dt.UTC)) == [server_id]
         assert await sonic.scan(db, http, get_settings(), server_id) == 1
-        assert await sonic.due(db, dt.datetime.now(dt.UTC)) == []
     url = f"/api/servers/{sid}/library/artist-links"
     hubs = (await owner.get(url, params={"order": "hubs"})).json()
     assert sorted((a["title"], a["links"]) for a in hubs) == [

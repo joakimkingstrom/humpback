@@ -213,17 +213,6 @@ async def enqueue_sonic_scans(server_ids: list[int], *, only_new: bool = False) 
             pass
 
 
-@app.periodic(cron="20 4 * * *", periodic_id="sonic-neighbours")
-@app.task(queue="maintenance", queueing_lock="sonic-neighbours")
-async def schedule_sonic_scans(timestamp: int) -> None:
-    """Every night: a scan for the servers last scanned a week ago (or never)."""
-    from humpback import sonic
-
-    async with get_sessionmaker()() as db:
-        servers = await sonic.due(db, dt.datetime.now(dt.UTC))
-    await enqueue_sonic_scans(servers)
-
-
 # --- our own sonic analysis (humpback-sonic's results file) ----------------------------------
 
 

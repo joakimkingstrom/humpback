@@ -3,9 +3,8 @@
 Either another song by the playing artist (from the deep cuts to the favourites, by where the
 person's slider is: popularity and their ratings together), or one that sounds like it (one
 of the closest few, at random, not always the very closest: by Humpback's own analysis of
-the sound for a library of its own, by Plex's for a Plex library). What it
-adds is remembered and left out for 30 days. The client puts the song in the queue (in order,
-after the right item).
+the sound). What it adds is remembered and left out for 30 days. The client puts the song in
+the queue (in order, after the right item).
 """
 
 from __future__ import annotations
@@ -23,7 +22,6 @@ from humpback.db.models import MoarAdded, Track, UserServer
 from humpback.library.queries import visible
 from humpback.player.own_ears import OwnEars
 from humpback.plex.server import PlexServerClient
-from humpback.plex.tv import PlexError
 
 KEEP = dt.timedelta(days=30)
 CLOSEST = 3  # by the artist: one of the few nearest the slider's spot
@@ -98,9 +96,8 @@ async def pick(
     own: OwnEars | None = None,
 ) -> Pick | None:
     """The song MOAR! adds (remembered), or None when there's nothing new. Sounding alike
-    goes by our own analysis when `own` is given (a library of Humpback's own, or the
-    person chose it), else by Plex's; and falls back to the artist when neither has
-    analysed the song."""
+    goes by our own analysis (`own`), and falls back to the artist when the song hasn't
+    been analysed."""
     rng = rng or random.Random()  # noqa: S311 - picking songs, not secrets
     song = await db.get(Track, (us.server_id, playing))
     if song is None:
@@ -110,8 +107,6 @@ async def pick(
     if mode == "alike":
         if own is not None:
             found = await _alike_ours(db, own, song, left_out, rng)
-        if found is None:
-            found = await _alike(client, song, left_out, rng)
     if found is None:
         found = await _by_artist(db, us, user_id, song, left_out, at, rng)
     if found is not None:
@@ -208,33 +203,3 @@ async def _alike_ours(
         return None
     chosen = rng.choice(candidates[1:] if len(candidates) > 1 else candidates)
     return Pick(chosen.rating_key, chosen.title, chosen.original_title or await _artist(db, chosen))
-
-
-async def _alike(
-    client: PlexServerClient, song: Track, left_out: set[int], rng: random.Random
-) -> Pick | None:
-    try:
-        near = await client.nearest(song.rating_key, limit=30)
-    except PlexError:
-        return None
-    candidates: list[Pick] = []
-    titles = {song.title_norm}
-    for item in near:
-        try:
-            key = int(item.get("ratingKey") or 0)
-        except TypeError, ValueError:
-            continue
-        title = str(item.get("title") or "")
-        if item.get("type") != "track" or not key or key in left_out or not title:
-            continue
-        norm = title.strip().lower()
-        if norm in titles:
-            continue
-        titles.add(norm)
-        artist = item.get("originalTitle") or item.get("grandparentTitle")
-        candidates.append(Pick(key, title, str(artist) if artist else None))
-    if not candidates:
-        return None
-    # Never just the very closest (it'd keep adding the same few): one of the next few.
-    pool = candidates[1:ALIKE] if len(candidates) > 1 else candidates
-    return rng.choice(pool)

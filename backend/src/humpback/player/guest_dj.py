@@ -2,7 +2,7 @@
 between two of yours that are far apart).
 
 The tracks come from the sonic analysis (nearest and the sonic path: ours, humpback.player.
-own_ears, or Plex's while a Plex library is still read) and the mirrored library, only those
+own_ears) and the library, only those
 the person can see; spread out (humpback.player.variety): what was heard lately less likely,
 artists already in the queue less likely.
 """
@@ -23,7 +23,6 @@ from humpback.db.models import Album, Track, UserItemState, UserServer
 from humpback.player.own_ears import OwnEars
 from humpback.player.variety import along, heard_lately
 from humpback.plex.server import PlexServerClient
-from humpback.plex.tv import PlexError
 
 
 def bridge_length(path: int, low: int = 0, high: int = 5) -> int:
@@ -46,52 +45,16 @@ def evenly(items: Sequence[int], n: int) -> list[int]:
     return [items[round((i + 1) * len(items) / (n + 1)) - 1] for i in range(n)]
 
 
-async def nearest(client: PlexServerClient, key: int, own: OwnEars | None = None) -> list[int]:
-    """The tracks that sound most like one, closest first: by our own analysis when that's
-    asked for (`own`) and the track has one, else by Plex's."""
-    if own is not None and (ours := await own.nearest(key)):
-        return ours
-    try:
-        items = await client.nearest(key, limit=40)
-    except PlexError:
-        return []
-    out = []
-    for item in items:
-        try:
-            out.append(int(item.get("ratingKey") or 0))
-        except TypeError, ValueError:
-            continue
-    return [k for k in out if k]
+async def nearest(key: int, own: OwnEars | None) -> list[int]:
+    """The tracks that sound most like one, closest first, by our own analysis; none when
+    the track hasn't been analysed."""
+    return await own.nearest(key) if own is not None else []
 
 
-async def sonic_path(
-    client: PlexServerClient,
-    db: AsyncSession,
-    us: UserServer,
-    start: int,
-    end: int,
-    own: OwnEars | None = None,
-) -> list[int]:
-    """The tracks on the sonic path from one to the other (the two left out): our own when
-    that's asked for (`own`) and both have been analysed, else Plex's."""
-    if own is not None and (ours := await own.path(start, end)) is not None:
-        return ours
-    song = await db.get(Track, (us.server_id, start))
-    if song is None:
-        return []
-    try:
-        path = await client.sonic_path(song.section_key, start, end)
-    except PlexError:
-        return []
-    keys: list[int] = []
-    for item in path:
-        try:
-            k = int(item.get("ratingKey") or 0)
-        except TypeError, ValueError:
-            continue
-        if k and k not in (start, end):
-            keys.append(k)
-    return keys
+async def sonic_path(start: int, end: int, own: OwnEars | None) -> list[int]:
+    """The tracks on the way from one to the other by our own analysis (the two left out);
+    none when either hasn't been analysed."""
+    return (await own.path(start, end) or []) if own is not None else []
 
 
 def _seen(us: UserServer, user_id: int) -> Any:
@@ -182,9 +145,9 @@ async def guest_songs(
 
     if next_key is None:
         return DjAnswer([])
-    if next_key in await nearest(client, after, own):
+    if next_key in await nearest(after, own):
         return DjAnswer(close=True)  # (close enough: no bridge needed)
-    path = await sonic_path(client, db, us, after, next_key, own)
+    path = await sonic_path(after, next_key, own)
     found = await _tracks(db, us, user_id, path)
     on = [found[k][0] for k in path if k in found and fresh(found[k][0])]
     n = bridge_length(len(on), *bridge)

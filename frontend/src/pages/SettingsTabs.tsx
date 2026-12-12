@@ -1,5 +1,4 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
-import { useIsOwn } from '../api/library'
 import { Select } from '../components/Select'
 import { QUALITIES, type Quality } from '../player/quality'
 import { useMe, usePlayerSettings, useSetPreferences, type PlayerSettings } from '../api/hooks'
@@ -448,35 +447,10 @@ export function Fades() {
 
 export function Radios() {
   const [settings, put] = usePut()
-  // A music folder has no Plex radios to tune, and only Humpback's own analysis to go by.
-  const own = useIsOwn()
   return (
     <div className="space-y-4">
       <Columns
-        left={
-          <>
-            {!own && (
-              <Card title="Radios">
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-                    <span>
-                      <span className="block font-medium">Go by Humpback's own analysis (beta)</span>
-                      <span className="block text-muted">
-                        The DJs and stations pick what sounds alike, and what lies between two tracks, from Humpback's own analysis of the
-                        sound in place of Plex's. Only for tracks it has analysed; Plex's for the rest.
-                      </span>
-                    </span>
-                    <Switch
-                      on={settings.own_ears ?? false}
-                      onChange={(own_ears) => put({ own_ears })}
-                      label="Go by Humpback's own analysis (beta)"
-                    />
-                  </div>
-                </div>
-              </Card>
-            )}
-          </>
-        }
+        left={null}
         right={
           <Card title="The bridge DJ">
             <div className="flex flex-wrap items-center justify-between gap-3 text-sm">

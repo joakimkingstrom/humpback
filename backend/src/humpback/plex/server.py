@@ -383,21 +383,6 @@ class PlexServerClient:
     async def delete_playlist(self, key: int) -> None:
         await self._request(f"/playlists/{key}", method="DELETE")
 
-    async def sonic_path(self, section_key: str, start: int, end: int) -> list[dict[str, Any]]:
-        """The songs that lead sonically from one song to another (in order, the two ends
-        included where Plex includes them), as Plexamp's DJs ask for them (needs Plex Pass
-        sonic analysis; otherwise empty or 404)."""
-        data = await self._get(
-            f"/library/sections/{section_key}/computePath",
-            params={
-                "startID": start,
-                "endID": end,
-                "excludeElements": "Media,Genre,Mood,Style",
-            },
-        )
-        items: list[dict[str, Any]] = data.get("MediaContainer", {}).get("Metadata", [])
-        return items
-
     async def nearest(
         self, rating_key: int, limit: int = 30, max_distance: float = 0.25
     ) -> list[dict[str, Any]]:

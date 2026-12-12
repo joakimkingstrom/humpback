@@ -340,10 +340,6 @@ def _bridge(user: User) -> tuple[int, int]:
     return prefs.bridge_min, prefs.bridge_max
 
 
-def _own(user: User, db: AsyncSession, data_dir: Path, us: UserServer) -> OwnEars | None:
-    """Our own analysis for the DJs: always for a library of Humpback's own (there's no
-    Plex to ask), and for a Plex library when the person has chosen it (Settings → Play)."""
-    prefs = PlayerSettings.model_validate((user.preferences or {}).get("player") or {})
-    if prefs.own_ears or us.server.kind != "plex":
-        return OwnEars(db, data_dir, us.server_id, user.id)
-    return None
+def _own(user: User, db: AsyncSession, data_dir: Path, us: UserServer) -> OwnEars:
+    """Our own analysis for the DJs, answering with what the person can see."""
+    return OwnEars(db, data_dir, us.server_id, user.id)

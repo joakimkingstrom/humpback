@@ -1773,7 +1773,7 @@ function AlbumView({ serverId, albumKey }: { serverId: number; albumKey: number 
   )
 }
 
-/** Artists in the library that sound like this one (Plex's sonic analysis), beside the
+/** Artists in the library that sound like this one (Humpback's own analysis), beside the
  * similar ones (by listeners): none without the analysis, no card. */
 function SoundsLike({ serverId, artistKey }: { serverId: number; artistKey: number }) {
   const found = useArtistSoundsLike(serverId, artistKey)

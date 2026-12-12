@@ -444,7 +444,6 @@ async def test_everyone_sees_it_with_the_covers_from_the_files(
 
 @pytest.mark.db
 async def test_plex_only_jobs_leave_it_alone(app: FastAPI, plex: FakePlex, folder: Path) -> None:
-    from humpback import sonic
     from humpback.worker import capture_connections
 
     owner, _ = await owner_with_library(app, plex)
@@ -454,7 +453,6 @@ async def test_plex_only_jobs_leave_it_alone(app: FastAPI, plex: FakePlex, folde
     async with get_sessionmaker()() as db:
         own = await own_library.find(db)
         assert own is not None
-        assert own.id not in await sonic.due(db, dt.datetime.now(dt.UTC))
         assert all(us.server_id != own.id for us in await capture_connections(db))
     runs = await _rows(
         "SELECT count(*) FROM sync_runs r JOIN user_servers us ON us.id = r.user_server_id"
