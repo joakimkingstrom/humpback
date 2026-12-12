@@ -104,9 +104,7 @@ async def _library(app: FastAPI, plex: FakePlex, root: Path) -> tuple[httpx.Asyn
 
 async def _keys(sid: int) -> dict[str, int]:
     async with get_sessionmaker()() as db:
-        rows = await db.execute(
-            select(Track.title, Track.rating_key).where(Track.library_id == sid)
-        )
+        rows = await db.execute(select(Track.title, Track.item_key).where(Track.library_id == sid))
         return {title: key for title, key in rows}
 
 
@@ -166,13 +164,13 @@ async def test_play_queues_are_kept_here(
     base = f"/api/libraries/{mine}/player"
     async with get_sessionmaker()() as db:
         album = await db.scalar(
-            select(Track.album_rating_key).where(Track.rating_key == keys["Karma Police"])
+            select(Track.album_item_key).where(Track.item_key == keys["Karma Police"])
         )
         for title, lufs in (("Paranoid Android", -8.0), ("Karma Police", -12.0)):
             db.add(
                 TrackAnalysis(
                     library_id=sid,
-                    rating_key=keys[title],
+                    item_key=keys[title],
                     audio_id=title,
                     measures={"loudness_lufs": lufs},
                 )
@@ -182,7 +180,7 @@ async def test_play_queues_are_kept_here(
     # An album, from its second track: in the album's order, each track described.
     made = await owner.post(
         f"{base}/queues",
-        json={"kind": "album", "key": album, "start_rating_key": keys["Karma Police"]},
+        json={"kind": "album", "key": album, "start_item_key": keys["Karma Police"]},
         headers=HEAD,
     )
     assert made.status_code == 200, made.text
@@ -203,14 +201,14 @@ async def test_play_queues_are_kept_here(
     added = await owner.post(
         f"{base}/queues/{qid}/items",
         json={
-            "rating_keys": [keys["Glory Box"], keys["Mysterons"]],
+            "item_keys": [keys["Glory Box"], keys["Mysterons"]],
             "after_item_id": first["item_id"],
         },
         headers=HEAD,
     )
     assert added.status_code == 200, added.text
     last = await owner.post(
-        f"{base}/queues/{qid}/items", json={"rating_keys": [keys["A demo"]]}, headers=HEAD
+        f"{base}/queues/{qid}/items", json={"item_keys": [keys["A demo"]]}, headers=HEAD
     )
     assert last.status_code == 200, last.text
     read = (await owner.get(f"{base}/queues/{qid}", headers=HEAD)).json()
@@ -237,7 +235,7 @@ async def test_play_queues_are_kept_here(
         json={
             "queue_id": qid,
             "item_id": ids["Paranoid Android"],
-            "rating_key": keys["Paranoid Android"],
+            "item_key": keys["Paranoid Android"],
             "state": "playing",
             "time_ms": 1000,
             "duration_ms": 60000,
@@ -261,9 +259,9 @@ async def test_play_queues_are_kept_here(
         f"{base}/queues",
         json={
             "kind": "songs",
-            "rating_keys": list(keys.values()),
+            "item_keys": list(keys.values()),
             "shuffle": True,
-            "start_rating_key": keys["Glory Box"],
+            "start_item_key": keys["Glory Box"],
         },
         headers=HEAD,
     )
@@ -282,7 +280,7 @@ def _at(qid: int, item: dict[str, Any], time_ms: int, duration_ms: int = 60000) 
     return {
         "queue_id": qid,
         "item_id": item["item_id"],
-        "rating_key": item["rating_key"],
+        "item_key": item["item_key"],
         "state": "playing",
         "time_ms": time_ms,
         "duration_ms": duration_ms,
@@ -300,7 +298,7 @@ async def test_plays_and_ratings_are_kept_here(
     base = f"/api/libraries/{mine}/player"
     made = await owner.post(
         f"{base}/queues",
-        json={"kind": "songs", "rating_keys": [keys["Glory Box"], keys["Mysterons"]]},
+        json={"kind": "songs", "item_keys": [keys["Glory Box"], keys["Mysterons"]]},
         headers=HEAD,
     )
     qid = made.json()["queue_id"]
@@ -311,7 +309,7 @@ async def test_plays_and_ratings_are_kept_here(
             row = await db.execute(
                 select(
                     UserItemState.user_rating, UserItemState.view_count, UserItemState.skip_count
-                ).where(UserItemState.library_id == sid, UserItemState.rating_key == keys[title])
+                ).where(UserItemState.library_id == sid, UserItemState.item_key == keys[title])
             )
             return tuple(row.one())
 
@@ -332,7 +330,7 @@ async def test_plays_and_ratings_are_kept_here(
     await tell(first, 31000)
     await tell(first, 46000)
     listens = await _rows(
-        "SELECT source, track_name, artist_name, album_name, rating_key FROM listens"
+        "SELECT source, track_name, artist_name, album_name, item_key FROM listens"
     )
     assert [tuple(row) for row in listens] == [
         ("own", "Glory Box", "Portishead", "Dummy", keys["Glory Box"])
@@ -381,13 +379,13 @@ async def test_plays_and_ratings_are_kept_here(
     # A rating is Humpback's own to keep, and to undo.
     ratings = f"/api/libraries/{mine}/ratings"
     rated = await owner.post(
-        ratings, json={"rating_key": keys["Glory Box"], "rating": 8}, headers=CSRF
+        ratings, json={"item_key": keys["Glory Box"], "rating": 8}, headers=CSRF
     )
     assert rated.status_code == 200, rated.text
     assert await state("Glory Box") == (8.0, 2, 0)
     assert (await owner.post(f"{ratings}/undo", headers=CSRF)).status_code == 200
     assert await state("Glory Box") == (None, 2, 0)
-    await owner.post(ratings, json={"rating_key": keys["Glory Box"], "rating": 10}, headers=CSRF)
+    await owner.post(ratings, json={"item_key": keys["Glory Box"], "rating": 10}, headers=CSRF)
 
     # The file goes and comes back: its rating and plays are still its own.
     file = folder / "Portishead" / "Dummy" / "11 Glory Box.flac"
@@ -454,7 +452,7 @@ async def test_playlists_are_kept_here(
     # One made from a list of tracks (an import) is listed as one not yet Humpback's.
     plain = await owner.post(
         f"{base}/import",
-        json={"name": "From a file", "rating_keys": [keys["A demo"], keys["Glory Box"]]},
+        json={"name": "From a file", "item_keys": [keys["A demo"], keys["Glory Box"]]},
         headers=CSRF,
     )
     assert plain.status_code == 201, plain.text

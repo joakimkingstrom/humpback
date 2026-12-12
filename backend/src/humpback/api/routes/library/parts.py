@@ -50,14 +50,14 @@ from humpback.tags.read import LYRICS_READER
 RELEASE_KINDS = ("format", "subformat")
 
 
-async def _tags_for(db: DbDep, library_id: int, rating_key: int) -> list[TagOut]:
+async def _tags_for(db: DbDep, library_id: int, item_key: int) -> list[TagOut]:
     """Genres, moods, styles and countries (release formats are shown as a type instead)."""
     rows = await db.execute(
         select(Tag.id, Tag.kind, Tag.name)
         .join(ItemTag, ItemTag.tag_id == Tag.id)
         .where(
             ItemTag.library_id == library_id,
-            ItemTag.rating_key == rating_key,
+            ItemTag.item_key == item_key,
             Tag.kind.not_in(RELEASE_KINDS),
         )
         .order_by(Tag.kind, Tag.name)
@@ -88,14 +88,12 @@ async def album_videos(db: DbDep, library_id: int, album_keys: list[int]) -> dic
     if not videos:
         return {}
     rows = await db.execute(
-        select(Track.album_rating_key, MediaFile.path)
+        select(Track.album_item_key, MediaFile.path)
         .join(
             Track,
-            and_(
-                Track.library_id == MediaFile.library_id, Track.rating_key == MediaFile.rating_key
-            ),
+            and_(Track.library_id == MediaFile.library_id, Track.item_key == MediaFile.item_key),
         )
-        .where(MediaFile.library_id == library_id, Track.album_rating_key.in_(album_keys))
+        .where(MediaFile.library_id == library_id, Track.album_item_key.in_(album_keys))
     )
     found: dict[int, FolderVideo] = {}
     for album_key, path in rows.all():
@@ -121,7 +119,7 @@ async def play_ranks(
     state, cond, where = visible(Album, user_id, us)
     ranked = (
         select(
-            Album.rating_key.label("key"),
+            Album.item_key.label("key"),
             func.percent_rank().over(order_by=plays_of(state)).label("rank"),
         )
         .select_from(Album)
@@ -144,11 +142,11 @@ async def _albums(
         .order_by(Album.year.nulls_last(), Album.title)
     )
     found = rows.all()
-    videos = await album_videos(db, us.library_id, [a.rating_key for a, _, _ in found])
-    ranks = await play_ranks(db, user_id, us, [a.rating_key for a, _, _ in found])
+    videos = await album_videos(db, us.library_id, [a.item_key for a, _, _ in found])
+    ranks = await play_ranks(db, user_id, us, [a.item_key for a, _, _ in found])
     return [
         AlbumSummary(
-            rating_key=a.rating_key,
+            item_key=a.item_key,
             title=a.title,
             year=a.year,
             thumb=a.thumb,
@@ -157,11 +155,11 @@ async def _albums(
             track_count=a.track_count,
             user_rating=rating,
             plays=plays,
-            play_rank=ranks.get(a.rating_key),
+            play_rank=ranks.get(a.item_key),
             release_type=a.release_type,
             video=(
-                f"/api/libraries/{us.library_id}/library/albums/{a.rating_key}/video"
-                if a.rating_key in videos
+                f"/api/libraries/{us.library_id}/library/albums/{a.item_key}/video"
+                if a.item_key in videos
                 else None
             ),
         )
@@ -187,9 +185,9 @@ async def _with_lyrics(
     if not tracks or not wants_lyrics_icons(user):
         return tracks
     rows = await db.execute(
-        select(MediaFile.rating_key, MediaFile.lyrics).where(
+        select(MediaFile.item_key, MediaFile.lyrics).where(
             MediaFile.library_id == library_id,
-            MediaFile.rating_key.in_([t.rating_key for t in tracks]),
+            MediaFile.item_key.in_([t.item_key for t in tracks]),
             *_READ_FOR_LYRICS,
         )
     )
@@ -198,8 +196,8 @@ async def _with_lyrics(
         if key is not None:
             found[key] = best(found.get(key), cast("Kind | None", kind))
     for track in tracks:
-        if track.rating_key in found:
-            track.lyrics = found[track.rating_key] or "none"
+        if track.item_key in found:
+            track.lyrics = found[track.item_key] or "none"
     return tracks
 
 
@@ -210,39 +208,39 @@ async def _albums_with_lyrics(
     icons). Albums none of whose files have been read are left unmarked."""
     if not albums or not wants_lyrics_icons(user):
         return albums
-    keys = [a.rating_key for a in albums]
+    keys = [a.item_key for a in albums]
     # (Only these albums' files: grouping every file of the library took most of the time
     # an artist's page needed.)
-    theirs = select(Track.rating_key).where(
-        Track.library_id == library_id, Track.album_rating_key.in_(keys)
+    theirs = select(Track.item_key).where(
+        Track.library_id == library_id, Track.album_item_key.in_(keys)
     )
     read = (
-        select(MediaFile.rating_key, func.bool_or(MediaFile.lyrics.is_not(None)).label("has"))
+        select(MediaFile.item_key, func.bool_or(MediaFile.lyrics.is_not(None)).label("has"))
         .where(
             MediaFile.library_id == library_id,
-            MediaFile.rating_key.in_(theirs),
+            MediaFile.item_key.in_(theirs),
             *_READ_FOR_LYRICS,
         )
-        .group_by(MediaFile.rating_key)
+        .group_by(MediaFile.item_key)
         .subquery()
     )
     rows = await db.execute(
         select(
-            Track.album_rating_key,
+            Track.album_item_key,
             func.count(),
-            func.count(read.c.rating_key),
+            func.count(read.c.item_key),
             func.count().filter(read.c.has),
         )
-        .outerjoin(read, read.c.rating_key == Track.rating_key)
+        .outerjoin(read, read.c.item_key == Track.item_key)
         .where(
             Track.library_id == library_id,
-            Track.album_rating_key.in_(keys),
+            Track.album_item_key.in_(keys),
         )
-        .group_by(Track.album_rating_key)
+        .group_by(Track.album_item_key)
     )
     counts = {key: (songs, known, has) for key, songs, known, has in rows.all()}
     for album in albums:
-        songs, known, has = counts.get(album.rating_key, (0, 0, 0))
+        songs, known, has = counts.get(album.item_key, (0, 0, 0))
         if known:
             album.lyrics = AlbumLyricsOut(songs=songs, with_lyrics=has)
     return albums
@@ -250,7 +248,7 @@ async def _albums_with_lyrics(
 
 def _track_out(track: Track, rating: float | None, plays: int, album: Album | None) -> TrackOut:
     return TrackOut(
-        rating_key=track.rating_key,
+        item_key=track.item_key,
         title=track.title,
         original_title=track.original_title,
         disc=track.disc,
@@ -259,10 +257,10 @@ def _track_out(track: Track, rating: float | None, plays: int, album: Album | No
         popularity=track.popularity,
         user_rating=rating,
         plays=plays,
-        album_rating_key=track.album_rating_key,
+        album_item_key=track.album_item_key,
         album_title=album.title if album else None,
         album_thumb=album.thumb if album else None,
-        artist_rating_key=track.artist_rating_key,
+        artist_item_key=track.artist_item_key,
     )
 
 
@@ -273,26 +271,26 @@ async def _top_tracks(
     state, cond, where = visible(Track, user_id, us)
     ranked = (
         select(
-            Track.rating_key.label("rating_key"),
+            Track.item_key.label("item_key"),
             func.row_number()
             .over(
                 partition_by=Track.title_norm,
-                order_by=(Track.popularity.desc().nulls_last(), Track.rating_key),
+                order_by=(Track.popularity.desc().nulls_last(), Track.item_key),
             )
             .label("rn"),
         )
         .join(state, cond)
-        .where(*where, Track.artist_rating_key == artist_key)
+        .where(*where, Track.artist_item_key == artist_key)
         .subquery()
     )
     state2, cond2, _ = visible(Track, user_id, us)
     rows = await db.execute(
         select(Track, state2.user_rating, plays_of(state2), Album)
-        .join(ranked, and_(ranked.c.rating_key == Track.rating_key, ranked.c.rn == 1))
+        .join(ranked, and_(ranked.c.item_key == Track.item_key, ranked.c.rn == 1))
         .join(state2, cond2)
         .outerjoin(
             Album,
-            and_(Album.library_id == Track.library_id, Album.rating_key == Track.album_rating_key),
+            and_(Album.library_id == Track.library_id, Album.item_key == Track.album_item_key),
         )
         .where(Track.library_id == us.library_id)
         .order_by(Track.popularity.desc().nulls_last(), Track.title)
@@ -327,7 +325,7 @@ def _with_listens(
     tracks: list[TrackOut], titles: dict[int, str], found: stats.ItemListens
 ) -> list[TrackOut]:
     for track in tracks:
-        track.listens = found.by_track_key.get(titles.get(track.rating_key, ""), 0)
+        track.listens = found.by_track_key.get(titles.get(track.item_key, ""), 0)
     return tracks
 
 
@@ -335,9 +333,9 @@ def _with_listens(
 class _Original:
     """A cover's original in the library: its artist, and the song's releases there."""
 
-    artist_rating_key: int | None
-    rating_key: int | None  # its oldest release
-    album_rating_key: int | None
+    artist_item_key: int | None
+    item_key: int | None  # its oldest release
+    album_item_key: int | None
     versions: int
 
 
@@ -355,21 +353,21 @@ async def _originals(
         key: rk
         for key, rk in (
             await db.execute(
-                select(Artist.name_key, Artist.rating_key)
+                select(Artist.name_key, Artist.item_key)
                 .join(a_state, a_cond)
                 .where(*a_where, Artist.name_key.in_(keys))
-                .order_by(Artist.rating_key)
+                .order_by(Artist.item_key)
             )
         ).all()
         if key is not None
     }
     t_state, t_cond, t_where = visible(Track, user_id, us)
     rows = await db.execute(
-        select(Track.rating_key, Track.title, Track.artist_key, Track.album_rating_key, Album.year)
+        select(Track.item_key, Track.title, Track.artist_key, Track.album_item_key, Album.year)
         .join(t_state, t_cond)
         .outerjoin(
             Album,
-            and_(Album.library_id == Track.library_id, Album.rating_key == Track.album_rating_key),
+            and_(Album.library_id == Track.library_id, Album.item_key == Track.album_item_key),
         )
         .where(*t_where, Track.artist_key.in_(keys))
     )
@@ -399,7 +397,7 @@ async def cover_rows(
     tag and the lookups, by the Ingest rules: humpback.take_in.apply_covers) and what Cover
     songs found (None: only the tag says so)."""
     rows = await db.execute(
-        select(Track.rating_key, Track.cover_of, SongCover)
+        select(Track.item_key, Track.cover_of, SongCover)
         .outerjoin(
             SongCover,
             and_(
@@ -411,7 +409,7 @@ async def cover_rows(
         )
         .where(
             Track.library_id == library_id,
-            Track.rating_key.in_(list(keys) or [0]),
+            Track.item_key.in_(list(keys) or [0]),
             or_(SongCover.artist_key.is_not(None), Track.cover_of.is_not(None)),
         )
     )
@@ -425,9 +423,9 @@ def _cover_of(by: str | None, cover: SongCover | None, original: _Original | Non
         url=cover.original_url if cover else None,
         cover_url=cover.performance_url if cover else None,
         source=cover.source if cover else "tags",
-        artist_rating_key=original.artist_rating_key if original else None,
-        original_rating_key=original.rating_key if original else None,
-        original_album_rating_key=original.album_rating_key if original else None,
+        artist_item_key=original.artist_item_key if original else None,
+        original_item_key=original.item_key if original else None,
+        original_album_item_key=original.album_item_key if original else None,
         original_versions=original.versions if original else 0,
     )
 
@@ -440,13 +438,13 @@ async def _with_covers(
     library."""
     if not tracks:
         return
-    found = await cover_rows(db, us.library_id, [t.rating_key for t in tracks])
+    found = await cover_rows(db, us.library_id, [t.item_key for t in tracks])
     covers = {key: (by, cover) for key, by, cover in found}
     originals = await _originals(
         db, user_id, us, {(by, c.original_title) for by, c in covers.values() if by and c}
     )
     for track in tracks:
-        if (mine := covers.get(track.rating_key)) is not None:
+        if (mine := covers.get(track.item_key)) is not None:
             by, cover = mine
             original = originals.get((by, cover.original_title)) if by and cover else None
             track.cover_of = _cover_of(by, cover, original)
@@ -467,8 +465,8 @@ async def _title_norms(db: DbDep, library_id: int, keys: list[int]) -> dict[int,
     if not keys:
         return {}
     rows = await db.execute(
-        select(Track.rating_key, Track.title_norm).where(
-            Track.library_id == library_id, Track.rating_key.in_(keys)
+        select(Track.item_key, Track.title_norm).where(
+            Track.library_id == library_id, Track.item_key.in_(keys)
         )
     )
     return {k: t for k, t in rows.all()}

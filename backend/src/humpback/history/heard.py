@@ -31,9 +31,9 @@ _HEARD = """
         SELECT bool_or(greatest(coalesce(s.view_count, 0), coalesce(s.listens, 0)) > 0) AS heard
         FROM tracks t
         JOIN user_item_state s
-          ON s.user_id = :user_id AND s.library_id = t.library_id AND s.rating_key = t.rating_key
+          ON s.user_id = :user_id AND s.library_id = t.library_id AND s.item_key = t.item_key
         WHERE {where}
-        GROUP BY t.library_id, t.artist_rating_key, t.title_norm
+        GROUP BY t.library_id, t.artist_item_key, t.title_norm
     ) songs
 """
 
@@ -69,13 +69,13 @@ _HEARD_ITEMS = """
                SELECT 1 FROM tracks t
                JOIN user_item_state ts
                  ON ts.user_id = :user_id AND ts.library_id = t.library_id
-                AND ts.rating_key = t.rating_key
-               WHERE t.library_id = i.library_id AND t.{link} = i.rating_key
+                AND ts.item_key = t.item_key
+               WHERE t.library_id = i.library_id AND t.{link} = i.item_key
                  AND greatest(coalesce(ts.view_count, 0), coalesce(ts.listens, 0)) > 0
            )) AS heard
     FROM {table} i
     JOIN user_item_state s
-      ON s.user_id = :user_id AND s.library_id = i.library_id AND s.rating_key = i.rating_key
+      ON s.user_id = :user_id AND s.library_id = i.library_id AND s.item_key = i.item_key
     WHERE i.library_id = :library_id AND i.section_key = ANY(:sections)
 """
 
@@ -86,8 +86,8 @@ async def heard_items(
     """(heard, all) of the artists or albums you can see: heard when any of their tracks was
     played (Plex's count or the history's, scrobbles included)."""
     table, link = {
-        "artist": ("artists", "artist_rating_key"),
-        "album": ("albums", "album_rating_key"),
+        "artist": ("artists", "artist_item_key"),
+        "album": ("albums", "album_item_key"),
     }[kind]
     key = (kind, user_id, library_id, tuple(sections))
     if (known := _kept.get(key)) is not None:

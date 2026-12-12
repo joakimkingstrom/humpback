@@ -129,10 +129,10 @@ async function rateCurrent(stars: 1 | 2 | 3 | 4 | 5, qc: QueryClient) {
     await unwrap(
       api.POST('/api/libraries/{library_id}/ratings', {
         params: { path: { library_id: s.libraryId } },
-        body: { rating_key: item.rating_key, rating },
+        body: { item_key: item.item_key, rating },
       }),
     )
-    setItemRating(item.rating_key, rating)
+    setItemRating(item.item_key, rating)
     void qc.invalidateQueries({ queryKey: libraryKeys.library(s.libraryId) })
     showNote(`${item.title}: ${STARS[stars - 1]}`)
   } catch (error) {

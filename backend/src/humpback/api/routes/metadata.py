@@ -326,16 +326,16 @@ async def _items(db: DbDep, rows: list[MetadataSuggestion]) -> list[MetadataSugg
         ("track", Track, tracks),
     )
     for kind, model, into in lookups:
-        keys = [row.rating_key for row in rows if row.kind == kind]
+        keys = [row.item_key for row in rows if row.kind == kind]
         if keys:
-            for found in await db.scalars(select(model).where(model.rating_key.in_(keys))):
-                into[(found.library_id, found.rating_key)] = found
+            for found in await db.scalars(select(model).where(model.item_key.in_(keys))):
+                into[(found.library_id, found.item_key)] = found
     owners = {
-        (a.library_id, a.rating_key): a.title
+        (a.library_id, a.item_key): a.title
         for a in await db.scalars(
             select(Artist).where(
-                Artist.rating_key.in_(
-                    [a.artist_rating_key for a in (*albums.values(), *tracks.values())] or [0]
+                Artist.item_key.in_(
+                    [a.artist_item_key for a in (*albums.values(), *tracks.values())] or [0]
                 )
             )
         )
@@ -343,7 +343,7 @@ async def _items(db: DbDep, rows: list[MetadataSuggestion]) -> list[MetadataSugg
     items = []
     for row in rows:
         held = {"album": albums, "track": tracks}.get(row.kind, artists)
-        item = held.get((row.library_id, row.rating_key))
+        item = held.get((row.library_id, row.item_key))
         if item is None:
             continue
         kind = cast(
@@ -357,10 +357,10 @@ async def _items(db: DbDep, rows: list[MetadataSuggestion]) -> list[MetadataSugg
                 field=row.field,
                 change=row.change,
                 library_id=row.library_id,
-                rating_key=row.rating_key,
+                item_key=row.item_key,
                 title=item.title,
                 artist=(item.original_title if kind == "track" else None)
-                or owners.get((row.library_id, item.artist_rating_key))
+                or owners.get((row.library_id, item.artist_item_key))
                 if kind != "artist"
                 else None,
                 thumb=item.thumb,

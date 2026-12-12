@@ -17,7 +17,7 @@ async def test_library_search(app: FastAPI, plex: FakePlex) -> None:
     async def search(q: str) -> dict[str, list[tuple[int, str | None]]]:
         resp = await owner.get(f"/api/libraries/{sid}/library/search", params={"q": q})
         assert resp.status_code == 200, resp.text
-        return {k: [(h["rating_key"], h["subtitle"]) for h in v] for k, v in resp.json().items()}
+        return {k: [(h["item_key"], h["subtitle"]) for h in v] for k, v in resp.json().items()}
 
     found = await search("head")
     assert [k for k, _ in found["artists"]] == [100, 101]  # the most popular first

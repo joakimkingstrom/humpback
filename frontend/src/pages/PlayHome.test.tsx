@@ -7,7 +7,7 @@ import { PlayHomePage } from './PlayHome'
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } })
 let prefs: Record<string, unknown>
 let saved: Record<string, unknown>[]
-const albums = Array.from({ length: 8 }, (_, i) => ({ rating_key: 200 + i, title: `Album ${i}`, subtitle: 'Massive Attack', thumb: null }))
+const albums = Array.from({ length: 8 }, (_, i) => ({ item_key: 200 + i, title: `Album ${i}`, subtitle: 'Massive Attack', thumb: null }))
 
 beforeEach(() => {
   prefs = { play_home: ['added', 'yearago'], play_home_sizes: { added: 's' } }
@@ -41,8 +41,8 @@ beforeEach(() => {
       if (url.pathname === '/api/stats/overview') return json({ top_albums: [], top_artists: [], top_tracks: [] })
       if (url.pathname.endsWith('/library/artist-links'))
         return json([
-          { rating_key: 100, title: 'Radiohead', thumb: null, links: 12, plays: 40 },
-          { rating_key: 101, title: 'Portishead', thumb: null, links: 1, plays: 9 },
+          { item_key: 100, title: 'Radiohead', thumb: null, links: 12, plays: 40 },
+          { item_key: 101, title: 'Portishead', thumb: null, links: 1, plays: 9 },
         ])
       return json({ detail: 'no' }, 404)
     }),

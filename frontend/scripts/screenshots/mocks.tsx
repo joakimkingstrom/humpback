@@ -73,9 +73,9 @@ const cover = (name: string, round = false) => {
 const N = MUSIC.length
 /** The album or artist an address is about (by its key: albums from 200, artists from 100). */
 const which = (url: URL, from: number) => Math.min(N - 1, Math.max(0, Number(/(\d+)$/.exec(url.pathname)?.[1] ?? from) - from))
-const artItem = (i: number) => ({ rating_key: 100 + i, title: ARTISTS[i], thumb: `/cover/${ARTISTS[i]}?round` })
+const artItem = (i: number) => ({ item_key: 100 + i, title: ARTISTS[i], thumb: `/cover/${ARTISTS[i]}?round` })
 const albumItem = (i: number) => ({
-  rating_key: 200 + i,
+  item_key: 200 + i,
   title: MUSIC[i].title,
   year: MUSIC[i].year,
   thumb: `/cover/${MUSIC[i].title}`,
@@ -88,7 +88,7 @@ const albumItem = (i: number) => ({
   release_type: 'Album',
   video: null,
   lyrics: null,
-  artist_rating_key: 100 + i,
+  artist_item_key: 100 + i,
   artist_title: ARTISTS[i],
   added_at: '2026-01-01T00:00:00Z',
 })
@@ -98,12 +98,12 @@ const row = (i: number) => {
   const { title: album, year, tracks, genre } = MUSIC[al]
   const ar = al
   return {
-    rating_key: 5000 + i,
+    item_key: 5000 + i,
     title: tracks[Math.floor(i / N) % tracks.length],
     artist: ARTISTS[ar],
-    artist_rating_key: 100 + ar,
+    artist_item_key: 100 + ar,
     album_title: album,
-    album_rating_key: 200 + al,
+    album_item_key: 200 + al,
     album_thumb: `/cover/${album}`,
     year,
     disc: 1,
@@ -125,7 +125,7 @@ const tracksOf = (a: number) =>
   MUSIC[a].tracks.map((title, k) => {
     const r = row(a + k * N)
     return {
-      rating_key: r.rating_key,
+      item_key: r.item_key,
       title,
       original_title: null,
       disc: 1,
@@ -134,10 +134,10 @@ const tracksOf = (a: number) =>
       popularity: 1000 - k * 90,
       user_rating: k === 0 ? 8 : null,
       plays: 3 + ((a + k) % 5),
-      album_rating_key: 200 + a,
+      album_item_key: 200 + a,
       album_title: MUSIC[a].title,
       album_thumb: `/cover/${MUSIC[a].title}`,
-      artist_rating_key: 100 + a,
+      artist_item_key: 100 + a,
       listens: 3,
       seen_live: 0,
       cover_of: null,
@@ -161,13 +161,13 @@ const item = (i: number) => {
   const r = row(i)
   return {
     item_id: 1000 + i,
-    rating_key: r.rating_key,
+    item_key: r.item_key,
     title: r.title,
     artist: r.artist,
     album: r.album_title,
     year: r.year,
-    album_rating_key: r.album_rating_key,
-    artist_rating_key: r.artist_rating_key,
+    album_item_key: r.album_item_key,
+    artist_item_key: r.artist_item_key,
     duration_ms: r.duration_ms,
     thumb: r.album_thumb,
     codec: 'flac',
@@ -191,7 +191,7 @@ const queue = {
   shuffled: false,
   items: MUSIC[0].tracks.map((_, k) => ({ ...item(k * N), item_id: 1000 + k })),
 }
-type QueueAsk = { kind: string; key?: number | null; rating_keys?: number[] | null; shuffle?: boolean; start_rating_key?: number | null }
+type QueueAsk = { kind: string; key?: number | null; item_keys?: number[] | null; shuffle?: boolean; start_item_key?: number | null }
 let playing = queue
 let nextItem = 2000
 const itemOf = (key: number) => ({ ...item(key - 5000), item_id: nextItem++ })
@@ -207,11 +207,11 @@ function newQueue(ask: QueueAsk) {
   const keys =
     ask.kind === 'album' || ask.kind === 'artist'
       ? albumKeys(Math.min(N - 1, Math.max(0, (ask.key ?? 0) - (ask.kind === 'album' ? 200 : 100))))
-      : ask.rating_keys?.length
-        ? ask.rating_keys
+      : ask.item_keys?.length
+        ? ask.item_keys
         : shuffled(Array.from({ length: N * 5 }, (_, i) => 5000 + i)).slice(0, 12)
   const items = (ask.shuffle ? shuffled(keys) : keys).map(itemOf)
-  const first = items.find((x) => x.rating_key === ask.start_rating_key) ?? items[0]
+  const first = items.find((x) => x.item_key === ask.start_item_key) ?? items[0]
   playing = { queue_id: 55, version: 1, selected_item_id: first.item_id, total: items.length, shuffled: Boolean(ask.shuffle), items }
   return playing
 }
@@ -303,7 +303,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
   [
     /^\/api\/libraries\/1\/player\/recent$/,
     'GET',
-    () => MUSIC.map((a, i) => ({ kind: 'album', rating_key: 200 + i, title: a.title, subtitle: a.artist, thumb: `/cover/${a.title}` })),
+    () => MUSIC.map((a, i) => ({ kind: 'album', item_key: 200 + i, title: a.title, subtitle: a.artist, thumb: `/cover/${a.title}` })),
   ],
   [
     /^\/api\/libraries\/1\/player\/hubs$/,
@@ -314,7 +314,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
         title: 'Recently played',
         items: MUSIC.map((a, i) => ({
           kind: 'album',
-          rating_key: 200 + i,
+          item_key: 200 + i,
           title: a.title,
           subtitle: a.artist,
           thumb: `/cover/${a.title}`,
@@ -339,7 +339,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
     (_, url) => ({
       ...overviewTotals(url),
       top_albums: MUSIC.map((a, i) => ({
-        rating_key: 200 + i,
+        item_key: 200 + i,
         name: a.title,
         artist: a.artist,
         thumb: `/cover/${a.title}`,
@@ -347,7 +347,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
         ...moved(i, 30 - i),
       })),
       top_artists: ARTISTS.map((n, i) => ({
-        rating_key: 100 + i,
+        item_key: 100 + i,
         name: n,
         artist: null,
         thumb: `/cover/${n}?round`,
@@ -355,11 +355,11 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
         ...moved(i, 80 - i * 5),
       })),
       top_tracks: Array.from({ length: 12 }, (_, i) => ({
-        rating_key: 200 + (i % N),
-        track_rating_key: 5000 + i,
+        item_key: 200 + (i % N),
+        track_item_key: 5000 + i,
         name: row(i).title,
         artist: row(i).artist,
-        artist_rating_key: row(i).artist_rating_key,
+        artist_item_key: row(i).artist_item_key,
         thumb: row(i).album_thumb,
         listens: 24 - i,
         ...moved(i, 24 - i),
@@ -374,12 +374,12 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
         items: Array.from({ length: 12 }, (_, i) => {
           const r = row(i + 20)
           return {
-            rating_key: r.rating_key,
+            item_key: r.item_key,
             title: r.title,
             artist: r.artist,
             album: r.album_title,
-            album_rating_key: r.album_rating_key,
-            artist_rating_key: r.artist_rating_key,
+            album_item_key: r.album_item_key,
+            artist_item_key: r.artist_item_key,
             thumb: r.album_thumb,
           }
         }),
@@ -389,7 +389,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
   [
     /^\/api\/libraries\/1\/library\/recent$/,
     'GET',
-    () => MUSIC.map((a, i) => ({ rating_key: 200 + i, title: a.title, subtitle: a.artist, thumb: `/cover/${a.title}` })).reverse(),
+    () => MUSIC.map((a, i) => ({ item_key: 200 + i, title: a.title, subtitle: a.artist, thumb: `/cover/${a.title}` })).reverse(),
   ],
   [/^\/api\/libraries\/1\/radio\/stations$/, 'GET', () => stationsMine],
   [
@@ -407,7 +407,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
   [
     /^\/api\/libraries\/1\/ratings\/(\d+)$/,
     'GET',
-    (_b, u) => ({ rating_key: Number(u.pathname.split('/').pop()), item_type: 'album', user_rating: 7 }),
+    (_b, u) => ({ item_key: Number(u.pathname.split('/').pop()), item_type: 'album', user_rating: 7 }),
   ],
   [/^\/api\/libraries\/1\/player\/queues$/, 'POST', (b) => newQueue(b as QueueAsk)],
   // Your own stations' next tracks: from anywhere in the library, none it has played.
@@ -418,9 +418,9 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
       const ask = b as { history?: number[]; count?: number }
       const played = new Set(ask.history ?? [])
       return {
-        songs: shuffled(Array.from({ length: N * 4 }, (_, i) => row(i)).filter((r) => !played.has(r.rating_key)))
+        songs: shuffled(Array.from({ length: N * 4 }, (_, i) => row(i)).filter((r) => !played.has(r.item_key)))
           .slice(0, ask.count ?? 6)
-          .map((r) => ({ rating_key: r.rating_key, title: r.title, artist: r.artist, bridge: false })),
+          .map((r) => ({ item_key: r.item_key, title: r.title, artist: r.artist, bridge: false })),
       }
     },
   ],
@@ -430,9 +430,9 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
     'POST',
     (b) =>
       changed((items) => {
-        const ask = b as { rating_keys: number[]; after_item_id?: number | null }
+        const ask = b as { item_keys: number[]; after_item_id?: number | null }
         const at = ask.after_item_id == null ? items.length : items.findIndex((x) => x.item_id === ask.after_item_id) + 1
-        items.splice(at, 0, ...ask.rating_keys.map(itemOf))
+        items.splice(at, 0, ...ask.item_keys.map(itemOf))
       }),
   ],
   [
@@ -518,7 +518,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
             ? "Satin Tube play slow, droning songs about errands, recorded in a converted greengrocer's on a quiet street."
             : `${ARTISTS[a]} play ${MUSIC[a].genre.toLowerCase()}, and only exist in this demo.`,
         tags: [{ kind: 'genre', name: MUSIC[a].genre }],
-        similar: [1, 2, 3, 4].map((k) => ({ name: ARTISTS[(a + k) % N], rating_key: 100 + ((a + k) % N) })),
+        similar: [1, 2, 3, 4].map((k) => ({ name: ARTISTS[(a + k) % N], item_key: 100 + ((a + k) % N) })),
         albums: [albumItem(a)],
         top_tracks: tracksOf(a),
         your_listens: listensOf(230 - a * 7),
@@ -608,7 +608,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
       return Array.from({ length: N * 4 }, (_, i) => row(i))
         .filter((r) => `${r.title} ${r.artist}`.toLowerCase().includes(q))
         .slice(0, 20)
-        .map((r) => ({ rating_key: r.rating_key, title: r.title, artist: r.artist, thumb: r.album_thumb, duration_ms: r.duration_ms }))
+        .map((r) => ({ item_key: r.item_key, title: r.title, artist: r.artist, thumb: r.album_thumb, duration_ms: r.duration_ms }))
     },
   ],
   [
@@ -673,7 +673,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
     'GET',
     (_, url) => {
       const a = Number(/artists\/(\d+)/.exec(url.pathname)![1]) - 100
-      const at = (k: number) => ({ rating_key: 100 + k, title: ARTISTS[k] })
+      const at = (k: number) => ({ item_key: 100 + k, title: ARTISTS[k] })
       return { previous: a > 0 ? at(a - 1) : null, next: a < N - 1 ? at(a + 1) : null }
     },
   ],
@@ -690,7 +690,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
         {
           id: 1,
           title: `${ARTISTS[0]} announce a second album of errand songs, recorded in the same greengrocer’s`,
-          artists: [{ rating_key: 100, name: ARTISTS[0] }],
+          artists: [{ item_key: 100, name: ARTISTS[0] }],
           site: 'The Guardian (Music)',
           hours: 2,
         },
@@ -698,7 +698,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
         {
           id: 3,
           title: `${ARTISTS[2]} add a Stockholm date to their spring tour`,
-          artists: [{ rating_key: 102, name: ARTISTS[2] }],
+          artists: [{ item_key: 102, name: ARTISTS[2] }],
           site: 'Stereogum',
           hours: 5,
         },
@@ -743,8 +743,8 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
     /^\/api\/libraries\/1\/library\/collections$/,
     'GET',
     () => [
-      { rating_key: 950, title: 'Rainy Sundays', thumb: albumItem(3).thumb, kind: 'album', count: 6, summary: null },
-      { rating_key: 951, title: 'Road Trip Classics', thumb: albumItem(7).thumb, kind: 'album', count: 9, summary: null },
+      { item_key: 950, title: 'Rainy Sundays', thumb: albumItem(3).thumb, kind: 'album', count: 6, summary: null },
+      { item_key: 951, title: 'Road Trip Classics', thumb: albumItem(7).thumb, kind: 'album', count: 9, summary: null },
     ],
   ],
   [
@@ -752,7 +752,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
     'GET',
     () => ({
       collection: {
-        rating_key: 950,
+        item_key: 950,
         title: 'Rainy Sundays',
         thumb: albumItem(3).thumb,
         kind: 'album',
@@ -760,11 +760,11 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
         summary: 'Albums for staying in while it pours.',
       },
       items: [3, 5, 8, 10, 12, 14].map((a) => ({
-        rating_key: 200 + a,
+        item_key: 200 + a,
         title: albumItem(a).title,
         thumb: albumItem(a).thumb,
         subtitle: ARTISTS[a],
-        artist_rating_key: 100 + a,
+        artist_item_key: 100 + a,
         year: 2000 + a,
       })),
     }),
@@ -778,7 +778,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
       return Array.from({ length: 12 }, (_, i) => {
         const a = hubs ? i : N - 1 - i
         const links = hubs ? 14 - i : Math.floor(i / 3)
-        return { rating_key: 100 + a, title: ARTISTS[a], thumb: artItem(a).thumb, links, plays: 200 - i * 9 }
+        return { item_key: 100 + a, title: ARTISTS[a], thumb: artItem(a).thumb, links, plays: 200 - i * 9 }
       })
     },
   ],
@@ -797,7 +797,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
           years: 7,
           title: MUSIC[5].title,
           artist: ARTISTS[5],
-          rating_key: 205,
+          item_key: 205,
           artist_key: 105,
           thumb: `/cover/${MUSIC[5].title}`,
         },
@@ -807,12 +807,12 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
           years: 20,
           title: MUSIC[2].title,
           artist: ARTISTS[2],
-          rating_key: 202,
+          item_key: 202,
           artist_key: 102,
           thumb: `/cover/${MUSIC[2].title}`,
         },
-        { kind: 'formed', year: 1991, years: 35, title: ARTISTS[4], rating_key: 104, artist_key: 104, thumb: `/cover/${ARTISTS[4]}?round` },
-        { kind: 'born', year: 1972, years: 54, title: ARTISTS[1], rating_key: 101, artist_key: 101, thumb: `/cover/${ARTISTS[1]}?round` },
+        { kind: 'formed', year: 1991, years: 35, title: ARTISTS[4], item_key: 104, artist_key: 104, thumb: `/cover/${ARTISTS[4]}?round` },
+        { kind: 'born', year: 1972, years: 54, title: ARTISTS[1], item_key: 101, artist_key: 101, thumb: `/cover/${ARTISTS[1]}?round` },
       ],
       number_ones: [
         { kind: 'number_one', year: 2016, text: 'Paper Planes at Midnight', artist: 'The Lantern Kids', chart: 'billboard', link: null },
@@ -871,7 +871,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
     'GET',
     (_, url) => {
       const a = Number(/artists\/(\d+)/.exec(url.pathname)![1]) - 100
-      return [5, 9, 13].map((k) => ({ name: ARTISTS[(a + k) % N], rating_key: 100 + ((a + k) % N) }))
+      return [5, 9, 13].map((k) => ({ name: ARTISTS[(a + k) % N], item_key: 100 + ((a + k) % N) }))
     },
   ],
   [/^\/api\/shares$/, 'GET', () => []],

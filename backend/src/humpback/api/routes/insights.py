@@ -60,7 +60,7 @@ async def on_this_day(
                 artists=[DayArtistOut(**asdict(a)) for a in y.artists],
                 tracks=[DayTrackOut(**asdict(t)) for t in y.tracks],
                 album=y.album,
-                album_rating_key=y.album_rating_key,
+                album_item_key=y.album_item_key,
                 album_thumb=y.album_thumb,
                 gigs=[DayGigOut(**asdict(g)) for g in y.gigs],
             )
@@ -122,17 +122,17 @@ async def rediscover(
     )
 
 
-@router.put("/rediscover/hidden/{rating_key}", status_code=status.HTTP_204_NO_CONTENT)
-async def hide_song(db: DbDep, user: UserDep, library_id: int, rating_key: int) -> None:
+@router.put("/rediscover/hidden/{item_key}", status_code=status.HTTP_204_NO_CONTENT)
+async def hide_song(db: DbDep, user: UserDep, library_id: int, item_key: int) -> None:
     """Hide a song from Rediscover (and the forgotten favourites playlist)."""
     us = await get_connection(db, user, library_id)
-    await insights.hide_song(db, user.id, us.library_id, rating_key, hide=True)
+    await insights.hide_song(db, user.id, us.library_id, item_key, hide=True)
     await db.commit()
 
 
-@router.delete("/rediscover/hidden/{rating_key}", status_code=status.HTTP_204_NO_CONTENT)
-async def show_song(db: DbDep, user: UserDep, library_id: int, rating_key: int) -> None:
+@router.delete("/rediscover/hidden/{item_key}", status_code=status.HTTP_204_NO_CONTENT)
+async def show_song(db: DbDep, user: UserDep, library_id: int, item_key: int) -> None:
     """Show a hidden song in Rediscover again (whichever release of it was hidden)."""
     us = await get_connection(db, user, library_id)
-    await insights.hide_song(db, user.id, us.library_id, rating_key, hide=False)
+    await insights.hide_song(db, user.id, us.library_id, item_key, hide=False)
     await db.commit()

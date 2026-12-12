@@ -66,8 +66,8 @@ function show(k: number) {
   const [venue, city, country, km] = VENUES[k % VENUES.length]
   const day = new Date(today().getTime() + (6 + k * 11) * DAY)
   const festival = venue.includes('Festival')
-  const artists = [{ name: ARTISTS[a], headliner: true, library_id: 1, rating_key: 100 + a }]
-  if (festival) artists.push({ name: ARTISTS[(a + 4) % N], headliner: false, library_id: 1, rating_key: 100 + ((a + 4) % N) })
+  const artists = [{ name: ARTISTS[a], headliner: true, library_id: 1, item_key: 100 + a }]
+  if (festival) artists.push({ name: ARTISTS[(a + 4) % N], headliner: false, library_id: 1, item_key: 100 + ((a + 4) % N) })
   return {
     id: 7000 + k,
     ids: [7000 + k],
@@ -107,7 +107,7 @@ const RATED = Array.from({ length: 36 }, (_, i) => {
   const kind = (['track', 'album', 'artist'] as const)[i % 3]
   const album = MUSIC[a]
   return {
-    rating_key: kind === 'track' ? 5000 + a : kind === 'album' ? 200 + a : 100 + a,
+    item_key: kind === 'track' ? 5000 + a : kind === 'album' ? 200 + a : 100 + a,
     kind,
     title: kind === 'track' ? album.tracks[i % album.tracks.length] : kind === 'album' ? album.title : album.artist,
     subtitle: kind === 'artist' ? null : album.artist,
@@ -194,11 +194,11 @@ export const exploreRoutes: Route[] = [
             listens: 42 - k * 7,
             artists: [0, 1, 2].map((j) => {
               const b = (a + j * 4) % N
-              return { name: ARTISTS[b], listens: 14 - j * 4, rating_key: 100 + b, thumb: thumb(ARTISTS[b], true) }
+              return { name: ARTISTS[b], listens: 14 - j * 4, item_key: 100 + b, thumb: thumb(ARTISTS[b], true) }
             }),
             tracks: [0, 1, 2].map((j) => ({ name: album.tracks[j % album.tracks.length], artist: album.artist, listens: 4 - j })),
             album: album.title,
-            album_rating_key: 200 + a,
+            album_item_key: 200 + a,
             album_thumb: thumb(album.title),
             gigs:
               k === 2 ? [{ id: 31, artists: [ARTISTS[(a + 1) % N]], venue: 'Kettle Works', city: 'Manchester', setlist_url: null }] : [],
@@ -362,7 +362,7 @@ const skipped = (k: number) => {
   const a = (k * 5 + 1) % N
   const album = MUSIC[a]
   return {
-    rating_key: 5000 + a,
+    item_key: 5000 + a,
     name: album.tracks[(k + 2) % album.tracks.length],
     artist: album.artist,
     thumb: thumb(album.title),
@@ -383,7 +383,7 @@ exploreRoutes.push(
       min_plays: 10,
       artists: Array.from({ length: 4 }, (_, k) => {
         const a = (k * 7 + 4) % N
-        return { rating_key: 100 + a, name: ARTISTS[a], artist: null, thumb: thumb(ARTISTS[a], true), skips: 18 - k * 3, plays: 40 - k * 4 }
+        return { item_key: 100 + a, name: ARTISTS[a], artist: null, thumb: thumb(ARTISTS[a], true), skips: 18 - k * 3, plays: 40 - k * 4 }
       }),
     }),
   ],
@@ -437,7 +437,7 @@ exploreRoutes.push([
       listening_ms: listens * 225_000,
       top_artists: Array.from({ length: 5 }, (_, k) => {
         const { a, share } = top(k)
-        return { name: ARTISTS[a], artist: null, listens: share, ...moved(k, share), rating_key: 100 + a, thumb: thumb(ARTISTS[a], true) }
+        return { name: ARTISTS[a], artist: null, listens: share, ...moved(k, share), item_key: 100 + a, thumb: thumb(ARTISTS[a], true) }
       }),
       top_tracks: Array.from({ length: 5 }, (_, k) => {
         const { a, share } = top(k + 2)
@@ -447,9 +447,9 @@ exploreRoutes.push([
           artist: album.artist,
           listens: Math.round(share / 4),
           ...moved(k, Math.round(share / 4)),
-          rating_key: 200 + a,
-          track_rating_key: 5000 + a,
-          artist_rating_key: 100 + a,
+          item_key: 200 + a,
+          track_item_key: 5000 + a,
+          artist_item_key: 100 + a,
           thumb: thumb(album.title),
         }
       }),

@@ -23,15 +23,13 @@ const overview = {
       listens: 120,
       listening_ms: 7_200_000,
       previous_rank: 3,
-      rating_key: 100,
+      item_key: 100,
       thumb: '/library/metadata/100/thumb/1',
     },
-    { name: 'Unknown Band', artist: null, listens: 40, listening_ms: 9_000_000, previous_rank: null, rating_key: null, thumb: null },
+    { name: 'Unknown Band', artist: null, listens: 40, listening_ms: 9_000_000, previous_rank: null, item_key: null, thumb: null },
   ],
   top_albums: [],
-  top_tracks: [
-    { name: 'Airbag', artist: 'Radiohead', listens: 12, listening_ms: 3_000_000, previous_rank: 1, rating_key: 200, thumb: null },
-  ],
+  top_tracks: [{ name: 'Airbag', artist: 'Radiohead', listens: 12, listening_ms: 3_000_000, previous_rank: 1, item_key: 200, thumb: null }],
   current_streak: 9,
   longest_streak: 41,
   first_listen_at: '2019-03-01T10:00:00Z',
@@ -137,8 +135,8 @@ describe('Most skipped', () => {
         threshold: 50,
         watching: true,
         items: [
-          { rating_key: 300, name: 'Paranoid Android', artist: 'Radiohead', thumb: null, skips: 3, plays: 10 },
-          { rating_key: 304, name: 'Glory Box', artist: 'Portishead', thumb: null, skips: 1, plays: 1 },
+          { item_key: 300, name: 'Paranoid Android', artist: 'Radiohead', thumb: null, skips: 3, plays: 10 },
+          { item_key: 304, name: 'Glory Box', artist: 'Portishead', thumb: null, skips: 1, plays: 1 },
         ],
       },
     })
@@ -176,8 +174,8 @@ describe('Skip rate', () => {
         plays: 300,
         min_plays: 5,
         artists: [
-          { rating_key: 101, name: 'Portishead', artist: null, thumb: null, skips: 4, plays: 5 },
-          { rating_key: 100, name: 'Radiohead', artist: null, thumb: null, skips: 3, plays: 12 },
+          { item_key: 101, name: 'Portishead', artist: null, thumb: null, skips: 4, plays: 5 },
+          { item_key: 100, name: 'Radiohead', artist: null, thumb: null, skips: 3, plays: 12 },
         ],
       },
     })

@@ -143,19 +143,19 @@ async def ours(db: AsyncSession, data_dir: Path, own: Library) -> tuple[int, dic
 
 def _own_analysed(own: Library) -> Any:
     """Our own files' tracks that our own analyser has heard, with a recording ID."""
-    given = select(NetworkAnalysis.rating_key).where(NetworkAnalysis.library_id == own.id)
+    given = select(NetworkAnalysis.item_key).where(NetworkAnalysis.library_id == own.id)
     return (
-        select(Track.mbid, func.min(Track.rating_key).label("key"))
+        select(Track.mbid, func.min(Track.item_key).label("key"))
         .join(
             TrackAnalysis,
             (TrackAnalysis.library_id == Track.library_id)
-            & (TrackAnalysis.rating_key == Track.rating_key),
+            & (TrackAnalysis.item_key == Track.item_key),
         )
         .where(
             Track.library_id == own.id,
             Track.section_key == own_library.SECTION,
             Track.mbid.is_not(None),
-            Track.rating_key.not_in(given),
+            Track.item_key.not_in(given),
         )
         .group_by(Track.mbid)
     )
@@ -232,7 +232,7 @@ async def give(
     if asks.bucket is not None:
         rows = await db.execute(
             select(analysed.c.mbid, Track.duration_ms)
-            .join(Track, (Track.library_id == own.id) & (Track.rating_key == analysed.c.key))
+            .join(Track, (Track.library_id == own.id) & (Track.item_key == analysed.c.key))
             .where(
                 func.get_byte(func.sha256(func.convert_to(analysed.c.mbid, "UTF8")), 0)
                 == asks.bucket
@@ -247,10 +247,10 @@ async def give(
     found_rows = (
         await db.execute(
             select(analysed.c.mbid, Track.duration_ms, TrackAnalysis)
-            .join(Track, (Track.library_id == own.id) & (Track.rating_key == analysed.c.key))
+            .join(Track, (Track.library_id == own.id) & (Track.item_key == analysed.c.key))
             .join(
                 TrackAnalysis,
-                (TrackAnalysis.library_id == own.id) & (TrackAnalysis.rating_key == analysed.c.key),
+                (TrackAnalysis.library_id == own.id) & (TrackAnalysis.item_key == analysed.c.key),
             )
             .where(analysed.c.mbid.in_(wanted))
         )
@@ -341,14 +341,14 @@ async def _post(
 async def wanted(db: AsyncSession, own: Library) -> dict[str, tuple[list[int], float | None]]:
     """Our own files' tracks nothing has analysed yet, by recording: their keys here and
     the length (seconds) of one of them."""
-    analysed = select(TrackAnalysis.rating_key).where(TrackAnalysis.library_id == own.id)
+    analysed = select(TrackAnalysis.item_key).where(TrackAnalysis.library_id == own.id)
     out: dict[str, tuple[list[int], float | None]] = {}
     for mbid, key, ms in await db.execute(
-        select(Track.mbid, Track.rating_key, Track.duration_ms).where(
+        select(Track.mbid, Track.item_key, Track.duration_ms).where(
             Track.library_id == own.id,
             Track.section_key == own_library.SECTION,
             Track.mbid.is_not(None),
-            Track.rating_key.not_in(analysed),
+            Track.item_key.not_in(analysed),
         )
     ):
         have = out.setdefault(str(mbid), ([], ms / 1000 if ms else None))
@@ -442,7 +442,7 @@ async def take(
     # (What this server gave before and is still held isn't asked for again.)
     held = set(
         await db.scalars(
-            select(NetworkAnalysisOffer.rating_key).where(
+            select(NetworkAnalysisOffer.item_key).where(
                 NetworkAnalysisOffer.library_id == own.id,
                 NetworkAnalysisOffer.key_id == server.key_id,
             )
@@ -511,7 +511,7 @@ async def _keep(
             rows.append(
                 {
                     "library_id": own.id,
-                    "rating_key": key,
+                    "item_key": key,
                     "key_id": server.key_id,
                     "audio_id": item.audio_id,
                     "measures": analysis._measures(item.measures),
@@ -556,7 +556,7 @@ async def agree(db: AsyncSession, data_dir: Path, own: Library) -> int:
         await db.scalars(
             select(NetworkAnalysisOffer)
             .where(NetworkAnalysisOffer.library_id == own.id)
-            .order_by(NetworkAnalysisOffer.rating_key, NetworkAnalysisOffer.got_at)
+            .order_by(NetworkAnalysisOffer.item_key, NetworkAnalysisOffer.got_at)
         )
     )
     if not offers:
@@ -574,14 +574,14 @@ async def agree(db: AsyncSession, data_dir: Path, own: Library) -> int:
     by_track: dict[int, list[NetworkAnalysisOffer]] = {}
     for offer in offers:
         if offer.key_id in givers:
-            by_track.setdefault(offer.rating_key, []).append(offer)
+            by_track.setdefault(offer.item_key, []).append(offer)
     file = sonic_file.network_file(data_dir)
     numbers: dict[str, tuple[str, Any]] = {}
     if need > 1:
         ids = [_held_as(o.key_id, o.audio_id) for held in by_track.values() for o in held]
         numbers = await asyncio.to_thread(sonic_file.network_numbers, file, KINDS[0], ids)
     done = 0
-    for rating_key, held in by_track.items():
+    for item_key, held in by_track.items():
         chosen: NetworkAnalysisOffer | None = None
         if need == 1:
             chosen = held[0]
@@ -604,7 +604,7 @@ async def agree(db: AsyncSession, data_dir: Path, own: Library) -> int:
                     best, chosen = sum(alike.values()) / len(alike), one
         if chosen is None:
             continue
-        analysed = await db.get(TrackAnalysis, (own.id, rating_key))
+        analysed = await db.get(TrackAnalysis, (own.id, item_key))
         if analysed is None:
             # (Under the audio's own id from now on, as our own numbers are.)
             await asyncio.to_thread(
@@ -616,7 +616,7 @@ async def agree(db: AsyncSession, data_dir: Path, own: Library) -> int:
             db.add(
                 TrackAnalysis(
                     library_id=own.id,
-                    rating_key=rating_key,
+                    item_key=item_key,
                     audio_id=chosen.audio_id,
                     measures=chosen.measures,
                     styles=chosen.styles,
@@ -625,7 +625,7 @@ async def agree(db: AsyncSession, data_dir: Path, own: Library) -> int:
             db.add(
                 NetworkAnalysis(
                     library_id=own.id,
-                    rating_key=rating_key,
+                    item_key=item_key,
                     key_id=chosen.key_id,
                     audio_id=chosen.audio_id,
                 )
@@ -635,7 +635,7 @@ async def agree(db: AsyncSession, data_dir: Path, own: Library) -> int:
         await db.execute(
             delete(NetworkAnalysisOffer).where(
                 NetworkAnalysisOffer.library_id == own.id,
-                NetworkAnalysisOffer.rating_key == rating_key,
+                NetworkAnalysisOffer.item_key == item_key,
             )
         )
     if done:
@@ -679,7 +679,7 @@ async def check(db: AsyncSession, data_dir: Path, library_id: int, analysed: dic
         for row in await db.scalars(
             select(NetworkAnalysis).where(NetworkAnalysis.library_id == library_id)
         )
-        if row.rating_key in analysed
+        if row.item_key in analysed
     ]
     if not given:
         return 0
@@ -689,7 +689,7 @@ async def check(db: AsyncSession, data_dir: Path, library_id: int, analysed: dic
     theirs = await asyncio.to_thread(
         sonic_file.network_numbers, file, kind, sorted({row.audio_id for row in given})
     )
-    own_ids = sorted({analysed[row.rating_key] for row in given})
+    own_ids = sorted({analysed[row.item_key] for row in given})
     # (Other tracks our own analyser has heard, to hold what was given up against.)
     heard = sorted(set(analysed.values()))
     sample = random.Random(len(heard)).sample(heard, min(len(heard), OTHERS + 5))  # noqa: S311
@@ -698,7 +698,7 @@ async def check(db: AsyncSession, data_dir: Path, library_id: int, analysed: dic
     wrong = 0
     servers: dict[str, OpenServer | None] = {}
     for row in given:
-        own_audio = analysed[row.rating_key]
+        own_audio = analysed[row.item_key]
         await db.delete(row)
         if row.key_id not in servers:
             servers[row.key_id] = await db.get(OpenServer, row.key_id)
@@ -760,7 +760,7 @@ async def forget(db: AsyncSession, data_dir: Path, key_id: str | None = None) ->
     has them. The caller commits."""
     held = delete(NetworkAnalysisOffer)
     await db.execute(held.where(NetworkAnalysisOffer.key_id == key_id) if key_id else held)
-    which = select(NetworkAnalysis.library_id, NetworkAnalysis.rating_key)
+    which = select(NetworkAnalysis.library_id, NetworkAnalysis.item_key)
     if key_id is not None:
         which = which.where(NetworkAnalysis.key_id == key_id)
     rows = (await db.execute(which)).all()
@@ -772,12 +772,12 @@ async def forget(db: AsyncSession, data_dir: Path, key_id: str | None = None) ->
             part = keys_[start : start + 5000]
             await db.execute(
                 delete(TrackAnalysis).where(
-                    TrackAnalysis.library_id == library_id, TrackAnalysis.rating_key.in_(part)
+                    TrackAnalysis.library_id == library_id, TrackAnalysis.item_key.in_(part)
                 )
             )
             await db.execute(
                 delete(NetworkAnalysis).where(
-                    NetworkAnalysis.library_id == library_id, NetworkAnalysis.rating_key.in_(part)
+                    NetworkAnalysis.library_id == library_id, NetworkAnalysis.item_key.in_(part)
                 )
             )
         await db.flush()
@@ -789,24 +789,24 @@ async def tidy(db: AsyncSession, data_dir: Path) -> None:
     """What was given for tracks that are no longer in the library goes. The caller commits."""
     gone = (
         await db.execute(
-            select(NetworkAnalysis.library_id, NetworkAnalysis.rating_key)
+            select(NetworkAnalysis.library_id, NetworkAnalysis.item_key)
             .outerjoin(
                 Track,
                 (Track.library_id == NetworkAnalysis.library_id)
-                & (Track.rating_key == NetworkAnalysis.rating_key),
+                & (Track.item_key == NetworkAnalysis.item_key),
             )
-            .where(Track.rating_key.is_(None))
+            .where(Track.item_key.is_(None))
         )
     ).all()
     for library_id, key in gone:
         await db.execute(
             delete(TrackAnalysis).where(
-                TrackAnalysis.library_id == library_id, TrackAnalysis.rating_key == key
+                TrackAnalysis.library_id == library_id, TrackAnalysis.item_key == key
             )
         )
         await db.execute(
             delete(NetworkAnalysis).where(
-                NetworkAnalysis.library_id == library_id, NetworkAnalysis.rating_key == key
+                NetworkAnalysis.library_id == library_id, NetworkAnalysis.item_key == key
             )
         )
     if gone:

@@ -131,12 +131,12 @@ async def _new_releases(
         return []
     played = await stats.top(db, user_id, "album", start, end, 300)
     await stats.link_library(db, user_id, library_id, "album", played)
-    keys = [t.rating_key for t in played if t.rating_key]
+    keys = [t.item_key for t in played if t.item_key]
     if not keys:
         return []
     rows = await db.execute(
-        select(Album.rating_key, Album.released, Album.year).where(
-            Album.library_id == library_id, Album.rating_key.in_(keys)
+        select(Album.item_key, Album.released, Album.year).where(
+            Album.library_id == library_id, Album.item_key.in_(keys)
         )
     )
     first, last = start.date(), (end - dt.timedelta(microseconds=1)).date()
@@ -148,7 +148,7 @@ async def _new_releases(
                 fresh.add(key)
         elif year is not None and whole_years and first.year <= year <= last.year:
             fresh.add(key)
-    return [t for t in played if t.rating_key in fresh][:TOP]
+    return [t for t in played if t.item_key in fresh][:TOP]
 
 
 async def _repeats(
@@ -218,20 +218,20 @@ async def _artist_tags(
         return {}
     tops = [Top((k,), k, None, 0) for k in artist_keys]
     await stats.link_library(db, user_id, library_id, "artist", tops)
-    by_key = {t.rating_key: t.keys[0] for t in tops if t.rating_key}
+    by_key = {t.item_key: t.keys[0] for t in tops if t.item_key}
     if not by_key:
         return {}
-    album_owner = select(Album.rating_key, Album.artist_rating_key).where(
-        Album.library_id == library_id, Album.artist_rating_key.in_(list(by_key))
+    album_owner = select(Album.item_key, Album.artist_item_key).where(
+        Album.library_id == library_id, Album.artist_item_key.in_(list(by_key))
     )
     owners = {k: a for k, a in (await db.execute(album_owner)).all()}
     rows = await db.execute(
-        select(ItemTag.rating_key, Tag.name)
+        select(ItemTag.item_key, Tag.name)
         .join(Tag, Tag.id == ItemTag.tag_id)
         .where(
             ItemTag.library_id == library_id,
             Tag.kind == kind,
-            ItemTag.rating_key.in_([*by_key, *owners]),
+            ItemTag.item_key.in_([*by_key, *owners]),
         )
     )
     genres: dict[str, set[str]] = defaultdict(set)
@@ -353,17 +353,17 @@ async def build(
 
     # Cover colours of the albums shown (for the cards' colours).
     album_keys = {
-        t.rating_key
+        t.item_key
         for t in (*tops["album"], *tops["track"], *new_albums, *new_releases)
-        if t.rating_key
+        if t.item_key
     }
     colours: dict[int, str] = {}
     if library_id is not None and album_keys:
         rows = await db.execute(
-            select(AlbumColour.rating_key, AlbumColour.hex).where(
+            select(AlbumColour.item_key, AlbumColour.hex).where(
                 and_(
                     AlbumColour.library_id == library_id,
-                    AlbumColour.rating_key.in_(album_keys),
+                    AlbumColour.item_key.in_(album_keys),
                     AlbumColour.hex.is_not(None),
                 )
             )

@@ -97,14 +97,14 @@ async def _new(
     )
     if own:
         # (Only what has a file in a folder whose "Actions on import" is on.)
-        parent = Track.album_rating_key if model is Album else Track.artist_rating_key
+        parent = Track.album_item_key if model is Album else Track.artist_item_key
         found = found.where(
             exists()
             .where(
                 Track.library_id == model.library_id,
-                parent == model.rating_key,
+                parent == model.item_key,
                 MediaFile.library_id == Track.library_id,
-                MediaFile.rating_key == Track.rating_key,
+                MediaFile.item_key == Track.item_key,
                 MediaFile.folder_id == MusicFolder.id,
                 MusicFolder.new_music,
             )
@@ -174,12 +174,12 @@ async def act(
     if choices.logos and artists:
         api_key, _ = await get_fanart_api_key(db, settings)
         if api_key:
-            jobs.append(_artwork(us, "fanart", {"rating_keys": [a.rating_key for a in artists]}))
+            jobs.append(_artwork(us, "fanart", {"item_keys": [a.item_key for a in artists]}))
             doing.append("logos")
         else:
             notes.append("No logos: fanart.tv isn't set up (an admin adds its key in Settings).")
     if choices.covers and albums:
-        params: dict[str, Any] = {"rating_keys": [a.rating_key for a in albums]}
+        params: dict[str, Any] = {"item_keys": [a.item_key for a in albums]}
         if sources := prefs.get("best_cover_sources"):
             params["sources"] = sources
         jobs.append(_artwork(us, "covers", params))
@@ -191,7 +191,7 @@ async def act(
         if not server.local_path_prefix:
             notes.append("No lyrics: the music folder isn't set up (Settings → Library).")
         else:
-            lyrics: dict[str, Any] = {"albums": sorted(a.rating_key for a in albums), "mode": "new"}
+            lyrics: dict[str, Any] = {"albums": sorted(a.item_key for a in albums), "mode": "new"}
             write = choices.lyrics_write
             if (
                 write
@@ -219,17 +219,17 @@ async def act(
         f"{len(artists)} new {'artist' if len(artists) == 1 else 'artists'}" if artists else "",
     ) if p)  # fmt: skip
     # Big to small: "Paramore · After Laughter".
-    keys = {a.artist_rating_key for a in albums if a.artist_rating_key}
+    keys = {a.artist_item_key for a in albums if a.artist_item_key}
     by_key = {
         k: t
         for k, t in await db.execute(
-            select(Artist.rating_key, Artist.title).where(
-                Artist.library_id == library_id, Artist.rating_key.in_(keys)
+            select(Artist.item_key, Artist.title).where(
+                Artist.library_id == library_id, Artist.item_key.in_(keys)
             )
         )
     }
     detail = _names(
-        [" · ".join(filter(None, [by_key.get(a.artist_rating_key or 0), a.title])) for a in albums]
+        [" · ".join(filter(None, [by_key.get(a.artist_item_key or 0), a.title])) for a in albums]
         or [a.title for a in artists]
     )
     action = (

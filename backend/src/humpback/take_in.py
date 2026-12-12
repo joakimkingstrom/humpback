@@ -148,7 +148,7 @@ class _Now:
     """An album as it is: what its fields hold, and what they'll hold."""
 
     def __init__(self, row: Any, genres: list[str], brought: str | None = None) -> None:
-        self.key: int = row.rating_key
+        self.key: int = row.item_key
         self.title: str = row.title
         self.year: int | None = row.year
         self.released: dt.date | None = row.released
@@ -243,7 +243,7 @@ async def _suggest(
     peer_id = None if network else peer_id
     if row is None:
         row = MetadataSuggestion(
-            library_id=library_id, rating_key=key, kind=kind, field=name,
+            library_id=library_id, item_key=key, kind=kind, field=name,
             value=value, was=was, peer_id=peer_id, network=network, state=OPEN,
             change=kind_of_change(name, was, value),
         )  # fmt: skip
@@ -273,7 +273,7 @@ async def _suggestions(
             MetadataSuggestion.library_id == library_id, MetadataSuggestion.kind == kind
         )
     )
-    return {(row.rating_key, row.field): row for row in rows}
+    return {(row.item_key, row.field): row for row in rows}
 
 
 # In place of a paired server's id: what the open network agrees on, and (ONLY_AGREED)
@@ -329,7 +329,7 @@ async def apply(db: AsyncSession, server: Library) -> dict[str, int]:
     rows = (
         await db.execute(
             select(
-                Album.rating_key, Album.mbid, Album.title, Album.year, Album.released,
+                Album.item_key, Album.mbid, Album.title, Album.year, Album.released,
                 Album.studio, Album.release_type,
             ).where(*mine, Album.mbid.is_not(None))
         )
@@ -343,11 +343,11 @@ async def apply(db: AsyncSession, server: Library) -> dict[str, int]:
     genres: dict[int, list[str]] = {}
     known: dict[str, str] = {}
     for key, name in await db.execute(
-        select(ItemTag.rating_key, Tag.name)
+        select(ItemTag.item_key, Tag.name)
         .join(Tag, Tag.id == ItemTag.tag_id)
         .join(
             Album,
-            (Album.library_id == ItemTag.library_id) & (Album.rating_key == ItemTag.rating_key),
+            (Album.library_id == ItemTag.library_id) & (Album.item_key == ItemTag.item_key),
         )
         .where(ItemTag.library_id == sid, Tag.kind == "genre", *mine)
     ):
@@ -356,30 +356,30 @@ async def apply(db: AsyncSession, server: Library) -> dict[str, int]:
     had = await _suggestions(db, sid, "album")
     seen: set[tuple[int, str]] = set()
     with_titles = {
-        row.rating_key
+        row.item_key
         for row in rows
         if row.mbid in found
         and (
             rules.of(_source(found[row.mbid][1]), IDENTITY) != NEVER
-            or (row.rating_key, IDENTITY) in had
+            or (row.item_key, IDENTITY) in had
         )
     }
     tracks: dict[int, list[Any]] = {}
     wanted = sorted(with_titles)
     for start in range(0, len(wanted), CHUNK):
         for t in await db.execute(
-            select(Track.album_rating_key, Track.rating_key, Track.disc, Track.number, Track.title)
+            select(Track.album_item_key, Track.item_key, Track.disc, Track.number, Track.title)
             .where(
                 Track.library_id == sid,
-                Track.album_rating_key.in_(wanted[start : start + CHUNK]),
+                Track.album_item_key.in_(wanted[start : start + CHUNK]),
             )
         ):  # fmt: skip
-            tracks.setdefault(t.album_rating_key, []).append(t)
+            tracks.setdefault(t.album_item_key, []).append(t)
 
     kinds = dict(
         (
             await db.execute(
-                select(BroughtReleaseType.rating_key, BroughtReleaseType.release_type).where(
+                select(BroughtReleaseType.item_key, BroughtReleaseType.release_type).where(
                     BroughtReleaseType.library_id == sid
                 )
             )
@@ -390,7 +390,7 @@ async def apply(db: AsyncSession, server: Library) -> dict[str, int]:
     regenre: dict[int, set[str]] = {}
     retitle: list[dict[str, Any]] = []
     for row in rows:
-        album = _Now(row, genres.get(row.rating_key, []), kinds.get(row.rating_key))
+        album = _Now(row, genres.get(row.item_key, []), kinds.get(row.item_key))
         value, peer_id = found.get(row.mbid, ({"missing": True}, None))
         source = _source(peer_id)
         if not value.get("missing"):
@@ -424,7 +424,7 @@ async def apply(db: AsyncSession, server: Library) -> dict[str, int]:
                 title = new.get((t.disc or 1, t.number or 0))
                 if title and title != t.title:
                     retitle.append(
-                        {"key": t.rating_key, "title": title, "norm": normalise_title(title),
+                        {"key": t.item_key, "title": title, "norm": normalise_title(title),
                          "core": core_title(title)}
                     )  # fmt: skip
         elif not value.get("missing") and rules.of(source, IDENTITY) != NEVER:
@@ -442,7 +442,7 @@ async def apply(db: AsyncSession, server: Library) -> dict[str, int]:
         albums = cast(Table, Album.__table__)
         await db.execute(
             albums.update()
-            .where(albums.c.library_id == sid, albums.c.rating_key == bindparam("key"))
+            .where(albums.c.library_id == sid, albums.c.item_key == bindparam("key"))
             .values(
                 title=bindparam("new_title"), title_norm=bindparam("norm"), year=bindparam("y"),
                 released=bindparam("date"), studio=bindparam("label"),
@@ -456,14 +456,14 @@ async def apply(db: AsyncSession, server: Library) -> dict[str, int]:
         )  # fmt: skip
     # A kind is only ever taken in: an album without a release ID is an album, or what
     # Plex had it down as.
-    brought = select(BroughtReleaseType.rating_key).where(BroughtReleaseType.library_id == sid)
+    brought = select(BroughtReleaseType.item_key).where(BroughtReleaseType.library_id == sid)
     await db.execute(
         update(Album)
         .where(
             *mine,
             Album.mbid.is_(None),
             Album.release_type != NO_KIND,
-            Album.rating_key.not_in(brought),
+            Album.item_key.not_in(brought),
         )
         .values(release_type=NO_KIND)
         .execution_options(synchronize_session=None)
@@ -474,7 +474,7 @@ async def apply(db: AsyncSession, server: Library) -> dict[str, int]:
             *mine,
             Album.mbid.is_(None),
             BroughtReleaseType.library_id == sid,
-            BroughtReleaseType.rating_key == Album.rating_key,
+            BroughtReleaseType.item_key == Album.item_key,
             Album.release_type != BroughtReleaseType.release_type,
         )
         .values(release_type=BroughtReleaseType.release_type)
@@ -486,7 +486,7 @@ async def apply(db: AsyncSession, server: Library) -> dict[str, int]:
         titles = cast(Table, Track.__table__)
         await db.execute(
             titles.update()
-            .where(titles.c.library_id == sid, titles.c.rating_key == bindparam("key"))
+            .where(titles.c.library_id == sid, titles.c.item_key == bindparam("key"))
             .values(
                 title=bindparam("new_title"), title_norm=bindparam("norm"),
                 title_core=bindparam("core"),
@@ -539,7 +539,7 @@ async def settle_lookups(db: AsyncSession, server: Library) -> dict[str, int]:
     seen: set[tuple[int, str]] = set()
     artists: dict[str, int] = {}
     for key, mbid in await db.execute(
-        select(Artist.rating_key, Artist.mbid).where(
+        select(Artist.item_key, Artist.mbid).where(
             Artist.library_id == sid,
             Artist.section_key == own_library.SECTION,
             Artist.mbid.is_not(None),
@@ -623,7 +623,7 @@ async def apply_covers(db: AsyncSession, library_id: int) -> int:
     )
     rows = await db.execute(
         select(
-            Track.rating_key, Track.cover_of_tag, Track.cover_of,
+            Track.item_key, Track.cover_of_tag, Track.cover_of,
             SongCover.original_artist, SongCover.source, SongCover.original_artist_mbid,
             Track.cover_of_tag_mbid, Track.cover_of_mbid,
         )
@@ -634,8 +634,8 @@ async def apply_covers(db: AsyncSession, library_id: int) -> int:
                 SongCover.artist_key.is_not(None),
                 Track.cover_of.is_distinct_from(Track.cover_of_tag),
                 Track.cover_of_mbid.is_distinct_from(Track.cover_of_tag_mbid),
-                Track.rating_key.in_(accepted or [0]),
-                Track.rating_key.in_(_chunked(theirs)),
+                Track.item_key.in_(accepted or [0]),
+                Track.item_key.in_(_chunked(theirs)),
             ),
         )
     )  # fmt: skip
@@ -683,7 +683,7 @@ async def apply_covers(db: AsyncSession, library_id: int) -> int:
         tracks = cast(Table, Track.__table__)
         await db.execute(
             tracks.update()
-            .where(tracks.c.library_id == library_id, tracks.c.rating_key == bindparam("key"))
+            .where(tracks.c.library_id == library_id, tracks.c.item_key == bindparam("key"))
             .values(cover_of=bindparam("new"), cover_of_mbid=bindparam("new_id")),
             changed,
         )
@@ -705,10 +705,10 @@ async def _friends_covers(db: AsyncSession, library_id: int) -> dict[int, tuple[
         return {}
     recording = func.coalesce(MediaFile.tags["musicbrainz_trackid"].astext, Track.mbid)
     rows = await db.execute(
-        select(Track.rating_key, Claim.value, Claim.peer_id)
+        select(Track.item_key, Claim.value, Claim.peer_id)
         .outerjoin(
             MediaFile,
-            (MediaFile.library_id == Track.library_id) & (MediaFile.rating_key == Track.rating_key),
+            (MediaFile.library_id == Track.library_id) & (MediaFile.item_key == Track.item_key),
         )
         .join(Claim, Claim.key == func.concat(f"{COVER}/", recording))
         .where(
@@ -723,7 +723,7 @@ async def _friends_covers(db: AsyncSession, library_id: int) -> dict[int, tuple[
             )
             .exists(),
         )
-        .order_by(Track.rating_key, Claim.peer_id)
+        .order_by(Track.item_key, Claim.peer_id)
     )
     out: dict[int, tuple[str, str, int]] = {}
     for key, value, peer_id in rows:

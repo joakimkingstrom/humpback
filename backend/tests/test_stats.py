@@ -116,32 +116,32 @@ async def test_overview_and_activity(app: FastAPI, plex: FakePlex) -> None:
     assert week["previous"]["listens"] == 3
     assert week["new_artists"] == 2  # Radiohead and Not In Library
     assert [
-        (a["name"], a["listens"], a["previous_rank"], a["rating_key"]) for a in week["top_artists"]
+        (a["name"], a["listens"], a["previous_rank"], a["item_key"]) for a in week["top_artists"]
     ] == [
         ("Radiohead", 3, None, 100),
         ("Not In Library", 1, None, None),
         ("Portishead", 1, 1, 101),
     ]
     album = week["top_albums"][0]
-    assert (album["name"], album["artist"], album["rating_key"]) == (
+    assert (album["name"], album["artist"], album["item_key"]) == (
         "OK Computer",
         "Radiohead",
         200,
     )
     top_track = week["top_tracks"][0]
-    assert (top_track["name"], top_track["listens"], top_track["rating_key"]) == (
+    assert (top_track["name"], top_track["listens"], top_track["item_key"]) == (
         "Paranoid Android",
         3,  # the remaster counts as the same song
         200,
     )
     # The song itself (one release of it) and its artist, for playing it and its menu.
-    assert top_track["track_rating_key"] in {300, 310} and top_track["artist_rating_key"] == 100
+    assert top_track["track_item_key"] in {300, 310} and top_track["artist_item_key"] == 100
     assert (week["current_streak"], week["longest_streak"]) == (4, 4)
 
     everything = (await owner.get("/api/stats/overview", params={"range": "all"})).json()
     assert everything["totals"]["listens"] == 8
     assert everything["previous"] is None
-    assert everything["top_artists"][0]["rating_key"] is None  # no library_id: no links
+    assert everything["top_artists"][0]["item_key"] is None  # no library_id: no links
 
     act = (await owner.get("/api/stats/activity", params={"range": "7d", "tz": "UTC"})).json()
     assert act["bucket"] == "day"

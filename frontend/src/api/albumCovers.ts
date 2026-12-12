@@ -30,8 +30,8 @@ export function useAlbumCover(libraryId: number, key: number, enabled = true) {
     enabled,
     queryFn: () =>
       unwrap(
-        api.GET('/api/libraries/{library_id}/artwork/albums/{rating_key}', {
-          params: { path: { library_id: libraryId, rating_key: key } },
+        api.GET('/api/libraries/{library_id}/artwork/albums/{item_key}', {
+          params: { path: { library_id: libraryId, item_key: key } },
         }),
       ),
   })
@@ -76,8 +76,8 @@ export function useCoverCandidates(libraryId: number, key: number, source: Cover
     staleTime: 10 * 60_000,
     queryFn: () =>
       unwrap(
-        api.GET('/api/libraries/{library_id}/artwork/albums/{rating_key}/candidates', {
-          params: { path: { library_id: libraryId, rating_key: key }, query: { source, q: q || undefined } },
+        api.GET('/api/libraries/{library_id}/artwork/albums/{item_key}/candidates', {
+          params: { path: { library_id: libraryId, item_key: key }, query: { source, q: q || undefined } },
         }),
       ),
   })
@@ -130,8 +130,8 @@ export function useApplyCover(libraryId: number) {
   return useMutation({
     mutationFn: ({ key, source, square }: { key: number; source: SourceSpec; square: boolean }) =>
       unwrap(
-        api.POST('/api/libraries/{library_id}/artwork/albums/{rating_key}/apply', {
-          params: { path: { library_id: libraryId, rating_key: key } },
+        api.POST('/api/libraries/{library_id}/artwork/albums/{item_key}/apply', {
+          params: { path: { library_id: libraryId, item_key: key } },
           body: { source, square },
         }),
       ),
@@ -148,8 +148,8 @@ export function useApplyBest(libraryId: number) {
   return useMutation({
     mutationFn: (key: number) =>
       unwrap(
-        api.POST('/api/libraries/{library_id}/artwork/albums/{rating_key}/best', {
-          params: { path: { library_id: libraryId, rating_key: key } },
+        api.POST('/api/libraries/{library_id}/artwork/albums/{item_key}/best', {
+          params: { path: { library_id: libraryId, item_key: key } },
         }),
       ),
     onSuccess: (out) => {
@@ -173,8 +173,8 @@ export function useKeepCover(libraryId: number) {
   return useMutation({
     mutationFn: ({ key, kept }: { key: number; kept: boolean }) =>
       unwrap(
-        api.PUT('/api/libraries/{library_id}/artwork/albums/{rating_key}/keep', {
-          params: { path: { library_id: libraryId, rating_key: key } },
+        api.PUT('/api/libraries/{library_id}/artwork/albums/{item_key}/keep', {
+          params: { path: { library_id: libraryId, item_key: key } },
           body: { kept },
         }),
       ),

@@ -57,7 +57,7 @@ async def artist_folder(db: AsyncSession, server: Library, artist: Artist) -> Pa
         await db.scalars(
             select(Track.file_path).where(
                 Track.library_id == artist.library_id,
-                Track.artist_rating_key == artist.rating_key,
+                Track.artist_item_key == artist.item_key,
                 Track.file_path.is_not(None),
             )
         )
@@ -125,13 +125,13 @@ def queue_dir(data_dir: Path) -> Path:
     return data_dir / "folder-queue"
 
 
-def queued_image(data_dir: Path, library_id: int, rating_key: int) -> Path:
-    return queue_dir(data_dir) / f"{library_id}-{rating_key}.jpg"
+def queued_image(data_dir: Path, library_id: int, item_key: int) -> Path:
+    return queue_dir(data_dir) / f"{library_id}-{item_key}.jpg"
 
 
-def queue_image(data_dir: Path, library_id: int, rating_key: int, jpeg: bytes) -> None:
+def queue_image(data_dir: Path, library_id: int, item_key: int, jpeg: bytes) -> None:
     """Leave an image for the worker to write as artist.jpg (the latest one wins)."""
-    target = queued_image(data_dir, library_id, rating_key)
+    target = queued_image(data_dir, library_id, item_key)
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_suffix(".part")
     tmp.write_bytes(jpeg)
@@ -175,17 +175,17 @@ async def check_mapping(
     return result
 
 
-async def write_queued(db: AsyncSession, data_dir: Path, library_id: int, rating_key: int) -> None:
+async def write_queued(db: AsyncSession, data_dir: Path, library_id: int, item_key: int) -> None:
     """Worker side: write a queued image as the artist's artist.jpg, and record the outcome
     on the artist's artwork row."""
     from humpback.db.models import ArtistArtwork
 
-    image = queued_image(data_dir, library_id, rating_key)
+    image = queued_image(data_dir, library_id, item_key)
     if not await asyncio.to_thread(image.exists):
         return
     jpeg = await asyncio.to_thread(image.read_bytes)
     server = await db.get(Library, library_id)
-    artist = await db.get(Artist, (library_id, rating_key))
+    artist = await db.get(Artist, (library_id, item_key))
     if server is None or artist is None or not server.folder_save:
         await asyncio.to_thread(image.unlink, missing_ok=True)
         return
@@ -195,7 +195,7 @@ async def write_queued(db: AsyncSession, data_dir: Path, library_id: int, rating
         path = str(await save_to_folder(db, server, artist, jpeg))
     except FolderError as exc:
         error = str(exc)
-    row = await db.get(ArtistArtwork, (library_id, rating_key))
+    row = await db.get(ArtistArtwork, (library_id, item_key))
     if row is not None:
         row.folder_path = path
         row.folder_error = error
@@ -210,7 +210,7 @@ async def check_server(db: AsyncSession, server: Library) -> None:
     artist = await db.scalar(
         select(Artist)
         .where(Artist.library_id == server.id, Artist.title.not_ilike("various%"))
-        .order_by(Artist.popularity.desc().nulls_last(), Artist.rating_key)
+        .order_by(Artist.popularity.desc().nulls_last(), Artist.item_key)
         .limit(1)
     )
     result = await check_mapping(db, server, artist)

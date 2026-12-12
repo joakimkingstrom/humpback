@@ -41,7 +41,7 @@ async def test_gigs_by_hand(app: FastAPI, plex: FakePlex) -> None:
     assert added.status_code == 201, added.text
     gig = added.json()
     # Linked to the library where the name matches; duplicates and spacing tidied.
-    assert [(a["name"], a["rating_key"]) for a in gig["artists"]] == [
+    assert [(a["name"], a["item_key"]) for a in gig["artists"]] == [
         ("Radiohead", 100),
         ("Support Act", None),
     ]
@@ -104,7 +104,7 @@ async def test_gigs_from_live(app: FastAPI, plex: FakePlex) -> None:
         base = {
             "user_id": user_id, "name": "Radiohead", "festival": False, "status": "scheduled",
             "venue": "The O2", "city": "London", "country": "GB", "fetched_at": now,
-            "artists": [{"name": "Radiohead", "headliner": True, "library_id": sid, "rating_key": 100}],
+            "artists": [{"name": "Radiohead", "headliner": True, "library_id": sid, "item_key": 100}],
             "performers": [{"name": "Radiohead", "headliner": True}, {"name": "Support Act", "headliner": False}],
         }  # fmt: skip
         db.add_all([
@@ -146,7 +146,7 @@ async def test_gigs_from_live(app: FastAPI, plex: FakePlex) -> None:
         "live", "The O2", "venue", "https://t/1",
     )  # fmt: skip
     assert [a["name"] for a in gig["artists"]] == ["Radiohead", "Support Act"]
-    assert gig["artists"][0]["rating_key"] == 100
+    assert gig["artists"][0]["item_key"] == 100
     assert (await owner.get("/api/gigs/suggestions")).json() == []
     # Answered: the notification is gone.
     async with get_sessionmaker()() as db:
@@ -459,7 +459,7 @@ async def test_gig_imports_and_exports(app: FastAPI, plex: FakePlex) -> None:
     assert ([a["name"] for a in rah["artists"]], rah["venue"], rah["country"], rah["source"]) == (
         ["Portishead", "Young Fathers"], "Royal Albert Hall", "GB", "setlistfm",
     )  # fmt: skip
-    assert rah["artists"][0]["rating_key"] == 101  # in the library
+    assert rah["artists"][0]["item_key"] == 101  # in the library
     assert rah["setlists"] == [
         {"artist": "Portishead", "url": "https://www.setlist.fm/setlist/portishead/a1.html",
          "songs": [{"name": "Glory Box", "cover": None, "tape": False}, {"name": "Roads", "cover": None, "tape": False}]},
@@ -525,7 +525,7 @@ def test_gig_stats() -> None:
 
     gigs = [
         Gig(date=dt.date(2019, 10, 2), venue="Royal Albert Hall", city="London", latitude=51.5,
-            artists=[{"name": "Portishead", "rating_key": 101, "library_id": 1}, {"name": "Young Fathers"}]),
+            artists=[{"name": "Portishead", "item_key": 101, "library_id": 1}, {"name": "Young Fathers"}]),
         Gig(date=dt.date(2019, 12, 1), venue="Royal Albert Hall", city="London",
             artists=[{"name": "Portishead"}]),
         Gig(date=dt.date(2017, 6, 24), venue="Pyramid Stage", city="Pilton",
@@ -541,7 +541,7 @@ def test_gig_stats() -> None:
         dt.date(2017, 6, 24),
         dt.date(2020, 1, 10),
     )
-    assert [(a["name"], a["gigs"], a["rating_key"]) for a in s.top_artists] == [
+    assert [(a["name"], a["gigs"], a["item_key"]) for a in s.top_artists] == [
         ("Portishead", 2, 101), ("Radiohead", 2, None), ("Young Fathers", 1, None),
     ]  # fmt: skip
     assert s.top_venues[0] == {"name": "Royal Albert Hall", "city": "London", "gigs": 2}
@@ -692,8 +692,8 @@ async def test_gig_filters_and_biggest_artists_first(app: FastAPI, plex: FakePle
 
     owner, _ = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
-        await db.execute(update(Artist).where(Artist.rating_key == 100).values(popularity=5000))
-        await db.execute(update(Artist).where(Artist.rating_key == 101).values(popularity=3000))
+        await db.execute(update(Artist).where(Artist.item_key == 100).values(popularity=5000))
+        await db.execute(update(Artist).where(Artist.item_key == 101).values(popularity=3000))
         await db.commit()
     gigs = [
         ("2019-10-02", ["Support Act", "Portishead"], "Royal Albert Hall", "London", "GB"),

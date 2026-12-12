@@ -81,13 +81,13 @@ async def scan(db: AsyncSession, data_dir: Path, library_id: int) -> int:
     """Work out a server's artists' neighbours from our own analysis, and keep them. Returns
     how many links were found."""
     rows = await db.execute(
-        select(Track.artist_rating_key, TrackAnalysis.audio_id)
+        select(Track.artist_item_key, TrackAnalysis.audio_id)
         .join(
             TrackAnalysis,
             (TrackAnalysis.library_id == Track.library_id)
-            & (TrackAnalysis.rating_key == Track.rating_key),
+            & (TrackAnalysis.item_key == Track.item_key),
         )
-        .where(Track.library_id == library_id, Track.artist_rating_key.is_not(None))
+        .where(Track.library_id == library_id, Track.artist_item_key.is_not(None))
     )
     tracks: dict[int, list[str]] = {}
     for artist, audio_id in rows:
@@ -95,7 +95,7 @@ async def scan(db: AsyncSession, data_dir: Path, library_id: int) -> int:
             tracks.setdefault(artist, []).append(audio_id)
     found = await asyncio.to_thread(nearest, data_dir, tracks) if tracks else {}
     links = [
-        {"library_id": library_id, "artist_rating_key": a, "neighbour_rating_key": b, "rank": rank}
+        {"library_id": library_id, "artist_item_key": a, "neighbour_item_key": b, "rank": rank}
         for a, near in found.items()
         for rank, b in enumerate(near)
     ]

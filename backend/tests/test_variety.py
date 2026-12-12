@@ -56,12 +56,12 @@ async def test_heard_lately(app: FastAPI, plex: FakePlex) -> None:
         for key, days in ((300, 1), (301, 5), (302, 10), (303, 40)):
             await db.execute(
                 update(UserItemState)
-                .where(UserItemState.user_id == user_id, UserItemState.rating_key == key)
+                .where(UserItemState.user_id == user_id, UserItemState.item_key == key)
                 .values(last_viewed_at=now - dt.timedelta(days=days))
             )
         await db.execute(
             update(UserItemState)
-            .where(UserItemState.user_id == user_id, UserItemState.rating_key == 304)
+            .where(UserItemState.user_id == user_id, UserItemState.item_key == 304)
             .values(last_listened_at=now - dt.timedelta(hours=6))
         )
         await db.commit()

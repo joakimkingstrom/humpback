@@ -49,7 +49,7 @@ Font = ImageFont.FreeTypeFont | ImageFont.ImageFont
 def cached_path(settings: Settings, track: Track, words: str, lossless: bool) -> Path:
     key = f"{VERSION}|{track.part_key}|{words}|{lossless}".encode()
     digest = hashlib.sha256(key).hexdigest()[:12]
-    return transcodes_dir(settings) / str(track.library_id) / f"{track.rating_key}-{digest}-tv.mp4"
+    return transcodes_dir(settings) / str(track.library_id) / f"{track.item_key}-{digest}-tv.mp4"
 
 
 async def _fonts(http: httpx.AsyncClient, settings: Settings) -> tuple[Font, Font, Font]:
@@ -222,7 +222,7 @@ async def screen_video(
             clip.unlink(missing_ok=True)
         if code != 0 or not partial.exists() or partial.stat().st_size == 0:
             partial.unlink(missing_ok=True)
-            log.warning("now-playing screen for %s failed: %s", track.rating_key, said[-800:])
+            log.warning("now-playing screen for %s failed: %s", track.item_key, said[-800:])
             raise TranscodeError("This track couldn't be made into a screen")
         partial.replace(path)
         return path

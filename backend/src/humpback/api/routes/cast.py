@@ -51,7 +51,7 @@ class CastOut(BaseModel):
 
 
 class CastMediaIn(BaseModel):
-    rating_key: int
+    item_key: int
 
 
 class CastMediaOut(BaseModel):
@@ -101,13 +101,11 @@ async def cast_media(
     """A song's links for a Chromecast, at the address the app was opened at (the Chromecast
     fetches them itself, so that address has to be one it can reach)."""
     us = await get_connection(db, user, library_id)
-    track = await visible_track(db, user, us, body.rating_key)
-    token = casting.sign(settings, us.id, track.rating_key)
+    track = await visible_track(db, user, us, body.item_key)
+    token = casting.sign(settings, us.id, track.item_key)
     base = str(request.base_url).rstrip("/")
     album = (
-        await db.get(Album, (us.library_id, track.album_rating_key))
-        if track.album_rating_key
-        else None
+        await db.get(Album, (us.library_id, track.album_item_key)) if track.album_item_key else None
     )
     suffix = (track.part_key or "").rsplit(".", 1)[-1].lower()
     return CastMediaOut(
@@ -166,9 +164,7 @@ async def cast_cover(
     """The song's cover, for a Chromecast."""
     us, _, track = await _song(db, settings, token)
     album = (
-        await db.get(Album, (us.library_id, track.album_rating_key))
-        if track.album_rating_key
-        else None
+        await db.get(Album, (us.library_id, track.album_item_key)) if track.album_item_key else None
     )
     thumb = (album.thumb if album else None) or track.thumb
     if not thumb:
@@ -189,7 +185,7 @@ async def cast_cover(
 
 class AirPlayOut(BaseModel):
     base: str = Field(
-        description="Where a track's screen is: {base}/{rating_key}.mp4 (?l=1 for a lossless "
+        description="Where a track's screen is: {base}/{item_key}.mp4 (?l=1 for a lossless "
         "file), for 12 hours, at the address the app was opened at."
     )
 
@@ -204,10 +200,10 @@ async def airplay_grant(
     return AirPlayOut(base=f"{base}/api/cast/tv/{casting.sign_grant(settings, us.id)}")
 
 
-@public_router.get("/tv/{grant}/{rating_key}.mp4", response_class=StreamingResponse)
+@public_router.get("/tv/{grant}/{item_key}.mp4", response_class=StreamingResponse)
 async def airplay_screen(
     grant: str,
-    rating_key: int,
+    item_key: int,
     request: Request,
     db: DbDep,
     settings: SettingsDep,
@@ -221,15 +217,13 @@ async def airplay_screen(
     user = await db.get(User, us.user_id) if us else None
     if us is None or user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This link doesn't work any more")
-    track = await visible_track(db, user, us, rating_key)
+    track = await visible_track(db, user, us, item_key)
     album = (
-        await db.get(Album, (us.library_id, track.album_rating_key))
-        if track.album_rating_key
-        else None
+        await db.get(Album, (us.library_id, track.album_item_key)) if track.album_item_key else None
     )
     artist = (
-        await db.get(Artist, (us.library_id, track.artist_rating_key))
-        if track.artist_rating_key
+        await db.get(Artist, (us.library_id, track.artist_item_key))
+        if track.artist_item_key
         else None
     )
     await release(db)  # (the cover from Plex, then the video made: seconds, the first time)

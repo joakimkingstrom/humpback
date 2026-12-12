@@ -122,7 +122,7 @@ async def _states(
         .where(
             UserItemState.user_id == user_id,
             UserItemState.library_id == library_id,
-            UserItemState.rating_key.in_([k for k in keys if k is not None]),
+            UserItemState.item_key.in_([k for k in keys if k is not None]),
         )
         .values(**values)
     )
@@ -143,13 +143,13 @@ async def _listen(
             select(Track, Album, Artist)
             .outerjoin(
                 Album,
-                and_(Album.library_id == library_id, Album.rating_key == Track.album_rating_key),
+                and_(Album.library_id == library_id, Album.item_key == Track.album_item_key),
             )
             .outerjoin(
                 Artist,
-                and_(Artist.library_id == library_id, Artist.rating_key == Track.artist_rating_key),
+                and_(Artist.library_id == library_id, Artist.item_key == Track.artist_item_key),
             )
-            .where(Track.library_id == library_id, Track.rating_key == key)
+            .where(Track.library_id == library_id, Track.item_key == key)
         )
     ).first()
     if row is None:
@@ -175,7 +175,7 @@ async def _listen(
             release_mbid=album.mbid if album else None,
             recording_mbid=track.mbid,
             library_id=library_id,
-            rating_key=key,
+            item_key=key,
             source_ref=ref,
             **(heard_at or {}),
         )
@@ -188,7 +188,7 @@ async def _listen(
         db,
         library_id,
         user_id,
-        [key, track.album_rating_key, track.artist_rating_key],
+        [key, track.album_item_key, track.artist_item_key],
         view_count=UserItemState.view_count + 1,
         last_viewed_at=utcnow(),
     )
@@ -239,7 +239,7 @@ async def _seen(
             library_id=library_id,
             user_id=user_id,
             session_key=session_key[:64],
-            rating_key=key,
+            item_key=key,
             started_at=started,
             last_seen_at=started,
             **where,

@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { asAlbum, gainOf, NO_LEVELLING, trackDb } from './loudness'
 
 const on = { ...NO_LEVELLING, on: true }
-const track = { codec: 'flac', gain: -6, peak: 0.5, album_gain: -4, album_peak: 0.9, album_rating_key: 200 }
+const track = { codec: 'flac', gain: -6, peak: 0.5, album_gain: -4, album_peak: 0.9, album_item_key: 200 }
 
 it('plays each track at the reference level, plus the preamp', () => {
   expect(trackDb(track, NO_LEVELLING, false, true)).toBe(0) // (off: as it is)
@@ -12,7 +12,7 @@ it('plays each track at the reference level, plus the preamp', () => {
 })
 
 it('keeps an album’s levels when its tracks play together', () => {
-  const items = [track, { ...track, album_rating_key: 200 }, { ...track, album_rating_key: 300 }]
+  const items = [track, { ...track, album_item_key: 200 }, { ...track, album_item_key: 300 }]
   expect(asAlbum(items, 0)).toBe(true)
   expect(asAlbum(items, 2)).toBe(false)
   expect(trackDb(track, on, true, true)).toBe(-4)

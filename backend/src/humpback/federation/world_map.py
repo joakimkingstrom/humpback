@@ -201,11 +201,11 @@ async def make(
             audio_id: int(album or 0)
             for audio_id, album in (
                 await db.execute(
-                    select(TrackAnalysis.audio_id, Track.album_rating_key)
+                    select(TrackAnalysis.audio_id, Track.album_item_key)
                     .join(
                         Track,
                         (Track.library_id == TrackAnalysis.library_id)
-                        & (Track.rating_key == TrackAnalysis.rating_key),
+                        & (Track.item_key == TrackAnalysis.item_key),
                     )
                     .where(TrackAnalysis.library_id == library_id)
                 )

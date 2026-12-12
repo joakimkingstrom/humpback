@@ -91,9 +91,7 @@ async def test_instruments_are_heard_where_they_stand_out(
         {"name": "Saxophone", "tracks": 1},
     ]
     found = (await owner.get(f"{url}/Hammond organ")).json()
-    assert [(f["track"]["rating_key"], f["share"], f["along"]) for f in found] == [
-        (303, 0.5, along)
-    ]
+    assert [(f["track"]["item_key"], f["share"], f["along"]) for f in found] == [(303, 0.5, along)]
     assert found[0]["track"]["title"] == "Lucky"
     assert (await owner.get(f"{url}/Theremin")).json() == []
     # And with what else is known about a track, for anyone who can see it.
@@ -115,7 +113,7 @@ async def test_instruments_are_heard_where_they_stand_out(
             headers=CSRF,
         )
         assert got.status_code == 200, got.text
-        return {s["rating_key"] for s in got.json()["songs"]}
+        return {s["item_key"] for s in got.json()["songs"]}
 
     assert await preview(name="Hammond organ") == {303}
     assert await preview(name="Hammond organ", much=0) == {303, 304}
@@ -129,14 +127,14 @@ async def test_instruments_are_heard_where_they_stand_out(
         json={"station": station, "count": 5},
         headers=CSRF,
     )
-    assert [s["rating_key"] for s in got.json()["songs"]] == [301]
+    assert [s["item_key"] for s in got.json()["songs"]] == [301]
     station["instrument"] = {"name": "Hammond organ", "much": 0}
     got = await friend.post(
         f"/api/libraries/{friend_sid}/radio/next",
         json={"station": station, "count": 5},
         headers=CSRF,
     )
-    assert {s["rating_key"] for s in got.json()["songs"]} == {303, 304}
+    assert {s["item_key"] for s in got.json()["songs"]} == {303, 304}
 
     # And any station can leave out what something is heard in, from that much up: Lucky
     # (half of it) goes at "some"; Glory Box (a tenth) only at "a touch".
@@ -152,7 +150,7 @@ async def test_instruments_are_heard_where_they_stand_out(
             headers=CSRF,
         )
         assert got.status_code == 200, got.text
-        return {s["rating_key"] for s in got.json()["songs"]}
+        return {s["item_key"] for s in got.json()["songs"]}
 
     everything = await without(4)
     assert {303, 304} < everything

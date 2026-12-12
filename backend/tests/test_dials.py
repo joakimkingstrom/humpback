@@ -32,7 +32,7 @@ def test_words_say_how_calm_or_loud() -> None:
 def song(key: int, popularity: int = 0, rating: float | None = None, pct: float = 0.0,
          energy: float | None = None, heavy: float | None = None) -> Song:  # fmt: skip
     return Song(
-        rating_key=key, title=f"Song {key}", artist_key=1, artist="A", album=None, thumb=None,
+        item_key=key, title=f"Song {key}", artist_key=1, artist="A", album=None, thumb=None,
         duration_ms=None, popularity=popularity, rating=rating, pct=pct, energy=energy,
         heavy=heavy,
     )  # fmt: skip
@@ -74,4 +74,4 @@ def test_a_dialled_pick_leans_but_still_mixes() -> None:
     assert counts["loud"] > 0
     # Most popular first ignores the dials.
     first = pick(loud + calm, d.model_copy(update={"order": "popular"}), rng)
-    assert [s.rating_key for s in first] == list(range(20))
+    assert [s.item_key for s in first] == list(range(20))

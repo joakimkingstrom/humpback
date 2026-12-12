@@ -122,7 +122,7 @@ function ReleaseCard({ release, libraryId, artist }: { release: Release; library
         </p>
       </a>
       {artist && (
-        <Link to={`/library/artists/${artist.rating_key}`} className="block truncate text-xs hover:underline">
+        <Link to={`/library/artists/${artist.item_key}`} className="block truncate text-xs hover:underline">
           {artist.name}
         </Link>
       )}
@@ -428,7 +428,7 @@ function kindsText(releases: Release[]): string {
     .join(', ')
 }
 
-type MissingArtist = { rating_key: number; name: string; thumb: string | null; releases: Release[] }
+type MissingArtist = { item_key: number; name: string; thumb: string | null; releases: Release[] }
 
 /** An artist and the releases the library doesn't have: one line until opened. */
 function MissingArtistCard({
@@ -442,7 +442,7 @@ function MissingArtistCard({
   open: boolean
   onToggle: () => void
 }) {
-  const panel = `missing-${artist.rating_key}`
+  const panel = `missing-${artist.item_key}`
   const grid = useGrid()
   const lidarrOn = useLidarrStatesOn()
   const lidarr = useLidarrStates(open ? artist.releases.map((r) => r.mbid) : [], lidarrOn)
@@ -456,7 +456,7 @@ function MissingArtistCard({
           if (!(e.target as HTMLElement).closest('a, button, input, select, textarea, label')) onToggle()
         }}
       >
-        <Link to={`/library/artists/${artist.rating_key}`} className="flex min-w-0 items-center gap-2 font-semibold hover:underline">
+        <Link to={`/library/artists/${artist.item_key}`} className="flex min-w-0 items-center gap-2 font-semibold hover:underline">
           <Artwork libraryId={libraryId} path={artist.thumb} title={artist.name} size={64} round className="size-8 shrink-0" />
           <span className="truncate">{artist.name}</span>
         </Link>
@@ -530,7 +530,7 @@ function MissingReleases({ libraryId, kinds, includeHidden }: { libraryId: numbe
         )}
         {artists.length > 0 && (
           <div className="ml-auto flex gap-1">
-            <Button variant="ghost" size="sm" onClick={() => setOpened(new Set(artists.map((a) => a.rating_key)))}>
+            <Button variant="ghost" size="sm" onClick={() => setOpened(new Set(artists.map((a) => a.item_key)))}>
               Expand all
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setOpened(new Set())}>
@@ -560,11 +560,11 @@ function MissingReleases({ libraryId, kinds, includeHidden }: { libraryId: numbe
           <div className="space-y-2">
             {artists.map((artist) => (
               <MissingArtistCard
-                key={artist.rating_key}
+                key={artist.item_key}
                 libraryId={libraryId}
                 artist={artist}
-                open={opened.has(artist.rating_key)}
-                onToggle={() => toggle(artist.rating_key)}
+                open={opened.has(artist.item_key)}
+                onToggle={() => toggle(artist.item_key)}
               />
             ))}
           </div>

@@ -514,7 +514,7 @@ async def _genres(db: AsyncSession, library_id: int, tagged: dict[int, set[str]]
         await db.execute(
             delete(ItemTag).where(
                 ItemTag.library_id == library_id,
-                ItemTag.rating_key.in_(keys[start : start + CHUNK]),
+                ItemTag.item_key.in_(keys[start : start + CHUNK]),
                 ItemTag.tag_id.in_(genre),
             )
         )
@@ -532,7 +532,7 @@ async def _genres(db: AsyncSession, library_id: int, tagged: dict[int, set[str]]
         ).returning(Tag.name, Tag.id)
         ids.update(dict((await db.execute(upsert)).all()))
     rows = [
-        {"library_id": library_id, "rating_key": key, "tag_id": ids[g.strip()[:255]]}
+        {"library_id": library_id, "item_key": key, "tag_id": ids[g.strip()[:255]]}
         for key, genres in tagged.items()
         for g in genres
         if g.strip()
@@ -557,7 +557,7 @@ async def _store(
     kept: dict[int, tuple[Any, ...]] = {}
     if columns:
         for row in await db.execute(
-            select(model.rating_key, *(getattr(model, c) for c in columns)).where(
+            select(model.item_key, *(getattr(model, c) for c in columns)).where(
                 model.library_id == sid, model.section_key == SECTION
             )
         ):
@@ -565,20 +565,18 @@ async def _store(
     else:
         kept = dict.fromkeys(
             await db.scalars(
-                select(model.rating_key).where(
-                    model.library_id == sid, model.section_key == SECTION
-                )
+                select(model.item_key).where(model.library_id == sid, model.section_key == SECTION)
             ),
             (),
         )
     changed = [
         row | {"last_seen_at": started}
         for row in rows
-        if kept.get(row["rating_key"]) != tuple(row[c] for c in columns)
+        if kept.get(row["item_key"]) != tuple(row[c] for c in columns)
     ]
     for start in range(0, len(changed), CHUNK):
         await upsert_items(db, model, changed[start : start + CHUNK])
-    return sorted(kept.keys() - {row["rating_key"] for row in rows})
+    return sorted(kept.keys() - {row["item_key"] for row in rows})
 
 
 async def build(db: AsyncSession, server: Library) -> dict[str, int]:
@@ -650,7 +648,7 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
     def common(key: int, title: str, mbid: str | None, added: float) -> dict[str, Any]:
         return {
             "library_id": sid,
-            "rating_key": key,
+            "item_key": key,
             "section_key": SECTION,
             "mbid": mbid,
             "title": title,
@@ -665,7 +663,7 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
     brought = {
         key: (portrait, art)
         for key, portrait, art in await db.execute(
-            select(OwnArtistPicture.rating_key, OwnArtistPicture.thumb, OwnArtistPicture.art).where(
+            select(OwnArtistPicture.item_key, OwnArtistPicture.thumb, OwnArtistPicture.art).where(
                 OwnArtistPicture.library_id == sid
             )
         )
@@ -715,7 +713,7 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
     albums = [
         common(album_keys[a.identity], a.title, a.mbid, a.added)
         | {
-            "artist_rating_key": artist_keys[a.artist],
+            "artist_item_key": artist_keys[a.artist],
             "year": a.year,
             "released": a.released,
             "studio": a.label,
@@ -728,11 +726,11 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
     tracks = [
         {
             "library_id": sid,
-            "rating_key": track_keys[t.identity],
+            "item_key": track_keys[t.identity],
             "section_key": SECTION,
             "last_seen_at": started,
-            "album_rating_key": album_keys[t.album],
-            "artist_rating_key": artist_keys[t.artist],
+            "album_item_key": album_keys[t.album],
+            "artist_item_key": artist_keys[t.artist],
         }
         | t.row
         | {
@@ -762,14 +760,14 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
     had = dict(
         (
             await db.execute(
-                select(MediaFile.id, MediaFile.rating_key).where(MediaFile.library_id == sid)
+                select(MediaFile.id, MediaFile.item_key).where(MediaFile.library_id == sid)
             )
         ).all()
     )
     none = [file_id for file_id, key in had.items() if key is not None and file_id not in theirs]
     for start in range(0, len(none), CHUNK * 5):
         await db.execute(
-            text("UPDATE media_files SET rating_key = NULL WHERE id = ANY(:ids)"),
+            text("UPDATE media_files SET item_key = NULL WHERE id = ANY(:ids)"),
             {"ids": none[start : start + CHUNK * 5]},
         )
     matched = [(file_id, key) for file_id, key in theirs.items() if had.get(file_id) != key]
@@ -777,7 +775,7 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
         part = matched[start : start + CHUNK * 5]
         await db.execute(
             text(
-                "UPDATE media_files f SET rating_key = v.key"
+                "UPDATE media_files f SET item_key = v.key"
                 " FROM unnest(CAST(:ids AS bigint[]), CAST(:keys AS bigint[])) AS v(id, key)"
                 " WHERE f.id = v.id"
             ),
@@ -793,14 +791,14 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
         for start in range(0, len(stale[model]), CHUNK):
             keys = stale[model][start : start + CHUNK]
             await db.execute(
-                delete(ItemTag).where(ItemTag.library_id == sid, ItemTag.rating_key.in_(keys))
+                delete(ItemTag).where(ItemTag.library_id == sid, ItemTag.item_key.in_(keys))
             )
             # (What someone has on it stays: a rating and plays are kept nowhere else, and
             # the item is the same item if its file comes back.)
             await db.execute(
                 delete(UserItemState).where(
                     UserItemState.library_id == sid,
-                    UserItemState.rating_key.in_(keys),
+                    UserItemState.item_key.in_(keys),
                     UserItemState.user_rating.is_(None),
                     UserItemState.view_count == 0,
                     UserItemState.skip_count == 0,
@@ -810,7 +808,7 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
                 delete(model).where(
                     model.library_id == sid,
                     model.section_key == SECTION,
-                    model.rating_key.in_(keys),
+                    model.item_key.in_(keys),
                 )
             )
             removed += int(getattr(gone, "rowcount", 0) or 0)
@@ -986,15 +984,15 @@ async def show(db: AsyncSession, library_id: int, user_id: int | None = None) ->
             text(
                 f"""
                 INSERT INTO user_item_state
-                    (user_id, library_id, rating_key, item_type, section_key, view_count,
+                    (user_id, library_id, item_key, item_type, section_key, view_count,
                      skip_count, seen_at)
-                SELECT us.user_id, i.library_id, i.rating_key, :kind, i.section_key, 0, 0, now()
+                SELECT us.user_id, i.library_id, i.item_key, :kind, i.section_key, 0, 0, now()
                 FROM {table} i
                 JOIN library_connections us ON us.library_id = i.library_id
                 WHERE i.library_id = :sid
                   AND i.section_key = :section
                   AND (CAST(:uid AS integer) IS NULL OR us.user_id = :uid)
-                ON CONFLICT (user_id, library_id, rating_key) DO UPDATE
+                ON CONFLICT (user_id, library_id, item_key) DO UPDATE
                     SET section_key = EXCLUDED.section_key
                     WHERE user_item_state.section_key <> EXCLUDED.section_key
                 """  # noqa: S608 - (the table is one of the three named here)

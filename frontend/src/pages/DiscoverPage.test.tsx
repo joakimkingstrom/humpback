@@ -10,8 +10,8 @@ const muse = {
   similar_to: 12,
   listens: 42,
   sources: [
-    { name: 'Radiohead', rating_key: 100 },
-    { name: 'Placebo', rating_key: 105 },
+    { name: 'Radiohead', item_key: 100 },
+    { name: 'Placebo', item_key: 105 },
   ],
 }
 const massive = {
@@ -19,7 +19,7 @@ const massive = {
   name: 'Massive Attack',
   similar_to: 3,
   listens: 0,
-  sources: [{ name: 'Portishead', rating_key: 101 }],
+  sources: [{ name: 'Portishead', item_key: 101 }],
 }
 let requests: Request[] = []
 
@@ -101,7 +101,7 @@ describe('Discover', () => {
       name: `Artist ${i + 1}`,
       similar_to: 20 - i,
       listens: 0,
-      sources: [{ name: 'Radiohead', rating_key: 100 }],
+      sources: [{ name: 'Radiohead', item_key: 100 }],
       art:
         i < 10
           ? { background: i < 3 ? `/bg${i + 1}` : null, banner: i === 6 ? null : `/banner${i + 1}`, logo: i === 0 ? '/logo1' : null }

@@ -65,9 +65,7 @@ async def tracks_of(db: AsyncSession, library_id: int, user_id: int, uri: str) -
     keys = [int(k) for k in found[1].split(",")]
     tracks = set(
         await db.scalars(
-            select(Track.rating_key).where(
-                Track.library_id == library_id, Track.rating_key.in_(keys)
-            )
+            select(Track.item_key).where(Track.library_id == library_id, Track.item_key.in_(keys))
         )
     )
     out: list[int] = []
@@ -76,21 +74,19 @@ async def tracks_of(db: AsyncSession, library_id: int, user_id: int, uri: str) -
             out.append(key)
             continue
         rows = await db.execute(
-            select(Track.rating_key)
+            select(Track.item_key)
             .outerjoin(
                 Album,
-                and_(
-                    Album.library_id == Track.library_id, Album.rating_key == Track.album_rating_key
-                ),
+                and_(Album.library_id == Track.library_id, Album.item_key == Track.album_item_key),
             )
             .where(
                 Track.library_id == library_id,
-                (Track.album_rating_key == key) | (Track.artist_rating_key == key),
+                (Track.album_item_key == key) | (Track.artist_item_key == key),
             )
             .order_by(
                 Album.year.nulls_last(),
                 Album.title,
-                Track.album_rating_key,
+                Track.album_item_key,
                 Track.disc.nulls_first(),
                 Track.number.nulls_last(),
                 Track.title,
@@ -284,7 +280,7 @@ async def _album_loudness(db: AsyncSession, library_id: int, albums: set[int]) -
         return {}
     rows = await db.execute(
         select(
-            Track.album_rating_key,
+            Track.album_item_key,
             Track.duration_ms,
             TrackAnalysis.measures["loudness_lufs"].as_float(),
         )
@@ -292,10 +288,10 @@ async def _album_loudness(db: AsyncSession, library_id: int, albums: set[int]) -
             TrackAnalysis,
             and_(
                 TrackAnalysis.library_id == Track.library_id,
-                TrackAnalysis.rating_key == Track.rating_key,
+                TrackAnalysis.item_key == Track.item_key,
             ),
         )
-        .where(Track.library_id == library_id, Track.album_rating_key.in_(albums))
+        .where(Track.library_id == library_id, Track.album_item_key.in_(albums))
     )
     power: dict[int, float] = {}
     length: dict[int, float] = {}
@@ -335,13 +331,13 @@ def _described(
     }
     return {
         "playQueueItemID": item_id,
-        "ratingKey": track.rating_key,
+        "ratingKey": track.item_key,
         "title": track.title,
         "originalTitle": track.original_title,
         "grandparentTitle": artist.title if artist else None,
         "parentTitle": album.title if album else None,
-        "parentRatingKey": track.album_rating_key,
-        "grandparentRatingKey": track.artist_rating_key,
+        "parentRatingKey": track.album_item_key,
+        "grandparentRatingKey": track.artist_item_key,
         "duration": track.duration_ms,
         "thumb": track.thumb,
         "parentThumb": album.thumb if album else None,
@@ -383,30 +379,28 @@ async def container(
             MediaFile.audio,
             TrackAnalysis.measures["loudness_lufs"].as_float(),
         )
-        .outerjoin(Album, and_(Album.library_id == sid, Album.rating_key == Track.album_rating_key))
-        .outerjoin(
-            Artist, and_(Artist.library_id == sid, Artist.rating_key == Track.artist_rating_key)
-        )
+        .outerjoin(Album, and_(Album.library_id == sid, Album.item_key == Track.album_item_key))
+        .outerjoin(Artist, and_(Artist.library_id == sid, Artist.item_key == Track.artist_item_key))
         .outerjoin(
             UserItemState,
             and_(
                 UserItemState.user_id == user_id,
                 UserItemState.library_id == sid,
-                UserItemState.rating_key == Track.rating_key,
+                UserItemState.item_key == Track.item_key,
             ),
         )
         .outerjoin(
-            MediaFile, and_(MediaFile.library_id == sid, MediaFile.rating_key == Track.rating_key)
+            MediaFile, and_(MediaFile.library_id == sid, MediaFile.item_key == Track.item_key)
         )
         .outerjoin(
             TrackAnalysis,
-            and_(TrackAnalysis.library_id == sid, TrackAnalysis.rating_key == Track.rating_key),
+            and_(TrackAnalysis.library_id == sid, TrackAnalysis.item_key == Track.item_key),
         )
-        .where(Track.library_id == sid, Track.rating_key.in_(keys))
+        .where(Track.library_id == sid, Track.item_key.in_(keys))
     )
-    found = {row[0].rating_key: row for row in rows}
+    found = {row[0].item_key: row for row in rows}
     albums = await _album_loudness(
-        db, sid, {t.album_rating_key for t, *_ in found.values() if t.album_rating_key}
+        db, sid, {t.album_item_key for t, *_ in found.values() if t.album_item_key}
     )
     metadata = []
     for item_id, key in shown:
@@ -422,7 +416,7 @@ async def container(
                 rating,
                 (suffix, audio),
                 lufs,
-                albums.get(track.album_rating_key or 0),
+                albums.get(track.album_item_key or 0),
             )
         )
     return {

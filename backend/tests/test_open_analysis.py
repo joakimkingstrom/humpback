@@ -64,7 +64,7 @@ async def _recordings(sid: int, **titles: str) -> dict[str, int]:
     async with get_sessionmaker()() as db:
         for title, mbid in titles.items():
             await db.execute(
-                text("UPDATE tracks SET mbid = :m WHERE library_id = :s AND rating_key = :k"),
+                text("UPDATE tracks SET mbid = :m WHERE library_id = :s AND item_key = :k"),
                 {"m": mbid, "s": sid, "k": keys[title.replace("_", " ")]},
             )
         await db.commit()
@@ -95,13 +95,13 @@ async def _round(http: Any, me: Any) -> dict[str, int]:
 async def _rows(sid: int) -> dict[int, TrackAnalysis]:
     async with get_sessionmaker()() as db:
         found = await db.scalars(select(TrackAnalysis).where(TrackAnalysis.library_id == sid))
-        return {row.rating_key: row for row in found}
+        return {row.item_key: row for row in found}
 
 
 async def _given(sid: int) -> dict[int, str]:
     async with get_sessionmaker()() as db:
         found = await db.scalars(select(NetworkAnalysis).where(NetworkAnalysis.library_id == sid))
-        return {row.rating_key: row.key_id for row in found}
+        return {row.item_key: row.key_id for row in found}
 
 
 def _results(path: Path, tracks: dict[Path, list[float]], model: str = "effnet-a") -> None:
@@ -299,7 +299,7 @@ async def test_with_no_analysis_of_our_own_three_networks_must_agree(
         async with get_sessionmaker()() as db:
             out: dict[int, set[str]] = {}
             for row in await db.scalars(select(NetworkAnalysisOffer)):
-                out.setdefault(row.rating_key, set()).add(row.key_id)
+                out.setdefault(row.item_key, set()).add(row.key_id)
             return out
 
     async with get_sessionmaker()() as db, _net(one, two, liar) as http:

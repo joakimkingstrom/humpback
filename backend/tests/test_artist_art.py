@@ -54,7 +54,7 @@ async def test_artist_fanart(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
 
     owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
-        key = await db.scalar(select(Artist.rating_key).where(Artist.title == "Radiohead"))
+        key = await db.scalar(select(Artist.item_key).where(Artist.title == "Radiohead"))
         await db.execute(update(Artist).where(Artist.title == "Radiohead").values(mbid=RADIOHEAD))
         await db.commit()
     url = f"/api/libraries/{sid}/library/artists/{key}/fanart"
@@ -139,7 +139,7 @@ async def test_the_owner_chooses_an_artists_logo(
     plex.router.get(url__startswith=FANART).mock(side_effect=image)
     owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
-        key = await db.scalar(select(Artist.rating_key).where(Artist.title == "Radiohead"))
+        key = await db.scalar(select(Artist.item_key).where(Artist.title == "Radiohead"))
         await db.execute(update(Artist).where(Artist.title == "Radiohead").values(mbid=RADIOHEAD))
         await set_fanart_api_key(db, get_settings(), "f" * 32)
         await db.commit()

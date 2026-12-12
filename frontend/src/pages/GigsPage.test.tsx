@@ -27,7 +27,7 @@ const gigs = [
     notes: null,
     source: 'manual',
     url: null,
-    artists: [{ name: 'Portishead', library_id: 1, rating_key: 101 }],
+    artists: [{ name: 'Portishead', library_id: 1, item_key: 101 }],
   },
   {
     id: 2,
@@ -42,7 +42,7 @@ const gigs = [
     notes: 'Paranoid Android!',
     source: 'manual',
     url: null,
-    artists: [{ name: 'Radiohead', library_id: 1, rating_key: 100 }],
+    artists: [{ name: 'Radiohead', library_id: 1, item_key: 100 }],
   },
 ]
 const suggestion = {
@@ -50,7 +50,7 @@ const suggestion = {
   first_seen_at: null, is_new: false, tickets: [], name: 'Radiohead', festival: false, start_date: '2026-11-15',
   start_time: '19:30', end_date: null, status: 'scheduled', venue: 'The O2', city: 'London', region: null,
   country: 'GB', distance_km: 10, ticket_url: null, seller: null, page_url: null, price_min: null, price_max: null,
-  currency: null, artists: [{ name: 'Radiohead', headliner: true, library_id: 1, rating_key: 100 }], performers: [],
+  currency: null, artists: [{ name: 'Radiohead', headliner: true, library_id: 1, item_key: 100 }], performers: [],
 } // prettier-ignore
 
 let fetchMock: ReturnType<typeof vi.fn<(input: Request | string) => Promise<Response>>>
@@ -104,8 +104,8 @@ beforeEach(() => {
           first: '2017-06-24',
           last: '2019-10-02',
           top_artists: [
-            { name: 'Radiohead', gigs: 1, library_id: 1, rating_key: 100 },
-            { name: 'Portishead', gigs: 1, library_id: 1, rating_key: 101 },
+            { name: 'Radiohead', gigs: 1, library_id: 1, item_key: 100 },
+            { name: 'Portishead', gigs: 1, library_id: 1, item_key: 101 },
           ],
           top_venues: [{ name: 'Royal Albert Hall', city: 'London', gigs: 1 }],
           years: [

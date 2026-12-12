@@ -9,7 +9,7 @@ import { Dialog } from './Dialog'
 import { Button, Notice, Spinner } from './ui'
 
 type Album = {
-  rating_key: number
+  item_key: number
   title: string
   thumb: string | null | undefined
   artist_title?: string | null
@@ -66,7 +66,7 @@ export function AlbumCoverView({
           fill={finding}
         >
           {finding ? (
-            <FindCover libraryId={libraryId} albumKey={album.rating_key} onBack={() => setFinding(false)} />
+            <FindCover libraryId={libraryId} albumKey={album.item_key} onBack={() => setFinding(false)} />
           ) : (
             <Large libraryId={libraryId} album={album} onFind={owner ? () => setFinding(true) : null} />
           )}

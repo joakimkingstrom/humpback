@@ -134,9 +134,9 @@ export function AlbumCovers({ libraryId }: { libraryId: number }) {
     ok: n('ok'),
     all: n('missing') + n('low') + n('ok') + n('unchecked') + n('kept'),
   }
-  const current = selected ? (items.find((a) => a.rating_key === selected.rating_key) ?? selected) : null
+  const current = selected ? (items.find((a) => a.item_key === selected.item_key) ?? selected) : null
   const ticked = useRangeSelection<number>()
-  const order = items.map((a) => a.rating_key)
+  const order = items.map((a) => a.item_key)
 
   return (
     <div
@@ -218,16 +218,16 @@ export function AlbumCovers({ libraryId }: { libraryId: number }) {
           >
             {items.map((a) => (
               <li
-                key={a.rating_key}
-                className={`flex items-center rounded-lg ${current?.rating_key === a.rating_key ? 'bg-surface-2' : 'hover:bg-surface-2'}`}
+                key={a.item_key}
+                className={`flex items-center rounded-lg ${current?.item_key === a.item_key ? 'bg-surface-2' : 'hover:bg-surface-2'}`}
               >
                 <input
                   type="checkbox"
                   aria-label={`Select ${a.title}`}
                   title="Select (shift-click: a range)"
-                  checked={ticked.selected.has(a.rating_key)}
+                  checked={ticked.selected.has(a.item_key)}
                   onChange={() => undefined}
-                  onClick={(e) => ticked.toggle(a.rating_key, order, e.shiftKey)}
+                  onClick={(e) => ticked.toggle(a.item_key, order, e.shiftKey)}
                   className="ml-2 shrink-0"
                 />
                 <button
@@ -271,13 +271,7 @@ export function AlbumCovers({ libraryId }: { libraryId: number }) {
         <p className="px-1 text-xs text-muted">Low resolution: under {lowPx} pixels on the shorter side.</p>
       </section>
       {current ? (
-        <CoverEditor
-          key={current.rating_key}
-          libraryId={libraryId}
-          album={current}
-          onBack={() => setSelected(null)}
-          onSaved={setSelected}
-        />
+        <CoverEditor key={current.item_key} libraryId={libraryId} album={current} onBack={() => setSelected(null)} onSaved={setSelected} />
       ) : (
         <Card>
           <p className="text-sm text-muted">Pick an album to find it a better cover.</p>
@@ -325,7 +319,7 @@ export function CoverEditor({
   const [squareChoice, setSquare] = useState<boolean | null>(null)
   const square = squareChoice ?? squarePref
   const [notice, setNotice] = useState<string | null>(null)
-  const preview = useCoverPreview(libraryId, album.rating_key, source, square)
+  const preview = useCoverPreview(libraryId, album.item_key, source, square)
   const apply = useApplyCover(libraryId)
   const best = useApplyBest(libraryId)
   const [found, setFound] = useState<BestOutcome | null>(null)
@@ -370,7 +364,7 @@ export function CoverEditor({
           </button>
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-2xl font-bold">
-              <Link to={`/library/albums/${album.rating_key}`} className="hover:underline">
+              <Link to={`/library/albums/${album.item_key}`} className="hover:underline">
                 {album.title}
               </Link>
             </h2>
@@ -381,7 +375,7 @@ export function CoverEditor({
             busy={best.isPending}
             title="The biggest cover of this very album on Deezer, iTunes, Tidal or the Cover Art Archive, if it’s at least 1000 × 1000"
             onClick={() =>
-              best.mutate(album.rating_key, {
+              best.mutate(album.item_key, {
                 onSuccess: (out) => {
                   setFound(out)
                   if (out.outcome === 'applied' && out.cover) {
@@ -399,7 +393,7 @@ export function CoverEditor({
               variant="ghost"
               busy={keep.isPending}
               onClick={() =>
-                keep.mutate({ key: album.rating_key, kept: !album.kept }, { onSuccess: () => onSaved({ ...album, kept: !album.kept }) })
+                keep.mutate({ key: album.item_key, kept: !album.kept }, { onSuccess: () => onSaved({ ...album, kept: !album.kept }) })
               }
             >
               {album.kept ? 'Show it in the list again' : 'It’s fine as it is'}
@@ -477,7 +471,7 @@ export function CoverEditor({
             onClick={() =>
               source &&
               apply.mutate(
-                { key: album.rating_key, source, square },
+                { key: album.item_key, source, square },
                 {
                   onSuccess: (saved) => {
                     setNotice('Saved.')
@@ -697,7 +691,7 @@ function BestMatches({
                 const keep = BEST_SOURCES.map(([k]) => k).filter((k) => (usable.includes(k) ? sources.includes(k) : saved.includes(k)))
                 if (chosen && keep.join() !== saved.join()) savePreferences.mutate({ best_cover_sources: keep })
                 start.mutate(
-                  { show, q: q || undefined, low_px: lowPx, sources, rating_keys: ticked.length ? ticked : null },
+                  { show, q: q || undefined, low_px: lowPx, sources, item_keys: ticked.length ? ticked : null },
                   {
                     onSettled: () => setConfirming(false),
                     onSuccess: onStarted,
@@ -759,7 +753,7 @@ function CoverGrid({
   selected: string | null
   onChoose: (token: string) => void
 }) {
-  const found = useCoverCandidates(libraryId, album.rating_key, source, query)
+  const found = useCoverCandidates(libraryId, album.item_key, source, query)
   if (found.isPending)
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-muted">

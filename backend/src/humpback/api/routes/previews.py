@@ -22,27 +22,27 @@ LATEST_START_MS = 25_000
 
 
 async def visible_track(
-    db: AsyncSession, user: User, us: LibraryConnection, rating_key: int
+    db: AsyncSession, user: User, us: LibraryConnection, item_key: int
 ) -> Track:
     state, cond, where = visible(Track, user.id, us)
     track = await db.scalar(
-        select(Track).join(state, cond).where(*where, Track.rating_key == rating_key)
+        select(Track).join(state, cond).where(*where, Track.item_key == item_key)
     )
     if track is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Track not found")
     return track
 
 
-def clip_url(library_id: int, rating_key: int) -> str:
-    return f"/api/libraries/{library_id}/tracks/{rating_key}/preview.m4a"
+def clip_url(library_id: int, item_key: int) -> str:
+    return f"/api/libraries/{library_id}/tracks/{item_key}/preview.m4a"
 
 
-def preview_out(library_id: int, rating_key: int, clip: Clip) -> PreviewOut:
+def preview_out(library_id: int, item_key: int, clip: Clip) -> PreviewOut:
     # Start just before the music does, skipping any silence (but leave at least 15 s).
     start = max(0, min(clip.intro_ms - 300, LATEST_START_MS))
     return PreviewOut(
-        rating_key=rating_key,
-        url=clip_url(library_id, rating_key),
+        item_key=item_key,
+        url=clip_url(library_id, item_key),
         start_ms=start,
         quiet_intro=clip.quiet_intro,
     )
@@ -64,13 +64,13 @@ async def load_clip(
 
 
 @router.get(
-    "/{rating_key}/preview",
+    "/{item_key}/preview",
     response_model=PreviewOut,
     dependencies=[rate_limit("preview", limit=60, window=60)],
 )
 async def preview_info(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     db: DbDep,
     user: UserDep,
     settings: SettingsDep,
@@ -80,19 +80,19 @@ async def preview_info(
     """Prepare a song's preview clip (the first time takes a few seconds) and say where to
     play it from: where the music starts, after any silence."""
     us = await get_connection(db, user, library_id)
-    track = await visible_track(db, user, us, rating_key)
+    track = await visible_track(db, user, us, item_key)
     clip = await load_clip(db, user, us, track, settings, http, cipher)
-    return preview_out(library_id, rating_key, clip)
+    return preview_out(library_id, item_key, clip)
 
 
 @router.get(
-    "/{rating_key}/preview.m4a",
+    "/{item_key}/preview.m4a",
     response_class=FileResponse,
     responses={200: {"content": {"audio/mp4": {}}}},
 )
 async def preview_file(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     db: DbDep,
     user: UserDep,
     settings: SettingsDep,
@@ -101,7 +101,7 @@ async def preview_file(
 ) -> FileResponse:
     """The clip itself (AAC, 40 s), with byte ranges for the audio player."""
     us = await get_connection(db, user, library_id)
-    track = await visible_track(db, user, us, rating_key)
+    track = await visible_track(db, user, us, item_key)
     clip = await load_clip(db, user, us, track, settings, http, cipher)
     return FileResponse(
         clip.path,

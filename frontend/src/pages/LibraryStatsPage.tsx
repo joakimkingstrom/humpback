@@ -231,8 +231,8 @@ function CoverStats({ libraryId }: { libraryId: number }) {
         <li key={a.name} className="flex items-center gap-3">
           <Artwork libraryId={libraryId} path={a.thumb} title={a.name} size={64} round className="size-9 shrink-0 text-xs" />
           <span className="min-w-0 flex-1 text-sm">
-            {a.rating_key ? (
-              <Link to={`/library/artists/${a.rating_key}`} className="block truncate font-medium hover:underline">
+            {a.item_key ? (
+              <Link to={`/library/artists/${a.item_key}`} className="block truncate font-medium hover:underline">
                 {a.name}
               </Link>
             ) : (
@@ -270,8 +270,8 @@ function CoverStats({ libraryId }: { libraryId: number }) {
                 <li key={`${v.artist}|${v.title}`} className="min-w-0 text-sm">
                   <span className="block truncate font-medium">{v.title}</span>
                   <span className="block truncate text-xs text-muted">
-                    {v.artist_rating_key ? (
-                      <Link to={`/library/artists/${v.artist_rating_key}`} className="hover:text-text hover:underline">
+                    {v.artist_item_key ? (
+                      <Link to={`/library/artists/${v.artist_item_key}`} className="hover:text-text hover:underline">
                         {v.artist}
                       </Link>
                     ) : (
@@ -355,9 +355,9 @@ function SeenLive({ libraryId }: { libraryId: number }) {
               aria-label="Artists with the most of their tracks seen live"
             >
               {s.artists.map((a) => (
-                <li key={a.rating_key} className="w-24 shrink-0">
+                <li key={a.item_key} className="w-24 shrink-0">
                   <Link
-                    to={`/library/artists/${a.rating_key}`}
+                    to={`/library/artists/${a.item_key}`}
                     className="group flex flex-col items-center text-center"
                     aria-label={`${a.title}: ${formatCount(a.seen)} of ${formatCount(a.tracks)} tracks seen live, ${formatShare(a.seen, a.tracks)}`}
                   >
@@ -459,8 +459,8 @@ function Countries({ libraryId }: { libraryId: number }) {
       ) : (
         <ul className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-5 md:grid-cols-8">
           {artists.data.map((a) => (
-            <li key={a.rating_key}>
-              <Link to={`/library/artists/${a.rating_key}`} className="group block">
+            <li key={a.item_key}>
+              <Link to={`/library/artists/${a.item_key}`} className="group block">
                 <Artwork libraryId={libraryId} path={a.thumb} title={a.title} round className="w-full group-hover:opacity-85" />
                 <div className="mt-1 truncate text-center text-xs font-medium">{a.title}</div>
               </Link>
@@ -557,8 +557,8 @@ function Decades({
         />
         <ul className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
           {released.data.albums.map((a) => (
-            <li key={a.rating_key}>
-              <Link to={`/library/albums/${a.rating_key}`} className="group block">
+            <li key={a.item_key}>
+              <Link to={`/library/albums/${a.item_key}`} className="group block">
                 <Artwork libraryId={libraryId} path={a.thumb} title={a.title} className="w-full group-hover:opacity-85" />
                 <div className="mt-1 truncate text-xs font-medium">{a.title}</div>
               </Link>
@@ -666,9 +666,9 @@ function Colours({ libraryId }: { libraryId: number }) {
             ) : (
               <ul className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10">
                 {covers.data.map((a) => (
-                  <li key={a.rating_key}>
+                  <li key={a.item_key}>
                     <Link
-                      to={`/library/albums/${a.rating_key}`}
+                      to={`/library/albums/${a.item_key}`}
                       className="group block"
                       title={`${a.title}${a.artist_title ? ` · ${a.artist_title}` : ''}`}
                     >

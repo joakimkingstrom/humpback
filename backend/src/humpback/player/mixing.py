@@ -98,11 +98,11 @@ def follows(after: Mix | None, song: Mix | None) -> float:
 
 
 _MIXES = """
-    SELECT rating_key, measures->>'key', measures->>'mode',
+    SELECT item_key, measures->>'key', measures->>'mode',
            CAST(measures->>'key_strength' AS float8), CAST(measures->>'tempo_bpm' AS float8),
            CAST(measures->>'tempo_strength' AS float8)
     FROM track_analyses
-    WHERE library_id = :library_id AND rating_key = ANY(:keys)
+    WHERE library_id = :library_id AND item_key = ANY(:keys)
 """
 
 

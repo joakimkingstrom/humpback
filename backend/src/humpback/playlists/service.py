@@ -138,12 +138,12 @@ async def build(
             raise PlaylistError("No tracks match this playlist; nothing was changed in Plex.")
         client = _client(settings, http, us)
         playlist.playlist_key = await write_to_library(
-            client, server.machine_identifier, playlist, [s.rating_key for s in songs]
+            client, server.machine_identifier, playlist, [s.item_key for s in songs]
         )
         playlist.status = "ok"
         playlist.error = None
         playlist.last_result = {**summarise(songs), "matched": matched}
-        playlist.song_keys = [s.rating_key for s in songs]
+        playlist.song_keys = [s.item_key for s in songs]
         try:
             await images.apply(db, http, settings, client, us, playlist, songs)
         except (*images.IMAGE_ERRORS, LibraryError, httpx.HTTPError) as exc:
@@ -212,7 +212,7 @@ async def m3u(db: AsyncSession, us: LibraryConnection, playlist: Playlist, relat
     rows = (
         await db.execute(
             select(
-                Track.rating_key,
+                Track.item_key,
                 Track.title,
                 Track.duration_ms,
                 Track.file_path,
@@ -221,9 +221,9 @@ async def m3u(db: AsyncSession, us: LibraryConnection, playlist: Playlist, relat
             .outerjoin(
                 Artist,
                 (Artist.library_id == Track.library_id)
-                & (Artist.rating_key == Track.artist_rating_key),
+                & (Artist.item_key == Track.artist_item_key),
             )
-            .where(Track.library_id == us.library_id, Track.rating_key.in_(keys))
+            .where(Track.library_id == us.library_id, Track.item_key.in_(keys))
         )
     ).all()
     by_key = {r[0]: r for r in rows}

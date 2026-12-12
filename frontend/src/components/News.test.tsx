@@ -7,7 +7,7 @@ import { NewsAdminCard, NewsList, NewsSources } from './News'
 const json = (d: unknown) => new Response(JSON.stringify(d), { headers: { 'content-type': 'application/json' } })
 let on: boolean
 let sent: unknown[]
-const story = (id: number, title: string, artists: { rating_key: number; name: string }[] = []) => ({
+const story = (id: number, title: string, artists: { item_key: number; name: string }[] = []) => ({
   id,
   title,
   link: `https://news.example.com/${id}`,
@@ -28,7 +28,7 @@ beforeEach(() => {
       if (url.pathname === '/api/news')
         return json({
           enabled: on,
-          stories: on ? [story(1, "Radiohead's new album", [{ rating_key: 100, name: 'Radiohead' }]), story(2, 'A festival')] : [],
+          stories: on ? [story(1, "Radiohead's new album", [{ item_key: 100, name: 'Radiohead' }]), story(2, 'A festival')] : [],
         })
       if (url.pathname === '/api/news/sources')
         return json([

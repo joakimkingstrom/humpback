@@ -7,7 +7,7 @@ import type { QueueItem } from '../api/player'
 
 const json = (d: unknown) => new Response(JSON.stringify(d), { headers: { 'content-type': 'application/json' } })
 const artist = (key: number, title: string, summary: string) => ({
-  rating_key: key,
+  item_key: key,
   title,
   country: null,
   summary,
@@ -19,12 +19,12 @@ const artist = (key: number, title: string, summary: string) => ({
 const item = (over: Partial<QueueItem>) =>
   ({
     item_id: 1,
-    rating_key: 500,
+    item_key: 500,
     title: 'Over the Rainbow',
     artist: 'Chet Baker',
     album: 'Jazz After Dinner',
-    album_rating_key: 300,
-    artist_rating_key: 100,
+    album_item_key: 300,
+    artist_item_key: 100,
     duration_ms: 200_000,
     thumb: null,
     ...over,
@@ -42,8 +42,8 @@ beforeEach(() => {
           artists:
             url.searchParams.get('q') === 'Chet Baker'
               ? [
-                  { rating_key: 201, title: 'Chet Baker Quartet', thumb: null, subtitle: null },
-                  { rating_key: 200, title: 'Chet Baker', thumb: null, subtitle: null },
+                  { item_key: 201, title: 'Chet Baker Quartet', thumb: null, subtitle: null },
+                  { item_key: 200, title: 'Chet Baker', thumb: null, subtitle: null },
                 ]
               : [],
           albums: [],
@@ -52,7 +52,7 @@ beforeEach(() => {
       if (url.pathname.endsWith('/members')) return json({ status: 'none', members: [] })
       if (url.pathname === '/api/libraries/1/library/albums/300')
         return json({
-          rating_key: 300,
+          item_key: 300,
           title: 'Jazz After Dinner',
           year: 2021,
           summary: null,
@@ -119,7 +119,7 @@ it('says what the track sounds like, once it has been analysed', async () => {
 })
 
 it('says nothing of the sound of a track that hasn’t been', async () => {
-  show(item({ rating_key: 501 }))
+  show(item({ item_key: 501 }))
   expect(await screen.findByText('An American trumpeter.')).toBeTruthy()
   expect(screen.queryByRole('region', { name: 'The sound' })).toBeNull()
 })

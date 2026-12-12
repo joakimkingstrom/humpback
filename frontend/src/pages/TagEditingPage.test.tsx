@@ -5,11 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TagEditingPage } from './TagEditingPage'
 
 const album = (key: number, title: string, extra = {}) => ({
-  rating_key: key,
+  item_key: key,
   title,
   year: 1997,
   thumb: null,
-  artist_rating_key: 100,
+  artist_item_key: 100,
   artist_title: 'Radiohead',
   files: 12,
   differs: 0,

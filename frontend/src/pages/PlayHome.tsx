@@ -940,9 +940,9 @@ function RecentlyPlayed({ libraryId }: { libraryId: number }) {
     <Strip>
       {albums.map((a) => (
         <AlbumTile
-          key={a.rating_key}
+          key={a.item_key}
           libraryId={libraryId}
-          album={{ rating_key: a.rating_key, title: a.title, thumb: a.thumb, artist_title: a.subtitle, artist_rating_key: null }}
+          album={{ item_key: a.item_key, title: a.title, thumb: a.thumb, artist_title: a.subtitle, artist_item_key: null }}
         />
       ))}
     </Strip>
@@ -953,15 +953,15 @@ function TopAlbums({ libraryId }: { libraryId: number }) {
   const n = MOST_TILES
   const month = useStatsOverview('30d', libraryId)
   if (month.isPending) return <Spinner />
-  const albums = (month.data?.top_albums ?? []).filter((a) => a.rating_key).slice(0, n)
+  const albums = (month.data?.top_albums ?? []).filter((a) => a.item_key).slice(0, n)
   if (!albums.length) return <Empty text="Nothing played this month yet." />
   return (
     <Strip>
       {albums.map((a) => (
         <AlbumTile
-          key={a.rating_key}
+          key={a.item_key}
           libraryId={libraryId}
-          album={{ rating_key: a.rating_key!, title: a.name, thumb: a.thumb, artist_title: a.artist, artist_rating_key: null }}
+          album={{ item_key: a.item_key!, title: a.name, thumb: a.thumb, artist_title: a.artist, artist_item_key: null }}
         />
       ))}
     </Strip>
@@ -972,12 +972,12 @@ function TopArtists({ libraryId }: { libraryId: number }) {
   const n = MOST_TILES
   const month = useStatsOverview('30d', libraryId)
   if (month.isPending) return <Spinner />
-  const artists = (month.data?.top_artists ?? []).filter((a) => a.rating_key).slice(0, n)
+  const artists = (month.data?.top_artists ?? []).filter((a) => a.item_key).slice(0, n)
   if (!artists.length) return <Empty text="Nobody played this month yet." />
   return (
     <Strip>
       {artists.map((a) => (
-        <ArtistTile key={a.rating_key} libraryId={libraryId} artist={{ key: a.rating_key!, name: a.name, thumb: a.thumb }} />
+        <ArtistTile key={a.item_key} libraryId={libraryId} artist={{ key: a.item_key!, name: a.name, thumb: a.thumb }} />
       ))}
     </Strip>
   )
@@ -1003,9 +1003,9 @@ function ArtistLinks({ libraryId, order }: { libraryId: number; order: 'islands'
     <Strip>
       {artists.map((a) => (
         <ArtistTile
-          key={a.rating_key}
+          key={a.item_key}
           libraryId={libraryId}
-          artist={{ key: a.rating_key, name: a.title, thumb: a.thumb }}
+          artist={{ key: a.item_key, name: a.title, thumb: a.thumb }}
           note={a.links === 0 ? 'No similar artists here' : `${a.links} similar ${a.links === 1 ? 'artist' : 'artists'} here`}
         />
       ))}
@@ -1068,7 +1068,7 @@ function Songs({ libraryId, songs: all, label }: { libraryId: number; songs: Son
   const player = usePlayer()
   // All of them, scrolling up and down in the card (sideways, in columns, where it's wide).
   const songs = all.slice(0, MOST_TILES)
-  const nowKey = player.libraryId === libraryId ? player.items[player.index]?.rating_key : null
+  const nowKey = player.libraryId === libraryId ? player.items[player.index]?.item_key : null
   return (
     <Scrolling label={label}>
       {songs.map((s, i) => {
@@ -1088,7 +1088,7 @@ function Songs({ libraryId, songs: all, label }: { libraryId: number; songs: Son
           <li key={s.key} className="group flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-surface-2" {...menuProps(target)}>
             <button
               type="button"
-              onClick={() => void start(libraryId, { kind: 'songs', rating_keys: songs.map((x) => x.key), start_rating_key: s.key }, label)}
+              onClick={() => void start(libraryId, { kind: 'songs', item_keys: songs.map((x) => x.key), start_item_key: s.key }, label)}
               className="flex min-w-0 flex-1 items-center gap-3 text-left"
               aria-label={`Play ${s.title}`}
               data-click="play"
@@ -1124,20 +1124,20 @@ function Songs({ libraryId, songs: all, label }: { libraryId: number; songs: Son
 function OnRepeat({ libraryId }: { libraryId: number }) {
   const month = useStatsOverview('30d', libraryId)
   if (month.isPending) return <Spinner />
-  // (A top track's rating_key is its album's: the track itself is track_rating_key.)
-  const songs = (month.data?.top_tracks ?? []).filter((t) => t.track_rating_key)
+  // (A top track's item_key is its album's: the track itself is track_item_key.)
+  const songs = (month.data?.top_tracks ?? []).filter((t) => t.track_item_key)
   if (!songs.length) return <Empty text="Nothing on repeat this month yet." />
   return (
     <Songs
       libraryId={libraryId}
       label="On repeat"
       songs={songs.map((t) => ({
-        key: t.track_rating_key!,
+        key: t.track_item_key!,
         title: t.name,
         artist: t.artist,
         album: null,
-        albumKey: t.rating_key,
-        artistKey: t.artist_rating_key,
+        albumKey: t.item_key,
+        artistKey: t.artist_item_key,
         thumb: t.thumb,
         note: `${t.listens}×`,
       }))}
@@ -1155,12 +1155,12 @@ function Rediscover({ libraryId }: { libraryId: number }) {
       libraryId={libraryId}
       label="Rediscover"
       songs={songs.map((t) => ({
-        key: t.rating_key,
+        key: t.item_key,
         title: t.title,
         artist: t.artist,
         album: t.album,
-        albumKey: t.album_rating_key,
-        artistKey: t.artist_rating_key,
+        albumKey: t.album_item_key,
+        artistKey: t.artist_item_key,
         thumb: t.thumb,
       }))}
     />
@@ -1184,9 +1184,9 @@ function RecentlyAdded({ libraryId }: { libraryId: number }) {
     <Strip>
       {recent.data.map((a) => (
         <AlbumTile
-          key={a.rating_key}
+          key={a.item_key}
           libraryId={libraryId}
-          album={{ rating_key: a.rating_key, title: a.title, thumb: a.thumb, artist_title: a.subtitle, artist_rating_key: null }}
+          album={{ item_key: a.item_key, title: a.title, thumb: a.thumb, artist_title: a.subtitle, artist_item_key: null }}
         />
       ))}
     </Strip>
@@ -1219,15 +1219,15 @@ function YearAgo({ libraryId }: { libraryId: number }) {
   const n = MOST_TILES
   const then = useStatsOverview('yearago', libraryId)
   if (then.isPending) return <Spinner />
-  const albums = (then.data?.top_albums ?? []).filter((a) => a.rating_key).slice(0, n)
+  const albums = (then.data?.top_albums ?? []).filter((a) => a.item_key).slice(0, n)
   if (!albums.length) return <Empty text="Nothing played this week last year." />
   return (
     <Strip scroll={false}>
       {albums.map((a) => (
         <AlbumTile
-          key={a.rating_key}
+          key={a.item_key}
           libraryId={libraryId}
-          album={{ rating_key: a.rating_key!, title: a.name, thumb: a.thumb, artist_title: a.artist, artist_rating_key: null }}
+          album={{ item_key: a.item_key!, title: a.name, thumb: a.thumb, artist_title: a.artist, artist_item_key: null }}
         />
       ))}
     </Strip>

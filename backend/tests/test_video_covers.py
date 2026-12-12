@@ -57,9 +57,7 @@ async def test_video_covers(
             (302, "Radiohead/OKNOTOK/302.flac"),
         ):
             db.add(
-                MediaFile(
-                    library_id=server.id, path=path, size=1, mtime=1.0, tags={}, rating_key=key
-                )
+                MediaFile(library_id=server.id, path=path, size=1, mtime=1.0, tags={}, item_key=key)
             )
         await db.commit()
         assert await scan_videos(db, server, root, walk_all(root).videos) == 1
@@ -68,7 +66,7 @@ async def test_video_covers(
         assert copy.read_bytes() == b"0123456789" * 10
 
     artist = (await owner.get(f"/api/libraries/{sid}/library/artists/100")).json()
-    videos = {a["rating_key"]: a["video"] for a in artist["albums"]}
+    videos = {a["item_key"]: a["video"] for a in artist["albums"]}
     assert videos == {200: f"/api/libraries/{sid}/library/albums/200/video", 201: None}
     whole = await owner.get(f"/api/libraries/{sid}/library/albums/200/video")
     assert (whole.status_code, whole.headers["content-type"]) == (200, "video/mp4")

@@ -25,9 +25,9 @@ beforeEach(() => {
         ])
       if (url.pathname === '/api/libraries/1/library/search')
         return json({
-          artists: [{ rating_key: 100, title: 'Radiohead', thumb: null, subtitle: null, album_rating_key: null }],
-          albums: [{ rating_key: 200, title: 'OK Computer', thumb: null, subtitle: 'Radiohead', album_rating_key: null }],
-          songs: [{ rating_key: 301, title: 'Karma Police', thumb: null, subtitle: 'Radiohead · OK Computer', album_rating_key: 200 }],
+          artists: [{ item_key: 100, title: 'Radiohead', thumb: null, subtitle: null, album_item_key: null }],
+          albums: [{ item_key: 200, title: 'OK Computer', thumb: null, subtitle: 'Radiohead', album_item_key: null }],
+          songs: [{ item_key: 301, title: 'Karma Police', thumb: null, subtitle: 'Radiohead · OK Computer', album_item_key: 200 }],
         })
       return json([])
     }),

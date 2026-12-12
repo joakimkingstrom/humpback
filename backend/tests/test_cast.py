@@ -75,7 +75,7 @@ async def test_casting(app: FastAPI, plex: FakePlex) -> None:
     assert (await owner.get("/api/cast")).json()["app_id"] == "0F0F0F0F"
 
     media = await owner.post(
-        f"/api/libraries/{sid}/cast/media", json={"rating_key": 300}, headers=CSRF
+        f"/api/libraries/{sid}/cast/media", json={"item_key": 300}, headers=CSRF
     )
     assert media.status_code == 200, media.text
     links = media.json()
@@ -89,6 +89,6 @@ async def test_casting(app: FastAPI, plex: FakePlex) -> None:
     assert (await tv.get("/api/cast/s/3.300.99999999999.forged")).status_code == 404
     # Not someone else's song, nor one that isn't there.
     missing = await owner.post(
-        f"/api/libraries/{sid}/cast/media", json={"rating_key": 999}, headers=CSRF
+        f"/api/libraries/{sid}/cast/media", json={"item_key": 999}, headers=CSRF
     )
     assert missing.status_code == 404

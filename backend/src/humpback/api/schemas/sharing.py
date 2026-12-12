@@ -93,7 +93,7 @@ class MixIn(BaseModel):
 
 
 class MixSongOut(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
     artist: str | None
     thumb: str | None
@@ -120,7 +120,7 @@ class ShareLinkIn(BaseModel):
     with its songs (in order) and its look."""
 
     kind: Literal["album", "song", "tape", "cd"]
-    rating_key: int = Field(
+    item_key: int = Field(
         description="The album or song; a mix's playlist (its id), or 0 for one made from scratch."
     )
     expiry: Literal["never", "1", "7", "30"] = "never"

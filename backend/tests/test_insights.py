@@ -51,11 +51,11 @@ async def add(user_id: int, plays: list[tuple[dt.datetime, str, str, str]]) -> N
         await db.commit()
 
 
-async def set_state(user_id: int, rating_key: int, **values: object) -> None:
+async def set_state(user_id: int, item_key: int, **values: object) -> None:
     async with get_sessionmaker()() as db:
         await db.execute(
             update(UserItemState)
-            .where(UserItemState.user_id == user_id, UserItemState.rating_key == rating_key)
+            .where(UserItemState.user_id == user_id, UserItemState.item_key == item_key)
             .values(**values)
         )
         await db.commit()
@@ -93,7 +93,7 @@ async def test_on_this_day_and_taste(app: FastAPI, plex: FakePlex) -> None:
         (years_ago(3).year, 1),  # the day before doesn't count
     ]
     last_year = day["years"][0]
-    assert [(a["name"], a["listens"], a["rating_key"]) for a in last_year["artists"]] == [
+    assert [(a["name"], a["listens"], a["item_key"]) for a in last_year["artists"]] == [
         ("Radiohead", 3, 100),
         ("Not In Library", 1, None),
     ]
@@ -102,10 +102,10 @@ async def test_on_this_day_and_taste(app: FastAPI, plex: FakePlex) -> None:
         ("Some Song", "Not In Library", 1),
         ("Karma Police", "Radiohead", 1),
     ]
-    assert (last_year["album"], last_year["album_rating_key"]) == ("OK Computer", 200)
+    assert (last_year["album"], last_year["album_item_key"]) == ("OK Computer", 200)
     # Without a server: names only.
     plain = (await owner.get("/api/stats/on-this-day", params={"tz": "UTC"})).json()
-    assert plain["years"][0]["artists"][0]["rating_key"] is None
+    assert plain["years"][0]["artists"][0]["item_key"] is None
     bad = await owner.get("/api/stats/on-this-day", params={"tz": "Nowhere/Special"})
     assert bad.status_code == 422
 
@@ -203,7 +203,7 @@ async def test_rediscover_and_forgotten_playlist(app: FastAPI, plex: FakePlex) -
     back = (await owner.get("/api/stats/rediscover", params={"library_id": sid})).json()
     assert [s["title"] for s in back["disliked"]["items"]] == ["Karma Police"]
     assert [s["title"] for s in back["forgotten"]["items"]] == ["Glory Box"]
-    assert back["forgotten"]["items"][0]["artist_rating_key"] == 101  # (for its menu)
+    assert back["forgotten"]["items"][0]["artist_item_key"] == 101  # (for its menu)
     other = await owner.put(f"/api/stats/rediscover/hidden/304?library_id={sid + 9}", headers=CSRF)
     assert other.status_code == 404
 

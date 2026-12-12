@@ -70,10 +70,10 @@ def _top_out(item: stats.Top) -> TopItemOut:
         listens=item.listens,
         listening_ms=item.listening_ms,
         previous_rank=item.previous_rank,
-        rating_key=item.rating_key,
+        item_key=item.item_key,
         thumb=item.thumb,
-        track_rating_key=item.track_key,
-        artist_rating_key=item.artist_rating_key,
+        track_item_key=item.track_key,
+        artist_item_key=item.artist_item_key,
     )
 
 
@@ -162,7 +162,7 @@ async def scrobbled_choices(db: DbDep, user: UserDep) -> list[ScrobbledChoiceOut
             Artist,
             and_(
                 Artist.library_id == ScrobbledArtistChoice.library_id,
-                Artist.rating_key == ScrobbledArtistChoice.rating_key,
+                Artist.item_key == ScrobbledArtistChoice.item_key,
             ),
         )
         .where(ScrobbledArtistChoice.user_id == user.id)
@@ -182,7 +182,7 @@ async def scrobbled_choices(db: DbDep, user: UserDep) -> list[ScrobbledChoiceOut
                 name=c.name,
                 hidden=c.hidden,
                 library_id=c.library_id if c.library_id in mine else None,
-                rating_key=c.rating_key,
+                item_key=c.item_key,
                 linked_to=title,
             )
         )
@@ -198,9 +198,9 @@ async def choose_scrobbled(body: ScrobbledChoiceIn, db: DbDep, user: UserDep) ->
         if found is not None:
             await db.delete(found)
     else:
-        library_id = rating_key = to_key = None
+        library_id = item_key = to_key = None
         if body.choice == "link":
-            if body.library_id is None or body.rating_key is None:
+            if body.library_id is None or body.item_key is None:
                 raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which artist?")
             us = await get_connection(db, user, body.library_id)
             artist = await db.scalar(
@@ -210,19 +210,19 @@ async def choose_scrobbled(body: ScrobbledChoiceIn, db: DbDep, user: UserDep) ->
                     and_(
                         UserItemState.user_id == user.id,
                         UserItemState.library_id == Artist.library_id,
-                        UserItemState.rating_key == Artist.rating_key,
+                        UserItemState.item_key == Artist.item_key,
                     ),
                 )
-                .where(Artist.library_id == us.library_id, Artist.rating_key == body.rating_key)
+                .where(Artist.library_id == us.library_id, Artist.item_key == body.item_key)
             )
             if artist is None:
                 raise HTTPException(status.HTTP_404_NOT_FOUND, "Artist not found")
-            library_id, rating_key, to_key = us.library_id, artist.rating_key, artist.name_key
+            library_id, item_key, to_key = us.library_id, artist.item_key, artist.name_key
         values = {
             "name": body.name,
             "hidden": body.choice == "hide",
             "library_id": library_id,
-            "rating_key": rating_key,
+            "item_key": item_key,
             "to_key": to_key,
             "chosen_at": dt.datetime.now(dt.UTC),
         }

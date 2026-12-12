@@ -387,13 +387,13 @@ async def make_playlist(
     )
 
 
-@router.get("/artists/{library_id}/{rating_key}/gigs", response_model=list[LiveShowOut])
+@router.get("/artists/{library_id}/{item_key}/gigs", response_model=list[LiveShowOut])
 async def artist_gigs(
-    library_id: int, rating_key: int, db: DbDep, user: UserDep
+    library_id: int, item_key: int, db: DbDep, user: UserDep
 ) -> list[LiveShowOut]:
     """One library artist's upcoming gigs (for their page)."""
     us = await get_connection(db, user, library_id)
-    match = LiveShow.artists.contains([{"library_id": us.library_id, "rating_key": rating_key}])
+    match = LiveShow.artists.contains([{"library_id": us.library_id, "item_key": item_key}])
     return await _upcoming(db, user.id, None, None, match)
 
 
@@ -404,7 +404,7 @@ async def artists_with_gigs(library_id: int, db: DbDep, user: UserDep) -> list[i
     keys: set[int] = set()
     for show in await _upcoming(db, user.id):
         keys.update(
-            a.rating_key for a in show.artists if a.library_id == us.library_id and a.rating_key
+            a.item_key for a in show.artists if a.library_id == us.library_id and a.item_key
         )
     return sorted(keys)
 

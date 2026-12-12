@@ -19,8 +19,8 @@ async def test_islands_and_hubs(app: FastAPI, plex: FakePlex) -> None:
     async with get_sessionmaker()() as db:
         await db.execute(
             text(
-                "INSERT INTO similar_artists (library_id, artist_rating_key, position, name)"
-                " SELECT library_id, 102, 0, 'radiohead' FROM artists WHERE rating_key = 102"
+                "INSERT INTO similar_artists (library_id, artist_item_key, position, name)"
+                " SELECT library_id, 102, 0, 'radiohead' FROM artists WHERE item_key = 102"
             )
         )
         await db.commit()

@@ -52,7 +52,7 @@ describe('Music files', () => {
         scanned: true,
         tracks: [
           {
-            rating_key: 300,
+            item_key: 300,
             disc: 1,
             number: 2,
             plex: plex('Paranoid Android', 2),
@@ -73,7 +73,7 @@ describe('Music files', () => {
             differences: [],
           },
           {
-            rating_key: 301,
+            item_key: 301,
             disc: 1,
             number: 6,
             plex: plex('Karma Police', 6),
@@ -94,7 +94,7 @@ describe('Music files', () => {
             differences: ['title'],
           },
           {
-            rating_key: 303,
+            item_key: 303,
             disc: 1,
             number: 11,
             plex: plex('Lucky', 11),
@@ -123,7 +123,7 @@ describe('Music files', () => {
         scanned: true,
         tracks: [
           {
-            rating_key: 301,
+            item_key: 301,
             disc: 1,
             number: 6,
             plex: plex('Karma Police', 6),

@@ -36,9 +36,7 @@ def gig_stats(gigs: list[Gig], top: int = 10) -> GigStats:
         for a in {normalise_artist(a["name"]): a for a in gig.artists}.values():
             key = normalise_artist(a["name"])
             artist_counts[key] += 1
-            if key not in artist_ref or (
-                a.get("rating_key") and not artist_ref[key].get("rating_key")
-            ):
+            if key not in artist_ref or (a.get("item_key") and not artist_ref[key].get("item_key")):
                 artist_ref[key] = a
         if gig.venue:
             vkey = f"{fold(gig.venue)}|{fold(gig.city or '')}"
@@ -55,7 +53,7 @@ def gig_stats(gigs: list[Gig], top: int = 10) -> GigStats:
             "name": artist_ref[k]["name"],
             "gigs": n,
             "library_id": artist_ref[k].get("library_id"),
-            "rating_key": artist_ref[k].get("rating_key"),
+            "item_key": artist_ref[k].get("item_key"),
         }
         for k, n in sorted(
             artist_counts.items(), key=lambda x: (-x[1], artist_ref[x[0]]["name"].lower())

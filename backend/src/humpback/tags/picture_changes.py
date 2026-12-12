@@ -249,7 +249,7 @@ async def apply_pictures(
                 media.has_cover = media.cover is not None
                 st = await asyncio.to_thread(path.stat)
                 media.size, media.mtime = st.st_size, st.st_mtime
-                touched.add((media.rating_key, str(PurePosixPath(media.path).parent)))
+                touched.add((media.item_key, str(PurePosixPath(media.path).parent)))
             else:
                 # (A picture beside the music has no file's row: the change names its folder.)
                 folder_id, root = change.folder_id, roots.of(change.folder_id)
@@ -285,7 +285,7 @@ async def apply_pictures(
                             },
                         )
                     )
-                touched.add((change.rating_key, str(PurePosixPath(change.path).parent)))
+                touched.add((change.item_key, str(PurePosixPath(change.path).parent)))
             change.status, change.error = "applied", None
         except Skip as exc:
             change.status, change.error = exc.status, str(exc)

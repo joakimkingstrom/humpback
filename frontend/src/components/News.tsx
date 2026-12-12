@@ -95,7 +95,7 @@ export function NewsList({ libraryId, artists = false }: { libraryId: number; ar
                     {s.site} · {formatRelative(s.published_at)}
                   </span>
                   {s.artists.map((a) => (
-                    <span key={a.rating_key} className="rounded-full bg-accent/15 px-2 py-px font-medium text-accent">
+                    <span key={a.item_key} className="rounded-full bg-accent/15 px-2 py-px font-medium text-accent">
                       {a.name}
                     </span>
                   ))}

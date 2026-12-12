@@ -272,8 +272,8 @@ export function useArtistNeighbours(libraryId: number, key: number) {
     staleTime: 5 * 60_000,
     queryFn: () =>
       unwrap(
-        api.GET('/api/libraries/{library_id}/library/artists/{rating_key}/neighbours', {
-          params: { path: { library_id: libraryId, rating_key: key } },
+        api.GET('/api/libraries/{library_id}/library/artists/{item_key}/neighbours', {
+          params: { path: { library_id: libraryId, item_key: key } },
         }),
       ),
   })
@@ -294,8 +294,8 @@ function artistQuery(libraryId: number, key: number) {
     queryKey: libraryKeys.artist(libraryId, key),
     queryFn: () =>
       unwrap(
-        api.GET('/api/libraries/{library_id}/library/artists/{rating_key}', {
-          params: { path: { library_id: libraryId, rating_key: key }, query: { tz: localTimeZone() } },
+        api.GET('/api/libraries/{library_id}/library/artists/{item_key}', {
+          params: { path: { library_id: libraryId, item_key: key }, query: { tz: localTimeZone() } },
         }),
       ),
   }
@@ -317,8 +317,8 @@ export function useArtistSoundsLike(libraryId: number, key: number) {
     queryKey: [...libraryKeys.artist(libraryId, key), 'sounds-like'],
     queryFn: () =>
       unwrap(
-        api.GET('/api/libraries/{library_id}/library/artists/{rating_key}/sounds-like', {
-          params: { path: { library_id: libraryId, rating_key: key } },
+        api.GET('/api/libraries/{library_id}/library/artists/{item_key}/sounds-like', {
+          params: { path: { library_id: libraryId, item_key: key } },
         }),
       ),
     staleTime: 60 * 60_000,
@@ -332,8 +332,8 @@ export function useSongVersions(libraryId: number, key: number | null) {
     enabled: key !== null,
     queryFn: () =>
       unwrap(
-        api.GET('/api/libraries/{library_id}/library/tracks/{rating_key}/versions', {
-          params: { path: { library_id: libraryId, rating_key: key! } },
+        api.GET('/api/libraries/{library_id}/library/tracks/{item_key}/versions', {
+          params: { path: { library_id: libraryId, item_key: key! } },
         }),
       ),
   })
@@ -346,8 +346,8 @@ export function useArtistMembers(libraryId: number, key: number) {
     queryKey: [...libraryKeys.library(libraryId), 'artist-members', key],
     queryFn: () =>
       unwrap(
-        api.GET('/api/libraries/{library_id}/library/artists/{rating_key}/members', {
-          params: { path: { library_id: libraryId, rating_key: key } },
+        api.GET('/api/libraries/{library_id}/library/artists/{item_key}/members', {
+          params: { path: { library_id: libraryId, item_key: key } },
         }),
       ),
     refetchInterval: (query) => (query.state.data?.status === 'looking' ? 4000 : false),
@@ -360,8 +360,8 @@ export function useArtistCovers(libraryId: number, key: number) {
     queryKey: [...libraryKeys.library(libraryId), 'artist-covers', key],
     queryFn: () =>
       unwrap(
-        api.GET('/api/libraries/{library_id}/library/artists/{rating_key}/covers', {
-          params: { path: { library_id: libraryId, rating_key: key } },
+        api.GET('/api/libraries/{library_id}/library/artists/{item_key}/covers', {
+          params: { path: { library_id: libraryId, item_key: key } },
         }),
       ),
   })
@@ -373,8 +373,8 @@ export function useArtistAppearsOn(libraryId: number, key: number) {
     queryKey: [...libraryKeys.library(libraryId), 'artist-appears-on', key],
     queryFn: () =>
       unwrap(
-        api.GET('/api/libraries/{library_id}/library/artists/{rating_key}/appears-on', {
-          params: { path: { library_id: libraryId, rating_key: key } },
+        api.GET('/api/libraries/{library_id}/library/artists/{item_key}/appears-on', {
+          params: { path: { library_id: libraryId, item_key: key } },
         }),
       ),
   })
@@ -388,8 +388,8 @@ export function useCoverOriginals(libraryId: number, key: number, enabled = true
     enabled,
     queryFn: () =>
       unwrap(
-        api.GET('/api/libraries/{library_id}/library/tracks/{rating_key}/originals', {
-          params: { path: { library_id: libraryId, rating_key: key } },
+        api.GET('/api/libraries/{library_id}/library/tracks/{item_key}/originals', {
+          params: { path: { library_id: libraryId, item_key: key } },
         }),
       ),
   })
@@ -401,13 +401,13 @@ export function useMarkCover(libraryId: number, key: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (mark: 'cover' | 'not' | 'forget') => {
-      const params = { path: { library_id: libraryId, rating_key: key } }
+      const params = { path: { library_id: libraryId, item_key: key } }
       return unwrap(
         mark === 'forget'
-          ? api.DELETE('/api/libraries/{library_id}/library/tracks/{rating_key}/original', { params })
-          : api.PUT('/api/libraries/{library_id}/library/tracks/{rating_key}/original', {
+          ? api.DELETE('/api/libraries/{library_id}/library/tracks/{item_key}/original', { params })
+          : api.PUT('/api/libraries/{library_id}/library/tracks/{item_key}/original', {
               params,
-              body: { rating_key: null, cover: mark === 'cover' },
+              body: { item_key: null, cover: mark === 'cover' },
             }),
       )
     },
@@ -419,11 +419,11 @@ export function useMarkCover(libraryId: number, key: number) {
 export function useChooseOriginal(libraryId: number, key: number) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (ratingKey: number | null) =>
+    mutationFn: (itemKey: number | null) =>
       unwrap(
-        api.PUT('/api/libraries/{library_id}/library/tracks/{rating_key}/original', {
-          params: { path: { library_id: libraryId, rating_key: key } },
-          body: { rating_key: ratingKey, cover: true },
+        api.PUT('/api/libraries/{library_id}/library/tracks/{item_key}/original', {
+          params: { path: { library_id: libraryId, item_key: key } },
+          body: { item_key: itemKey, cover: true },
         }),
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: libraryKeys.library(libraryId) }),
@@ -448,8 +448,8 @@ export function useAlbum(libraryId: number, key: number) {
     queryKey: libraryKeys.album(libraryId, key),
     queryFn: () =>
       unwrap(
-        api.GET('/api/libraries/{library_id}/library/albums/{rating_key}', {
-          params: { path: { library_id: libraryId, rating_key: key }, query: { tz: localTimeZone() } },
+        api.GET('/api/libraries/{library_id}/library/albums/{item_key}', {
+          params: { path: { library_id: libraryId, item_key: key }, query: { tz: localTimeZone() } },
         }),
       ),
     refetchInterval: whileLooking,

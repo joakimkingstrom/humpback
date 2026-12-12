@@ -59,7 +59,7 @@ async def test_admin_edits_library_settings(app: FastAPI, plex: FakePlex) -> Non
     assert radiohead["popularity"] == 2000
     assert radiohead["country"] == "GB"  # Plex's "United Kingdom"
     async with get_sessionmaker()() as db:  # areas are kept across servers: start clean
-        name_key = await db.scalar(text("SELECT name_key FROM artists WHERE rating_key = 101"))
+        name_key = await db.scalar(text("SELECT name_key FROM artists WHERE item_key = 101"))
         await db.execute(text("DELETE FROM artist_areas WHERE key = :k"), {"k": f"name:{name_key}"})
         await db.commit()
     portishead = (await owner.get(f"/api/libraries/{sid}/library/artists/101")).json()

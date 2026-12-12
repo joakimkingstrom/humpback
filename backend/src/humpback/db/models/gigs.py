@@ -51,7 +51,7 @@ class Gig(Base):
     # How exact the place is: venue | city (None: not looked up yet, or not found).
     place_precision: Mapped[str | None] = mapped_column(String(8))
     notes: Mapped[str | None] = mapped_column(Text)
-    # On the bill, the first ones the headliners: [{"name", "library_id", "rating_key"}].
+    # On the bill, the first ones the headliners: [{"name", "library_id", "item_key"}].
     artists: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
     # What was played, per artist (from setlist.fm): [{"artist", "url", "songs": [{"name",
     # "cover", "tape"}]}]. Songs in the library played here are "seen live".

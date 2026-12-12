@@ -37,7 +37,7 @@ def utcnow() -> dt.datetime:
 async def job_artists(db: AsyncSession, job: ArtworkJob, us: LibraryConnection) -> list[int]:
     """The artists a job covers: the given keys, or every artist with the given status
     ("all": any) whose name contains `q`, as the Artwork page lists them."""
-    keys = job.params.get("rating_keys")
+    keys = job.params.get("item_keys")
     if keys:
         return [int(k) for k in keys]
     status = job.params.get("status", "none")
@@ -48,17 +48,17 @@ async def job_artists(db: AsyncSession, job: ArtworkJob, us: LibraryConnection) 
         escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         filters.append(Artist.title.ilike(f"%{escaped}%", escape="\\"))
     rows = await db.scalars(
-        select(Artist.rating_key)
+        select(Artist.item_key)
         .join(
             UserItemState,
             (UserItemState.user_id == us.user_id)
             & (UserItemState.library_id == Artist.library_id)
-            & (UserItemState.rating_key == Artist.rating_key),
+            & (UserItemState.item_key == Artist.item_key),
         )
         .outerjoin(
             ArtistArtwork,
             (ArtistArtwork.library_id == Artist.library_id)
-            & (ArtistArtwork.rating_key == Artist.rating_key),
+            & (ArtistArtwork.item_key == Artist.item_key),
         )
         .where(
             Artist.library_id == us.library_id,

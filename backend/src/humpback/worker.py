@@ -936,9 +936,9 @@ async def refresh_playlists(timestamp: int) -> None:
 
 
 @app.task(queue="artwork")
-async def save_artist_folder(library_id: int, rating_key: int) -> None:
+async def save_artist_folder(library_id: int, item_key: int) -> None:
     async with get_sessionmaker()() as db:
-        await write_queued_folder(db, get_settings().data_dir, library_id, rating_key)
+        await write_queued_folder(db, get_settings().data_dir, library_id, item_key)
 
 
 @app.task(queue="artwork", queueing_lock="artist-jpg")
@@ -961,12 +961,12 @@ async def enqueue_artist_pictures(library_id: int) -> None:
         pass
 
 
-async def enqueue_folder_save(library_id: int, rating_key: int) -> None:
+async def enqueue_folder_save(library_id: int, item_key: int) -> None:
     """Write a queued image as artist.jpg (a newer image for the same artist replaces it)."""
     try:
         await save_artist_folder.configure(
-            lock=f"folders-{library_id}", queueing_lock=f"folder-{library_id}-{rating_key}"
-        ).defer_async(library_id=library_id, rating_key=rating_key)
+            lock=f"folders-{library_id}", queueing_lock=f"folder-{library_id}-{item_key}"
+        ).defer_async(library_id=library_id, item_key=item_key)
     except AlreadyEnqueued:
         pass
 

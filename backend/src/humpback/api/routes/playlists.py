@@ -74,12 +74,12 @@ KeyList = Annotated[list[int], Query(max_length=200)]
 
 
 def _artist(r: Any) -> SeedArtist:
-    return SeedArtist(rating_key=r.rating_key, title=r.title, thumb=r.thumb)
+    return SeedArtist(item_key=r.item_key, title=r.title, thumb=r.thumb)
 
 
 def _track(r: Any) -> SeedTrack:
     return SeedTrack(
-        rating_key=r.rating_key,
+        item_key=r.item_key,
         title=r.title,
         artist=r.artist,
         thumb=r.thumb,
@@ -185,16 +185,16 @@ async def suggestions(
 
     # What sounds like them, by our own analysis: the artists' neighbours (as an artist's
     # page has them), and the tracks nearest each track.
-    chosen = set(artists) | set(tracks) | {a.rating_key for a in similar}
+    chosen = set(artists) | set(tracks) | {a.item_key for a in similar}
     sonic_artist_keys: list[int] = []
     if artists[:SONIC_SEEDS]:
         near = await db.scalars(
-            select(SonicNeighbour.neighbour_rating_key)
+            select(SonicNeighbour.neighbour_item_key)
             .where(
                 SonicNeighbour.library_id == us.library_id,
-                SonicNeighbour.artist_rating_key.in_(artists[:SONIC_SEEDS]),
+                SonicNeighbour.artist_item_key.in_(artists[:SONIC_SEEDS]),
             )
-            .order_by(SonicNeighbour.rank.nulls_last(), SonicNeighbour.neighbour_rating_key)
+            .order_by(SonicNeighbour.rank.nulls_last(), SonicNeighbour.neighbour_item_key)
         )
         sonic_artist_keys = [k for k in dict.fromkeys(near) if k not in chosen]
     ears = OwnEars(db, settings.data_dir, us.library_id, user.id)
@@ -210,10 +210,8 @@ async def suggestions(
     order_t = {k: i for i, k in enumerate(sonic_track_keys)}
     return PlaylistSuggestionsOut(
         similar=[_artist(a) for a in similar],
-        sonic_artists=[_artist(a) for a in sorted(sonic_a, key=lambda r: order_a[r.rating_key])][
-            :20
-        ],
-        sonic_tracks=[_track(t) for t in sorted(sonic_t, key=lambda r: order_t[r.rating_key])][:20],
+        sonic_artists=[_artist(a) for a in sorted(sonic_a, key=lambda r: order_a[r.item_key])][:20],
+        sonic_tracks=[_track(t) for t in sorted(sonic_t, key=lambda r: order_t[r.item_key])][:20],
     )
 
 
@@ -236,7 +234,7 @@ async def preview(
         top_artists=summary["top_artists"],
         songs=[
             PlaylistSong(
-                rating_key=s.rating_key,
+                item_key=s.item_key,
                 title=s.title,
                 artist=s.artist,
                 artist_key=s.artist_key,
@@ -331,7 +329,7 @@ async def adopt_plex_playlist(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
                 "A smart playlist is kept up to date by Plex: play it as it is.",
             )
-        keys = list(dict.fromkeys(await client.playlist_rating_keys(key)))
+        keys = list(dict.fromkeys(await client.playlist_item_keys(key)))
     except PlaylistError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     except (LibraryError, httpx.HTTPError) as exc:
@@ -355,7 +353,7 @@ async def adopt_plex_playlist(
         playlist_key=key,
         status="ok",
         last_result={**summarise(songs), "matched": matched},
-        song_keys=[s.rating_key for s in songs],
+        song_keys=[s.item_key for s in songs],
         last_built_at=utcnow(),
         art={"kind": "none"},
     )
@@ -407,23 +405,22 @@ async def playlist_songs(
         .join(state, cond)
         .outerjoin(
             Artist,
-            (Artist.library_id == Track.library_id)
-            & (Artist.rating_key == Track.artist_rating_key),
+            (Artist.library_id == Track.library_id) & (Artist.item_key == Track.artist_item_key),
         )
         .outerjoin(
             Album,
-            (Album.library_id == Track.library_id) & (Album.rating_key == Track.album_rating_key),
+            (Album.library_id == Track.library_id) & (Album.item_key == Track.album_item_key),
         )
-        .where(*where, Track.rating_key.in_(keys))
+        .where(*where, Track.item_key.in_(keys))
     )
     found = {
-        t.rating_key: PlaylistSong(
-            rating_key=t.rating_key,
+        t.item_key: PlaylistSong(
+            item_key=t.item_key,
             title=t.title,
             artist=artist,
-            artist_key=t.artist_rating_key,
+            artist_key=t.artist_item_key,
             album=album,
-            album_key=t.album_rating_key,
+            album_key=t.album_item_key,
             thumb=thumb,
             duration_ms=t.duration_ms,
             rating=rating,
@@ -449,8 +446,8 @@ async def get_playlist(
     order_t = {k: i for i, k in enumerate(track_keys)}
     return PlaylistDetail(
         **_out(playlist).model_dump(),
-        seed_artists=[_artist(a) for a in sorted(artists, key=lambda r: order_a[r.rating_key])],
-        seed_tracks=[_track(t) for t in sorted(tracks, key=lambda r: order_t[r.rating_key])],
+        seed_artists=[_artist(a) for a in sorted(artists, key=lambda r: order_a[r.item_key])],
+        seed_tracks=[_track(t) for t in sorted(tracks, key=lambda r: order_t[r.item_key])],
     )
 
 
@@ -522,15 +519,15 @@ async def add_songs(
     state, cond, where = visible(Track, user.id, us)
     seen = set(
         await db.scalars(
-            select(Track.rating_key)
+            select(Track.item_key)
             .join(state, cond)
-            .where(*where, Track.rating_key.in_(body.rating_keys))
+            .where(*where, Track.item_key.in_(body.item_keys))
         )
     )
     if not seen:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Track not found")
     definition = Definition.model_validate(playlist.definition)
-    new = [k for k in dict.fromkeys(body.rating_keys) if k in seen and k not in definition.tracks]
+    new = [k for k in dict.fromkeys(body.item_keys) if k in seen and k not in definition.tracks]
     if len(definition.tracks) + len(new) > MAX_ALWAYS:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -549,7 +546,7 @@ async def add_songs(
     client = writing_client(us, cipher, settings, http)
     try:
         # (Only those it hasn't got: one may be in it already, by its rules.)
-        there = set(await client.playlist_rating_keys(playlist.playlist_key))
+        there = set(await client.playlist_item_keys(playlist.playlist_key))
         if missing := [k for k in new if k not in there]:
             await client.add_to_playlist(
                 playlist.playlist_key, us.server.machine_identifier, missing
@@ -592,11 +589,11 @@ async def set_songs(
             status.HTTP_409_CONFLICT,
             "This playlist is made from its rules: change those instead.",
         )
-    wanted = list(dict.fromkeys(body.rating_keys))
+    wanted = list(dict.fromkeys(body.item_keys))
     state, cond, where = visible(Track, user.id, us)
     seen = set(
         await db.scalars(
-            select(Track.rating_key).join(state, cond).where(*where, Track.rating_key.in_(wanted))
+            select(Track.item_key).join(state, cond).where(*where, Track.item_key.in_(wanted))
         )
     )
     keys = [k for k in wanted if k in seen]
@@ -803,12 +800,12 @@ async def create_import(
     state, cond, where = visible(Track, user.id, us)
     allowed = set(
         await db.scalars(
-            select(Track.rating_key)
+            select(Track.item_key)
             .join(state, cond)
-            .where(*where, Track.rating_key.in_(body.rating_keys))
+            .where(*where, Track.item_key.in_(body.item_keys))
         )
     )
-    keys = [k for k in body.rating_keys if k in allowed]
+    keys = [k for k in body.item_keys if k in allowed]
     if not keys:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "None of those tracks are in the library."

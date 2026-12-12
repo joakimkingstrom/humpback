@@ -71,20 +71,20 @@ async def version(db: AsyncSession, own: Library) -> int:
 def _ours(own: Library) -> Any:
     """The music folder's analysed tracks."""
     return (
-        select(Track.rating_key, TrackAnalysis)
+        select(Track.item_key, TrackAnalysis)
         .join(
             TrackAnalysis,
             (TrackAnalysis.library_id == Track.library_id)
-            & (TrackAnalysis.rating_key == Track.rating_key),
+            & (TrackAnalysis.item_key == Track.item_key),
         )
         .where(Track.library_id == own.id, Track.section_key == own_library.SECTION)
-        .order_by(Track.rating_key)
+        .order_by(Track.item_key)
     )
 
 
 async def listed(db: AsyncSession, own: Library, after: int) -> list[list[Any]]:
     """Which tracks are analysed: [key, audio id] for those with keys above `after`."""
-    rows = await db.execute(_ours(own).where(Track.rating_key > after).limit(LISTED))
+    rows = await db.execute(_ours(own).where(Track.item_key > after).limit(LISTED))
     return [[key, analysis.audio_id] for key, analysis in rows]
 
 
@@ -92,7 +92,7 @@ async def full(
     db: AsyncSession, data_dir: Path, own: Library, keys: list[int]
 ) -> list[dict[str, Any]]:
     """These tracks' analysis: measurements, styles, and the numbers they're compared by."""
-    rows = (await db.execute(_ours(own).where(Track.rating_key.in_(keys[:PAGE])))).all()
+    rows = (await db.execute(_ours(own).where(Track.item_key.in_(keys[:PAGE])))).all()
     audio_ids = [analysis.audio_id for _, analysis in rows]
     numbers = {
         kind: await asyncio.to_thread(sonic_file.raw, data_dir, kind, audio_ids) for kind in KINDS
@@ -176,7 +176,7 @@ async def _drop(db: AsyncSession, own: Library, keys: list[int]) -> None:
         await db.execute(
             delete(TrackAnalysis).where(
                 TrackAnalysis.library_id == own.id,
-                TrackAnalysis.rating_key.in_(keys[start : start + 5000]),
+                TrackAnalysis.item_key.in_(keys[start : start + 5000]),
             )
         )
 
@@ -200,11 +200,11 @@ async def fetch(
     ours = dict(
         (
             await db.execute(
-                select(SharedItem.remote_key, SharedItem.rating_key)
+                select(SharedItem.remote_key, SharedItem.item_key)
                 .join(
                     Track,
                     (Track.library_id == SharedItem.library_id)
-                    & (Track.rating_key == SharedItem.rating_key),
+                    & (Track.item_key == SharedItem.item_key),
                 )
                 .where(
                     SharedItem.library_id == sid,
@@ -257,7 +257,7 @@ async def fetch(
     have = dict(
         (
             await db.execute(
-                select(TrackAnalysis.rating_key, TrackAnalysis.audio_id).where(
+                select(TrackAnalysis.item_key, TrackAnalysis.audio_id).where(
                     TrackAnalysis.library_id == sid
                 )
             )
@@ -291,7 +291,7 @@ async def fetch(
             rows.append(
                 {
                     "library_id": sid,
-                    "rating_key": ours[item.key],
+                    "item_key": ours[item.key],
                     "audio_id": item.audio_id,
                     "measures": _measures(item.measures),
                     "styles": [[style[:200], round(score, 4)] for style, score in item.styles][
@@ -306,7 +306,7 @@ async def fetch(
             statement = insert(TrackAnalysis).values(rows)
             await db.execute(
                 statement.on_conflict_do_update(
-                    index_elements=[TrackAnalysis.library_id, TrackAnalysis.rating_key],
+                    index_elements=[TrackAnalysis.library_id, TrackAnalysis.item_key],
                     set_={
                         column: statement.excluded[column]
                         for column in ("audio_id", "measures", "styles")
@@ -326,7 +326,7 @@ async def fetch(
         await db.scalar(
             select(func.count())
             .select_from(TrackAnalysis)
-            .where(TrackAnalysis.library_id == sid, TrackAnalysis.rating_key.in_(list(wanted)))
+            .where(TrackAnalysis.library_id == sid, TrackAnalysis.item_key.in_(list(wanted)))
         )
     ) or 0
     await note(analysed, None)

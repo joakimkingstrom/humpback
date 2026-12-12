@@ -72,7 +72,7 @@ async def test_hide_link_and_clear(app: FastAPI, plex: FakePlex) -> None:
         "name": "Portishead Live",
         "choice": "link",
         "library_id": sid,
-        "rating_key": 101,
+        "item_key": 101,
     }
     assert (await owner.put(choose, json=link, headers=CSRF)).status_code == 204
     assert (await owner.get(url, params={"library_id": sid})).json() == []
@@ -87,7 +87,7 @@ async def test_hide_link_and_clear(app: FastAPI, plex: FakePlex) -> None:
         glory_box = await db.scalar(
             text(
                 "SELECT s.listens FROM user_item_state s JOIN tracks t"
-                " ON t.library_id = s.library_id AND t.rating_key = s.rating_key"
+                " ON t.library_id = s.library_id AND t.item_key = s.item_key"
                 " WHERE s.user_id = :u AND t.title = 'Glory Box'"
             ),
             {"u": user_id},
@@ -95,7 +95,7 @@ async def test_hide_link_and_clear(app: FastAPI, plex: FakePlex) -> None:
     assert glory_box >= 4  # (the linked name's plays of Glory Box count)
 
     # Someone else's server, or an artist not there: refused.
-    bad = {**link, "rating_key": 999999}
+    bad = {**link, "item_key": 999999}
     assert (await owner.put(choose, json=bad, headers=CSRF)).status_code == 404
 
     # Cleared: back on the list.

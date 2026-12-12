@@ -9,7 +9,7 @@ const item = (name: string, artist: string | null, listens: number, colour: stri
   artist,
   listens,
   listening_ms: 0,
-  rating_key: null,
+  item_key: null,
   thumb: null,
   colour,
 })
@@ -36,7 +36,7 @@ beforeEach(() => {
         })
       if (url.pathname === '/api/libraries/1/rate/sample') {
         samples.push(url)
-        return json({ playable: true, reason: null, preview: { rating_key: 300, url: '/clip/300.m4a', start_ms: 0, quiet_intro: false } })
+        return json({ playable: true, reason: null, preview: { item_key: 300, url: '/clip/300.m4a', start_ms: 0, quiet_intro: false } })
       }
       if (url.pathname === '/api/rewind') {
         asked = url
@@ -49,9 +49,9 @@ beforeEach(() => {
           period_days: 324,
           artists: 410,
           tracks: 2100,
-          top_artists: [{ ...item('Radiohead', null, 300), rating_key: 100 }, item('Portishead', null, 120)],
+          top_artists: [{ ...item('Radiohead', null, 300), item_key: 100 }, item('Portishead', null, 120)],
           top_albums: [item('OK Computer', 'Radiohead', 90, '#2850c8')],
-          top_tracks: [{ ...item('Paranoid Android', 'Radiohead', 40, '#c81e1e'), rating_key: 200, track_key: 300 }],
+          top_tracks: [{ ...item('Paranoid Android', 'Radiohead', 40, '#c81e1e'), item_key: 200, track_key: 300 }],
           new_artists: [item('Wet Leg', null, 30)],
           new_albums: [],
           new_releases: [],
@@ -154,11 +154,11 @@ describe('Rewind', () => {
     fireEvent.click(music)
     // The intro plays the top song; the next card, the top artist.
     await vi.waitFor(() =>
-      expect(samples.map((u) => [u.searchParams.get('mode'), u.searchParams.get('rating_key')])).toEqual([['track', '300']]),
+      expect(samples.map((u) => [u.searchParams.get('mode'), u.searchParams.get('item_key')])).toEqual([['track', '300']]),
     )
     fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
     await vi.waitFor(() => expect(samples.at(-1)?.searchParams.get('mode')).toBe('artist'))
-    expect(samples.at(-1)?.searchParams.get('rating_key')).toBe('100')
+    expect(samples.at(-1)?.searchParams.get('item_key')).toBe('100')
     expect(screen.getByRole('button', { name: 'Turn the music off' })).toHaveAttribute('aria-pressed', 'true')
     localStorage.clear()
   })

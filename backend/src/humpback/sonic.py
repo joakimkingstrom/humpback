@@ -51,7 +51,7 @@ async def scan(
     client = client_for(settings, http, us)
     keys = list(
         await db.scalars(
-            select(Artist.rating_key).where(
+            select(Artist.item_key).where(
                 Artist.library_id == library_id, Artist.section_key.in_(us.music_section_keys)
             )
         )
@@ -83,7 +83,7 @@ async def scan(
     else:
         await asyncio.gather(*(ask(k) for k in keys[GIVE_UP_AFTER:]))
     rows = [
-        {"library_id": library_id, "artist_rating_key": a, "neighbour_rating_key": b}
+        {"library_id": library_id, "artist_item_key": a, "neighbour_item_key": b}
         for a, near in found.items()
         for b in dict.fromkeys(near)
     ]

@@ -24,8 +24,8 @@ def library_uri(machine_id: str, path: str) -> str:
     return f"server://{machine_id}/{LIBRARY}{path}"
 
 
-def songs_uri(machine_id: str, rating_keys: list[int]) -> str:
-    return library_uri(machine_id, "/library/metadata/" + ",".join(str(k) for k in rating_keys))
+def songs_uri(machine_id: str, item_keys: list[int]) -> str:
+    return library_uri(machine_id, "/library/metadata/" + ",".join(str(k) for k in item_keys))
 
 
 # --- what a queue's songs carry --------------------------------------------------------
@@ -74,12 +74,12 @@ def _int(value: Any) -> int | None:
 @dataclass
 class QueueItem:
     item_id: int
-    rating_key: int
+    item_key: int
     title: str
     artist: str | None
     album: str | None
-    album_rating_key: int | None
-    artist_rating_key: int | None
+    album_item_key: int | None
+    artist_item_key: int | None
     duration_ms: int | None
     thumb: str | None
     user_rating: float | None
@@ -101,12 +101,12 @@ def queue_item(item: dict[str, Any]) -> QueueItem:
     media, _part, stream = _audio_stream(item)
     return QueueItem(
         item_id=int(item["playQueueItemID"]),
-        rating_key=int(item["ratingKey"]),
+        item_key=int(item["ratingKey"]),
         title=str(item.get("title") or ""),
         artist=item.get("originalTitle") or item.get("grandparentTitle"),
         album=item.get("parentTitle"),
-        album_rating_key=_int(item.get("parentRatingKey")),
-        artist_rating_key=_int(item.get("grandparentRatingKey")),
+        album_item_key=_int(item.get("parentRatingKey")),
+        artist_item_key=_int(item.get("grandparentRatingKey")),
         duration_ms=_int(item.get("duration")),
         thumb=item.get("parentThumb") or item.get("thumb"),
         user_rating=_float(item.get("userRating")),
@@ -170,7 +170,7 @@ async def insert_in_order(
     server: str,
     machine_id: str,
     queue_id: int,
-    rating_keys: list[int],
+    item_keys: list[int],
     *,
     after: int | None,
     player: str,
@@ -179,7 +179,7 @@ async def insert_in_order(
     each other, then whatever came after it), or at the end. Returns their item ids."""
     async with queue_lock(server, queue_id):
         container = await client.play_queue_add(
-            queue_id, songs_uri(machine_id, rating_keys), after=after, player=player
+            queue_id, songs_uri(machine_id, item_keys), after=after, player=player
         )
     added = [int(i) for i in container.get("playQueueAddedItemIDs") or []]
     if not added:

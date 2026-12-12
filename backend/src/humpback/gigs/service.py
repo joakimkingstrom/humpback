@@ -25,19 +25,17 @@ async def library_matcher(db: AsyncSession, user_id: int) -> Matcher:
     for us in servers:
         state, cond, where = visible(Artist, user_id, us)
         rows = await db.execute(
-            select(Artist.title, Artist.library_id, Artist.rating_key)
-            .join(state, cond)
-            .where(*where)
+            select(Artist.title, Artist.library_id, Artist.item_key).join(state, cond).where(*where)
         )
-        for title, library_id, rating_key in rows.all():
+        for title, library_id, item_key in rows.all():
             name = (title or "").strip()
             if not name or name.lower() in SKIP_NAMES:
                 continue
             key = normalise_artist(name)
             if key in merged:
-                merged[key].refs.append((library_id, rating_key))
+                merged[key].refs.append((library_id, item_key))
             else:
-                merged[key] = Followed(name, None, 0, [(library_id, rating_key)])
+                merged[key] = Followed(name, None, 0, [(library_id, item_key)])
     return Matcher(list(merged.values()), fuzzy=False)
 
 
@@ -57,7 +55,7 @@ def link_artists(names: list[str], match: Matcher) -> list[dict[str, Any]]:
             {
                 "name": name,
                 "library_id": ref[0] if ref else None,
-                "rating_key": ref[1] if ref else None,
+                "item_key": ref[1] if ref else None,
             }
         )
     return out
@@ -81,12 +79,12 @@ def gig_from_live(group: list[LiveShow], user_id: int) -> Gig:
                 {
                     "name": a["name"],
                     "library_id": a.get("library_id"),
-                    "rating_key": a.get("rating_key"),
+                    "item_key": a.get("item_key"),
                 },
             )
     for name in names:
         linked.setdefault(
-            normalise_artist(name), {"name": name, "library_id": None, "rating_key": None}
+            normalise_artist(name), {"name": name, "library_id": None, "item_key": None}
         )
     located = next((r for r in group if r.latitude is not None), None)
     return Gig(

@@ -61,7 +61,7 @@ function Review({ libraryId, data }: { libraryId: number; data: PlaylistImportPr
   const found = data.songs.filter((s) => s.match)
   const missing = data.songs.filter((s) => !s.match)
   const [chosen, setChosen] = useState<Set<number>>(() => new Set(found.map((s) => s.index)))
-  const keys = found.filter((s) => chosen.has(s.index)).map((s) => s.match!.rating_key)
+  const keys = found.filter((s) => chosen.has(s.index)).map((s) => s.match!.item_key)
   if (create.data)
     return (
       <Notice>
@@ -125,7 +125,7 @@ function Review({ libraryId, data }: { libraryId: number; data: PlaylistImportPr
         className="flex flex-wrap items-end gap-2"
         onSubmit={(e) => {
           e.preventDefault()
-          if (keys.length && name.trim()) create.mutate({ name: name.trim(), rating_keys: keys })
+          if (keys.length && name.trim()) create.mutate({ name: name.trim(), item_keys: keys })
         }}
       >
         <label className="min-w-0 flex-1 space-y-1">

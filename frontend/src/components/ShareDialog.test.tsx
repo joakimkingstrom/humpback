@@ -55,7 +55,7 @@ afterEach(() => {
 it('makes a link at an https address, lasting as long as chosen', async () => {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <ShareDialog libraryId={1} kind="album" ratingKey={200} title="OK Computer" subtitle="Radiohead" onClose={() => undefined} />
+      <ShareDialog libraryId={1} kind="album" itemKey={200} title="OK Computer" subtitle="Radiohead" onClose={() => undefined} />
     </QueryClientProvider>,
   )
   expect(await screen.findByText('music.example.org · EXTRA_ORIGINS')).toBeTruthy()
@@ -64,6 +64,6 @@ it('makes a link at an https address, lasting as long as chosen', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Make the link' }))
   const link = (await screen.findByLabelText('The link')) as HTMLInputElement
   expect(link.value).toBe('https://music.example.org/s/tok-123')
-  expect(made).toEqual([{ kind: 'album', rating_key: 200, expiry: '7' }])
+  expect(made).toEqual([{ kind: 'album', item_key: 200, expiry: '7' }])
   expect(screen.getByRole('button', { name: 'Revoke' })).toBeTruthy()
 })

@@ -48,9 +48,7 @@ async def _real(db: AsyncSession, library_id: int, keys: list[int]) -> list[int]
     """Those of `keys` that are tracks of the library, in the order given."""
     known = set(
         await db.scalars(
-            select(Track.rating_key).where(
-                Track.library_id == library_id, Track.rating_key.in_(keys)
-            )
+            select(Track.item_key).where(Track.library_id == library_id, Track.item_key.in_(keys))
         )
     )
     return [k for k in keys if k in known]
@@ -124,7 +122,7 @@ async def listed(db: AsyncSession, library_id: int, user_id: int) -> list[dict[s
         keys = [int(k) for k in playlist.track_keys]
         length = await db.scalar(
             select(func.sum(Track.duration_ms)).where(
-                Track.library_id == library_id, Track.rating_key.in_(keys)
+                Track.library_id == library_id, Track.item_key.in_(keys)
             )
         )
         stamp = int(playlist.pictured_at.timestamp()) if playlist.pictured_at else None

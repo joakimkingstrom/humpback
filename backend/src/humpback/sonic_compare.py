@@ -100,7 +100,7 @@ async def compare(
     analysed: dict[int, str] = dict(
         (
             await db.execute(
-                select(TrackAnalysis.rating_key, TrackAnalysis.audio_id).where(
+                select(TrackAnalysis.item_key, TrackAnalysis.audio_id).where(
                     TrackAnalysis.library_id == library_id
                 )
             )
@@ -109,15 +109,15 @@ async def compare(
     artists: dict[int, int | None] = dict(
         (
             await db.execute(
-                select(Track.rating_key, Track.artist_rating_key).where(
-                    Track.library_id == library_id, Track.rating_key.in_(analysed)
+                select(Track.item_key, Track.artist_item_key).where(
+                    Track.library_id == library_id, Track.item_key.in_(analysed)
                 )
             )
         ).all()
     )
     asked_rows = (
         await db.execute(
-            select(PlexSonicTrack.id, PlexSonicTrack.rating_key).where(
+            select(PlexSonicTrack.id, PlexSonicTrack.item_key).where(
                 PlexSonicTrack.library_id == library_id, PlexSonicTrack.asked_at.is_not(None)
             )
         )
@@ -131,7 +131,7 @@ async def compare(
     other = aliased(PlexSonicTrack)
     plex: dict[int, list[int]] = defaultdict(list)
     for key, near in await db.execute(
-        select(PlexSonicTrack.rating_key, other.rating_key)
+        select(PlexSonicTrack.item_key, other.item_key)
         .join(PlexTrackNeighbour, PlexTrackNeighbour.track_id == PlexSonicTrack.id)
         .join(other, other.id == PlexTrackNeighbour.neighbour_id)
         .where(PlexSonicTrack.id.in_([row_id for row_id, _ in asked]))
@@ -155,12 +155,12 @@ async def compare(
     genres: dict[int, list[str]] = defaultdict(list)
     wanted_artists = {artists.get(key) for _, key in asked} - {None}
     for artist, name in await db.execute(
-        select(ItemTag.rating_key, Tag.name)
+        select(ItemTag.item_key, Tag.name)
         .join(Tag, Tag.id == ItemTag.tag_id)
         .where(
             ItemTag.library_id == library_id,
             Tag.kind == "genre",
-            ItemTag.rating_key.in_(wanted_artists),
+            ItemTag.item_key.in_(wanted_artists),
         )
     ):
         genres[artist].append(name)

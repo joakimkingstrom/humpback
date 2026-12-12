@@ -9,14 +9,14 @@ import { StarRating } from './StarRating'
  */
 export function RateStars({
   libraryId,
-  ratingKey,
+  itemKey,
   value,
   label,
   size,
   onRated,
 }: {
   libraryId: number
-  ratingKey: number
+  itemKey: number
   value: number | null | undefined
   label: string
   size?: string
@@ -35,7 +35,7 @@ export function RateStars({
         onChange={(rating) => {
           setLocal({ value: rating })
           rate.mutate(
-            { rating_key: ratingKey, rating },
+            { item_key: itemKey, rating },
             {
               onSuccess: () => {
                 onRated?.(rating)

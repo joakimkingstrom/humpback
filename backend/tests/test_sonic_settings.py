@@ -34,7 +34,7 @@ async def _played(plays: dict[int, int]) -> None:
             done = await db.execute(
                 text(
                     "UPDATE user_item_state SET listens = :n"
-                    " WHERE rating_key = :k AND item_type = 'track'"
+                    " WHERE item_key = :k AND item_type = 'track'"
                 ),
                 {"k": key, "n": count},
             )
@@ -122,7 +122,7 @@ async def test_the_most_played_first(app: FastAPI, plex: FakePlex, tmp_path: Pat
     assert listed[:3] == ["/music/303.flac", "/music/304.flac", "/music/300.flac"]
     # ...then the rest by the artists played (Radiohead's others), and nobody else's.
     async with get_sessionmaker()() as db:
-        rows = await db.execute(text("SELECT rating_key, artist_rating_key FROM tracks"))
+        rows = await db.execute(text("SELECT item_key, artist_item_key FROM tracks"))
         artist = dict(rows.all())
     rest = {f"/music/{k}.flac" for k, a in artist.items() if a in (artist[303], artist[304])}
     assert set(listed) == rest and len(listed) == len(rest)
@@ -184,7 +184,7 @@ async def test_a_dials_first_guess_from_the_words_at_its_ends(
         assert sonic_words.start(data_dir, "heavy") is not None
         assert sonic_words.start(data_dir, "energy") is None
         assert await sonic_dials.place(db, data_dir, library_id) == {"heavy": 4}
-        rows = await db.execute(text("SELECT rating_key, heavy FROM track_analyses"))
+        rows = await db.execute(text("SELECT item_key, heavy FROM track_analyses"))
         places = dict(rows.all())
         assert await sonic_dials.place(db, data_dir, library_id) == {}  # (nothing new)
     assert places[300] == 1.0 and places[303] == -1.0 and places[303] < places[301] < places[304]

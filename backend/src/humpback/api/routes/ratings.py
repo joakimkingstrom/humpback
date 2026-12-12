@@ -70,7 +70,7 @@ async def rate(
             client,
             user_id=user.id,
             library_id=us.library_id,
-            rating_key=body.rating_key,
+            item_key=body.item_key,
             rating=None if body.rating is None else float(body.rating),
         )
     except NotRateable as exc:
@@ -78,7 +78,7 @@ async def rate(
     except LibraryError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Plex didn't save it: {exc}") from exc
     return RatingOut(
-        rating_key=state.rating_key, item_type=state.item_type, user_rating=state.user_rating
+        item_key=state.item_key, item_type=state.item_type, user_rating=state.user_rating
     )
 
 
@@ -102,26 +102,26 @@ async def undo(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Nothing to undo")
     state, _ = undone
     return RatingOut(
-        rating_key=state.rating_key, item_type=state.item_type, user_rating=state.user_rating
+        item_key=state.item_key, item_type=state.item_type, user_rating=state.user_rating
     )
 
 
 _RATED = """
     FROM user_item_state s
     LEFT JOIN tracks t
-      ON s.item_type = 'track' AND t.library_id = s.library_id AND t.rating_key = s.rating_key
-    LEFT JOIN albums talb ON talb.library_id = t.library_id AND talb.rating_key = t.album_rating_key
+      ON s.item_type = 'track' AND t.library_id = s.library_id AND t.item_key = s.item_key
+    LEFT JOIN albums talb ON talb.library_id = t.library_id AND talb.item_key = t.album_item_key
     LEFT JOIN artists tart
-      ON tart.library_id = t.library_id AND tart.rating_key = t.artist_rating_key
+      ON tart.library_id = t.library_id AND tart.item_key = t.artist_item_key
     LEFT JOIN albums al
-      ON s.item_type = 'album' AND al.library_id = s.library_id AND al.rating_key = s.rating_key
+      ON s.item_type = 'album' AND al.library_id = s.library_id AND al.item_key = s.item_key
     LEFT JOIN artists alart
-      ON alart.library_id = al.library_id AND alart.rating_key = al.artist_rating_key
+      ON alart.library_id = al.library_id AND alart.item_key = al.artist_item_key
     LEFT JOIN artists ar
-      ON s.item_type = 'artist' AND ar.library_id = s.library_id AND ar.rating_key = s.rating_key
+      ON s.item_type = 'artist' AND ar.library_id = s.library_id AND ar.item_key = s.item_key
     WHERE s.user_id = :user_id AND s.library_id = :library_id AND s.section_key = ANY(:sections)
       AND s.user_rating IS NOT NULL
-      AND coalesce(t.rating_key, al.rating_key, ar.rating_key) IS NOT NULL
+      AND coalesce(t.item_key, al.item_key, ar.item_key) IS NOT NULL
       AND (CAST(:kind AS text) IS NULL OR s.item_type = :kind)
 """
 
@@ -132,7 +132,7 @@ _LATEST_EVENT = """
         SELECT e.id, e.old_rating, e.new_rating
         FROM rating_events e
         WHERE e.user_id = s.user_id AND e.library_id = s.library_id
-          AND e.rating_key = s.rating_key AND e.undone_at IS NULL
+          AND e.item_key = s.item_key AND e.undone_at IS NULL
         ORDER BY e.id DESC
         LIMIT 1
     ) ev ON TRUE
@@ -142,10 +142,10 @@ _LATEST_EVENT = """
 _RATED_WITH_UNDO = _RATED.replace("WHERE s.user_id", _LATEST_EVENT + " WHERE s.user_id", 1)
 
 
-@router.post("/ratings/{rating_key}/undo", response_model=RatingOut)
+@router.post("/ratings/{item_key}/undo", response_model=RatingOut)
 async def undo_item(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     db: DbDep,
     user: UserDep,
     settings: SettingsDep,
@@ -157,7 +157,7 @@ async def undo_item(
     client = writing_client(us, cipher, settings, http)
     try:
         undone = await undo_last(
-            db, client, user_id=user.id, library_id=us.library_id, rating_key=rating_key
+            db, client, user_id=user.id, library_id=us.library_id, item_key=item_key
         )
     except LibraryError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Plex didn't save it: {exc}") from exc
@@ -165,19 +165,19 @@ async def undo_item(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Nothing to undo")
     state, _ = undone
     return RatingOut(
-        rating_key=state.rating_key, item_type=state.item_type, user_rating=state.user_rating
+        item_key=state.item_key, item_type=state.item_type, user_rating=state.user_rating
     )
 
 
-@router.get("/ratings/{rating_key}", response_model=RatingOut)
-async def item_rating(library_id: int, rating_key: int, db: DbDep, user: UserDep) -> RatingOut:
+@router.get("/ratings/{item_key}", response_model=RatingOut)
+async def item_rating(library_id: int, item_key: int, db: DbDep, user: UserDep) -> RatingOut:
     """Your rating of one track, album or artist (for the stars in Play's quick menu)."""
     us = await get_connection(db, user, library_id)
-    state = await db.get(UserItemState, (user.id, us.library_id, rating_key))
+    state = await db.get(UserItemState, (user.id, us.library_id, item_key))
     if state is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Item not found")
     return RatingOut(
-        rating_key=state.rating_key, item_type=state.item_type, user_rating=state.user_rating
+        item_key=state.item_key, item_type=state.item_type, user_rating=state.user_rating
     )
 
 
@@ -205,7 +205,7 @@ async def rated(
     rows = await db.execute(
         text(
             f"""
-            SELECT s.rating_key, s.item_type, s.user_rating, s.last_rated_at,
+            SELECT s.item_key, s.item_type, s.user_rating, s.last_rated_at,
                    coalesce(t.title, al.title, ar.title) AS title,
                    CASE s.item_type
                      WHEN 'track' THEN concat_ws(' · ', coalesce(t.original_title, tart.title),
@@ -214,15 +214,15 @@ async def rated(
                    END AS subtitle,
                    coalesce(talb.thumb, al.thumb, ar.thumb) AS thumb,
                    CASE s.item_type
-                     WHEN 'track' THEN t.album_rating_key
-                     WHEN 'album' THEN al.rating_key
-                     ELSE ar.rating_key
+                     WHEN 'track' THEN t.album_item_key
+                     WHEN 'album' THEN al.item_key
+                     ELSE ar.item_key
                    END AS link_key,
                    ev.old_rating AS undo_to,
                    (ev.id IS NOT NULL AND ev.new_rating IS NOT DISTINCT FROM s.user_rating)
                      AS undoable
             {_RATED_WITH_UNDO}
-            ORDER BY s.last_rated_at DESC NULLS LAST, s.rating_key DESC
+            ORDER BY s.last_rated_at DESC NULLS LAST, s.item_key DESC
             OFFSET :offset LIMIT :limit
             """  # noqa: S608 - constant SQL fragments
         ),
@@ -231,7 +231,7 @@ async def rated(
     return RatedPage(
         items=[
             RatedItemOut(
-                rating_key=r.rating_key,
+                item_key=r.item_key,
                 kind=r.item_type,
                 title=r.title,
                 subtitle=r.subtitle or None,

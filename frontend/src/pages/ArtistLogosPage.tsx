@@ -606,10 +606,10 @@ export function ArtistLogosPage() {
         {!artist && matches.length > 0 && (
           <ul className="max-w-sm divide-y divide-border rounded-lg border border-border">
             {matches.map((a) => (
-              <li key={a.rating_key}>
+              <li key={a.item_key}>
                 <button
                   type="button"
-                  onClick={() => setArtist({ key: a.rating_key, title: a.title })}
+                  onClick={() => setArtist({ key: a.item_key, title: a.title })}
                   className="block w-full truncate px-3 py-2 text-left hover:bg-surface-2"
                 >
                   {a.title}

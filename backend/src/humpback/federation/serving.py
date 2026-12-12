@@ -135,10 +135,10 @@ async def _genres(db: AsyncSession, library_id: int, keys: list[int]) -> dict[in
     out: dict[int, list[str]] = {}
     if keys:
         for key, name in await db.execute(
-            select(ItemTag.rating_key, Tag.name)
+            select(ItemTag.item_key, Tag.name)
             .join(Tag, Tag.id == ItemTag.tag_id)
             .where(
-                ItemTag.library_id == library_id, ItemTag.rating_key.in_(keys), Tag.kind == "genre"
+                ItemTag.library_id == library_id, ItemTag.item_key.in_(keys), Tag.kind == "genre"
             )
             .order_by(Tag.name)
         ):
@@ -155,23 +155,23 @@ async def page(
     rows = (
         await db.execute(
             select(model, OwnItem.identity)
-            .join(OwnItem, OwnItem.id == model.rating_key)
+            .join(OwnItem, OwnItem.id == model.item_key)
             .where(
                 model.library_id == own.id,
                 model.section_key == own_library.SECTION,
-                model.rating_key > after,
+                model.item_key > after,
             )
-            .order_by(model.rating_key)
+            .order_by(model.item_key)
             .limit(max(1, min(limit, PAGE)))
         )
     ).all()
     genres = (
-        await _genres(db, own.id, [item.rating_key for item, _ in rows]) if kind != "track" else {}
+        await _genres(db, own.id, [item.item_key for item, _ in rows]) if kind != "track" else {}
     )
     out = []
     for item, identity in rows:
         said: dict[str, Any] = {
-            "key": item.rating_key,
+            "key": item.item_key,
             "identity": identity,
             "title": item.title,
             "mbid": item.mbid,
@@ -179,10 +179,10 @@ async def page(
             "added_at": _iso(item.added_at),
         }
         if kind != "track":
-            said["genres"] = genres.get(item.rating_key, [])
+            said["genres"] = genres.get(item.item_key, [])
         if kind == "album":
             said |= {
-                "artist": item.artist_rating_key,
+                "artist": item.artist_item_key,
                 "year": item.year,
                 "released": item.released.isoformat() if item.released else None,
                 "label": item.studio,
@@ -190,8 +190,8 @@ async def page(
             }
         if kind == "track":
             said |= {
-                "album": item.album_rating_key,
-                "artist": item.artist_rating_key,
+                "album": item.album_item_key,
+                "artist": item.artist_item_key,
                 "disc": item.disc,
                 "number": item.number,
                 "duration_ms": item.duration_ms,

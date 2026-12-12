@@ -56,7 +56,7 @@ class LiveArtistOut(BaseModel):
     name: str
     headliner: bool
     library_id: int | None = None
-    rating_key: int | None = None
+    item_key: int | None = None
 
 
 class LiveTicketOut(BaseModel):

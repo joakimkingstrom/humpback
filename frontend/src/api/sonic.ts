@@ -125,29 +125,29 @@ export function useAnswerHeavier(libraryId: number) {
 
 /** A track's dials along it, for the sound curve (beta): only asked for when the person has
  * turned the curve on; nothing for a track that hasn't been analysed. */
-export function useSoundCurves(libraryId: number | null | undefined, ratingKey: number | undefined) {
+export function useSoundCurves(libraryId: number | null | undefined, itemKey: number | undefined) {
   const on = usePlayerSettings().sound_curve
   return useQuery({
-    queryKey: ['sonic', libraryId, 'curves', ratingKey],
+    queryKey: ['sonic', libraryId, 'curves', itemKey],
     queryFn: async () => {
-      const found = await api.GET('/api/libraries/{library_id}/sonic/tracks/{rating_key}', {
-        params: { path: { library_id: libraryId!, rating_key: ratingKey! } },
+      const found = await api.GET('/api/libraries/{library_id}/sonic/tracks/{item_key}', {
+        params: { path: { library_id: libraryId!, item_key: itemKey! } },
       })
       return found.data?.curves ?? {}
     },
-    enabled: on && ratingKey !== undefined && libraryId !== null && libraryId !== undefined,
+    enabled: on && itemKey !== undefined && libraryId !== null && libraryId !== undefined,
     staleTime: 60 * 60_000,
     retry: false,
   }).data
 }
 
 /** What the analysis worked out about a track (nothing when it hasn't been analysed). */
-export function useTrackSound(libraryId: number, ratingKey: number) {
+export function useTrackSound(libraryId: number, itemKey: number) {
   return useQuery({
-    queryKey: ['sonic', libraryId, 'track', ratingKey],
+    queryKey: ['sonic', libraryId, 'track', itemKey],
     queryFn: async () => {
-      const found = await api.GET('/api/libraries/{library_id}/sonic/tracks/{rating_key}', {
-        params: { path: { library_id: libraryId, rating_key: ratingKey } },
+      const found = await api.GET('/api/libraries/{library_id}/sonic/tracks/{item_key}', {
+        params: { path: { library_id: libraryId, item_key: itemKey } },
       })
       return found.data ?? null
     },

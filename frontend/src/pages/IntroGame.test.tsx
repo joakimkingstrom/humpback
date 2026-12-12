@@ -21,12 +21,12 @@ class FakeAudio extends EventTarget {
 }
 
 const song = (key: number, title: string) => ({
-  rating_key: key,
+  item_key: key,
   kind: 'track',
   title,
   subtitle: 'Radiohead',
   album_title: 'OK Computer',
-  album_rating_key: 200,
+  album_item_key: 200,
   thumb: null,
   year: 1997,
   duration_ms: 240_000,
@@ -36,9 +36,9 @@ const song = (key: number, title: string) => ({
   user_rating: null,
   plays: 3,
 })
-const preview = (key: number) => ({ rating_key: key, url: `/clip/${key}.m4a`, start_ms: 1700, quiet_intro: false })
-const radiohead = { rating_key: 100, kind: 'artist', title: 'Radiohead', subtitle: null, thumb: null }
-const trackHit = (key: number, title: string) => ({ rating_key: key, kind: 'track', title, subtitle: 'Radiohead', thumb: null })
+const preview = (key: number) => ({ item_key: key, url: `/clip/${key}.m4a`, start_ms: 1700, quiet_intro: false })
+const radiohead = { item_key: 100, kind: 'artist', title: 'Radiohead', subtitle: null, thumb: null }
+const trackHit = (key: number, title: string) => ({ item_key: key, kind: 'track', title, subtitle: 'Radiohead', thumb: null })
 
 let game: Record<string, unknown> = {}
 let fetchMock: ReturnType<typeof vi.fn<(input: Request) => Promise<Response>>>
@@ -92,7 +92,7 @@ beforeEach(() => {
     if (path === '/api/libraries/1/rate/queue') return json([song(1, 'Airbag'), song(2, 'Paranoid Android')])
     if (path === '/api/libraries/1/library/tags') return json([])
     if (path === '/api/libraries/1/game/round') {
-      const key = Number(url.searchParams.get('rating_key'))
+      const key = Number(url.searchParams.get('item_key'))
       return json({ playable: true, reason: null, preview: preview(key) })
     }
     if (path === '/api/libraries/1/game/search') {
@@ -108,7 +108,7 @@ beforeEach(() => {
       return json({ correct: body.guess === body.target, artist_correct: [1, 3].includes(body.guess) })
     }
     if (path === '/api/libraries/1/rate/sample') {
-      const key = Number(url.searchParams.get('rating_key'))
+      const key = Number(url.searchParams.get('item_key'))
       return json({ playable: true, reason: null, preview: preview(key * 10) })
     }
     if (path === '/api/game/stats') return json([])
@@ -174,7 +174,7 @@ describe('Guess the intro', () => {
     })
     // The next card's song was prepared while this one played.
     const rounds = fetchMock.mock.calls.map(([r]) => new URL(r.url)).filter((u) => u.pathname === '/api/libraries/1/game/round')
-    expect(rounds.map((u) => u.searchParams.get('rating_key'))).toEqual(expect.arrayContaining(['1', '2']))
+    expect(rounds.map((u) => u.searchParams.get('item_key'))).toEqual(expect.arrayContaining(['1', '2']))
 
     // Next card: a new round.
     await act(async () => {
@@ -254,7 +254,7 @@ describe('Play tracks (while rating)', () => {
       fetchMock.mock.calls
         .map(([r]) => new URL(r.url))
         .filter((u) => u.pathname === '/api/libraries/1/rate/sample')
-        .map((u) => `${u.searchParams.get('mode')}:${u.searchParams.get('rating_key')}`)
+        .map((u) => `${u.searchParams.get('mode')}:${u.searchParams.get('item_key')}`)
     expect(samples()).toEqual(expect.arrayContaining(['album:1', 'album:2']))
     expect(screen.getByRole('button', { name: '▶ Play tracks' })).toHaveAttribute('aria-pressed', 'true')
   })
@@ -274,7 +274,7 @@ describe('Playing tracks from a card', () => {
       fetchMock.mock.calls
         .map(([r]) => new URL(r.url))
         .filter((u) => u.pathname === '/api/libraries/1/rate/sample')
-        .map((u) => u.searchParams.get('rating_key'))
+        .map((u) => u.searchParams.get('item_key'))
     fireEvent.click(await screen.findByRole('button', { name: 'Play a preview of Airbag' }))
     expect(await screen.findByRole('button', { name: 'Stop Airbag' })).toBeInTheDocument()
     // The next card plays too, without another tap.
@@ -312,7 +312,7 @@ describe('The guess box', () => {
     expect(screen.getByRole('searchbox', { name: 'Your guess' })).toHaveAttribute('placeholder', 'Artist or track…')
     rerender(
       <QueryClientProvider client={client}>
-        <GuessBox {...props} revealedArtist={{ rating_key: 100, kind: 'artist', title: 'Radiohead', subtitle: null, thumb: null }} />
+        <GuessBox {...props} revealedArtist={{ item_key: 100, kind: 'artist', title: 'Radiohead', subtitle: null, thumb: null }} />
       </QueryClientProvider>,
     )
     const box = screen.getByRole('searchbox', { name: 'Your guess' })

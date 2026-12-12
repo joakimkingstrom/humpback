@@ -18,7 +18,7 @@ beforeEach(() => {
           sent.push(await input.json())
           return new Response(null, { status: 204 })
         }
-        return json([{ key: 'muse', name: 'Muse', hidden: true, library_id: null, rating_key: null, linked_to: null }])
+        return json([{ key: 'muse', name: 'Muse', hidden: true, library_id: null, item_key: null, linked_to: null }])
       }
       if (url.pathname === '/api/stats/missing-artists')
         return json([
@@ -26,7 +26,7 @@ beforeEach(() => {
           { key: 'british sea power', name: 'British Sea Power', listens: 1, last_listened_at: '2026-10-01T10:00:00Z' },
         ])
       if (url.pathname.endsWith('/playlists/search'))
-        return json({ artists: [{ rating_key: 140, title: 'Sea Power' }], tracks: [], albums: [] })
+        return json({ artists: [{ item_key: 140, title: 'Sea Power' }], tracks: [], albums: [] })
       return json([])
     }),
   )
@@ -61,7 +61,7 @@ it('hides one, links one to a library artist, and shows them again', async () =>
   fireEvent.click(screen.getByRole('button', { name: 'Link British Sea Power to an artist in your library' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Sea Power' }))
   await waitFor(() =>
-    expect(sent.at(-1)).toEqual({ key: 'british sea power', name: 'British Sea Power', choice: 'link', library_id: 1, rating_key: 140 }),
+    expect(sent.at(-1)).toEqual({ key: 'british sea power', name: 'British Sea Power', choice: 'link', library_id: 1, item_key: 140 }),
   )
 
   fireEvent.click(await screen.findByRole('button', { name: 'Hidden and linked (1)' }))

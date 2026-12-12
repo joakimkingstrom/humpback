@@ -41,17 +41,17 @@ export function SongSources({
         {sources.map((s) => {
           const name = s.artist && s.artist !== albumArtist ? `${s.artist} · ${s.title}` : s.title
           const label = `${formatCount(s.songs)} ${s.songs === 1 ? 'track' : 'tracks'} from ${name}${s.year ? ` (${s.year})` : ''}`
-          const shown = open.has(s.rating_key)
-          const songs = `${id}-${s.rating_key}`
+          const shown = open.has(s.item_key)
+          const songs = `${id}-${s.item_key}`
           return (
-            <li key={s.rating_key}>
+            <li key={s.item_key}>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   aria-label={label}
                   aria-expanded={shown}
                   aria-controls={songs}
-                  onClick={() => toggle(s.rating_key)}
+                  onClick={() => toggle(s.item_key)}
                   className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1 text-left hover:bg-surface-2/60"
                 >
                   <Artwork libraryId={libraryId} path={s.thumb} title={s.title} size={96} className="size-8 shrink-0 rounded" />
@@ -75,7 +75,7 @@ export function SongSources({
                 </button>
                 <Tooltip content={`Go to ${name}`}>
                   <Link
-                    to={`/library/albums/${s.rating_key}`}
+                    to={`/library/albums/${s.item_key}`}
                     aria-label={`Go to ${name}`}
                     className="shrink-0 rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text"
                   >
@@ -98,7 +98,7 @@ export function SongSources({
               {shown && (
                 <ol id={songs} aria-label={`Tracks from ${name}`} className="mb-2 mt-1 space-y-0.5 px-1 text-sm">
                   {s.tracks.map((t) => (
-                    <li key={t.rating_key} className="flex gap-2">
+                    <li key={t.item_key} className="flex gap-2">
                       <span className="min-w-8 shrink-0 whitespace-nowrap text-right text-xs leading-5 text-muted tabular-nums">
                         {t.number != null ? (discs ? `${t.disc ?? 1}-${t.number}` : t.number) : ''}
                       </span>

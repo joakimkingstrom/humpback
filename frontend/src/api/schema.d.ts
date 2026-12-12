@@ -750,7 +750,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/library/tracks/{rating_key}/originals": {
+    "/api/libraries/{library_id}/library/tracks/{item_key}/originals": {
         parameters: {
             query?: never;
             header?: never;
@@ -763,7 +763,7 @@ export interface paths {
          *     an admin can choose as its original (MusicBrainz covers don't name one). Admins get them
          *     for any track, to mark it as a cover.
          */
-        get: operations["cover_originals_api_libraries__library_id__library_tracks__rating_key__originals_get"];
+        get: operations["cover_originals_api_libraries__library_id__library_tracks__item_key__originals_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -772,7 +772,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/library/tracks/{rating_key}/original": {
+    "/api/libraries/{library_id}/library/tracks/{item_key}/original": {
         parameters: {
             query?: never;
             header?: never;
@@ -786,19 +786,19 @@ export interface paths {
          *     for everyone, as Cover songs' answers are. Any track can be marked as a cover this way,
          *     or as not one (`cover`: false); Cover songs leave what's marked by hand.
          */
-        put: operations["choose_cover_original_api_libraries__library_id__library_tracks__rating_key__original_put"];
+        put: operations["choose_cover_original_api_libraries__library_id__library_tracks__item_key__original_put"];
         post?: never;
         /**
          * Forget Cover Mark
          * @description Forget a track's cover marked by hand (admins): Cover songs look it up again.
          */
-        delete: operations["forget_cover_mark_api_libraries__library_id__library_tracks__rating_key__original_delete"];
+        delete: operations["forget_cover_mark_api_libraries__library_id__library_tracks__item_key__original_delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/library/tracks/{rating_key}/versions": {
+    "/api/libraries/{library_id}/library/tracks/{item_key}/versions": {
         parameters: {
             query?: never;
             header?: never;
@@ -810,7 +810,7 @@ export interface paths {
          * @description Every release of the song by the same artist: remasters, live, demo and other
          *     versions (the same title without its bracketed or dashed suffix), oldest first.
          */
-        get: operations["song_versions_api_libraries__library_id__library_tracks__rating_key__versions_get"];
+        get: operations["song_versions_api_libraries__library_id__library_tracks__item_key__versions_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -882,7 +882,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/library/albums/{rating_key}": {
+    "/api/libraries/{library_id}/library/albums/{item_key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -890,7 +890,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Album */
-        get: operations["get_album_api_libraries__library_id__library_albums__rating_key__get"];
+        get: operations["get_album_api_libraries__library_id__library_albums__item_key__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -899,7 +899,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/library/albums/{rating_key}/video": {
+    "/api/libraries/{library_id}/library/albums/{item_key}/video": {
         parameters: {
             query?: never;
             header?: never;
@@ -910,7 +910,7 @@ export interface paths {
          * Album Video
          * @description The album's video cover (a copy the scan keeps), streamed with range requests.
          */
-        get: operations["album_video_api_libraries__library_id__library_albums__rating_key__video_get"];
+        get: operations["album_video_api_libraries__library_id__library_albums__item_key__video_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -958,7 +958,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/library/artists/{rating_key}/neighbours": {
+    "/api/libraries/{library_id}/library/artists/{item_key}/neighbours": {
         parameters: {
             query?: never;
             header?: never;
@@ -970,7 +970,7 @@ export interface paths {
          * @description The artists just before and after this one, by name as the library lists them (to
          *     step through artist pages).
          */
-        get: operations["artist_neighbours_api_libraries__library_id__library_artists__rating_key__neighbours_get"];
+        get: operations["artist_neighbours_api_libraries__library_id__library_artists__item_key__neighbours_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -979,7 +979,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/library/artists/{rating_key}/appears-on": {
+    "/api/libraries/{library_id}/library/artists/{item_key}/appears-on": {
         parameters: {
             query?: never;
             header?: never;
@@ -991,7 +991,7 @@ export interface paths {
          * @description Others' albums the artist is on: compilations of several artists, and songs that credit
          *     them as a guest (in the track artist, or in the title: "Song (feat. Them)").
          */
-        get: operations["get_artist_appears_on_api_libraries__library_id__library_artists__rating_key__appears_on_get"];
+        get: operations["get_artist_appears_on_api_libraries__library_id__library_artists__item_key__appears_on_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1000,7 +1000,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/library/artists/{rating_key}/covers": {
+    "/api/libraries/{library_id}/library/artists/{item_key}/covers": {
         parameters: {
             query?: never;
             header?: never;
@@ -1012,7 +1012,7 @@ export interface paths {
          * @description The artist's covers of other people's songs, and their songs others covered, as Cover
          *     songs found them in the library.
          */
-        get: operations["get_artist_covers_api_libraries__library_id__library_artists__rating_key__covers_get"];
+        get: operations["get_artist_covers_api_libraries__library_id__library_artists__item_key__covers_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1021,7 +1021,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/library/artists/{rating_key}/members": {
+    "/api/libraries/{library_id}/library/artists/{item_key}/members": {
         parameters: {
             query?: never;
             header?: never;
@@ -1033,7 +1033,7 @@ export interface paths {
          * @description A band's members, current ones first, with a short Wikipedia summary and photo each.
          *     Looked up by the worker the first time (and once a month): "looking" until then.
          */
-        get: operations["get_artist_members_api_libraries__library_id__library_artists__rating_key__members_get"];
+        get: operations["get_artist_members_api_libraries__library_id__library_artists__item_key__members_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1042,7 +1042,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/library/artists/{rating_key}": {
+    "/api/libraries/{library_id}/library/artists/{item_key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1050,7 +1050,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Artist */
-        get: operations["get_artist_api_libraries__library_id__library_artists__rating_key__get"];
+        get: operations["get_artist_api_libraries__library_id__library_artists__item_key__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1080,7 +1080,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/library/artists/{rating_key}/sounds-like": {
+    "/api/libraries/{library_id}/library/artists/{item_key}/sounds-like": {
         parameters: {
             query?: never;
             header?: never;
@@ -1093,7 +1093,7 @@ export interface paths {
          *     (humpback.sonic_artists); none while there's none. (Similar artists, by listeners, are
          *     the artist's own.)
          */
-        get: operations["sounds_like_api_libraries__library_id__library_artists__rating_key__sounds_like_get"];
+        get: operations["sounds_like_api_libraries__library_id__library_artists__item_key__sounds_like_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1660,7 +1660,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/stats/rediscover/hidden/{rating_key}": {
+    "/api/stats/rediscover/hidden/{item_key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1672,13 +1672,13 @@ export interface paths {
          * Hide Song
          * @description Hide a song from Rediscover (and the forgotten favourites playlist).
          */
-        put: operations["hide_song_api_stats_rediscover_hidden__rating_key__put"];
+        put: operations["hide_song_api_stats_rediscover_hidden__item_key__put"];
         post?: never;
         /**
          * Show Song
          * @description Show a hidden song in Rediscover again (whichever release of it was hidden).
          */
-        delete: operations["show_song_api_stats_rediscover_hidden__rating_key__delete"];
+        delete: operations["show_song_api_stats_rediscover_hidden__item_key__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1809,7 +1809,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/ratings/{rating_key}/undo": {
+    "/api/libraries/{library_id}/ratings/{item_key}/undo": {
         parameters: {
             query?: never;
             header?: never;
@@ -1822,14 +1822,14 @@ export interface paths {
          * Undo Item
          * @description Undo your latest rating of one item (repeatable, stepping further back).
          */
-        post: operations["undo_item_api_libraries__library_id__ratings__rating_key__undo_post"];
+        post: operations["undo_item_api_libraries__library_id__ratings__item_key__undo_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/ratings/{rating_key}": {
+    "/api/libraries/{library_id}/ratings/{item_key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1840,7 +1840,7 @@ export interface paths {
          * Item Rating
          * @description Your rating of one track, album or artist (for the stars in Play's quick menu).
          */
-        get: operations["item_rating_api_libraries__library_id__ratings__rating_key__get"];
+        get: operations["item_rating_api_libraries__library_id__ratings__item_key__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2423,7 +2423,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/player/tracks/{rating_key}/stream": {
+    "/api/libraries/{library_id}/player/tracks/{item_key}/stream": {
         parameters: {
             query?: never;
             header?: never;
@@ -2434,7 +2434,7 @@ export interface paths {
          * Stream
          * @description A track's file as it is (FLAC, MP3, …), or converted, with byte ranges for seeking.
          */
-        get: operations["stream_api_libraries__library_id__player_tracks__rating_key__stream_get"];
+        get: operations["stream_api_libraries__library_id__player_tracks__item_key__stream_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2443,7 +2443,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/player/albums/{rating_key}/neighbour": {
+    "/api/libraries/{library_id}/player/albums/{item_key}/neighbour": {
         parameters: {
             query?: never;
             header?: never;
@@ -2457,7 +2457,7 @@ export interface paths {
          *     oldest, the newest), as long as it's another album. 404: none, or the album has no
          *     date.
          */
-        get: operations["album_neighbour_api_libraries__library_id__player_albums__rating_key__neighbour_get"];
+        get: operations["album_neighbour_api_libraries__library_id__player_albums__item_key__neighbour_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2487,7 +2487,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/player/tracks/{rating_key}/levels": {
+    "/api/libraries/{library_id}/player/tracks/{item_key}/levels": {
         parameters: {
             query?: never;
             header?: never;
@@ -2499,7 +2499,7 @@ export interface paths {
          * @description A track's loudness along it, read from the file itself (the first time it's asked
          *     for, then kept).
          */
-        get: operations["levels_api_libraries__library_id__player_tracks__rating_key__levels_get"];
+        get: operations["levels_api_libraries__library_id__player_tracks__item_key__levels_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2508,7 +2508,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/player/tracks/{rating_key}/lyrics": {
+    "/api/libraries/{library_id}/player/tracks/{item_key}/lyrics": {
         parameters: {
             query?: never;
             header?: never;
@@ -2519,7 +2519,7 @@ export interface paths {
          * Lyrics
          * @description A track's lyrics, timed by the word or the line, or plain: from its own files.
          */
-        get: operations["lyrics_api_libraries__library_id__player_tracks__rating_key__lyrics_get"];
+        get: operations["lyrics_api_libraries__library_id__player_tracks__item_key__lyrics_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2846,7 +2846,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/tracks/{rating_key}/preview": {
+    "/api/libraries/{library_id}/tracks/{item_key}/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -2858,7 +2858,7 @@ export interface paths {
          * @description Prepare a song's preview clip (the first time takes a few seconds) and say where to
          *     play it from: where the music starts, after any silence.
          */
-        get: operations["preview_info_api_libraries__library_id__tracks__rating_key__preview_get"];
+        get: operations["preview_info_api_libraries__library_id__tracks__item_key__preview_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2867,7 +2867,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/tracks/{rating_key}/preview.m4a": {
+    "/api/libraries/{library_id}/tracks/{item_key}/preview.m4a": {
         parameters: {
             query?: never;
             header?: never;
@@ -2878,7 +2878,7 @@ export interface paths {
          * Preview File
          * @description The clip itself (AAC, 40 s), with byte ranges for the audio player.
          */
-        get: operations["preview_file_api_libraries__library_id__tracks__rating_key__preview_m4a_get"];
+        get: operations["preview_file_api_libraries__library_id__tracks__item_key__preview_m4a_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3237,7 +3237,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/gigs/artist/{library_id}/{rating_key}": {
+    "/api/gigs/artist/{library_id}/{item_key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3249,7 +3249,7 @@ export interface paths {
          * @description The gigs you've been to where a library artist played, newest first (matched by the
          *     library link, or by name for gigs added before the artist was in the library).
          */
-        get: operations["artist_gigs_api_gigs_artist__library_id___rating_key__get"];
+        get: operations["artist_gigs_api_gigs_artist__library_id___item_key__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4503,7 +4503,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/artwork/albums/{rating_key}": {
+    "/api/libraries/{library_id}/artwork/albums/{item_key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4514,7 +4514,7 @@ export interface paths {
          * Get Cover
          * @description One album and its cover, as the list has it (to change it from the album's page).
          */
-        get: operations["get_cover_api_libraries__library_id__artwork_albums__rating_key__get"];
+        get: operations["get_cover_api_libraries__library_id__artwork_albums__item_key__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4523,7 +4523,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/artwork/albums/{rating_key}/candidates": {
+    "/api/libraries/{library_id}/artwork/albums/{item_key}/candidates": {
         parameters: {
             query?: never;
             header?: never;
@@ -4534,7 +4534,7 @@ export interface paths {
          * Candidates
          * @description Covers for the album from one source (with a note when there are none).
          */
-        get: operations["candidates_api_libraries__library_id__artwork_albums__rating_key__candidates_get"];
+        get: operations["candidates_api_libraries__library_id__artwork_albums__item_key__candidates_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4543,7 +4543,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/artwork/albums/{rating_key}/preview": {
+    "/api/libraries/{library_id}/artwork/albums/{item_key}/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -4556,14 +4556,14 @@ export interface paths {
          * Preview
          * @description The cover as it would be saved (its size in X-Image-Width and X-Image-Height).
          */
-        post: operations["preview_api_libraries__library_id__artwork_albums__rating_key__preview_post"];
+        post: operations["preview_api_libraries__library_id__artwork_albums__item_key__preview_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/artwork/albums/{rating_key}/apply": {
+    "/api/libraries/{library_id}/artwork/albums/{item_key}/apply": {
         parameters: {
             query?: never;
             header?: never;
@@ -4576,14 +4576,14 @@ export interface paths {
          * Apply
          * @description Make the cover the album's poster in Plex.
          */
-        post: operations["apply_api_libraries__library_id__artwork_albums__rating_key__apply_post"];
+        post: operations["apply_api_libraries__library_id__artwork_albums__item_key__apply_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/artwork/albums/{rating_key}/best": {
+    "/api/libraries/{library_id}/artwork/albums/{item_key}/best": {
         parameters: {
             query?: never;
             header?: never;
@@ -4597,7 +4597,7 @@ export interface paths {
          * @description The best match saved to Plex: the biggest cover of this very album (same title and
          *     artist) on Deezer, iTunes, Tidal and the Cover Art Archive, at least 1000 x 1000.
          */
-        post: operations["apply_best_api_libraries__library_id__artwork_albums__rating_key__best_post"];
+        post: operations["apply_best_api_libraries__library_id__artwork_albums__item_key__best_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4626,7 +4626,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/artwork/albums/{rating_key}/keep": {
+    "/api/libraries/{library_id}/artwork/albums/{item_key}/keep": {
         parameters: {
             query?: never;
             header?: never;
@@ -4638,7 +4638,7 @@ export interface paths {
          * Keep
          * @description Mark the cover as fine as it is (or not): kept ones leave the lists to improve.
          */
-        put: operations["keep_api_libraries__library_id__artwork_albums__rating_key__keep_put"];
+        put: operations["keep_api_libraries__library_id__artwork_albums__item_key__keep_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4646,7 +4646,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/library/artists/{rating_key}/fanart/{kind}/choices": {
+    "/api/libraries/{library_id}/library/artists/{item_key}/fanart/{kind}/choices": {
         parameters: {
             query?: never;
             header?: never;
@@ -4659,7 +4659,7 @@ export interface paths {
          *     liked first, and which is chosen. Logos only with a see-through background. The server's
          *     owner only.
          */
-        get: operations["artist_fanart_choices_api_libraries__library_id__library_artists__rating_key__fanart__kind__choices_get"];
+        get: operations["artist_fanart_choices_api_libraries__library_id__library_artists__item_key__fanart__kind__choices_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4668,7 +4668,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/library/artists/{rating_key}/fanart/background/search": {
+    "/api/libraries/{library_id}/library/artists/{item_key}/fanart/background/search": {
         parameters: {
             query?: never;
             header?: never;
@@ -4681,7 +4681,7 @@ export interface paths {
          *     choose one): of the artist, or what `q` asks for. Only ones wide enough for a header,
          *     wide and big ones first. The server's owner only.
          */
-        get: operations["artist_header_search_api_libraries__library_id__library_artists__rating_key__fanart_background_search_get"];
+        get: operations["artist_header_search_api_libraries__library_id__library_artists__item_key__fanart_background_search_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4690,7 +4690,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/library/artists/{rating_key}/fanart/background/draft": {
+    "/api/libraries/{library_id}/library/artists/{item_key}/fanart/background/draft": {
         parameters: {
             query?: never;
             header?: never;
@@ -4703,7 +4703,7 @@ export interface paths {
          *     choose a part of) before saving it: one of fanart.tv's (`id`) or one the image search
          *     found (`token`). Nothing is kept. The server's owner only.
          */
-        get: operations["artist_header_draft_api_libraries__library_id__library_artists__rating_key__fanart_background_draft_get"];
+        get: operations["artist_header_draft_api_libraries__library_id__library_artists__item_key__fanart_background_draft_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4712,7 +4712,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/library/artists/{rating_key}/fanart/background/whole": {
+    "/api/libraries/{library_id}/library/artists/{item_key}/fanart/background/whole": {
         parameters: {
             query?: never;
             header?: never;
@@ -4724,7 +4724,7 @@ export interface paths {
          * @description The artist's header picture before any cutting to a header's shape: for choosing
          *     which part shows. The server's owner only.
          */
-        get: operations["artist_header_whole_api_libraries__library_id__library_artists__rating_key__fanart_background_whole_get"];
+        get: operations["artist_header_whole_api_libraries__library_id__library_artists__item_key__fanart_background_whole_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4733,7 +4733,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/library/artists/{rating_key}/fanart/background/spot": {
+    "/api/libraries/{library_id}/library/artists/{item_key}/fanart/background/spot": {
         parameters: {
             query?: never;
             header?: never;
@@ -4747,7 +4747,7 @@ export interface paths {
          *     (taller sizes grow from it, equally up and down as far as the picture goes). It goes
          *     for whichever picture the header has. The server's owner only.
          */
-        put: operations["artist_header_spot_api_libraries__library_id__library_artists__rating_key__fanart_background_spot_put"];
+        put: operations["artist_header_spot_api_libraries__library_id__library_artists__item_key__fanart_background_spot_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4755,7 +4755,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/library/artists/{rating_key}/fanart/{kind}/choices/{picture_id}": {
+    "/api/libraries/{library_id}/library/artists/{item_key}/fanart/{kind}/choices/{picture_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4766,7 +4766,7 @@ export interface paths {
          * Artist Fanart Choice
          * @description A small copy of one of the pictures listed.
          */
-        get: operations["artist_fanart_choice_api_libraries__library_id__library_artists__rating_key__fanart__kind__choices__picture_id__get"];
+        get: operations["artist_fanart_choice_api_libraries__library_id__library_artists__item_key__fanart__kind__choices__picture_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4775,7 +4775,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/library/artists/{rating_key}/fanart/{kind}": {
+    "/api/libraries/{library_id}/library/artists/{item_key}/fanart/{kind}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4788,25 +4788,25 @@ export interface paths {
          *     the most liked (404: none, or fanart.tv isn't set up). Checked with the server each time
          *     it's shown, since the owner can change it.
          */
-        get: operations["artist_fanart_api_libraries__library_id__library_artists__rating_key__fanart__kind__get"];
+        get: operations["artist_fanart_api_libraries__library_id__library_artists__item_key__fanart__kind__get"];
         /**
          * Choose Artist Fanart
          * @description Make one of fanart.tv's pictures the artist's header picture or logo, in place of the
          *     most liked; or, for a header picture, one the image search found. The server's owner
          *     only.
          */
-        put: operations["choose_artist_fanart_api_libraries__library_id__library_artists__rating_key__fanart__kind__put"];
+        put: operations["choose_artist_fanart_api_libraries__library_id__library_artists__item_key__fanart__kind__put"];
         /**
          * Upload Artist Fanart
          * @description Upload a header picture or a logo for the artist (the raw bytes as the request body);
          *     a logo needs a see-through background. The server's owner only.
          */
-        post: operations["upload_artist_fanart_api_libraries__library_id__library_artists__rating_key__fanart__kind__post"];
+        post: operations["upload_artist_fanart_api_libraries__library_id__library_artists__item_key__fanart__kind__post"];
         /**
          * Unchoose Artist Fanart
          * @description Back to fanart.tv's most liked. The server's owner only.
          */
-        delete: operations["unchoose_artist_fanart_api_libraries__library_id__library_artists__rating_key__fanart__kind__delete"];
+        delete: operations["unchoose_artist_fanart_api_libraries__library_id__library_artists__item_key__fanart__kind__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4833,7 +4833,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/artwork/artists/{rating_key}": {
+    "/api/libraries/{library_id}/artwork/artists/{item_key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4844,7 +4844,7 @@ export interface paths {
          * Get Artist Artwork
          * @description One artist and their artwork: for changing their picture from their own page.
          */
-        get: operations["get_artist_artwork_api_libraries__library_id__artwork_artists__rating_key__get"];
+        get: operations["get_artist_artwork_api_libraries__library_id__artwork_artists__item_key__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4873,7 +4873,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/artwork/artists/{rating_key}/status": {
+    "/api/libraries/{library_id}/artwork/artists/{item_key}/status": {
         parameters: {
             query?: never;
             header?: never;
@@ -4882,7 +4882,7 @@ export interface paths {
         };
         get?: never;
         /** Put Status */
-        put: operations["put_status_api_libraries__library_id__artwork_artists__rating_key__status_put"];
+        put: operations["put_status_api_libraries__library_id__artwork_artists__item_key__status_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4890,7 +4890,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/artwork/artists/{rating_key}/candidates": {
+    "/api/libraries/{library_id}/artwork/artists/{item_key}/candidates": {
         parameters: {
             query?: never;
             header?: never;
@@ -4898,7 +4898,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Candidates */
-        get: operations["get_candidates_api_libraries__library_id__artwork_artists__rating_key__candidates_get"];
+        get: operations["get_candidates_api_libraries__library_id__artwork_artists__item_key__candidates_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4948,7 +4948,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/artwork/artists/{rating_key}/preview": {
+    "/api/libraries/{library_id}/artwork/artists/{item_key}/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -4961,14 +4961,14 @@ export interface paths {
          * Preview
          * @description The poster as it would be applied (1000 x 1000 JPEG).
          */
-        post: operations["preview_api_libraries__library_id__artwork_artists__rating_key__preview_post"];
+        post: operations["preview_api_libraries__library_id__artwork_artists__item_key__preview_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/artwork/artists/{rating_key}/apply": {
+    "/api/libraries/{library_id}/artwork/artists/{item_key}/apply": {
         parameters: {
             query?: never;
             header?: never;
@@ -4981,7 +4981,7 @@ export interface paths {
          * Apply
          * @description Make the rendered image the artist's poster in Plex.
          */
-        post: operations["apply_api_libraries__library_id__artwork_artists__rating_key__apply_post"];
+        post: operations["apply_api_libraries__library_id__artwork_artists__item_key__apply_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5334,7 +5334,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/live/artists/{library_id}/{rating_key}/gigs": {
+    "/api/live/artists/{library_id}/{item_key}/gigs": {
         parameters: {
             query?: never;
             header?: never;
@@ -5345,7 +5345,7 @@ export interface paths {
          * Artist Gigs
          * @description One library artist's upcoming gigs (for their page).
          */
-        get: operations["artist_gigs_api_live_artists__library_id___rating_key__gigs_get"];
+        get: operations["artist_gigs_api_live_artists__library_id___item_key__gigs_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6274,7 +6274,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/sonic/tracks/{rating_key}": {
+    "/api/libraries/{library_id}/sonic/tracks/{item_key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -6282,7 +6282,7 @@ export interface paths {
             cookie?: never;
         };
         /** Track Sound */
-        get: operations["track_sound_api_libraries__library_id__sonic_tracks__rating_key__get"];
+        get: operations["track_sound_api_libraries__library_id__sonic_tracks__item_key__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6291,7 +6291,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/sonic/tracks/{rating_key}/sounds-like": {
+    "/api/libraries/{library_id}/sonic/tracks/{item_key}/sounds-like": {
         parameters: {
             query?: never;
             header?: never;
@@ -6304,7 +6304,7 @@ export interface paths {
          *     first; none when the track isn't analysed. `by` picks which of the analysis's sets of
          *     numbers to compare with.
          */
-        get: operations["sounds_like_api_libraries__library_id__sonic_tracks__rating_key__sounds_like_get"];
+        get: operations["sounds_like_api_libraries__library_id__sonic_tracks__item_key__sounds_like_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8333,7 +8333,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/cast/tv/{grant}/{rating_key}.mp4": {
+    "/api/cast/tv/{grant}/{item_key}.mp4": {
         parameters: {
             query?: never;
             header?: never;
@@ -8344,7 +8344,7 @@ export interface paths {
          * Airplay Screen
          * @description A track as a still now-playing video, for an Apple TV, in ranges.
          */
-        get: operations["airplay_screen_api_cast_tv__grant___rating_key__mp4_get"];
+        get: operations["airplay_screen_api_cast_tv__grant___item_key__mp4_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9388,7 +9388,7 @@ export interface components {
         AirPlayOut: {
             /**
              * Base
-             * @description Where a track's screen is: {base}/{rating_key}.mp4 (?l=1 for a lossless file), for 12 hours, at the address the app was opened at.
+             * @description Where a track's screen is: {base}/{item_key}.mp4 (?l=1 for a lossless file), for 12 hours, at the address the app was opened at.
              */
             base: string;
         };
@@ -9443,8 +9443,8 @@ export interface components {
         };
         /** AlbumColourOut */
         AlbumColourOut: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Thumb */
@@ -9461,8 +9461,8 @@ export interface components {
         };
         /** AlbumCoverOut */
         AlbumCoverOut: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Artist */
@@ -9515,8 +9515,8 @@ export interface components {
         };
         /** AlbumDetail */
         AlbumDetail: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Year */
@@ -9570,8 +9570,8 @@ export interface components {
             released: string | null;
             /** Studio */
             studio: string | null;
-            /** Artist Rating Key */
-            artist_rating_key: number | null;
+            /** Artist Item Key */
+            artist_item_key: number | null;
             /** Artist Title */
             artist_title: string | null;
             /** Tags */
@@ -9635,16 +9635,16 @@ export interface components {
          * @description An album with scanned files, and how many of them need a look, per kind.
          */
         AlbumIssues: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Year */
             year: number | null;
             /** Thumb */
             thumb: string | null;
-            /** Artist Rating Key */
-            artist_rating_key: number | null;
+            /** Artist Item Key */
+            artist_item_key: number | null;
             /** Artist Title */
             artist_title: string | null;
             /** Files */
@@ -9753,8 +9753,8 @@ export interface components {
          * @description The artist's album before or after one, by release date (for autoplay).
          */
         AlbumNeighbourOut: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Year */
@@ -9782,8 +9782,8 @@ export interface components {
         };
         /** AlbumSoundOut */
         AlbumSoundOut: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Artist */
@@ -9808,8 +9808,8 @@ export interface components {
         };
         /** AlbumSummary */
         AlbumSummary: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Year */
@@ -9847,8 +9847,8 @@ export interface components {
         };
         /** AlbumTracklist */
         AlbumTracklist: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /**
              * Studio
              * @description The record label, as Plex has it.
@@ -9937,8 +9937,8 @@ export interface components {
          * @description An album by someone else that the artist is on.
          */
         AppearsOnAlbum: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Year */
@@ -9973,8 +9973,8 @@ export interface components {
             video?: string | null;
             /** @description How many of its songs have lyrics in their files; None: the lyrics icons preference is off, or none of its files have been read. */
             lyrics?: components["schemas"]["AlbumLyricsOut"] | null;
-            /** Artist Rating Key */
-            artist_rating_key: number | null;
+            /** Artist Item Key */
+            artist_item_key: number | null;
             /** Artist Title */
             artist_title: string | null;
             /**
@@ -9993,8 +9993,8 @@ export interface components {
         };
         /** AppearsOnSong */
         AppearsOnSong: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
         };
@@ -10174,8 +10174,8 @@ export interface components {
          * @description A song by the artist that's a cover (its oldest release in the library).
          */
         ArtistCover: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /**
@@ -10183,10 +10183,10 @@ export interface components {
              * @description Who the song credits, when that isn't the artist whose page it is (Various Artists, "Radiohead & Friends").
              */
             artist?: string | null;
-            /** Artist Rating Key */
-            artist_rating_key?: number | null;
-            /** Album Rating Key */
-            album_rating_key: number | null;
+            /** Artist Item Key */
+            artist_item_key?: number | null;
+            /** Album Item Key */
+            album_item_key: number | null;
             /** Album Title */
             album_title: string | null;
             /** Year */
@@ -10208,8 +10208,8 @@ export interface components {
         };
         /** ArtistDetail */
         ArtistDetail: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Thumb */
@@ -10286,8 +10286,8 @@ export interface components {
          *     it (by Plex's similar lists, either way: they list it, or it lists them).
          */
         ArtistLinksOut: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Thumb */
@@ -10299,8 +10299,8 @@ export interface components {
         };
         /** ArtistNeighbourOut */
         ArtistNeighbourOut: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
         };
@@ -10374,8 +10374,8 @@ export interface components {
         };
         /** ArtistSummary */
         ArtistSummary: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Thumb */
@@ -10396,8 +10396,8 @@ export interface components {
         };
         /** ArtworkArtistOut */
         ArtworkArtistOut: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Thumb */
@@ -10565,8 +10565,8 @@ export interface components {
         };
         /** BackgroundCover */
         BackgroundCover: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Thumb */
             thumb: string;
             /**
@@ -10580,8 +10580,8 @@ export interface components {
              * @description Its album artist.
              */
             artist?: string | null;
-            /** Artist Rating Key */
-            artist_rating_key?: number | null;
+            /** Artist Item Key */
+            artist_item_key?: number | null;
         };
         /**
          * BackgroundSettings
@@ -10642,10 +10642,10 @@ export interface components {
             /** Founder */
             founder: boolean;
             /**
-             * Rating Key
+             * Item Key
              * @description Their own artist page in the library, if any.
              */
-            rating_key: number | null;
+            item_key: number | null;
             /**
              * Bio
              * @description The start of their English Wikipedia article.
@@ -10691,10 +10691,10 @@ export interface components {
              */
             show: "needs" | "missing" | "low" | "ok";
             /**
-             * Rating Keys
+             * Item Keys
              * @description These albums instead (the ticked ones).
              */
-            rating_keys?: number[] | null;
+            item_keys?: number[] | null;
             /** Q */
             q?: string | null;
             /**
@@ -10744,8 +10744,8 @@ export interface components {
         };
         /** CastMediaIn */
         CastMediaIn: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
         };
         /** CastMediaOut */
         CastMediaOut: {
@@ -11093,20 +11093,20 @@ export interface components {
              */
             source: string;
             /**
-             * Artist Rating Key
+             * Artist Item Key
              * @description The original artist, when they're in the library.
              */
-            artist_rating_key?: number | null;
+            artist_item_key?: number | null;
             /**
-             * Original Rating Key
+             * Original Item Key
              * @description The original song in the library (its oldest release), when it's there.
              */
-            original_rating_key?: number | null;
+            original_item_key?: number | null;
             /**
-             * Original Album Rating Key
+             * Original Album Item Key
              * @description Its album.
              */
-            original_album_rating_key?: number | null;
+            original_album_item_key?: number | null;
             /**
              * Original Versions
              * @description Releases of the original song in the library.
@@ -11117,10 +11117,10 @@ export interface components {
         /** CoverOriginalIn */
         CoverOriginalIn: {
             /**
-             * Rating Key
+             * Item Key
              * @description The library song that's the original; None: none of them (no artist).
              */
-            rating_key: number | null;
+            item_key: number | null;
             /**
              * Cover
              * @description False: it isn't a cover (the artist's own song), whatever the sources say.
@@ -11321,10 +11321,10 @@ export interface components {
             /** Name */
             name: string;
             /**
-             * Rating Key
+             * Item Key
              * @description Their page, when they're in the library.
              */
-            rating_key: number | null;
+            item_key: number | null;
             /** Thumb */
             thumb: string | null;
             /**
@@ -11347,8 +11347,8 @@ export interface components {
              * @description Whose song it is.
              */
             artist: string | null;
-            /** Artist Rating Key */
-            artist_rating_key: number | null;
+            /** Artist Item Key */
+            artist_item_key: number | null;
             /**
              * Versions
              * @description Covers of it in the library.
@@ -11399,8 +11399,8 @@ export interface components {
          *     release).
          */
         CoveredSong: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /**
@@ -11408,10 +11408,10 @@ export interface components {
              * @description Who covered it.
              */
             artist: string | null;
-            /** Artist Rating Key */
-            artist_rating_key: number | null;
-            /** Album Rating Key */
-            album_rating_key: number | null;
+            /** Artist Item Key */
+            artist_item_key: number | null;
+            /** Album Item Key */
+            album_item_key: number | null;
             /** Album Title */
             album_title: string | null;
             /** Year */
@@ -11422,12 +11422,12 @@ export interface components {
              */
             original_title: string | null;
             /**
-             * Original Rating Key
+             * Original Item Key
              * @description The artist's own recording in the library (oldest release).
              */
-            original_rating_key?: number | null;
-            /** Original Album Rating Key */
-            original_album_rating_key?: number | null;
+            original_item_key?: number | null;
+            /** Original Album Item Key */
+            original_album_item_key?: number | null;
             /**
              * Original Versions
              * @description Releases of it in the library.
@@ -11493,10 +11493,10 @@ export interface components {
             /** Listens */
             listens: number;
             /**
-             * Rating Key
+             * Item Key
              * @description The library artist, when one matches.
              */
-            rating_key: number | null;
+            item_key: number | null;
             /** Thumb */
             thumb: string | null;
         };
@@ -11549,8 +11549,8 @@ export interface components {
              * @description The day's most played album.
              */
             album: string | null;
-            /** Album Rating Key */
-            album_rating_key: number | null;
+            /** Album Item Key */
+            album_item_key: number | null;
             /** Album Thumb */
             album_thumb: string | null;
             /**
@@ -11693,10 +11693,10 @@ export interface components {
              */
             kbps: number | null;
             /**
-             * Rating Key
+             * Item Key
              * @description The Plex track, if Plex has it.
              */
-            rating_key: number | null;
+            item_key: number | null;
             /** Title */
             title: string | null;
             /** Artist */
@@ -11816,18 +11816,18 @@ export interface components {
         };
         /** FanartJobIn */
         FanartJobIn: {
-            /** Rating Keys */
-            rating_keys?: number[] | null;
+            /** Item Keys */
+            item_keys?: number[] | null;
             /**
              * Status
-             * @description Without rating_keys: every artist with this status.
+             * @description Without item_keys: every artist with this status.
              * @default none
              * @enum {string}
              */
             status: "none" | "custom" | "done" | "all";
             /**
              * Q
-             * @description Without rating_keys: names containing this.
+             * @description Without item_keys: names containing this.
              */
             q?: string | null;
         };
@@ -12177,8 +12177,8 @@ export interface components {
         };
         /** GameSearchItem */
         GameSearchItem: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /**
              * Kind
              * @enum {string}
@@ -12254,8 +12254,8 @@ export interface components {
             name: string;
             /** Library Id */
             library_id?: number | null;
-            /** Rating Key */
-            rating_key?: number | null;
+            /** Item Key */
+            item_key?: number | null;
         };
         /** GigFromLiveIn */
         GigFromLiveIn: {
@@ -12634,8 +12634,8 @@ export interface components {
             gigs: number;
             /** Library Id */
             library_id: number | null;
-            /** Rating Key */
-            rating_key: number | null;
+            /** Item Key */
+            item_key: number | null;
         };
         /** GigTopVenue */
         GigTopVenue: {
@@ -12816,8 +12816,8 @@ export interface components {
              * @enum {string}
              */
             kind: "album" | "artist" | "track";
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Subtitle */
@@ -12973,13 +12973,13 @@ export interface components {
         ImportItemIn: {
             /** Index */
             index: number;
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
         };
         /** ImportMatchOut */
         ImportMatchOut: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Thumb */
@@ -13823,8 +13823,8 @@ export interface components {
             headliner: boolean;
             /** Library Id */
             library_id?: number | null;
-            /** Rating Key */
-            rating_key?: number | null;
+            /** Item Key */
+            item_key?: number | null;
         };
         /** LiveCalendarOut */
         LiveCalendarOut: {
@@ -14703,8 +14703,8 @@ export interface components {
          * @description One of two artists or albums that may be the same.
          */
         MergeSide: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /**
@@ -15034,8 +15034,8 @@ export interface components {
             change: "adds" | "more" | "changes";
             /** Library Id */
             library_id: number;
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /**
@@ -15074,8 +15074,8 @@ export interface components {
         };
         /** MissingArtistOut */
         MissingArtistOut: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Name */
             name: string;
             /** Thumb */
@@ -15256,8 +15256,8 @@ export interface components {
         };
         /** MixSongOut */
         MixSongOut: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Artist */
@@ -15272,15 +15272,15 @@ export interface components {
          * @description The song playing, and the songs already in the queue around it (not picked again).
          */
         MoarIn: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Exclude */
             exclude?: number[];
         };
         /** MoarOut */
         MoarOut: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Artist */
@@ -15587,8 +15587,8 @@ export interface components {
         };
         /** NewsArtistOut */
         NewsArtistOut: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Name */
             name: string;
         };
@@ -16885,10 +16885,10 @@ export interface components {
         /** PlaylistAddIn */
         PlaylistAddIn: {
             /**
-             * Rating Keys
+             * Item Keys
              * @description Songs, in order.
              */
-            rating_keys: number[];
+            item_keys: number[];
         };
         /**
          * PlaylistArt
@@ -17042,13 +17042,13 @@ export interface components {
         PlaylistImportIn: {
             /** Name */
             name: string;
-            /** Rating Keys */
-            rating_keys: number[];
+            /** Item Keys */
+            item_keys: number[];
         };
         /** PlaylistImportMatch */
         PlaylistImportMatch: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Artist */
@@ -17202,8 +17202,8 @@ export interface components {
         };
         /** PlaylistSong */
         PlaylistSong: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Artist */
@@ -17252,10 +17252,10 @@ export interface components {
         /** PlaylistTracksIn */
         PlaylistTracksIn: {
             /**
-             * Rating Keys
+             * Item Keys
              * @description Every track it should have, in order.
              */
-            rating_keys: number[];
+            item_keys: number[];
         };
         /** PlexCaptureOut */
         PlexCaptureOut: {
@@ -17368,8 +17368,8 @@ export interface components {
         };
         /** PopularityPreviewItem */
         PopularityPreviewItem: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Popularity */
@@ -17544,8 +17544,8 @@ export interface components {
         };
         /** PreviewOut */
         PreviewOut: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /**
              * Url
              * @description The clip (AAC in MP4, 40 seconds).
@@ -17671,8 +17671,8 @@ export interface components {
          * @description Songs to put into the queue, kept in this order: after an item, or at the end.
          */
         QueueAdd: {
-            /** Rating Keys */
-            rating_keys: number[];
+            /** Item Keys */
+            item_keys: number[];
             /**
              * After Item Id
              * @description None: at the end.
@@ -17689,8 +17689,8 @@ export interface components {
              * @enum {string}
              */
             kind: "songs" | "album" | "playlist" | "artist";
-            /** Rating Keys */
-            rating_keys?: number[];
+            /** Item Keys */
+            item_keys?: number[];
             /**
              * Key
              * @description The album, playlist or artist.
@@ -17702,10 +17702,10 @@ export interface components {
              */
             shuffle: boolean;
             /**
-             * Start Rating Key
+             * Start Item Key
              * @description Start at this song.
              */
-            start_rating_key?: number | null;
+            start_item_key?: number | null;
         };
         /**
          * QueueItemOut
@@ -17717,8 +17717,8 @@ export interface components {
              * @description The item's id in the queue (a song can be in it twice).
              */
             item_id: number;
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /**
              * Colour
              * @description Its album cover's main colour (#rrggbb), when worked out.
@@ -17737,10 +17737,10 @@ export interface components {
              * @description Its album's year.
              */
             year?: number | null;
-            /** Album Rating Key */
-            album_rating_key: number | null;
-            /** Artist Rating Key */
-            artist_rating_key: number | null;
+            /** Album Item Key */
+            album_item_key: number | null;
+            /** Artist Item Key */
+            artist_item_key: number | null;
             /** Duration Ms */
             duration_ms: number | null;
             /** Thumb */
@@ -17861,8 +17861,8 @@ export interface components {
         };
         /** RadioSong */
         RadioSong: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Artist */
@@ -17977,8 +17977,8 @@ export interface components {
         };
         /** RateItemOut */
         RateItemOut: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /**
              * Kind
              * @enum {string}
@@ -17998,8 +17998,8 @@ export interface components {
             artist_key?: number | null;
             /** Album Title */
             album_title: string | null;
-            /** Album Rating Key */
-            album_rating_key: number | null;
+            /** Album Item Key */
+            album_item_key: number | null;
             /**
              * Thumb
              * @description Album cover for songs.
@@ -18063,8 +18063,8 @@ export interface components {
         };
         /** RatedItemOut */
         RatedItemOut: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /**
              * Kind
              * @enum {string}
@@ -18112,8 +18112,8 @@ export interface components {
         };
         /** RatingIn */
         RatingIn: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /**
              * Rating
              * @description 0-10 (half stars = 1); None clears.
@@ -18122,8 +18122,8 @@ export interface components {
         };
         /** RatingOut */
         RatingOut: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /**
              * Item Type
              * @enum {string}
@@ -18137,8 +18137,8 @@ export interface components {
          * @description An album or artist recently added to Plex.
          */
         RecentItem: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /**
@@ -18191,16 +18191,16 @@ export interface components {
         };
         /** RediscoverSongOut */
         RediscoverSongOut: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Artist */
             artist: string | null;
             /** Album */
             album: string | null;
-            /** Album Rating Key */
-            album_rating_key: number | null;
+            /** Album Item Key */
+            album_item_key: number | null;
             /** Thumb */
             thumb: string | null;
             /** Rating */
@@ -18215,15 +18215,15 @@ export interface components {
              */
             hidden: boolean;
             /**
-             * Artist Rating Key
+             * Artist Item Key
              * @description The album's artist.
              */
-            artist_rating_key?: number | null;
+            artist_item_key?: number | null;
         };
         /** ReleaseArtistOut */
         ReleaseArtistOut: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Name */
             name: string;
             /** Thumb */
@@ -18296,8 +18296,8 @@ export interface components {
         };
         /** ReleasedAlbum */
         ReleasedAlbum: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Thumb */
@@ -18508,10 +18508,10 @@ export interface components {
             /** Listening Ms */
             listening_ms: number;
             /**
-             * Rating Key
+             * Item Key
              * @description Library artist or album (songs: the album).
              */
-            rating_key: number | null;
+            item_key: number | null;
             /** Thumb */
             thumb: string | null;
             /**
@@ -18680,16 +18680,16 @@ export interface components {
          *     release).
          */
         SameTitleSong: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Artist */
             artist: string | null;
-            /** Artist Rating Key */
-            artist_rating_key: number | null;
-            /** Album Rating Key */
-            album_rating_key: number | null;
+            /** Artist Item Key */
+            artist_item_key: number | null;
+            /** Album Item Key */
+            album_item_key: number | null;
             /** Album Title */
             album_title: string | null;
             /** Album Thumb */
@@ -18865,10 +18865,10 @@ export interface components {
              */
             library_id?: number | null;
             /**
-             * Rating Key
+             * Item Key
              * @description Linking: the library artist.
              */
-            rating_key?: number | null;
+            item_key?: number | null;
         };
         /**
          * ScrobbledChoiceOut
@@ -18884,8 +18884,8 @@ export interface components {
             hidden: boolean;
             /** Library Id */
             library_id?: number | null;
-            /** Rating Key */
-            rating_key?: number | null;
+            /** Item Key */
+            item_key?: number | null;
             /**
              * Linked To
              * @description The library artist's name.
@@ -18894,8 +18894,8 @@ export interface components {
         };
         /** SearchHit */
         SearchHit: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Thumb */
@@ -18906,10 +18906,10 @@ export interface components {
              */
             subtitle: string | null;
             /**
-             * Album Rating Key
+             * Album Item Key
              * @description Songs: their album.
              */
-            album_rating_key?: number | null;
+            album_item_key?: number | null;
         };
         /** SearchResultOut */
         SearchResultOut: {
@@ -18945,8 +18945,8 @@ export interface components {
         };
         /** SeedArtist */
         SeedArtist: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Thumb */
@@ -18954,8 +18954,8 @@ export interface components {
         };
         /** SeedTrack */
         SeedTrack: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Artist */
@@ -18967,8 +18967,8 @@ export interface components {
         };
         /** SeenLiveArtist */
         SeenLiveArtist: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Thumb */
@@ -19095,8 +19095,8 @@ export interface components {
         };
         /** SessionSong */
         SessionSong: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Artist */
@@ -19215,10 +19215,10 @@ export interface components {
              */
             kind: "album" | "song" | "tape" | "cd";
             /**
-             * Rating Key
+             * Item Key
              * @description The album or song; a mix's playlist (its id), or 0 for one made from scratch.
              */
-            rating_key: number;
+            item_key: number;
             /**
              * Expiry
              * @default never
@@ -19543,8 +19543,8 @@ export interface components {
         SimilarArtistOut: {
             /** Name */
             name: string;
-            /** Rating Key */
-            rating_key: number | null;
+            /** Item Key */
+            item_key: number | null;
         };
         /** SkipAlbumsIn */
         SkipAlbumsIn: {
@@ -19583,8 +19583,8 @@ export interface components {
         };
         /** SkippedItemOut */
         SkippedItemOut: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Name */
             name: string;
             /** Artist */
@@ -19626,8 +19626,8 @@ export interface components {
          * @description A release a live album's or a compilation's songs first came out on.
          */
         SongSource: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /**
@@ -19654,12 +19654,12 @@ export interface components {
         };
         /** SongVersion */
         SongVersion: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
-            /** Album Rating Key */
-            album_rating_key: number | null;
+            /** Album Item Key */
+            album_item_key: number | null;
             /** Album Title */
             album_title: string | null;
             /** Album Thumb */
@@ -19798,8 +19798,8 @@ export interface components {
         };
         /** SonicDialArtistOut */
         SonicDialArtistOut: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
         };
@@ -20132,8 +20132,8 @@ export interface components {
         };
         /** SonicRoundTrackOut */
         SonicRoundTrackOut: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Artist */
@@ -20226,8 +20226,8 @@ export interface components {
         };
         /** SoundsLikeOut */
         SoundsLikeOut: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Artist */
@@ -20244,8 +20244,8 @@ export interface components {
          * @description A song on the album, as the album has it.
          */
         SourceSong: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Disc */
@@ -20481,8 +20481,8 @@ export interface components {
         SuggestionSourceOut: {
             /** Name */
             name: string;
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
         };
         /** SyncIn */
         SyncIn: {
@@ -20552,8 +20552,8 @@ export interface components {
         };
         /** TagAlbum */
         TagAlbum: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Year */
@@ -20588,8 +20588,8 @@ export interface components {
             video?: string | null;
             /** @description How many of its songs have lyrics in their files; None: the lyrics icons preference is off, or none of its files have been read. */
             lyrics?: components["schemas"]["AlbumLyricsOut"] | null;
-            /** Artist Rating Key */
-            artist_rating_key: number | null;
+            /** Artist Item Key */
+            artist_item_key: number | null;
             /** Artist Title */
             artist_title: string | null;
         };
@@ -20601,8 +20601,8 @@ export interface components {
             file_id: number | null;
             /** Path */
             path: string;
-            /** Rating Key */
-            rating_key: number | null;
+            /** Item Key */
+            item_key: number | null;
             /** Field */
             field: string;
             /** Old Value */
@@ -20859,18 +20859,18 @@ export interface components {
          *     picked at random (per artist) from several.
          */
         TextJobIn: {
-            /** Rating Keys */
-            rating_keys?: number[] | null;
+            /** Item Keys */
+            item_keys?: number[] | null;
             /**
              * Status
-             * @description Without rating_keys: every artist with this status.
+             * @description Without item_keys: every artist with this status.
              * @default none
              * @enum {string}
              */
             status: "none" | "custom" | "done" | "all";
             /**
              * Q
-             * @description Without rating_keys: names containing this.
+             * @description Without item_keys: names containing this.
              */
             q?: string | null;
             /** Fonts */
@@ -21127,8 +21127,8 @@ export interface components {
             queue_id: number;
             /** Item Id */
             item_id: number;
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /**
              * Queue Version
              * @default 1
@@ -21172,10 +21172,10 @@ export interface components {
              */
             artist?: string | null;
             /**
-             * Rating Key
+             * Item Key
              * @description The album or the artist.
              */
-            rating_key: number;
+            item_key: number;
             /** Artist Key */
             artist_key?: number | null;
             /** Thumb */
@@ -21272,22 +21272,22 @@ export interface components {
              */
             previous_rank: number | null;
             /**
-             * Rating Key
+             * Item Key
              * @description Library artist / album (for tracks: album).
              */
-            rating_key: number | null;
+            item_key: number | null;
             /** Thumb */
             thumb: string | null;
             /**
-             * Track Rating Key
+             * Track Item Key
              * @description Tracks: the song itself in the library (one release of it).
              */
-            track_rating_key?: number | null;
+            track_item_key?: number | null;
             /**
-             * Artist Rating Key
+             * Artist Item Key
              * @description Tracks: the album's artist in the library.
              */
-            artist_rating_key?: number | null;
+            artist_item_key?: number | null;
         };
         /** TrackCover */
         TrackCover: {
@@ -21298,8 +21298,8 @@ export interface components {
         };
         /** TrackFileOut */
         TrackFileOut: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /**
              * File Id
              * @description The music file, for edits.
@@ -21375,8 +21375,8 @@ export interface components {
         };
         /** TrackOut */
         TrackOut: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Original Title */
@@ -21393,17 +21393,17 @@ export interface components {
             user_rating: number | null;
             /** Plays */
             plays: number;
-            /** Album Rating Key */
-            album_rating_key: number | null;
+            /** Album Item Key */
+            album_item_key: number | null;
             /** Album Title */
             album_title: string | null;
             /** Album Thumb */
             album_thumb: string | null;
             /**
-             * Artist Rating Key
+             * Artist Item Key
              * @description The album's artist (Plex's grandparent), for the song's menu.
              */
-            artist_rating_key?: number | null;
+            artist_item_key?: number | null;
             /**
              * Listens
              * @description Your listens of this song (all sources).
@@ -21429,8 +21429,8 @@ export interface components {
          * @description A row on Play's Tracks page: everything its columns can show.
          */
         TrackRow: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /**
@@ -21439,14 +21439,14 @@ export interface components {
              */
             artist: string | null;
             /**
-             * Artist Rating Key
+             * Artist Item Key
              * @description The album's artist.
              */
-            artist_rating_key: number | null;
+            artist_item_key: number | null;
             /** Album Title */
             album_title: string | null;
-            /** Album Rating Key */
-            album_rating_key: number | null;
+            /** Album Item Key */
+            album_item_key: number | null;
             /** Album Thumb */
             album_thumb: string | null;
             /**
@@ -21553,8 +21553,8 @@ export interface components {
         };
         /** TracklistTrack */
         TracklistTrack: {
-            /** Rating Key */
-            rating_key: number;
+            /** Item Key */
+            item_key: number;
             /** Title */
             title: string;
             /** Duration Ms */
@@ -23076,13 +23076,13 @@ export interface operations {
             };
         };
     };
-    cover_originals_api_libraries__library_id__library_tracks__rating_key__originals_get: {
+    cover_originals_api_libraries__library_id__library_tracks__item_key__originals_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -23108,13 +23108,13 @@ export interface operations {
             };
         };
     };
-    choose_cover_original_api_libraries__library_id__library_tracks__rating_key__original_put: {
+    choose_cover_original_api_libraries__library_id__library_tracks__item_key__original_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -23144,13 +23144,13 @@ export interface operations {
             };
         };
     };
-    forget_cover_mark_api_libraries__library_id__library_tracks__rating_key__original_delete: {
+    forget_cover_mark_api_libraries__library_id__library_tracks__item_key__original_delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -23176,13 +23176,13 @@ export interface operations {
             };
         };
     };
-    song_versions_api_libraries__library_id__library_tracks__rating_key__versions_get: {
+    song_versions_api_libraries__library_id__library_tracks__item_key__versions_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -23316,7 +23316,7 @@ export interface operations {
             };
         };
     };
-    get_album_api_libraries__library_id__library_albums__rating_key__get: {
+    get_album_api_libraries__library_id__library_albums__item_key__get: {
         parameters: {
             query?: {
                 /** @description IANA time zone for yearly counts */
@@ -23325,7 +23325,7 @@ export interface operations {
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -23351,13 +23351,13 @@ export interface operations {
             };
         };
     };
-    album_video_api_libraries__library_id__library_albums__rating_key__video_get: {
+    album_video_api_libraries__library_id__library_albums__item_key__video_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -23455,13 +23455,13 @@ export interface operations {
             };
         };
     };
-    artist_neighbours_api_libraries__library_id__library_artists__rating_key__neighbours_get: {
+    artist_neighbours_api_libraries__library_id__library_artists__item_key__neighbours_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -23487,13 +23487,13 @@ export interface operations {
             };
         };
     };
-    get_artist_appears_on_api_libraries__library_id__library_artists__rating_key__appears_on_get: {
+    get_artist_appears_on_api_libraries__library_id__library_artists__item_key__appears_on_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -23519,13 +23519,13 @@ export interface operations {
             };
         };
     };
-    get_artist_covers_api_libraries__library_id__library_artists__rating_key__covers_get: {
+    get_artist_covers_api_libraries__library_id__library_artists__item_key__covers_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -23551,13 +23551,13 @@ export interface operations {
             };
         };
     };
-    get_artist_members_api_libraries__library_id__library_artists__rating_key__members_get: {
+    get_artist_members_api_libraries__library_id__library_artists__item_key__members_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -23583,7 +23583,7 @@ export interface operations {
             };
         };
     };
-    get_artist_api_libraries__library_id__library_artists__rating_key__get: {
+    get_artist_api_libraries__library_id__library_artists__item_key__get: {
         parameters: {
             query?: {
                 /** @description IANA time zone for yearly counts */
@@ -23592,7 +23592,7 @@ export interface operations {
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -23652,13 +23652,13 @@ export interface operations {
             };
         };
     };
-    sounds_like_api_libraries__library_id__library_artists__rating_key__sounds_like_get: {
+    sounds_like_api_libraries__library_id__library_artists__item_key__sounds_like_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -24717,14 +24717,14 @@ export interface operations {
             };
         };
     };
-    hide_song_api_stats_rediscover_hidden__rating_key__put: {
+    hide_song_api_stats_rediscover_hidden__item_key__put: {
         parameters: {
             query: {
                 library_id: number;
             };
             header?: never;
             path: {
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -24748,14 +24748,14 @@ export interface operations {
             };
         };
     };
-    show_song_api_stats_rediscover_hidden__rating_key__delete: {
+    show_song_api_stats_rediscover_hidden__item_key__delete: {
         parameters: {
             query: {
                 library_id: number;
             };
             header?: never;
             path: {
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -25004,13 +25004,13 @@ export interface operations {
             };
         };
     };
-    undo_item_api_libraries__library_id__ratings__rating_key__undo_post: {
+    undo_item_api_libraries__library_id__ratings__item_key__undo_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -25036,13 +25036,13 @@ export interface operations {
             };
         };
     };
-    item_rating_api_libraries__library_id__ratings__rating_key__get: {
+    item_rating_api_libraries__library_id__ratings__item_key__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -26289,7 +26289,7 @@ export interface operations {
             };
         };
     };
-    stream_api_libraries__library_id__player_tracks__rating_key__stream_get: {
+    stream_api_libraries__library_id__player_tracks__item_key__stream_get: {
         parameters: {
             query: {
                 player: string;
@@ -26299,7 +26299,7 @@ export interface operations {
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -26323,7 +26323,7 @@ export interface operations {
             };
         };
     };
-    album_neighbour_api_libraries__library_id__player_albums__rating_key__neighbour_get: {
+    album_neighbour_api_libraries__library_id__player_albums__item_key__neighbour_get: {
         parameters: {
             query?: {
                 direction?: string;
@@ -26332,7 +26332,7 @@ export interface operations {
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -26391,13 +26391,13 @@ export interface operations {
             };
         };
     };
-    levels_api_libraries__library_id__player_tracks__rating_key__levels_get: {
+    levels_api_libraries__library_id__player_tracks__item_key__levels_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -26423,13 +26423,13 @@ export interface operations {
             };
         };
     };
-    lyrics_api_libraries__library_id__player_tracks__rating_key__lyrics_get: {
+    lyrics_api_libraries__library_id__player_tracks__item_key__lyrics_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -27146,13 +27146,13 @@ export interface operations {
             };
         };
     };
-    preview_info_api_libraries__library_id__tracks__rating_key__preview_get: {
+    preview_info_api_libraries__library_id__tracks__item_key__preview_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -27178,13 +27178,13 @@ export interface operations {
             };
         };
     };
-    preview_file_api_libraries__library_id__tracks__rating_key__preview_m4a_get: {
+    preview_file_api_libraries__library_id__tracks__item_key__preview_m4a_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -27214,7 +27214,7 @@ export interface operations {
         parameters: {
             query: {
                 mode: "track" | "album" | "artist";
-                rating_key: number;
+                item_key: number;
             };
             header?: never;
             path: {
@@ -27793,13 +27793,13 @@ export interface operations {
             };
         };
     };
-    artist_gigs_api_gigs_artist__library_id___rating_key__get: {
+    artist_gigs_api_gigs_artist__library_id___item_key__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -29966,13 +29966,13 @@ export interface operations {
             };
         };
     };
-    get_cover_api_libraries__library_id__artwork_albums__rating_key__get: {
+    get_cover_api_libraries__library_id__artwork_albums__item_key__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -29998,7 +29998,7 @@ export interface operations {
             };
         };
     };
-    candidates_api_libraries__library_id__artwork_albums__rating_key__candidates_get: {
+    candidates_api_libraries__library_id__artwork_albums__item_key__candidates_get: {
         parameters: {
             query: {
                 source: "coverartarchive" | "deezer" | "itunes" | "tidal" | "fanart" | "search";
@@ -30008,7 +30008,7 @@ export interface operations {
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -30034,13 +30034,13 @@ export interface operations {
             };
         };
     };
-    preview_api_libraries__library_id__artwork_albums__rating_key__preview_post: {
+    preview_api_libraries__library_id__artwork_albums__item_key__preview_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -30070,13 +30070,13 @@ export interface operations {
             };
         };
     };
-    apply_api_libraries__library_id__artwork_albums__rating_key__apply_post: {
+    apply_api_libraries__library_id__artwork_albums__item_key__apply_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -30106,13 +30106,13 @@ export interface operations {
             };
         };
     };
-    apply_best_api_libraries__library_id__artwork_albums__rating_key__best_post: {
+    apply_best_api_libraries__library_id__artwork_albums__item_key__best_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -30173,13 +30173,13 @@ export interface operations {
             };
         };
     };
-    keep_api_libraries__library_id__artwork_albums__rating_key__keep_put: {
+    keep_api_libraries__library_id__artwork_albums__item_key__keep_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -30207,13 +30207,13 @@ export interface operations {
             };
         };
     };
-    artist_fanart_choices_api_libraries__library_id__library_artists__rating_key__fanart__kind__choices_get: {
+    artist_fanart_choices_api_libraries__library_id__library_artists__item_key__fanart__kind__choices_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
                 kind: "background" | "logo";
             };
             cookie?: never;
@@ -30240,7 +30240,7 @@ export interface operations {
             };
         };
     };
-    artist_header_search_api_libraries__library_id__library_artists__rating_key__fanart_background_search_get: {
+    artist_header_search_api_libraries__library_id__library_artists__item_key__fanart_background_search_get: {
         parameters: {
             query?: {
                 q?: string | null;
@@ -30248,7 +30248,7 @@ export interface operations {
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -30274,7 +30274,7 @@ export interface operations {
             };
         };
     };
-    artist_header_draft_api_libraries__library_id__library_artists__rating_key__fanart_background_draft_get: {
+    artist_header_draft_api_libraries__library_id__library_artists__item_key__fanart_background_draft_get: {
         parameters: {
             query?: {
                 id?: string | null;
@@ -30283,7 +30283,7 @@ export interface operations {
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -30308,13 +30308,13 @@ export interface operations {
             };
         };
     };
-    artist_header_whole_api_libraries__library_id__library_artists__rating_key__fanart_background_whole_get: {
+    artist_header_whole_api_libraries__library_id__library_artists__item_key__fanart_background_whole_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -30348,13 +30348,13 @@ export interface operations {
             };
         };
     };
-    artist_header_spot_api_libraries__library_id__library_artists__rating_key__fanart_background_spot_put: {
+    artist_header_spot_api_libraries__library_id__library_artists__item_key__fanart_background_spot_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -30382,13 +30382,13 @@ export interface operations {
             };
         };
     };
-    artist_fanart_choice_api_libraries__library_id__library_artists__rating_key__fanart__kind__choices__picture_id__get: {
+    artist_fanart_choice_api_libraries__library_id__library_artists__item_key__fanart__kind__choices__picture_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
                 kind: "background" | "logo";
                 picture_id: string;
             };
@@ -30424,13 +30424,13 @@ export interface operations {
             };
         };
     };
-    artist_fanart_api_libraries__library_id__library_artists__rating_key__fanart__kind__get: {
+    artist_fanart_api_libraries__library_id__library_artists__item_key__fanart__kind__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
                 kind: "background" | "logo";
             };
             cookie?: never;
@@ -30472,13 +30472,13 @@ export interface operations {
             };
         };
     };
-    choose_artist_fanart_api_libraries__library_id__library_artists__rating_key__fanart__kind__put: {
+    choose_artist_fanart_api_libraries__library_id__library_artists__item_key__fanart__kind__put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
                 kind: "background" | "logo";
             };
             cookie?: never;
@@ -30507,13 +30507,13 @@ export interface operations {
             };
         };
     };
-    upload_artist_fanart_api_libraries__library_id__library_artists__rating_key__fanart__kind__post: {
+    upload_artist_fanart_api_libraries__library_id__library_artists__item_key__fanart__kind__post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
                 kind: "background" | "logo";
             };
             cookie?: never;
@@ -30542,13 +30542,13 @@ export interface operations {
             };
         };
     };
-    unchoose_artist_fanart_api_libraries__library_id__library_artists__rating_key__fanart__kind__delete: {
+    unchoose_artist_fanart_api_libraries__library_id__library_artists__item_key__fanart__kind__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
                 kind: "background" | "logo";
             };
             cookie?: never;
@@ -30610,13 +30610,13 @@ export interface operations {
             };
         };
     };
-    get_artist_artwork_api_libraries__library_id__artwork_artists__rating_key__get: {
+    get_artist_artwork_api_libraries__library_id__artwork_artists__item_key__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -30677,13 +30677,13 @@ export interface operations {
             };
         };
     };
-    put_status_api_libraries__library_id__artwork_artists__rating_key__status_put: {
+    put_status_api_libraries__library_id__artwork_artists__item_key__status_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -30711,7 +30711,7 @@ export interface operations {
             };
         };
     };
-    get_candidates_api_libraries__library_id__artwork_artists__rating_key__candidates_get: {
+    get_candidates_api_libraries__library_id__artwork_artists__item_key__candidates_get: {
         parameters: {
             query: {
                 source: "fanart" | "search";
@@ -30719,7 +30719,7 @@ export interface operations {
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -30817,13 +30817,13 @@ export interface operations {
             };
         };
     };
-    preview_api_libraries__library_id__artwork_artists__rating_key__preview_post: {
+    preview_api_libraries__library_id__artwork_artists__item_key__preview_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -30853,13 +30853,13 @@ export interface operations {
             };
         };
     };
-    apply_api_libraries__library_id__artwork_artists__rating_key__apply_post: {
+    apply_api_libraries__library_id__artwork_artists__item_key__apply_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -31538,13 +31538,13 @@ export interface operations {
             };
         };
     };
-    artist_gigs_api_live_artists__library_id___rating_key__gigs_get: {
+    artist_gigs_api_live_artists__library_id___item_key__gigs_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -33040,13 +33040,13 @@ export interface operations {
             };
         };
     };
-    track_sound_api_libraries__library_id__sonic_tracks__rating_key__get: {
+    track_sound_api_libraries__library_id__sonic_tracks__item_key__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -33072,7 +33072,7 @@ export interface operations {
             };
         };
     };
-    sounds_like_api_libraries__library_id__sonic_tracks__rating_key__sounds_like_get: {
+    sounds_like_api_libraries__library_id__sonic_tracks__item_key__sounds_like_get: {
         parameters: {
             query?: {
                 by?: "effnet_track" | "effnet" | "clap";
@@ -33081,7 +33081,7 @@ export interface operations {
             header?: never;
             path: {
                 library_id: number;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };
@@ -35998,7 +35998,7 @@ export interface operations {
         parameters: {
             query: {
                 mode: "track" | "album" | "artist";
-                rating_key: number;
+                item_key: number;
             };
             header?: never;
             path: {
@@ -36896,7 +36896,7 @@ export interface operations {
             };
         };
     };
-    airplay_screen_api_cast_tv__grant___rating_key__mp4_get: {
+    airplay_screen_api_cast_tv__grant___item_key__mp4_get: {
         parameters: {
             query?: {
                 l?: boolean;
@@ -36904,7 +36904,7 @@ export interface operations {
             header?: never;
             path: {
                 grant: string;
-                rating_key: number;
+                item_key: number;
             };
             cookie?: never;
         };

@@ -58,10 +58,10 @@ function Lists({ libraryId }: { libraryId: number }) {
 
 function Tracks({ libraryId, title, intro, list, empty }: { libraryId: number; title: string; intro: string; list: List; empty: string }) {
   const player = usePlayer()
-  const keys = list.items.map((s) => s.rating_key)
-  const nowKey = player.libraryId === libraryId ? player.items[player.index]?.rating_key : null
+  const keys = list.items.map((s) => s.item_key)
+  const nowKey = player.libraryId === libraryId ? player.items[player.index]?.item_key : null
   const play = (from?: number, shuffle = false) =>
-    void start(libraryId, { kind: 'songs', rating_keys: keys, start_rating_key: from, shuffle }, title)
+    void start(libraryId, { kind: 'songs', item_keys: keys, start_item_key: from, shuffle }, title)
   return (
     <section className="space-y-3" aria-label={title}>
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -105,13 +105,13 @@ function Tracks({ libraryId, title, intro, list, empty }: { libraryId: number; t
         <ol className="divide-y divide-border">
           {list.items.map((s, i) => (
             <Row
-              key={s.rating_key}
+              key={s.item_key}
               libraryId={libraryId}
               song={s}
               index={i}
-              now={nowKey === s.rating_key}
+              now={nowKey === s.item_key}
               songs={keys}
-              onPlay={() => play(s.rating_key)}
+              onPlay={() => play(s.item_key)}
             />
           ))}
         </ol>
@@ -138,12 +138,12 @@ function Row({
   const target: MenuTarget = {
     kind: 'song',
     libraryId,
-    key: s.rating_key,
+    key: s.item_key,
     title: s.title,
     artist: s.artist,
     album: s.album,
-    albumKey: s.album_rating_key,
-    artistKey: s.artist_rating_key,
+    albumKey: s.album_item_key,
+    artistKey: s.artist_item_key,
     thumb: s.thumb,
     songs,
   }
@@ -175,11 +175,11 @@ function Row({
       </span>
       <RateStars
         libraryId={libraryId}
-        ratingKey={s.rating_key}
+        itemKey={s.item_key}
         value={s.rating}
         label={`Rate ${s.title}`}
         size="size-3.5"
-        onRated={(r) => setItemRating(s.rating_key, r)}
+        onRated={(r) => setItemRating(s.item_key, r)}
       />
       <MoreButton target={target} className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" />
     </li>

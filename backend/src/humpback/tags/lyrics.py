@@ -153,8 +153,8 @@ async def _scope(db: AsyncSession, library_id: int, params: dict[str, Any]) -> l
     if albums:
         query = query.join(
             Track,
-            (Track.library_id == MediaFile.library_id) & (Track.rating_key == MediaFile.rating_key),
-        ).where(Track.album_rating_key.in_(albums))
+            (Track.library_id == MediaFile.library_id) & (Track.item_key == MediaFile.item_key),
+        ).where(Track.album_item_key.in_(albums))
     return list(await db.scalars(query.order_by(MediaFile.path)))
 
 
@@ -481,9 +481,9 @@ async def undo_edit(
     await db.execute(
         text(
             """
-            INSERT INTO tag_changes (change_set_id, media_file_id, folder_id, path, rating_key,
+            INSERT INTO tag_changes (change_set_id, media_file_id, folder_id, path, item_key,
                                      field, old_value, new_value, status, undoes_id)
-            SELECT :undo_id, media_file_id, folder_id, path, rating_key, field, new_value,
+            SELECT :undo_id, media_file_id, folder_id, path, item_key, field, new_value,
                    old_value, 'pending', id
             FROM tag_changes
             WHERE change_set_id = :set_id AND status = 'applied'
@@ -548,9 +548,9 @@ async def _look_up(
 # The files a job covers: the server's, or some albums'.
 _SCOPE = """
     m.library_id = :library_id
-    AND (cardinality(CAST(:albums AS bigint[])) = 0 OR m.rating_key IN (
-        SELECT t.rating_key FROM tracks t
-        WHERE t.library_id = :library_id AND t.album_rating_key = ANY(CAST(:albums AS bigint[]))
+    AND (cardinality(CAST(:albums AS bigint[])) = 0 OR m.item_key IN (
+        SELECT t.item_key FROM tracks t
+        WHERE t.library_id = :library_id AND t.album_item_key = ANY(CAST(:albums AS bigint[]))
     ))
 """
 
@@ -644,9 +644,9 @@ def _insert(field: str) -> Any:
     return text(
         f"""
         INSERT INTO tag_changes
-            (change_set_id, media_file_id, folder_id, path, rating_key, field, old_value,
+            (change_set_id, media_file_id, folder_id, path, item_key, field, old_value,
              new_value, status)
-        SELECT :set_id, m.id, m.folder_id, {path}, m.rating_key, '{field}', to_jsonb({old}),
+        SELECT :set_id, m.id, m.folder_id, {path}, m.item_key, '{field}', to_jsonb({old}),
                to_jsonb({new}), 'pending'
         FROM media_files m
         JOIN track_lyrics l ON l.media_file_id = m.id
@@ -773,7 +773,7 @@ async def apply_lyrics(
                 )
                 folder = str(PurePosixPath(change.path).parent)
             change.status, change.error = "applied", None
-            touched.add((change.rating_key, folder))
+            touched.add((change.item_key, folder))
             if change.media_file_id is not None:
                 column = {
                     "lrc": "existing_lrc",

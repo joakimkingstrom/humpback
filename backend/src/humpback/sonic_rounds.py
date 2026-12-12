@@ -63,14 +63,14 @@ def _known() -> Any:
     return 1 + func.ln(1 + plays) + func.coalesce(UserItemState.user_rating, 0) / 5
 
 
-async def _plex_nearest(db: AsyncSession, library_id: int, rating_key: int) -> list[int]:
+async def _plex_nearest(db: AsyncSession, library_id: int, item_key: int) -> list[int]:
     other = aliased(PlexSonicTrack)
     rows = await db.scalars(
-        select(other.rating_key)
+        select(other.item_key)
         .select_from(PlexSonicTrack)
         .join(PlexTrackNeighbour, PlexTrackNeighbour.track_id == PlexSonicTrack.id)
         .join(other, other.id == PlexTrackNeighbour.neighbour_id)
-        .where(PlexSonicTrack.library_id == library_id, PlexSonicTrack.rating_key == rating_key)
+        .where(PlexSonicTrack.library_id == library_id, PlexSonicTrack.item_key == item_key)
         .order_by(PlexTrackNeighbour.position)
     )
     return list(rows)
@@ -84,7 +84,7 @@ async def _genres(db: AsyncSession, library_id: int, artist_key: int | None) -> 
         .join(ItemTag, ItemTag.tag_id == Tag.id)
         .where(
             ItemTag.library_id == library_id,
-            ItemTag.rating_key == artist_key,
+            ItemTag.item_key == artist_key,
             Tag.kind == "genre",
         )
         .order_by(Tag.name)
@@ -128,18 +128,18 @@ async def next_follow(
     )
     # Tracks Plex was asked about that are analysed too; those this listener hasn't had first.
     had = (
-        select(SonicFollowRound.rating_key)
+        select(SonicFollowRound.item_key)
         .where(SonicFollowRound.user_id == user_id, SonicFollowRound.library_id == library_id)
         .scalar_subquery()
     )
     seeds = list(
         await db.scalars(
-            select(PlexSonicTrack.rating_key)
+            select(PlexSonicTrack.item_key)
             .join(
                 TrackAnalysis,
                 and_(
                     TrackAnalysis.library_id == PlexSonicTrack.library_id,
-                    TrackAnalysis.rating_key == PlexSonicTrack.rating_key,
+                    TrackAnalysis.item_key == PlexSonicTrack.item_key,
                 ),
             )
             .outerjoin(
@@ -147,14 +147,14 @@ async def next_follow(
                 and_(
                     UserItemState.user_id == user_id,
                     UserItemState.library_id == PlexSonicTrack.library_id,
-                    UserItemState.rating_key == PlexSonicTrack.rating_key,
+                    UserItemState.item_key == PlexSonicTrack.item_key,
                     UserItemState.item_type == "track",
                 ),
             )
             .where(PlexSonicTrack.library_id == library_id, PlexSonicTrack.asked_at.is_not(None))
             # (A draw where each track's chance goes with its weight: the smallest of
             # -ln(random) / weight.)
-            .order_by(PlexSonicTrack.rating_key.in_(had), -func.ln(1 - func.random()) / _known())
+            .order_by(PlexSonicTrack.item_key.in_(had), -func.ln(1 - func.random()) / _known())
             .limit(SEEDS_TRIED)
         )
     )
@@ -166,15 +166,15 @@ async def next_follow(
         about = {
             key: (artist, audio)
             for key, artist, audio in await db.execute(
-                select(Track.rating_key, Track.artist_rating_key, TrackAnalysis.audio_id)
+                select(Track.item_key, Track.artist_item_key, TrackAnalysis.audio_id)
                 .join(
                     TrackAnalysis,
                     and_(
                         TrackAnalysis.library_id == Track.library_id,
-                        TrackAnalysis.rating_key == Track.rating_key,
+                        TrackAnalysis.item_key == Track.item_key,
                     ),
                 )
-                .where(Track.library_id == library_id, Track.rating_key.in_([seed, *theirs, *ours]))
+                .where(Track.library_id == library_id, Track.item_key.in_([seed, *theirs, *ours]))
             )
         }
         if seed not in about:
@@ -193,7 +193,7 @@ async def next_follow(
                 user_id=user_id,
                 library_id=library_id,
                 kind=kind,
-                rating_key=seed,
+                item_key=seed,
                 plex_key=theirs[place],
                 ours_key=ours[place],
                 plex_first=rng.random() < 0.5,
@@ -261,7 +261,7 @@ async def follow_results(
             ("plex", found.plex_odd, found.plex_key),
         ):
             if flagged and len(result.odd) < ODD_SHOWN:
-                result.odd.append((whose, found.rating_key, pick))
+                result.odd.append((whose, found.item_key, pick))
     for kind, result in by_kind.items():
         result.genres = sorted(
             ((g, t) for g, t in genres[kind].items() if t.answers >= genre_least),
@@ -598,10 +598,10 @@ def _rock(library_id: int) -> Any:
     library, not track by track (which took a large library over a minute)."""
     rock = func.count().filter(Tag.name.op("~*")(ROCK), func.lower(Tag.name).not_in(NOT_ROCK))
     return (
-        select(ItemTag.rating_key)
+        select(ItemTag.item_key)
         .join(Tag, Tag.id == ItemTag.tag_id)
         .where(ItemTag.library_id == library_id, Tag.kind == "genre")
-        .group_by(ItemTag.rating_key)
+        .group_by(ItemTag.item_key)
         .having(rock > 0, rock * ROCK_SHARE >= func.count())
     )
 
@@ -613,7 +613,7 @@ async def _sample(
     rock of every kind only; a library with next to none of it gives any track."""
     for only in (_rock(library_id), None) if rock else (None,):
         query = (
-            select(func.min(TrackAnalysis.rating_key), TrackAnalysis.audio_id)
+            select(func.min(TrackAnalysis.item_key), TrackAnalysis.audio_id)
             .where(TrackAnalysis.library_id == library_id)
             .group_by(TrackAnalysis.audio_id)
             .order_by(func.random())
@@ -624,9 +624,9 @@ async def _sample(
                 Track,
                 and_(
                     Track.library_id == TrackAnalysis.library_id,
-                    Track.rating_key == TrackAnalysis.rating_key,
+                    Track.item_key == TrackAnalysis.item_key,
                 ),
-            ).where(Track.artist_rating_key.in_(only))
+            ).where(Track.artist_item_key.in_(only))
         found = [(key, audio) for key, audio in await db.execute(query)]
         if len(found) >= 2:
             return found

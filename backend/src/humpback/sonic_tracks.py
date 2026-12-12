@@ -58,7 +58,7 @@ BUDGET = dt.timedelta(minutes=10)
 
 @dataclass(frozen=True)
 class Near:
-    rating_key: int
+    item_key: int
     distance: float | None
 
 
@@ -135,23 +135,22 @@ async def _artist_tracks(
     or rated highly, the most played first."""
     rows = (
         await db.execute(
-            select(Track.rating_key)
+            select(Track.item_key)
             .outerjoin(
                 Album,
-                (Album.library_id == Track.library_id)
-                & (Album.rating_key == Track.album_rating_key),
+                (Album.library_id == Track.library_id) & (Album.item_key == Track.album_item_key),
             )
             .where(
                 Track.library_id == library_id,
-                Track.artist_rating_key == artist_key,
+                Track.artist_item_key == artist_key,
                 Track.section_key.in_(sections),
             )
             .order_by(
                 Album.year.asc().nulls_last(),
-                Track.album_rating_key,
+                Track.album_item_key,
                 Track.disc.asc().nulls_first(),
                 Track.number.asc().nulls_first(),
-                Track.rating_key,
+                Track.item_key,
             )
         )
     ).scalars()
@@ -160,15 +159,15 @@ async def _artist_tracks(
     loved = func.max(UserItemState.user_rating)
     favourites = (
         await db.execute(
-            select(UserItemState.rating_key)
+            select(UserItemState.item_key)
             .where(
                 UserItemState.library_id == library_id,
                 UserItemState.item_type == "track",
-                UserItemState.rating_key.in_(ordered),
+                UserItemState.item_key.in_(ordered),
             )
-            .group_by(UserItemState.rating_key)
+            .group_by(UserItemState.item_key)
             .having((plays > 0) | (loved >= 8))
-            .order_by(plays.desc(), loved.desc().nulls_last(), UserItemState.rating_key)
+            .order_by(plays.desc(), loved.desc().nulls_last(), UserItemState.item_key)
         )
     ).scalars()
     return ordered, list(favourites)
@@ -182,7 +181,7 @@ async def _remember(db: AsyncSession, library_id: int, keys: set[int]) -> dict[i
     found = (
         await db.execute(
             select(
-                Track.rating_key,
+                Track.item_key,
                 Track.mbid,
                 Track.file_path,
                 func.coalesce(Track.original_title, Artist.title),
@@ -192,21 +191,20 @@ async def _remember(db: AsyncSession, library_id: int, keys: set[int]) -> dict[i
             )
             .outerjoin(
                 Album,
-                (Album.library_id == Track.library_id)
-                & (Album.rating_key == Track.album_rating_key),
+                (Album.library_id == Track.library_id) & (Album.item_key == Track.album_item_key),
             )
             .outerjoin(
                 Artist,
                 (Artist.library_id == Track.library_id)
-                & (Artist.rating_key == Track.artist_rating_key),
+                & (Artist.item_key == Track.artist_item_key),
             )
-            .where(Track.library_id == library_id, Track.rating_key.in_(keys))
+            .where(Track.library_id == library_id, Track.item_key.in_(keys))
         )
     ).all()
     rows = [
         {
             "library_id": library_id,
-            "rating_key": key,
+            "item_key": key,
             "mbid": mbid,
             "file_path": path,
             "artist": artist,
@@ -220,12 +218,12 @@ async def _remember(db: AsyncSession, library_id: int, keys: set[int]) -> dict[i
     for i in range(0, len(rows), 2000):
         new = insert(PlexSonicTrack).values(rows[i : i + 2000])
         kept = new.on_conflict_do_update(
-            index_elements=[PlexSonicTrack.library_id, PlexSonicTrack.rating_key],
+            index_elements=[PlexSonicTrack.library_id, PlexSonicTrack.item_key],
             set_={
                 name: new.excluded[name]
                 for name in ("mbid", "file_path", "artist", "album", "title", "duration_ms")
             },
-        ).returning(PlexSonicTrack.rating_key, PlexSonicTrack.id)
+        ).returning(PlexSonicTrack.item_key, PlexSonicTrack.id)
         ids.update((key, row_id) for key, row_id in await db.execute(kept))
     return ids
 
@@ -247,7 +245,7 @@ async def harvest_artist(
     while batch:
         got = await _ask(client, batch)
         answers.update(zip(batch, got, strict=True))
-        new = novelty([[n.rating_key for n in near] for near in got], seen)
+        new = novelty([[n.item_key for n in near] for near in got], seen)
         left = [k for k in ordered if k not in answers]
         room = most - len(answers)
         if new is None or new <= MORE_WHEN or room <= 0:
@@ -265,13 +263,13 @@ async def harvest_artist(
     links = [
         {
             "track_id": ids[key],
-            "neighbour_id": ids[n.rating_key],
+            "neighbour_id": ids[n.item_key],
             "position": position,
             "distance": n.distance,
         }
         for key, near in answers.items()
         if key in ids
-        for position, n in enumerate(k for k in near if k.rating_key in ids)
+        for position, n in enumerate(k for k in near if k.item_key in ids)
     ]
     for i in range(0, len(links), 5000):
         await db.execute(insert(PlexTrackNeighbour).values(links[i : i + 5000]))
@@ -283,9 +281,9 @@ async def harvest_artist(
     }
     await db.execute(
         insert(PlexTrackHarvest)
-        .values(library_id=library_id, artist_rating_key=artist_key, **done)
+        .values(library_id=library_id, artist_item_key=artist_key, **done)
         .on_conflict_do_update(
-            index_elements=[PlexTrackHarvest.library_id, PlexTrackHarvest.artist_rating_key],
+            index_elements=[PlexTrackHarvest.library_id, PlexTrackHarvest.artist_item_key],
             set_=done,
         )
     )
@@ -297,19 +295,19 @@ async def due(db: AsyncSession, library_id: int, sections: list[str]) -> list[in
     """The artists to ask about: those never done, and those with many more tracks since."""
     counts = (
         await db.execute(
-            select(Track.artist_rating_key, func.count())
+            select(Track.artist_item_key, func.count())
             .where(
                 Track.library_id == library_id,
                 Track.section_key.in_(sections),
-                Track.artist_rating_key.is_not(None),
+                Track.artist_item_key.is_not(None),
             )
-            .group_by(Track.artist_rating_key)
+            .group_by(Track.artist_item_key)
         )
     ).all()
     had = dict(
         (
             await db.execute(
-                select(PlexTrackHarvest.artist_rating_key, PlexTrackHarvest.tracks).where(
+                select(PlexTrackHarvest.artist_item_key, PlexTrackHarvest.tracks).where(
                     PlexTrackHarvest.library_id == library_id
                 )
             )

@@ -28,7 +28,7 @@ Scope = Literal["library", "artist", "album"]
 class Planned:
     media_file_id: int
     path: str
-    rating_key: int
+    item_key: int
     field: str
     old_value: Any
     new_value: Any
@@ -103,13 +103,13 @@ async def plan(
             MediaFile.path,
             MediaFile.tags,
             MediaFile.reader,
-            Track.rating_key,
+            Track.item_key,
             Track.title,
             Track.original_title,
             Track.number,
             Track.disc,
             track_artist.title,
-            Album.rating_key.label("album_key"),
+            Album.item_key.label("album_key"),
             Album.title,
             Album.year,
             album_artist.title,
@@ -117,44 +117,44 @@ async def plan(
         )
         .join(
             Track,
-            (Track.library_id == MediaFile.library_id) & (Track.rating_key == MediaFile.rating_key),
+            (Track.library_id == MediaFile.library_id) & (Track.item_key == MediaFile.item_key),
         )
         .outerjoin(
             track_artist,
             (track_artist.library_id == Track.library_id)
-            & (track_artist.rating_key == Track.artist_rating_key),
+            & (track_artist.item_key == Track.artist_item_key),
         )
         .outerjoin(
             Album,
-            (Album.library_id == Track.library_id) & (Album.rating_key == Track.album_rating_key),
+            (Album.library_id == Track.library_id) & (Album.item_key == Track.album_item_key),
         )
         .outerjoin(
             album_artist,
             (album_artist.library_id == Album.library_id)
-            & (album_artist.rating_key == Album.artist_rating_key),
+            & (album_artist.item_key == Album.artist_item_key),
         )
         .outerjoin(
             UserItemState,
             (UserItemState.user_id == (user_id if "rating" in fields else -1))
             & (UserItemState.library_id == Track.library_id)
-            & (UserItemState.rating_key == Track.rating_key),
+            & (UserItemState.item_key == Track.item_key),
         )
         .where(MediaFile.library_id == library_id, MediaFile.error.is_(None))
         .order_by(MediaFile.path)
     )
     if scope == "artist":
-        query = query.where((Track.artist_rating_key == key) | (Album.artist_rating_key == key))
+        query = query.where((Track.artist_item_key == key) | (Album.artist_item_key == key))
     elif scope == "album":
-        query = query.where(Track.album_rating_key == key)
+        query = query.where(Track.album_item_key == key)
     rows = (await db.execute(query)).all()
     genres: dict[int, list[str]] = {}
     if "genre" in fields:
         album_keys = {row.album_key for row in rows if row.album_key is not None}
         conditions = [ItemTag.library_id == library_id, Tag.kind == "genre"]
         if len(album_keys) < 30_000:  # otherwise all of them, filtered below
-            conditions.append(ItemTag.rating_key.in_(album_keys))
+            conditions.append(ItemTag.item_key.in_(album_keys))
         tag_rows = await db.execute(
-            select(ItemTag.rating_key, Tag.name)
+            select(ItemTag.item_key, Tag.name)
             .join(Tag, Tag.id == ItemTag.tag_id)
             .where(*conditions)
             .order_by(Tag.name)
@@ -164,7 +164,7 @@ async def plan(
                 genres.setdefault(album_key, []).append(name)
     out: list[Planned] = []
     for (
-        file_id, path, tags, reader, rating_key, title, original_title, number, disc,
+        file_id, path, tags, reader, item_key, title, original_title, number, disc,
         artist_name, album_key, album_title, year, album_artist_name, rating,
     ) in rows:  # fmt: skip
         plex = {
@@ -181,5 +181,5 @@ async def plan(
         unknown = unread_fields(reader)
         for field, new in plan_file(tags or {}, plex, fields).items():
             old = clean(field, (tags or {}).get(field))
-            out.append(Planned(file_id, path, rating_key, field, old, new, field in unknown))
+            out.append(Planned(file_id, path, item_key, field, old, new, field in unknown))
     return out

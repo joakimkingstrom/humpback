@@ -62,7 +62,7 @@ const concert = {
   ticket_url: 'https://www.ticketmaster.se/event/radiohead',
   seller: 'Ticketmaster',
   page_url: 'https://www.jambase.com/show/radiohead',
-  artists: [{ name: 'Radiohead', headliner: true, library_id: 1, rating_key: 100 }],
+  artists: [{ name: 'Radiohead', headliner: true, library_id: 1, item_key: 100 }],
   performers: [
     { name: 'Radiohead', headliner: true },
     { name: 'Support Act', headliner: false },
@@ -84,7 +84,7 @@ const festival = {
   end_date: '2027-08-14',
   status: 'postponed',
   ticket_url: null,
-  artists: [{ name: 'Portishead', headliner: true, library_id: 1, rating_key: 101 }],
+  artists: [{ name: 'Portishead', headliner: true, library_id: 1, item_key: 101 }],
   performers: [{ name: 'Portishead', headliner: true }],
 }
 

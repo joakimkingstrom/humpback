@@ -72,7 +72,7 @@ async def test_a_gig_of_your_own(app: FastAPI, plex: FakePlex) -> None:
     assert (gig["venue"], gig["country"], gig["start_time"]) == ("Debaser", "SE", "20:00")
     assert gig["distance_km"] is not None and gig["distance_km"] < 5
     # Linked to the library's Radiohead; the support isn't in it.
-    assert [(a["name"], a["rating_key"], a["headliner"]) for a in gig["artists"]] == [
+    assert [(a["name"], a["item_key"], a["headliner"]) for a in gig["artists"]] == [
         ("Radiohead", 100, True)
     ]
     assert [p["name"] for p in gig["performers"]] == ["Radiohead", "The Support"]
@@ -286,7 +286,7 @@ async def test_gigs_other_servers_shared(app: FastAPI, plex: FakePlex) -> None:
         ("Radiohead at Debaser", "network"),
         ("Portishead at Debaser", "network"),
     ]
-    assert shows[0]["artists"][0]["rating_key"] == 100
+    assert shows[0]["artists"][0]["item_key"] == 100
     # What another server shared isn't this person's to pass on.
     assert (shows[0]["can_share"], shows[0]["own"]) == (False, False)
     again = await owner.put(

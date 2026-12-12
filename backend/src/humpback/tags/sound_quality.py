@@ -37,7 +37,7 @@ MOST = 200
 
 @dataclass(frozen=True)
 class AlbumSound:
-    rating_key: int
+    item_key: int
     title: str
     artist: str | None
     year: int | None
@@ -56,7 +56,7 @@ class SoundQuality:
 async def sound_quality(db: AsyncSession, library_id: int) -> SoundQuality:
     rows = await db.execute(
         select(
-            Track.album_rating_key,
+            Track.album_item_key,
             Track.file_format,
             TrackAnalysis.measures["cutoff_hz"].as_float(),
             TrackAnalysis.measures["clipped_share"].as_float(),
@@ -64,9 +64,9 @@ async def sound_quality(db: AsyncSession, library_id: int) -> SoundQuality:
         .join(
             TrackAnalysis,
             (TrackAnalysis.library_id == Track.library_id)
-            & (TrackAnalysis.rating_key == Track.rating_key),
+            & (TrackAnalysis.item_key == Track.item_key),
         )
-        .where(Track.library_id == library_id, Track.album_rating_key.is_not(None))
+        .where(Track.library_id == library_id, Track.album_item_key.is_not(None))
     )
     by_album: dict[int, list[tuple[str, float, float]]] = defaultdict(list)
     measured = 0
@@ -114,12 +114,11 @@ async def _named(
     if not albums:
         return {}
     rows = await db.execute(
-        select(Album.rating_key, Album.title, Artist.title, Album.year)
+        select(Album.item_key, Album.title, Artist.title, Album.year)
         .outerjoin(
             Artist,
-            (Artist.library_id == Album.library_id)
-            & (Artist.rating_key == Album.artist_rating_key),
+            (Artist.library_id == Album.library_id) & (Artist.item_key == Album.artist_item_key),
         )
-        .where(Album.library_id == library_id, Album.rating_key.in_(albums))
+        .where(Album.library_id == library_id, Album.item_key.in_(albums))
     )
     return {key: (title, artist, year) for key, title, artist, year in rows}

@@ -39,7 +39,7 @@ class LibraryStatsOut(BaseModel):
 
 
 class ReleasedAlbum(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
     thumb: str | None
     released: dt.date | None
@@ -84,7 +84,7 @@ class ColoursOut(BaseModel):
 
 
 class AlbumColourOut(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
     thumb: str | None
     artist_title: str | None

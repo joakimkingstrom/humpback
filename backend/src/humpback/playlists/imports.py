@@ -44,7 +44,7 @@ class Entry:
 
 @dataclass
 class Match:
-    rating_key: int
+    item_key: int
     title: str
     artist: str | None
     album: str | None
@@ -240,7 +240,7 @@ async def match(
     for start in range(0, len(keys), 500):
         rows = await db.execute(
             select(
-                Track.rating_key,
+                Track.item_key,
                 Track.title,
                 Track.title_norm,
                 Track.duration_ms,
@@ -253,13 +253,12 @@ async def match(
             .join(state, cond)
             .outerjoin(
                 Album,
-                (Album.library_id == Track.library_id)
-                & (Album.rating_key == Track.album_rating_key),
+                (Album.library_id == Track.library_id) & (Album.item_key == Track.album_item_key),
             )
             .outerjoin(
                 album_artist,
                 (album_artist.library_id == Track.library_id)
-                & (album_artist.rating_key == Track.artist_rating_key),
+                & (album_artist.item_key == Track.artist_item_key),
             )
             .where(*where, Track.title_norm.in_(keys[start : start + 500]))
         )
@@ -292,7 +291,7 @@ async def match(
             continue
         out.append(
             Match(
-                rating_key=best.rating_key,
+                item_key=best.item_key,
                 title=best.title,
                 artist=best.original_title or best.album_artist,
                 album=best.album,

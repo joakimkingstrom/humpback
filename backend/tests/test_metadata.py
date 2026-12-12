@@ -149,11 +149,11 @@ async def _album(sid: int, title: str = "OK Computer") -> dict[str, Any]:
         genres = await db.scalars(
             select(Tag.name)
             .join(ItemTag, ItemTag.tag_id == Tag.id)
-            .where(ItemTag.library_id == sid, ItemTag.rating_key == album.rating_key)
+            .where(ItemTag.library_id == sid, ItemTag.item_key == album.item_key)
             .order_by(Tag.name)
         )
         return {
-            "key": album.rating_key,
+            "key": album.item_key,
             "year": album.year,
             "released": album.released,
             "label": album.studio,
@@ -343,7 +343,7 @@ async def test_suggestions_are_offered_and_an_accepted_one_stays(
             return sorted(
                 await db.scalars(
                     select(Track.title).where(
-                        Track.library_id == sid, Track.album_rating_key == before["key"]
+                        Track.library_id == sid, Track.album_item_key == before["key"]
                     )
                 )
             )

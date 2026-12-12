@@ -46,15 +46,15 @@ async def test_new_music_gets_logos_covers_and_lyrics(app: FastAPI, plex: FakePl
         assert await new_music.act(db, get_settings(), library_id) == {}
         # The library gains an album (and its artist).
         later = since + dt.timedelta(minutes=5)
-        await db.execute(update(Album).where(Album.rating_key == 200).values(first_seen_at=later))
-        await db.execute(update(Artist).where(Artist.rating_key == 100).values(first_seen_at=later))
+        await db.execute(update(Album).where(Album.item_key == 200).values(first_seen_at=later))
+        await db.execute(update(Artist).where(Artist.item_key == 100).values(first_seen_at=later))
         await db.commit()
 
         done = await new_music.act(db, get_settings(), library_id)
         assert done == {"artists": 1, "albums": 1, "fanart": 1, "covers": 1, "lyrics": 1}
         jobs = {j.kind: j.params for j in await db.scalars(select(ArtworkJob))}
-        assert jobs["fanart"] == {"rating_keys": [100]}
-        assert jobs["covers"]["rating_keys"] == [200]
+        assert jobs["fanart"] == {"item_keys": [100]}
+        assert jobs["covers"]["item_keys"] == [200]
         lookup = await db.scalar(select(FileScan).where(FileScan.kind == "lyrics"))
         assert lookup is not None
         assert (lookup.params["albums"], lookup.params["mode"]) == ([200], "new")
@@ -90,8 +90,8 @@ async def test_what_cant_be_done_is_said(app: FastAPI, plex: FakePlex) -> None:
         library_id = await db.scalar(select(Library.id))
         assert library_id is not None
         later = since + dt.timedelta(minutes=1)
-        await db.execute(update(Album).where(Album.rating_key == 202).values(first_seen_at=later))
-        await db.execute(update(Artist).where(Artist.rating_key == 101).values(first_seen_at=later))
+        await db.execute(update(Album).where(Album.item_key == 202).values(first_seen_at=later))
+        await db.execute(update(Artist).where(Artist.item_key == 101).values(first_seen_at=later))
         await db.commit()
         done = await new_music.act(db, get_settings(), library_id)
         assert done == {"artists": 1, "albums": 1, "lyrics": 1}

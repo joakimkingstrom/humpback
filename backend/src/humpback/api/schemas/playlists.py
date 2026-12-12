@@ -14,13 +14,13 @@ Schedule = Literal["manual", "daily", "weekly", "monthly"]
 
 
 class SeedArtist(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
     thumb: str | None
 
 
 class SeedTrack(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
     artist: str | None
     thumb: str | None
@@ -39,7 +39,7 @@ class PlaylistSuggestionsOut(BaseModel):
 
 
 class PlaylistSong(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
     artist: str | None
     artist_key: int | None
@@ -79,11 +79,11 @@ class PlaylistIn(BaseModel):
 
 
 class PlaylistAddIn(BaseModel):
-    rating_keys: list[int] = Field(min_length=1, max_length=500, description="Songs, in order.")
+    item_keys: list[int] = Field(min_length=1, max_length=500, description="Songs, in order.")
 
 
 class PlaylistTracksIn(BaseModel):
-    rating_keys: list[int] = Field(
+    item_keys: list[int] = Field(
         min_length=1, max_length=2000, description="Every track it should have, in order."
     )
 
@@ -117,7 +117,7 @@ class PlaylistDetail(PlaylistOut):
 
 
 class PlaylistImportMatch(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
     artist: str | None
     album: str | None
@@ -145,7 +145,7 @@ class PlaylistImportPreviewOut(BaseModel):
 
 class PlaylistImportIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
-    rating_keys: list[int] = Field(min_length=1, max_length=5000)
+    item_keys: list[int] = Field(min_length=1, max_length=5000)
 
 
 class PlexPlaylistOut(BaseModel):

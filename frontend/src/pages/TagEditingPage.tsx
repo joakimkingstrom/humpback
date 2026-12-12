@@ -85,12 +85,12 @@ function TagEditing({ libraryId }: { libraryId: number }) {
     for (let from = 0; next.length < PAGE; from += 200) {
       const found = await bulk.albumIssues(libraryId, issue, q, from, 200, skippedWithin)
       for (const a of found.items) {
-        if (next.length < PAGE && !written.has(a.rating_key) && !offered.current.has(a.rating_key)) next.push(a)
+        if (next.length < PAGE && !written.has(a.item_key) && !offered.current.has(a.item_key)) next.push(a)
       }
       if (from + 200 >= found.total) break
     }
     if (next.length) {
-      setSelected(new Map(next.map((a) => [a.rating_key, a])))
+      setSelected(new Map(next.map((a) => [a.item_key, a])))
       setBatch((b) => b + 1)
     }
     return next.length
@@ -115,23 +115,23 @@ function TagEditing({ libraryId }: { libraryId: number }) {
     )
   const canWrite = summary.data.tag_editing
   const all = page.data?.items ?? []
-  const items = issue === 'all' ? all : all.filter((a) => !written.has(a.rating_key))
+  const items = issue === 'all' ? all : all.filter((a) => !written.has(a.item_key))
   const hiddenHere = all.length - items.length
   const counts = page.data?.counts ?? {}
   const toggle = (a: AlbumIssues) =>
     setSelected((s) => {
       const next = new Map(s)
-      if (next.has(a.rating_key)) next.delete(a.rating_key)
-      else next.set(a.rating_key, a)
+      if (next.has(a.item_key)) next.delete(a.item_key)
+      else next.set(a.item_key, a)
       return next
     })
-  const allOnPage = items.length > 0 && items.every((a) => selected.has(a.rating_key))
+  const allOnPage = items.length > 0 && items.every((a) => selected.has(a.item_key))
   const togglePage = () =>
     setSelected((s) => {
       const next = new Map(s)
       for (const a of items) {
-        if (allOnPage) next.delete(a.rating_key)
-        else next.set(a.rating_key, a)
+        if (allOnPage) next.delete(a.item_key)
+        else next.set(a.item_key, a)
       }
       return next
     })
@@ -241,13 +241,13 @@ function TagEditing({ libraryId }: { libraryId: number }) {
           <ul className="divide-y divide-border rounded-xl border border-border bg-surface">
             {items.map((a) => (
               <AlbumRow
-                key={a.rating_key}
+                key={a.item_key}
                 libraryId={libraryId}
                 album={a}
-                checked={selected.has(a.rating_key)}
+                checked={selected.has(a.item_key)}
                 onToggle={() => toggle(a)}
                 onUnskip={async () => {
-                  await bulk.unskipAlbum(libraryId, a.rating_key)
+                  await bulk.unskipAlbum(libraryId, a.item_key)
                   await refreshList()
                 }}
               />
@@ -295,7 +295,7 @@ function TagEditing({ libraryId }: { libraryId: number }) {
       )}
       {action === 'rename' && <BulkRename libraryId={libraryId} albums={chosen} canWrite={canWrite} onClose={() => setAction(null)} />}
       {action === 'lyrics' && (
-        <LyricsDialog libraryId={libraryId} albums={chosen.map((a) => a.rating_key)} canWrite={canWrite} onClose={() => setAction(null)} />
+        <LyricsDialog libraryId={libraryId} albums={chosen.map((a) => a.item_key)} canWrite={canWrite} onClose={() => setAction(null)} />
       )}
       {action === 'quality' && <SoundQualityDialog libraryId={libraryId} onClose={() => setAction(null)} />}
       {action === 'duplicates' && <DuplicatesDialog libraryId={libraryId} canWrite={canWrite} onClose={() => setAction(null)} />}
@@ -330,7 +330,7 @@ function AlbumRow({
       <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`Select ${a.title}`} className="shrink-0" />
       <Artwork libraryId={libraryId} path={a.thumb} title={a.title} size={64} className="size-12 shrink-0" />
       <div className="min-w-0 flex-1">
-        <Link to={`/library/albums/${a.rating_key}`} className="block truncate text-sm font-medium hover:underline">
+        <Link to={`/library/albums/${a.item_key}`} className="block truncate text-sm font-medium hover:underline">
           {a.title}
         </Link>
         <p className="truncate text-xs text-muted">
@@ -413,14 +413,14 @@ function useEach<T>(albums: AlbumIssues[], work: (album: AlbumIssues) => Promise
     void (async () => {
       for (const album of albums) {
         if (run.current !== id) return
-        set(album.rating_key, { busy: true })
+        set(album.item_key, { busy: true })
         try {
           const value = await work(album)
           if (run.current !== id) return
-          set(album.rating_key, { value })
+          set(album.item_key, { value })
         } catch (e) {
           if (run.current !== id) return
-          set(album.rating_key, { error: errorMessage(e) })
+          set(album.item_key, { error: errorMessage(e) })
         }
       }
     })()
@@ -478,13 +478,13 @@ function BulkMusicBrainz({
   onClose: () => void
 }) {
   useEffect(() => {
-    onOffered?.(albums.map((a) => a.rating_key))
+    onOffered?.(albums.map((a) => a.item_key))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the albums it opened with
   }, [])
   const [acceptedAll, setAcceptedAll] = useState(0)
   const [loadingNext, setLoadingNext] = useState(false)
   const [noMore, setNoMore] = useState(false)
-  const { results } = useEach<MbBest>(albums, (a) => bulk.best(libraryId, a.rating_key))
+  const { results } = useEach<MbBest>(albums, (a) => bulk.best(libraryId, a.item_key))
   const { writes, write } = useWrites(onWritten)
   const [skipped, setSkipped] = useState<Set<number>>(new Set())
   const [skippedRest, setSkippedRest] = useState(0)
@@ -494,15 +494,15 @@ function BulkMusicBrainz({
     void bulk.skipAlbums(libraryId, keys).catch(() => {})
   }
   const refresh = useRefreshFiles(libraryId)
-  const accept = (a: AlbumIssues, best: MbBest) => write(a.rating_key, () => bulk.applyRelease(libraryId, a.rating_key, best.release!.id))
+  const accept = (a: AlbumIssues, best: MbBest) => write(a.item_key, () => bulk.applyRelease(libraryId, a.item_key, best.release!.id))
   const clear = albums.filter((a) => {
-    const best = results[a.rating_key]?.value
-    return best?.clear && best.changes > 0 && !writes[a.rating_key] && !skipped.has(a.rating_key)
+    const best = results[a.item_key]?.value
+    return best?.clear && best.changes > 0 && !writes[a.item_key] && !skipped.has(a.item_key)
   })
-  const looking = albums.some((a) => !results[a.rating_key] || results[a.rating_key].busy)
+  const looking = albums.some((a) => !results[a.item_key] || results[a.item_key].busy)
   const [acceptingAll, setAcceptingAll] = useState(false)
   // Not accepted (or written) and not skipped yet.
-  const rest = albums.filter((a) => !writes[a.rating_key] && !skipped.has(a.rating_key))
+  const rest = albums.filter((a) => !writes[a.item_key] && !skipped.has(a.item_key))
 
   return (
     <Dialog
@@ -521,7 +521,7 @@ function BulkMusicBrainz({
             busy={acceptingAll}
             onClick={async () => {
               setAcceptingAll(true)
-              for (const a of clear) await accept(a, results[a.rating_key]!.value!)
+              for (const a of clear) await accept(a, results[a.item_key]!.value!)
               setAcceptingAll(false)
               setAcceptedAll(clear.length)
             }}
@@ -533,7 +533,7 @@ function BulkMusicBrainz({
               <Button
                 variant="ghost"
                 onClick={() => {
-                  skip(rest.map((a) => a.rating_key))
+                  skip(rest.map((a) => a.item_key))
                   setSkippedRest(rest.length)
                 }}
               >
@@ -578,16 +578,16 @@ function BulkMusicBrainz({
         )}
         <ul className="max-h-[60dvh] divide-y divide-border overflow-y-auto">
           {albums.map((a) => {
-            const r = results[a.rating_key]
+            const r = results[a.item_key]
             const best = r?.value
             const rel = best?.release
             return (
-              <li key={a.rating_key} className="space-y-1 py-2.5">
+              <li key={a.item_key} className="space-y-1 py-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <Link to={`/library/albums/${a.rating_key}`} className="min-w-0 truncate font-medium hover:underline">
+                  <Link to={`/library/albums/${a.item_key}`} className="min-w-0 truncate font-medium hover:underline">
                     <span className="font-normal text-muted">{a.artist_title} ·</span> {a.title}
                   </Link>
-                  <WriteState state={writes[a.rating_key]} />
+                  <WriteState state={writes[a.item_key]} />
                 </div>
                 {!r || r.busy ? (
                   <p className="text-xs text-muted">{r?.busy ? 'Looking…' : 'Waiting…'}</p>
@@ -625,18 +625,18 @@ function BulkMusicBrainz({
                       ) : (
                         <span className="text-xs text-warn">{best.note}</span>
                       )}
-                      {best.changes > 0 && !writes[a.rating_key] && !skipped.has(a.rating_key) && (
+                      {best.changes > 0 && !writes[a.item_key] && !skipped.has(a.item_key) && (
                         <>
                           <Button variant="secondary" size="sm" disabled={!canWrite} onClick={() => void accept(a, best)}>
                             Accept
                           </Button>
-                          <Button variant="ghost" size="sm" onClick={() => skip([a.rating_key])}>
+                          <Button variant="ghost" size="sm" onClick={() => skip([a.item_key])}>
                             Skip
                           </Button>
                         </>
                       )}
-                      {skipped.has(a.rating_key) && <span className="text-xs text-muted">Skipped</span>}
-                      <Link to={`/library/albums/${a.rating_key}`} className="text-xs text-muted hover:text-text">
+                      {skipped.has(a.item_key) && <span className="text-xs text-muted">Skipped</span>}
+                      <Link to={`/library/albums/${a.item_key}`} className="text-xs text-muted hover:text-text">
                         Pick another on the album page →
                       </Link>
                     </div>
@@ -681,7 +681,7 @@ function BulkRename({
   const { results, go } = useEach(
     albums,
     async (a) => {
-      const job = await bulk.planRenames(libraryId, a.rating_key, template.trim())
+      const job = await bulk.planRenames(libraryId, a.item_key, template.trim())
       return waitForPlan(libraryId, job.id, () => closed.current)
     },
     false,
@@ -690,10 +690,10 @@ function BulkRename({
   const refresh = useRefreshFiles(libraryId)
   const [moving, setMoving] = useState(false)
   const checked = Object.keys(results).length > 0
-  const looking = checked && albums.some((a) => !results[a.rating_key] || results[a.rating_key].busy)
+  const looking = checked && albums.some((a) => !results[a.item_key] || results[a.item_key].busy)
   const todo = albums.filter((a) => {
-    const plan = results[a.rating_key]?.value
-    return plan?.job.status === 'succeeded' && plan.moves.length > 0 && !writes[a.rating_key]
+    const plan = results[a.item_key]?.value
+    return plan?.job.status === 'succeeded' && plan.moves.length > 0 && !writes[a.item_key]
   })
 
   const check = (e: FormEvent) => {
@@ -738,7 +738,7 @@ function BulkRename({
               busy={moving}
               onClick={async () => {
                 setMoving(true)
-                for (const a of todo) await write(a.rating_key, () => bulk.applyRenames(libraryId, results[a.rating_key]!.value!.job.id))
+                for (const a of todo) await write(a.item_key, () => bulk.applyRenames(libraryId, results[a.item_key]!.value!.job.id))
                 setMoving(false)
               }}
             >
@@ -746,15 +746,15 @@ function BulkRename({
             </Button>
             <ul className="max-h-[55dvh] divide-y divide-border overflow-y-auto">
               {albums.map((a) => {
-                const r = results[a.rating_key]
+                const r = results[a.item_key]
                 const plan = r?.value
                 return (
-                  <li key={a.rating_key} className="space-y-1 py-2">
+                  <li key={a.item_key} className="space-y-1 py-2">
                     <div className="flex items-center justify-between gap-2">
                       <p className="min-w-0 truncate font-medium">
                         <span className="font-normal text-muted">{a.artist_title} ·</span> {a.title}
                       </p>
-                      <WriteState state={writes[a.rating_key]} />
+                      <WriteState state={writes[a.item_key]} />
                     </div>
                     <p className="text-xs text-muted">
                       {!r || r.busy

@@ -7,9 +7,9 @@ import { ArtworkPage } from './ArtworkPage'
 import { LogoPackExport, LogoPackImport } from '../components/LogoPacks'
 import { HistoryExportCard, LibraryExportCard } from './ExportPage'
 
-const radiohead = { rating_key: 100, title: 'Radiohead', thumb: null, status: 'none', source: null, applied_at: null, has_mbid: true }
-const portishead = { ...radiohead, rating_key: 101, title: 'Portishead' }
-const sigur = { ...radiohead, rating_key: 102, title: 'Sigur Rós' }
+const radiohead = { item_key: 100, title: 'Radiohead', thumb: null, status: 'none', source: null, applied_at: null, has_mbid: true }
+const portishead = { ...radiohead, item_key: 101, title: 'Portishead' }
+const sigur = { ...radiohead, item_key: 102, title: 'Sigur Rós' }
 let owner = true
 let fetchMock: ReturnType<typeof vi.fn<(input: Request | string, init?: RequestInit) => Promise<Response>>>
 
@@ -96,7 +96,7 @@ beforeEach(() => {
               artist_name: 'Radiohead',
               mbid: 'x',
               image: '/img/0',
-              match: { rating_key: 100, title: 'Radiohead', thumb: null, status: 'none' },
+              match: { item_key: 100, title: 'Radiohead', thumb: null, status: 'none' },
               matched_by: 'mbid',
             },
             { index: 1, artist_name: 'Unknown Band', mbid: null, image: '/img/1', match: null, matched_by: null },
@@ -184,7 +184,7 @@ describe('ArtworkPage', () => {
     await vi.waitFor(async () => {
       const call = fetchMock.mock.calls.find(([input]) => typeof input !== 'string' && input.url.endsWith('/imports/abc/apply'))
       expect(call).toBeTruthy()
-      expect(await (call![0] as Request).clone().json()).toEqual({ items: [{ index: 0, rating_key: 100 }] })
+      expect(await (call![0] as Request).clone().json()).toEqual({ items: [{ index: 0, item_key: 100 }] })
     })
   })
 
@@ -210,7 +210,7 @@ describe('ArtworkPage', () => {
       )
     await vi.waitFor(async () =>
       expect(await sent()).toEqual([
-        { rating_keys: [100, 101], status: 'all', q: null, fonts: ['Anton', 'Oswald'], colours: ['#ffffff'], case: 'none' },
+        { item_keys: [100, 101], status: 'all', q: null, fonts: ['Anton', 'Oswald'], colours: ['#ffffff'], case: 'none' },
       ]),
     )
     // Started: the ticks are cleared, so the button is for every artist listed again.

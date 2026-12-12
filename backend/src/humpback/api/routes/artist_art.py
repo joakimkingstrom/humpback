@@ -62,10 +62,10 @@ class SpotIn(BaseModel):
     across: float = Field(default=0.5, ge=0, le=1, description="How far across the middle is.")
 
 
-@router.get("/{rating_key}/fanart/{kind}/choices", response_model=ChoicesOut)
+@router.get("/{item_key}/fanart/{kind}/choices", response_model=ChoicesOut)
 async def artist_fanart_choices(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     kind: artist_art.Kind,
     db: DbDep,
     user: UserDep,
@@ -76,7 +76,7 @@ async def artist_fanart_choices(
     liked first, and which is chosen. Logos only with a see-through background. The server's
     owner only."""
     us = await owner_server(db, user, library_id)
-    artist = await get_artist(db, user, us, rating_key)
+    artist = await get_artist(db, user, us, item_key)
     search = (
         kind == "background"
         and bool(settings.searxng_url)
@@ -103,10 +103,10 @@ async def artist_fanart_choices(
     )
 
 
-@router.get("/{rating_key}/fanart/background/search", response_model=CandidatesOut)
+@router.get("/{item_key}/fanart/background/search", response_model=CandidatesOut)
 async def artist_header_search(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     db: DbDep,
     user: UserDep,
     settings: SettingsDep,
@@ -117,7 +117,7 @@ async def artist_header_search(
     choose one): of the artist, or what `q` asks for. Only ones wide enough for a header,
     wide and big ones first. The server's owner only."""
     us = await owner_server(db, user, library_id)
-    artist = await get_artist(db, user, us, rating_key)
+    artist = await get_artist(db, user, us, item_key)
     if "search" in await get_cover_sources_off(db):
         raise HTTPException(status.HTTP_409_CONFLICT, "An admin has turned this source off.")
     try:
@@ -128,13 +128,13 @@ async def artist_header_search(
 
 
 @router.get(
-    "/{rating_key}/fanart/background/draft",
+    "/{item_key}/fanart/background/draft",
     response_class=RawResponse,
     responses={200: {"content": {"image/jpeg": {}, "image/png": {}}}, 422: {}},
 )
 async def artist_header_draft(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     db: DbDep,
     user: UserDep,
     settings: SettingsDep,
@@ -146,7 +146,7 @@ async def artist_header_draft(
     choose a part of) before saving it: one of fanart.tv's (`id`) or one the image search
     found (`token`). Nothing is kept. The server's owner only."""
     us = await owner_server(db, user, library_id)
-    artist = await get_artist(db, user, us, rating_key)
+    artist = await get_artist(db, user, us, item_key)
     if (id is None) == (token is None):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Say which picture.")
     try:
@@ -161,17 +161,17 @@ async def artist_header_draft(
 
 
 @router.get(
-    "/{rating_key}/fanart/background/whole",
+    "/{item_key}/fanart/background/whole",
     response_class=RawResponse,
     responses={200: {"content": {"image/jpeg": {}, "image/png": {}}}, 404: {}},
 )
 async def artist_header_whole(
-    library_id: int, rating_key: int, db: DbDep, user: UserDep, settings: SettingsDep, http: HttpDep
+    library_id: int, item_key: int, db: DbDep, user: UserDep, settings: SettingsDep, http: HttpDep
 ) -> RawResponse:
     """The artist's header picture before any cutting to a header's shape: for choosing
     which part shows. The server's owner only."""
     us = await owner_server(db, user, library_id)
-    artist = await get_artist(db, user, us, rating_key)
+    artist = await get_artist(db, user, us, item_key)
     body = await artist_art.whole_picture(db, http, settings, artist)
     if body is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No picture")
@@ -182,10 +182,10 @@ async def artist_header_whole(
     )
 
 
-@router.put("/{rating_key}/fanart/background/spot", status_code=status.HTTP_204_NO_CONTENT)
+@router.put("/{item_key}/fanart/background/spot", status_code=status.HTTP_204_NO_CONTENT)
 async def artist_header_spot(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     body: SpotIn,
     db: DbDep,
     user: UserDep,
@@ -196,7 +196,7 @@ async def artist_header_spot(
     (taller sizes grow from it, equally up and down as far as the picture goes). It goes
     for whichever picture the header has. The server's owner only."""
     us = await owner_server(db, user, library_id)
-    artist = await get_artist(db, user, us, rating_key)
+    artist = await get_artist(db, user, us, item_key)
     try:
         await artist_art.set_spot(db, http, settings, artist, body.spot, body.zoom, body.across)
     except artist_art.NoChoice as exc:
@@ -204,13 +204,13 @@ async def artist_header_spot(
 
 
 @router.get(
-    "/{rating_key}/fanart/{kind}/choices/{picture_id}",
+    "/{item_key}/fanart/{kind}/choices/{picture_id}",
     response_class=RawResponse,
     responses={200: {"content": {"image/jpeg": {}, "image/png": {}}}, 404: {}},
 )
 async def artist_fanart_choice(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     kind: artist_art.Kind,
     picture_id: str,
     db: DbDep,
@@ -220,7 +220,7 @@ async def artist_fanart_choice(
 ) -> RawResponse:
     """A small copy of one of the pictures listed."""
     us = await owner_server(db, user, library_id)
-    artist = await get_artist(db, user, us, rating_key)
+    artist = await get_artist(db, user, us, item_key)
     body = await artist_art.preview(db, http, settings, artist, kind, picture_id)
     if body is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such picture")
@@ -231,10 +231,10 @@ async def artist_fanart_choice(
     )
 
 
-@router.put("/{rating_key}/fanart/{kind}", status_code=status.HTTP_204_NO_CONTENT)
+@router.put("/{item_key}/fanart/{kind}", status_code=status.HTTP_204_NO_CONTENT)
 async def choose_artist_fanart(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     kind: artist_art.Kind,
     body: ChoiceIn,
     db: DbDep,
@@ -246,7 +246,7 @@ async def choose_artist_fanart(
     most liked; or, for a header picture, one the image search found. The server's owner
     only."""
     us = await owner_server(db, user, library_id)
-    artist = await get_artist(db, user, us, rating_key)
+    artist = await get_artist(db, user, us, item_key)
     try:
         if body.id is not None:
             await artist_art.choose(db, http, settings, artist, kind, body.id)
@@ -259,13 +259,13 @@ async def choose_artist_fanart(
 
 
 @router.post(
-    "/{rating_key}/fanart/{kind}",
+    "/{item_key}/fanart/{kind}",
     status_code=status.HTTP_204_NO_CONTENT,
     openapi_extra={"requestBody": {"content": {"application/octet-stream": {}}, "required": True}},
 )
 async def upload_artist_fanart(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     kind: artist_art.Kind,
     request: Request,
     db: DbDep,
@@ -276,7 +276,7 @@ async def upload_artist_fanart(
     """Upload a header picture or a logo for the artist (the raw bytes as the request body);
     a logo needs a see-through background. The server's owner only."""
     us = await owner_server(db, user, library_id)
-    artist = await get_artist(db, user, us, rating_key)
+    artist = await get_artist(db, user, us, item_key)
     raw = bytearray()
     async for chunk in request.stream():
         raw.extend(chunk)
@@ -288,10 +288,10 @@ async def upload_artist_fanart(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
 
 
-@router.delete("/{rating_key}/fanart/{kind}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{item_key}/fanart/{kind}", status_code=status.HTTP_204_NO_CONTENT)
 async def unchoose_artist_fanart(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     kind: artist_art.Kind,
     db: DbDep,
     user: UserDep,
@@ -300,7 +300,7 @@ async def unchoose_artist_fanart(
 ) -> None:
     """Back to fanart.tv's most liked. The server's owner only."""
     us = await owner_server(db, user, library_id)
-    artist = await get_artist(db, user, us, rating_key)
+    artist = await get_artist(db, user, us, item_key)
     try:
         await artist_art.unchoose(db, http, settings, artist, kind)
     except artist_art.NoChoice as exc:
@@ -308,13 +308,13 @@ async def unchoose_artist_fanart(
 
 
 @router.get(
-    "/{rating_key}/fanart/{kind}",
+    "/{item_key}/fanart/{kind}",
     response_class=RawResponse,
     responses={200: {"content": {"image/jpeg": {}, "image/png": {}}}, 304: {}, 404: {}},
 )
 async def artist_fanart(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     kind: artist_art.Kind,
     request: Request,
     db: DbDep,
@@ -326,7 +326,7 @@ async def artist_fanart(
     the most liked (404: none, or fanart.tv isn't set up). Checked with the server each time
     it's shown, since the owner can change it."""
     us = await get_connection(db, user, library_id)
-    artist = await get_artist(db, user, us, rating_key)
+    artist = await get_artist(db, user, us, item_key)
     body = await artist_art.picture(db, http, settings, artist, kind)
     if body is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No picture")

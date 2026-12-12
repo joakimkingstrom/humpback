@@ -84,7 +84,7 @@ def _first_tag(kind: str) -> Any:
         .join(Tag, ItemTag.tag_id == Tag.id)
         .where(
             ItemTag.library_id == Album.library_id,
-            ItemTag.rating_key == Album.rating_key,
+            ItemTag.item_key == Album.item_key,
             Tag.kind == kind,
         )
         .correlate(Album)
@@ -109,11 +109,11 @@ async def upsert_items(
         return
     stmt = insert(model).values(rows)
     if only_new:
-        stmt = stmt.on_conflict_do_nothing(index_elements=["library_id", "rating_key"])
+        stmt = stmt.on_conflict_do_nothing(index_elements=["library_id", "item_key"])
     else:
-        columns = rows[0].keys() - {"library_id", "rating_key"}
+        columns = rows[0].keys() - {"library_id", "item_key"}
         stmt = stmt.on_conflict_do_update(
-            index_elements=["library_id", "rating_key"],
+            index_elements=["library_id", "item_key"],
             set_={c: stmt.excluded[c] for c in columns},
         )
     await db.execute(stmt)
@@ -123,9 +123,9 @@ async def upsert_states(db: AsyncSession, rows: list[dict[str, Any]]) -> None:
     if not rows:
         return
     stmt = insert(UserItemState).values(rows)
-    columns = rows[0].keys() - {"user_id", "library_id", "rating_key"}
+    columns = rows[0].keys() - {"user_id", "library_id", "item_key"}
     stmt = stmt.on_conflict_do_update(
-        index_elements=["user_id", "library_id", "rating_key"],
+        index_elements=["user_id", "library_id", "item_key"],
         set_={c: stmt.excluded[c] for c in columns},
     )
     await db.execute(stmt)
@@ -204,8 +204,8 @@ class Sync:
             if "ratingKey" not in item:
                 continue
             row = build(item, self.library_id, section, self.started)
-            rows[row["rating_key"]] = row
-            states[row["rating_key"]] = state_row(
+            rows[row["item_key"]] = row
+            states[row["item_key"]] = state_row(
                 item,
                 item_type=item_type,
                 user_id=self.us.user_id,
@@ -268,14 +268,12 @@ class Sync:
             return
         keys = list(items)
         await self.db.execute(
-            delete(ItemTag).where(
-                ItemTag.library_id == self.library_id, ItemTag.rating_key.in_(keys)
-            )
+            delete(ItemTag).where(ItemTag.library_id == self.library_id, ItemTag.item_key.in_(keys))
         )
         tagged = {key: tags_of(item) for key, item in items.items()}
         ids = await self._tag_ids_for(p for pairs in tagged.values() for p in pairs)
         tag_rows = [
-            {"library_id": self.library_id, "rating_key": key, "tag_id": ids[pair]}
+            {"library_id": self.library_id, "item_key": key, "tag_id": ids[pair]}
             for key, pairs in tagged.items()
             for pair in pairs
         ]
@@ -286,7 +284,7 @@ class Sync:
                 update(Album)
                 .where(
                     Album.library_id == self.library_id,
-                    Album.rating_key.in_(keys),
+                    Album.item_key.in_(keys),
                     Album.release_type != RELEASE_TYPE,
                 )
                 .values(release_type=RELEASE_TYPE)
@@ -296,13 +294,13 @@ class Sync:
             await self.db.execute(
                 delete(SimilarArtist).where(
                     SimilarArtist.library_id == self.library_id,
-                    SimilarArtist.artist_rating_key.in_(keys),
+                    SimilarArtist.artist_item_key.in_(keys),
                 )
             )
             similar_rows = [
                 {
                     "library_id": self.library_id,
-                    "artist_rating_key": key,
+                    "artist_item_key": key,
                     "position": pos,
                     "name": name,
                 }
@@ -374,24 +372,24 @@ class Sync:
         if not self.us.is_owner:
             return
         for model in (Track, Album, Artist):
-            stale = select(model.rating_key).where(
+            stale = select(model.item_key).where(
                 model.library_id == sid,
                 model.section_key == section,
                 model.last_seen_at < self.started,
             )
             await self.db.execute(
-                delete(ItemTag).where(ItemTag.library_id == sid, ItemTag.rating_key.in_(stale))
+                delete(ItemTag).where(ItemTag.library_id == sid, ItemTag.item_key.in_(stale))
             )
             await self.db.execute(
                 delete(UserItemState).where(
-                    UserItemState.library_id == sid, UserItemState.rating_key.in_(stale)
+                    UserItemState.library_id == sid, UserItemState.item_key.in_(stale)
                 )
             )
             if model is Artist:
                 await self.db.execute(
                     delete(SimilarArtist).where(
                         SimilarArtist.library_id == sid,
-                        SimilarArtist.artist_rating_key.in_(stale),
+                        SimilarArtist.artist_item_key.in_(stale),
                     )
                 )
             result = await self.db.execute(

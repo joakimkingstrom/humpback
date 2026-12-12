@@ -199,9 +199,9 @@ async def test_cover_songs(app: FastAPI, plex: FakePlex, monkeypatch: pytest.Mon
         "cover_url": "https://secondhandsongs.com/performance/2",
         "source": "secondhandsongs",
         # Isaac Hayes isn't in the library.
-        "artist_rating_key": None,
-        "original_rating_key": None,
-        "original_album_rating_key": None,
+        "artist_item_key": None,
+        "original_item_key": None,
+        "original_album_item_key": None,
         "original_versions": 0,
     }
     ok_computer = (await owner.get(f"/api/libraries/{sid}/library/albums/200")).json()
@@ -400,27 +400,27 @@ async def test_covers_link_to_the_library(app: FastAPI, plex: FakePlex) -> None:
         "url": "https://secondhandsongs.com/performance/1",
         "cover_url": "https://secondhandsongs.com/performance/glory box",
         "source": "secondhandsongs",
-        "artist_rating_key": 100,
-        "original_rating_key": 301,  # OK Computer's, the oldest of the two
-        "original_album_rating_key": 200,
+        "artist_item_key": 100,
+        "original_item_key": 301,  # OK Computer's, the oldest of the two
+        "original_album_item_key": 200,
         "original_versions": 2,
     }
     oknotok = (await owner.get(f"/api/libraries/{sid}/library/albums/201")).json()
     lucky = next(t for t in oknotok["tracks"] if t["title"] == "Lucky")["cover_of"]
-    in_library = ("artist_rating_key", "original_rating_key", "original_versions")
+    in_library = ("artist_item_key", "original_item_key", "original_versions")
     assert [lucky[k] for k in in_library] == [None, None, 0]
 
     radiohead = (await owner.get(f"/api/libraries/{sid}/library/artists/100/covers")).json()
-    assert [(c["rating_key"], c["cover_of"]["artist"]) for c in radiohead["covers"]] == [
+    assert [(c["item_key"], c["cover_of"]["artist"]) for c in radiohead["covers"]] == [
         (303, "The Unknowns")
     ]
     assert [
-        (c["rating_key"], c["artist"], c["artist_rating_key"], c["original_title"],
-         c["original_rating_key"], c["original_versions"])
+        (c["item_key"], c["artist"], c["artist_item_key"], c["original_title"],
+         c["original_item_key"], c["original_versions"])
         for c in radiohead["covered"]
     ] == [(304, "Portishead", 101, "Karma Police", 301, 2)]  # fmt: skip
     portishead = (await owner.get(f"/api/libraries/{sid}/library/artists/101/covers")).json()
-    assert [(c["title"], c["cover_of"]["artist_rating_key"]) for c in portishead["covers"]] == [
+    assert [(c["title"], c["cover_of"]["artist_item_key"]) for c in portishead["covers"]] == [
         ("Glory Box", 100)
     ]
     assert portishead["covered"] == []
@@ -462,7 +462,7 @@ async def test_cover_stats(app: FastAPI, plex: FakePlex) -> None:
     ]
     # Radiohead, covered twice by two artists (named in the library, as "The Radiohead" too).
     assert [
-        (a["name"], a["rating_key"], a["songs"], a["artists"]) for a in stats["most_covered"]
+        (a["name"], a["item_key"], a["songs"], a["artists"]) for a in stats["most_covered"]
     ] == [
         ("Radiohead", 100, 2, 2),
         ("The Unknowns", None, 1, 1),
@@ -472,7 +472,7 @@ async def test_cover_stats(app: FastAPI, plex: FakePlex) -> None:
         {
             "title": "Karma Police",
             "artist": "Radiohead",
-            "artist_rating_key": 100,
+            "artist_item_key": 100,
             "versions": 2,
             "artists": 2,
         }
@@ -503,7 +503,7 @@ async def test_choosing_a_covers_original(app: FastAPI, plex: FakePlex) -> None:
     base = f"/api/libraries/{sid}/library/tracks/304"
     listed = (await owner.get(f"{base}/originals")).json()
     assert (listed["title"], listed["can_choose"]) == ("Glory Box", True)
-    assert [(s["rating_key"], s["artist"], s["year"], s["original"]) for s in listed["songs"]] == [
+    assert [(s["item_key"], s["artist"], s["year"], s["original"]) for s in listed["songs"]] == [
         (3200, "Isaac Hayes", 1969, False),
         (3201, "Radiohead", 1997, False),
     ]  # not Portishead's own
@@ -511,18 +511,18 @@ async def test_choosing_a_covers_original(app: FastAPI, plex: FakePlex) -> None:
     not_a_cover = (await owner.get(f"/api/libraries/{sid}/library/tracks/301/originals")).json()
     assert (not_a_cover["status"], not_a_cover["by_hand"]) == ("unknown", False)
 
-    chosen = await owner.put(f"{base}/original", json={"rating_key": 3200}, headers=CSRF)
+    chosen = await owner.put(f"{base}/original", json={"item_key": 3200}, headers=CSRF)
     assert chosen.status_code == 200, chosen.text
     assert [s["original"] for s in chosen.json()["songs"]] == [True, False]
     dummy = (await owner.get(f"/api/libraries/{sid}/library/albums/202")).json()
     cover_of = dummy["tracks"][0]["cover_of"]
-    assert (cover_of["artist"], cover_of["title"], cover_of["artist_rating_key"]) == (
+    assert (cover_of["artist"], cover_of["title"], cover_of["artist_item_key"]) == (
         "Isaac Hayes", "Glory Box", 120,
     )  # fmt: skip
-    assert cover_of["original_rating_key"] == 3200
-    wrong = await owner.put(f"{base}/original", json={"rating_key": 301}, headers=CSRF)
+    assert cover_of["original_item_key"] == 3200
+    wrong = await owner.put(f"{base}/original", json={"item_key": 301}, headers=CSRF)
     assert wrong.status_code == 422  # Karma Police isn't Glory Box
-    none = await owner.put(f"{base}/original", json={"rating_key": None}, headers=CSRF)
+    none = await owner.put(f"{base}/original", json={"item_key": None}, headers=CSRF)
     assert [s["original"] for s in none.json()["songs"]] == [False, False]
 
     # Others see the list, but only admins choose.
@@ -534,7 +534,7 @@ async def test_choosing_a_covers_original(app: FastAPI, plex: FakePlex) -> None:
     assert not_theirs.status_code == 404
     refused = await friend.put(
         f"/api/libraries/{friend_sid}/library/tracks/304/original",
-        json={"rating_key": 3200},
+        json={"item_key": 3200},
         headers=CSRF,
     )
     assert refused.status_code == 403
@@ -552,16 +552,16 @@ async def test_marking_a_cover_by_hand(app: FastAPI, plex: FakePlex) -> None:
     base = f"/api/libraries/{sid}/library/tracks/3201"
     before = (await owner.get(f"{base}/originals")).json()
     assert (before["status"], before["title"]) == ("unknown", "Glory Box (Live)")
-    assert [s["rating_key"] for s in before["songs"]] == [3200, 304]  # (and Portishead's)
+    assert [s["item_key"] for s in before["songs"]] == [3200, 304]  # (and Portishead's)
 
-    marked = await owner.put(f"{base}/original", json={"rating_key": 3200}, headers=CSRF)
+    marked = await owner.put(f"{base}/original", json={"item_key": 3200}, headers=CSRF)
     assert marked.status_code == 200, marked.text
     got = marked.json()
     assert (got["status"], got["by_hand"], [s["original"] for s in got["songs"]]) == (
         "cover", True, [True, False],
     )  # fmt: skip
     album = (await owner.get(f"/api/libraries/{sid}/library/albums/200")).json()
-    live = next(t for t in album["tracks"] if t["rating_key"] == 3201)
+    live = next(t for t in album["tracks"] if t["item_key"] == 3201)
     assert (live["cover_of"]["artist"], live["cover_of"]["source"]) == ("Isaac Hayes", "manual")
     # Cover songs' answers don't go over it.
     async with get_sessionmaker()() as db:
@@ -584,7 +584,7 @@ async def test_marking_a_cover_by_hand(app: FastAPI, plex: FakePlex) -> None:
 
     # Not a cover, whatever the sources say; then forgotten: looked up again.
     no = (
-        await owner.put(f"{base}/original", json={"rating_key": None, "cover": False}, headers=CSRF)
+        await owner.put(f"{base}/original", json={"item_key": None, "cover": False}, headers=CSRF)
     ).json()
     assert (no["status"], no["by_hand"], [s["original"] for s in no["songs"]]) == (
         "original", True, [False, False],
@@ -729,7 +729,7 @@ async def test_cover_songs_from_musicbrainz(
             db.add(
                 MediaFile(
                     library_id=us.library_id, path=f"{key}.flac", size=1, mtime=1.0,
-                    tags={"musicbrainz_trackid": mbid}, rating_key=key,
+                    tags={"musicbrainz_trackid": mbid}, item_key=key,
                 )
             )  # fmt: skip
         await db.commit()

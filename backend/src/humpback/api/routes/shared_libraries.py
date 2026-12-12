@@ -124,7 +124,7 @@ async def _track(db: AsyncSession, key: int) -> tuple[int, Track]:
             select(Track).where(
                 Track.library_id == own.id,
                 Track.section_key == own_library.SECTION,
-                Track.rating_key == key,
+                Track.item_key == key,
                 Track.part_key.is_not(None),
             )
         )
@@ -269,7 +269,7 @@ async def redirect(
 ) -> RedirectResponse:
     """Where a track with no file here is played from: the paired server that shares it
     with this person, with a link asked for on their behalf. Their app goes straight there."""
-    found = await shared.source(db, user.id, track.library_id, track.rating_key)
+    found = await shared.source(db, user.id, track.library_id, track.item_key)
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This track has no file")
     peer, item = found

@@ -57,7 +57,7 @@ def _unknown(library_id: int, kind: UnknownKind) -> list[ColumnElement[bool]]:
             )
         )
     elif kind == "unmatched":
-        conditions.append(MediaFile.rating_key.is_(None))
+        conditions.append(MediaFile.item_key.is_(None))
     else:
         conditions.append(tag["musicbrainz_trackid"].astext.is_(None))
     return conditions
@@ -155,7 +155,7 @@ async def unknown_files(
             UnknownFileOut(
                 file_id=media.id,
                 path=media.path,
-                in_plex=media.rating_key is not None,
+                in_plex=media.item_key is not None,
                 duration_ms=media.duration_ms,
                 tags={k: tags[k] for k in ("title", "artist", "album", "track") if k in tags},
                 status=_status(identity),
@@ -215,8 +215,8 @@ async def start_identify(
     elif body.album_key is not None:
         query = query.join(
             Track,
-            (Track.library_id == MediaFile.library_id) & (Track.rating_key == MediaFile.rating_key),
-        ).where(Track.album_rating_key == body.album_key, MediaFile.error.is_(None))
+            (Track.library_id == MediaFile.library_id) & (Track.item_key == MediaFile.item_key),
+        ).where(Track.album_item_key == body.album_key, MediaFile.error.is_(None))
     elif body.file_ids:
         query = query.where(MediaFile.id.in_(body.file_ids))
     else:
@@ -320,7 +320,7 @@ async def identify_apply(
         TagChange(
             media_file_id=media.id,
             path=media.path,
-            rating_key=media.rating_key,
+            item_key=media.item_key,
             field=field,
             old_value=clean(field, (media.tags or {}).get(field)),
             new_value=value,
@@ -352,10 +352,9 @@ async def suggested_releases(
             select(MediaFile)
             .join(
                 Track,
-                (Track.library_id == MediaFile.library_id)
-                & (Track.rating_key == MediaFile.rating_key),
+                (Track.library_id == MediaFile.library_id) & (Track.item_key == MediaFile.item_key),
             )
-            .where(MediaFile.library_id == us.library_id, Track.album_rating_key == album_key)
+            .where(MediaFile.library_id == us.library_id, Track.album_item_key == album_key)
         )
     )
     counts = _popular(files)

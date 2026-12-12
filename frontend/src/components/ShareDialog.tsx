@@ -21,11 +21,11 @@ import { Button, Notice } from './ui'
 
 /** Share a link (as in the Play mockup): which of the app's https addresses, how long it lasts;
  * then the link to copy, the page it opens, and Revoke. An album or a song; or a mix tape or a
- * CD (`mix`: its songs and look, made from the playlist `ratingKey`). */
+ * CD (`mix`: its songs and look, made from the playlist `itemKey`). */
 export function ShareDialog({
   libraryId,
   kind,
-  ratingKey,
+  itemKey,
   title,
   subtitle,
   mix,
@@ -33,7 +33,7 @@ export function ShareDialog({
 }: {
   libraryId: number
   kind: ShareKind
-  ratingKey: number
+  itemKey: number
   title: string
   subtitle?: string | null
   mix?: MixParts
@@ -147,7 +147,7 @@ export function ShareDialog({
                   setBusy(true)
                   setError(null)
                   try {
-                    setMade(await makeShareLink(libraryId, kind, ratingKey, lasts, mix))
+                    setMade(await makeShareLink(libraryId, kind, itemKey, lasts, mix))
                     void qc.invalidateQueries({ queryKey: sharingKeys.links(false) })
                   } catch (e) {
                     setError(errorMessage(e))

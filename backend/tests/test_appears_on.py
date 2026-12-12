@@ -64,7 +64,7 @@ async def test_appears_on(app: FastAPI, plex: FakePlex) -> None:
 
     found = (await owner.get(f"/api/libraries/{sid}/library/artists/100/appears-on")).json()
     assert [
-        (a["title"], a["artist_title"], a["artist_rating_key"], [s["title"] for s in a["songs"]])
+        (a["title"], a["artist_title"], a["artist_item_key"], [s["title"] for s in a["songs"]])
         for a in found["albums"]
     ] == [("Dummy", "Portishead", 101, ["Roads", "Sour Times (feat. Radiohead)"])]
     # Their own albums aren't "appears on", and nobody credits Portishead.

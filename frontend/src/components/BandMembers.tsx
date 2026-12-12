@@ -52,12 +52,12 @@ function MemberRow({ libraryId, member, onOpen }: { libraryId: number; member: M
           {about && <span className="block truncate text-xs text-muted">{about}</span>}
         </span>
       </button>
-      {member.rating_key && (
+      {member.item_key && (
         <Tooltip content="Their own page in your library">
           <Link
-            to={`/library/artists/${member.rating_key}`}
+            to={`/library/artists/${member.item_key}`}
             aria-label={`${member.name} in your library`}
-            {...menuProps({ kind: 'artist', libraryId, key: member.rating_key, title: member.name })}
+            {...menuProps({ kind: 'artist', libraryId, key: member.item_key, title: member.name })}
             className="shrink-0 rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text"
           >
             <svg

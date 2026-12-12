@@ -7,7 +7,7 @@ export type HeaderPicture = 'background' | 'logo'
 
 const key = (libraryId: number, artist: number, kind: HeaderPicture) => ['artist-header', libraryId, artist, kind] as const
 const path = (libraryId: number, artist: number, kind: HeaderPicture) => ({
-  params: { path: { library_id: libraryId, rating_key: artist, kind } },
+  params: { path: { library_id: libraryId, item_key: artist, kind } },
 })
 
 /** An artist's header pictures or logos to choose from (fanart.tv's; logos only with a
@@ -16,7 +16,7 @@ export function useHeaderChoices(libraryId: number, artist: number, kind: Header
   return useQuery({
     queryKey: key(libraryId, artist, kind),
     queryFn: () =>
-      unwrap(api.GET('/api/libraries/{library_id}/library/artists/{rating_key}/fanart/{kind}/choices', path(libraryId, artist, kind))),
+      unwrap(api.GET('/api/libraries/{library_id}/library/artists/{item_key}/fanart/{kind}/choices', path(libraryId, artist, kind))),
   })
 }
 
@@ -29,8 +29,8 @@ export function useHeaderSearch(libraryId: number, artist: number, q: string, en
     staleTime: 10 * 60_000,
     queryFn: () =>
       unwrap(
-        api.GET('/api/libraries/{library_id}/library/artists/{rating_key}/fanart/background/search', {
-          params: { path: { library_id: libraryId, rating_key: artist }, query: { q: q || undefined } },
+        api.GET('/api/libraries/{library_id}/library/artists/{item_key}/fanart/background/search', {
+          params: { path: { library_id: libraryId, item_key: artist }, query: { q: q || undefined } },
         }),
       ),
   })
@@ -50,7 +50,7 @@ export function useSaveHeader(libraryId: number, artist: number) {
   const qc = useQueryClient()
   const put = async (kind: HeaderPicture, picture: HeaderChoice) => {
     if (picture === null)
-      await unwrap(api.DELETE('/api/libraries/{library_id}/library/artists/{rating_key}/fanart/{kind}', path(libraryId, artist, kind)))
+      await unwrap(api.DELETE('/api/libraries/{library_id}/library/artists/{item_key}/fanart/{kind}', path(libraryId, artist, kind)))
     else if (picture instanceof File)
       await postRaw<null>(
         `/api/libraries/${libraryId}/library/artists/${artist}/fanart/${kind}`,
@@ -59,7 +59,7 @@ export function useSaveHeader(libraryId: number, artist: number) {
       )
     else
       await unwrap(
-        api.PUT('/api/libraries/{library_id}/library/artists/{rating_key}/fanart/{kind}', {
+        api.PUT('/api/libraries/{library_id}/library/artists/{item_key}/fanart/{kind}', {
           ...path(libraryId, artist, kind),
           body: typeof picture === 'string' ? { id: picture } : { token: picture.token },
         }),
@@ -71,8 +71,8 @@ export function useSaveHeader(libraryId: number, artist: number) {
       if (to.background !== undefined) await put('background', to.background)
       if (to.view !== undefined)
         await unwrap(
-          api.PUT('/api/libraries/{library_id}/library/artists/{rating_key}/fanart/background/spot', {
-            params: { path: { library_id: libraryId, rating_key: artist } },
+          api.PUT('/api/libraries/{library_id}/library/artists/{item_key}/fanart/background/spot', {
+            params: { path: { library_id: libraryId, item_key: artist } },
             body: to.view,
           }),
         )

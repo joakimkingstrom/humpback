@@ -73,7 +73,7 @@ async def _harvest(library_id: int) -> tuple[int, int]:
 async def _asked(library_id: int) -> dict[int, int]:
     async with get_sessionmaker()() as db:
         rows = await db.execute(
-            select(PlexTrackHarvest.artist_rating_key, PlexTrackHarvest.asked).where(
+            select(PlexTrackHarvest.artist_item_key, PlexTrackHarvest.asked).where(
                 PlexTrackHarvest.library_id == library_id
             )
         )
@@ -104,7 +104,7 @@ async def test_a_few_tracks_when_they_all_sound_alike(app: FastAPI, plex: FakePl
 
     async with get_sessionmaker()() as db:
         glory_box = (
-            await db.execute(select(PlexSonicTrack).where(PlexSonicTrack.rating_key == 304))
+            await db.execute(select(PlexSonicTrack).where(PlexSonicTrack.item_key == 304))
         ).scalar_one()
         # Kept by what it is, not only by Plex's key.
         assert (glory_box.artist, glory_box.album, glory_box.title) == (
@@ -115,7 +115,7 @@ async def test_a_few_tracks_when_they_all_sound_alike(app: FastAPI, plex: FakePl
         assert glory_box.asked_at is not None
         near = (
             await db.execute(
-                select(PlexSonicTrack.rating_key, PlexTrackNeighbour.distance)
+                select(PlexSonicTrack.item_key, PlexTrackNeighbour.distance)
                 .join(PlexTrackNeighbour, PlexTrackNeighbour.neighbour_id == PlexSonicTrack.id)
                 .where(PlexTrackNeighbour.track_id == glory_box.id)
                 .order_by(PlexTrackNeighbour.position)
@@ -124,7 +124,7 @@ async def test_a_few_tracks_when_they_all_sound_alike(app: FastAPI, plex: FakePl
         assert [tuple(row) for row in near] == [(300, 0.05), (301, 0.1)]
         # A Radiohead track that was only ever an answer: known, never asked about.
         answer = (
-            await db.execute(select(PlexSonicTrack).where(PlexSonicTrack.rating_key == 301))
+            await db.execute(select(PlexSonicTrack).where(PlexSonicTrack.item_key == 301))
         ).scalar_one()
         assert answer.asked_at is None
         assert answer.file_path

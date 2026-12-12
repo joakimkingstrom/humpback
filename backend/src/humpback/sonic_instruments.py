@@ -163,7 +163,7 @@ async def having(db: AsyncSession, library_id: int, name: str, much: int) -> dic
     """Every track the instrument is heard in at least that much (MUCH), each copy of it:
     {rating key: the share of the track it's heard in}."""
     rows = await db.execute(
-        select(TrackAnalysis.rating_key, TrackInstrument.share)
+        select(TrackAnalysis.item_key, TrackInstrument.share)
         .join(
             TrackInstrument,
             (TrackAnalysis.library_id == TrackInstrument.library_id)
@@ -201,7 +201,7 @@ async def tracks(
     """The tracks with the most of an instrument: (rating key, share, along), the most
     first; one copy of each audio."""
     rows = await db.execute(
-        select(func.min(TrackAnalysis.rating_key), TrackInstrument.share, TrackInstrument.along)
+        select(func.min(TrackAnalysis.item_key), TrackInstrument.share, TrackInstrument.along)
         .join(
             TrackAnalysis,
             (TrackAnalysis.library_id == TrackInstrument.library_id)

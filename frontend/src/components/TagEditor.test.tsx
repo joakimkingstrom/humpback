@@ -31,7 +31,7 @@ const tags = (title: string, track: number, extra = {}) => ({
   ...extra,
 })
 const row = (key: number, fileId: number, title: string, track: number, extra = {}) => ({
-  rating_key: key,
+  item_key: key,
   file_id: fileId,
   disc: 1,
   number: track,
@@ -62,7 +62,7 @@ const history = [
         id: 70,
         file_id: 11,
         path: 'Radiohead/OK Computer/1.flac',
-        rating_key: 300,
+        item_key: 300,
         field: 'albumartist',
         old_value: 'radiohead',
         new_value: 'Radiohead',
@@ -75,7 +75,7 @@ const history = [
         id: 71,
         file_id: 12,
         path: 'Radiohead/OK Computer/2.flac',
-        rating_key: 301,
+        item_key: 301,
         field: 'albumartist',
         old_value: 'radiohead',
         new_value: 'Radiohead',

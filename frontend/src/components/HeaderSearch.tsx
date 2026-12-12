@@ -15,23 +15,22 @@ const GROUPS: [keyof Schemas['LibrarySearchOut'], Hit['kind'], string][] = [
 ]
 
 function hrefOf(hit: Hit): string {
-  if (hit.kind === 'artist') return `/library/artists/${hit.rating_key}`
-  if (hit.kind === 'album') return `/library/albums/${hit.rating_key}`
-  return hit.album_rating_key ? `/library/albums/${hit.album_rating_key}` : '/library'
+  if (hit.kind === 'artist') return `/library/artists/${hit.item_key}`
+  if (hit.kind === 'album') return `/library/albums/${hit.item_key}`
+  return hit.album_item_key ? `/library/albums/${hit.album_item_key}` : '/library'
 }
 
 /** Its quick menu (a right click, or a hold). */
 function targetOf(hit: Hit, libraryId: number): MenuTarget {
-  if (hit.kind === 'artist') return { kind: 'artist', libraryId, key: hit.rating_key, title: hit.title, thumb: hit.thumb }
-  if (hit.kind === 'album')
-    return { kind: 'album', libraryId, key: hit.rating_key, title: hit.title, artist: hit.subtitle, thumb: hit.thumb }
+  if (hit.kind === 'artist') return { kind: 'artist', libraryId, key: hit.item_key, title: hit.title, thumb: hit.thumb }
+  if (hit.kind === 'album') return { kind: 'album', libraryId, key: hit.item_key, title: hit.title, artist: hit.subtitle, thumb: hit.thumb }
   return {
     kind: 'song',
     libraryId,
-    key: hit.rating_key,
+    key: hit.item_key,
     title: hit.title,
     artist: hit.subtitle,
-    albumKey: hit.album_rating_key,
+    albumKey: hit.album_item_key,
     thumb: hit.thumb,
   }
 }
@@ -136,7 +135,7 @@ function SearchField({ autoFocus = false, onDone, className = '' }: { autoFocus?
                     const menu = active ? menuProps(targetOf(hit, active.id)) : null
                     return (
                       <div
-                        key={`${kind}-${hit.rating_key}`}
+                        key={`${kind}-${hit.item_key}`}
                         id={`${id}-${i}`}
                         role="option"
                         aria-selected={i === at}

@@ -127,7 +127,7 @@ class MetadataSuggestionOut(BaseModel):
         "changes (what's there)."
     )
     library_id: int
-    rating_key: int
+    item_key: int
     title: str
     artist: str | None = Field(description="An album's or a track's artist.")
     thumb: str | None

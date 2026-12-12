@@ -72,7 +72,7 @@ async def test_queues(app: FastAPI, plex: FakePlex) -> None:
     resp = await owner.post(base, json={"kind": "album", "key": 200}, headers=HEAD)
     assert resp.status_code == 200, resp.text
     q = resp.json()
-    assert [i["rating_key"] for i in q["items"]] == [300, 301]
+    assert [i["item_key"] for i in q["items"]] == [300, 301]
     assert q["selected_item_id"] == q["items"][0]["item_id"]
     first = q["items"][0]
     assert first["title"] == "Paranoid Android"
@@ -80,11 +80,11 @@ async def test_queues(app: FastAPI, plex: FakePlex) -> None:
 
     songs = await owner.post(
         base,
-        json={"kind": "songs", "rating_keys": [304, 300, 303], "start_rating_key": 300},
+        json={"kind": "songs", "item_keys": [304, 300, 303], "start_item_key": 300},
         headers=HEAD,
     )
     s = songs.json()
-    assert [i["rating_key"] for i in s["items"]] == [304, 300, 303]
+    assert [i["item_key"] for i in s["items"]] == [304, 300, 303]
     assert s["selected_item_id"] == s["items"][1]["item_id"]
 
     # (Plex's own radios and mixes are no kind of queue.)
@@ -96,7 +96,7 @@ async def test_queues(app: FastAPI, plex: FakePlex) -> None:
     window = await owner.get(
         f"{base}/{q['queue_id']}", params={"center": first["item_id"], "window": 5}, headers=HEAD
     )
-    assert [i["rating_key"] for i in window.json()["items"]] == [300, 301]
+    assert [i["item_key"] for i in window.json()["items"]] == [300, 301]
     assert (await owner.get(f"{base}/999999", headers=HEAD)).status_code == 404
 
 
@@ -124,7 +124,7 @@ async def _album_queue(owner: httpx.AsyncClient, base: str) -> dict[str, Any]:
 async def _order(owner: httpx.AsyncClient, base: str, qid: int) -> list[int]:
     got = await owner.get(f"{base}/{qid}", params={"window": 50}, headers=HEAD)
     assert got.status_code == 200, got.text
-    return [i["rating_key"] for i in got.json()["items"]]
+    return [i["item_key"] for i in got.json()["items"]]
 
 
 async def test_songs_go_in_in_order(app: FastAPI, plex: FakePlex) -> None:
@@ -136,15 +136,15 @@ async def test_songs_go_in_in_order(app: FastAPI, plex: FakePlex) -> None:
     # A DJ's bridge from 302 to 303: 304, 300, 301 between them, in that order.
     resp = await owner.post(
         f"{base}/{qid}/items",
-        json={"rating_keys": [304, 300, 301], "after_item_id": first},
+        json={"item_keys": [304, 300, 301], "after_item_id": first},
         headers=HEAD,
     )
     assert resp.status_code == 200, resp.text
     assert await _order(owner, base, qid) == [302, 304, 300, 301, 303]
-    assert [i["rating_key"] for i in resp.json()["items"]][:4] == [302, 304, 300, 301]
+    assert [i["item_key"] for i in resp.json()["items"]][:4] == [302, 304, 300, 301]
 
     # At the end, also in order: at the very end.
-    await owner.post(f"{base}/{qid}/items", json={"rating_keys": [301, 300]}, headers=HEAD)
+    await owner.post(f"{base}/{qid}/items", json={"item_keys": [301, 300]}, headers=HEAD)
     assert await _order(owner, base, qid) == [302, 304, 300, 301, 303, 301, 300]
 
 
@@ -159,12 +159,12 @@ async def test_adds_at_once_dont_mix(app: FastAPI, plex: FakePlex) -> None:
     a, b = await asyncio.gather(
         owner.post(
             f"{base}/{qid}/items",
-            json={"rating_keys": [304, 300], "after_item_id": first},
+            json={"item_keys": [304, 300], "after_item_id": first},
             headers=HEAD,
         ),
         owner.post(
             f"{base}/{qid}/items",
-            json={"rating_keys": [301, 305], "after_item_id": first},
+            json={"item_keys": [301, 305], "after_item_id": first},
             headers=HEAD,
         ),
     )
@@ -213,7 +213,7 @@ async def test_queue_songs_carry_their_cover_colour(app: FastAPI, plex: FakePlex
         db.add(
             AlbumColour(
                 library_id=library_id,
-                rating_key=200,
+                item_key=200,
                 thumb="/library/metadata/200/thumb/1",
                 hex="#3e63dd",
                 checked_at=dt.datetime.now(dt.UTC),
@@ -222,10 +222,10 @@ async def test_queue_songs_carry_their_cover_colour(app: FastAPI, plex: FakePlex
         await db.commit()
     q = await owner.post(
         f"/api/libraries/{sid}/player/queues",
-        json={"kind": "songs", "rating_keys": [300, 302]},
+        json={"kind": "songs", "item_keys": [300, 302]},
         headers=HEAD,
     )
-    assert [(i["rating_key"], i["colour"], i["year"]) for i in q.json()["items"]] == [
+    assert [(i["item_key"], i["colour"], i["year"]) for i in q.json()["items"]] == [
         (300, "#3e63dd", 1997),
         (302, None, 2017),
     ]
@@ -281,7 +281,7 @@ async def test_a_cover_says_whose_song_it_is(app: FastAPI, plex: FakePlex) -> No
     playing's note); one still waiting to hear whose, or not a cover, says nothing."""
     owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
-        songs = {t.rating_key: t for t in await db.scalars(select(Track))}
+        songs = {t.item_key: t for t in await db.scalars(select(Track))}
         now = dt.datetime.now(dt.UTC)
         db.add_all([
             # (Say it were a cover of Portishead's Glory Box: the original's in the library.)
@@ -294,11 +294,11 @@ async def test_a_cover_says_whose_song_it_is(app: FastAPI, plex: FakePlex) -> No
         await db.commit()
         await take_in.covers_everywhere(db)
     queue = await _album_queue(owner, f"/api/libraries/{sid}/player/queues")
-    found = {i["rating_key"]: i["cover_of"] for i in queue["items"]}
+    found = {i["item_key"]: i["cover_of"] for i in queue["items"]}
     assert found[302]["artist"] == "Portishead" and found[302]["title"] == "Glory Box"
     assert found[303] is None
     # Where the original is in the library (Now playing's note links there).
-    assert (found[302]["artist_rating_key"], found[302]["original_album_rating_key"]) == (101, 202)
+    assert (found[302]["artist_item_key"], found[302]["original_album_item_key"]) == (101, 202)
 
 
 async def test_recently_played_albums(app: FastAPI, plex: FakePlex) -> None:
@@ -321,13 +321,13 @@ async def test_recently_played_albums(app: FastAPI, plex: FakePlex) -> None:
                 Listen(
                     user_id=user_id, listened_at=now - dt.timedelta(hours=hours), source="plex",
                     artist_name="x", track_name="y", artist_key="x", track_key="y",
-                    library_id=library_id, rating_key=key,
+                    library_id=library_id, item_key=key,
                 )
             )  # fmt: skip
         await db.commit()
     got = (await owner.get(f"/api/libraries/{sid}/player/recent")).json()
     # OKNOTOK (303, 2 hours ago), then OK Computer (301 five hours ago, 300 before that: once).
-    assert [(a["rating_key"], a["title"]) for a in got] == [
+    assert [(a["item_key"], a["title"]) for a in got] == [
         (201, "OK Computer OKNOTOK"),
         (200, "OK Computer"),
     ]

@@ -291,12 +291,12 @@ function QueueRow({
       {
         kind: 'song',
         libraryId,
-        key: item.rating_key,
+        key: item.item_key,
         title: item.title,
         artist: item.artist,
         album: item.album,
-        albumKey: item.album_rating_key,
-        artistKey: item.artist_rating_key,
+        albumKey: item.album_item_key,
+        artistKey: item.artist_item_key,
         thumb: item.thumb,
         queueItem: item.item_id,
       },
@@ -398,11 +398,11 @@ function QueueRow({
         <span className={`hidden shrink-0 @[22rem]:inline-flex ${faded ? 'opacity-55' : ''}`}>
           <RateStars
             libraryId={libraryId}
-            ratingKey={item.rating_key}
+            itemKey={item.item_key}
             value={item.user_rating}
             label={`Rate ${item.title}`}
             size="size-3"
-            onRated={(r) => setItemRating(item.rating_key, r)}
+            onRated={(r) => setItemRating(item.item_key, r)}
           />
         </span>
         <span className={`shrink-0 px-2 text-xs text-muted tabular-nums ${faded ? 'opacity-55' : ''}`}>

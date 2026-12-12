@@ -5,7 +5,7 @@
  */
 
 export type Rgb = [number, number, number]
-export type BackTrack = { title: string; duration_ms?: number | null; rating_key?: number }
+export type BackTrack = { title: string; duration_ms?: number | null; item_key?: number }
 
 /** Where a sleeve back's songs are, on its 400 × 400 face as it reads (two sides; rows shrink
  * to fit, and a long list ends with how many more): each song's place, its baseline, and the

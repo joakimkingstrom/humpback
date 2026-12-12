@@ -35,7 +35,7 @@ const gig = (
   ticket_url: null,
   seller: null,
   page_url: null,
-  artists: [{ name: artist, headliner: true, library_id: 1, rating_key: id }],
+  artists: [{ name: artist, headliner: true, library_id: 1, item_key: id }],
   performers: [{ name: artist, headliner: true }],
   ...extra,
 })
@@ -108,7 +108,7 @@ describe('UpcomingGigs', () => {
 
 describe('LatestRatings', () => {
   const ratings = Array.from({ length: 20 }, (_, i) => ({
-    rating_key: 300 + i,
+    item_key: 300 + i,
     kind: 'track',
     title: `Song ${i}`,
     subtitle: 'Radiohead · OK Computer',

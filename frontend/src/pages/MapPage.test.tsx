@@ -51,7 +51,7 @@ beforeEach(() => {
             listens: 5,
             listening_ms: 0,
             previous_rank: null,
-            rating_key: url.searchParams.get('library_id') === '1' ? 100 : null,
+            item_key: url.searchParams.get('library_id') === '1' ? 100 : null,
             thumb: null,
           },
         ],

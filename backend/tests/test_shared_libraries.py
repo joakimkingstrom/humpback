@@ -405,7 +405,7 @@ async def test_a_friends_library_becomes_part_of_ones_own(
     # A rating is the listener's own, kept here.
     rated = await owner.post(
         f"/api/libraries/{mine}/ratings",
-        json={"rating_key": keys["Airbag"], "rating": 10},
+        json={"item_key": keys["Airbag"], "rating": 10},
         headers=CSRF,
     )
     assert rated.status_code == 200, rated.text
@@ -657,7 +657,7 @@ async def test_a_friends_tracks_join_what_goes_by_sound(
     keys = await _keys(sid)
     async with get_sessionmaker()() as db:
         rows = {
-            row.rating_key: row
+            row.item_key: row
             for row in await db.scalars(
                 select(TrackAnalysis).where(TrackAnalysis.library_id == sid)
             )
@@ -688,7 +688,7 @@ async def test_a_friends_tracks_join_what_goes_by_sound(
         assert await OwnEars(db, data_dir, sid, other).nearest(keys["Airbag"]) == []
     shown = await owner.get(f"/api/libraries/{mine}/sonic/tracks/{keys['Airbag']}/sounds-like")
     if shown.status_code == 200:
-        assert shown.json()[0]["rating_key"] == keys["Everything in Its Right Place"]
+        assert shown.json()[0]["item_key"] == keys["Everything in Its Right Place"]
 
     # Nothing new at Away: nothing asked for again. A track that goes takes its analysis.
     await _job(peer)
@@ -699,9 +699,7 @@ async def test_a_friends_tracks_join_what_goes_by_sound(
     await _job(peer)
     async with get_sessionmaker()() as db:
         left = set(
-            await db.scalars(
-                select(TrackAnalysis.rating_key).where(TrackAnalysis.library_id == sid)
-            )
+            await db.scalars(select(TrackAnalysis.item_key).where(TrackAnalysis.library_id == sid))
         )
     assert left == {keys["Airbag"], keys["Everything in Its Right Place"]}
     assert sonic_file.peer_has(sonic_file.peer_file(get_settings().data_dir, peer)) == {
@@ -718,9 +716,7 @@ async def test_a_friends_tracks_join_what_goes_by_sound(
     assert has["analysed"] == 0 and "another version" in has["analysis_note"]
     async with get_sessionmaker()() as db:
         left = set(
-            await db.scalars(
-                select(TrackAnalysis.rating_key).where(TrackAnalysis.library_id == sid)
-            )
+            await db.scalars(select(TrackAnalysis.item_key).where(TrackAnalysis.library_id == sid))
         )
     assert left == {keys["Karma Police"]}  # (our own, from our own file)
     # The same version: taken again.

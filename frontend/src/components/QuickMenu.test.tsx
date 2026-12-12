@@ -16,13 +16,13 @@ beforeEach(() => {
       const url = new URL(input.url).pathname
       if (input.method === 'POST') {
         posted.push({ url, body: await input.json() })
-        if (url === '/api/libraries/5/ratings') return json({ rating_key: 300, item_type: 'track', user_rating: 8 })
+        if (url === '/api/libraries/5/ratings') return json({ item_key: 300, item_type: 'track', user_rating: 8 })
         return json({ id: 9, name: 'x' })
       }
-      if (url === '/api/libraries/5/ratings/300') return json({ rating_key: 300, item_type: 'track', user_rating: 6 })
+      if (url === '/api/libraries/5/ratings/300') return json({ item_key: 300, item_type: 'track', user_rating: 6 })
       if (url === '/api/libraries/5/playlists') return json([{ id: 4, name: 'Rainy Sunday' }])
       if (url === '/api/libraries/5/library/albums/200')
-        return json({ rating_key: 200, title: 'OK Computer', tracks: [{ rating_key: 300 }, { rating_key: 301 }] })
+        return json({ item_key: 200, title: 'OK Computer', tracks: [{ item_key: 300 }, { item_key: 301 }] })
       return json({ detail: 'no' }, 404)
     }),
   )
@@ -49,7 +49,7 @@ it('adds a song to one of your playlists', async () => {
   fireEvent.click(screen.getByRole('menuitem', { name: 'Add to a playlist' }))
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Rainy Sunday' }))
   expect(await screen.findByText('Added to Rainy Sunday')).toBeTruthy()
-  expect(posted).toEqual([{ url: '/api/libraries/5/playlists/4/songs', body: { rating_keys: [300] } }])
+  expect(posted).toEqual([{ url: '/api/libraries/5/playlists/4/songs', body: { item_keys: [300] } }])
 })
 
 it("makes a new playlist of an album's songs", async () => {
@@ -74,7 +74,7 @@ it('rates from the top of the menu, then closes', async () => {
   await waitFor(() => expect(stars.getAttribute('aria-valuenow')).toBe('3'))
   fireEvent.keyDown(stars, { key: '4' })
   expect(await screen.findByRole('img', { name: 'Saved' })).toBeTruthy()
-  expect(posted).toEqual([{ url: '/api/libraries/5/ratings', body: { rating_key: 300, rating: 8 } }])
+  expect(posted).toEqual([{ url: '/api/libraries/5/ratings', body: { item_key: 300, rating: 8 } }])
   await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
 })
 

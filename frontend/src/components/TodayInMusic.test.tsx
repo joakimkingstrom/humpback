@@ -11,8 +11,8 @@ const TODAY = {
   charts: ['billboard', 'se'],
   pending: false,
   library: [
-    { kind: 'album', year: 1997, years: 30, title: 'OK Computer', artist: 'Radiohead', rating_key: 200, artist_key: 100, thumb: null },
-    { kind: 'formed', year: 1985, years: 42, title: 'Radiohead', rating_key: 100, artist_key: 100, thumb: null },
+    { kind: 'album', year: 1997, years: 30, title: 'OK Computer', artist: 'Radiohead', item_key: 200, artist_key: 100, thumb: null },
+    { kind: 'formed', year: 1985, years: 42, title: 'Radiohead', item_key: 100, artist_key: 100, thumb: null },
   ],
   number_ones: [
     {

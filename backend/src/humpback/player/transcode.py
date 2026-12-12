@@ -65,7 +65,7 @@ def transcodes_dir(settings: Settings) -> Path:
 def cached_path(settings: Settings, track: Track, target: Target) -> Path:
     # The part key changes when the file does (Plex puts its time in it).
     part = hashlib.sha256((track.part_key or "").encode()).hexdigest()[:10]
-    name = f"{track.rating_key}-{part}-{target}{_suffix(target)}"
+    name = f"{track.item_key}-{part}-{target}{_suffix(target)}"
     return transcodes_dir(settings) / str(track.library_id) / name
 
 
@@ -125,11 +125,11 @@ async def transcoded(
                     )
         except (PreviewError, OSError) as exc:
             partial.unlink(missing_ok=True)
-            log.warning("transcoding %s to %s failed: %s", track.rating_key, target, exc)
+            log.warning("transcoding %s to %s failed: %s", track.item_key, target, exc)
             raise TranscodeError("This track couldn't be converted") from exc
         if code != 0 or not partial.exists() or partial.stat().st_size == 0:
             partial.unlink(missing_ok=True)
-            log.warning("transcoding %s to %s failed: %s", track.rating_key, target, text[-800:])
+            log.warning("transcoding %s to %s failed: %s", track.item_key, target, text[-800:])
             raise TranscodeError("This track couldn't be converted")
         partial.replace(path)
         return path

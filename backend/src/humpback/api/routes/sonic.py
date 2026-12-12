@@ -182,8 +182,8 @@ async def sonic_status(library_id: int, db: DbDep, user: UserDep) -> SonicStatus
     )
 
 
-@router.get("/tracks/{rating_key}", response_model=TrackSoundOut)
-async def track_sound(library_id: int, rating_key: int, db: DbDep, user: UserDep) -> TrackSoundOut:
+@router.get("/tracks/{item_key}", response_model=TrackSoundOut)
+async def track_sound(library_id: int, item_key: int, db: DbDep, user: UserDep) -> TrackSoundOut:
     us = await get_connection(db, user, library_id)
     state, cond, where = visible(Track, user.id, us)
     found = await db.scalar(
@@ -192,11 +192,11 @@ async def track_sound(library_id: int, rating_key: int, db: DbDep, user: UserDep
             Track,
             and_(
                 Track.library_id == TrackAnalysis.library_id,
-                Track.rating_key == TrackAnalysis.rating_key,
+                Track.item_key == TrackAnalysis.item_key,
             ),
         )
         .join(state, cond)
-        .where(*where, Track.rating_key == rating_key)
+        .where(*where, Track.item_key == item_key)
     )
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not analysed")
@@ -216,10 +216,10 @@ async def track_sound(library_id: int, rating_key: int, db: DbDep, user: UserDep
     )
 
 
-@router.get("/tracks/{rating_key}/sounds-like", response_model=list[SoundsLikeOut])
+@router.get("/tracks/{item_key}/sounds-like", response_model=list[SoundsLikeOut])
 async def sounds_like(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     db: DbDep,
     user: UserDep,
     settings: SettingsDep,
@@ -233,19 +233,19 @@ async def sounds_like(
     state, cond, where = visible(Track, user.id, us)
     if (
         await db.scalar(
-            select(Track.rating_key).join(state, cond).where(*where, Track.rating_key == rating_key)
+            select(Track.item_key).join(state, cond).where(*where, Track.item_key == item_key)
         )
         is None
     ):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Track not found")
     # (Some may be out of this person's sight: more are asked for than shown.)
     near = await sonic_file.sounds_like(
-        db, settings.data_dir, us.library_id, rating_key, by, limit * 2
+        db, settings.data_dir, us.library_id, item_key, by, limit * 2
     )
     scores = dict(near)
     rows = await db.execute(
         select(
-            Track.rating_key,
+            Track.item_key,
             Track.title,
             Track.original_title,
             Artist.title,
@@ -255,19 +255,17 @@ async def sounds_like(
         .join(state, cond)
         .outerjoin(
             Album,
-            and_(Album.library_id == Track.library_id, Album.rating_key == Track.album_rating_key),
+            and_(Album.library_id == Track.library_id, Album.item_key == Track.album_item_key),
         )
         .outerjoin(
             Artist,
-            and_(
-                Artist.library_id == Track.library_id, Artist.rating_key == Track.artist_rating_key
-            ),
+            and_(Artist.library_id == Track.library_id, Artist.item_key == Track.artist_item_key),
         )
-        .where(*where, Track.rating_key.in_(scores))
+        .where(*where, Track.item_key.in_(scores))
     )
     out = [
         SoundsLikeOut(
-            rating_key=key,
+            item_key=key,
             title=title,
             artist=track_artist or artist,
             album=album,
@@ -324,7 +322,7 @@ async def _tracks(db: AsyncSession, library_id: int, keys: list[int]) -> list[So
     """These tracks, in the order asked for (one that's gone from the library is left out)."""
     rows = await db.execute(
         select(
-            Track.rating_key,
+            Track.item_key,
             Track.title,
             Track.original_title,
             Artist.title,
@@ -333,19 +331,17 @@ async def _tracks(db: AsyncSession, library_id: int, keys: list[int]) -> list[So
         )
         .outerjoin(
             Album,
-            and_(Album.library_id == Track.library_id, Album.rating_key == Track.album_rating_key),
+            and_(Album.library_id == Track.library_id, Album.item_key == Track.album_item_key),
         )
         .outerjoin(
             Artist,
-            and_(
-                Artist.library_id == Track.library_id, Artist.rating_key == Track.artist_rating_key
-            ),
+            and_(Artist.library_id == Track.library_id, Artist.item_key == Track.artist_item_key),
         )
-        .where(Track.library_id == library_id, Track.rating_key.in_(keys))
+        .where(Track.library_id == library_id, Track.item_key.in_(keys))
     )
     found = {
         key: SonicRoundTrackOut(
-            rating_key=key,
+            item_key=key,
             title=title,
             artist=track_artist or artist,
             album=album,
@@ -375,7 +371,7 @@ async def follow_next(
             if found.plex_first
             else [found.ours_key, found.plex_key]
         )
-        tracks = await _tracks(db, us.library_id, [found.rating_key, *picks])
+        tracks = await _tracks(db, us.library_id, [found.item_key, *picks])
         if len(tracks) == 3:
             return SonicFollowRoundOut(
                 id=found.id, by=found.kind, track=tracks[0], first=tracks[1], second=tracks[2]
@@ -411,7 +407,7 @@ async def follow_results(library_id: int, db: DbDep, user: UserDep) -> list[Soni
     us = await _owner(db, user, library_id)
     results = await sonic_rounds.follow_results(db, user.id, us.library_id)
     keys = sorted({key for result in results for _, *both in result.odd for key in both})
-    tracks = {t.rating_key: t for t in await _tracks(db, us.library_id, keys)}
+    tracks = {t.item_key: t for t in await _tracks(db, us.library_id, keys)}
     return [
         SonicFollowResultOut(
             by=result.kind,
@@ -466,15 +462,15 @@ async def _own_out(db: AsyncSession, library_id: int, dials: list[SonicOwnDial])
     names: dict[int, str] = {}
     if keys:
         rows = await db.execute(
-            select(Artist.rating_key, Artist.title).where(
-                Artist.library_id == library_id, Artist.rating_key.in_(keys)
+            select(Artist.item_key, Artist.title).where(
+                Artist.library_id == library_id, Artist.item_key.in_(keys)
             )
         )
         names = {key: title for key, title in rows}
 
     def artists(found: list[Any]) -> list[SonicDialArtistOut]:
         return [
-            SonicDialArtistOut(rating_key=int(k), title=names[int(k)])
+            SonicDialArtistOut(item_key=int(k), title=names[int(k)])
             for k in found
             if int(k) in names
         ]
@@ -651,7 +647,7 @@ async def instrument_tracks(
     """The tracks the analysis hears the most of an instrument in, for checking by ear."""
     us = await _owner(db, user, library_id)
     found = await sonic_instruments.tracks(db, us.library_id, name, limit)
-    known = {t.rating_key: t for t in await _tracks(db, us.library_id, [k for k, _, _ in found])}
+    known = {t.item_key: t for t in await _tracks(db, us.library_id, [k for k, _, _ in found])}
     return [
         SonicInstrumentTrackOut(track=known[key], share=share, along=along)
         for key, share, along in found
@@ -677,7 +673,7 @@ async def hear_next(
         found = await sonic_hear.next_round(db, user.id, us.library_id, name)
         if found is None:
             return None
-        tracks = await _tracks(db, us.library_id, [found.rating_key])
+        tracks = await _tracks(db, us.library_id, [found.item_key])
         if tracks:
             return SonicHearRoundOut(
                 id=found.id,

@@ -79,13 +79,13 @@ async def run_export(
             .join(
                 ArtistArtwork,
                 (ArtistArtwork.library_id == Artist.library_id)
-                & (ArtistArtwork.rating_key == Artist.rating_key),
+                & (ArtistArtwork.item_key == Artist.item_key),
             )
             .join(
                 UserItemState,
                 (UserItemState.user_id == us.user_id)
                 & (UserItemState.library_id == Artist.library_id)
-                & (UserItemState.rating_key == Artist.rating_key),
+                & (UserItemState.item_key == Artist.item_key),
             )
             .where(
                 Artist.library_id == us.library_id,
@@ -215,12 +215,12 @@ async def match_entries(
                 UserItemState,
                 (UserItemState.user_id == us.user_id)
                 & (UserItemState.library_id == Artist.library_id)
-                & (UserItemState.rating_key == Artist.rating_key),
+                & (UserItemState.item_key == Artist.item_key),
             )
             .outerjoin(
                 ArtistArtwork,
                 (ArtistArtwork.library_id == Artist.library_id)
-                & (ArtistArtwork.rating_key == Artist.rating_key),
+                & (ArtistArtwork.item_key == Artist.item_key),
             )
             .where(
                 Artist.library_id == us.library_id, Artist.section_key.in_(us.music_section_keys)
@@ -274,7 +274,7 @@ async def run_import(
     for item in items[done:]:
         await check_stop(db, ArtworkJob, job.id)
         entry = entries.get(int(item["index"]))
-        artist = await db.get(Artist, (us.library_id, int(item["rating_key"])))
+        artist = await db.get(Artist, (us.library_id, int(item["item_key"])))
         if entry is None or artist is None:
             stats["failed"] += 1
         else:
@@ -282,11 +282,11 @@ async def run_import(
                 data = await asyncio.to_thread(read_image, path, entry.file)
                 upload_id = art.save_upload(settings, data)
                 spec = art.SourceSpec(kind="upload", upload_id=upload_id)
-                before = await undo.remember(db, client, job, "artists", artist.rating_key)
+                before = await undo.remember(db, client, job, "artists", artist.item_key)
                 applied = await art.apply(
                     db, http, settings, client, artist, spec, AS_IS, us.user_id
                 )
-                undo.keep(job, "artists", artist.rating_key, before)
+                undo.keep(job, "artists", artist.item_key, before)
                 applied.artwork.source = "import"
                 await db.commit()
                 stats["applied"] += 1

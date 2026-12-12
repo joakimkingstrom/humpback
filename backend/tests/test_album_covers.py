@@ -156,7 +156,7 @@ async def library(app: FastAPI, *, dummy: bool = False) -> tuple[httpx.AsyncClie
         _keep(get_settings().data_dir, jpeg(*SIZES.get(album, (1000, 1000))), _sha1(album))
     if not dummy:
         async with get_sessionmaker()() as db:
-            await db.execute(update(Album).where(Album.rating_key == 202).values(thumb=None))
+            await db.execute(update(Album).where(Album.item_key == 202).values(thumb=None))
             await db.commit()
     return owner, sid
 
@@ -189,7 +189,7 @@ async def test_album_covers(
     wide = next(
         a
         for a in (await owner.get(base, params={"show": "all"})).json()["items"]
-        if a["rating_key"] == 203
+        if a["item_key"] == 203
     )
     assert (wide["width"], wide["height"], wide["state"]) == (1000, 800, "ok")  # 800 px is fine
     # One album, as the list has it (for the album's page).
@@ -201,16 +201,16 @@ async def test_album_covers(
 
     # Low resolution can start higher: under 1000 px, the 1200 x 800 cover is low too.
     strict = (await owner.get(base, params={"low_px": 1000})).json()
-    assert 203 in [a["rating_key"] for a in strict["items"]]
+    assert 203 in [a["item_key"] for a in strict["items"]]
     assert strict["counts"]["low"] > needs["counts"]["low"]
     assert (await owner.get(base, params={"low_px": 700})).status_code == 422
     # Fine: the covers that are big enough (to upgrade when a bigger one exists).
     fine = (await owner.get(base, params={"show": "ok"})).json()
-    assert sorted(a["rating_key"] for a in fine["items"]) == [200, 203]
+    assert sorted(a["item_key"] for a in fine["items"]) == [200, 203]
     assert {a["state"] for a in fine["items"]} == {"ok"}
     # Newest in Plex first.
     added = (await owner.get(base, params={"show": "all", "sort": "added"})).json()["items"]
-    assert [a["rating_key"] for a in added] == [203, 202, 201, 200]
+    assert [a["item_key"] for a in added] == [203, 202, 201, 200]
     assert added[0]["added_at"] is not None
 
     # Sources: Deezer (the matching album first, 1000 px), iTunes (up to 3000 px), the Cover
@@ -286,7 +286,7 @@ async def test_album_covers(
     assert [a["title"] for a in (await owner.get(base)).json()["items"]] == ["Dummy"]
     # Recently changed: the one just saved first, the rest by name.
     changed = (await owner.get(base, params={"show": "all", "sort": "changed"})).json()["items"]
-    assert changed[0]["rating_key"] == 201 and changed[0]["applied_at"] is not None
+    assert changed[0]["item_key"] == 201 and changed[0]["applied_at"] is not None
     assert all(a["applied_at"] is None for a in changed[1:])
 
     # A wide image cropped to a square.
@@ -397,7 +397,7 @@ async def test_best_match(
     # The ticked albums only, whatever the filter (a cover is only replaced by a bigger one).
     ticked = await owner.post(
         f"{base}/best",
-        json={"show": "ok", "rating_keys": [202], "sources": ["deezer", "itunes"]},
+        json={"show": "ok", "item_keys": [202], "sources": ["deezer", "itunes"]},
         headers=CSRF,
     )
     assert ticked.status_code == 201, ticked.text

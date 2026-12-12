@@ -3,7 +3,7 @@ import type { QueueItem } from '../api/player'
 import { fadeIn, fadeOut, fadePlan, gapless, quietSpan, skipFade } from './fades'
 
 const song = (over: Partial<QueueItem>): QueueItem =>
-  ({ item_id: 1, rating_key: 1, title: 'x', album_rating_key: 200, start_ramp: [], end_ramp: [], ...over }) as QueueItem
+  ({ item_id: 1, item_key: 1, title: 'x', album_item_key: 200, start_ramp: [], end_ramp: [], ...over }) as QueueItem
 const on = { on: true, seconds: 15, onSkip: true }
 
 it('finds how long an intro or an ending stays quiet', () => {
@@ -26,7 +26,7 @@ it('finds how long an intro or an ending stays quiet', () => {
 
 it('overlaps a quiet ending with a quiet intro, within the length set', () => {
   const out = song({
-    album_rating_key: 1,
+    album_item_key: 1,
     end_ramp: [
       [-40, 0],
       [-20, 3],
@@ -34,7 +34,7 @@ it('overlaps a quiet ending with a quiet intro, within the length set', () => {
     ],
   }) // quiet for its last 4.65 s
   const into = song({
-    album_rating_key: 2,
+    album_item_key: 2,
     start_ramp: [
       [-40, 0],
       [-9, 2],
@@ -50,12 +50,12 @@ it('overlaps a quiet ending with a quiet intro, within the length set', () => {
 })
 
 it('crossfades plainly without ramps, and not at all when off or on an album', () => {
-  const a = song({ album_rating_key: 1 })
-  const b = song({ album_rating_key: 2 })
+  const a = song({ album_item_key: 1 })
+  const b = song({ album_item_key: 2 })
   expect(fadePlan(a, b, on)).toEqual({ start: 15, out: 15, in: 15 })
   expect(fadePlan(a, b, { ...on, on: false })).toBeNull()
-  expect(gapless(a, song({ album_rating_key: 1 }))).toBe(true)
-  expect(fadePlan(a, song({ album_rating_key: 1 }), on)).toBeNull()
+  expect(gapless(a, song({ album_item_key: 1 }))).toBe(true)
+  expect(fadePlan(a, song({ album_item_key: 1 }), on)).toBeNull()
 })
 
 it('fades a skip: the next song comes in as a sweet fade brings it in; the curves are even', () => {

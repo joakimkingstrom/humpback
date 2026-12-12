@@ -142,12 +142,12 @@ class TopItemOut(BaseModel):
     listens: int
     listening_ms: int = Field(description="Listens without a known length count as 3:35.")
     previous_rank: int | None = Field(description="Rank in the previous period, if played.")
-    rating_key: int | None = Field(description="Library artist / album (for tracks: album).")
+    item_key: int | None = Field(description="Library artist / album (for tracks: album).")
     thumb: str | None
-    track_rating_key: int | None = Field(
+    track_item_key: int | None = Field(
         default=None, description="Tracks: the song itself in the library (one release of it)."
     )
-    artist_rating_key: int | None = Field(
+    artist_item_key: int | None = Field(
         default=None, description="Tracks: the album's artist in the library."
     )
 
@@ -179,7 +179,7 @@ class StatsActivityOut(BaseModel):
 class DayArtistOut(BaseModel):
     name: str
     listens: int
-    rating_key: int | None = Field(description="The library artist, when one matches.")
+    item_key: int | None = Field(description="The library artist, when one matches.")
     thumb: str | None
 
 
@@ -203,7 +203,7 @@ class DayYearOut(BaseModel):
     artists: list[DayArtistOut] = Field(description="The day's top 3.")
     tracks: list[DayTrackOut] = Field(description="The day's top 5.")
     album: str | None = Field(description="The day's most played album.")
-    album_rating_key: int | None
+    album_item_key: int | None
     album_thumb: str | None
     gigs: list[DayGigOut] = Field(
         default_factory=list, description="Gigs you went to on this date that year."
@@ -237,17 +237,17 @@ class TasteOut(BaseModel):
 
 
 class RediscoverSongOut(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
     artist: str | None
     album: str | None
-    album_rating_key: int | None
+    album_item_key: int | None
     thumb: str | None
     rating: float | None
     plays: int
     last_played_at: dt.datetime | None
     hidden: bool = Field(description="Hidden from Rediscover (only listed when asked for).")
-    artist_rating_key: int | None = Field(default=None, description="The album's artist.")
+    artist_item_key: int | None = Field(default=None, description="The album's artist.")
 
 
 class RediscoverListOut(BaseModel):
@@ -327,7 +327,7 @@ class RewindItem(BaseModel):
     artist: str | None
     listens: int
     listening_ms: int
-    rating_key: int | None = Field(description="Library artist or album (songs: the album).")
+    item_key: int | None = Field(description="Library artist or album (songs: the album).")
     thumb: str | None
     colour: str | None = Field(description="The album cover's main colour, if known.")
     track_key: int | None = Field(default=None, description="Songs: the library song (to play).")
@@ -428,7 +428,7 @@ class TodayLibraryOut(BaseModel):
     years: int = Field(description="How many years ago.")
     title: str = Field(description="The album's title, or the artist's name.")
     artist: str | None = Field(default=None, description="An album's artist.")
-    rating_key: int = Field(description="The album or the artist.")
+    item_key: int = Field(description="The album or the artist.")
     artist_key: int | None = None
     thumb: str | None = None
 

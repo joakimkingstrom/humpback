@@ -112,7 +112,7 @@ async def list_artists(
         select(Artist, state.user_rating, plays_of(state), album_count(user.id, us))
         .join(state, cond)
         .where(*filters)
-        .order_by(*order, Artist.rating_key)
+        .order_by(*order, Artist.item_key)
         .offset(offset)
         .limit(limit)
     )
@@ -139,10 +139,10 @@ async def _artists_by_country(
     name_order = func.lower(func.coalesce(Artist.title_sort, Artist.title))
     everyone = (
         await db.execute(
-            select(Artist.rating_key, Artist.title, Artist.mbid, Artist.name_key)
+            select(Artist.item_key, Artist.title, Artist.mbid, Artist.name_key)
             .join(state, cond)
             .where(*filters)
-            .order_by(name_order, Artist.rating_key)
+            .order_by(name_order, Artist.item_key)
         )
     ).all()
     found, _pending = await countries_for(db, us.library_id, [ArtistKey(*r) for r in everyone])
@@ -158,9 +158,9 @@ async def _artists_by_country(
     rows = await db.execute(
         select(Artist, state.user_rating, plays_of(state), album_count(user_id, us))
         .join(state, cond)
-        .where(*filters, Artist.rating_key.in_(page))
+        .where(*filters, Artist.item_key.in_(page))
     )
-    by_key = {r[0].rating_key: r for r in rows.all()}
+    by_key = {r[0].item_key: r for r in rows.all()}
     items = []
     for key in page:
         if key in by_key:
@@ -193,14 +193,14 @@ async def artist_index(
         filters.append(artist_has_tag(us.library_id, tag))
     name = func.coalesce(Artist.title_sort, Artist.title)
     rows = await db.execute(
-        select(name).join(state, cond).where(*filters).order_by(func.lower(name), Artist.rating_key)
+        select(name).join(state, cond).where(*filters).order_by(func.lower(name), Artist.item_key)
     )
     return index_entries([value for (value,) in rows.all()], letters=True)
 
 
-@router.get("/library/artists/{rating_key}/neighbours", response_model=ArtistNeighboursOut)
+@router.get("/library/artists/{item_key}/neighbours", response_model=ArtistNeighboursOut)
 async def artist_neighbours(
-    library_id: int, rating_key: int, db: DbDep, user: UserDep
+    library_id: int, item_key: int, db: DbDep, user: UserDep
 ) -> ArtistNeighboursOut:
     """The artists just before and after this one, by name as the library lists them (to
     step through artist pages)."""
@@ -209,42 +209,42 @@ async def artist_neighbours(
     name = func.lower(func.coalesce(Artist.title_sort, Artist.title))
     here = (
         await db.execute(
-            select(name, Artist.rating_key)
+            select(name, Artist.item_key)
             .join(state, cond)
-            .where(*where, Artist.rating_key == rating_key)
+            .where(*where, Artist.item_key == item_key)
         )
     ).first()
     if here is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Artist not found")
-    key = tuple_(name, Artist.rating_key)
+    key = tuple_(name, Artist.item_key)
     at = tuple_(literal(here[0]), literal(here[1]))
 
     async def one(before: bool) -> ArtistNeighbourOut | None:
-        order = (name.desc(), Artist.rating_key.desc()) if before else (name, Artist.rating_key)
+        order = (name.desc(), Artist.item_key.desc()) if before else (name, Artist.item_key)
         row = (
             await db.execute(
-                select(Artist.rating_key, Artist.title)
+                select(Artist.item_key, Artist.title)
                 .join(state, cond)
                 .where(*where, key < at if before else key > at)
                 .order_by(*order)
                 .limit(1)
             )
         ).first()
-        return ArtistNeighbourOut(rating_key=row[0], title=row[1]) if row else None
+        return ArtistNeighbourOut(item_key=row[0], title=row[1]) if row else None
 
     return ArtistNeighboursOut(previous=await one(True), next=await one(False))
 
 
-@router.get("/library/artists/{rating_key}/appears-on", response_model=AppearsOnOut)
+@router.get("/library/artists/{item_key}/appears-on", response_model=AppearsOnOut)
 async def get_artist_appears_on(
-    library_id: int, rating_key: int, db: DbDep, user: UserDep
+    library_id: int, item_key: int, db: DbDep, user: UserDep
 ) -> AppearsOnOut:
     """Others' albums the artist is on: compilations of several artists, and songs that credit
     them as a guest (in the track artist, or in the title: "Song (feat. Them)")."""
     us = await get_connection(db, user, library_id)
     a_state, a_cond, a_where = visible(Artist, user.id, us)
     artist = await db.scalar(
-        select(Artist).join(a_state, a_cond).where(*a_where, Artist.rating_key == rating_key)
+        select(Artist).join(a_state, a_cond).where(*a_where, Artist.item_key == item_key)
     )
     if artist is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Artist not found")
@@ -262,20 +262,20 @@ async def get_artist_appears_on(
     rows = (
         await db.execute(
             select(
-                Track.rating_key,
+                Track.item_key,
                 Track.title,
                 Track.artist_key,
                 Track.original_title,
-                Track.album_rating_key,
+                Track.album_item_key,
                 Track.disc,
                 Track.number,
             )
             .join(t_state, t_cond)
             .where(
                 *t_where,
-                Track.album_rating_key.is_not(None),
+                Track.album_item_key.is_not(None),
                 # Not on their own albums.
-                or_(Track.artist_rating_key.is_(None), Track.artist_rating_key != rating_key),
+                or_(Track.artist_item_key.is_(None), Track.artist_item_key != item_key),
                 or_(*rough),
             )
         )
@@ -291,32 +291,32 @@ async def get_artist_appears_on(
     songs: dict[int, list[Any]] = {}
     for row in rows:
         if credits(key, row.artist_key, row.original_title, row.title, known):
-            songs.setdefault(row.album_rating_key, []).append(row)
+            songs.setdefault(row.album_item_key, []).append(row)
     if not songs:
         return AppearsOnOut(albums=[])
     summaries = {
-        a.rating_key: a for a in await _albums(db, user.id, us, Album.rating_key.in_(list(songs)))
+        a.item_key: a for a in await _albums(db, user.id, us, Album.item_key.in_(list(songs)))
     }
     album_artists = (
         await db.execute(
-            select(Album.rating_key, Album.artist_rating_key, Artist.title)
+            select(Album.item_key, Album.artist_item_key, Artist.title)
             .outerjoin(
                 Artist,
                 and_(
                     Artist.library_id == Album.library_id,
-                    Artist.rating_key == Album.artist_rating_key,
+                    Artist.item_key == Album.artist_item_key,
                 ),
             )
-            .where(Album.library_id == us.library_id, Album.rating_key.in_(list(songs)))
+            .where(Album.library_id == us.library_id, Album.item_key.in_(list(songs)))
         )
     ).all()
     albums = [
         AppearsOnAlbum(
             **summaries[album_key].model_dump(),
-            artist_rating_key=artist_key,
+            artist_item_key=artist_key,
             artist_title=artist_title,
             songs=[
-                AppearsOnSong(rating_key=r.rating_key, title=r.title)
+                AppearsOnSong(item_key=r.item_key, title=r.title)
                 for r in sorted(songs[album_key], key=lambda r: (r.disc or 1, r.number or 0))
             ],
         )
@@ -327,24 +327,22 @@ async def get_artist_appears_on(
     return AppearsOnOut(albums=albums)
 
 
-@router.get("/library/artists/{rating_key}/covers", response_model=ArtistCoversOut)
+@router.get("/library/artists/{item_key}/covers", response_model=ArtistCoversOut)
 async def get_artist_covers(
-    library_id: int, rating_key: int, db: DbDep, user: UserDep
+    library_id: int, item_key: int, db: DbDep, user: UserDep
 ) -> ArtistCoversOut:
     """The artist's covers of other people's songs, and their songs others covered, as Cover
     songs found them in the library."""
     us = await get_connection(db, user, library_id)
     a_state, a_cond, a_where = visible(Artist, user.id, us)
     artist = await db.scalar(
-        select(Artist).join(a_state, a_cond).where(*a_where, Artist.rating_key == rating_key)
+        select(Artist).join(a_state, a_cond).where(*a_where, Artist.item_key == item_key)
     )
     if artist is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Artist not found")
     key = normalise_artist(artist.title)
     t_state, t_cond, t_where = visible(Track, user.id, us)
-    with_album = and_(
-        Album.library_id == Track.library_id, Album.rating_key == Track.album_rating_key
-    )
+    with_album = and_(Album.library_id == Track.library_id, Album.item_key == Track.album_item_key)
     decided = (SongCover.status == "cover", settled())
 
     def oldest(rows: Any, song: Any) -> list[Any]:
@@ -359,12 +357,12 @@ async def get_artist_covers(
         (
             await db.execute(
                 select(
-                    Track.rating_key.label("rk"),
+                    Track.item_key.label("rk"),
                     Track.title,
                     Track.title_norm,
                     Track.artist_key,
                     Track.original_title.label("track_artist"),
-                    Track.album_rating_key,
+                    Track.album_item_key,
                     Album.title.label("album_title"),
                     Album.year,
                     SongCover,
@@ -382,7 +380,7 @@ async def get_artist_covers(
                 # Jordanaires"), or credited to them on others' (a compilation).
                 .where(
                     *t_where,
-                    or_(Track.artist_rating_key == rating_key, Track.artist_key == key),
+                    or_(Track.artist_item_key == item_key, Track.artist_key == key),
                     *decided,
                 )
             )
@@ -411,13 +409,13 @@ async def get_artist_covers(
                 (
                     await db.execute(
                         select(
-                            Track.rating_key.label("rk"),
+                            Track.item_key.label("rk"),
                             Track.title,
                             Track.title_norm,
                             Track.artist_key,
                             Track.original_title.label("track_artist"),
-                            Track.artist_rating_key,
-                            Track.album_rating_key,
+                            Track.artist_item_key,
+                            Track.album_item_key,
                             Album.title.label("album_title"),
                             Album.year,
                         )
@@ -442,7 +440,7 @@ async def get_artist_covers(
             k: (rk, title)
             for k, rk, title in (
                 await db.execute(
-                    select(Artist.name_key, Artist.rating_key, Artist.title)
+                    select(Artist.name_key, Artist.item_key, Artist.title)
                     .join(a_state, a_cond)
                     .where(*a_where, Artist.name_key.in_(credited))
                 )
@@ -462,15 +460,15 @@ async def get_artist_covers(
     )
     out_mine = [
         ArtistCover(
-            rating_key=r.rk,
+            item_key=r.rk,
             title=r.title,
             artist=(r.track_artist or (names[r.artist_key][1] if r.artist_key in names else None))
             if r.artist_key != key
             else None,
-            artist_rating_key=names[r.artist_key][0]
+            artist_item_key=names[r.artist_key][0]
             if r.artist_key != key and r.artist_key in names
             else None,
-            album_rating_key=r.album_rating_key,
+            album_item_key=r.album_item_key,
             album_title=r.album_title,
             year=r.year,
             cover_of=_cover_of(
@@ -490,16 +488,16 @@ async def get_artist_covers(
         who = names.get(r.artist_key)
         out_covered.append(
             CoveredSong(
-                rating_key=r.rk,
+                item_key=r.rk,
                 title=r.title,
                 artist=r.track_artist or (who[1] if who else None),
-                artist_rating_key=who[0] if who else None,
-                album_rating_key=r.album_rating_key,
+                artist_item_key=who[0] if who else None,
+                album_item_key=r.album_item_key,
                 album_title=r.album_title,
                 year=r.year,
                 original_title=cover.original_title,
-                original_rating_key=own.rating_key if own else None,
-                original_album_rating_key=own.album_rating_key if own else None,
+                original_item_key=own.item_key if own else None,
+                original_album_item_key=own.album_item_key if own else None,
                 original_versions=own.versions if own else 0,
                 cover_url=cover.performance_url,
                 source=cover.source,
@@ -508,16 +506,16 @@ async def get_artist_covers(
     return ArtistCoversOut(covers=out_mine, covered=out_covered)
 
 
-@router.get("/library/artists/{rating_key}/members", response_model=BandMembersOut)
+@router.get("/library/artists/{item_key}/members", response_model=BandMembersOut)
 async def get_artist_members(
-    library_id: int, rating_key: int, db: DbDep, user: UserDep
+    library_id: int, item_key: int, db: DbDep, user: UserDep
 ) -> BandMembersOut:
     """A band's members, current ones first, with a short Wikipedia summary and photo each.
     Looked up by the worker the first time (and once a month): "looking" until then."""
     us = await get_connection(db, user, library_id)
     a_state, a_cond, a_where = visible(Artist, user.id, us)
     artist = await db.scalar(
-        select(Artist).join(a_state, a_cond).where(*a_where, Artist.rating_key == rating_key)
+        select(Artist).join(a_state, a_cond).where(*a_where, Artist.item_key == item_key)
     )
     if artist is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Artist not found")
@@ -535,7 +533,7 @@ async def get_artist_members(
     names = [normalise_artist(m["name"]) for m in row.members]
     in_library: dict[str, int] = {}
     for key, mbid, name_key in await db.execute(
-        select(Artist.rating_key, Artist.mbid, Artist.name_key)
+        select(Artist.item_key, Artist.mbid, Artist.name_key)
         .join(a_state, a_cond)
         .where(*a_where, or_(Artist.mbid.in_(mbids), Artist.name_key.in_(names)))
     ):
@@ -554,7 +552,7 @@ async def get_artist_members(
                 end=m.get("end"),
                 current=bool(m.get("current")),
                 founder=bool(m.get("founder")),
-                rating_key=in_library.get(m["mbid"])
+                item_key=in_library.get(m["mbid"])
                 or in_library.get(f"name:{normalise_artist(m['name'])}"),
                 bio=m.get("bio"),
                 page_url=m.get("page_url"),
@@ -584,10 +582,10 @@ async def band_member_photo(mbid: str, user: UserDep, settings: SettingsDep) -> 
     return Response(body, media_type=kind, headers={"Cache-Control": "private, max-age=86400"})
 
 
-@router.get("/library/artists/{rating_key}", response_model=ArtistDetail)
+@router.get("/library/artists/{item_key}", response_model=ArtistDetail)
 async def get_artist(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     db: DbDep,
     user: UserDep,
     settings: SettingsDep,
@@ -599,7 +597,7 @@ async def get_artist(
         await db.execute(
             select(Artist, state.user_rating, plays_of(state), album_count(user.id, us))
             .join(state, cond)
-            .where(*where, Artist.rating_key == rating_key)
+            .where(*where, Artist.item_key == item_key)
         )
     ).first()
     if row is None:
@@ -611,7 +609,7 @@ async def get_artist(
             select(SimilarArtist.name)
             .where(
                 SimilarArtist.library_id == us.library_id,
-                SimilarArtist.artist_rating_key == rating_key,
+                SimilarArtist.artist_item_key == item_key,
             )
             .order_by(SimilarArtist.position)
         )
@@ -620,15 +618,15 @@ async def get_artist(
     if names:
         s2, c2, w2 = visible(Artist, user.id, us)
         matches = await db.execute(
-            select(func.lower(Artist.title), Artist.rating_key)
+            select(func.lower(Artist.title), Artist.item_key)
             .join(s2, c2)
             .where(*w2, func.lower(Artist.title).in_([n.lower() for n in names]))
         )
         in_library = {name: key for name, key in matches.all()}
 
     listens = await stats.item_listens(db, user.id, _zone(tz), {normalise_artist(artist.title)})
-    top_tracks = await _top_tracks(db, user.id, us, rating_key)
-    titles = await _title_norms(db, us.library_id, [t.rating_key for t in top_tracks])
+    top_tracks = await _top_tracks(db, user.id, us, item_key)
+    titles = await _title_norms(db, us.library_id, [t.item_key for t in top_tracks])
     await _with_covers(db, user.id, us, top_tracks)
     summary = artist_summary(row)
     summary.plays = max(summary.plays, listens.listens)
@@ -638,7 +636,7 @@ async def get_artist(
     fanart: ArtistFanartOut | None
     mbid = artist.mbid
     if not mbid:
-        found = await db.get(ArtistArtwork, (artist.library_id, artist.rating_key))
+        found = await db.get(ArtistArtwork, (artist.library_id, artist.item_key))
         mbid = found.mbid if found else None
     if not (await get_fanart_api_key(db, settings))[0]:
         # (Which part of the picture shows goes for the library's own picture too.)
@@ -658,7 +656,7 @@ async def get_artist(
             else None
         )
     about, about_looking = await about_for(
-        db, "artist", mbid, artist.summary, (artist.library_id, artist.rating_key)
+        db, "artist", mbid, artist.summary, (artist.library_id, artist.item_key)
     )
     return ArtistDetail(
         **summary.model_dump(),
@@ -670,15 +668,15 @@ async def get_artist(
         country=await artist_country(
             db,
             us.library_id,
-            ArtistKey(artist.rating_key, artist.title, artist.mbid, artist.name_key),
+            ArtistKey(artist.item_key, artist.title, artist.mbid, artist.name_key),
         ),
-        tags=await _tags_for(db, us.library_id, rating_key),
-        similar=[SimilarArtistOut(name=n, rating_key=in_library.get(n.lower())) for n in names],
+        tags=await _tags_for(db, us.library_id, item_key),
+        similar=[SimilarArtistOut(name=n, item_key=in_library.get(n.lower())) for n in names],
         albums=await _albums_with_lyrics(
             db,
             user,
             us.library_id,
-            await _albums(db, user.id, us, Album.artist_rating_key == rating_key),
+            await _albums(db, user.id, us, Album.artist_item_key == item_key),
         ),
         top_tracks=await _with_lyrics(
             db,
@@ -699,44 +697,44 @@ async def get_artist(
 _ARTIST_LINKS = text(
     """
     WITH mine AS (
-        SELECT a.rating_key, a.title, lower(a.title) AS name, a.thumb,
+        SELECT a.item_key, a.title, lower(a.title) AS name, a.thumb,
                greatest(s.view_count, s.listens) AS plays
         FROM artists a
         JOIN user_item_state s
-          ON s.user_id = :user_id AND s.library_id = a.library_id AND s.rating_key = a.rating_key
+          ON s.user_id = :user_id AND s.library_id = a.library_id AND s.item_key = a.item_key
         WHERE a.library_id = :library_id AND a.section_key = ANY(:sections)
     ),
     edges AS (
-        SELECT sa.artist_rating_key AS a, m.rating_key AS b
+        SELECT sa.artist_item_key AS a, m.item_key AS b
         FROM similar_artists sa
         JOIN mine m ON m.name = lower(sa.name)
         WHERE sa.library_id = :library_id
-          AND sa.artist_rating_key IN (SELECT rating_key FROM mine)
-          AND m.rating_key <> sa.artist_rating_key
+          AND sa.artist_item_key IN (SELECT item_key FROM mine)
+          AND m.item_key <> sa.artist_item_key
     ),
     sonic AS (
-        SELECT n.artist_rating_key AS a, n.neighbour_rating_key AS b
+        SELECT n.artist_item_key AS a, n.neighbour_item_key AS b
         FROM sonic_neighbours n
         WHERE n.library_id = :library_id
-          AND n.artist_rating_key IN (SELECT rating_key FROM mine)
-          AND n.neighbour_rating_key IN (SELECT rating_key FROM mine)
+          AND n.artist_item_key IN (SELECT item_key FROM mine)
+          AND n.neighbour_item_key IN (SELECT item_key FROM mine)
     ),
     links AS (
         SELECT a AS k, b AS other FROM edges UNION SELECT b, a FROM edges
         UNION SELECT a, b FROM sonic UNION SELECT b, a FROM sonic
     )
-    SELECT m.rating_key, m.title, m.thumb, coalesce(m.plays, 0) AS plays,
+    SELECT m.item_key, m.title, m.thumb, coalesce(m.plays, 0) AS plays,
            count(DISTINCT l.other) AS links
     FROM mine m
-    LEFT JOIN links l ON l.k = m.rating_key
+    LEFT JOIN links l ON l.k = m.item_key
     WHERE EXISTS (
         SELECT 1 FROM similar_artists x
-        WHERE x.library_id = :library_id AND x.artist_rating_key = m.rating_key
+        WHERE x.library_id = :library_id AND x.artist_item_key = m.item_key
     ) OR EXISTS (
         -- (A server with sonic analysis knows every artist: one with no links is an island.)
         SELECT 1 FROM sonic_scans x WHERE x.library_id = :library_id AND x.links > 0
     )
-    GROUP BY m.rating_key, m.title, m.thumb, m.plays
+    GROUP BY m.item_key, m.title, m.thumb, m.plays
     """
 )
 
@@ -770,16 +768,16 @@ async def artist_links(
         rows.sort(key=lambda r: (-r.links, -r.plays, r.title.lower()))
     return [
         ArtistLinksOut(
-            rating_key=r.rating_key, title=r.title, thumb=r.thumb, links=r.links, plays=r.plays
+            item_key=r.item_key, title=r.title, thumb=r.thumb, links=r.links, plays=r.plays
         )
         for r in rows[:limit]
     ]
 
 
-@router.get("/library/artists/{rating_key}/sounds-like", response_model=list[SimilarArtistOut])
+@router.get("/library/artists/{item_key}/sounds-like", response_model=list[SimilarArtistOut])
 async def sounds_like(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     db: DbDep,
     user: UserDep,
 ) -> list[SimilarArtistOut]:
@@ -789,15 +787,15 @@ async def sounds_like(
     us = await get_connection(db, user, library_id)
     state, cond, where = visible(Artist, user.id, us)
     near = await db.execute(
-        select(Artist.rating_key, Artist.title)
+        select(Artist.item_key, Artist.title)
         .join(state, cond)
         .join(
             SonicNeighbour,
             (SonicNeighbour.library_id == Artist.library_id)
-            & (SonicNeighbour.neighbour_rating_key == Artist.rating_key),
+            & (SonicNeighbour.neighbour_item_key == Artist.item_key),
         )
-        .where(*where, SonicNeighbour.artist_rating_key == rating_key)
+        .where(*where, SonicNeighbour.artist_item_key == item_key)
         .order_by(SonicNeighbour.rank.nulls_last(), Artist.title)
         .limit(20)
     )
-    return [SimilarArtistOut(name=title, rating_key=key) for key, title in near]
+    return [SimilarArtistOut(name=title, item_key=key) for key, title in near]

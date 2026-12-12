@@ -117,7 +117,7 @@ export function QuickMenu() {
       {versionsOf && (
         <SongVersions
           libraryId={versionsOf.libraryId}
-          ratingKey={versionsOf.key}
+          itemKey={versionsOf.key}
           title={versionsOf.title}
           onClose={() => setVersionsOf(null)}
         />
@@ -128,7 +128,7 @@ export function QuickMenu() {
 }
 
 type Merging = { libraryId: number; kind: 'artist' | 'album'; key: number; title: string }
-type Shared = { libraryId: number; kind: 'album' | 'song'; ratingKey: number; title: string; subtitle?: string | null }
+type Shared = { libraryId: number; kind: 'album' | 'song'; itemKey: number; title: string; subtitle?: string | null }
 
 function Menu({
   at,
@@ -170,7 +170,7 @@ function Menu({
             onShare({
               libraryId: t.libraryId,
               kind: t.kind === 'album' ? 'album' : 'song',
-              ratingKey: t.key,
+              itemKey: t.key,
               title: t.title,
               subtitle: t.artist,
             })
@@ -349,7 +349,7 @@ function MenuStars({ target: t }: { target: Extract<MenuTarget, { kind: 'song' |
             if (saved || rate.isPending) return
             setPicked({ value: rating })
             rate.mutate(
-              { rating_key: t.key, rating },
+              { item_key: t.key, rating },
               {
                 onSuccess: () => {
                   if (t.kind === 'song') setItemRating(t.key, rating)

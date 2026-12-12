@@ -31,7 +31,7 @@ VARIOUS = {"various artists", "various", "va"}
 
 @dataclass(frozen=True)
 class ArtistKey:
-    rating_key: int
+    item_key: int
     title: str
     mbid: str | None
     name_key: str | None
@@ -48,10 +48,10 @@ class ArtistKey:
 async def plex_countries(db: AsyncSession, library_id: int) -> dict[int, str]:
     """Artists' countries from Plex's country tags (the first one Humpback knows)."""
     rows = await db.execute(
-        select(ItemTag.rating_key, Tag.name)
+        select(ItemTag.item_key, Tag.name)
         .join(Tag, Tag.id == ItemTag.tag_id)
         .where(ItemTag.library_id == library_id, Tag.kind == "country")
-        .order_by(ItemTag.rating_key, Tag.name)
+        .order_by(ItemTag.item_key, Tag.name)
     )
     out: dict[int, str] = {}
     for key, name in rows.all():
@@ -67,7 +67,7 @@ async def artist_country(db: AsyncSession, library_id: int, artist: ArtistKey) -
         .join(ItemTag, ItemTag.tag_id == Tag.id)
         .where(
             ItemTag.library_id == library_id,
-            ItemTag.rating_key == artist.rating_key,
+            ItemTag.item_key == artist.item_key,
             Tag.kind == "country",
         )
         .order_by(Tag.name)
@@ -90,7 +90,7 @@ async def countries_for(
     for a MusicBrainz lookup."""
     artists = list(artists)
     plex = await plex_countries(db, library_id)
-    keys = {a.area_key for a in artists if a.rating_key not in plex and a.area_key}
+    keys = {a.area_key for a in artists if a.item_key not in plex and a.area_key}
     areas: dict[str, str | None] = {}
     key_list = list(keys)
     for start in range(0, len(key_list), 5000):
@@ -102,11 +102,11 @@ async def countries_for(
     out: dict[int, str] = {}
     pending = 0
     for a in artists:
-        if a.rating_key in plex:
-            out[a.rating_key] = plex[a.rating_key]
+        if a.item_key in plex:
+            out[a.item_key] = plex[a.item_key]
         elif a.area_key in areas:
             if (code := areas[a.area_key]) is not None:
-                out[a.rating_key] = code
+                out[a.item_key] = code
         elif a.area_key and a.title.strip().casefold() not in VARIOUS:
             pending += 1
     return out, pending
@@ -116,19 +116,19 @@ async def to_look_up(db: AsyncSession, now: dt.datetime, limit: int = BATCH) -> 
     """Artists (on any server) with no country from Plex, not looked up yet (or not found
     a while ago); those with a MusicBrainz ID first."""
     has_country = (
-        select(ItemTag.rating_key)
+        select(ItemTag.item_key)
         .join(Tag, Tag.id == ItemTag.tag_id)
         .where(
             ItemTag.library_id == Artist.library_id,
-            ItemTag.rating_key == Artist.rating_key,
+            ItemTag.item_key == Artist.item_key,
             Tag.kind == "country",
         )
         .exists()
     )
     rows = await db.execute(
-        select(Artist.rating_key, Artist.title, Artist.mbid, Artist.name_key)
+        select(Artist.item_key, Artist.title, Artist.mbid, Artist.name_key)
         .where(~has_country)
-        .order_by(Artist.mbid.is_(None), Artist.library_id, Artist.rating_key)
+        .order_by(Artist.mbid.is_(None), Artist.library_id, Artist.item_key)
     )
     candidates: dict[str, ArtistKey] = {}
     for key, title, mbid, name_key in rows.all():

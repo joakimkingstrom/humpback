@@ -99,12 +99,12 @@ export function useRediscover(libraryId: number, includeHidden = false) {
 export function useHideSong(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ ratingKey, hide }: { ratingKey: number; hide: boolean }) => {
-      const params = { path: { rating_key: ratingKey }, query: { library_id: libraryId } }
+    mutationFn: ({ itemKey, hide }: { itemKey: number; hide: boolean }) => {
+      const params = { path: { item_key: itemKey }, query: { library_id: libraryId } }
       return unwrap(
         hide
-          ? api.PUT('/api/stats/rediscover/hidden/{rating_key}', { params })
-          : api.DELETE('/api/stats/rediscover/hidden/{rating_key}', { params }),
+          ? api.PUT('/api/stats/rediscover/hidden/{item_key}', { params })
+          : api.DELETE('/api/stats/rediscover/hidden/{item_key}', { params }),
       )
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['servers', libraryId, 'library', 'rediscover'] }),

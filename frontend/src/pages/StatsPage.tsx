@@ -103,11 +103,7 @@ export function TopList({
         <ol className="space-y-2">
           {items.map((item, i) => {
             const to =
-              item.rating_key === null
-                ? null
-                : kind === 'artist'
-                  ? `/library/artists/${item.rating_key}`
-                  : `/library/albums/${item.rating_key}`
+              item.item_key === null ? null : kind === 'artist' ? `/library/artists/${item.item_key}` : `/library/albums/${item.item_key}`
             const name = to ? (
               <Link to={to} className="hover:underline">
                 {item.name}
@@ -312,7 +308,7 @@ function SkipRate({ libraryId, range }: { libraryId: number; range: string }) {
           ) : (
             <ol className="space-y-2">
               {data!.artists.map((artist, i) => (
-                <li key={artist.rating_key} className="flex items-center gap-3">
+                <li key={artist.item_key} className="flex items-center gap-3">
                   <span className="w-5 shrink-0 text-right text-xs text-muted tabular-nums">{i + 1}</span>
                   <Artwork libraryId={libraryId} path={artist.thumb} title={artist.name} size={96} round className="size-9 shrink-0" />
                   <div className="min-w-0 flex-1">
@@ -360,7 +356,7 @@ function MostSkipped({ libraryId, range }: { libraryId: number; range: string })
       ) : (
         <ol className="space-y-2">
           {data!.items.map((item, i) => (
-            <li key={item.rating_key} className="flex items-center gap-3">
+            <li key={item.item_key} className="flex items-center gap-3">
               <span className="w-5 shrink-0 text-right text-xs text-muted tabular-nums">{i + 1}</span>
               <Artwork
                 libraryId={libraryId}

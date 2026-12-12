@@ -12,16 +12,14 @@ function setup(status: number) {
   const fetch = vi.fn(async (input: Request) => {
     const body = await input.clone().json()
     return new Response(
-      JSON.stringify(
-        status === 200 ? { rating_key: 300, item_type: 'track', user_rating: body.rating } : { detail: "Plex didn't save it" },
-      ),
+      JSON.stringify(status === 200 ? { item_key: 300, item_type: 'track', user_rating: body.rating } : { detail: "Plex didn't save it" }),
       { status, headers: { 'content-type': 'application/json' } },
     )
   })
   vi.stubGlobal('fetch', fetch)
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <RateStars libraryId={1} ratingKey={300} value={null} label="Rate Airbag" />
+      <RateStars libraryId={1} itemKey={300} value={null} label="Rate Airbag" />
     </QueryClientProvider>,
   )
   return fetch
@@ -33,7 +31,7 @@ describe('RateStars', () => {
     const stars = screen.getByRole('slider', { name: 'Rate Airbag' })
     fireEvent.keyDown(stars, { key: '4' })
     expect(stars).toHaveAttribute('aria-valuenow', '4') // shown straight away
-    await vi.waitFor(async () => expect(await fetch.mock.calls[0][0].clone().json()).toEqual({ rating_key: 300, rating: 8 }))
+    await vi.waitFor(async () => expect(await fetch.mock.calls[0][0].clone().json()).toEqual({ item_key: 300, rating: 8 }))
   })
 
   it('puts the old rating back and says why when Plex refuses', async () => {

@@ -148,10 +148,10 @@ function Frame({
   const frac = player.duration ? player.position / player.duration : 0
   // The song's curve along the top edge, as in now playing, while the pointer's on it (else the
   // plain line, as in the mini player's ring, and while there's no curve).
-  const levels = useLevels(player.libraryId, item.rating_key)
+  const levels = useLevels(player.libraryId, item.item_key)
   const curve = useMemo(() => rise(heights(levels.data ?? []), 1000), [levels.data])
   // (Beta, when it's turned on and the track's been analysed: the sound curve's bars.)
-  const sound = useSoundCurves(player.libraryId, item.rating_key)
+  const sound = useSoundCurves(player.libraryId, item.item_key)
   const bars = useMemo(() => soundBars(levels.data ?? [], sound), [levels.data, sound])
   // (Not while the bar grows out of the mini player: the curve is drawn for the whole bar.)
   const curvable = Boolean(curve) && !isMini && !mini && !moving
@@ -346,11 +346,11 @@ function SongText({ item, libraryId }: { item: QueueItem; libraryId: number | nu
   const stars = libraryId !== null && (
     <RateStars
       libraryId={libraryId}
-      ratingKey={item.rating_key}
+      itemKey={item.item_key}
       value={item.user_rating}
       label={`Rate ${item.title}`}
       size="size-6"
-      onRated={(r) => setItemRating(item.rating_key, r)}
+      onRated={(r) => setItemRating(item.item_key, r)}
     />
   )
   const link = 'hover:text-text hover:underline'
@@ -385,12 +385,12 @@ function SongText({ item, libraryId }: { item: QueueItem; libraryId: number | nu
             ? menuProps({
                 kind: 'song',
                 libraryId,
-                key: item.rating_key,
+                key: item.item_key,
                 title: item.title,
                 artist: item.artist,
                 album: item.album,
-                albumKey: item.album_rating_key,
-                artistKey: item.artist_rating_key,
+                albumKey: item.album_item_key,
+                artistKey: item.artist_item_key,
                 thumb: item.thumb,
                 queueItem: item.item_id,
               })
@@ -399,12 +399,12 @@ function SongText({ item, libraryId }: { item: QueueItem; libraryId: number | nu
           {item.title}
         </div>
         <div className="truncate text-xs text-muted">
-          {item.artist_rating_key ? (
+          {item.artist_item_key ? (
             <Link
-              to={`/library/artists/${item.artist_rating_key}`}
+              to={`/library/artists/${item.artist_item_key}`}
               className={link}
               {...(libraryId !== null
-                ? menuProps({ kind: 'artist', libraryId, key: item.artist_rating_key, title: item.artist ?? 'Artist' })
+                ? menuProps({ kind: 'artist', libraryId, key: item.artist_item_key, title: item.artist ?? 'Artist' })
                 : {})}
             >
               {item.artist}
@@ -416,18 +416,18 @@ function SongText({ item, libraryId }: { item: QueueItem; libraryId: number | nu
         {item.album && (
           <div className="truncate text-xs text-muted">
             <>
-              {item.album_rating_key ? (
+              {item.album_item_key ? (
                 <Link
-                  to={`/library/albums/${item.album_rating_key}`}
+                  to={`/library/albums/${item.album_item_key}`}
                   className={link}
                   {...(libraryId !== null
                     ? menuProps({
                         kind: 'album',
                         libraryId,
-                        key: item.album_rating_key,
+                        key: item.album_item_key,
                         title: item.album,
                         artist: item.artist,
-                        artistKey: item.artist_rating_key,
+                        artistKey: item.artist_item_key,
                         thumb: item.thumb,
                       })
                     : {})}

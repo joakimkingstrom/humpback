@@ -518,7 +518,7 @@ function RankingPreview({ artistTopN, changed }: { artistTopN: number; changed: 
             const rank = i + 1
             const delta = row.current_rank - rank
             return (
-              <li key={row.rating_key} className="flex items-center gap-3 py-2 text-sm">
+              <li key={row.item_key} className="flex items-center gap-3 py-2 text-sm">
                 <span className="w-6 text-right text-xs text-muted tabular-nums">{rank}</span>
                 <span className="min-w-0 flex-1 truncate">{row.title}</span>
                 {changed && delta !== 0 && (

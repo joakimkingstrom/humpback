@@ -23,10 +23,10 @@ async def test_growth_and_decades(app: FastAPI, plex: FakePlex) -> None:
     base = f"/api/libraries/{sid}/library/stats"
     # Dummy was added two months before the rest.
     async with get_sessionmaker()() as db:
-        ok_computer = await db.scalar(select(Album).where(Album.rating_key == 200))
+        ok_computer = await db.scalar(select(Album).where(Album.item_key == 200))
         assert ok_computer is not None and ok_computer.added_at is not None
         early = ok_computer.added_at - dt.timedelta(days=62)
-        await db.execute(update(Album).where(Album.rating_key == 202).values(added_at=early))
+        await db.execute(update(Album).where(Album.item_key == 202).values(added_at=early))
         await db.commit()
 
     stats = (await owner.get(base)).json()
@@ -286,12 +286,12 @@ async def test_recently_added(app: FastAPI, plex: FakePlex) -> None:
 async def test_file_types(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
-        await db.execute(update(Track).where(Track.rating_key == 303).values(file_path="/m/x.MP3"))
-        await db.execute(update(Track).where(Track.rating_key == 304).values(file_path=None))
+        await db.execute(update(Track).where(Track.item_key == 303).values(file_path="/m/x.MP3"))
+        await db.execute(update(Track).where(Track.item_key == 304).values(file_path=None))
         # The files' sizes (the test library's: the key x 1000); one that isn't known.
-        await db.execute(update(Track).where(Track.rating_key == 305).values(file_size=None))
+        await db.execute(update(Track).where(Track.item_key == 305).values(file_size=None))
         await db.execute(
-            update(MediaFile).where(MediaFile.path == "305.flac").values(rating_key=None)
+            update(MediaFile).where(MediaFile.path == "305.flac").values(item_key=None)
         )
         await db.commit()
     types = (await owner.get(f"/api/libraries/{sid}/library/stats/file-types")).json()

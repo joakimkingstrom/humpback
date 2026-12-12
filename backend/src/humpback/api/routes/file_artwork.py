@@ -62,12 +62,11 @@ async def _album(db: DbDep, library_id: int, album_key: int) -> tuple[Album, lis
             select(MediaFile)
             .join(
                 Track,
-                (Track.library_id == MediaFile.library_id)
-                & (Track.rating_key == MediaFile.rating_key),
+                (Track.library_id == MediaFile.library_id) & (Track.item_key == MediaFile.item_key),
             )
             .where(
                 MediaFile.library_id == library_id,
-                Track.album_rating_key == album_key,
+                Track.album_item_key == album_key,
                 MediaFile.error.is_(None),
             )
             .order_by(MediaFile.path)
@@ -185,7 +184,7 @@ async def embed_cover(
         TagChange(
             media_file_id=f.id,
             path=f.path,
-            rating_key=f.rating_key,
+            item_key=f.item_key,
             field="picture",
             old_value=(f.cover or {}).get("sha1"),
             new_value={**source, "max_px": body.max_px},
@@ -244,7 +243,7 @@ async def folder_cover(
         media_file_id=None,
         folder_id=folder_id,
         path=path,
-        rating_key=files[0].rating_key,
+        item_key=files[0].item_key,
         field="image",
         old_value=existing.sha1 if existing else None,
         new_value=source,
@@ -333,7 +332,7 @@ async def shrink_covers(
             select(
                 MediaFile.id,
                 MediaFile.path,
-                MediaFile.rating_key,
+                MediaFile.item_key,
                 MediaFile.cover,
                 MediaFile.folder_id,
             ).where(
@@ -359,13 +358,13 @@ async def shrink_covers(
             "media_file_id": file_id,
             "folder_id": folder_id,
             "path": path,
-            "rating_key": rating_key,
+            "item_key": item_key,
             "field": "picture",
             "old_value": (cover or {}).get("sha1"),
             "new_value": {"from": "self", "max_px": body.max_px},
             "status": "pending",
         }
-        for file_id, path, rating_key, cover, folder_id in rows
+        for file_id, path, item_key, cover, folder_id in rows
     ]
     for start in range(0, len(values), 2000):
         await db.execute(insert(TagChange).values(values[start : start + 2000]))

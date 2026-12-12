@@ -46,7 +46,7 @@ export function quietSpan(ramp: Ramp | null | undefined): number | null {
 
 /** Whether two songs follow each other on an album (played gapless, with no fade). */
 export function gapless(a: QueueItem, b: QueueItem): boolean {
-  return a.album_rating_key != null && a.album_rating_key === b.album_rating_key
+  return a.album_item_key != null && a.album_item_key === b.album_item_key
 }
 
 /** The fade from one song into the next: when it starts (seconds before the outgoing song

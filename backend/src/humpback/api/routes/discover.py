@@ -56,7 +56,7 @@ async def artists_to_add(
                 name=s.name,
                 similar_to=s.similar_to,
                 sources=[
-                    SuggestionSourceOut(name=x.name, rating_key=x.rating_key)
+                    SuggestionSourceOut(name=x.name, item_key=x.item_key)
                     for x in s.sources[:SOURCES_SHOWN]
                 ],
                 listens=s.listens,

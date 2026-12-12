@@ -89,9 +89,9 @@ async def genres(db: AsyncSession, library_id: int, keys: set[int]) -> dict[int,
     if not keys:
         return {}
     rows = await db.execute(
-        select(ItemTag.rating_key, Tag.name)
+        select(ItemTag.item_key, Tag.name)
         .join(Tag, Tag.id == ItemTag.tag_id)
-        .where(ItemTag.library_id == library_id, ItemTag.rating_key.in_(keys), Tag.kind == "genre")
+        .where(ItemTag.library_id == library_id, ItemTag.item_key.in_(keys), Tag.kind == "genre")
         .order_by(Tag.name)
     )
     out: dict[int, list[str]] = {}
@@ -103,7 +103,7 @@ async def genres(db: AsyncSession, library_id: int, keys: set[int]) -> dict[int,
 def tagged(library_id: int, genre: str) -> Any:
     """The keys of what has the genre (albums and artists)."""
     return (
-        select(ItemTag.rating_key)
+        select(ItemTag.item_key)
         .join(Tag, Tag.id == ItemTag.tag_id)
         .where(
             ItemTag.library_id == library_id,
@@ -125,13 +125,11 @@ def song_select(r: Reader) -> tuple[Select[Any], Any]:
         .join(state, cond)
         .outerjoin(
             Album,
-            and_(Album.library_id == Track.library_id, Album.rating_key == Track.album_rating_key),
+            and_(Album.library_id == Track.library_id, Album.item_key == Track.album_item_key),
         )
         .outerjoin(
             Artist,
-            and_(
-                Artist.library_id == Track.library_id, Artist.rating_key == Track.artist_rating_key
-            ),
+            and_(Artist.library_id == Track.library_id, Artist.item_key == Track.artist_item_key),
         )
         .where(*where)
     )
@@ -148,13 +146,13 @@ def _song(
     by = track.original_title or (artist.title if artist else None)
     suffix = PurePosixPath(track.file_path or track.part_key or "").suffix.lstrip(".").lower()
     seconds = round(track.duration_ms / 1000) if track.duration_ms else None
-    artist_id = ident("ar", track.artist_rating_key)
+    artist_id = ident("ar", track.artist_item_key)
     album_artist = (
         [{"id": artist_id, "name": artist.title}] if artist is not None and artist_id else []
     )
     return {
-        "id": ident("tr", track.rating_key),
-        "parent": ident("al", track.album_rating_key),
+        "id": ident("tr", track.item_key),
+        "parent": ident("al", track.album_item_key),
         "isDir": False,
         "isVideo": False,
         "type": "music",
@@ -167,7 +165,7 @@ def _song(
         "year": album.year if album else None,
         "genre": genre[0] if genre else None,
         "genres": [{"name": name} for name in genre],
-        "coverArt": ident("al", track.album_rating_key)
+        "coverArt": ident("al", track.album_item_key)
         if album is not None and album.thumb
         else None,
         "size": track.file_size,
@@ -178,7 +176,7 @@ def _song(
         if track.file_size and track.duration_ms
         else None,
         "path": track.file_path,
-        "albumId": ident("al", track.album_rating_key),
+        "albumId": ident("al", track.album_item_key),
         "artistId": artist_id,
         "created": stamp(track.added_at),
         "musicBrainzId": track.mbid,
@@ -195,10 +193,10 @@ def _song(
 async def songs(r: Reader, query: Select[Any]) -> list[dict[str, Any]]:
     rows = (await r.db.execute(query)).all()
     by_album = await genres(
-        r.db, r.library_id, {t.album_rating_key for t, *_ in rows if t.album_rating_key}
+        r.db, r.library_id, {t.album_item_key for t, *_ in rows if t.album_item_key}
     )
     return [
-        _song(track, album, artist, state, by_album.get(track.album_rating_key or 0, []))
+        _song(track, album, artist, state, by_album.get(track.album_item_key or 0, []))
         for track, album, artist, state in rows
     ]
 
@@ -208,7 +206,7 @@ async def songs_by_keys(r: Reader, keys: list[int]) -> list[dict[str, Any]]:
     if not keys:
         return []
     query, _ = song_select(r)
-    found = {s["id"]: s for s in await songs(r, query.where(Track.rating_key.in_(keys)))}
+    found = {s["id"]: s for s in await songs(r, query.where(Track.item_key.in_(keys)))}
     return [found[i] for k in keys if (i := f"tr-{k}") in found]
 
 
@@ -222,9 +220,7 @@ def album_select(r: Reader) -> tuple[Select[Any], Any]:
         .join(state, cond)
         .outerjoin(
             Artist,
-            and_(
-                Artist.library_id == Album.library_id, Artist.rating_key == Album.artist_rating_key
-            ),
+            and_(Artist.library_id == Album.library_id, Artist.item_key == Album.artist_item_key),
         )
         .where(*where)
     )
@@ -233,24 +229,24 @@ def album_select(r: Reader) -> tuple[Select[Any], Any]:
 
 async def albums(r: Reader, query: Select[Any]) -> list[dict[str, Any]]:
     rows = (await r.db.execute(query)).all()
-    keys = {album.rating_key for album, *_ in rows}
+    keys = {album.item_key for album, *_ in rows}
     by_album = await genres(r.db, r.library_id, keys)
     lengths: dict[int, tuple[int, int]] = {}
     if keys:
         counted = await r.db.execute(
-            select(Track.album_rating_key, func.count(), func.sum(Track.duration_ms))
-            .where(Track.library_id == r.library_id, Track.album_rating_key.in_(keys))
-            .group_by(Track.album_rating_key)
+            select(Track.album_item_key, func.count(), func.sum(Track.duration_ms))
+            .where(Track.library_id == r.library_id, Track.album_item_key.in_(keys))
+            .group_by(Track.album_item_key)
         )
         lengths = {int(key or 0): (int(n), int(ms or 0)) for key, n, ms in counted}
     out = []
     for album, artist, state in rows:
-        count, ms = lengths.get(album.rating_key, (album.track_count or 0, 0))
-        genre = by_album.get(album.rating_key, [])
-        artist_id = ident("ar", album.artist_rating_key)
+        count, ms = lengths.get(album.item_key, (album.track_count or 0, 0))
+        genre = by_album.get(album.item_key, [])
+        artist_id = ident("ar", album.artist_item_key)
         out.append(
             {
-                "id": ident("al", album.rating_key),
+                "id": ident("al", album.item_key),
                 "parent": artist_id,
                 "isDir": True,
                 "name": album.title,
@@ -258,7 +254,7 @@ async def albums(r: Reader, query: Select[Any]) -> list[dict[str, Any]]:
                 "album": album.title,
                 "artist": artist.title if artist else None,
                 "artistId": artist_id,
-                "coverArt": ident("al", album.rating_key) if album.thumb else None,
+                "coverArt": ident("al", album.item_key) if album.thumb else None,
                 "songCount": count,
                 "duration": round(ms / 1000),
                 "created": stamp(album.added_at),
@@ -295,21 +291,21 @@ def artist_select(r: Reader) -> tuple[Select[Any], Any]:
 
 async def artists(r: Reader, query: Select[Any]) -> list[dict[str, Any]]:
     rows = (await r.db.execute(query)).all()
-    keys = {artist.rating_key for artist, _ in rows}
+    keys = {artist.item_key for artist, _ in rows}
     counts: dict[int, int] = {}
     if keys:
         counted = await r.db.execute(
-            select(Album.artist_rating_key, func.count())
-            .where(Album.library_id == r.library_id, Album.artist_rating_key.in_(keys))
-            .group_by(Album.artist_rating_key)
+            select(Album.artist_item_key, func.count())
+            .where(Album.library_id == r.library_id, Album.artist_item_key.in_(keys))
+            .group_by(Album.artist_item_key)
         )
         counts = {int(key or 0): int(n) for key, n in counted}
     return [
         {
-            "id": ident("ar", artist.rating_key),
+            "id": ident("ar", artist.item_key),
             "name": artist.title,
-            "coverArt": ident("ar", artist.rating_key) if artist.thumb else None,
-            "albumCount": counts.get(artist.rating_key, 0),
+            "coverArt": ident("ar", artist.item_key) if artist.thumb else None,
+            "albumCount": counts.get(artist.item_key, 0),
             "musicBrainzId": artist.mbid,
             "sortName": artist.title_sort,
             **{k: v for k, v in _mine(state).items() if k in ("userRating", "starred")},

@@ -52,23 +52,22 @@ async def _song_keys(
     titles = {normalise_title(title) for _, title, _ in songs}
     rows = await db.execute(
         select(
-            Track.rating_key,
+            Track.item_key,
             Track.title_norm,
-            Track.album_rating_key,
+            Track.album_item_key,
             Track.original_title,
             Artist.title,
         )
         .outerjoin(
             Artist,
-            (Artist.library_id == Track.library_id)
-            & (Artist.rating_key == Track.artist_rating_key),
+            (Artist.library_id == Track.library_id) & (Artist.item_key == Track.artist_item_key),
         )
         .where(
             Track.library_id == library_id,
             Track.title_norm.in_(titles),
             Track.part_key.is_not(None),
         )
-        .order_by(Track.popularity.desc().nulls_last(), Track.rating_key)
+        .order_by(Track.popularity.desc().nulls_last(), Track.item_key)
     )
     found = rows.all()
     out: list[int | None] = []
@@ -95,9 +94,9 @@ def _items(items: list[Top], colours: dict[int, str]) -> list[RewindItem]:
             artist=t.artist,
             listens=t.listens,
             listening_ms=t.listening_ms,
-            rating_key=t.rating_key,
+            item_key=t.item_key,
             thumb=t.thumb,
-            colour=colours.get(t.rating_key) if t.rating_key else None,
+            colour=colours.get(t.item_key) if t.item_key else None,
         )
         for t in items
     ]
@@ -131,7 +130,7 @@ async def get_rewind(
     keys = await _song_keys(
         db,
         library,
-        [(t.artist, t.name, t.rating_key) for t in r.top_tracks]
+        [(t.artist, t.name, t.item_key) for t in r.top_tracks]
         + [(s.artist, s.name, None) for s in r.repeats]
         + ([(r.longest_repeat.artist, r.longest_repeat.name, None)] if r.longest_repeat else []),
     )

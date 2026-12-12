@@ -54,7 +54,7 @@ beforeEach(() => {
           if (url.searchParams.get('year'))
             return json({
               buckets: Array.from({ length: 13 }, (_, m) => ({ decade: m, albums: m === 5 ? 1 : 0 })),
-              albums: [{ rating_key: 200, title: 'OK Computer', thumb: null, released: '1997-05-21', artist_title: 'Radiohead', plays: 3 }],
+              albums: [{ item_key: 200, title: 'OK Computer', thumb: null, released: '1997-05-21', artist_title: 'Radiohead', plays: 3 }],
             })
           return json({ buckets: Array.from({ length: 10 }, (_, i) => ({ decade: 1990 + i, albums: i === 7 ? 2 : 0 })), albums: [] })
         case '/api/libraries/1/library/stats/countries':
@@ -67,7 +67,7 @@ beforeEach(() => {
             pending: 3,
           })
         case '/api/libraries/1/library/stats/countries/SE':
-          return json([{ rating_key: 105, title: 'The Knife', thumb: null, popularity: null, user_rating: null, plays: 0, album_count: 1 }])
+          return json([{ item_key: 105, title: 'The Knife', thumb: null, popularity: null, user_rating: null, plays: 0, album_count: 1 }])
         case '/api/libraries/1/library/stats/colours':
           return json({
             families: [
@@ -79,7 +79,7 @@ beforeEach(() => {
             waiting: 1,
           })
         case '/api/libraries/1/library/stats/colours/blue':
-          return json([{ rating_key: 200, title: 'OK Computer', thumb: null, artist_title: 'Radiohead', hex: '#2850c8' }])
+          return json([{ item_key: 200, title: 'OK Computer', thumb: null, artist_title: 'Radiohead', hex: '#2850c8' }])
         case '/api/libraries/1/library/stats/file-types':
           return json([
             { format: 'flac', tracks: 600, bytes: 18_000_000_000, sized: 600 },
@@ -97,16 +97,16 @@ beforeEach(() => {
             gigs: 6,
             artists_total: 300,
             artists_seen: 12,
-            artists: [{ rating_key: 100, title: 'Radiohead', thumb: null, tracks: 40, seen: 8 }],
+            artists: [{ item_key: 100, title: 'Radiohead', thumb: null, tracks: 40, seen: 8 }],
           })
         case '/api/libraries/1/library/stats/covers':
           return json({
             songs: 1000,
             checked: 400,
             covers: 12,
-            most_covers: [{ name: 'Johnny Cash', rating_key: 160, thumb: null, songs: 5, artists: 0 }],
-            most_covered: [{ name: 'Nine Inch Nails', rating_key: null, thumb: null, songs: 4, artists: 3 }],
-            most_versions: [{ title: 'Hurt', artist: 'Nine Inch Nails', artist_rating_key: null, versions: 4, artists: 3 }],
+            most_covers: [{ name: 'Johnny Cash', item_key: 160, thumb: null, songs: 5, artists: 0 }],
+            most_covered: [{ name: 'Nine Inch Nails', item_key: null, thumb: null, songs: 4, artists: 3 }],
+            most_versions: [{ title: 'Hurt', artist: 'Nine Inch Nails', artist_item_key: null, versions: 4, artists: 3 }],
           })
         case '/api/libraries/1/library/stats/words':
           return json([

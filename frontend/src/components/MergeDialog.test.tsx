@@ -10,8 +10,8 @@ const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { sta
 let sent: { method: string; url: string; body: unknown }[] = []
 let admin = true
 
-const budgie = { rating_key: 194, title: 'Budgie', mbid: 'b1', albums: 9, thumb: null }
-const other = { rating_key: 195, title: 'Budgie', mbid: null, albums: 1, thumb: null }
+const budgie = { item_key: 194, title: 'Budgie', mbid: 'b1', albums: 9, thumb: null }
+const other = { item_key: 195, title: 'Budgie', mbid: null, albums: 1, thumb: null }
 
 beforeEach(() => {
   sent = []

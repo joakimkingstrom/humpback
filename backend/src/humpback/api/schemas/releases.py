@@ -17,7 +17,7 @@ class ReleaseOut(BaseModel):
 
 
 class ReleaseArtistOut(BaseModel):
-    rating_key: int
+    item_key: int
     name: str
     thumb: str | None
 

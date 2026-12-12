@@ -40,7 +40,7 @@ async def test_a_dj_on_what_plays(app: FastAPI, plex: FakePlex, tmp_path: Path) 
         songs = got.json()["songs"]
         assert all(s["bridge"] for s in songs)  # (all put in by the DJ)
         close.append(got.json()["close"])
-        return [s["rating_key"] for s in songs]
+        return [s["item_key"] for s in songs]
 
     # The bridge: only when the next is far.
     assert await dj("bridge", 300, next=301) == []  # (Karma Police sounds like it)

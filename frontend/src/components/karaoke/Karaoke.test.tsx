@@ -4,19 +4,19 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const item = {
   item_id: 500,
-  rating_key: 300,
+  item_key: 300,
   title: 'Glory Box',
   artist: 'Portishead',
   album: 'Dummy',
-  album_rating_key: 202,
-  artist_rating_key: 101,
+  album_item_key: 202,
+  artist_item_key: 101,
   thumb: '/t/202',
   duration_ms: 300_000,
 }
 const state = {
   libraryId: 5,
   status: 'playing',
-  items: [item, { ...item, item_id: 501, rating_key: 301, title: 'Roads' }],
+  items: [item, { ...item, item_id: 501, item_key: 301, title: 'Roads' }],
   index: 0,
   position: 12,
   duration: 300,
@@ -66,7 +66,7 @@ beforeEach(() => {
       const path = new URL(input.url).pathname
       if (path.endsWith('/lyrics')) return json(lyrics)
       if (path.includes('/library/artists/'))
-        return json({ rating_key: 101, title: 'Portishead', albums: [{ rating_key: 203, title: 'Portishead', thumb: '/t/203' }] })
+        return json({ item_key: 101, title: 'Portishead', albums: [{ item_key: 203, title: 'Portishead', thumb: '/t/203' }] })
       return new Response('{}', { status: 404 })
     }),
   )
@@ -115,7 +115,7 @@ it('casting to Humpback’s receiver: the TV gets the lines (and lets go of them
   act(() => openKaraoke('karaoke'))
   await screen.findByText('me')
   const sent = tell.mock.calls.map(([m]) => m).find((m) => m.lines?.length)
-  expect(sent).toMatchObject({ type: 'karaoke', mode: 'karaoke', ratingKey: 300, byWord: true, nudge: 0, size: 1 })
+  expect(sent).toMatchObject({ type: 'karaoke', mode: 'karaoke', itemKey: 300, byWord: true, nudge: 0, size: 1 })
   expect(sent.lines[0]).toMatchObject({ t: 11, text: 'Give me a reason', words: [{ t: 11, e: 11.5, text: 'Give' }, {}, {}, {}] })
   // (the voice is cut in the browser: no use on the TV)
   expect(screen.queryByRole('button', { name: 'Quieter' })).toBeNull()

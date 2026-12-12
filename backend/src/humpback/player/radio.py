@@ -99,7 +99,7 @@ async def _pool(
         db, user_id=user_id, library_id=us.library_id, sections=us.music_section_keys, d=d
     )
     await add_sound(db, us.library_id, songs, own=True)
-    found = await mixes(db, us.library_id, [s.rating_key for s in songs])
+    found = await mixes(db, us.library_id, [s.item_key for s in songs])
     _pools[key] = (time.monotonic(), songs, found)
     if len(_pools) > 64:  # (an old one goes)
         _pools.pop(next(iter(_pools)))
@@ -128,8 +128,7 @@ async def _left_out(
     if tags:
         rows = await db.execute(
             text(
-                "SELECT rating_key FROM item_tags"
-                " WHERE library_id = :server AND tag_id = ANY(:tags)"
+                "SELECT item_key FROM item_tags WHERE library_id = :server AND tag_id = ANY(:tags)"
             ),
             {"server": us.library_id, "tags": tags},
         )
@@ -153,9 +152,9 @@ def _choose(
         return None
     lean = weights(songs, dials, own)
     if after is not None and mix:
-        lean = [w * follows(after, mix.get(s.rating_key)) for w, s in zip(lean, songs, strict=True)]
+        lean = [w * follows(after, mix.get(s.item_key)) for w, s in zip(lean, songs, strict=True)]
     if lately:
-        lean = [w * lately.get(s.rating_key, 1.0) for w, s in zip(lean, songs, strict=True)]
+        lean = [w * lately.get(s.item_key, 1.0) for w, s in zip(lean, songs, strict=True)]
     return rng.choices(songs, weights=lean, k=1)[0]
 
 
@@ -180,13 +179,13 @@ async def next_songs(
     if spec.instrument:
         has = await _having(db, us.library_id, spec.instrument.name)
         least = sonic_instruments.MUCH[spec.instrument.much]
-        songs = [s for s in songs if has.get(s.rating_key, 0.0) >= least]
+        songs = [s for s in songs if has.get(s.item_key, 0.0) >= least]
         # More of the instrument, likelier: twice as likely all through as with a touch.
-        more = {s.rating_key: 1.0 + has[s.rating_key] for s in songs}
+        more = {s.item_key: 1.0 + has[s.item_key] for s in songs}
     for out_of in spec.without:
         has = await _having(db, us.library_id, out_of.name)
         most = sonic_instruments.MUCH[out_of.much]
-        songs = [s for s in songs if has.get(s.rating_key, 0.0) < most]
+        songs = [s for s in songs if has.get(s.item_key, 0.0) < most]
     artists_out, tagged = await _left_out(db, us, spec)
     allowed = [
         s
@@ -195,7 +194,7 @@ async def next_songs(
         and s.artist_key not in tagged
         and (s.album_key is None or s.album_key not in tagged)
     ]
-    by_key = {s.rating_key: s for s in allowed}
+    by_key = {s.item_key: s for s in allowed}
     played = list(history)
     taken = set(played)
     # Versions of a song played count as played (by artist and title).
@@ -204,25 +203,23 @@ async def next_songs(
 
     def fresh(s: Song, recent: set[int | None]) -> bool:
         return (
-            s.rating_key not in taken
+            s.item_key not in taken
             and (s.artist_key, s.title.lower()) not in seen_titles
             and s.artist_key not in recent
         )
 
     def take(s: Song, bridge: bool = False) -> None:
-        played.append(s.rating_key)
-        taken.add(s.rating_key)
+        played.append(s.item_key)
+        taken.add(s.item_key)
         seen_titles.add((s.artist_key, s.title.lower()))
-        out.append(
-            RadioSong(rating_key=s.rating_key, title=s.title, artist=s.artist, bridge=bridge)
-        )
+        out.append(RadioSong(item_key=s.item_key, title=s.title, artist=s.artist, bridge=bridge))
 
     lately = await heard_lately(db, us, user_id)
     if more:  # (the two leans travel together: each is how likely a track is, of its own)
         lately = {key: lean * lately.get(key, 1.0) for key, lean in more.items()}
 
     def heard(s: Song) -> float:
-        return lately.get(s.rating_key, 1.0)
+        return lately.get(s.item_key, 1.0)
 
     def extra(s: Song | None) -> bool:
         if s is not None and fresh(s, set()):
@@ -262,9 +259,9 @@ async def next_songs(
             pick = _choose(pool, dials, rng, lately, last, mix, own=turned)
         if pick is None:
             break  # (nothing left to play)
-        far = pick.rating_key not in near_keys
+        far = pick.item_key not in near_keys
         if prev is not None and spec.dj == "bridge" and far:
-            path = await sonic_path(prev, pick.rating_key, own)
+            path = await sonic_path(prev, pick.item_key, own)
             on = [by_key[k] for k in path if k in by_key]
             for song in along(on, bridge_length(len(on), *bridge), heard, rng):
                 extra(song)
@@ -281,5 +278,5 @@ def _seeds(spec: StationSpec, allowed: list[Song]) -> list[Song]:
     if spec.source.kind == "album":
         return [s for s in allowed if s.album_key == ref] or allowed
     if spec.source.kind == "song":
-        return [s for s in allowed if s.rating_key == ref] or allowed
+        return [s for s in allowed if s.item_key == ref] or allowed
     return allowed

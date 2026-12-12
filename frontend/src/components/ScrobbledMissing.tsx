@@ -176,13 +176,13 @@ function LinkDialog({ libraryId, artist, onClose }: { libraryId: number; artist:
         ) : (
           <ul className="max-h-72 space-y-1 overflow-y-auto" aria-label="Artists in your library">
             {found.map((a) => (
-              <li key={a.rating_key}>
+              <li key={a.item_key}>
                 <button
                   type="button"
                   disabled={choose.isPending}
                   onClick={() =>
                     choose.mutate(
-                      { key: artist.key, name: artist.name, choice: 'link', library_id: libraryId, rating_key: a.rating_key },
+                      { key: artist.key, name: artist.name, choice: 'link', library_id: libraryId, item_key: a.item_key },
                       { onSuccess: onClose },
                     )
                   }

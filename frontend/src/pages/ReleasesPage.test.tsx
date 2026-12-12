@@ -14,7 +14,7 @@ const release = (n: number, title: string, extra: object = {}) => ({
   hidden: false,
   ...extra,
 })
-const radiohead = { rating_key: 100, name: 'Radiohead', thumb: null }
+const radiohead = { item_key: 100, name: 'Radiohead', thumb: null }
 
 let fetchMock: ReturnType<typeof vi.fn<(input: Request) => Promise<Response>>>
 let preferences: Record<string, unknown>

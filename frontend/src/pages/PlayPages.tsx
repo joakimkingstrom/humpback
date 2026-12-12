@@ -36,21 +36,21 @@ export function AlbumTile({
   album: a,
 }: {
   libraryId: number
-  album: { rating_key: number; title: string; thumb: string | null; artist_title: string | null; artist_rating_key: number | null }
+  album: { item_key: number; title: string; thumb: string | null; artist_title: string | null; artist_item_key: number | null }
 }) {
   const target = {
     kind: 'album' as const,
     libraryId,
-    key: a.rating_key,
+    key: a.item_key,
     title: a.title,
     artist: a.artist_title,
-    artistKey: a.artist_rating_key,
+    artistKey: a.artist_item_key,
     thumb: a.thumb,
   }
   const menu = useMenuOpeners(target)
   return (
     <li className="group relative min-w-0" {...menu.props}>
-      <Link to={`/library/albums/${a.rating_key}`} className="block" onClick={(e) => menu.tapped(e)}>
+      <Link to={`/library/albums/${a.item_key}`} className="block" onClick={(e) => menu.tapped(e)}>
         <img
           src={imageUrl(libraryId, a.thumb, 300) ?? undefined}
           alt=""
@@ -69,7 +69,7 @@ export function AlbumTile({
             <button
               type="button"
               aria-label={`Play ${a.title}`}
-              onClick={() => void start(libraryId, { kind: 'album', key: a.rating_key }, a.title)}
+              onClick={() => void start(libraryId, { kind: 'album', key: a.item_key }, a.title)}
               className="flex size-10 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg hover:bg-accent-strong"
             >
               <svg viewBox="0 0 12 12" className="ml-0.5 size-3.5" aria-hidden>

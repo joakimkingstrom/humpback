@@ -12,12 +12,12 @@ import type { QueueItem } from '../api/player'
 export type Levelling = { on: boolean; preamp: number; limiter: boolean; dsd: number; headroom: number; downmix: boolean }
 export const NO_LEVELLING: Levelling = { on: false, preamp: 0, limiter: true, dsd: 0, headroom: 0, downmix: false }
 
-type Gains = Pick<QueueItem, 'codec' | 'gain' | 'peak' | 'album_gain' | 'album_peak' | 'album_rating_key'>
+type Gains = Pick<QueueItem, 'codec' | 'gain' | 'peak' | 'album_gain' | 'album_peak' | 'album_item_key'>
 
 /** Whether a track plays as part of its album: the one before or after it is from the same. */
 export function asAlbum(items: Gains[], index: number): boolean {
-  const album = items[index]?.album_rating_key
-  return album != null && (items[index - 1]?.album_rating_key === album || items[index + 1]?.album_rating_key === album)
+  const album = items[index]?.album_item_key
+  return album != null && (items[index - 1]?.album_item_key === album || items[index + 1]?.album_item_key === album)
 }
 
 /** The gain a track is played at, dB. `limited`: a limiter catches what goes over (else it's

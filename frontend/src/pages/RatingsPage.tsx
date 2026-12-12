@@ -86,12 +86,12 @@ function RatedList({ libraryId }: { libraryId: number }) {
               <ol className="divide-y divide-border pop-card rounded-2xl border border-border bg-surface">
                 {group.items.map((item) => (
                   <RatedRow
-                    key={`${item.kind}-${item.rating_key}`}
+                    key={`${item.kind}-${item.item_key}`}
                     libraryId={libraryId}
                     item={item}
-                    onRate={(rating) => rate.mutate({ rating_key: item.rating_key, rating })}
-                    onUndo={() => undo.mutate(item.rating_key)}
-                    undoing={undo.isPending && undo.variables === item.rating_key}
+                    onRate={(rating) => rate.mutate({ item_key: item.item_key, rating })}
+                    onUndo={() => undo.mutate(item.item_key)}
+                    undoing={undo.isPending && undo.variables === item.item_key}
                   />
                 ))}
               </ol>

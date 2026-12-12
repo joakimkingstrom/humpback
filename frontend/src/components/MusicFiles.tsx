@@ -149,7 +149,7 @@ export function AlbumFiles({ libraryId, albumKey }: { libraryId: number; albumKe
               </thead>
               <tbody className="divide-y divide-border">
                 {tracks.map((t) => (
-                  <tr key={t.rating_key} className="align-top">
+                  <tr key={t.item_key} className="align-top">
                     {t.file === null || t.error ? (
                       <td colSpan={COLUMNS.length + 1} className="px-2 py-2 text-muted">
                         {show(t.plex.title)}: {t.error ?? 'no file found for this track (is it in the music folder?)'}

@@ -33,7 +33,7 @@ function serve(owner = true, search = true) {
           },
         ])
       if (url.pathname === '/api/libraries/1/library/artists')
-        return json({ items: url.searchParams.get('q') === 'port' ? [{ rating_key: 99, title: 'Portishead' }] : [], total: 1 })
+        return json({ items: url.searchParams.get('q') === 'port' ? [{ item_key: 99, title: 'Portishead' }] : [], total: 1 })
       if (call === 'GET /api/libraries/1/library/artists/99/fanart/logo/choices')
         return json({
           choices: [

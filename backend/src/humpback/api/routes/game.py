@@ -103,7 +103,7 @@ async def _top_tracks(
             select(Track)
             .join(state, cond)
             .where(*where, column == key, Track.part_key.is_not(None))
-            .order_by(Track.popularity.desc().nulls_last(), Track.rating_key)
+            .order_by(Track.popularity.desc().nulls_last(), Track.item_key)
             .limit(limit * 3)
         )
     )
@@ -125,7 +125,7 @@ async def pick_song(
     http: HttpDep,
     cipher: CipherDep,
     mode: GameMode,
-    rating_key: int,
+    item_key: int,
     *,
     for_game: bool,
     popularity: str = "popular",
@@ -134,15 +134,13 @@ async def pick_song(
     popular songs, avoiding silent intros. For the game, songs with very short titles or a
     silent intro aren't played at all; for rating, the silence is skipped instead."""
     if mode == "track":
-        track = await visible_track(db, user, us, rating_key)
+        track = await visible_track(db, user, us, item_key)
         if for_game and not title_ok(track.title):
             return GameRoundOut(playable=False, reason="short-title", preview=None)
         candidates = [track]
     else:
-        column = Track.album_rating_key if mode == "album" else Track.artist_rating_key
-        songs = await _top_tracks(
-            db, user.id, us, column, rating_key, 60, short_titles=not for_game
-        )
+        column = Track.album_item_key if mode == "album" else Track.artist_item_key
+        songs = await _top_tracks(db, user.id, us, column, item_key, 60, short_titles=not for_game)
         candidates = by_popularity(songs, popularity) if for_game else songs[:TOP_SONGS]
         random.shuffle(candidates)
     if not candidates:
@@ -158,7 +156,7 @@ async def pick_song(
         found = GameRoundOut(
             playable=True,
             reason=None,
-            preview=preview_out(us.library_id, track.rating_key, clip),
+            preview=preview_out(us.library_id, track.item_key, clip),
             song_title=track.title,
         )
         if not clip.quiet_intro:
@@ -178,7 +176,7 @@ async def pick_song(
 async def game_round(
     library_id: int,
     mode: GameMode,
-    rating_key: int,
+    item_key: int,
     db: DbDep,
     user: UserDep,
     settings: SettingsDep,
@@ -189,7 +187,7 @@ async def game_round(
     us = await get_connection(db, user, library_id)
     popularity = load_preferences(user).game.popularity
     return await pick_song(
-        db, user, us, settings, http, cipher, mode, rating_key, for_game=True, popularity=popularity
+        db, user, us, settings, http, cipher, mode, item_key, for_game=True, popularity=popularity
     )
 
 
@@ -201,7 +199,7 @@ async def game_round(
 async def rate_sample(
     library_id: int,
     mode: GameMode,
-    rating_key: int,
+    item_key: int,
     db: DbDep,
     user: UserDep,
     settings: SettingsDep,
@@ -211,7 +209,7 @@ async def rate_sample(
     """A song to listen to while rating a card: the song itself (from where the music
     starts), or one of an album's or artist's most popular songs without a silent intro."""
     us = await get_connection(db, user, library_id)
-    return await pick_song(db, user, us, settings, http, cipher, mode, rating_key, for_game=False)
+    return await pick_song(db, user, us, settings, http, cipher, mode, item_key, for_game=False)
 
 
 @router.get("/search", response_model=list[GameSearchItem])
@@ -252,7 +250,7 @@ async def game_search(
         )
         return [
             GameSearchItem(
-                rating_key=a.rating_key, kind="artist", title=a.title, subtitle=None, thumb=a.thumb
+                item_key=a.item_key, kind="artist", title=a.title, subtitle=None, thumb=a.thumb
             )
             for a in rows
         ]
@@ -264,8 +262,7 @@ async def game_search(
             .join(state, cond)
             .outerjoin(
                 owner,
-                (owner.library_id == Album.library_id)
-                & (owner.rating_key == Album.artist_rating_key),
+                (owner.library_id == Album.library_id) & (owner.item_key == Album.artist_item_key),
             )
             .where(*where, Album.title.ilike(like, escape="\\"))
             .order_by(
@@ -277,7 +274,7 @@ async def game_search(
         )
         return [
             GameSearchItem(
-                rating_key=a.rating_key, kind="album", title=a.title, subtitle=name, thumb=a.thumb
+                item_key=a.item_key, kind="album", title=a.title, subtitle=name, thumb=a.thumb
             )
             for a, name in album_rows.all()
         ]
@@ -289,32 +286,32 @@ async def game_search(
     if q:
         filters.append(Track.title.ilike(like_pattern(q), escape="\\"))
     if artist is not None:
-        filters.append(Track.artist_rating_key == artist)
+        filters.append(Track.artist_item_key == artist)
     track_rows = await db.execute(
         select(Track, func.coalesce(Track.original_title, owner.title), Album.thumb)
         .join(state, cond)
         .outerjoin(
             owner,
-            (owner.library_id == Track.library_id) & (owner.rating_key == Track.artist_rating_key),
+            (owner.library_id == Track.library_id) & (owner.item_key == Track.artist_item_key),
         )
         .outerjoin(
             Album,
-            (Album.library_id == Track.library_id) & (Album.rating_key == Track.album_rating_key),
+            (Album.library_id == Track.library_id) & (Album.item_key == Track.album_item_key),
         )
         .where(*filters)
-        .order_by(Track.popularity.desc().nulls_last(), Track.rating_key)
+        .order_by(Track.popularity.desc().nulls_last(), Track.item_key)
         .limit(60)
     )
     seen: set[tuple[int | None, str]] = set()
     out = []
     for track, artist_name, thumb in track_rows.all():
-        key = (track.artist_rating_key, track.title_norm)
+        key = (track.artist_item_key, track.title_norm)
         if key in seen:
             continue
         seen.add(key)
         out.append(
             GameSearchItem(
-                rating_key=track.rating_key,
+                item_key=track.item_key,
                 kind="track",
                 title=track.title,
                 subtitle=artist_name,
@@ -329,9 +326,9 @@ async def game_search(
 async def _artist_of(db: DbDep, library_id: int, item: Track | Album | Artist) -> Artist | None:
     if isinstance(item, Artist):
         return item
-    if item.artist_rating_key is None:
+    if item.artist_item_key is None:
         return None
-    return await db.get(Artist, (library_id, item.artist_rating_key))
+    return await db.get(Artist, (library_id, item.artist_item_key))
 
 
 # The game is forgiving about versions: "Song", "Song (Remastered)", "Song - Single Version"
@@ -385,18 +382,18 @@ async def game_check(library_id: int, body: GameCheckIn, db: DbDep, user: UserDe
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
     target_by = await performer(db, us.library_id, target)
     guess_by = await performer(db, us.library_id, guess)
-    same_artist = target.rating_key == guess.rating_key or (
+    same_artist = target.item_key == guess.item_key or (
         target_by is not None and target_by == guess_by
     )
     if isinstance(target, Artist) and isinstance(guess, Artist):
         return GameCheckOut(correct=same_artist, artist_correct=None)
     if isinstance(target, Track) and isinstance(guess, Track):
         # Any version of the song: the album's, a compilation's, a remaster, a single edit.
-        correct = target.rating_key == guess.rating_key or (
+        correct = target.item_key == guess.item_key or (
             same_artist and core_title(target.title) == core_title(guess.title)
         )
     elif isinstance(target, Album) and isinstance(guess, Album):
-        correct = target.rating_key == guess.rating_key or (
+        correct = target.item_key == guess.item_key or (
             same_artist and core_title(target.title) == core_title(guess.title)
         )
     else:
@@ -446,8 +443,8 @@ async def add_to_game_playlist(
         db,
         user.id,
         us,
-        Track.artist_rating_key,
-        artist.rating_key,
+        Track.artist_item_key,
+        artist.item_key,
         PLAYLIST_SONGS,
         short_titles=True,
     )
@@ -469,16 +466,14 @@ async def add_to_game_playlist(
         )
         if existing is None:
             await client.create_playlist(
-                name, server.machine_identifier, [s.rating_key for s in songs]
+                name, server.machine_identifier, [s.item_key for s in songs]
             )
             return GamePlaylistOut(playlist=name, added=[s.title for s in songs], already=0)
         key = int(existing["ratingKey"])
-        have = set(await client.playlist_rating_keys(key))
-        new = [s for s in songs if s.rating_key not in have]
+        have = set(await client.playlist_item_keys(key))
+        new = [s for s in songs if s.item_key not in have]
         if new:
-            await client.add_to_playlist(
-                key, server.machine_identifier, [s.rating_key for s in new]
-            )
+            await client.add_to_playlist(key, server.machine_identifier, [s.item_key for s in new])
         return GamePlaylistOut(
             playlist=str(existing.get("title") or name),
             added=[s.title for s in new],

@@ -25,10 +25,10 @@ class TrackIntro(Base):
     """How a track starts, measured when its preview clip is first made."""
 
     __tablename__ = "track_intros"
-    __table_args__ = (PrimaryKeyConstraint("library_id", "rating_key"),)
+    __table_args__ = (PrimaryKeyConstraint("library_id", "item_key"),)
 
     library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
-    rating_key: Mapped[int] = mapped_column(BigInteger)
+    item_key: Mapped[int] = mapped_column(BigInteger)
     # Silence before the music starts (ms, below -40 dB).
     leading_silence_ms: Mapped[int]
     analysed_at: Mapped[dt.datetime]
@@ -84,7 +84,7 @@ class SavedSession(Base):
     queue_id: Mapped[int] = mapped_column(BigInteger)
     item_id: Mapped[int] = mapped_column(BigInteger)
     position: Mapped[float] = mapped_column(Float)
-    # The playing song, then the ones after it: rating_key, title, artist, thumb.
+    # The playing song, then the ones after it: item_key, title, artist, thumb.
     songs: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     # One of Humpback's stations playing (a SavedStation): it goes on from where it was.
     station: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
@@ -121,11 +121,11 @@ class MoarAdded(Base):
     (humpback.player.moar)."""
 
     __tablename__ = "moar_added"
-    __table_args__ = (PrimaryKeyConstraint("user_id", "library_id", "rating_key"),)
+    __table_args__ = (PrimaryKeyConstraint("user_id", "library_id", "item_key"),)
 
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
-    rating_key: Mapped[int] = mapped_column(BigInteger)
+    item_key: Mapped[int] = mapped_column(BigInteger)
     added_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
 
 

@@ -81,18 +81,18 @@ async def album_issues(
     # Each album's genres in Plex, as the album page compares them.
     genres: dict[int, list[str]] = defaultdict(list)
     for key, name in await db.execute(
-        select(ItemTag.rating_key, Tag.name)
+        select(ItemTag.item_key, Tag.name)
         .join(Tag, Tag.id == ItemTag.tag_id)
         .join(
             Album,
-            (Album.library_id == ItemTag.library_id) & (Album.rating_key == ItemTag.rating_key),
+            (Album.library_id == ItemTag.library_id) & (Album.item_key == ItemTag.item_key),
         )
         .where(ItemTag.library_id == us.library_id, Tag.kind == "genre")
     ):
         genres[key].append(name)
 
     albums = {
-        a.rating_key: a
+        a.item_key: a
         for a in await db.scalars(
             select(Album).where(Album.library_id == us.library_id, Album.section_key.in_(sections))
         )
@@ -100,7 +100,7 @@ async def album_issues(
     artists = dict(
         (
             await db.execute(
-                select(Artist.rating_key, Artist.title).where(
+                select(Artist.item_key, Artist.title).where(
                     Artist.library_id == us.library_id, Artist.section_key.in_(sections)
                 )
             )
@@ -113,7 +113,7 @@ async def album_issues(
     # app answers other requests in between (it took a second in one go for 100,000 files).
     rows = await db.stream(
         select(
-            Track.album_rating_key,
+            Track.album_item_key,
             Track.title,
             Track.number,
             Track.disc,
@@ -124,12 +124,12 @@ async def album_issues(
         )
         .join(
             MediaFile,
-            (MediaFile.library_id == Track.library_id) & (MediaFile.rating_key == Track.rating_key),
+            (MediaFile.library_id == Track.library_id) & (MediaFile.item_key == Track.item_key),
         )
         .outerjoin(
             track_artist,
             (track_artist.library_id == Track.library_id)
-            & (track_artist.rating_key == Track.artist_rating_key),
+            & (track_artist.item_key == Track.artist_item_key),
         )
         .where(Track.library_id == us.library_id, Track.section_key.in_(sections))
         .execution_options(yield_per=ROWS_AT_A_TIME)
@@ -139,7 +139,7 @@ async def album_issues(
             album = albums.get(album_key) if album_key is not None else None
             if album is None:
                 continue
-            c = counts[album.rating_key]
+            c = counts[album.item_key]
             c.files += 1
             if error:
                 c.errors += 1
@@ -149,13 +149,13 @@ async def album_issues(
                 "title": title,
                 "artist": original or artist_name,
                 "album": album.title,
-                "albumartist": artists.get(album.artist_rating_key)
-                if album.artist_rating_key
+                "albumartist": artists.get(album.artist_item_key)
+                if album.artist_item_key
                 else None,
                 "track": number,
                 "disc": disc,
                 "year": album.year,
-                "genre": genres.get(album.rating_key, []),
+                "genre": genres.get(album.item_key, []),
             }
             diff = differences(plex, tags)
             if diff:
@@ -169,7 +169,7 @@ async def album_issues(
     skipped = dict(
         (
             await db.execute(
-                select(SkippedAlbum.rating_key, SkippedAlbum.skipped_at).where(
+                select(SkippedAlbum.item_key, SkippedAlbum.skipped_at).where(
                     SkippedAlbum.user_id == user.id, SkippedAlbum.library_id == us.library_id
                 )
             )
@@ -181,7 +181,7 @@ async def album_issues(
     skipped_hidden = 0
     for key, c in counts.items():
         album = albums[key]
-        artist = artists.get(album.artist_rating_key) if album.artist_rating_key else None
+        artist = artists.get(album.artist_item_key) if album.artist_item_key else None
         if needle and needle not in album.title.lower() and needle not in (artist or "").lower():
             continue
         if not c.has(issue):
@@ -191,13 +191,13 @@ async def album_issues(
             continue
         found.append((album, artist, c))
     found.sort(
-        key=lambda x: ((x[1] or "").lower(), x[0].year or 9999, x[0].title.lower(), x[0].rating_key)
+        key=lambda x: ((x[1] or "").lower(), x[0].year or 9999, x[0].title.lower(), x[0].item_key)
     )
 
     not_in_plex = await db.scalar(
         select(func.count()).where(
             MediaFile.library_id == us.library_id,
-            MediaFile.rating_key.is_(None),
+            MediaFile.item_key.is_(None),
             MediaFile.error.is_(None),
         )
     )
@@ -208,11 +208,11 @@ async def album_issues(
     return AlbumIssuesPage(
         items=[
             AlbumIssues(
-                rating_key=album.rating_key,
+                item_key=album.item_key,
                 title=album.title,
                 year=album.year,
                 thumb=album.thumb,
-                artist_rating_key=album.artist_rating_key,
+                artist_item_key=album.artist_item_key,
                 artist_title=artist,
                 files=c.files,
                 differs=c.differs,
@@ -220,7 +220,7 @@ async def album_issues(
                 no_mbid=c.no_mbid,
                 missing=c.missing,
                 errors=c.errors,
-                skipped_at=skipped.get(album.rating_key),
+                skipped_at=skipped.get(album.item_key),
             )
             for album, artist, c in found[offset : offset + limit]
         ],
@@ -281,8 +281,8 @@ async def best_release(
             chosen, source = pick(by_sound, 50), "sound"
         if chosen is None:
             artist = (
-                await db.get(Artist, (us.library_id, album.artist_rating_key))
-                if album.artist_rating_key
+                await db.get(Artist, (us.library_id, album.artist_item_key))
+                if album.artist_item_key
                 else None
             )
             found = await musicbrainz.search(http, album.title, artist.title if artist else None)
@@ -332,13 +332,13 @@ async def skip_albums(library_id: int, body: SkipAlbumsIn, db: DbDep, user: User
     now = dt.datetime.now(dt.UTC)
     stmt = insert(SkippedAlbum).values(
         [
-            {"user_id": user.id, "library_id": us.library_id, "rating_key": k, "skipped_at": now}
+            {"user_id": user.id, "library_id": us.library_id, "item_key": k, "skipped_at": now}
             for k in sorted(set(body.album_keys))
         ]
     )
     await db.execute(
         stmt.on_conflict_do_update(
-            index_elements=["user_id", "library_id", "rating_key"],
+            index_elements=["user_id", "library_id", "item_key"],
             set_={"skipped_at": stmt.excluded.skipped_at},
         )
     )
@@ -354,7 +354,7 @@ async def unskip_album(library_id: int, album_key: int, db: DbDep, user: UserDep
         delete(SkippedAlbum).where(
             SkippedAlbum.user_id == user.id,
             SkippedAlbum.library_id == us.library_id,
-            SkippedAlbum.rating_key == album_key,
+            SkippedAlbum.item_key == album_key,
         )
     )
     await db.commit()

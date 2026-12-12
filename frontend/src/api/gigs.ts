@@ -87,11 +87,11 @@ export function useSetlistSearch(search: SetlistSearch | null) {
 }
 
 /** The gigs you've been to where a library artist played (for their page). */
-export function useArtistPastGigs(libraryId: number, ratingKey: number) {
+export function useArtistPastGigs(libraryId: number, itemKey: number) {
   return useQuery({
-    queryKey: [...gigKeys.all, 'artist', libraryId, ratingKey],
+    queryKey: [...gigKeys.all, 'artist', libraryId, itemKey],
     queryFn: () =>
-      unwrap(api.GET('/api/gigs/artist/{library_id}/{rating_key}', { params: { path: { library_id: libraryId, rating_key: ratingKey } } })),
+      unwrap(api.GET('/api/gigs/artist/{library_id}/{item_key}', { params: { path: { library_id: libraryId, item_key: itemKey } } })),
   })
 }
 

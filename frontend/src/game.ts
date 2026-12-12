@@ -74,7 +74,7 @@ export function useIntroRound({
   active,
   libraryId,
   mode,
-  ratingKey,
+  itemKey,
   nextKey,
   settings,
   onUnplayable,
@@ -82,13 +82,13 @@ export function useIntroRound({
   active: boolean
   libraryId: number
   mode: GameMode
-  ratingKey: number
+  itemKey: number
   nextKey: number | null
   settings: GameSettings
   onUnplayable: (reason: string | null) => void
 }) {
   const length = settings.round_seconds
-  const key = `${libraryId}:${mode}:${ratingKey}`
+  const key = `${libraryId}:${mode}:${itemKey}`
   const [round, setRound] = useState<Round>(() => fresh(''))
   const [now, setNow] = useState(0)
   const [session, setSession] = useState({ score: 0, streak: 0 })
@@ -114,7 +114,7 @@ export function useIntroRound({
   useEffect(() => {
     if (!active) return
     let cancelled = false
-    fetchRound(libraryId, mode, ratingKey)
+    fetchRound(libraryId, mode, itemKey)
       .then(async (r) => {
         if (cancelled) return
         if (!r.playable || !r.preview) {
@@ -144,7 +144,7 @@ export function useIntroRound({
     return () => {
       cancelled = true
     }
-  }, [active, key, libraryId, mode, ratingKey, nextKey])
+  }, [active, key, libraryId, mode, itemKey, nextKey])
 
   // Leaving the game stops the music.
   useEffect(() => {
@@ -197,7 +197,7 @@ export function useIntroRound({
    */
   const guess = async (item: GameSearchItem): Promise<GuessResult> => {
     if (current.phase !== 'playing') return { correct: false, artistCorrect: null }
-    const result = await checkGuess(libraryId, mode, ratingKey, item.rating_key, item.kind)
+    const result = await checkGuess(libraryId, mode, itemKey, item.item_key, item.kind)
     const artistCorrect = result.artist_correct ?? null
     const found = current.artistFound || artistCorrect === true
 

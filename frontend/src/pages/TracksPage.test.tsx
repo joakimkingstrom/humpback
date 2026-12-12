@@ -5,12 +5,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } })
 const track = (i: number, title: string) => ({
-  rating_key: 300 + i,
+  item_key: 300 + i,
   title,
   artist: 'Massive Attack',
-  artist_rating_key: 100,
+  artist_item_key: 100,
   album_title: 'Mezzanine',
-  album_rating_key: 200,
+  album_item_key: 200,
   album_thumb: null,
   year: 1998,
   disc: 1,
@@ -197,7 +197,7 @@ it('filters, searches, and plays from a track', async () => {
   await waitFor(() => expect([...last().keys()].sort()).toEqual(['desc', 'limit', 'offset', 'sort']))
 
   fireEvent.click(within(table).getByRole('button', { name: 'Play Risingson' }))
-  await waitFor(() => expect(queued[0]).toMatchObject({ kind: 'songs', rating_keys: [300, 301, 302], start_rating_key: 301 }))
+  await waitFor(() => expect(queued[0]).toMatchObject({ kind: 'songs', item_keys: [300, 301, 302], start_item_key: 301 }))
 })
 
 it('lists each song once, and opens one to show its versions under it', async () => {
@@ -217,7 +217,7 @@ it('lists each song once, and opens one to show its versions under it', async ()
   expect(order[at('Teardrop')]).toContain('3')
   // A version plays on its own.
   fireEvent.doubleClick(within(table).getByText('Risingson (Live)'))
-  await waitFor(() => expect(queued.at(-1)).toMatchObject({ kind: 'songs', rating_keys: [305], start_rating_key: 305 }))
+  await waitFor(() => expect(queued.at(-1)).toMatchObject({ kind: 'songs', item_keys: [305], start_item_key: 305 }))
   fireEvent.click(within(table).getByRole('button', { name: 'Hide the versions of Risingson' }))
   await waitFor(() => expect(within(table).queryByText('Risingson (Live)')).toBeNull())
 })

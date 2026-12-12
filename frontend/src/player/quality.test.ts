@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import type { QueueItem } from '../api/player'
 import { targetFor } from './quality'
 
-const item = (over: Partial<QueueItem>) => ({ item_id: 1, rating_key: 1, title: 'A track', ...over }) as QueueItem
+const item = (over: Partial<QueueItem>) => ({ item_id: 1, item_key: 1, title: 'A track', ...over }) as QueueItem
 const cdFlac = item({ codec: 'flac', bit_depth: 16, sampling_rate: 44100, bitrate: 900 })
 const hires = item({ codec: 'flac', bit_depth: 24, sampling_rate: 96000, bitrate: 3000 })
 const hires88 = item({ codec: 'flac', bit_depth: 24, sampling_rate: 88200, bitrate: 2800 })

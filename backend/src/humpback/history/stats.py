@@ -130,11 +130,11 @@ class Top:
     listens: int
     listening_ms: int = 0
     previous_rank: int | None = None
-    rating_key: int | None = None
+    item_key: int | None = None
     thumb: str | None = None
-    # Tracks: the song itself (rating_key is its album), and the album's artist.
+    # Tracks: the song itself (item_key is its album), and the album's artist.
     track_key: int | None = None
-    artist_rating_key: int | None = None
+    artist_item_key: int | None = None
 
 
 _GROUPS: dict[str, tuple[Any, ...]] = {
@@ -240,10 +240,10 @@ async def link_library(
     )
     if kind == "artist":
         rows = await db.execute(
-            select(Artist.rating_key, Artist.title, Artist.thumb)
+            select(Artist.item_key, Artist.title, Artist.thumb)
             .join(
                 UserItemState,
-                and_(visible, UserItemState.rating_key == Artist.rating_key),
+                and_(visible, UserItemState.item_key == Artist.item_key),
             )
             .where(Artist.library_id == library_id)
         )
@@ -261,21 +261,21 @@ async def link_library(
         for item in items:
             key = item.keys[0]
             hit = artists.get(key) or artists.get(linked.get(key) or "")
-            item.rating_key, item.thumb = hit if hit else (None, None)
+            item.item_key, item.thumb = hit if hit else (None, None)
         return
     album_artist = Artist.__table__.alias("album_artist")
     if kind == "album":
         album_rows = await db.execute(
-            select(Album.rating_key, Album.title, album_artist.c.title, Album.thumb)
+            select(Album.item_key, Album.title, album_artist.c.title, Album.thumb)
             .join(
                 UserItemState,
-                and_(visible, UserItemState.rating_key == Album.rating_key),
+                and_(visible, UserItemState.item_key == Album.item_key),
             )
             .outerjoin(
                 album_artist,
                 and_(
                     album_artist.c.library_id == Album.library_id,
-                    album_artist.c.rating_key == Album.artist_rating_key,
+                    album_artist.c.item_key == Album.artist_item_key,
                 ),
             )
             .where(Album.library_id == library_id)
@@ -286,7 +286,7 @@ async def link_library(
                 (normalise_artist(artist or ""), normalise_title(title)), (key, thumb)
             )
         for item in items:
-            item.rating_key, item.thumb = albums.get(item.keys, (None, None))
+            item.item_key, item.thumb = albums.get(item.keys, (None, None))
         return
     # Tracks: only look at tracks with the wanted titles; link to their album.
     track_rows = await db.execute(
@@ -294,25 +294,25 @@ async def link_library(
             Track.title_norm,
             Track.original_title,
             album_artist.c.title,
-            Track.album_rating_key,
+            Track.album_item_key,
             Album.thumb,
-            Track.rating_key,
-            Track.artist_rating_key,
+            Track.item_key,
+            Track.artist_item_key,
         )
-        .join(UserItemState, and_(visible, UserItemState.rating_key == Track.rating_key))
+        .join(UserItemState, and_(visible, UserItemState.item_key == Track.item_key))
         .outerjoin(
             Album,
-            and_(Album.library_id == Track.library_id, Album.rating_key == Track.album_rating_key),
+            and_(Album.library_id == Track.library_id, Album.item_key == Track.album_item_key),
         )
         .outerjoin(
             album_artist,
             and_(
                 album_artist.c.library_id == Track.library_id,
-                album_artist.c.rating_key == Track.artist_rating_key,
+                album_artist.c.item_key == Track.artist_item_key,
             ),
         )
         .where(Track.library_id == library_id, Track.title_norm.in_({i.keys[1] for i in items}))
-        .order_by(Track.album_rating_key)
+        .order_by(Track.album_item_key)
     )
     tracks: dict[tuple[str, ...], tuple[int | None, str | None, int, int | None]] = {}
     for title_norm, original, artist, album_key, thumb, key, artist_key in track_rows.all():
@@ -324,7 +324,7 @@ async def link_library(
     for item in items:
         found = tracks.get(item.keys)
         if found:
-            item.rating_key, item.thumb, item.track_key, item.artist_rating_key = found
+            item.item_key, item.thumb, item.track_key, item.artist_item_key = found
 
 
 async def listening_days(db: AsyncSession, user_id: int, tz: ZoneInfo) -> list[dt.date]:
@@ -470,7 +470,7 @@ async def item_listens(
 
 @dataclass
 class Skipped:
-    rating_key: int
+    item_key: int
     name: str
     artist: str | None
     thumb: str | None
@@ -479,8 +479,8 @@ class Skipped:
 
 
 _SKIP_GROUPS = {
-    "track": ("t.rating_key", "t.title", "coalesce(t.original_title, ar.title)", "al.thumb"),
-    "artist": ("ar.rating_key", "ar.title", "NULL", "ar.thumb"),
+    "track": ("t.item_key", "t.title", "coalesce(t.original_title, ar.title)", "al.thumb"),
+    "artist": ("ar.item_key", "ar.title", "NULL", "ar.thumb"),
 }
 
 
@@ -496,11 +496,11 @@ QUIET = dt.timedelta(minutes=2)
 # the track heard, and another track started straight after (within SKIP_GAP, same player).
 _SKIP_PLAYS = """
     WITH plays AS (
-        SELECT ps.rating_key,
+        SELECT ps.item_key,
                ps.max_offset_ms * 100 < ps.duration_ms * :threshold AND EXISTS (
                    SELECT 1 FROM play_sessions nx
                    WHERE nx.user_id = ps.user_id AND nx.id <> ps.id
-                     AND nx.rating_key <> ps.rating_key
+                     AND nx.item_key <> ps.item_key
                      AND nx.client IS NOT DISTINCT FROM ps.client
                      AND nx.started_at BETWEEN ps.ended_at - interval '10 seconds'
                                            AND ps.ended_at + :gap
@@ -537,14 +537,14 @@ async def skipped(
     key, name, artist, thumb = _SKIP_GROUPS[kind]
     query = text(
         f"""{_SKIP_PLAYS}
-        SELECT {key} AS rating_key, min({name}) AS name, min({artist}) AS artist,
+        SELECT {key} AS item_key, min({name}) AS name, min({artist}) AS artist,
                min({thumb}) AS thumb,
                count(*) FILTER (WHERE p.skipped) AS skips,
                count(*) AS plays
         FROM plays p
-        JOIN tracks t ON t.library_id = :library_id AND t.rating_key = p.rating_key
-        LEFT JOIN albums al ON al.library_id = t.library_id AND al.rating_key = t.album_rating_key
-        LEFT JOIN artists ar ON ar.library_id = t.library_id AND ar.rating_key = t.artist_rating_key
+        JOIN tracks t ON t.library_id = :library_id AND t.item_key = p.item_key
+        LEFT JOIN albums al ON al.library_id = t.library_id AND al.item_key = t.album_item_key
+        LEFT JOIN artists ar ON ar.library_id = t.library_id AND ar.item_key = t.artist_item_key
         WHERE {key} IS NOT NULL
         GROUP BY {key}
         HAVING count(*) FILTER (WHERE p.skipped) > 0 AND count(*) >= :min_plays
@@ -557,7 +557,7 @@ async def skipped(
         _skip_params(user_id, library_id, start, end, threshold)
         | {"limit": limit, "min_plays": min_plays},
     )
-    return [Skipped(r.rating_key, r.name, r.artist, r.thumb, r.skips, r.plays) for r in rows.all()]
+    return [Skipped(r.item_key, r.name, r.artist, r.thumb, r.skips, r.plays) for r in rows.all()]
 
 
 async def skip_totals(
@@ -627,7 +627,7 @@ async def missing_artists(
             and_(
                 UserItemState.user_id == user_id,
                 UserItemState.library_id == library_id,
-                UserItemState.rating_key == Artist.rating_key,
+                UserItemState.item_key == Artist.item_key,
             ),
         )
         .where(Artist.library_id == library_id)

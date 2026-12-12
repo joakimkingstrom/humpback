@@ -330,7 +330,7 @@ async def play_queue(c: Call) -> None:
 
 async def _every_artist(c: Call) -> list[dict[str, Any]]:
     query, _ = shapes.artist_select(c.reader)
-    return await shapes.artists(c.reader, query.order_by(sort_key(Artist), Artist.rating_key))
+    return await shapes.artists(c.reader, query.order_by(sort_key(Artist), Artist.item_key))
 
 
 @method("getArtists")
@@ -354,7 +354,7 @@ async def get_indexes(c: Call) -> dict[str, Any]:
 
 async def _artist(c: Call, key: int) -> dict[str, Any]:
     query, _ = shapes.artist_select(c.reader)
-    found = await shapes.artists(c.reader, query.where(Artist.rating_key == key))
+    found = await shapes.artists(c.reader, query.where(Artist.item_key == key))
     if not found:
         raise Failed(70, "No such artist")
     return found[0]
@@ -364,15 +364,15 @@ async def _albums_of(c: Call, key: int) -> list[dict[str, Any]]:
     query, _ = shapes.album_select(c.reader)
     return await shapes.albums(
         c.reader,
-        query.where(Album.artist_rating_key == key).order_by(
-            Album.year.nulls_last(), sort_key(Album), Album.rating_key
+        query.where(Album.artist_item_key == key).order_by(
+            Album.year.nulls_last(), sort_key(Album), Album.item_key
         ),
     )
 
 
 async def _album(c: Call, key: int) -> dict[str, Any]:
     query, _ = shapes.album_select(c.reader)
-    found = await shapes.albums(c.reader, query.where(Album.rating_key == key))
+    found = await shapes.albums(c.reader, query.where(Album.item_key == key))
     if not found:
         raise Failed(70, "No such album")
     return found[0]
@@ -382,8 +382,8 @@ async def _songs_of(c: Call, album_key: int) -> list[dict[str, Any]]:
     query, _ = shapes.song_select(c.reader)
     return await shapes.songs(
         c.reader,
-        query.where(Track.album_rating_key == album_key).order_by(
-            Track.disc.nulls_first(), Track.number.nulls_last(), Track.title, Track.rating_key
+        query.where(Track.album_item_key == album_key).order_by(
+            Track.disc.nulls_first(), Track.number.nulls_last(), Track.title, Track.item_key
         ),
     )
 
@@ -441,15 +441,15 @@ async def music_directory(c: Call) -> dict[str, Any]:
 @method("getGenres")
 async def get_genres(c: Call) -> dict[str, Any]:
     rows = await c.db.execute(
-        select(Tag.name, func.count(Album.rating_key.distinct()), func.count(Track.rating_key))
+        select(Tag.name, func.count(Album.item_key.distinct()), func.count(Track.item_key))
         .join(ItemTag, ItemTag.tag_id == Tag.id)
         .join(
             Album,
-            (Album.library_id == ItemTag.library_id) & (Album.rating_key == ItemTag.rating_key),
+            (Album.library_id == ItemTag.library_id) & (Album.item_key == ItemTag.item_key),
         )
         .outerjoin(
             Track,
-            (Track.library_id == Album.library_id) & (Track.album_rating_key == Album.rating_key),
+            (Track.library_id == Album.library_id) & (Track.album_item_key == Album.item_key),
         )
         .where(Tag.library_id == c.library_id, Tag.kind == "genre")
         .group_by(Tag.name)
@@ -499,34 +499,34 @@ async def album_list(c: Call) -> dict[str, Any]:
     if kind == "random":
         query = query.order_by(func.random())
     elif kind == "newest":
-        query = query.order_by(Album.added_at.desc().nulls_last(), Album.rating_key.desc())
+        query = query.order_by(Album.added_at.desc().nulls_last(), Album.item_key.desc())
     elif kind == "highest":
         query = query.where(state.user_rating.is_not(None)).order_by(
-            state.user_rating.desc(), sort_key(Album), Album.rating_key
+            state.user_rating.desc(), sort_key(Album), Album.item_key
         )
     elif kind == "frequent":
-        query = query.where(plays > 0).order_by(plays.desc(), Album.rating_key)
+        query = query.where(plays > 0).order_by(plays.desc(), Album.item_key)
     elif kind == "recent":
         query = query.where(state.last_viewed_at.is_not(None)).order_by(
-            state.last_viewed_at.desc(), Album.rating_key
+            state.last_viewed_at.desc(), Album.item_key
         )
     elif kind == "alphabeticalByName":
-        query = query.order_by(sort_key(Album), Album.rating_key)
+        query = query.order_by(sort_key(Album), Album.item_key)
     elif kind == "alphabeticalByArtist":
-        query = query.order_by(sort_key(Artist), sort_key(Album), Album.rating_key)
+        query = query.order_by(sort_key(Artist), sort_key(Album), Album.item_key)
     elif kind == "starred":
         query = query.where(state.user_rating >= STAR).order_by(
-            state.last_rated_at.desc().nulls_last(), Album.rating_key
+            state.last_rated_at.desc().nulls_last(), Album.item_key
         )
     elif kind == "byYear":
         first, last = int(c.need("fromYear")), int(c.need("toYear"))
         query = query.where(Album.year.between(min(first, last), max(first, last)))
         year = Album.year if first <= last else Album.year.desc()
-        query = query.order_by(year, sort_key(Album), Album.rating_key)
+        query = query.order_by(year, sort_key(Album), Album.item_key)
     elif kind == "byGenre":
         has = shapes.tagged(c.library_id, c.need("genre"))
-        query = query.where(Album.rating_key.in_(has) | Album.artist_rating_key.in_(has)).order_by(
-            sort_key(Album), Album.rating_key
+        query = query.where(Album.item_key.in_(has) | Album.artist_item_key.in_(has)).order_by(
+            sort_key(Album), Album.item_key
         )
     else:
         raise Failed(0, f"Humpback has no album list called {kind}.")
@@ -541,7 +541,7 @@ def _in_genre(c: Call, query: Any) -> Any:
     if not genre:
         return query
     has = shapes.tagged(c.library_id, genre)
-    return query.where(Track.album_rating_key.in_(has) | Track.artist_rating_key.in_(has))
+    return query.where(Track.album_item_key.in_(has) | Track.artist_item_key.in_(has))
 
 
 @method("getRandomSongs")
@@ -562,7 +562,7 @@ async def random_songs(c: Call) -> dict[str, Any]:
 async def songs_by_genre(c: Call) -> dict[str, Any]:
     c.need("genre")
     query, _ = shapes.song_select(c.reader)
-    query = _in_genre(c, query).order_by(sort_key(Track), Track.rating_key)
+    query = _in_genre(c, query).order_by(sort_key(Track), Track.item_key)
     found = await shapes.songs(
         c.reader, query.limit(c.number("count", 10, MOST)).offset(c.number("offset", 0))
     )
@@ -585,7 +585,7 @@ async def starred(c: Call) -> dict[str, Any]:
         "song": await shapes.songs(
             r,
             songs_q.where(s_state.user_rating >= STAR).order_by(
-                s_state.last_rated_at.desc().nulls_last(), Track.rating_key
+                s_state.last_rated_at.desc().nulls_last(), Track.item_key
             ),
         ),
     }
@@ -601,7 +601,7 @@ async def top_songs(c: Call) -> dict[str, Any]:
     query = query.where(func.lower(Artist.title) == name.lower()).order_by(
         func.greatest(state.view_count, state.listens).desc(),
         Track.popularity.desc().nulls_last(),
-        Track.rating_key,
+        Track.item_key,
     )
     return {
         "topSongs": {"song": await shapes.songs(c.reader, query.limit(c.number("count", 50, MOST)))}
@@ -633,21 +633,21 @@ async def search(c: Call) -> dict[str, Any]:
         "artist": await shapes.artists(
             r,
             _matching(artists_q, text, Artist.title)
-            .order_by(sort_key(Artist), Artist.rating_key)
+            .order_by(sort_key(Artist), Artist.item_key)
             .limit(c.number("artistCount", 20, MOST))
             .offset(c.number("artistOffset", 0)),
         ),
         "album": await shapes.albums(
             r,
             _matching(albums_q, text, Album.title, Artist.title)
-            .order_by(sort_key(Album), Album.rating_key)
+            .order_by(sort_key(Album), Album.item_key)
             .limit(c.number("albumCount", 20, MOST))
             .offset(c.number("albumOffset", 0)),
         ),
         "song": await shapes.songs(
             r,
             _matching(songs_q, text, Track.title, Track.original_title, Artist.title, Album.title)
-            .order_by(sort_key(Track), Track.rating_key)
+            .order_by(sort_key(Track), Track.item_key)
             .limit(c.number("songCount", 20, MOST))
             .offset(c.number("songOffset", 0)),
         ),
@@ -663,13 +663,13 @@ async def _a_track(c: Call, value: str) -> int | None:
     kind, key = parse(value, "track", "album", "artist")
     if kind == "track":
         return key
-    column = Track.album_rating_key if kind == "album" else Track.artist_rating_key
+    column = Track.album_item_key if kind == "album" else Track.artist_item_key
     found: int | None = await c.db.scalar(
-        select(Track.rating_key)
+        select(Track.item_key)
         .join(
             TrackAnalysis,
             (TrackAnalysis.library_id == Track.library_id)
-            & (TrackAnalysis.rating_key == Track.rating_key),
+            & (TrackAnalysis.item_key == Track.item_key),
         )
         .where(Track.library_id == c.library_id, column == key)
         .order_by(func.random())
@@ -723,8 +723,8 @@ async def sonic_path(c: Call) -> dict[str, Any]:
     audio = dict(
         (
             await c.db.execute(
-                select(TrackAnalysis.rating_key, TrackAnalysis.audio_id).where(
-                    TrackAnalysis.library_id == c.library_id, TrackAnalysis.rating_key.in_(keys)
+                select(TrackAnalysis.item_key, TrackAnalysis.audio_id).where(
+                    TrackAnalysis.library_id == c.library_id, TrackAnalysis.item_key.in_(keys)
                 )
             )
         ).all()
@@ -750,7 +750,7 @@ async def _playlist(c: Call, row: OwnPlaylist, entries: bool = False) -> dict[st
     songs = await shapes.songs_by_keys(c.reader, keys) if entries else None
     length = await c.db.scalar(
         select(func.sum(Track.duration_ms)).where(
-            Track.library_id == c.library_id, Track.rating_key.in_(keys)
+            Track.library_id == c.library_id, Track.item_key.in_(keys)
         )
     )
     return {
@@ -856,7 +856,7 @@ async def _rate(c: Call, key: int, rating: float | None) -> None:
     client = client_for(c.settings, c.http, c.us)
     try:
         await set_rating(
-            c.db, client, user_id=c.user.id, library_id=c.library_id, rating_key=key, rating=rating
+            c.db, client, user_id=c.user.id, library_id=c.library_id, item_key=key, rating=rating
         )
     except NotRateable as exc:
         raise Failed(70, "Nothing here to rate with that id") from exc
@@ -976,16 +976,16 @@ async def cover_art(c: Call) -> Response:
         path = f"/playlists/{row.id}/composite" if row.pictured_at else None
     elif kind == "artist":
         path = await c.db.scalar(
-            select(Artist.thumb).where(Artist.library_id == c.library_id, Artist.rating_key == key)
+            select(Artist.thumb).where(Artist.library_id == c.library_id, Artist.item_key == key)
         )
     else:
         if kind == "track":
             track = await c.db.get(Track, (c.library_id, key))
             path = track.thumb if track else None
-            key = (track.album_rating_key if track else None) or 0
+            key = (track.album_item_key if track else None) or 0
         path = (
             await c.db.scalar(
-                select(Album.thumb).where(Album.library_id == c.library_id, Album.rating_key == key)
+                select(Album.thumb).where(Album.library_id == c.library_id, Album.item_key == key)
             )
             or path
         )
@@ -1001,7 +1001,7 @@ async def cover_art(c: Call) -> Response:
 
 
 async def _words(c: Call, track: Track) -> tuple[bool, list[dict[str, Any]]]:
-    kind, lines = await _file_lyrics(c.db, c.library_id, track.rating_key)
+    kind, lines = await _file_lyrics(c.db, c.library_id, track.item_key)
     synced = kind in ("word", "synced")
     return synced, [
         {"start": line.time_ms, "value": line.text} if synced else {"value": line.text}

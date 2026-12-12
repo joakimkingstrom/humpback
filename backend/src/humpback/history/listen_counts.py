@@ -45,19 +45,19 @@ _TRACKS = text(
         FROM la GROUP BY artist_key, track_key
     ),
     counts AS (
-        SELECT t.library_id, t.rating_key, sum(lt.n) AS n, max(lt.last_at) AS last_at
+        SELECT t.library_id, t.item_key, sum(lt.n) AS n, max(lt.last_at) AS last_at
         FROM user_item_state s
-        JOIN tracks t ON t.library_id = s.library_id AND t.rating_key = s.rating_key
+        JOIN tracks t ON t.library_id = s.library_id AND t.item_key = s.item_key
         LEFT JOIN artists ar
-          ON ar.library_id = t.library_id AND ar.rating_key = t.artist_rating_key
+          ON ar.library_id = t.library_id AND ar.item_key = t.artist_item_key
         JOIN lt ON lt.track_key = t.title_norm AND lt.artist_key IN (t.artist_key, ar.name_key)
         WHERE s.user_id = :user_id AND s.item_type = 'track'
-        GROUP BY t.library_id, t.rating_key
+        GROUP BY t.library_id, t.item_key
     )
     UPDATE user_item_state s SET listens = counts.n, last_listened_at = counts.last_at
     FROM counts
     WHERE s.user_id = :user_id AND s.library_id = counts.library_id
-      AND s.rating_key = counts.rating_key
+      AND s.item_key = counts.item_key
     """  # noqa: S608 - constant SQL fragment
 )
 
@@ -65,32 +65,32 @@ _ALBUMS = text(
     f"""
     WITH {_GROUPED},
     counts AS (
-        SELECT al.library_id, al.rating_key, sum(la.n) AS n
+        SELECT al.library_id, al.item_key, sum(la.n) AS n
         FROM user_item_state s
-        JOIN albums al ON al.library_id = s.library_id AND al.rating_key = s.rating_key
-        JOIN tracks t ON t.library_id = al.library_id AND t.album_rating_key = al.rating_key
+        JOIN albums al ON al.library_id = s.library_id AND al.item_key = s.item_key
+        JOIN tracks t ON t.library_id = al.library_id AND t.album_item_key = al.item_key
         LEFT JOIN artists ar
-          ON ar.library_id = al.library_id AND ar.rating_key = al.artist_rating_key
+          ON ar.library_id = al.library_id AND ar.item_key = al.artist_item_key
         JOIN la
           ON la.album_key = al.title_norm
          AND la.track_key = t.title_norm
          AND la.artist_key IN (t.artist_key, ar.name_key)
         WHERE s.user_id = :user_id AND s.item_type = 'album'
-        GROUP BY al.library_id, al.rating_key
+        GROUP BY al.library_id, al.item_key
     )
     UPDATE user_item_state s SET listens = counts.n
     FROM counts
     WHERE s.user_id = :user_id AND s.library_id = counts.library_id
-      AND s.rating_key = counts.rating_key
+      AND s.item_key = counts.item_key
     """  # noqa: S608 - constant SQL fragment
 )
 
 _ARTISTS = text(
     f"""
     WITH counts AS (
-        SELECT ar.library_id, ar.rating_key, l.n
+        SELECT ar.library_id, ar.item_key, l.n
         FROM user_item_state s
-        JOIN artists ar ON ar.library_id = s.library_id AND ar.rating_key = s.rating_key
+        JOIN artists ar ON ar.library_id = s.library_id AND ar.item_key = s.item_key
         JOIN (
             SELECT artist_key, count(*) AS n FROM ({_MINE}) mine
             GROUP BY artist_key
@@ -100,7 +100,7 @@ _ARTISTS = text(
     UPDATE user_item_state s SET listens = counts.n
     FROM counts
     WHERE s.user_id = :user_id AND s.library_id = counts.library_id
-      AND s.rating_key = counts.rating_key
+      AND s.item_key = counts.item_key
     """  # noqa: S608 - constant SQL fragment
 )
 
@@ -118,11 +118,11 @@ _DURATIONS = text(
         FROM unknown u
         JOIN tracks t ON t.title_norm = u.track_key AND t.duration_ms IS NOT NULL
         JOIN user_item_state s
-          ON s.user_id = :user_id AND s.library_id = t.library_id AND s.rating_key = t.rating_key
+          ON s.user_id = :user_id AND s.library_id = t.library_id AND s.item_key = t.item_key
         LEFT JOIN artists ar
-          ON ar.library_id = t.library_id AND ar.rating_key = t.artist_rating_key
+          ON ar.library_id = t.library_id AND ar.item_key = t.artist_item_key
         WHERE u.artist_key IN (t.artist_key, ar.name_key)
-        ORDER BY u.artist_key, u.track_key, t.rating_key
+        ORDER BY u.artist_key, u.track_key, t.item_key
     )
     UPDATE listens l SET duration_ms = found.duration_ms
     FROM found

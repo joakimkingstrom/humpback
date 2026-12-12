@@ -99,7 +99,7 @@ def _shown(show: str, q: str | None, state: Any, kept: Any) -> list[Any]:
 
 
 async def _album(
-    db: DbDep, user: User, us: LibraryConnection, rating_key: int
+    db: DbDep, user: User, us: LibraryConnection, item_key: int
 ) -> tuple[Album, str | None]:
     state, cond, where = visible(Album, user.id, us)
     row = (
@@ -110,10 +110,10 @@ async def _album(
                 Artist,
                 and_(
                     Artist.library_id == Album.library_id,
-                    Artist.rating_key == Album.artist_rating_key,
+                    Artist.item_key == Album.artist_item_key,
                 ),
             )
-            .where(*where, Album.rating_key == rating_key)
+            .where(*where, Album.item_key == item_key)
         )
     ).first()
     if row is None:
@@ -145,15 +145,11 @@ async def list_covers(
         .join(vis, cond)
         .outerjoin(
             Artist,
-            and_(
-                Artist.library_id == Album.library_id, Artist.rating_key == Album.artist_rating_key
-            ),
+            and_(Artist.library_id == Album.library_id, Artist.item_key == Album.artist_item_key),
         )
         .outerjoin(
             AlbumCover,
-            and_(
-                AlbumCover.library_id == Album.library_id, AlbumCover.rating_key == Album.rating_key
-            ),
+            and_(AlbumCover.library_id == Album.library_id, AlbumCover.item_key == Album.item_key),
         )
         .where(*where)
     )
@@ -166,7 +162,7 @@ async def list_covers(
                 AlbumCover,
                 and_(
                     AlbumCover.library_id == Album.library_id,
-                    AlbumCover.rating_key == Album.rating_key,
+                    AlbumCover.item_key == Album.item_key,
                 ),
             )
             .where(*where)
@@ -184,14 +180,14 @@ async def list_covers(
     by_name = (
         func.lower(func.coalesce(Artist.title_sort, Artist.title, "")),
         func.lower(func.coalesce(Album.title_sort, Album.title)),
-        Album.rating_key,
+        Album.item_key,
     )
     smallest = (case((cover_state == "missing", 0), else_=1), shorter.asc().nulls_first())
     sort = sort or ("name" if show == "all" else "smallest")
     order = (
         by_name
         if sort == "name"
-        else (Album.added_at.desc().nulls_last(), Album.rating_key.desc())
+        else (Album.added_at.desc().nulls_last(), Album.item_key.desc())
         if sort == "added"
         else (AlbumCover.applied_at.desc().nulls_last(), *by_name)
         if sort == "changed"
@@ -206,7 +202,7 @@ def _listed(
 ) -> AlbumCoverOut:
     """An album and its cover, as the list shows them (no size until it's measured)."""
     return AlbumCoverOut(
-        rating_key=album.rating_key,
+        item_key=album.item_key,
         title=album.title,
         artist=artist,
         year=album.year,
@@ -228,7 +224,7 @@ async def _cover_row(db: DbDep, album: Album) -> AlbumCover:
 def _cover_out(album: Album, artist: str | None, row: AlbumCover) -> AlbumCoverOut:
     size = (row.width or 0, row.height or 0)
     return AlbumCoverOut(
-        rating_key=album.rating_key,
+        item_key=album.item_key,
         title=album.title,
         artist=artist,
         year=album.year,
@@ -274,8 +270,8 @@ async def cover_sources(
 NO_MBID = "MusicBrainz doesn't know this album by its name and artist, so {} can't be searched."
 
 
-@router.get("/{rating_key}", response_model=AlbumCoverOut)
-async def get_cover(library_id: int, rating_key: int, db: DbDep, user: UserDep) -> AlbumCoverOut:
+@router.get("/{item_key}", response_model=AlbumCoverOut)
+async def get_cover(library_id: int, item_key: int, db: DbDep, user: UserDep) -> AlbumCoverOut:
     """One album and its cover, as the list has it (to change it from the album's page)."""
     us = await owner_server(db, user, library_id)
     vis, cond, where = visible(Album, user.id, us)
@@ -288,17 +284,17 @@ async def get_cover(library_id: int, rating_key: int, db: DbDep, user: UserDep) 
                 Artist,
                 and_(
                     Artist.library_id == Album.library_id,
-                    Artist.rating_key == Album.artist_rating_key,
+                    Artist.item_key == Album.artist_item_key,
                 ),
             )
             .outerjoin(
                 AlbumCover,
                 and_(
                     AlbumCover.library_id == Album.library_id,
-                    AlbumCover.rating_key == Album.rating_key,
+                    AlbumCover.item_key == Album.item_key,
                 ),
             )
-            .where(*where, Album.rating_key == rating_key)
+            .where(*where, Album.item_key == item_key)
         )
     ).first()
     if row is None:
@@ -308,10 +304,10 @@ async def get_cover(library_id: int, rating_key: int, db: DbDep, user: UserDep) 
     return _listed(*row)
 
 
-@router.get("/{rating_key}/candidates", response_model=CandidatesOut)
+@router.get("/{item_key}/candidates", response_model=CandidatesOut)
 async def candidates(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     source: CoverSource,
     db: DbDep,
     user: UserDep,
@@ -324,7 +320,7 @@ async def candidates(
     us = await owner_server(db, user, library_id)
     if source in await get_cover_sources_off(db):
         raise HTTPException(status.HTTP_409_CONFLICT, "An admin has turned this source off.")
-    album, artist = await _album(db, user, us, rating_key)
+    album, artist = await _album(db, user, us, item_key)
     ref = AlbumRef(album.title, artist, album.mbid)
     found: list[Candidate] = []
     note: str | None = None
@@ -421,14 +417,14 @@ async def _render(
 
 
 @router.post(
-    "/{rating_key}/preview",
+    "/{item_key}/preview",
     response_class=RawResponse,
     responses={200: {"content": {"image/jpeg": {}}}},
     dependencies=[rate_limit("cover-preview", limit=120, window=60)],
 )
 async def preview(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     body: CoverRenderIn,
     db: DbDep,
     user: UserDep,
@@ -438,7 +434,7 @@ async def preview(
 ) -> RawResponse:
     """The cover as it would be saved (its size in X-Image-Width and X-Image-Height)."""
     us = await owner_server(db, user, library_id)
-    album, _ = await _album(db, user, us, rating_key)
+    album, _ = await _album(db, user, us, item_key)
     try:
         jpeg, (w, h), _, _ = await _render(
             body, album, settings, http, server_client(us, cipher, settings, http)
@@ -457,10 +453,10 @@ async def preview(
     )
 
 
-@router.post("/{rating_key}/apply", response_model=AlbumCoverOut)
+@router.post("/{item_key}/apply", response_model=AlbumCoverOut)
 async def apply(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     body: CoverRenderIn,
     db: DbDep,
     user: UserDep,
@@ -470,7 +466,7 @@ async def apply(
 ) -> AlbumCoverOut:
     """Make the cover the album's poster in Plex."""
     us = await owner_server(db, user, library_id)
-    album, artist = await _album(db, user, us, rating_key)
+    album, artist = await _album(db, user, us, item_key)
     client = server_client(us, cipher, settings, http)
     try:
         jpeg, size, source, url = await _render(body, album, settings, http, client)
@@ -481,13 +477,13 @@ async def apply(
 
 
 @router.post(
-    "/{rating_key}/best",
+    "/{item_key}/best",
     response_model=AlbumBestOut,
     dependencies=[rate_limit("cover-best", limit=20, window=60)],
 )
 async def apply_best(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     db: DbDep,
     user: UserDep,
     settings: SettingsDep,
@@ -497,7 +493,7 @@ async def apply_best(
     """The best match saved to Plex: the biggest cover of this very album (same title and
     artist) on Deezer, iTunes, Tidal and the Cover Art Archive, at least 1000 x 1000."""
     us = await owner_server(db, user, library_id)
-    album, artist = await _album(db, user, us, rating_key)
+    album, artist = await _album(db, user, us, item_key)
     try:
         result = await covers.apply_best(
             db, http, settings, server_client(us, cipher, settings, http),
@@ -536,52 +532,52 @@ async def start_best(
     cover_state, kept, shorter = _columns(body.low_px)
     keys = list(
         await db.scalars(
-            select(Album.rating_key)
+            select(Album.item_key)
             .join(vis, cond)
             .outerjoin(
                 Artist,
                 and_(
                     Artist.library_id == Album.library_id,
-                    Artist.rating_key == Album.artist_rating_key,
+                    Artist.item_key == Album.artist_item_key,
                 ),
             )
             .outerjoin(
                 AlbumCover,
                 and_(
                     AlbumCover.library_id == Album.library_id,
-                    AlbumCover.rating_key == Album.rating_key,
+                    AlbumCover.item_key == Album.item_key,
                 ),
             )
             .where(
                 *where,
                 *(
-                    [Album.rating_key.in_(body.rating_keys)]
-                    if body.rating_keys
+                    [Album.item_key.in_(body.item_keys)]
+                    if body.item_keys
                     else _shown(body.show, body.q, cover_state, kept)
                 ),
             )
             .order_by(
                 case((cover_state == "missing", 0), else_=1),
                 shorter.asc().nulls_first(),
-                Album.rating_key,
+                Album.item_key,
             )
         )
     )
     if not keys:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "No albums to look for.")
     job = await start_job(
-        db, us, "covers", {"rating_keys": keys, "show": body.show, "sources": list(sources)}
+        db, us, "covers", {"item_keys": keys, "show": body.show, "sources": list(sources)}
     )
     return job_out(library_id, job)
 
 
-@router.put("/{rating_key}/keep", status_code=status.HTTP_204_NO_CONTENT)
+@router.put("/{item_key}/keep", status_code=status.HTTP_204_NO_CONTENT)
 async def keep(
-    library_id: int, rating_key: int, body: AlbumCoverKeepIn, db: DbDep, user: UserDep
+    library_id: int, item_key: int, body: AlbumCoverKeepIn, db: DbDep, user: UserDep
 ) -> Response:
     """Mark the cover as fine as it is (or not): kept ones leave the lists to improve."""
     us = await owner_server(db, user, library_id)
-    album, _ = await _album(db, user, us, rating_key)
+    album, _ = await _album(db, user, us, item_key)
     row = await _cover_row(db, album)
     row.kept = body.kept
     await db.commit()

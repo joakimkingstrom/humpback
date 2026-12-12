@@ -89,12 +89,10 @@ async def owner_server(db: AsyncSession, user: User, library_id: int) -> Library
     return us
 
 
-async def get_artist(
-    db: AsyncSession, user: User, us: LibraryConnection, rating_key: int
-) -> Artist:
+async def get_artist(db: AsyncSession, user: User, us: LibraryConnection, item_key: int) -> Artist:
     state, cond, where = visible(Artist, user.id, us)
     artist = await db.scalar(
-        select(Artist).join(state, cond).where(*where, Artist.rating_key == rating_key)
+        select(Artist).join(state, cond).where(*where, Artist.item_key == item_key)
     )
     if artist is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Artist not found")
@@ -211,7 +209,7 @@ async def list_artists(
         .join(state, cond)
         .outerjoin(
             work,
-            (work.library_id == Artist.library_id) & (work.rating_key == Artist.rating_key),
+            (work.library_id == Artist.library_id) & (work.item_key == Artist.item_key),
         )
         .where(*where)
     )
@@ -224,7 +222,7 @@ async def list_artists(
                 .join(state, cond)
                 .outerjoin(
                     work,
-                    (work.library_id == Artist.library_id) & (work.rating_key == Artist.rating_key),
+                    (work.library_id == Artist.library_id) & (work.item_key == Artist.item_key),
                 )
                 .where(*where)
                 .group_by(current)
@@ -239,14 +237,14 @@ async def list_artists(
     rows = await db.execute(
         joined.order_by(
             *(
-                (Artist.added_at.desc().nulls_last(), Artist.rating_key.desc())
+                (Artist.added_at.desc().nulls_last(), Artist.item_key.desc())
                 if sort == "added"
                 else (
                     work.applied_at.desc().nulls_last(),
                     func.lower(func.coalesce(Artist.title_sort, Artist.title)),
                 )
                 if sort == "changed"
-                else (func.lower(func.coalesce(Artist.title_sort, Artist.title)), Artist.rating_key)
+                else (func.lower(func.coalesce(Artist.title_sort, Artist.title)), Artist.item_key)
             )
         )
         .offset(offset)
@@ -261,7 +259,7 @@ async def list_artists(
 
 def artist_out(a: Artist, w: ArtistArtwork | None) -> ArtworkArtistOut:
     return ArtworkArtistOut(
-        rating_key=a.rating_key,
+        item_key=a.item_key,
         title=a.title,
         thumb=a.thumb,
         status=(w.status if w else "none"),
@@ -275,14 +273,14 @@ def artist_out(a: Artist, w: ArtistArtwork | None) -> ArtworkArtistOut:
     )
 
 
-@router.get("/artists/{rating_key}", response_model=ArtworkArtistOut)
+@router.get("/artists/{item_key}", response_model=ArtworkArtistOut)
 async def get_artist_artwork(
-    library_id: int, rating_key: int, db: DbDep, user: UserDep
+    library_id: int, item_key: int, db: DbDep, user: UserDep
 ) -> ArtworkArtistOut:
     """One artist and their artwork: for changing their picture from their own page."""
     us = await owner_server(db, user, library_id)
-    artist = await get_artist(db, user, us, rating_key)
-    work = await db.get(ArtistArtwork, (artist.library_id, artist.rating_key))
+    artist = await get_artist(db, user, us, item_key)
+    work = await db.get(ArtistArtwork, (artist.library_id, artist.item_key))
     return artist_out(artist, work)
 
 
@@ -297,45 +295,45 @@ async def bulk_status(
     todo = (
         select(
             Artist.library_id,
-            Artist.rating_key,
+            Artist.item_key,
             literal(body.status).label("status"),
             literal(user.id).label("updated_by"),
         )
         .join(state, cond)
         .outerjoin(
             work,
-            (work.library_id == Artist.library_id) & (work.rating_key == Artist.rating_key),
+            (work.library_id == Artist.library_id) & (work.item_key == Artist.item_key),
         )
         .where(*where, func.coalesce(work.status, "none") == "none")
     )
-    stmt = insert(work).from_select(["library_id", "rating_key", "status", "updated_by"], todo)
+    stmt = insert(work).from_select(["library_id", "item_key", "status", "updated_by"], todo)
     stmt = stmt.on_conflict_do_update(
-        index_elements=[work.library_id, work.rating_key],
+        index_elements=[work.library_id, work.item_key],
         set_={
             "status": stmt.excluded.status,
             "updated_by": stmt.excluded.updated_by,
             "updated_at": func.now(),
         },
     )
-    changed = len((await db.execute(stmt.returning(work.rating_key))).all())
+    changed = len((await db.execute(stmt.returning(work.item_key))).all())
     await db.commit()
     return ArtworkBulkStatusOut(changed=changed)
 
 
-@router.put("/artists/{rating_key}/status", status_code=status.HTTP_204_NO_CONTENT)
+@router.put("/artists/{item_key}/status", status_code=status.HTTP_204_NO_CONTENT)
 async def put_status(
-    library_id: int, rating_key: int, body: ArtworkStatusIn, db: DbDep, user: UserDep
+    library_id: int, item_key: int, body: ArtworkStatusIn, db: DbDep, user: UserDep
 ) -> Response:
     us = await owner_server(db, user, library_id)
-    artist = await get_artist(db, user, us, rating_key)
+    artist = await get_artist(db, user, us, item_key)
     await art.set_status(db, artist, body.status, user.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get("/artists/{rating_key}/candidates", response_model=CandidatesOut)
+@router.get("/artists/{item_key}/candidates", response_model=CandidatesOut)
 async def get_candidates(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     source: Literal["fanart", "search"],
     db: DbDep,
     user: UserDep,
@@ -344,7 +342,7 @@ async def get_candidates(
     cipher: CipherDep,
 ) -> CandidatesOut:
     us = await owner_server(db, user, library_id)
-    artist = await get_artist(db, user, us, rating_key)
+    artist = await get_artist(db, user, us, item_key)
     if source == "search" and "search" in await get_cover_sources_off(db):
         raise HTTPException(status.HTTP_409_CONFLICT, "An admin has turned this source off.")
     client = server_client(us, cipher, settings, http)
@@ -452,14 +450,14 @@ class RenderIn(BaseModel):
 
 
 @router.post(
-    "/artists/{rating_key}/preview",
+    "/artists/{item_key}/preview",
     response_class=RawResponse,
     responses={200: {"content": {"image/jpeg": {}}}},
     dependencies=[rate_limit("artwork-preview", limit=120, window=60)],
 )
 async def preview(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     body: RenderIn,
     db: DbDep,
     user: UserDep,
@@ -469,7 +467,7 @@ async def preview(
 ) -> RawResponse:
     """The poster as it would be applied (1000 x 1000 JPEG)."""
     us = await owner_server(db, user, library_id)
-    artist = await get_artist(db, user, us, rating_key)
+    artist = await get_artist(db, user, us, item_key)
     await check_text_font(db, body.source)
     try:
         jpeg = await art.render(
@@ -485,10 +483,10 @@ async def preview(
     return RawResponse(jpeg, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
-@router.post("/artists/{rating_key}/apply", response_model=ArtworkArtistOut)
+@router.post("/artists/{item_key}/apply", response_model=ArtworkArtistOut)
 async def apply(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     body: RenderIn,
     db: DbDep,
     user: UserDep,
@@ -498,7 +496,7 @@ async def apply(
 ) -> ArtworkArtistOut:
     """Make the rendered image the artist's poster in Plex."""
     us = await owner_server(db, user, library_id)
-    artist = await get_artist(db, user, us, rating_key)
+    artist = await get_artist(db, user, us, item_key)
     await check_text_font(db, body.source)
     client = server_client(us, cipher, settings, http)
     try:
@@ -516,10 +514,10 @@ async def apply(
     except art.ArtworkError as exc:
         raise artwork_error(exc) from exc
     if applied.folder_queued:
-        await enqueue_folder_save(artist.library_id, artist.rating_key)
+        await enqueue_folder_save(artist.library_id, artist.item_key)
     row = applied.artwork
     return ArtworkArtistOut(
-        rating_key=artist.rating_key,
+        item_key=artist.item_key,
         title=artist.title,
         thumb=artist.thumb,
         status=row.status,
@@ -594,8 +592,8 @@ def _scope(body: FanartJobIn) -> dict[str, object]:
     params: dict[str, object] = {"status": body.status, "transform": Transform().model_dump()}
     if body.q:
         params["q"] = body.q
-    if body.rating_keys:
-        params["rating_keys"] = body.rating_keys
+    if body.item_keys:
+        params["item_keys"] = body.item_keys
     return params
 
 
@@ -775,7 +773,7 @@ async def upload_pack(
                 image=_import_image(library_id, import_id, m.entry.index),
                 match=(
                     ImportMatchOut(
-                        rating_key=m.artist.rating_key,
+                        item_key=m.artist.item_key,
                         title=m.artist.title,
                         thumb=m.artist.thumb,
                         status=m.status,

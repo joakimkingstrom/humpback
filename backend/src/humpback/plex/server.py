@@ -189,11 +189,11 @@ class PlexClient:
         total = int(mc.get("totalSize", mc.get("size", len(items))))
         return items, total
 
-    async def metadata(self, rating_keys: list[int]) -> list[dict[str, Any]]:
+    async def metadata(self, item_keys: list[int]) -> list[dict[str, Any]]:
         """Full metadata (incl. Genre/Mood/Style/Similar) for several items in one request."""
-        if not rating_keys:
+        if not item_keys:
             return []
-        keys = ",".join(str(k) for k in rating_keys)
+        keys = ",".join(str(k) for k in item_keys)
         data = await self._get(f"/library/metadata/{keys}", params={"includeGuids": 1})
         items: list[dict[str, Any]] = data.get("MediaContainer", {}).get("Metadata", [])
         return items
@@ -272,18 +272,18 @@ class PlexClient:
         items: list[dict[str, Any]] = data.get("MediaContainer", {}).get("Metadata", [])
         return items
 
-    async def playlist_rating_keys(self, key: int) -> list[int]:
+    async def playlist_item_keys(self, key: int) -> list[int]:
         data = await self._get(f"/playlists/{key}/items")
         items = data.get("MediaContainer", {}).get("Metadata", [])
         return [int(i["ratingKey"]) for i in items if "ratingKey" in i]
 
     async def nearest(
-        self, rating_key: int, limit: int = 30, max_distance: float = 0.25
+        self, item_key: int, limit: int = 30, max_distance: float = 0.25
     ) -> list[dict[str, Any]]:
         """Sonically similar items, the nearest first, none further than `max_distance` (needs
         Plex Pass sonic analysis; otherwise empty or 404)."""
         data = await self._get(
-            f"/library/metadata/{rating_key}/nearest",
+            f"/library/metadata/{item_key}/nearest",
             params={"limit": limit, "maxDistance": max_distance},
         )
         items: list[dict[str, Any]] = data.get("MediaContainer", {}).get("Metadata", [])

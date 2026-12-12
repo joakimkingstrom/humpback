@@ -13,8 +13,8 @@ const session = (id: number, label: string, ago: number) => ({
   item_id: 5,
   position: 81,
   songs: [
-    { rating_key: 300, title: 'Teardrop', artist: 'Massive Attack', thumb: null },
-    { rating_key: 301, title: 'Glory Box', artist: 'Portishead', thumb: null },
+    { item_key: 300, title: 'Teardrop', artist: 'Massive Attack', thumb: null },
+    { item_key: 301, title: 'Glory Box', artist: 'Portishead', thumb: null },
   ],
   created_at: new Date(Date.now() - ago).toISOString(),
   expires_at: new Date(Date.now() - ago + 7 * day).toISOString(),

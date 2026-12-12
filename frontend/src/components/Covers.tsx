@@ -18,24 +18,24 @@ const SITES: Record<string, string> = { secondhandsongs: 'SecondHandSongs', musi
 function SongLink({
   libraryId,
   title,
-  ratingKey,
+  itemKey,
   albumKey,
   versions,
 }: {
   libraryId: number
   title: string
-  ratingKey: number | null | undefined
+  itemKey: number | null | undefined
   albumKey: number | null | undefined
   versions: number
 }) {
   const [open, setOpen] = useState(false)
-  if (ratingKey && versions > 1)
+  if (itemKey && versions > 1)
     return (
       <>
         <button type="button" onClick={() => setOpen(true)} className="hover:text-text hover:underline" title="Every version of this track">
           {title}
         </button>
-        {open && <SongVersions libraryId={libraryId} ratingKey={ratingKey} title={title} onClose={() => setOpen(false)} />}
+        {open && <SongVersions libraryId={libraryId} itemKey={itemKey} title={title} onClose={() => setOpen(false)} />}
       </>
     )
   if (albumKey)
@@ -43,7 +43,7 @@ function SongLink({
       <Link
         to={`/library/albums/${albumKey}`}
         className="hover:text-text hover:underline"
-        {...(ratingKey ? menuProps({ kind: 'song', libraryId, key: ratingKey, title, albumKey }) : {})}
+        {...(itemKey ? menuProps({ kind: 'song', libraryId, key: itemKey, title, albumKey }) : {})}
       >
         {title}
       </Link>
@@ -52,12 +52,12 @@ function SongLink({
 }
 
 /** An artist's page when they're in the library. */
-function ArtistLink({ libraryId, name, ratingKey }: { libraryId: number; name: string; ratingKey: number | null | undefined }) {
-  return ratingKey ? (
+function ArtistLink({ libraryId, name, itemKey }: { libraryId: number; name: string; itemKey: number | null | undefined }) {
+  return itemKey ? (
     <Link
-      to={`/library/artists/${ratingKey}`}
+      to={`/library/artists/${itemKey}`}
       className="hover:text-text hover:underline"
-      {...menuProps({ kind: 'artist', libraryId, key: ratingKey, title: name })}
+      {...menuProps({ kind: 'artist', libraryId, key: itemKey, title: name })}
     >
       {name}
     </Link>
@@ -108,15 +108,15 @@ export function CoverOf({ libraryId, trackKey, cover }: { libraryId: number; tra
   return (
     <span className="flex min-w-0 items-center gap-1 text-xs text-muted">
       <span className="truncate">
-        Cover of {cover.artist && <ArtistLink libraryId={libraryId} name={cover.artist} ratingKey={cover.artist_rating_key} />}
+        Cover of {cover.artist && <ArtistLink libraryId={libraryId} name={cover.artist} itemKey={cover.artist_item_key} />}
         {cover.artist && cover.title && ' · '}
         {cover.title &&
           (cover.artist ? (
             <SongLink
               libraryId={libraryId}
               title={cover.title}
-              ratingKey={cover.original_rating_key}
-              albumKey={cover.original_album_rating_key}
+              itemKey={cover.original_item_key}
+              albumKey={cover.original_album_item_key}
               versions={cover.original_versions ?? 0}
             />
           ) : (
@@ -180,7 +180,7 @@ export function CoverDialog({ libraryId, trackKey, onClose }: { libraryId: numbe
           ) : (
             <ul className="divide-y divide-border" aria-label="Tracks with this title">
               {songs.map((s) => (
-                <li key={s.rating_key} className="flex items-center gap-3 py-2 text-sm">
+                <li key={s.item_key} className="flex items-center gap-3 py-2 text-sm">
                   <Artwork
                     libraryId={libraryId}
                     path={s.album_thumb}
@@ -192,23 +192,23 @@ export function CoverDialog({ libraryId, trackKey, onClose }: { libraryId: numbe
                     <span className="block truncate">
                       {s.artist && (
                         <>
-                          <ArtistLink libraryId={libraryId} name={s.artist} ratingKey={s.artist_rating_key} />
+                          <ArtistLink libraryId={libraryId} name={s.artist} itemKey={s.artist_item_key} />
                           {' · '}
                         </>
                       )}
                       {s.title}
                     </span>
-                    {s.album_rating_key && (
+                    {s.album_item_key && (
                       <Link
-                        to={`/library/albums/${s.album_rating_key}`}
+                        to={`/library/albums/${s.album_item_key}`}
                         className="block truncate text-xs text-muted hover:text-text hover:underline"
                         {...menuProps({
                           kind: 'album',
                           libraryId,
-                          key: s.album_rating_key,
+                          key: s.album_item_key,
                           title: s.album_title ?? 'Album',
                           artist: s.artist,
-                          artistKey: s.artist_rating_key,
+                          artistKey: s.artist_item_key,
                           thumb: s.album_thumb,
                         })}
                       >
@@ -225,8 +225,8 @@ export function CoverDialog({ libraryId, trackKey, onClose }: { libraryId: numbe
                       <Button
                         size="xs"
                         variant="ghost"
-                        busy={choose.isPending && choose.variables === s.rating_key}
-                        onClick={() => choose.mutate(s.rating_key)}
+                        busy={choose.isPending && choose.variables === s.item_key}
+                        onClick={() => choose.mutate(s.item_key)}
                       >
                         This is the original
                       </Button>
@@ -299,18 +299,18 @@ export function ArtistCovers({ libraryId, artistKey }: { libraryId: number; arti
             </h3>
             <ul className="space-y-1.5" aria-label={title}>
               {(all ? covers : covers.slice(0, SHOWN)).map((c) => (
-                <li key={c.rating_key} className="min-w-0">
+                <li key={c.item_key} className="min-w-0">
                   <span className="block truncate">
                     {c.artist && (
                       <>
-                        <ArtistLink libraryId={libraryId} name={c.artist} ratingKey={c.artist_rating_key} />
+                        <ArtistLink libraryId={libraryId} name={c.artist} itemKey={c.artist_item_key} />
                         {' · '}
                       </>
                     )}
-                    <SongLink libraryId={libraryId} title={c.title} ratingKey={c.rating_key} albumKey={c.album_rating_key} versions={1} />
+                    <SongLink libraryId={libraryId} title={c.title} itemKey={c.item_key} albumKey={c.album_item_key} versions={1} />
                     {year(c.year)}
                   </span>
-                  <CoverOf libraryId={libraryId} trackKey={c.rating_key} cover={c.cover_of} />
+                  <CoverOf libraryId={libraryId} trackKey={c.item_key} cover={c.cover_of} />
                 </li>
               ))}
             </ul>
@@ -323,16 +323,16 @@ export function ArtistCovers({ libraryId, artistKey }: { libraryId: number; arti
             </h3>
             <ul className="space-y-1.5" aria-label="Covered by others">
               {(all ? covered : covered.slice(0, SHOWN)).map((c) => (
-                <li key={c.rating_key} className="min-w-0">
+                <li key={c.item_key} className="min-w-0">
                   <span className="flex min-w-0 items-center gap-1">
                     <span className="truncate">
                       {c.artist && (
                         <>
-                          <ArtistLink libraryId={libraryId} name={c.artist} ratingKey={c.artist_rating_key} />
+                          <ArtistLink libraryId={libraryId} name={c.artist} itemKey={c.artist_item_key} />
                           {' · '}
                         </>
                       )}
-                      <SongLink libraryId={libraryId} title={c.title} ratingKey={c.rating_key} albumKey={c.album_rating_key} versions={1} />
+                      <SongLink libraryId={libraryId} title={c.title} itemKey={c.item_key} albumKey={c.album_item_key} versions={1} />
                       {year(c.year)}
                     </span>
                     <SourceLink url={c.cover_url} source={c.source} />
@@ -343,8 +343,8 @@ export function ArtistCovers({ libraryId, artistKey }: { libraryId: number; arti
                       <SongLink
                         libraryId={libraryId}
                         title={c.original_title}
-                        ratingKey={c.original_rating_key}
-                        albumKey={c.original_album_rating_key}
+                        itemKey={c.original_item_key}
+                        albumKey={c.original_album_item_key}
                         versions={c.original_versions ?? 0}
                       />
                     </span>

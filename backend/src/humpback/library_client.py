@@ -164,14 +164,14 @@ class LibraryClient:
             follow_redirects=False,
         )
 
-    async def levels(self, rating_key: int, points: int = 128) -> list[float] | None:
+    async def levels(self, item_key: int, points: int = 128) -> list[float] | None:
         """A track's loudness along it, read from its own file the first time it's asked
         for and kept (humpback.levels). None when it has no file, or it can't be read."""
         from humpback import levels
         from humpback.db.models import Track
 
         async with get_sessionmaker()() as db:
-            track = await db.get(Track, (self._library_id, rating_key))
+            track = await db.get(Track, (self._library_id, item_key))
             part = track.part_key if track is not None else None
         found = PART.match(part) if part else None
         if not part or not found or ".." in part:
@@ -257,24 +257,22 @@ class LibraryClient:
 
     # --- playlists (humpback.own_playlists) ------------------------------------------------
 
-    async def create_playlist(self, title: str, machine_id: str, rating_keys: list[int]) -> int:
+    async def create_playlist(self, title: str, machine_id: str, item_keys: list[int]) -> int:
         async with get_sessionmaker()() as db:
-            key = await own_playlists.create(
-                db, self._library_id, self._user_id, title, rating_keys
-            )
+            key = await own_playlists.create(db, self._library_id, self._user_id, title, item_keys)
             await db.commit()
             return key
 
-    async def add_to_playlist(self, key: int, machine_id: str, rating_keys: list[int]) -> None:
+    async def add_to_playlist(self, key: int, machine_id: str, item_keys: list[int]) -> None:
         async with get_sessionmaker()() as db:
-            await own_playlists.add(db, self._library_id, self._user_id, key, rating_keys)
+            await own_playlists.add(db, self._library_id, self._user_id, key, item_keys)
             await db.commit()
 
     async def audio_playlists(self) -> list[dict[str, Any]]:
         async with get_sessionmaker()() as db:
             return await own_playlists.listed(db, self._library_id, self._user_id)
 
-    async def playlist_rating_keys(self, key: int) -> list[int]:
+    async def playlist_item_keys(self, key: int) -> list[int]:
         async with get_sessionmaker()() as db:
             return await own_playlists.track_keys(db, self._library_id, self._user_id, key)
 
@@ -295,16 +293,16 @@ class LibraryClient:
             )
             await db.commit()
 
-    async def upload_poster(self, rating_key: int, image: bytes) -> None:
+    async def upload_poster(self, item_key: int, image: bytes) -> None:
         """A playlist's image (an artist's or album's goes by humpback.own_pictures)."""
         async with get_sessionmaker()() as db:
-            await own_playlists.pictured(db, self._library_id, self._user_id, rating_key)
-            file = own_playlists.poster_path(self._settings.data_dir, rating_key)
+            await own_playlists.pictured(db, self._library_id, self._user_id, item_key)
+            file = own_playlists.poster_path(self._settings.data_dir, item_key)
             await asyncio.to_thread(file.parent.mkdir, parents=True, exist_ok=True)
             await asyncio.to_thread(file.write_bytes, image)
             await db.commit()
 
     # --- ratings ----------------------------------------------------------------------------
 
-    async def rate(self, rating_key: int, rating: float | None) -> None:
+    async def rate(self, item_key: int, rating: float | None) -> None:
         """Nothing to tell anyone: the caller's own record of the rating is the rating."""

@@ -51,7 +51,7 @@ class SyncIn(BaseModel):
 
 
 class PopularityPreviewItem(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
     popularity: int
     current_rank: int

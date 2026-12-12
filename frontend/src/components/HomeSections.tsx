@@ -109,7 +109,7 @@ function TopList({ libraryId, items, kind }: { libraryId: number | null; items: 
   return (
     <ol className="space-y-2">
       {items.slice(0, TOP_ROWS[kind]).map((item, i) => {
-        const to = item.rating_key ? `/library/${kind === 'artist' ? 'artists' : 'albums'}/${item.rating_key}` : null
+        const to = item.item_key ? `/library/${kind === 'artist' ? 'artists' : 'albums'}/${item.item_key}` : null
         const body = (
           <>
             <span className="w-4 shrink-0 text-right text-xs text-muted tabular-nums">{i + 1}</span>
@@ -200,8 +200,8 @@ export function RecentlyAdded({ libraryId }: { libraryId: number }) {
       ) : (
         <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
           {recent.data.map((item) => (
-            <li key={item.rating_key}>
-              <Link to={`/library/${kind === 'album' ? 'albums' : 'artists'}/${item.rating_key}`} className="group block">
+            <li key={item.item_key}>
+              <Link to={`/library/${kind === 'album' ? 'albums' : 'artists'}/${item.item_key}`} className="group block">
                 <Artwork
                   libraryId={libraryId}
                   path={item.thumb}
@@ -335,7 +335,7 @@ export function LatestRatings({ libraryId }: { libraryId: number }) {
           {items.slice(0, rows).map((item) => {
             const to = item.link_key ? `/library/${item.kind === 'artist' ? 'artists' : 'albums'}/${item.link_key}` : null
             return (
-              <li key={`${item.kind}-${item.rating_key}`} className="flex items-center gap-2">
+              <li key={`${item.kind}-${item.item_key}`} className="flex items-center gap-2">
                 <Artwork
                   libraryId={libraryId}
                   path={item.thumb}
@@ -372,9 +372,9 @@ function yearsAgo(year: number, now: number) {
 /** What you played on today's date in earlier years (the last few years with listens). */
 
 /** An artist on "On this day": linked to the library when it's there. */
-function DayArtist({ artist }: { artist: { name: string; rating_key: number | null } }) {
-  return artist.rating_key !== null ? (
-    <Link to={`/library/artists/${artist.rating_key}`} className="hover:underline">
+function DayArtist({ artist }: { artist: { name: string; item_key: number | null } }) {
+  return artist.item_key !== null ? (
+    <Link to={`/library/artists/${artist.item_key}`} className="hover:underline">
       {artist.name}
     </Link>
   ) : (
@@ -414,7 +414,7 @@ export function OnThisDay({ libraryId }: { libraryId: number | null }) {
           return (
             <li key={y.year} className="flex gap-3">
               {libraryId !== null && y.album_thumb ? (
-                <Link to={`/library/albums/${y.album_rating_key}`} className="shrink-0" title={y.album ?? undefined}>
+                <Link to={`/library/albums/${y.album_item_key}`} className="shrink-0" title={y.album ?? undefined}>
                   <Artwork libraryId={libraryId} path={y.album_thumb} title={y.album ?? ''} size={96} className="size-12" />
                 </Link>
               ) : (

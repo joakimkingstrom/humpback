@@ -38,7 +38,7 @@ async def test_rewind(app: FastAPI, plex: FakePlex) -> None:
         db.add(
             AlbumColour(
                 library_id=server.id,
-                rating_key=200,
+                item_key=200,
                 thumb="/library/metadata/200/thumb/1700000000",
                 hex="#2850c8",
                 hue=225,
@@ -67,12 +67,12 @@ async def test_rewind(app: FastAPI, plex: FakePlex) -> None:
     }
     r = (await owner.get("/api/rewind", params=params)).json()
     assert (r["listens"], r["days"], r["period_days"], r["artists"]) == (14, 3, 7, 2)
-    assert [(a["name"], a["listens"], a["rating_key"]) for a in r["top_artists"]] == [
+    assert [(a["name"], a["listens"], a["item_key"]) for a in r["top_artists"]] == [
         ("Radiohead", 13, 100),
         ("Portishead", 1, 101),
     ]
     ok = r["top_albums"][0]
-    assert (ok["name"], ok["rating_key"], ok["colour"]) == ("OK Computer", 200, "#2850c8")
+    assert (ok["name"], ok["item_key"], ok["colour"]) == ("OK Computer", 200, "#2850c8")
     assert r["top_tracks"][0]["name"] == "Paranoid Android"
     assert r["top_tracks"][0]["track_key"] == 300  # the library song, to play
     # Radiohead was first heard this week, 13 times; Portishead earlier.

@@ -8,11 +8,11 @@ const json = (d: unknown) => new Response(JSON.stringify(d), { headers: { 'conte
 let answer: Record<string, unknown>
 let sent: [string, unknown][]
 const song = {
-  rating_key: 3200,
+  item_key: 3200,
   title: 'Glory Box',
   artist: 'Isaac Hayes',
-  artist_rating_key: 120,
-  album_rating_key: 220,
+  artist_item_key: 120,
+  album_item_key: 220,
   album_title: 'Hot Buttered Soul',
   album_thumb: null,
   year: 1969,
@@ -49,11 +49,11 @@ it('lets an admin mark any track as a cover of one of its title, or all the same
   expect(await screen.findByRole('heading', { name: 'Mark as a cover' })).toBeTruthy()
   expect(screen.getByText(/Cover songs don’t know/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'This is the original' }))
-  await waitFor(() => expect(sent.at(-1)).toEqual(['PUT', { rating_key: 3200, cover: true }]))
+  await waitFor(() => expect(sent.at(-1)).toEqual(['PUT', { item_key: 3200, cover: true }]))
   fireEvent.click(screen.getByRole('button', { name: 'A cover, of none of these' }))
-  await waitFor(() => expect(sent.at(-1)).toEqual(['PUT', { rating_key: null, cover: true }]))
+  await waitFor(() => expect(sent.at(-1)).toEqual(['PUT', { item_key: null, cover: true }]))
   fireEvent.click(screen.getByRole('button', { name: 'Not a cover' }))
-  await waitFor(() => expect(sent.at(-1)).toEqual(['PUT', { rating_key: null, cover: false }]))
+  await waitFor(() => expect(sent.at(-1)).toEqual(['PUT', { item_key: null, cover: false }]))
 })
 
 it('forgets what was marked by hand', async () => {

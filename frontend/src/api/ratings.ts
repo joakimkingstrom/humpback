@@ -55,8 +55,8 @@ export function useRateQueue(
         }),
       )
       if (seen.current.key !== key) return // settings changed meanwhile
-      const fresh = page.filter((i) => !shown.has(i.rating_key))
-      fresh.forEach((i) => shown.add(i.rating_key))
+      const fresh = page.filter((i) => !shown.has(i.item_key))
+      fresh.forEach((i) => shown.add(i.item_key))
       changed = true
       setState((s) => ({
         key,
@@ -89,7 +89,7 @@ export function useRateQueue(
   /** Put an item back at the front (after an undo). */
   const putBack = useCallback(
     (item: RateItem) =>
-      setState((s) => (s.key === key ? { ...s, items: [item, ...s.items.filter((i) => i.rating_key !== item.rating_key)] } : s)),
+      setState((s) => (s.key === key ? { ...s, items: [item, ...s.items.filter((i) => i.item_key !== item.item_key)] } : s)),
     [key],
   )
   const retry = useCallback(() => {
@@ -110,7 +110,7 @@ export function useRateQueue(
 export function useRate(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: { rating_key: number; rating: number | null }) =>
+    mutationFn: (body: { item_key: number; rating: number | null }) =>
       unwrap(api.POST('/api/libraries/{library_id}/ratings', { params: { path: { library_id: libraryId } }, body })),
     onSuccess: () => qc.invalidateQueries({ queryKey: libraryKeys.library(libraryId) }),
   })
@@ -151,10 +151,10 @@ export function useRated(libraryId: number, kind: RatedKind | null) {
 export function useUndoItem(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (ratingKey: number) =>
+    mutationFn: (itemKey: number) =>
       unwrap(
-        api.POST('/api/libraries/{library_id}/ratings/{rating_key}/undo', {
-          params: { path: { library_id: libraryId, rating_key: ratingKey } },
+        api.POST('/api/libraries/{library_id}/ratings/{item_key}/undo', {
+          params: { path: { library_id: libraryId, item_key: itemKey } },
         }),
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: libraryKeys.library(libraryId) }),
@@ -163,14 +163,14 @@ export function useUndoItem(libraryId: number) {
 
 /** Your rating of one track, album or artist (the quick menu's stars). Under the library key,
  * so a new rating anywhere refreshes it. */
-export function useItemRating(libraryId: number, ratingKey: number | null) {
+export function useItemRating(libraryId: number, itemKey: number | null) {
   return useQuery({
-    queryKey: [...libraryKeys.library(libraryId), 'rating', ratingKey] as const,
-    enabled: ratingKey !== null,
+    queryKey: [...libraryKeys.library(libraryId), 'rating', itemKey] as const,
+    enabled: itemKey !== null,
     queryFn: () =>
       unwrap(
-        api.GET('/api/libraries/{library_id}/ratings/{rating_key}', {
-          params: { path: { library_id: libraryId, rating_key: ratingKey! } },
+        api.GET('/api/libraries/{library_id}/ratings/{item_key}', {
+          params: { path: { library_id: libraryId, item_key: itemKey! } },
         }),
       ),
   })

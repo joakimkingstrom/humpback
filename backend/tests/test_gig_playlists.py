@@ -128,14 +128,14 @@ async def test_gig_playlists(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
                 user_id=user_id, source="jambase", source_id="jambase:9", name="Radiohead",
                 festival=False, status="scheduled", venue="The O2", city="London", country="GB",
                 fetched_at=now, start_date=today() + dt.timedelta(days=10), starred_at=now,
-                artists=[{"name": "Radiohead", "headliner": True, "library_id": sid, "rating_key": 100}],
+                artists=[{"name": "Radiohead", "headliner": True, "library_id": sid, "item_key": 100}],
                 performers=[{"name": "Radiohead", "headliner": True}],
             )
         )  # fmt: skip
         db.add(
             Gig(
                 user_id=user_id, date=today() - dt.timedelta(days=2), venue="Royal Albert Hall",
-                city="London", artists=[{"name": "Portishead", "library_id": sid, "rating_key": 101}],
+                city="London", artists=[{"name": "Portishead", "library_id": sid, "item_key": 101}],
             )
         )  # fmt: skip
         await db.commit()
@@ -189,7 +189,7 @@ async def test_gig_playlists(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
         json={"tracks": [303, 300, 301], "order": "listed"},
         headers=CSRF,
     )
-    assert [s["rating_key"] for s in preview.json()["songs"]] == [303, 300, 301]
+    assert [s["item_key"] for s in preview.json()["songs"]] == [303, 300, 301]
 
     # Made before the links were kept: the next run gives it its link.
     async with get_sessionmaker()() as db:
@@ -310,7 +310,7 @@ async def test_deleting_old_gig_playlists(
         db.add(
             Gig(
                 user_id=user_id, date=today() - dt.timedelta(days=4), venue="Royal Albert Hall",
-                city="London", artists=[{"name": "Portishead", "library_id": sid, "rating_key": 101}],
+                city="London", artists=[{"name": "Portishead", "library_id": sid, "item_key": 101}],
             )
         )  # fmt: skip
         await db.commit()

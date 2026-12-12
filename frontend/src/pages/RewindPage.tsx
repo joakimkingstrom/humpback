@@ -409,7 +409,7 @@ function Records({ libraryId, items, noun }: { libraryId: number | null; items: 
     <div className="mb-4">
       <Pile
         items={items}
-        itemKey={(i) => `${i.name}|${i.artist ?? ''}|${i.rating_key ?? ''}`}
+        itemKey={(i) => `${i.name}|${i.artist ?? ''}|${i.item_key ?? ''}`}
         renderItem={(i, onTop) => <Record libraryId={libraryId} item={i} onTop={onTop} />}
         label={`Your top ${noun}s`}
         noun={noun}
@@ -543,7 +543,7 @@ function buildSlides(r: Rewind, range: Range, libraryId: number | null): Slide[]
   if (topArtist)
     slides.push({
       key: 'artists',
-      music: tune('artist', topArtist.rating_key),
+      music: tune('artist', topArtist.item_key),
       body: (
         <>
           <Heading kicker="Your top artist">{topArtist.name}</Heading>
@@ -557,7 +557,7 @@ function buildSlides(r: Rewind, range: Range, libraryId: number | null): Slide[]
   if (r.top_albums.length)
     slides.push({
       key: 'albums',
-      music: tune('album', r.top_albums[0].rating_key),
+      music: tune('album', r.top_albums[0].item_key),
       body: (
         <>
           <Heading kicker="Your top albums">{r.top_albums[0].name}</Heading>
@@ -579,7 +579,7 @@ function buildSlides(r: Rewind, range: Range, libraryId: number | null): Slide[]
   if (r.new_artists.length || r.new_albums.length)
     slides.push({
       key: 'new',
-      music: tune('artist', r.new_artists[0]?.rating_key) ?? tune('album', r.new_albums[0]?.rating_key),
+      music: tune('artist', r.new_artists[0]?.item_key) ?? tune('album', r.new_albums[0]?.item_key),
       body: (
         <>
           <Heading kicker="New obsessions">First heard, then on and on</Heading>
@@ -596,7 +596,7 @@ function buildSlides(r: Rewind, range: Range, libraryId: number | null): Slide[]
   if (r.new_releases.length)
     slides.push({
       key: 'releases',
-      music: tune('album', r.new_releases[0].rating_key),
+      music: tune('album', r.new_releases[0].item_key),
       body: (
         <>
           <Heading kicker="Fresh out">The new releases you played most</Heading>

@@ -21,13 +21,13 @@ from tests.test_sync import owner_with_library
 
 def item(key: int, artist: int, metric: int) -> QueueItem:
     return QueueItem(
-        rating_key=key,
+        item_key=key,
         kind="track",
         title=f"t{key}",
         artist_key=artist,
         subtitle=None,
         album_title=None,
-        album_rating_key=None,
+        album_item_key=None,
         thumb=None,
         year=None,
         duration_ms=None,
@@ -61,13 +61,13 @@ def test_interleave_mixes_artists_but_keeps_each_artists_best_first() -> None:
 def test_interleave_with_one_artist_keeps_order() -> None:
     items = [item(i, 1, 100 - i) for i in range(5)]
     queue = interleave(items, lambda i: float(i.popularity or 0), 3, random.Random(1))  # noqa: S311
-    assert [q.rating_key for q in queue] == [0, 1, 2]
+    assert [q.item_key for q in queue] == [0, 1, 2]
 
 
 async def queue(client: httpx.AsyncClient, sid: int, **body: object) -> list[int]:
     resp = await client.post(f"/api/libraries/{sid}/rate/queue", json=body, headers=CSRF)
     assert resp.status_code == 200, resp.text
-    return [i["rating_key"] for i in resp.json()]
+    return [i["item_key"] for i in resp.json()]
 
 
 async def refresh(client: httpx.AsyncClient) -> None:
@@ -109,7 +109,7 @@ async def test_queues(app: FastAPI, plex: FakePlex) -> None:
         json={"kind": "track", "pool": "all", "order": "plays", "limit": 50},
         headers=CSRF,
     )
-    songs = {i["rating_key"]: i for i in resp.json()}
+    songs = {i["item_key"]: i for i in resp.json()}
     assert (songs[303]["plays"], songs[303]["subtitle"], songs[303]["album_title"]) == (
         2,
         "Radiohead",
@@ -167,7 +167,7 @@ async def test_listen_counts_per_item(app: FastAPI, plex: FakePlex) -> None:
         rows = dict(
             (
                 await db.execute(
-                    text("SELECT rating_key, listens FROM user_item_state WHERE user_id = :u"),
+                    text("SELECT item_key, listens FROM user_item_state WHERE user_id = :u"),
                     {"u": user_id},
                 )
             ).all()
@@ -194,28 +194,28 @@ async def test_rating_and_undo(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
 
     rated = await owner.post(
-        f"/api/libraries/{sid}/ratings", json={"rating_key": 303, "rating": 7}, headers=CSRF
+        f"/api/libraries/{sid}/ratings", json={"item_key": 303, "rating": 7}, headers=CSRF
     )
     assert rated.status_code == 200, rated.text
-    assert rated.json() == {"rating_key": 303, "item_type": "track", "user_rating": 7.0}
+    assert rated.json() == {"item_key": 303, "item_type": "track", "user_rating": 7.0}
     # (Read back one item at a time, for the quick menu's stars.)
     one = await owner.get(f"/api/libraries/{sid}/ratings/303")
-    assert one.json() == {"rating_key": 303, "item_type": "track", "user_rating": 7.0}
+    assert one.json() == {"item_key": 303, "item_type": "track", "user_rating": 7.0}
     assert (await owner.get(f"/api/libraries/{sid}/ratings/999999")).status_code == 404
     album = (await owner.get(f"/api/libraries/{sid}/library/albums/201")).json()
     assert {t["title"]: t["user_rating"] for t in album["tracks"]}["Lucky"] == 7.0
     assert 303 not in await queue(owner, sid, kind="track", pool="unrated", limit=50)
 
     cleared = await owner.post(
-        f"/api/libraries/{sid}/ratings", json={"rating_key": 303, "rating": None}, headers=CSRF
+        f"/api/libraries/{sid}/ratings", json={"item_key": 303, "rating": None}, headers=CSRF
     )
     assert cleared.json()["user_rating"] is None
 
     await owner.post(
-        f"/api/libraries/{sid}/ratings", json={"rating_key": 202, "rating": 9}, headers=CSRF
+        f"/api/libraries/{sid}/ratings", json={"item_key": 202, "rating": 9}, headers=CSRF
     )
     undo = await owner.post(f"/api/libraries/{sid}/ratings/undo", headers=CSRF)
-    assert undo.json() == {"rating_key": 202, "item_type": "album", "user_rating": None}
+    assert undo.json() == {"item_key": 202, "item_type": "album", "user_rating": None}
     undo = await owner.post(f"/api/libraries/{sid}/ratings/undo", headers=CSRF)
     assert undo.json()["user_rating"] == 7.0  # the clear is undone: back to 7
     undo = await owner.post(f"/api/libraries/{sid}/ratings/undo", headers=CSRF)
@@ -224,7 +224,7 @@ async def test_rating_and_undo(app: FastAPI, plex: FakePlex) -> None:
 
     assert (
         await owner.post(
-            f"/api/libraries/{sid}/ratings", json={"rating_key": 303, "rating": 11}, headers=CSRF
+            f"/api/libraries/{sid}/ratings", json={"item_key": 303, "rating": 11}, headers=CSRF
         )
     ).status_code == 422
 
@@ -234,7 +234,7 @@ async def test_nothing_is_rated_in_a_plex_library(app: FastAPI, plex: FakePlex) 
     """A Plex library is only read: a rating is refused, and nothing is sent to Plex."""
     owner, sid = await owner_with_library(app, plex)
     refused = await owner.post(
-        f"/api/libraries/{sid}/ratings", json={"rating_key": 303, "rating": 4}, headers=CSRF
+        f"/api/libraries/{sid}/ratings", json={"item_key": 303, "rating": 4}, headers=CSRF
     )
     assert refused.status_code == 409, refused.text
     assert "bring it over" in refused.json()["detail"]
@@ -313,9 +313,9 @@ async def test_your_ratings_newest_first(app: FastAPI, plex: FakePlex) -> None:
     ]
 
     # Rated here just now: on top.
-    resp = await owner.post(base, json={"rating_key": 303, "rating": 6}, headers=CSRF)
+    resp = await owner.post(base, json={"item_key": 303, "rating": 6}, headers=CSRF)
     assert resp.status_code == 200, resp.text
-    resp = await owner.post(base, json={"rating_key": 202, "rating": 9}, headers=CSRF)
+    resp = await owner.post(base, json={"item_key": 202, "rating": 9}, headers=CSRF)
     assert resp.status_code == 200, resp.text
     page = (await owner.get(base)).json()
     assert [i["title"] for i in page["items"]][:2] == ["Dummy", "Lucky"]
@@ -336,10 +336,10 @@ async def test_undo_one_rating(app: FastAPI, plex: FakePlex) -> None:
     base = f"/api/libraries/{sid}/ratings"
 
     async def listed() -> dict[int, dict]:
-        return {i["rating_key"]: i for i in (await owner.get(base)).json()["items"]}
+        return {i["item_key"]: i for i in (await owner.get(base)).json()["items"]}
 
     async def rate_(key: int, rating: float) -> None:
-        resp = await owner.post(base, json={"rating_key": key, "rating": rating}, headers=CSRF)
+        resp = await owner.post(base, json={"item_key": key, "rating": rating}, headers=CSRF)
         assert resp.status_code == 200, resp.text
 
     async def undo(key: int) -> httpx.Response:
@@ -375,6 +375,6 @@ async def test_undo_one_rating(app: FastAPI, plex: FakePlex) -> None:
     # Changed some other way since it was rated here: no undo (it would overwrite that change).
     await rate_(304, 6)
     async with get_sessionmaker()() as db:
-        await db.execute(text("UPDATE user_item_state SET user_rating = 2 WHERE rating_key = 304"))
+        await db.execute(text("UPDATE user_item_state SET user_rating = 2 WHERE item_key = 304"))
         await db.commit()
     assert (await listed())[304]["undoable"] is False

@@ -6,14 +6,14 @@ import type { FlowMode } from '../albumViews'
 import { AlbumFlow } from './AlbumFlow'
 
 const albums = Array.from({ length: 30 }, (_, i) => ({
-  rating_key: 500 + i,
+  item_key: 500 + i,
   title: `Album ${i + 1}`,
   thumb: null,
   year: 1990 + i,
   release_type: i === 1 ? 'EP' : 'Album',
   user_rating: null,
   plays: i === 1 ? 1 : 12,
-  artist_rating_key: 900,
+  artist_item_key: 900,
   artist_title: 'Portishead',
 }))
 /** The albums fetched so far, in a list as long as the library (the rest not fetched yet). */
@@ -28,7 +28,7 @@ beforeEach(() => {
       const url = new URL(input.url)
       asked.push(url)
       const keys = url.searchParams.getAll('albums').map(Number)
-      const body = { albums: keys.map((k) => ({ rating_key: k, tracks: [{ title: 'Roads', duration_ms: 302_000, disc: 1, number: 1 }] })) }
+      const body = { albums: keys.map((k) => ({ item_key: k, tracks: [{ title: 'Roads', duration_ms: 302_000, disc: 1, number: 1 }] })) }
       return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
     }),
   )
@@ -357,7 +357,7 @@ it('goes straight back to where it was, before the album there has arrived', () 
   const { rerender } = renderFlow('stage', vi.fn(), listOf(albums.slice(0, 20)), 'long-list')
   expect(screen.getByText('31 of 120')).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: 'Album 31' })).toBeNull()
-  const more = Array.from({ length: 40 }, (_, i) => ({ ...albums[0], rating_key: 500 + i, title: `Album ${i + 1}` }))
+  const more = Array.from({ length: 40 }, (_, i) => ({ ...albums[0], item_key: 500 + i, title: `Album ${i + 1}` }))
   rerender(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={['/library/albums']}>

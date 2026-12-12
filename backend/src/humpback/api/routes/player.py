@@ -125,20 +125,20 @@ async def _queue_out(db: AsyncSession, us: LibraryConnection, queue: Queue) -> Q
     """The queue, each song with its album's year, its album cover's main colour where it's been
     worked out (for the app's colours from what's playing), and whose song it is when it's a
     cover."""
-    albums = {i.album_rating_key for i in queue.items if i.album_rating_key is not None}
+    albums = {i.album_item_key for i in queue.items if i.album_item_key is not None}
     colours: dict[int, str] = {}
     years: dict[int, int] = {}
     if albums:
         rows = await db.execute(
-            select(Album.rating_key, Album.year, AlbumColour.hex)
+            select(Album.item_key, Album.year, AlbumColour.hex)
             .outerjoin(
                 AlbumColour,
                 and_(
                     AlbumColour.library_id == Album.library_id,
-                    AlbumColour.rating_key == Album.rating_key,
+                    AlbumColour.item_key == Album.item_key,
                 ),
             )
-            .where(Album.library_id == us.library_id, Album.rating_key.in_(albums))
+            .where(Album.library_id == us.library_id, Album.item_key.in_(albums))
         )
         for key, year, hex_ in rows.all():
             if hex_:
@@ -147,7 +147,7 @@ async def _queue_out(db: AsyncSession, us: LibraryConnection, queue: Queue) -> Q
                 years[key] = year
     covers: dict[int, CoverOf] = {}
     if queue.items:
-        found = await cover_rows(db, us.library_id, {i.rating_key for i in queue.items})
+        found = await cover_rows(db, us.library_id, {i.item_key for i in queue.items})
         # (Where the original is in the library, as album pages have it: Now playing links there.)
         originals = await _originals(
             db, us.user_id, us, {(by, c.original_title) for _, by, c in found if by and c}
@@ -168,9 +168,9 @@ async def _queue_out(db: AsyncSession, us: LibraryConnection, queue: Queue) -> Q
                     **asdict(i),
                     "start_ramp": [list(p) for p in i.start_ramp],
                     "end_ramp": [list(p) for p in i.end_ramp],
-                    "colour": colours.get(i.album_rating_key or 0),
-                    "year": years.get(i.album_rating_key or 0),
-                    "cover_of": covers.get(i.rating_key),
+                    "colour": colours.get(i.album_item_key or 0),
+                    "year": years.get(i.album_item_key or 0),
+                    "cover_of": covers.get(i.item_key),
                 }
             )
             for i in queue.items
@@ -181,10 +181,10 @@ async def _queue_out(db: AsyncSession, us: LibraryConnection, queue: Queue) -> Q
 # --- the stream -------------------------------------------------------------------------
 
 
-@router.get("/tracks/{rating_key}/stream", response_class=StreamingResponse)
+@router.get("/tracks/{item_key}/stream", response_class=StreamingResponse)
 async def stream(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     request: Request,
     db: DbDep,
     user: UserDep,
@@ -202,7 +202,7 @@ async def stream(
 ) -> StreamingResponse:
     """A track's file as it is (FLAC, MP3, …), or converted, with byte ranges for seeking."""
     us, client = await _client(db, user, library_id, settings, http, cipher)
-    track = await visible_track(db, user, us, rating_key)
+    track = await visible_track(db, user, us, item_key)
     if not track.part_key and us.server.kind == "own":
         # A track a paired server shares: played straight from there (converted there too).
         return await shared_libraries.redirect(db, http, cipher, user, track, t)  # type: ignore[return-value]
@@ -273,7 +273,7 @@ async def stream_file(
     client: LibraryClient, track: Track, byte_range: str | None, player: str | None
 ) -> StreamingResponse:
     """A song's file as it is, from Plex, with byte ranges for seeking."""
-    rating_key = track.rating_key
+    item_key = track.item_key
     if not track.part_key:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This track has no file")
     if byte_range and not RANGE.match(byte_range):
@@ -289,7 +289,7 @@ async def stream_file(
             resp: httpx.Response = await cm.__aenter__()
             break
         except httpx.HTTPError as exc:
-            log.warning("Streaming song %s: %s (try %s)", rating_key, type(exc).__name__, attempt)
+            log.warning("Streaming song %s: %s (try %s)", item_key, type(exc).__name__, attempt)
             if attempt == 2:
                 raise HTTPException(
                     status.HTTP_502_BAD_GATEWAY, "Plex couldn't be reached"
@@ -304,7 +304,7 @@ async def stream_file(
             await cm.__aexit__(None, None, None)
 
     if resp.status_code not in (200, 206):
-        log.warning("Streaming song %s: Plex answered %s", rating_key, resp.status_code)
+        log.warning("Streaming song %s: Plex answered %s", item_key, resp.status_code)
         await close()
         if resp.status_code == 416:
             raise HTTPException(status.HTTP_416_RANGE_NOT_SATISFIABLE, "Bad range")
@@ -332,10 +332,10 @@ async def stream_file(
     )
 
 
-@router.get("/albums/{rating_key}/neighbour", response_model=AlbumNeighbourOut)
+@router.get("/albums/{item_key}/neighbour", response_model=AlbumNeighbourOut)
 async def album_neighbour(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     db: DbDep,
     user: UserDep,
     direction: Annotated[str, Query(pattern="^(next|previous)$")] = "next",
@@ -348,36 +348,36 @@ async def album_neighbour(
     us = await get_connection(db, user, library_id)
     state, cond, where = visible(Album, user.id, us)
     album = await db.scalar(
-        select(Album).join(state, cond).where(*where, Album.rating_key == rating_key)
+        select(Album).join(state, cond).where(*where, Album.item_key == item_key)
     )
     when = func.coalesce(Album.released, func.make_date(Album.year, 1, 1))
-    if album is None or album.artist_rating_key is None:
+    if album is None or album.artist_item_key is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Album not found")
     if album.released is None and album.year is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This album has no date")
     its_when = await db.scalar(
-        select(when).where(Album.library_id == us.library_id, Album.rating_key == rating_key)
+        select(when).where(Album.library_id == us.library_id, Album.item_key == item_key)
     )
     after = direction == "next"
-    order = tuple_(when, Album.rating_key)
+    order = tuple_(when, Album.item_key)
     artists = (
         select(Album)
         .join(state, cond)
-        .where(*where, Album.artist_rating_key == album.artist_rating_key, when.is_not(None))
-        .order_by(*((when, Album.rating_key) if after else (when.desc(), Album.rating_key.desc())))
+        .where(*where, Album.artist_item_key == album.artist_item_key, when.is_not(None))
+        .order_by(*((when, Album.item_key) if after else (when.desc(), Album.item_key.desc())))
         .limit(1)
     )
     found = await db.scalar(
         artists.where(
-            order > tuple_(its_when, rating_key) if after else order < tuple_(its_when, rating_key)
+            order > tuple_(its_when, item_key) if after else order < tuple_(its_when, item_key)
         )
     )
     if found is None and wrap:
         # Round again: the first one that way (the oldest, or the newest).
-        found = await db.scalar(artists.where(Album.rating_key != rating_key))
+        found = await db.scalar(artists.where(Album.item_key != item_key))
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No album there")
-    return AlbumNeighbourOut(rating_key=found.rating_key, title=found.title, year=found.year)
+    return AlbumNeighbourOut(item_key=found.item_key, title=found.title, year=found.year)
 
 
 @router.get("/recent", response_model=list[HubItemOut])
@@ -392,38 +392,36 @@ async def recently_played(
     us = await get_connection(db, user, library_id)
     since = dt.datetime.now(dt.UTC) - dt.timedelta(days=RECENT_DAYS)
     latest = (
-        select(Track.album_rating_key.label("album"), func.max(Listen.listened_at).label("at"))
+        select(Track.album_item_key.label("album"), func.max(Listen.listened_at).label("at"))
         .join(
             Track,
-            and_(Track.library_id == Listen.library_id, Track.rating_key == Listen.rating_key),
+            and_(Track.library_id == Listen.library_id, Track.item_key == Listen.item_key),
         )
         .where(
             Listen.user_id == user.id,
             Listen.library_id == us.library_id,
             Listen.listened_at >= since,
             Listen.duplicate_of.is_(None),
-            Track.album_rating_key.is_not(None),
+            Track.album_item_key.is_not(None),
         )
-        .group_by(Track.album_rating_key)
+        .group_by(Track.album_item_key)
         .subquery()
     )
     state, cond, where = visible(Album, user.id, us)
     rows = await db.execute(
         select(Album, Artist.title)
         .join(state, cond)
-        .join(latest, latest.c.album == Album.rating_key)
+        .join(latest, latest.c.album == Album.item_key)
         .outerjoin(
             Artist,
-            and_(
-                Artist.library_id == Album.library_id, Artist.rating_key == Album.artist_rating_key
-            ),
+            and_(Artist.library_id == Album.library_id, Artist.item_key == Album.artist_item_key),
         )
         .where(*where)
         .order_by(latest.c.at.desc())
         .limit(limit)
     )
     return [
-        HubItemOut(kind="album", rating_key=a.rating_key, title=a.title, subtitle=by, thumb=a.thumb)
+        HubItemOut(kind="album", item_key=a.item_key, title=a.title, subtitle=by, thumb=a.thumb)
         for a, by in rows.all()
     ]
 
@@ -432,10 +430,10 @@ async def recently_played(
 _levels: dict[tuple[int, int], list[float]] = {}
 
 
-@router.get("/tracks/{rating_key}/levels", response_model=LevelsOut)
+@router.get("/tracks/{item_key}/levels", response_model=LevelsOut)
 async def levels(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     db: DbDep,
     user: UserDep,
     settings: SettingsDep,
@@ -445,11 +443,11 @@ async def levels(
     """A track's loudness along it, read from the file itself (the first time it's asked
     for, then kept)."""
     us, client = await _client(db, user, library_id, settings, http, cipher)
-    await visible_track(db, user, us, rating_key)
-    key = (us.library_id, rating_key)
+    await visible_track(db, user, us, item_key)
+    key = (us.library_id, item_key)
     if key not in _levels:
         try:
-            found = await client.levels(rating_key)
+            found = await client.levels(item_key)
         except LibraryError as exc:
             raise _plex_failed(exc) from exc
         if len(_levels) > 2000:  # (the oldest go)
@@ -461,10 +459,10 @@ async def levels(
     return LevelsOut(levels=_levels[key])
 
 
-@router.get("/tracks/{rating_key}/lyrics", response_model=LyricsOut)
+@router.get("/tracks/{item_key}/lyrics", response_model=LyricsOut)
 async def lyrics(
     library_id: int,
-    rating_key: int,
+    item_key: int,
     db: DbDep,
     user: UserDep,
     settings: SettingsDep,
@@ -473,8 +471,8 @@ async def lyrics(
 ) -> LyricsOut:
     """A track's lyrics, timed by the word or the line, or plain: from its own files."""
     us, _ = await _client(db, user, library_id, settings, http, cipher)
-    await visible_track(db, user, us, rating_key)
-    kind, lines = await _file_lyrics(db, us.library_id, rating_key)
+    await visible_track(db, user, us, item_key)
+    kind, lines = await _file_lyrics(db, us.library_id, item_key)
     if kind == "none":
         return LyricsOut(kind="none", lines=[])
     return LyricsOut(
@@ -494,7 +492,7 @@ async def lyrics(
 
 
 async def _file_lyrics(
-    db: AsyncSession, library_id: int, rating_key: int
+    db: AsyncSession, library_id: int, item_key: int
 ) -> tuple[LyricsKind, list[LyricLine]]:
     """The song's lyrics from its own files, when the music folder is mapped and the song's
     file is known."""
@@ -504,7 +502,7 @@ async def _file_lyrics(
     found = (
         await db.execute(
             select(MediaFile.folder_id, MediaFile.path)
-            .where(MediaFile.library_id == library_id, MediaFile.rating_key == rating_key)
+            .where(MediaFile.library_id == library_id, MediaFile.item_key == item_key)
             .order_by(MediaFile.id)
             .limit(1)
         )
@@ -521,9 +519,9 @@ async def _file_lyrics(
 def _source_uri(us: LibraryConnection, body: QueueCreate) -> str:
     machine = us.server.machine_identifier
     if body.kind == "songs":
-        if not body.rating_keys:
+        if not body.item_keys:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "No tracks")
-        return songs_uri(machine, body.rating_keys)
+        return songs_uri(machine, body.item_keys)
     if body.key is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which one?")
     if body.kind == "playlist":
@@ -548,7 +546,7 @@ async def create_queue(
         container = await client.create_play_queue(
             _source_uri(us, body),
             shuffle=body.shuffle,
-            start_key=body.start_rating_key,
+            start_key=body.start_item_key,
             player=x_humpback_player,
         )
         return await _queue_out(db, us, queue_of(container))
@@ -600,7 +598,7 @@ async def add_to_queue(
             str(us.library_id),
             us.server.machine_identifier,
             queue_id,
-            body.rating_keys,
+            body.item_keys,
             after=body.after_item_id,
             player=x_humpback_player,
         )
@@ -709,8 +707,8 @@ async def timeline(
         "state": body.state,
         "time": body.time_ms,
         "duration": body.duration_ms,
-        "ratingKey": body.rating_key,
-        "key": f"/library/metadata/{body.rating_key}",
+        "ratingKey": body.item_key,
+        "key": f"/library/metadata/{body.item_key}",
         "playQueueID": body.queue_id,
         "playQueueItemID": body.item_id,
         "playQueueVersion": body.queue_version,

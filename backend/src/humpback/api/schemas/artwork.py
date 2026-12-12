@@ -14,7 +14,7 @@ ArtworkStatus = Literal["none", "custom", "done"]
 
 
 class ArtworkArtistOut(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
     thumb: str | None
     status: ArtworkStatus
@@ -163,7 +163,7 @@ AlbumCoverSort = Literal["name", "added", "changed", "smallest"]
 
 
 class AlbumCoverOut(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
     artist: str | None
     year: int | None
@@ -260,7 +260,7 @@ class BestCoversJobIn(BaseModel):
         description="The albums listed with this filter (and search); ok: upgrade covers "
         "that are fine (a cover is only replaced by a bigger one).",
     )
-    rating_keys: list[int] | None = Field(
+    item_keys: list[int] | None = Field(
         default=None, max_length=10000, description="These albums instead (the ticked ones)."
     )
     q: str | None = Field(default=None, max_length=200)
@@ -276,12 +276,12 @@ class BestCoversJobIn(BaseModel):
 
 
 class FanartJobIn(BaseModel):
-    rating_keys: list[int] | None = Field(default=None, max_length=10000)
+    item_keys: list[int] | None = Field(default=None, max_length=10000)
     status: Literal["none", "custom", "done", "all"] = Field(
-        default="none", description="Without rating_keys: every artist with this status."
+        default="none", description="Without item_keys: every artist with this status."
     )
     q: str | None = Field(
-        default=None, max_length=200, description="Without rating_keys: names containing this."
+        default=None, max_length=200, description="Without item_keys: names containing this."
     )
 
 
@@ -326,7 +326,7 @@ class FolderSettingsOut(BaseModel):
 
 
 class ImportMatchOut(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
     thumb: str | None
     status: str | None
@@ -350,7 +350,7 @@ class ImportPreviewOut(BaseModel):
 
 class ImportItemIn(BaseModel):
     index: int = Field(ge=0)
-    rating_key: int
+    item_key: int
 
 
 class ImportApplyIn(BaseModel):
@@ -358,7 +358,7 @@ class ImportApplyIn(BaseModel):
 
 
 class SkippedItemOut(BaseModel):
-    rating_key: int
+    item_key: int
     name: str
     artist: str | None
     thumb: str | None

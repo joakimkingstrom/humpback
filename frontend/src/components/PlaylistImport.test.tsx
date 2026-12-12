@@ -9,9 +9,9 @@ const preview = {
   matched: 2,
   songs: [
     { index: 0, title: 'Karma Police', artist: 'Radiohead', album: 'OK Computer', duration_ms: 264000,
-      match: { rating_key: 301, title: 'Karma Police', artist: 'Radiohead', album: 'OK Computer', duration_ms: 264000, how: 'exact' } },
+      match: { item_key: 301, title: 'Karma Police', artist: 'Radiohead', album: 'OK Computer', duration_ms: 264000, how: 'exact' } },
     { index: 1, title: 'Glory Box', artist: 'Portishead', album: null, duration_ms: 301000,
-      match: { rating_key: 304, title: 'Glory Box', artist: 'Portishead', album: 'Dummy', duration_ms: 301000, how: 'title' } },
+      match: { item_key: 304, title: 'Glory Box', artist: 'Portishead', album: 'Dummy', duration_ms: 301000, how: 'title' } },
     { index: 2, title: 'Elsewhere', artist: 'Nobody', album: 'X', duration_ms: null, match: null },
   ],
 } // prettier-ignore
@@ -59,7 +59,7 @@ describe('Importing a playlist', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Make it (1 track)' }))
     expect(await screen.findByText('Made “Road trip” with 1 track.')).toBeInTheDocument()
     const sent = fetchMock.mock.calls.map(([r]) => r).find((r): r is Request => typeof r !== 'string')!
-    expect(await sent.clone().json()).toEqual({ name: 'Road trip', rating_keys: [301] })
+    expect(await sent.clone().json()).toEqual({ name: 'Road trip', item_keys: [301] })
   })
 
   it('reads a Spotify playlist link the same way', async () => {

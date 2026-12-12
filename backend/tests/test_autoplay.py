@@ -21,7 +21,7 @@ async def test_the_artists_next_album(app: FastAPI, plex: FakePlex) -> None:
             f"/api/libraries/{sid}/player/albums/{key}/neighbour",
             params={"direction": direction, "wrap": str(wrap).lower()},
         )
-        return r.json()["rating_key"] if r.status_code == 200 else None
+        return r.json()["item_key"] if r.status_code == 200 else None
 
     # Radiohead: OK Computer (21 May 1997), then OKNOTOK (2017); none after, none before.
     assert await neighbour(200) == 201
@@ -35,20 +35,20 @@ async def test_the_artists_next_album(app: FastAPI, plex: FakePlex) -> None:
     # One in between (a year only: 1 January), and one without a date (left out).
     async with get_sessionmaker()() as db:
         await db.execute(
-            update(Album).where(Album.rating_key == 202).values(artist_rating_key=100, year=2000)
+            update(Album).where(Album.item_key == 202).values(artist_item_key=100, year=2000)
         )
         await db.commit()
     assert await neighbour(200) == 202
     assert await neighbour(202) == 201
     assert await neighbour(201, "previous") == 202
     async with get_sessionmaker()() as db:
-        await db.execute(update(Album).where(Album.rating_key == 202).values(year=None))
+        await db.execute(update(Album).where(Album.item_key == 202).values(year=None))
         await db.commit()
     assert await neighbour(200) == 201
     assert await neighbour(202) is None  # (no date: nowhere to go from)
     # An artist's only album: no other to go round to.
     async with get_sessionmaker()() as db:
-        await db.execute(update(Album).where(Album.rating_key == 201).values(artist_rating_key=999))
+        await db.execute(update(Album).where(Album.item_key == 201).values(artist_item_key=999))
         await db.commit()
     assert await neighbour(200, wrap=True) is None
     assert (

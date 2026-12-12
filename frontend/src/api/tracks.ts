@@ -79,11 +79,11 @@ export function useTrackPages(
  * one listed: by the listed one's key. */
 export function useTrackVersions(
   libraryId: number,
-  ratingKeys: number[],
+  itemKeys: number[],
   filters: TrackFilters,
 ): { rows: Map<number, TrackRow[]>; loading: Set<number> } {
   const results = useQueries({
-    queries: ratingKeys.map((key) => ({
+    queries: itemKeys.map((key) => ({
       // (Under the list's filters: the ones its count counted.)
       queryKey: [...trackKeys.all(libraryId), 'versions', key, filters],
       queryFn: () => fetchTracks(libraryId, { ...filters, versions_of: key, limit: 200 }),
@@ -92,12 +92,12 @@ export function useTrackVersions(
   })
   const out = new Map<number, TrackRow[]>()
   const loading = new Set<number>()
-  ratingKeys.forEach((key, i) => {
+  itemKeys.forEach((key, i) => {
     const page = results[i]?.data
     if (page)
       out.set(
         key,
-        page.items.filter((t) => t.rating_key !== key),
+        page.items.filter((t) => t.item_key !== key),
       )
     else if (results[i]?.isPending) loading.add(key)
   })

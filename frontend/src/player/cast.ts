@@ -167,9 +167,9 @@ export function tellReceiver(message: unknown) {
 
 type Media = { url: string; cover: string | null; content_type: string }
 
-function media(server: number, ratingKey: number): Promise<Media> {
+function media(server: number, itemKey: number): Promise<Media> {
   return unwrap(
-    api.POST('/api/libraries/{library_id}/cast/media', { params: { path: { library_id: server } }, body: { rating_key: ratingKey } }),
+    api.POST('/api/libraries/{library_id}/cast/media', { params: { path: { library_id: server } }, body: { item_key: itemKey } }),
   )
 }
 
@@ -180,7 +180,7 @@ const remote: Remote = {
     const c = chrome()?.cast
     const libraryId = getPlayerState().libraryId
     if (!session || !c || libraryId === null) throw new Error('Not casting')
-    const m = await media(libraryId, item.rating_key)
+    const m = await media(libraryId, item.item_key)
     const info = new c.media.MediaInfo(m.url, m.content_type)
     const meta = new c.media.MusicTrackMediaMetadata()
     meta.title = item.title
@@ -189,7 +189,7 @@ const remote: Remote = {
     if (m.cover) meta.images = [new c.Image(m.cover)]
     info.metadata = meta
     info.streamType = 'BUFFERED'
-    info.customData = { ratingKey: item.rating_key }
+    info.customData = { itemKey: item.item_key }
     const request = new c.media.LoadRequest(info)
     request.currentTime = at
     request.autoplay = autoplay

@@ -4,8 +4,8 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { SoundQualityDialog } from './SoundQualityDialog'
 
-const album = (rating_key: number, title: string, extra: object = {}) => ({
-  rating_key,
+const album = (item_key: number, title: string, extra: object = {}) => ({
+  item_key,
   title,
   artist: 'Radiohead',
   year: 1997,

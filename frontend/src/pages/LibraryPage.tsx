@@ -303,15 +303,15 @@ function AlbumTile({ libraryId, al, size }: { libraryId: number; al: Schemas['Al
   return (
     <>
       <Link
-        to={`/library/albums/${al.rating_key}`}
+        to={`/library/albums/${al.item_key}`}
         className="group block"
         {...menuProps({
           kind: 'album',
           libraryId,
-          key: al.rating_key,
+          key: al.item_key,
           title: al.title,
           artist: al.artist_title,
-          artistKey: al.artist_rating_key,
+          artistKey: al.artist_item_key,
           thumb: al.thumb,
         })}
       >
@@ -327,11 +327,11 @@ function AlbumTile({ libraryId, al, size }: { libraryId: number; al: Schemas['Al
         <div className="mt-2 truncate text-sm font-medium">{al.title}</div>
       </Link>
       <div className="truncate text-xs text-muted">
-        {al.artist_rating_key ? (
+        {al.artist_item_key ? (
           <Link
-            to={`/library/artists/${al.artist_rating_key}`}
+            to={`/library/artists/${al.artist_item_key}`}
             className="hover:text-text hover:underline"
-            {...menuProps({ kind: 'artist', libraryId, key: al.artist_rating_key, title: al.artist_title ?? 'Artist' })}
+            {...menuProps({ kind: 'artist', libraryId, key: al.artist_item_key, title: al.artist_title ?? 'Artist' })}
           >
             {al.artist_title}
           </Link>
@@ -343,7 +343,7 @@ function AlbumTile({ libraryId, al, size }: { libraryId: number; al: Schemas['Al
           .map((p) => ` · ${p}`)
           .join('')}
       </div>
-      <RateStars libraryId={libraryId} ratingKey={al.rating_key} value={al.user_rating} label={`Rate ${al.title}`} size="size-3.5" />
+      <RateStars libraryId={libraryId} itemKey={al.item_key} value={al.user_rating} label={`Rate ${al.title}`} size="size-3.5" />
     </>
   )
 }
@@ -578,9 +578,9 @@ function ArtistTile({
   return (
     <>
       <Link
-        to={`/library/artists/${a.rating_key}`}
+        to={`/library/artists/${a.item_key}`}
         className="group block"
-        {...menuProps({ kind: 'artist', libraryId, key: a.rating_key, title: a.title, thumb: a.thumb })}
+        {...menuProps({ kind: 'artist', libraryId, key: a.item_key, title: a.title, thumb: a.thumb })}
       >
         <div className="relative">
           <Artwork
@@ -596,7 +596,7 @@ function ArtistTile({
         <div className="mt-2 truncate text-center text-sm font-medium">{a.title}</div>
       </Link>
       <div className="flex justify-center">
-        <RateStars libraryId={libraryId} ratingKey={a.rating_key} value={a.user_rating} label={`Rate ${a.title}`} size="size-3.5" />
+        <RateStars libraryId={libraryId} itemKey={a.item_key} value={a.user_rating} label={`Rate ${a.title}`} size="size-3.5" />
       </div>
     </>
   )
@@ -658,7 +658,7 @@ function ArtistsByPosition({
           round
           index={artists.isPlaceholderData ? undefined : index.data}
         >
-          {(a) => <ArtistTile libraryId={libraryId} a={a} size={size} gig={withGigs.data?.has(a.rating_key) === true} />}
+          {(a) => <ArtistTile libraryId={libraryId} a={a} size={size} gig={withGigs.data?.has(a.item_key) === true} />}
         </WindowGrid>
       )}
     </>
@@ -701,7 +701,7 @@ function ArtistsByCountry({ libraryId, q, tag, size }: { libraryId: number; q: s
       ) : (
         <ul className={ARTIST_GRIDS[size]}>
           {items.map((a, i) => (
-            <Fragment key={a.rating_key}>
+            <Fragment key={a.item_key}>
               {(i === 0 || (items[i - 1].country_code ?? null) !== (a.country_code ?? null)) && (
                 <li
                   className="col-span-full mt-2 flex items-center gap-2 border-b border-border pb-1 text-sm font-semibold first:mt-0"
@@ -714,7 +714,7 @@ function ArtistsByCountry({ libraryId, q, tag, size }: { libraryId: number; q: s
                 </li>
               )}
               <li>
-                <ArtistTile libraryId={libraryId} a={a} size={size} gig={withGigs.data?.has(a.rating_key) === true} />
+                <ArtistTile libraryId={libraryId} a={a} size={size} gig={withGigs.data?.has(a.item_key) === true} />
               </li>
             </Fragment>
           ))}
@@ -744,36 +744,31 @@ function TrackList({
   const play = usePlayMode()
   const [versionsOf, setVersionsOf] = useState<Schemas['TrackOut'] | null>(null)
   const player = usePlayer()
-  const nowKey = player.libraryId === libraryId ? (player.items[player.index]?.rating_key ?? null) : null
+  const nowKey = player.libraryId === libraryId ? (player.items[player.index]?.item_key ?? null) : null
   const twoTap = usePlayerSettings().tap === 'two'
   const songTarget = (t: Schemas['TrackOut']): MenuTarget => ({
     kind: 'song',
     libraryId,
-    key: t.rating_key,
+    key: t.item_key,
     title: t.title,
     artist: t.original_title,
     album: t.album_title,
-    albumKey: t.album_rating_key,
-    artistKey: t.artist_rating_key,
+    albumKey: t.album_item_key,
+    artistKey: t.artist_item_key,
     thumb: t.album_thumb,
-    songs: tracks.map((x) => x.rating_key),
+    songs: tracks.map((x) => x.item_key),
   })
   return (
     <>
       {versionsOf && (
-        <SongVersions
-          libraryId={libraryId}
-          ratingKey={versionsOf.rating_key}
-          title={versionsOf.title}
-          onClose={() => setVersionsOf(null)}
-        />
+        <SongVersions libraryId={libraryId} itemKey={versionsOf.item_key} title={versionsOf.title} onClose={() => setVersionsOf(null)} />
       )}
       <ol className="divide-y divide-border">
         {tracks.map((t, i) => (
-          <li key={t.rating_key} className="group/row flex items-center gap-3 py-2 text-sm" {...menuProps(songTarget(t))}>
+          <li key={t.item_key} className="group/row flex items-center gap-3 py-2 text-sm" {...menuProps(songTarget(t))}>
             <span className="relative w-6 shrink-0 text-right text-xs text-muted tabular-nums">
-              <span className={nowKey === t.rating_key ? 'text-accent' : 'md:group-hover/row:invisible'}>
-                {nowKey === t.rating_key ? '♪' : showAlbum ? i + 1 : (t.number ?? '')}
+              <span className={nowKey === t.item_key ? 'text-accent' : 'md:group-hover/row:invisible'}>
+                {nowKey === t.item_key ? '♪' : showAlbum ? i + 1 : (t.number ?? '')}
               </span>
               <Tooltip
                 content={twoTap ? 'What to do with it' : 'Play from here'}
@@ -787,7 +782,7 @@ function TrackList({
                       ? openQuickMenu(songTarget(t), e.currentTarget)
                       : void startPlaying(
                           libraryId,
-                          { kind: 'songs', rating_keys: tracks.map((x) => x.rating_key), start_rating_key: t.rating_key },
+                          { kind: 'songs', item_keys: tracks.map((x) => x.item_key), start_item_key: t.item_key },
                           t.album_title ?? null,
                         )
                   }
@@ -801,7 +796,7 @@ function TrackList({
               </Tooltip>
             </span>
             {/* (Play: the preview is in the song's menu instead.) */}
-            {previews && !play && <PlayButton libraryId={libraryId} ratingKey={t.rating_key} title={t.title} size="size-7" />}
+            {previews && !play && <PlayButton libraryId={libraryId} itemKey={t.item_key} title={t.title} size="size-7" />}
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-1.5">
                 <button
@@ -820,7 +815,7 @@ function TrackList({
                   {[t.original_title, showAlbum ? t.album_title : null].filter(Boolean).join(' · ')}
                 </span>
               )}
-              {t.cover_of && <CoverOf libraryId={libraryId} trackKey={t.rating_key} cover={t.cover_of} />}
+              {t.cover_of && <CoverOf libraryId={libraryId} trackKey={t.item_key} cover={t.cover_of} />}
             </span>
             <Tooltip content="Last.fm listeners" className="hidden w-14 justify-end sm:inline-flex">
               <span className="text-xs text-muted tabular-nums">{formatCompact(t.popularity)}</span>
@@ -830,7 +825,7 @@ function TrackList({
                 <span className="text-xs text-muted tabular-nums">{t.listens ? `${formatCount(t.listens)}×` : ''}</span>
               </Tooltip>
             )}
-            <RateStars libraryId={libraryId} ratingKey={t.rating_key} value={t.user_rating} label={`Rate ${t.title}`} size="size-4" />
+            <RateStars libraryId={libraryId} itemKey={t.item_key} value={t.user_rating} label={`Rate ${t.title}`} size="size-4" />
             <span className="w-10 text-right text-xs text-muted tabular-nums">{formatDuration(t.duration_ms)}</span>
             <MoreButton
               target={songTarget(t)}
@@ -1098,11 +1093,11 @@ function Releases({
         >
           <ul className={ALBUM_GRIDS[size]}>
             {items.map((al) => (
-              <li key={al.rating_key}>
+              <li key={al.item_key}>
                 <Link
-                  to={`/library/albums/${al.rating_key}`}
+                  to={`/library/albums/${al.item_key}`}
                   className="group block"
-                  {...menuProps({ kind: 'album', libraryId, key: al.rating_key, title: al.title, artist, thumb: al.thumb })}
+                  {...menuProps({ kind: 'album', libraryId, key: al.item_key, title: al.title, artist, thumb: al.thumb })}
                 >
                   <VideoCover video={al.video}>
                     <Artwork
@@ -1122,7 +1117,7 @@ function Releases({
                   </span>
                   <RateStars
                     libraryId={libraryId}
-                    ratingKey={al.rating_key}
+                    itemKey={al.item_key}
                     value={al.user_rating}
                     label={`Rate ${al.title}`}
                     size="size-3.5"
@@ -1147,17 +1142,17 @@ function AppearsOn({ libraryId, artistKey, size }: { libraryId: number; artistKe
         {appears.data.albums.map((al) => {
           const songs = al.songs.map((s) => s.title)
           return (
-            <li key={al.rating_key}>
+            <li key={al.item_key}>
               <Link
-                to={`/library/albums/${al.rating_key}`}
+                to={`/library/albums/${al.item_key}`}
                 className="group block"
                 {...menuProps({
                   kind: 'album',
                   libraryId,
-                  key: al.rating_key,
+                  key: al.item_key,
                   title: al.title,
                   artist: al.artist_title,
-                  artistKey: al.artist_rating_key,
+                  artistKey: al.artist_item_key,
                   thumb: al.thumb,
                 })}
               >
@@ -1173,11 +1168,11 @@ function AppearsOn({ libraryId, artistKey, size }: { libraryId: number; artistKe
                 <div className="mt-2 truncate text-sm font-medium">{al.title}</div>
               </Link>
               <div className="truncate text-xs text-muted">
-                {al.artist_rating_key ? (
+                {al.artist_item_key ? (
                   <Link
-                    to={`/library/artists/${al.artist_rating_key}`}
+                    to={`/library/artists/${al.artist_item_key}`}
                     className="hover:text-text hover:underline"
-                    {...menuProps({ kind: 'artist', libraryId, key: al.artist_rating_key, title: al.artist_title ?? 'Artist' })}
+                    {...menuProps({ kind: 'artist', libraryId, key: al.artist_item_key, title: al.artist_title ?? 'Artist' })}
                   >
                     {al.artist_title}
                   </Link>
@@ -1218,7 +1213,7 @@ export function ArtistPage() {
 }
 
 type HeroArtist = {
-  rating_key: number
+  item_key: number
   title: string
   art: string | null
   fanart?: Schemas['ArtistFanartOut'] | null
@@ -1277,12 +1272,12 @@ const HERO_SIZING = {
 /** Play mode's artist header: the artist's picture from Plex (else fanart.tv's background), the
  * logo (else the name), and play and shuffle. Nothing to show: no header. */
 function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist: HeroArtist }) {
-  const fanart = `/api/libraries/${libraryId}/library/artists/${a.rating_key}/fanart`
+  const fanart = `/api/libraries/${libraryId}/library/artists/${a.item_key}/fanart`
   // (In the pictures' addresses: it changes when the owner chooses another, so that one shows.)
   const stamp = a.fanart?.version ? `?v=${a.fanart.version}` : ''
   const [background, setBackground] = useState<'fanart' | 'plex' | 'collage' | null>(() => heroPicture(a))
   // The collage's order: kept in this browser, so it's the same picture until it's shuffled.
-  const seedKey = `hero-collage:${libraryId}:${a.rating_key}`
+  const seedKey = `hero-collage:${libraryId}:${a.item_key}`
   const [seed, setSeed] = useState(() => Number(localStorage.getItem(seedKey)) || 1)
   const covers = useMemo(() => (background === 'collage' ? collageOf(heroCovers(a), seed) : []), [background, a, seed])
   const [logo, setLogo] = useState(a.fanart ? a.fanart.logo : true)
@@ -1321,7 +1316,7 @@ function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist: HeroA
   const src = background === 'fanart' ? `${fanart}/background${stamp}` : background === 'plex' ? imageUrl(libraryId, a.art, 1600) : null
   if (!src && covers.length === 0) return null
   const round = 'flex items-center justify-center rounded-full shadow-lg transition-transform hover:scale-105'
-  const menu = menuProps({ kind: 'artist', libraryId, key: a.rating_key, title: a.title })
+  const menu = menuProps({ kind: 'artist', libraryId, key: a.item_key, title: a.title })
   return (
     <div
       ref={setBox}
@@ -1400,7 +1395,7 @@ function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist: HeroA
         <span className={`absolute top-3 ${sizing ? 'right-14' : 'right-3'}`}>
           <ArtistHeaderButton
             libraryId={libraryId}
-            artist={a.rating_key}
+            artist={a.item_key}
             title={a.title}
             libraryPicture={a.art ? imageUrl(libraryId, a.art, 1600) : null}
             className="flex size-9 items-center justify-center rounded-full bg-black/35 text-white shadow-lg backdrop-blur transition-transform hover:scale-105"
@@ -1454,7 +1449,7 @@ function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist: HeroA
             <button
               type="button"
               aria-label={`Shuffle ${a.title}`}
-              onClick={() => void startPlaying(libraryId, { kind: 'artist', key: a.rating_key, shuffle: true }, a.title)}
+              onClick={() => void startPlaying(libraryId, { kind: 'artist', key: a.item_key, shuffle: true }, a.title)}
               className={`${round} size-11 bg-white/20 text-white backdrop-blur`}
             >
               <svg
@@ -1475,7 +1470,7 @@ function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist: HeroA
             <button
               type="button"
               aria-label={`Play ${a.title}`}
-              onClick={() => void startPlaying(libraryId, { kind: 'artist', key: a.rating_key }, a.title)}
+              onClick={() => void startPlaying(libraryId, { kind: 'artist', key: a.item_key }, a.title)}
               className={`${round} size-14 bg-accent text-on-accent`}
             >
               <svg viewBox="0 0 12 12" className="ml-0.5 size-5" aria-hidden>
@@ -1489,7 +1484,7 @@ function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist: HeroA
   )
 }
 
-type Step = { rating_key: number; title: string }
+type Step = { item_key: number; title: string }
 
 /** Previous and next, as subtle arrows in the margins either side of the page, halfway down
  * the window: placed from where the page's content really starts and ends (measured, so
@@ -1523,7 +1518,7 @@ function PageSteps({
   const step = (to: Step | null | undefined, side: 'previous' | 'next') =>
     to && fits ? (
       <Link
-        to={`${path}/${to.rating_key}`}
+        to={`${path}/${to.item_key}`}
         aria-label={`${side === 'previous' ? 'Previous' : 'Next'} ${what}: ${to.title}`}
         title={to.title}
         style={side === 'previous' ? { left: margins.left - ARROW_ROOM + ARROW_GAP } : { right: margins.right - ARROW_ROOM + ARROW_GAP }}
@@ -1552,7 +1547,7 @@ function PageSteps({
 /** Previous and next artist, by name as the library lists them. */
 function ArtistSteps({ libraryId, artistKey }: { libraryId: number; artistKey: number }) {
   const found = useArtistNeighbours(libraryId, artistKey)
-  useArtistsAhead(libraryId, [found.data?.previous?.rating_key, found.data?.next?.rating_key])
+  useArtistsAhead(libraryId, [found.data?.previous?.item_key, found.data?.next?.item_key])
   return <PageSteps what="artist" path="/library/artists" previous={found.data?.previous} next={found.data?.next} />
 }
 
@@ -1561,7 +1556,7 @@ function ArtistSteps({ libraryId, artistKey }: { libraryId: number; artistKey: n
 function AlbumSteps({ libraryId, albumKey, artistKey }: { libraryId: number; albumKey: number; artistKey: number }) {
   const artist = useArtist(libraryId, artistKey)
   const order = releaseGroups(artist.data?.albums ?? []).flatMap(([, items]) => items)
-  const i = order.findIndex((al) => al.rating_key === albumKey)
+  const i = order.findIndex((al) => al.item_key === albumKey)
   if (i < 0) return null
   return <PageSteps what="album" path="/library/albums" previous={order[i - 1]} next={order[i + 1]} />
 }
@@ -1658,7 +1653,7 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
             <h1 className="min-w-0 text-3xl font-bold tracking-tight">{a.title}</h1>
             {!play && (
               <MoreButton
-                target={{ kind: 'artist', libraryId, key: a.rating_key, title: a.title, thumb: a.thumb }}
+                target={{ kind: 'artist', libraryId, key: a.item_key, title: a.title, thumb: a.thumb }}
                 className="hidden md:flex"
               />
             )}
@@ -1667,7 +1662,7 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
             {(!play || !heroPicture(a)) && owner && (
               <ArtistHeaderButton
                 libraryId={libraryId}
-                artist={a.rating_key}
+                artist={a.item_key}
                 title={a.title}
                 libraryPicture={a.art ? imageUrl(libraryId, a.art, 1600) : null}
                 className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
@@ -1678,13 +1673,7 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
           {play && flag}
-          <RateStars
-            libraryId={libraryId}
-            ratingKey={a.rating_key}
-            value={a.user_rating}
-            label={`Rate the artist ${a.title}`}
-            size="size-5"
-          />
+          <RateStars libraryId={libraryId} itemKey={a.item_key} value={a.user_rating} label={`Rate the artist ${a.title}`} size="size-5" />
           <Tooltip content="The library’s play count or listens in your history, whichever is higher">
             <span>{formatCount(a.plays)} plays</span>
           </Tooltip>
@@ -1731,9 +1720,9 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
   const side = (
     <>
       <YourListens listens={a.your_listens} showSongs name={a.title} />
-      <BandMembers libraryId={libraryId} artistKey={a.rating_key} />
-      <ArtistCovers libraryId={libraryId} artistKey={a.rating_key} />
-      <SoundsLike libraryId={libraryId} artistKey={a.rating_key} />
+      <BandMembers libraryId={libraryId} artistKey={a.item_key} />
+      <ArtistCovers libraryId={libraryId} artistKey={a.item_key} />
+      <SoundsLike libraryId={libraryId} artistKey={a.item_key} />
       {a.similar.length > 0 && (
         <Card
           title="Similar artists"
@@ -1746,12 +1735,12 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
         >
           <ul className="flex flex-wrap gap-2">
             {a.similar.map((s) =>
-              s.rating_key ? (
+              s.item_key ? (
                 <li key={s.name}>
                   <Link
-                    to={`/library/artists/${s.rating_key}`}
+                    to={`/library/artists/${s.item_key}`}
                     className={`block ${pillClass('accent', 'md')}`}
-                    {...menuProps({ kind: 'artist', libraryId, key: s.rating_key, title: s.name })}
+                    {...menuProps({ kind: 'artist', libraryId, key: s.item_key, title: s.name })}
                   >
                     {s.name}
                   </Link>
@@ -1777,7 +1766,7 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
       <BackLink to="/library/artists" label="Library" />
       <ArtistSteps libraryId={libraryId} artistKey={artistKey} />
       {/* (Made afresh when the owner changes its picture or logo: it starts from what there is.) */}
-      {play && <ArtistHero key={`${a.rating_key}:${JSON.stringify(a.fanart ?? null)}`} libraryId={libraryId} artist={a} />}
+      {play && <ArtistHero key={`${a.item_key}:${JSON.stringify(a.fanart ?? null)}`} libraryId={libraryId} artist={a} />}
       {play ? (
         // Play: the widgets beside the header too, so the bio isn't as wide as the window.
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -1885,10 +1874,10 @@ function AlbumView({ libraryId, albumKey }: { libraryId: number; albumKey: numbe
 
   return (
     <>
-      {al.artist_rating_key ? (
+      {al.artist_item_key ? (
         <>
-          <BackLink to={`/library/artists/${al.artist_rating_key}`} label={al.artist_title ?? 'Artist'} />
-          <AlbumSteps libraryId={libraryId} albumKey={al.rating_key} artistKey={al.artist_rating_key} />
+          <BackLink to={`/library/artists/${al.artist_item_key}`} label={al.artist_title ?? 'Artist'} />
+          <AlbumSteps libraryId={libraryId} albumKey={al.item_key} artistKey={al.artist_item_key} />
         </>
       ) : (
         <BackLink to="/library/albums" label="Library" />
@@ -1905,7 +1894,7 @@ function AlbumView({ libraryId, albumKey }: { libraryId: number; albumKey: numbe
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
             <RateStars
               libraryId={libraryId}
-              ratingKey={al.rating_key}
+              itemKey={al.item_key}
               value={al.user_rating}
               label={`Rate the album ${al.title}`}
               size="size-5"
@@ -1931,10 +1920,10 @@ function AlbumView({ libraryId, albumKey }: { libraryId: number; albumKey: numbe
           </div>
           <PlayAlbum
             libraryId={libraryId}
-            albumKey={al.rating_key}
+            albumKey={al.item_key}
             title={al.title}
             artist={al.artist_title}
-            artistKey={al.artist_rating_key}
+            artistKey={al.artist_item_key}
             thumb={al.thumb}
           />
           <TagChips tags={al.tags} />
@@ -1991,11 +1980,11 @@ function SoundsLike({ libraryId, artistKey }: { libraryId: number; artistKey: nu
     >
       <ul className="flex flex-wrap gap-2">
         {found.data.map((s) => (
-          <li key={s.rating_key}>
+          <li key={s.item_key}>
             <Link
-              to={`/library/artists/${s.rating_key}`}
+              to={`/library/artists/${s.item_key}`}
               className={`block ${pillClass('accent', 'md')}`}
-              {...(s.rating_key ? menuProps({ kind: 'artist', libraryId, key: s.rating_key, title: s.name }) : {})}
+              {...(s.item_key ? menuProps({ kind: 'artist', libraryId, key: s.item_key, title: s.name }) : {})}
             >
               {s.name}
             </Link>

@@ -23,38 +23,38 @@ _ALBUMS = text(
     """
     UPDATE albums a SET popularity = s.p
     FROM (
-        SELECT album_rating_key, sum(popularity) AS p
+        SELECT album_item_key, sum(popularity) AS p
         FROM (
-            SELECT album_rating_key, popularity,
-                   row_number() OVER (PARTITION BY album_rating_key
+            SELECT album_item_key, popularity,
+                   row_number() OVER (PARTITION BY album_item_key
                                       ORDER BY popularity DESC) AS rn
             FROM tracks
             WHERE library_id = :library_id AND popularity IS NOT NULL
         ) ranked
         WHERE rn <= :top_n
-        GROUP BY album_rating_key
+        GROUP BY album_item_key
     ) s
     WHERE a.library_id = :library_id
-      AND a.rating_key = s.album_rating_key
+      AND a.item_key = s.album_item_key
       AND a.popularity IS DISTINCT FROM s.p
     """
 )
 
 # Per-artist sum of the top N songs; shared by the update and the settings preview.
 _ARTIST_SCORES = """
-    SELECT artist_rating_key, sum(p) AS p
+    SELECT artist_item_key, sum(p) AS p
     FROM (
-        SELECT artist_rating_key, p,
-               row_number() OVER (PARTITION BY artist_rating_key ORDER BY p DESC) AS rn
+        SELECT artist_item_key, p,
+               row_number() OVER (PARTITION BY artist_item_key ORDER BY p DESC) AS rn
         FROM (
-            SELECT artist_rating_key, title_norm, max(popularity) AS p
+            SELECT artist_item_key, title_norm, max(popularity) AS p
             FROM tracks
             WHERE library_id = :library_id AND popularity IS NOT NULL
-            GROUP BY artist_rating_key, title_norm
+            GROUP BY artist_item_key, title_norm
         ) songs
     ) ranked
     WHERE rn <= :top_n
-    GROUP BY artist_rating_key
+    GROUP BY artist_item_key
 """
 
 _ARTISTS = text(
@@ -62,7 +62,7 @@ _ARTISTS = text(
     UPDATE artists a SET popularity = s.p
     FROM ({_ARTIST_SCORES}) s
     WHERE a.library_id = :library_id
-      AND a.rating_key = s.artist_rating_key
+      AND a.item_key = s.artist_item_key
       AND a.popularity IS DISTINCT FROM s.p
     """  # noqa: S608 - constant SQL fragment, values are bound parameters
 )
@@ -75,22 +75,22 @@ VARIOUS_ARTISTS_TITLES = ("various artists", "various", "va")
 _PREVIEW = text(
     f"""
     WITH visible AS (
-        SELECT a.rating_key, a.title, a.popularity
+        SELECT a.item_key, a.title, a.popularity
         FROM artists a
         JOIN user_item_state s
-          ON s.user_id = :user_id AND s.library_id = a.library_id AND s.rating_key = a.rating_key
+          ON s.user_id = :user_id AND s.library_id = a.library_id AND s.item_key = a.item_key
         WHERE a.library_id = :library_id AND a.section_key = ANY(:sections)
           AND lower(btrim(a.title)) <> ALL(:various_titles)
           AND a.mbid IS DISTINCT FROM :various_mbid
     ),
     current AS (
-        SELECT rating_key, rank() OVER (ORDER BY popularity DESC NULLS LAST) AS current_rank
+        SELECT item_key, rank() OVER (ORDER BY popularity DESC NULLS LAST) AS current_rank
         FROM visible
     )
-    SELECT v.rating_key, v.title, scores.p AS popularity, c.current_rank
+    SELECT v.item_key, v.title, scores.p AS popularity, c.current_rank
     FROM visible v
-    JOIN ({_ARTIST_SCORES}) scores ON scores.artist_rating_key = v.rating_key
-    JOIN current c ON c.rating_key = v.rating_key
+    JOIN ({_ARTIST_SCORES}) scores ON scores.artist_item_key = v.item_key
+    JOIN current c ON c.item_key = v.item_key
     ORDER BY scores.p DESC, v.title
     LIMIT :limit
     """  # noqa: S608 - constant SQL fragment, values are bound parameters
@@ -99,7 +99,7 @@ _PREVIEW = text(
 
 @dataclass(frozen=True)
 class PreviewRow:
-    rating_key: int
+    item_key: int
     title: str
     popularity: int
     current_rank: int

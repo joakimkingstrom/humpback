@@ -70,7 +70,7 @@ async def new_releases(
         items=[
             NewReleaseOut(
                 **_release_out(r).model_dump(),
-                artist=ReleaseArtistOut(rating_key=a.rating_key, name=a.name, thumb=a.thumb),
+                artist=ReleaseArtistOut(item_key=a.item_key, name=a.name, thumb=a.thumb),
                 upcoming=r.released is not None and r.released > today,
             )
             for r, a in found
@@ -114,7 +114,7 @@ async def missing_releases(
     return MissingReleasesOut(
         artists=[
             MissingArtistOut(
-                rating_key=a.rating_key,
+                item_key=a.item_key,
                 name=a.name,
                 thumb=a.thumb,
                 releases=[_release_out(r) for r in a.releases],

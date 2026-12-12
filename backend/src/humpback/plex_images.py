@@ -32,7 +32,7 @@ def images_dir(settings: Settings) -> Path:
     return settings.data_dir / "cache" / "images"
 
 
-def rating_key(path: str) -> int | None:
+def item_key(path: str) -> int | None:
     """The library item a keepable artwork path is of (None: not one that's kept)."""
     found = KEPT.match(path)
     return int(found[1]) if found else None

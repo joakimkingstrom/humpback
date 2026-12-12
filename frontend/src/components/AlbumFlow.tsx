@@ -49,7 +49,7 @@ import { menuProps } from '../player/quickMenu'
 
 /** What the views need of an album (as Library → Albums and the artist page list them). */
 export type FlowAlbum = {
-  rating_key: number
+  item_key: number
   title: string
   thumb?: string | null
   year?: number | null
@@ -58,12 +58,12 @@ export type FlowAlbum = {
   plays?: number | null
   /** Where it stands among the albums played, 0 the least to 1 the most (none: not played). */
   play_rank?: number | null
-  artist_rating_key?: number | null
+  artist_item_key?: number | null
   artist_title?: string | null
 }
 
 /** What an album is until its page arrives: a blank sleeve. */
-const placeholder = (index: number): FlowAlbum => ({ rating_key: -1 - index, title: '' })
+const placeholder = (index: number): FlowAlbum => ({ item_key: -1 - index, title: '' })
 
 /** The look, as chosen in docs/mockups/album-browser.html ("Tune the look"; sizes are in
  * covers, angles in degrees, times in milliseconds). */
@@ -169,8 +169,8 @@ export function AlbumFlow({
   const [start] = useState(() => {
     const spot = remember ? savedSpot(remember) : null
     if (!spot) return 0
-    if (albums[spot.index]?.rating_key === spot.key) return spot.index
-    const found = albums.findIndex((a) => a?.rating_key === spot.key)
+    if (albums[spot.index]?.item_key === spot.key) return spot.index
+    const found = albums.findIndex((a) => a?.item_key === spot.key)
     return found >= 0 ? found : Math.min(spot.index, Math.max(0, albums.length - 1))
   })
   const [target, setTarget] = useState(start)
@@ -541,7 +541,7 @@ export function AlbumFlow({
   // Remembered: the album it's on, for coming back.
   useEffect(() => {
     // (An album not fetched yet has no key: it's found again by its position.)
-    if (remember) saveSpot(remember, { key: loaded?.rating_key ?? -1, index: current })
+    if (remember) saveSpot(remember, { key: loaded?.item_key ?? -1, index: current })
   }, [remember, loaded, current])
 
   // The albums in view, fetched (their pages, once they've stayed in view a moment).
@@ -556,7 +556,7 @@ export function AlbumFlow({
     const [from, to] = mode === 'crate' ? range : [flipped!, flipped!]
     const out: number[][] = []
     for (let b = Math.floor(from / BATCH); b <= Math.floor(to / BATCH); b++) {
-      const keys = albums.slice(b * BATCH, b * BATCH + BATCH).flatMap((a) => (a ? [a.rating_key] : []))
+      const keys = albums.slice(b * BATCH, b * BATCH + BATCH).flatMap((a) => (a ? [a.item_key] : []))
       if (keys.length > 0) out.push(keys)
     }
     return out
@@ -571,24 +571,24 @@ export function AlbumFlow({
   const studios = new Map<number, string | null>()
   for (const q of lists)
     for (const a of q.data?.albums ?? []) {
-      tracks.set(a.rating_key, a.tracks)
-      studios.set(a.rating_key, a.studio ?? null)
+      tracks.set(a.item_key, a.tracks)
+      studios.set(a.item_key, a.studio ?? null)
     }
   /** An album's back, once its colour and track list are known (drawn once, then kept). */
   // (Flipped and brought close, it's drawn three times as big: its text sharp.)
   const backOf = (a: FlowAlbum, big = false): string | null => {
-    const key = `${libraryId}:${a.rating_key}${big ? ':big' : ''}`
+    const key = `${libraryId}:${a.item_key}${big ? ':big' : ''}`
     if (backCache.has(key)) return backCache.get(key)!
-    const colour = colours.get(a.rating_key)
+    const colour = colours.get(a.item_key)
     if (!colour || !listsSettled) return null
     const url = sleeveBack({
-      seed: a.rating_key,
+      seed: a.item_key,
       colour,
       title: a.title,
       artist: a.artist_title,
       year: a.year,
-      tracks: tracks.get(a.rating_key) ?? null,
-      studio: studios.get(a.rating_key),
+      tracks: tracks.get(a.item_key) ?? null,
+      studio: studios.get(a.item_key),
       scale: big ? 3 : 1,
     })
     if (url) backCache.set(key, url)
@@ -626,7 +626,7 @@ export function AlbumFlow({
   }, [])
   const openRef = useRef<number | null>(null)
   useEffect(() => {
-    openRef.current = loaded?.rating_key ?? null
+    openRef.current = loaded?.item_key ?? null
   })
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -665,7 +665,7 @@ export function AlbumFlow({
     setAsking(false)
     if (open === null) return // closed: just told
     const front = albumsRef.current[Math.round(goal.current)]
-    if (open && front) navigate(`/library/albums/${front.rating_key}`)
+    if (open && front) navigate(`/library/albums/${front.item_key}`)
     else if (!open) flipFront()
   }
   const drag = useRef<{
@@ -743,7 +743,7 @@ export function AlbumFlow({
         openTimer.current = window.setTimeout(() => {
           lastClick.current = null
           if (!albumsRef.current[s.on!]) return
-          if (hintSeen()) navigate(`/library/albums/${albumsRef.current[s.on!]!.rating_key}`)
+          if (hintSeen()) navigate(`/library/albums/${albumsRef.current[s.on!]!.item_key}`)
           else setAsking(true) // the first time: say what a click and a double click do
         }, LOOK.doubleClick)
       }
@@ -822,14 +822,14 @@ export function AlbumFlow({
             const a = albums[i] ?? placeholder(i)
             return (
               <Sleeve
-                key={a.rating_key}
+                key={a.item_key}
                 index={i}
                 libraryId={libraryId}
                 album={a}
                 mode={mode}
                 wear={mode === 'crate' ? wearLevel(a.plays, a.play_rank) : 0}
                 sealed={mode === 'crate' && Boolean(albums[i]) && !a.plays}
-                colour={colours.get(a.rating_key) ?? null}
+                colour={colours.get(a.item_key) ?? null}
                 back={(mode === 'crate' || flipped === i) && albums[i] ? backOf(a, flipped === i) : null}
                 register={register}
                 onColour={onColour}
@@ -843,7 +843,7 @@ export function AlbumFlow({
                 <div
                   className="flow-label"
                   style={{
-                    background: rgb(colours.get(albums[flipped]!.rating_key) ?? NO_COLOUR),
+                    background: rgb(colours.get(albums[flipped]!.item_key) ?? NO_COLOUR),
                     inset: `${labelInset(recordInches(albums[flipped]!.release_type))}%`,
                   }}
                 >
@@ -855,10 +855,10 @@ export function AlbumFlow({
         </div>
         {turned && flipped !== null && albums[flipped] && (
           <BackSongs
-            key={albums[flipped]!.rating_key}
+            key={albums[flipped]!.item_key}
             libraryId={libraryId}
             album={albums[flipped]!}
-            tracks={tracks.get(albums[flipped]!.rating_key) ?? []}
+            tracks={tracks.get(albums[flipped]!.item_key) ?? []}
             sleeve={sleeveOf}
             index={flipped}
             stage={stageRef}
@@ -897,15 +897,15 @@ export function AlbumFlow({
       <div className="grid justify-items-center gap-1.5 text-center">
         {loaded ? (
           <Link
-            to={`/library/albums/${album.rating_key}`}
+            to={`/library/albums/${album.item_key}`}
             className="max-w-full truncate font-display text-lg font-semibold hover:underline"
             {...menuProps({
               kind: 'album',
               libraryId,
-              key: album.rating_key,
+              key: album.item_key,
               title: album.title,
               artist: album.artist_title,
-              artistKey: album.artist_rating_key,
+              artistKey: album.artist_item_key,
               thumb: album.thumb,
             })}
           >
@@ -917,11 +917,11 @@ export function AlbumFlow({
         <p className="flex max-w-full flex-wrap items-center justify-center gap-x-1.5 text-sm text-muted">
           {showArtist && album.artist_title && (
             <>
-              {album.artist_rating_key ? (
+              {album.artist_item_key ? (
                 <Link
-                  to={`/library/artists/${album.artist_rating_key}`}
+                  to={`/library/artists/${album.artist_item_key}`}
                   className="hover:text-text hover:underline"
-                  {...menuProps({ kind: 'artist', libraryId, key: album.artist_rating_key, title: album.artist_title })}
+                  {...menuProps({ kind: 'artist', libraryId, key: album.artist_item_key, title: album.artist_title })}
                 >
                   {album.artist_title}
                 </Link>
@@ -953,7 +953,7 @@ export function AlbumFlow({
         {loaded && (
           <RateStars
             libraryId={libraryId}
-            ratingKey={album.rating_key}
+            itemKey={album.item_key}
             value={album.user_rating ?? null}
             label={`Rate ${album.title}`}
             size="size-4"
@@ -1010,12 +1010,12 @@ const Sleeve = memo(function Sleeve({
 }) {
   const src = imageUrl(libraryId, album.thumb, 512)
   const tone = colour ?? NO_COLOUR
-  const overlay = !sealed && wear ? wearOverlay(album.rating_key, wear) : null
+  const overlay = !sealed && wear ? wearOverlay(album.item_key, wear) : null
   // Still sealed: in plastic a little bigger than the album, each with its own kind of sleeve and reflection.
-  const plastic = sealed ? plasticSleeve(plasticKind(album.rating_key).type, album.rating_key) : null
+  const plastic = sealed ? plasticSleeve(plasticKind(album.item_key).type, album.item_key) : null
   return (
     <>
-      <div ref={(n) => register(index, 'el', n)} data-index={index} data-key={album.rating_key} aria-hidden className="flow-item">
+      <div ref={(n) => register(index, 'el', n)} data-index={index} data-key={album.item_key} aria-hidden className="flow-item">
         <div className="flow-sleeve" style={{ background: rgb(tone, 0.6) }}>
           {src ? (
             <img
@@ -1026,7 +1026,7 @@ const Sleeve = memo(function Sleeve({
               draggable={false}
               onLoad={(e) => {
                 const found = mainColour(e.currentTarget)
-                if (found) onColour(album.rating_key, found)
+                if (found) onColour(album.item_key, found)
               }}
               style={{ filter: mode === 'crate' ? wornFilter(wear) : undefined }}
             />
@@ -1057,7 +1057,7 @@ const Sleeve = memo(function Sleeve({
             }}
           >
             <img src={plastic.url} alt="" draggable={false} />
-            <div className="flow-glare" style={glareStyle(plasticKind(album.rating_key).glare)} />
+            <div className="flow-glare" style={glareStyle(plasticKind(album.item_key).glare)} />
           </div>
         )}
         <div ref={(n) => register(index, 'shade', n)} className="flow-shade" />
@@ -1082,8 +1082,8 @@ const Sleeve = memo(function Sleeve({
  * song. (The back is a picture; these sit on its rows.) */
 /** The album's record, as it's pressed (vinylOf): black, or coloured. */
 function recordLook(a: FlowAlbum): string {
-  const pressed = vinylOf(a.rating_key, a.title, a.year)
-  return vinylLook(a.rating_key, pressed.coloured, pressed.kind)
+  const pressed = vinylOf(a.item_key, a.title, a.year)
+  return vinylLook(a.item_key, pressed.coloured, pressed.kind)
 }
 
 function BackSongs({
@@ -1096,7 +1096,7 @@ function BackSongs({
 }: {
   libraryId: number
   album: FlowAlbum
-  tracks: { title: string; rating_key?: number }[]
+  tracks: { title: string; item_key?: number }[]
   sleeve: (index: number) => HTMLElement | null
   index: number
   stage: RefObject<HTMLDivElement | null>
@@ -1127,7 +1127,7 @@ function BackSongs({
     >
       {backRows(tracks.length).map(({ k, x, y, row, width }) => {
         const t = tracks[k]
-        if (t.rating_key === undefined) return null
+        if (t.item_key === undefined) return null
         return (
           <button
             key={k}
@@ -1135,7 +1135,7 @@ function BackSongs({
             role="listitem"
             aria-label={`Play ${t.title}`}
             onPointerDown={(e) => e.stopPropagation()}
-            onClick={() => void play(libraryId, { kind: 'album', key: album.rating_key, start_rating_key: t.rating_key }, album.title)}
+            onClick={() => void play(libraryId, { kind: 'album', key: album.item_key, start_item_key: t.item_key }, album.title)}
             className="pointer-events-auto absolute rounded-sm hover:bg-white/15 focus-visible:bg-white/15 focus-visible:outline-2 focus-visible:outline-white"
             style={{ left: pct(x - 5), top: pct(y - 12), width: pct(width + 8), height: pct(Math.max(14, row - 1)) }}
           />

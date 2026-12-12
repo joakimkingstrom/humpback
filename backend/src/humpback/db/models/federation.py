@@ -166,12 +166,12 @@ class SharedItem(Base):
 
     __tablename__ = "shared_items"
     __table_args__ = (
-        PrimaryKeyConstraint("library_id", "rating_key", "peer_id"),
+        PrimaryKeyConstraint("library_id", "item_key", "peer_id"),
         Index("ix_shared_items_peer", "peer_id", "kind"),
     )
 
     library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
-    rating_key: Mapped[int] = mapped_column(BigInteger)
+    item_key: Mapped[int] = mapped_column(BigInteger)
     peer_id: Mapped[int] = mapped_column(ForeignKey("peers.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(String(8))  # artist | album | track
     remote_key: Mapped[int] = mapped_column(BigInteger)
@@ -229,7 +229,7 @@ class NetworkAnalysis(Base):
     library_id: Mapped[int] = mapped_column(
         ForeignKey("libraries.id", ondelete="CASCADE"), primary_key=True
     )
-    rating_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    item_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     key_id: Mapped[str] = mapped_column(String(32), index=True)  # the server that gave it
     audio_id: Mapped[str] = mapped_column(Text)
     got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
@@ -247,7 +247,7 @@ class NetworkAnalysisOffer(Base):
     library_id: Mapped[int] = mapped_column(
         ForeignKey("libraries.id", ondelete="CASCADE"), primary_key=True
     )
-    rating_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    item_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     key_id: Mapped[str] = mapped_column(String(32), primary_key=True, index=True)
     audio_id: Mapped[str] = mapped_column(Text)
     measures: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
@@ -315,7 +315,7 @@ class NetworkFilled(Base):
     library_id: Mapped[int] = mapped_column(
         ForeignKey("libraries.id", ondelete="CASCADE"), primary_key=True
     )
-    rating_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    item_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     kind: Mapped[str] = mapped_column(
         String(16), primary_key=True
     )  # similar | styles | moods | popularity

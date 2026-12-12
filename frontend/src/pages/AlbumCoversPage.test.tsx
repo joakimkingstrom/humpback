@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AlbumCovers } from './AlbumCoversPage'
 
 const dummy = {
-  rating_key: 202,
+  item_key: 202,
   title: 'Dummy',
   artist: 'Portishead',
   year: 1994,
@@ -18,7 +18,7 @@ const dummy = {
   applied_at: null,
 }
 const oknotok = {
-  rating_key: 201,
+  item_key: 201,
   title: 'OK Computer OKNOTOK',
   artist: 'Radiohead',
   year: 2017,
@@ -192,7 +192,7 @@ describe('Album covers', () => {
       show: 'needs',
       low_px: 600,
       sources: ['deezer', 'itunes', 'tidal', 'coverartarchive'],
-      rating_keys: null,
+      item_keys: null,
     })
   })
 
@@ -211,7 +211,7 @@ describe('Album covers', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Apply to 2' }))
     await vi.waitFor(() => expect(requests('/api/libraries/1/artwork/albums/best')).toHaveLength(1))
     const [ticked] = requests('/api/libraries/1/artwork/albums/best')
-    expect(await (ticked[0] as Request).clone().json()).toMatchObject({ rating_keys: [202, 201] })
+    expect(await (ticked[0] as Request).clone().json()).toMatchObject({ item_keys: [202, 201] })
     expect(await screen.findByText('Applying best matches…')).toBeInTheDocument()
 
     // Fine covers: an upgrade, where a bigger one is found.
@@ -250,7 +250,7 @@ describe('Album covers', () => {
       show: 'needs',
       low_px: 600,
       sources: ['itunes', 'tidal', 'coverartarchive'],
-      rating_keys: null,
+      item_keys: null,
     })
     await vi.waitFor(async () => {
       const [put] = requests('/api/auth/me/preferences').at(-1) ?? []
@@ -290,7 +290,7 @@ describe('Album covers', () => {
       show: 'needs',
       low_px: 600,
       sources: ['itunes', 'coverartarchive'],
-      rating_keys: null,
+      item_keys: null,
     })
     // Tidal stays chosen for when it's set up.
     await vi.waitFor(async () => {

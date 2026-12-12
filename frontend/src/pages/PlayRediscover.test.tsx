@@ -4,13 +4,13 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } })
-const song = (rating_key: number, title: string, extra: object = {}) => ({
-  rating_key,
+const song = (item_key: number, title: string, extra: object = {}) => ({
+  item_key,
   title,
   artist: 'Portishead',
   album: 'Dummy',
-  album_rating_key: 202,
-  artist_rating_key: 101,
+  album_item_key: 202,
+  artist_item_key: 101,
   thumb: null,
   rating: 10,
   plays: 12,
@@ -91,7 +91,7 @@ it("lists what's worth finding again, to play: from a track, all of it, or shuff
   expect(screen.queryByText('Karma Police')).toBeNull()
 
   fireEvent.click(within(forgotten).getByRole('button', { name: 'Play Roads' }))
-  await waitFor(() => expect(queued.at(-1)).toMatchObject({ kind: 'songs', rating_keys: [304, 305, 306], start_rating_key: 305 }))
+  await waitFor(() => expect(queued.at(-1)).toMatchObject({ kind: 'songs', item_keys: [304, 305, 306], start_item_key: 305 }))
   fireEvent.click(within(forgotten).getByRole('button', { name: 'Shuffle Forgotten favourites' }))
-  await waitFor(() => expect(queued.at(-1)).toMatchObject({ kind: 'songs', rating_keys: [304, 305, 306], shuffle: true }))
+  await waitFor(() => expect(queued.at(-1)).toMatchObject({ kind: 'songs', item_keys: [304, 305, 306], shuffle: true }))
 })

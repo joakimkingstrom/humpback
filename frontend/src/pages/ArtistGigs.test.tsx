@@ -31,7 +31,7 @@ const gig = {
   price_min: 65,
   price_max: 120,
   currency: 'GBP',
-  artists: [{ name: 'Radiohead', headliner: true, library_id: 1, rating_key: 100 }],
+  artists: [{ name: 'Radiohead', headliner: true, library_id: 1, item_key: 100 }],
   performers: [{ name: 'Radiohead', headliner: true }],
 }
 let gigs: unknown[] = [gig]
@@ -69,7 +69,7 @@ beforeEach(() => {
           })
         case '/api/libraries/1/library/artists/100':
           return json({
-            rating_key: 100,
+            item_key: 100,
             title: 'Radiohead',
             thumb: null,
             popularity: null,
@@ -83,7 +83,7 @@ beforeEach(() => {
             albums: [],
             top_tracks: [
               {
-                rating_key: 300,
+                item_key: 300,
                 title: 'Paranoid Android',
                 original_title: null,
                 disc: 1,
@@ -92,14 +92,14 @@ beforeEach(() => {
                 popularity: null,
                 user_rating: null,
                 plays: 0,
-                album_rating_key: 200,
+                album_item_key: 200,
                 album_title: 'OK Computer',
                 album_thumb: null,
                 listens: 0,
                 seen_live: 2,
               },
               {
-                rating_key: 301,
+                item_key: 301,
                 title: 'Airbag',
                 original_title: null,
                 disc: 1,
@@ -108,7 +108,7 @@ beforeEach(() => {
                 popularity: null,
                 user_rating: null,
                 plays: 0,
-                album_rating_key: 200,
+                album_item_key: 200,
                 album_title: 'OK Computer',
                 album_thumb: null,
                 listens: 0,
@@ -135,8 +135,8 @@ beforeEach(() => {
               source: 'setlistfm',
               url: null,
               artists: [
-                { name: 'Radiohead', library_id: 1, rating_key: 100 },
-                { name: 'Young Fathers', library_id: null, rating_key: null },
+                { name: 'Radiohead', library_id: 1, item_key: 100 },
+                { name: 'Young Fathers', library_id: null, item_key: null },
               ],
               setlists: [
                 {

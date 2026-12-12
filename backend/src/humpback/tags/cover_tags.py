@@ -29,13 +29,13 @@ async def plan(db: AsyncSession, library_id: int) -> list[Planned]:
             MediaFile.path,
             MediaFile.tags,
             MediaFile.reader,
-            Track.rating_key,
+            Track.item_key,
             Track.cover_of,
             Track.cover_of_mbid,
         )
         .join(
             Track,
-            (Track.library_id == MediaFile.library_id) & (Track.rating_key == MediaFile.rating_key),
+            (Track.library_id == MediaFile.library_id) & (Track.item_key == MediaFile.item_key),
         )
         .where(
             MediaFile.library_id == library_id,
@@ -45,18 +45,18 @@ async def plan(db: AsyncSession, library_id: int) -> list[Planned]:
         .order_by(MediaFile.path)
     )
     out: list[Planned] = []
-    for file_id, path, tags, reader, rating_key, original_artist, mbid in rows.all():
+    for file_id, path, tags, reader, item_key, original_artist, mbid in rows.all():
         new = clean(FIELD, original_artist)
         old = clean(FIELD, (tags or {}).get(FIELD))
         unknown = FIELD in unread_fields(reader)
         renamed = new != old or unknown
         if renamed:
-            out.append(Planned(file_id, path, rating_key, FIELD, old, new, unknown))
+            out.append(Planned(file_id, path, item_key, FIELD, old, new, unknown))
         # The ID goes with the name: written when it's known, and an ID for another name
         # taken out. With the name as it was and no ID known, the file's own stays.
         new_id = clean(ID_FIELD, mbid)
         old_id = clean(ID_FIELD, (tags or {}).get(ID_FIELD))
         unknown = ID_FIELD in unread_fields(reader)
         if (new_id and (new_id != old_id or unknown)) or (not new_id and old_id and renamed):
-            out.append(Planned(file_id, path, rating_key, ID_FIELD, old_id, new_id, unknown))
+            out.append(Planned(file_id, path, item_key, ID_FIELD, old_id, new_id, unknown))
     return out

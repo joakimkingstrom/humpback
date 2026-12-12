@@ -40,7 +40,7 @@ async def heard_lately(
         func.coalesce(UserItemState.last_listened_at, epoch),
     )
     rows = await db.execute(
-        select(UserItemState.rating_key, last).where(
+        select(UserItemState.item_key, last).where(
             UserItemState.user_id == user_id,
             UserItemState.library_id == us.library_id,
             UserItemState.item_type == "track",

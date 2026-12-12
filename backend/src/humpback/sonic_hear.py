@@ -88,7 +88,7 @@ async def _draw(
             Track,
             and_(
                 Track.library_id == TrackAnalysis.library_id,
-                Track.rating_key == TrackAnalysis.rating_key,
+                Track.item_key == TrackAnalysis.item_key,
             ),
         )
         .where(TrackAnalysis.library_id == library_id)
@@ -148,7 +148,7 @@ async def next_round(
         return None
     audio, at, guess = drawn
     key = await db.scalar(
-        select(func.min(TrackAnalysis.rating_key)).where(
+        select(func.min(TrackAnalysis.item_key)).where(
             TrackAnalysis.library_id == library_id, TrackAnalysis.audio_id == audio
         )
     )
@@ -159,7 +159,7 @@ async def next_round(
         user_id=user_id,
         library_id=library_id,
         name=name,
-        rating_key=key,
+        item_key=key,
         audio_id=audio,
         at=at,
         guess=guess,

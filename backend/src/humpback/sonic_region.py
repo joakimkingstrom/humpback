@@ -39,9 +39,9 @@ async def _audio(db: AsyncSession, library_id: int, artists: list[int]) -> list[
         .join(
             Track,
             (Track.library_id == TrackAnalysis.library_id)
-            & (Track.rating_key == TrackAnalysis.rating_key),
+            & (Track.item_key == TrackAnalysis.item_key),
         )
-        .where(TrackAnalysis.library_id == library_id, Track.artist_rating_key.in_(artists))
+        .where(TrackAnalysis.library_id == library_id, Track.artist_item_key.in_(artists))
         .distinct()
     )
     return list(rows)
@@ -75,7 +75,7 @@ async def tracks(
         for start in range(0, len(found), 20_000):
             out.extend(
                 await db.scalars(
-                    select(TrackAnalysis.rating_key).where(
+                    select(TrackAnalysis.item_key).where(
                         TrackAnalysis.library_id == library_id,
                         TrackAnalysis.audio_id.in_(found[start : start + 20_000]),
                     )

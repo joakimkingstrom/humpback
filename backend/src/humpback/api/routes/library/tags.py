@@ -32,25 +32,25 @@ async def list_tags(
     us = await get_connection(db, user, library_id)
     state, cond, where = visible(Artist, user.id, us)
     # Each artist's own tags, plus their albums' tags, as (artist, tag) pairs.
-    own = select(ItemTag.rating_key.label("artist_key"), ItemTag.tag_id).where(
+    own = select(ItemTag.item_key.label("artist_key"), ItemTag.tag_id).where(
         ItemTag.library_id == us.library_id
     )
     via_albums = (
-        select(Album.artist_rating_key.label("artist_key"), ItemTag.tag_id)
+        select(Album.artist_item_key.label("artist_key"), ItemTag.tag_id)
         .join(
             ItemTag,
-            and_(ItemTag.library_id == Album.library_id, ItemTag.rating_key == Album.rating_key),
+            and_(ItemTag.library_id == Album.library_id, ItemTag.item_key == Album.item_key),
         )
-        .where(Album.library_id == us.library_id, Album.artist_rating_key.is_not(None))
+        .where(Album.library_id == us.library_id, Album.artist_item_key.is_not(None))
     )
     pairs = own.union(via_albums).subquery()
-    count = func.count(Artist.rating_key)
+    count = func.count(Artist.item_key)
     rows = await db.execute(
         select(Tag.id, Tag.kind, Tag.name, count)
         .join(pairs, pairs.c.tag_id == Tag.id)
         .join(
             Artist,
-            and_(Artist.library_id == Tag.library_id, Artist.rating_key == pairs.c.artist_key),
+            and_(Artist.library_id == Tag.library_id, Artist.item_key == pairs.c.artist_key),
         )
         .join(state, cond)
         .where(*where, Tag.library_id == us.library_id, Tag.kind == kind)
@@ -93,7 +93,7 @@ async def get_tag(
         select(Artist, state.user_rating, plays_of(state), album_count(user.id, us))
         .join(state, cond)
         .where(*artist_filters)
-        .order_by(*artist_orders[sort], Artist.rating_key)
+        .order_by(*artist_orders[sort], Artist.item_key)
         .limit(TAG_PAGE_LIMIT)
     )
 
@@ -101,8 +101,8 @@ async def get_tag(
     a_state, a_cond, a_where = visible(Album, user.id, us)
     album_filters = (
         *a_where,
-        Album.rating_key.in_(
-            select(ItemTag.rating_key).where(
+        Album.item_key.in_(
+            select(ItemTag.item_key).where(
                 ItemTag.library_id == us.library_id, ItemTag.tag_id == tag_id
             )
         ),
@@ -125,11 +125,11 @@ async def get_tag(
                 owner,
                 and_(
                     owner.library_id == Album.library_id,
-                    owner.rating_key == Album.artist_rating_key,
+                    owner.item_key == Album.artist_item_key,
                 ),
             )
             .where(*album_filters)
-            .order_by(*album_orders[sort], Album.rating_key)
+            .order_by(*album_orders[sort], Album.item_key)
             .limit(TAG_PAGE_LIMIT)
         )
     ).all()
@@ -143,7 +143,7 @@ async def get_tag(
         artists=[artist_summary(r) for r in artist_rows.all()],
         albums=[
             TagAlbum(
-                rating_key=a.rating_key,
+                item_key=a.item_key,
                 title=a.title,
                 year=a.year,
                 thumb=a.thumb,
@@ -153,7 +153,7 @@ async def get_tag(
                 user_rating=rating,
                 plays=plays,
                 release_type=a.release_type,
-                artist_rating_key=a.artist_rating_key,
+                artist_item_key=a.artist_item_key,
                 artist_title=artist_title,
             )
             for a, rating, plays, artist_title in album_rows
@@ -169,13 +169,13 @@ async def _related_tags(
     (the ones you can see), with how many items share them."""
     other = aliased(ItemTag)
     mine = aliased(ItemTag)
-    shared = func.count(other.rating_key)
+    shared = func.count(other.item_key)
     rows = await db.execute(
         select(Tag.id, Tag.kind, Tag.name, shared)
         .select_from(mine)
         .join(
             other,
-            and_(other.library_id == mine.library_id, other.rating_key == mine.rating_key),
+            and_(other.library_id == mine.library_id, other.item_key == mine.item_key),
         )
         .join(Tag, Tag.id == other.tag_id)
         .join(
@@ -183,7 +183,7 @@ async def _related_tags(
             and_(
                 UserItemState.user_id == user_id,
                 UserItemState.library_id == mine.library_id,
-                UserItemState.rating_key == mine.rating_key,
+                UserItemState.item_key == mine.item_key,
                 UserItemState.section_key.in_(us.music_section_keys),
             ),
         )

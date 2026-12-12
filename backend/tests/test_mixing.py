@@ -59,7 +59,7 @@ def test_what_follows_is_likelier_never_ruled_out() -> None:
 
 def test_the_radio_leans_towards_what_follows_well() -> None:
     songs = [
-        Song(rating_key=k, title=f"Track {k}", artist_key=k, artist="A", album=None, thumb=None,
+        Song(item_key=k, title=f"Track {k}", artist_key=k, artist="A", album=None, thumb=None,
              duration_ms=None, popularity=0, rating=None)
         for k in (1, 2, 3)
     ]  # fmt: skip
@@ -73,11 +73,11 @@ def test_the_radio_leans_towards_what_follows_well() -> None:
     for _ in range(600):
         found = _choose(songs, Dials(), rng, None, last, known)
         assert found is not None
-        picked[found.rating_key] += 1
+        picked[found.item_key] += 1
     assert picked[1] > 3 * picked[2] and picked[2] > 50 and picked[3] > 50
     # Nothing known of the last track: all the same.
     even = Counter(
-        s.rating_key
+        s.item_key
         for s in (_choose(songs, Dials(), rng, None, None, known) for _ in range(600))
         if s
     )
@@ -90,13 +90,13 @@ async def test_reads_the_tracks_keys_and_tempos(app: FastAPI, plex: FakePlex) ->
     async with get_sessionmaker()() as db:
         library_id = sid
         db.add_all([
-            TrackAnalysis(library_id=library_id, rating_key=300, audio_id="a", measures={
+            TrackAnalysis(library_id=library_id, item_key=300, audio_id="a", measures={
                 "key": "A", "mode": "minor", "key_strength": 0.9,
                 "tempo_bpm": 120.0, "tempo_strength": 0.6,
             }),
-            TrackAnalysis(library_id=library_id, rating_key=301, audio_id="b",
+            TrackAnalysis(library_id=library_id, item_key=301, audio_id="b",
                           measures={"tempo_bpm": 97.5, "tempo_strength": 0.3}),
-            TrackAnalysis(library_id=library_id, rating_key=303, audio_id="c", measures={}),
+            TrackAnalysis(library_id=library_id, item_key=303, audio_id="c", measures={}),
         ])  # fmt: skip
         await db.commit()
         found = await mixes(db, library_id, [300, 301, 303, 304])

@@ -334,9 +334,9 @@ function GigItem({ gig, libraryId }: { gig: Gig; libraryId: number | null }) {
           {gig.artists.map((a, i) => (
             <span key={a.name}>
               {i > 0 && ', '}
-              {a.library_id === libraryId && a.rating_key != null ? (
+              {a.library_id === libraryId && a.item_key != null ? (
                 <Link
-                  to={`/library/artists/${a.rating_key}`}
+                  to={`/library/artists/${a.item_key}`}
                   className={i === 0 ? 'font-semibold hover:underline' : 'font-normal hover:underline'}
                 >
                   {a.name}

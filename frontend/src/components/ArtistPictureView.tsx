@@ -8,7 +8,7 @@ import { ArtistEditor } from '../pages/ArtworkPage'
 import { Dialog } from './Dialog'
 import { Button, Notice, Spinner } from './ui'
 
-type Artist = { rating_key: number; title: string; thumb: string | null | undefined }
+type Artist = { item_key: number; title: string; thumb: string | null | undefined }
 
 /**
  * An artist's picture that opens larger when clicked. Server owners can find a better one
@@ -62,7 +62,7 @@ export function ArtistPictureView({
           fill={finding}
         >
           {finding ? (
-            <FindPicture libraryId={libraryId} artistKey={artist.rating_key} onBack={artist.thumb ? () => setFinding(false) : close} />
+            <FindPicture libraryId={libraryId} artistKey={artist.item_key} onBack={artist.thumb ? () => setFinding(false) : close} />
           ) : (
             <Large libraryId={libraryId} artist={artist} onFind={owner ? () => setFinding(true) : null} />
           )}

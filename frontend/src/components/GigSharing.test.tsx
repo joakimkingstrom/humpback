@@ -34,7 +34,7 @@ const gig: LiveShow = {
   ticket_url: null,
   seller: null,
   page_url: null,
-  artists: [{ name: 'Radiohead', headliner: true, library_id: 1, rating_key: 100 }],
+  artists: [{ name: 'Radiohead', headliner: true, library_id: 1, item_key: 100 }],
   performers: [
     { name: 'Radiohead', headliner: true },
     { name: 'The Support', headliner: false },

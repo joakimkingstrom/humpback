@@ -743,7 +743,7 @@ async def _scan(
         path: key
         for path, key in (
             await db.execute(
-                select(Track.file_path, Track.rating_key).where(
+                select(Track.file_path, Track.item_key).where(
                     Track.library_id == server.id, Track.file_path.is_not(None)
                 )
             )
@@ -775,7 +775,7 @@ async def _scan(
                 "embedded_lyrics": info["embedded_lyrics"],
                 "reader": READER,
                 "error": info["error"],
-                "rating_key": tracks.get(place.track_path(f.path)),
+                "item_key": tracks.get(place.track_path(f.path)),
             }
             for f, info in zip(batch, read, strict=True)
         ]
@@ -832,12 +832,12 @@ async def _scan(
     unmatched = (
         await db.execute(
             select(MediaFile.id, MediaFile.path).where(
-                within(MediaFile, server.id, folder_id), MediaFile.rating_key.is_(None)
+                within(MediaFile, server.id, folder_id), MediaFile.item_key.is_(None)
             )
         )
     ).all()
     matches = [
-        {"id": file_id, "rating_key": key}
+        {"id": file_id, "item_key": key}
         for file_id, path in unmatched
         if (key := tracks.get(place.track_path(path))) is not None
     ]
@@ -847,7 +847,7 @@ async def _scan(
     stats["matched"] = (
         await db.scalar(
             select(func.count()).where(
-                MediaFile.library_id == server.id, MediaFile.rating_key.is_not(None)
+                MediaFile.library_id == server.id, MediaFile.item_key.is_not(None)
             )
         )
         or 0

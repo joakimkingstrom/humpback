@@ -298,7 +298,7 @@ async def test_artwork_editor_flow(app: FastAPI, plex: FakePlex, web: respx.Mock
     assert shown.status_code == 200 and jpeg_size(shown.content) == (1000, 1000)
     # Recently changed: the artist just done first.
     changed = (await owner.get(f"{base}/artists", params={"sort": "changed"})).json()["items"]
-    assert changed[0]["rating_key"] == 100
+    assert changed[0]["item_key"] == 100
     # One artist on their own (from their page), as the list has them.
     one = await owner.get(f"{base}/artists/100")
     assert one.status_code == 200, one.text
@@ -537,7 +537,7 @@ async def test_bulk_fanart_job(app: FastAPI, plex: FakePlex, web: respx.MockRout
 
     # Chosen artists only; Secret Band has no MusicBrainz match.
     picked = (
-        await owner.post(f"{base}/jobs/fanart", json={"rating_keys": [102]}, headers=CSRF)
+        await owner.post(f"{base}/jobs/fanart", json={"item_keys": [102]}, headers=CSRF)
     ).json()
     await artwork_job.func(job_id=picked["id"])
     latest = (await owner.get(f"{base}/jobs")).json()[0]
@@ -601,7 +601,7 @@ async def test_bulk_text_logos(
 
     # Chosen artists, a random pick from two fonts and two colours each.
     families.clear()
-    mixed = {"rating_keys": [100, 101, 102], "fonts": [one, two], "colours": ["#ffffff", "#000000"]}
+    mixed = {"item_keys": [100, 101, 102], "fonts": [one, two], "colours": ["#ffffff", "#000000"]}
     picked = (await owner.post(f"{base}/jobs/text", json=mixed, headers=CSRF)).json()
     await artwork_job.func(job_id=picked["id"])
     latest = (await owner.get(f"{base}/jobs")).json()[0]
@@ -693,7 +693,7 @@ async def test_export_and_import_logo_packs(
     result = preview.json()
     assert (result["matched"], result["total"]) == (2, 3)
     assert [
-        (e["artist_name"], e["matched_by"], e["match"] and e["match"]["rating_key"])
+        (e["artist_name"], e["matched_by"], e["match"] and e["match"]["item_key"])
         for e in result["entries"]
     ] == [
         ("Portishead", "name", 101),
@@ -705,7 +705,7 @@ async def test_export_and_import_logo_packs(
 
     before = await chosen_pictures("artist")
     items = [
-        {"index": e["index"], "rating_key": e["match"]["rating_key"]}
+        {"index": e["index"], "item_key": e["match"]["item_key"]}
         for e in result["entries"]
         if e["match"]
     ]
@@ -785,7 +785,7 @@ async def test_artists_by_name_or_newest_first(
     assert by_name == sorted(by_name, key=str.lower)
     newest = (await owner.get(base, params={"sort": "added"})).json()["items"]
     # Added a second apart in the fake library, by key: the highest is the newest.
-    keys = [a["rating_key"] for a in newest]
+    keys = [a["item_key"] for a in newest]
     assert keys == sorted(keys, reverse=True) and newest[0]["added_at"] is not None
 
 

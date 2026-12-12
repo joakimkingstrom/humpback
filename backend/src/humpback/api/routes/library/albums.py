@@ -110,7 +110,7 @@ async def list_albums(
                 Artist,
                 and_(
                     Artist.library_id == Album.library_id,
-                    Artist.rating_key == Album.artist_rating_key,
+                    Artist.item_key == Album.artist_item_key,
                 ),
             )
         )
@@ -126,25 +126,23 @@ async def list_albums(
     total = await db.scalar(query(func.count()).where(*filters)) or 0
     rows = (
         await db.execute(
-            query(Album.rating_key, Artist.rating_key, Artist.title)
+            query(Album.item_key, Artist.item_key, Artist.title)
             .where(*filters)
-            .order_by(*_album_order(state, sort), Album.rating_key)
+            .order_by(*_album_order(state, sort), Album.item_key)
             .offset(offset)
             .limit(limit)
         )
     ).all()
     keys = [key for key, _, _ in rows]
     summaries = {
-        a.rating_key: a
+        a.item_key: a
         for a in await _albums_with_lyrics(
-            db, user, us.library_id, await _albums(db, user.id, us, Album.rating_key.in_(keys))
+            db, user, us.library_id, await _albums(db, user.id, us, Album.item_key.in_(keys))
         )
     }
     return AlbumListPage(
         items=[
-            TagAlbum(
-                **summaries[key].model_dump(), artist_rating_key=artist_key, artist_title=artist
-            )
+            TagAlbum(**summaries[key].model_dump(), artist_item_key=artist_key, artist_title=artist)
             for key, artist_key, artist in rows
             if key in summaries
         ],
@@ -265,11 +263,11 @@ async def album_index(
                 Artist,
                 and_(
                     Artist.library_id == Album.library_id,
-                    Artist.rating_key == Album.artist_rating_key,
+                    Artist.item_key == Album.artist_item_key,
                 ),
             )
             .where(*filters)
-            .order_by(*_album_order(state, sort), Album.rating_key)
+            .order_by(*_album_order(state, sort), Album.item_key)
         )
     ).all()
     return index_entries([value for (value,) in rows], letters=sort in LETTER_SORTS)
@@ -291,12 +289,12 @@ async def recently_added(
             select(Artist)
             .join(state, cond)
             .where(*where, Artist.added_at.is_not(None))
-            .order_by(Artist.added_at.desc(), Artist.rating_key.desc())
+            .order_by(Artist.added_at.desc(), Artist.item_key.desc())
             .limit(limit)
         )
         return [
             RecentItem(
-                rating_key=a.rating_key,
+                item_key=a.item_key,
                 title=a.title,
                 subtitle=None,
                 thumb=a.thumb,
@@ -311,15 +309,15 @@ async def recently_added(
         .join(state, cond)
         .outerjoin(
             owner,
-            and_(owner.library_id == Album.library_id, owner.rating_key == Album.artist_rating_key),
+            and_(owner.library_id == Album.library_id, owner.item_key == Album.artist_item_key),
         )
         .where(*where, Album.added_at.is_not(None))
-        .order_by(Album.added_at.desc(), Album.rating_key.desc())
+        .order_by(Album.added_at.desc(), Album.item_key.desc())
         .limit(limit)
     )
     return [
         RecentItem(
-            rating_key=a.rating_key,
+            item_key=a.item_key,
             title=a.title,
             subtitle=artist,
             thumb=a.thumb,
@@ -329,28 +327,28 @@ async def recently_added(
     ]
 
 
-@router.get("/library/albums/{rating_key}", response_model=AlbumDetail)
+@router.get("/library/albums/{item_key}", response_model=AlbumDetail)
 async def get_album(
-    library_id: int, rating_key: int, db: DbDep, user: UserDep, tz: TzQuery = "UTC"
+    library_id: int, item_key: int, db: DbDep, user: UserDep, tz: TzQuery = "UTC"
 ) -> AlbumDetail:
     us = await get_connection(db, user, library_id)
     found = await _albums_with_lyrics(
-        db, user, us.library_id, await _albums(db, user.id, us, Album.rating_key == rating_key)
+        db, user, us.library_id, await _albums(db, user.id, us, Album.item_key == item_key)
     )
     if not found:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Album not found")
-    album = await db.get(Album, (us.library_id, rating_key))
+    album = await db.get(Album, (us.library_id, item_key))
     assert album is not None
     artist = (
-        await db.get(Artist, (us.library_id, album.artist_rating_key))
-        if album.artist_rating_key is not None
+        await db.get(Artist, (us.library_id, album.artist_item_key))
+        if album.artist_item_key is not None
         else None
     )
     state, cond, where = visible(Track, user.id, us)
     rows = await db.execute(
         select(Track, state.user_rating, plays_of(state))
         .join(state, cond)
-        .where(*where, Track.album_rating_key == rating_key)
+        .where(*where, Track.album_item_key == item_key)
         .order_by(Track.disc.nulls_last(), Track.number.nulls_last(), Track.title)
     )
     track_rows = rows.all()
@@ -373,7 +371,7 @@ async def get_album(
     )
     found[0].plays = max(found[0].plays, listens.listens)
     about, about_looking = await about_for(
-        db, "album", album.mbid, album.summary, (album.library_id, album.rating_key)
+        db, "album", album.mbid, album.summary, (album.library_id, album.item_key)
     )
     return AlbumDetail(
         **found[0].model_dump(),
@@ -383,9 +381,9 @@ async def get_album(
         ratings=await _ratings(db, album.mbid, asked=about_looking),
         released=album.released,
         studio=album.studio,
-        artist_rating_key=album.artist_rating_key,
+        artist_item_key=album.artist_item_key,
         artist_title=artist.title if artist else None,
-        tags=await _tags_for(db, us.library_id, rating_key),
+        tags=await _tags_for(db, us.library_id, item_key),
         tracks=await _with_lyrics(
             db,
             user,
@@ -394,7 +392,7 @@ async def get_album(
                 db,
                 user.id,
                 _with_listens(
-                    tracks, {t.rating_key: t.title_norm for t, _, _ in track_rows}, listens
+                    tracks, {t.item_key: t.title_norm for t, _, _ in track_rows}, listens
                 ),
                 artist.title if artist else None,
             ),
@@ -406,18 +404,18 @@ async def get_album(
 
 
 @router.get(
-    "/library/albums/{rating_key}/video",
+    "/library/albums/{item_key}/video",
     response_class=FileResponse,
     responses={200: {"content": {"video/mp4": {}}}},
 )
 async def album_video(
-    library_id: int, rating_key: int, db: DbDep, user: UserDep, settings: SettingsDep
+    library_id: int, item_key: int, db: DbDep, user: UserDep, settings: SettingsDep
 ) -> FileResponse:
     """The album's video cover (a copy the scan keeps), streamed with range requests."""
     us = await get_connection(db, user, library_id)
-    if not await _albums(db, user.id, us, Album.rating_key == rating_key):
+    if not await _albums(db, user.id, us, Album.item_key == item_key):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Album not found")
-    video = (await album_videos(db, us.library_id, [rating_key])).get(rating_key)
+    video = (await album_videos(db, us.library_id, [item_key])).get(item_key)
     path = (
         video_folder(settings.data_dir, us.library_id) / video.stored
         if video is not None and video.stored

@@ -125,14 +125,14 @@ async def test_rounds_lean_towards_known_tracks(
         await db.execute(
             text(
                 "UPDATE user_item_state SET view_count = 50, user_rating = 10"
-                " WHERE user_id = :u AND rating_key = 304"
+                " WHERE user_id = :u AND item_key = 304"
             ),
             {"u": user_id},
         )
         await db.execute(
             text(
                 "UPDATE user_item_state SET view_count = 0, user_rating = NULL"
-                " WHERE user_id = :u AND rating_key = 300"
+                " WHERE user_id = :u AND item_key = 300"
             ),
             {"u": user_id},
         )
@@ -143,7 +143,7 @@ async def test_rounds_lean_towards_known_tracks(
                 db, get_settings().data_dir, user_id, library_id, "effnet_track"
             )
             assert found is not None
-            about.append(found.rating_key)
+            about.append(found.item_key)
     assert {300, 304} == set(about)
     assert about.count(304) > 40  # (its weight is about 7 to the other's 1)
 
@@ -179,7 +179,7 @@ async def test_which_is_heavier(app: FastAPI, plex: FakePlex, tmp_path: Path) ->
     await _analysed(plex, tmp_path, {})
 
     found = (await post(owner, f"{url}/next")).json()
-    assert found["a"]["rating_key"] != found["b"]["rating_key"]
+    assert found["a"]["item_key"] != found["b"]["item_key"]
     assert (await post(owner, f"{url}/{found['id']}", json={"pick": "a"})).status_code == 204
     assert (await post(owner, f"{url}/{found['id']}", json={"pick": "b"})).status_code == 409
     # The dial's own lists are drawn from the whole library; the pairs from rock only.
@@ -191,7 +191,7 @@ async def test_which_is_heavier(app: FastAPI, plex: FakePlex, tmp_path: Path) ->
     # Rock of every kind only: Portishead's Glory Box (trip hop) is never asked about.
     for _ in range(12):
         pair = (await post(owner, f"{url}/next")).json()
-        assert 304 not in (pair["a"]["rating_key"], pair["b"]["rating_key"])
+        assert 304 not in (pair["a"]["item_key"], pair["b"]["item_key"])
     found = (await post(owner, f"{url}/next")).json()
     assert (await post(owner, f"{url}/{found['id']}", json={"pick": "same"})).status_code == 204
     await post(owner, f"{url}/next")  # (left unanswered: not counted)
@@ -206,7 +206,7 @@ async def test_which_is_heavier(app: FastAPI, plex: FakePlex, tmp_path: Path) ->
     asked = set()
     for _ in range(12):
         pair = (await post(owner, f"{url}/next", params=energy)).json()
-        asked |= {pair["a"]["rating_key"], pair["b"]["rating_key"]}
+        asked |= {pair["a"]["item_key"], pair["b"]["item_key"]}
     assert 304 in asked
     assert (await post(owner, f"{url}/{pair['id']}", json={"pick": "b"})).status_code == 204
     result = (await owner.get(url, params=energy)).json()
@@ -243,7 +243,7 @@ async def test_tracks_get_their_place_on_a_dial(
         places = dict(
             (
                 await db.execute(
-                    text("SELECT rating_key, heavy FROM track_analyses WHERE energy IS NULL")
+                    text("SELECT item_key, heavy FROM track_analyses WHERE energy IS NULL")
                 )
             ).all()
         )
@@ -423,7 +423,7 @@ async def test_a_dial_of_your_own(app: FastAPI, plex: FakePlex, tmp_path: Path) 
     made = (await post(owner, f"{url}/dials", json=body)).json()
     slug = made["slug"]
     assert (made["low"], made["high"], made["examples"]) == ("Dark", "Bright", 4)
-    assert made["low_artists"] == [{"rating_key": 101, "title": "Portishead"}]
+    assert made["low_artists"] == [{"item_key": 101, "title": "Portishead"}]
     assert (made["guess"], made["answers"], made["placed"], made["agreement"]) == (
         True,
         0,
@@ -440,7 +440,7 @@ async def test_a_dial_of_your_own(app: FastAPI, plex: FakePlex, tmp_path: Path) 
     data_dir = get_settings().data_dir
     async with get_sessionmaker()() as db:
         assert (await sonic_dials.place(db, data_dir, library_id))[slug] == 5
-        rows = await db.execute(text("SELECT rating_key, own FROM track_analyses"))
+        rows = await db.execute(text("SELECT item_key, own FROM track_analyses"))
         places = {key: own[slug] for key, own in rows}
         assert await sonic_dials.place(db, data_dir, library_id) == {}  # (nothing new)
     # (Secret Song sounds just like Paranoid Android, so they share a place.)

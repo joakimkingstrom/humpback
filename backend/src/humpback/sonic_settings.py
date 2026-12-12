@@ -81,19 +81,19 @@ async def first(db: AsyncSession) -> list[str]:
         text(
             """
             SELECT library_id, file_path FROM (
-                SELECT t.library_id, t.file_path, t.rating_key, COALESCE(p.plays, 0) AS plays,
+                SELECT t.library_id, t.file_path, t.item_key, COALESCE(p.plays, 0) AS plays,
                        SUM(COALESCE(p.plays, 0))
-                           OVER (PARTITION BY t.library_id, t.artist_rating_key) AS artist_plays
+                           OVER (PARTITION BY t.library_id, t.artist_item_key) AS artist_plays
                 FROM tracks t
                 LEFT JOIN (
-                    SELECT library_id, rating_key, SUM(GREATEST(listens, view_count)) AS plays
+                    SELECT library_id, item_key, SUM(GREATEST(listens, view_count)) AS plays
                     FROM user_item_state WHERE item_type = 'track'
-                    GROUP BY library_id, rating_key
-                ) p ON p.library_id = t.library_id AND p.rating_key = t.rating_key
+                    GROUP BY library_id, item_key
+                ) p ON p.library_id = t.library_id AND p.item_key = t.item_key
                 WHERE t.file_path IS NOT NULL
             ) played
             WHERE artist_plays > 0
-            ORDER BY plays DESC, artist_plays DESC, rating_key
+            ORDER BY plays DESC, artist_plays DESC, item_key
             LIMIT :most
             """
         ),

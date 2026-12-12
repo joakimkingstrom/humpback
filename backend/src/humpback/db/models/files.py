@@ -74,7 +74,7 @@ class MediaFile(Base):
     __tablename__ = "media_files"
     __table_args__ = (
         UniqueConstraint("library_id", "folder_id", "path", postgresql_nulls_not_distinct=True),
-        Index("ix_media_files_track", "library_id", "rating_key"),
+        Index("ix_media_files_track", "library_id", "item_key"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -102,7 +102,7 @@ class MediaFile(Base):
     # "error", "at"} (AcoustID's matches, condensed; see tags/identify.py).
     identity: Mapped[dict[str, Any] | None]
     # The Plex track this file is (matched by its path), if any.
-    rating_key: Mapped[int | None] = mapped_column(BigInteger)
+    item_key: Mapped[int | None] = mapped_column(BigInteger)
     error: Mapped[str | None] = mapped_column(Text)
     # Lyrics in its tags, and the best it has anywhere (a .lrc, .txt or .lyricsfile.yaml next
     # to it too): word | synced | plain | instrumental, None: none (see tags/lyrics_kinds.py).
@@ -264,11 +264,11 @@ class SkippedAlbum(Base):
     list for a while (their choice), so the next batch is albums not yet looked at."""
 
     __tablename__ = "skipped_albums"
-    __table_args__ = (PrimaryKeyConstraint("user_id", "library_id", "rating_key"),)
+    __table_args__ = (PrimaryKeyConstraint("user_id", "library_id", "item_key"),)
 
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
-    rating_key: Mapped[int] = mapped_column(BigInteger)
+    item_key: Mapped[int] = mapped_column(BigInteger)
     skipped_at: Mapped[dt.datetime]
 
 
@@ -317,7 +317,7 @@ class TagChange(Base):
     folder_id: Mapped[int | None] = mapped_column(
         ForeignKey("music_folders.id", ondelete="SET NULL")
     )
-    rating_key: Mapped[int | None] = mapped_column(BigInteger)  # its Plex track
+    item_key: Mapped[int | None] = mapped_column(BigInteger)  # its Plex track
     field: Mapped[str] = mapped_column(String(32))
     old_value: Mapped[Any] = mapped_column(JSONB, nullable=True)
     new_value: Mapped[Any] = mapped_column(JSONB, nullable=True)

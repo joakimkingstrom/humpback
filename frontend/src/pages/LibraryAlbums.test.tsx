@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { LibraryAlbumsPage, LibraryArtistsPage, LibraryPage } from './LibraryPage'
 
 const album = (key: number, title: string, artist: string, year: number, release_type = 'Album') => ({
-  rating_key: key,
+  item_key: key,
   title,
   year,
   thumb: null,
@@ -17,7 +17,7 @@ const album = (key: number, title: string, artist: string, year: number, release
   release_type,
   video: null,
   lyrics: null,
-  artist_rating_key: key - 100,
+  artist_item_key: key - 100,
   artist_title: artist,
 })
 const ALL = [
@@ -43,7 +43,7 @@ beforeEach(() => {
       if (url.pathname === '/api/libraries/1/library/artists') {
         asked.push(url)
         const by = (key: number, title: string, country: string | null) => ({
-          rating_key: key,
+          item_key: key,
           title,
           thumb: null,
           popularity: null,

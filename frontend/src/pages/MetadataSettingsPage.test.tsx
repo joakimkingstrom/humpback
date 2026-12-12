@@ -76,7 +76,7 @@ const label = {
   field: 'labels',
   change: 'adds',
   library_id: 1,
-  rating_key: 20,
+  item_key: 20,
   title: 'OK Computer',
   artist: 'Radiohead',
   thumb: null,

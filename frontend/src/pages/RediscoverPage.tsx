@@ -32,8 +32,8 @@ function SongRow({ song, libraryId }: { song: Song; libraryId: number }) {
       <Artwork libraryId={libraryId} path={song.thumb} title={song.album ?? song.title} size={96} className="size-10 shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">
-          {song.album_rating_key !== null ? (
-            <Link to={`/library/albums/${song.album_rating_key}`} className="hover:underline">
+          {song.album_item_key !== null ? (
+            <Link to={`/library/albums/${song.album_item_key}`} className="hover:underline">
               {song.title}
             </Link>
           ) : (
@@ -48,13 +48,13 @@ function SongRow({ song, libraryId }: { song: Song; libraryId: number }) {
         label={`Rate ${song.title}`}
         value={song.rating}
         disabled={rate.isPending}
-        onChange={(rating) => rate.mutate({ rating_key: song.rating_key, rating })}
+        onChange={(rating) => rate.mutate({ item_key: song.item_key, rating })}
       />
       <HideToggle
         hidden={song.hidden}
         name={song.title}
         busy={hide.isPending}
-        onToggle={() => hide.mutate({ ratingKey: song.rating_key, hide: !song.hidden })}
+        onToggle={() => hide.mutate({ itemKey: song.item_key, hide: !song.hidden })}
       />
     </li>
   )
@@ -84,7 +84,7 @@ function SongList({
         <>
           <ul className="space-y-2.5">
             {list.items.map((song) => (
-              <SongRow key={song.rating_key} song={song} libraryId={libraryId} />
+              <SongRow key={song.item_key} song={song} libraryId={libraryId} />
             ))}
           </ul>
           {list.total > list.items.length && (

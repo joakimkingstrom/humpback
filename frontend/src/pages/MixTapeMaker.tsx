@@ -105,7 +105,7 @@ function Saved({ libraryId, id }: { libraryId: number; id: number }) {
   )
 }
 
-type Song = { rating_key: number; title: string; artist: string | null; thumb: string | null; duration_ms: number | null }
+type Song = { item_key: number; title: string; artist: string | null; thumb: string | null; duration_ms: number | null }
 const secs = (s: Song) => (s.duration_ms ?? 0) / 1000
 
 function Maker({
@@ -183,7 +183,7 @@ function Maker({
   const grab = (song: Song, e: ReactPointerEvent) => {
     if (e.button !== 0) return
     e.preventDefault()
-    setDragging(song.rating_key)
+    setDragging(song.item_key)
     const move = (ev: PointerEvent) => {
       const rows = [...(list.current?.querySelectorAll<HTMLElement>('[data-row]') ?? [])]
       const at = rows.findIndex((r) => ev.clientY < r.getBoundingClientRect().top + r.getBoundingClientRect().height / 2)
@@ -248,22 +248,22 @@ function Maker({
   }
   const preset = presets.data?.find((p) => p.id === picture) ?? null
   // (A picture of album covers: the mix's own albums'.)
-  const songKeys = picked.map((s) => s.rating_key)
+  const songKeys = picked.map((s) => s.item_key)
   const chosen = useArtPreview(libraryId, preset ? previewOf(preset, seed, colours, songKeys) : null)
   const pictureUrl = picture === 'own' ? uploaded : preset ? (chosen.data?.image ?? null) : null
   // Songs found anywhere in the library, to put on.
   const [query, setQuery] = useState('')
   const found = useMixSearch(libraryId, query)
-  const putFound = (s: { rating_key: number; title: string; artist: string | null; thumb: string | null; duration_ms?: number | null }) => {
-    if (picked.some((p) => p.rating_key === s.rating_key)) return setNotice(`${s.title} is on it already`)
-    putSong({ rating_key: s.rating_key, title: s.title, artist: s.artist, thumb: s.thumb, duration_ms: s.duration_ms ?? null })
+  const putFound = (s: { item_key: number; title: string; artist: string | null; thumb: string | null; duration_ms?: number | null }) => {
+    if (picked.some((p) => p.item_key === s.item_key)) return setNotice(`${s.title} is on it already`)
+    putSong({ item_key: s.item_key, title: s.title, artist: s.artist, thumb: s.thumb, duration_ms: s.duration_ms ?? null })
   }
   const keep = async () => {
     setKeeping(true)
     try {
       const out = await keepMix(
         libraryId,
-        { kind, look: mixLook, songs: picked.map((s) => s.rating_key), playlist_id: playlistId, picture: pictureUrl ?? '' },
+        { kind, look: mixLook, songs: picked.map((s) => s.item_key), playlist_id: playlistId, picture: pictureUrl ?? '' },
         mixId,
       )
       setMixId(out.id)
@@ -276,7 +276,7 @@ function Maker({
       setKeeping(false)
     }
   }
-  const rest = all.filter((s) => !picked.some((p) => p.rating_key === s.rating_key))
+  const rest = all.filter((s) => !picked.some((p) => p.item_key === s.item_key))
   const songsOn: MixSong[] = picked.map((s) => ({ title: s.title, artist: s.artist }))
 
   const switchKind = (k: MixKind) => {
@@ -289,7 +289,7 @@ function Maker({
     setTracks({ list, sideA: k === 'tape' ? sideSplit(list.map(secs)) : list.length })
   }
   const putOn = () => {
-    const song = rest.find((s) => String(s.rating_key) === adding) ?? rest[0]
+    const song = rest.find((s) => String(s.item_key) === adding) ?? rest[0]
     if (!song) return
     if (putSong(song)) setAdding('')
   }
@@ -602,7 +602,7 @@ function Maker({
                   {found.isPending && <li className="px-2 py-1.5 text-xs text-muted">Looking…</li>}
                   {found.data?.length === 0 && <li className="px-2 py-1.5 text-xs text-muted">Nothing found.</li>}
                   {found.data?.map((s) => (
-                    <li key={s.rating_key} role="option" aria-selected={false}>
+                    <li key={s.item_key} role="option" aria-selected={false}>
                       {/* (The whole row puts it on: a click anywhere on it.) */}
                       <button
                         type="button"
@@ -636,11 +636,11 @@ function Maker({
             <ol ref={list} className="grid gap-px">
               {tape && sideHead('A', split === 0)}
               {picked.map((s, i) => (
-                <Fragment key={s.rating_key}>
+                <Fragment key={s.item_key}>
                   {tape && i === split && sideHead('B', false)}
                   <li data-row>
                     <div
-                      className={`flex items-center gap-2.5 rounded-lg px-1.5 py-1 text-sm hover:bg-surface-2 ${dragging === s.rating_key ? 'bg-surface-2 ring-1 ring-accent' : ''}`}
+                      className={`flex items-center gap-2.5 rounded-lg px-1.5 py-1 text-sm hover:bg-surface-2 ${dragging === s.item_key ? 'bg-surface-2 ring-1 ring-accent' : ''}`}
                     >
                       <Tooltip content="Drag to move it (or the arrow keys)">
                         <button
@@ -716,9 +716,9 @@ function Maker({
                 <div className="min-w-0 flex-1">
                   <Select
                     label="A track to put on"
-                    value={adding || String(rest[0].rating_key)}
+                    value={adding || String(rest[0].item_key)}
                     options={rest.map((s) => ({
-                      value: String(s.rating_key),
+                      value: String(s.item_key),
                       label: `${s.artist ? `${s.artist} · ` : ''}${s.title} (${minutes(secs(s))})`,
                     }))}
                     onChange={setAdding}
@@ -761,7 +761,7 @@ function Maker({
             picture={pictureUrl}
             by="You"
             lasts="until it’s revoked"
-            stream={(n) => streamUrl(libraryId, picked[n].rating_key)}
+            stream={(n) => streamUrl(libraryId, picked[n].item_key)}
             top={
               <>
                 <span>As they’ll see it (nothing’s sent yet)</span>
@@ -777,9 +777,9 @@ function Maker({
         <ShareDialog
           libraryId={libraryId}
           kind={kind}
-          ratingKey={playlistId ?? 0}
+          itemKey={playlistId ?? 0}
           title={look.title}
-          mix={{ songs: picked.map((s) => s.rating_key), look: mixLook, picture: pictureUrl }}
+          mix={{ songs: picked.map((s) => s.item_key), look: mixLook, picture: pictureUrl }}
           onClose={() => setSharingIt(false)}
         />
       )}

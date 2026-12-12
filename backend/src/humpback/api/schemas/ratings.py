@@ -20,7 +20,7 @@ class RateQueueIn(BaseModel):
 
 
 class RateItemOut(BaseModel):
-    rating_key: int
+    item_key: int
     kind: RateKind
     title: str
     subtitle: str | None = Field(description="Artist, for songs and albums.")
@@ -28,7 +28,7 @@ class RateItemOut(BaseModel):
         default=None, description="The artist's rating key (songs and albums; artists: itself)."
     )
     album_title: str | None
-    album_rating_key: int | None
+    album_item_key: int | None
     thumb: str | None = Field(description="Album cover for songs.")
     year: int | None
     duration_ms: int | None
@@ -40,18 +40,18 @@ class RateItemOut(BaseModel):
 
 
 class RatingIn(BaseModel):
-    rating_key: int
+    item_key: int
     rating: int | None = Field(ge=0, le=10, description="0-10 (half stars = 1); None clears.")
 
 
 class RatingOut(BaseModel):
-    rating_key: int
+    item_key: int
     item_type: RateKind
     user_rating: float | None
 
 
 class RatedItemOut(BaseModel):
-    rating_key: int
+    item_key: int
     kind: Literal["track", "album", "artist"]
     title: str
     subtitle: str | None = Field(description="Songs: artist · album; albums: artist.")

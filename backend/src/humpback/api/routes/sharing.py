@@ -161,8 +161,8 @@ async def make_share(
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT, "A mix needs tracks and a look"
             )
-        if body.rating_key:  # (made from a playlist; 0: from scratch)
-            playlist = await db.get(Playlist, body.rating_key)
+        if body.item_key:  # (made from a playlist; 0: from scratch)
+            playlist = await db.get(Playlist, body.item_key)
             if playlist is None or playlist.connection_id != us.id:
                 raise HTTPException(status.HTTP_404_NOT_FOUND, "Playlist not found")
         songs = await mix_songs(db, user, us, body.kind, body.songs, body.look.side_a)
@@ -171,15 +171,15 @@ async def make_share(
     elif body.kind == "album":
         state, cond, where = visible(Album, user.id, us)
         album = await db.scalar(
-            select(Album).join(state, cond).where(*where, Album.rating_key == body.rating_key)
+            select(Album).join(state, cond).where(*where, Album.item_key == body.item_key)
         )
         if album is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Album not found")
-        title, subtitle = album.title, await _artist(db, us.library_id, album.artist_rating_key)
+        title, subtitle = album.title, await _artist(db, us.library_id, album.artist_item_key)
     else:
-        track = await visible_track(db, user, us, body.rating_key)
+        track = await visible_track(db, user, us, body.item_key)
         title = track.title
-        subtitle = track.original_title or await _artist(db, us.library_id, track.artist_rating_key)
+        subtitle = track.original_title or await _artist(db, us.library_id, track.artist_item_key)
     token = sharing.new_token()
     link = ShareLink(
         token_hash=sharing.token_hash(token),
@@ -187,7 +187,7 @@ async def make_share(
         user_id=user.id,
         connection_id=us.id,
         kind=body.kind,
-        rating_key=body.rating_key,
+        item_key=body.item_key,
         title=title,
         subtitle=subtitle,
         expires_at=sharing.expires_at(body.expiry),
@@ -215,9 +215,9 @@ async def mix_songs(
     found = dict(
         (
             await db.execute(
-                select(Track.rating_key, func.coalesce(Track.duration_ms, 0))
+                select(Track.item_key, func.coalesce(Track.duration_ms, 0))
                 .join(state, cond)
-                .where(*where, Track.rating_key.in_(keys))
+                .where(*where, Track.item_key.in_(keys))
             )
         ).all()
     )
@@ -337,15 +337,15 @@ async def _tracks(db: AsyncSession, link: ShareLink, us: LibraryConnection) -> l
     state, cond, where = visible(Track, link.user_id, us)
     if link.songs is not None:
         rows = await db.scalars(
-            select(Track).join(state, cond).where(*where, Track.rating_key.in_(link.songs))
+            select(Track).join(state, cond).where(*where, Track.item_key.in_(link.songs))
         )
-        found = {t.rating_key: t for t in rows}
+        found = {t.item_key: t for t in rows}
         return [found[k] for k in link.songs if k in found]
-    key = Track.album_rating_key if link.kind == "album" else Track.rating_key
+    key = Track.album_item_key if link.kind == "album" else Track.item_key
     rows = await db.scalars(
         select(Track)
         .join(state, cond)
-        .where(*where, key == link.rating_key)
+        .where(*where, key == link.item_key)
         .order_by(Track.disc.nulls_last(), Track.number.nulls_last(), Track.title)
     )
     return list(rows)
@@ -366,7 +366,7 @@ async def public_share(
         link.last_opened_at = dt.datetime.now(dt.UTC)
     await db.commit()
     year = None
-    album_key = link.rating_key if link.kind == "album" else tracks[0].album_rating_key
+    album_key = link.item_key if link.kind == "album" else tracks[0].album_item_key
     if album_key is not None and link.songs is None:
         album = await db.get(Album, (us.library_id, album_key))
         year = album.year if album else None
@@ -383,7 +383,7 @@ async def public_share(
             expires_at=link.expires_at,
             tracks=[
                 PublicTrack(
-                    n=i, title=t.title, artist=artists.get(t.rating_key), duration_ms=t.duration_ms
+                    n=i, title=t.title, artist=artists.get(t.item_key), duration_ms=t.duration_ms
                 )
                 for i, t in enumerate(tracks)
             ],
@@ -414,21 +414,21 @@ async def public_share(
 
 async def _artists(db: AsyncSession, library_id: int, tracks: list[Track]) -> dict[int, str]:
     """Each song's artist, as it's credited (its own credit, or its artist's name)."""
-    keys = {t.artist_rating_key for t in tracks if t.artist_rating_key is not None}
+    keys = {t.artist_item_key for t in tracks if t.artist_item_key is not None}
     names = dict(
         (
             await db.execute(
-                select(Artist.rating_key, Artist.title).where(
-                    Artist.library_id == library_id, Artist.rating_key.in_(keys)
+                select(Artist.item_key, Artist.title).where(
+                    Artist.library_id == library_id, Artist.item_key.in_(keys)
                 )
             )
         ).all()
     )
     out: dict[int, str] = {}
     for t in tracks:
-        name = t.original_title or names.get(t.artist_rating_key or -1)
+        name = t.original_title or names.get(t.artist_item_key or -1)
         if name:
-            out[t.rating_key] = name
+            out[t.item_key] = name
     return out
 
 
@@ -477,13 +477,13 @@ async def public_cover(
             raise HTTPException(status.HTTP_404_NOT_FOUND, "No picture")
         return RawResponse(picture.picture, media_type="image/jpeg", headers=PUBLIC)
     if link.kind == "album":
-        album = await db.get(Album, (us.library_id, link.rating_key))
+        album = await db.get(Album, (us.library_id, link.item_key))
         thumb = album.thumb if album else None
     else:
-        track = await db.get(Track, (us.library_id, link.rating_key))
+        track = await db.get(Track, (us.library_id, link.item_key))
         album = (
-            await db.get(Album, (us.library_id, track.album_rating_key))
-            if track and track.album_rating_key
+            await db.get(Album, (us.library_id, track.album_item_key))
+            if track and track.album_item_key
             else None
         )
         thumb = (album.thumb if album else None) or (track.thumb if track else None)

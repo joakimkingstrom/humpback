@@ -6,13 +6,13 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 const titles = ['Airbag', 'Paranoid Android', 'Karma Police']
 const item = (i: number) => ({
   item_id: 500 + i,
-  rating_key: 300 + i,
+  item_key: 300 + i,
   title: titles[i],
   artist: 'Radiohead',
   album: 'OK Computer',
   year: 1997,
-  album_rating_key: 200,
-  artist_rating_key: 100,
+  album_item_key: 200,
+  artist_item_key: 100,
   duration_ms: 200_000,
   thumb: null,
   codec: 'flac',
@@ -48,13 +48,13 @@ beforeEach(() => {
         })
       if (url.includes('/library/albums/'))
         return json({
-          rating_key: 200,
+          item_key: 200,
           title: 'OK Computer',
           summary: 'The third album.',
-          tracks: titles.map((t, i) => ({ rating_key: 300 + i, title: t, original_title: null, duration_ms: 200_000 })),
+          tracks: titles.map((t, i) => ({ item_key: 300 + i, title: t, original_title: null, duration_ms: 200_000 })),
         })
       if (url.includes('/library/artists/'))
-        return json({ rating_key: 100, title: 'Radiohead', country: null, summary: 'An English band.', similar: [] })
+        return json({ item_key: 100, title: 'Radiohead', country: null, summary: 'An English band.', similar: [] })
       if (url.includes('/auth/me')) return json({ preferences: {} })
       return json({
         queue_id: 77,
@@ -176,7 +176,7 @@ it('About, as in the mockup: facts, members, the album with its stars, your play
             end: null,
             current: true,
             founder: true,
-            rating_key: null,
+            item_key: null,
             bio: null,
             page_url: null,
             photo: null,
@@ -190,7 +190,7 @@ it('About, as in the mockup: facts, members, the album with its stars, your play
             end: null,
             current: true,
             founder: false,
-            rating_key: null,
+            item_key: null,
             bio: null,
             page_url: null,
             photo: null,
@@ -200,7 +200,7 @@ it('About, as in the mockup: facts, members, the album with its stars, your play
       })
     if (url.includes('/library/artists/'))
       return json({
-        rating_key: 100,
+        item_key: 100,
         title: 'Radiohead',
         country: 'GB',
         summary: 'An English band.',
@@ -211,7 +211,7 @@ it('About, as in the mockup: facts, members, the album with its stars, your play
       })
     if (url.includes('/library/albums/'))
       return json({
-        rating_key: 200,
+        item_key: 200,
         title: 'OK Computer',
         year: 1997,
         summary: 'The third album.',
@@ -264,9 +264,9 @@ it('a cover: its pill goes to the original in your library, and an info icon to 
     url: 'https://secondhandsongs.com/work/1',
     cover_url: null,
     source: 'secondhandsongs',
-    artist_rating_key: 101,
-    original_rating_key: 304,
-    original_album_rating_key: 202,
+    artist_item_key: 101,
+    original_item_key: 304,
+    original_album_item_key: 202,
     original_versions: 1,
   }
   const { NowPlaying } = await import('./NowPlaying')

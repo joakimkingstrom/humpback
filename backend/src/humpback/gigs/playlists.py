@@ -92,7 +92,7 @@ class Part:
 
     artist: str
     songs: list[SetSong]
-    rating_key: int | None = None  # the library artist, if known
+    item_key: int | None = None  # the library artist, if known
 
 
 @dataclass
@@ -232,23 +232,23 @@ async def gig_setlists(
 # One release per song: the best-rated, else the earliest album (not a later live one).
 _MATCH = text(
     """
-    SELECT DISTINCT ON (t.title_norm) t.title_norm, t.rating_key
+    SELECT DISTINCT ON (t.title_norm) t.title_norm, t.item_key
     FROM tracks t
     JOIN user_item_state s
-      ON s.user_id = :user_id AND s.library_id = t.library_id AND s.rating_key = t.rating_key
-    LEFT JOIN artists ar ON ar.library_id = t.library_id AND ar.rating_key = t.artist_rating_key
-    LEFT JOIN albums al ON al.library_id = t.library_id AND al.rating_key = t.album_rating_key
+      ON s.user_id = :user_id AND s.library_id = t.library_id AND s.item_key = t.item_key
+    LEFT JOIN artists ar ON ar.library_id = t.library_id AND ar.item_key = t.artist_item_key
+    LEFT JOIN albums al ON al.library_id = t.library_id AND al.item_key = t.album_item_key
     WHERE t.library_id = :library_id AND t.section_key = ANY(:sections)
       AND t.title_norm = ANY(:titles)
       AND (t.artist_key = :artist OR ar.name_key = :artist
-           OR t.artist_rating_key = CAST(:artist_rating_key AS bigint))
-    ORDER BY t.title_norm, s.user_rating DESC NULLS LAST, al.year NULLS LAST, t.rating_key
+           OR t.artist_item_key = CAST(:artist_item_key AS bigint))
+    ORDER BY t.title_norm, s.user_rating DESC NULLS LAST, al.year NULLS LAST, t.item_key
     """
 )
 
 
 async def _match(
-    db: AsyncSession, us: LibraryConnection, artist: str, rating_key: int | None, titles: list[str]
+    db: AsyncSession, us: LibraryConnection, artist: str, item_key: int | None, titles: list[str]
 ) -> dict[str, int]:
     if not titles:
         return {}
@@ -260,7 +260,7 @@ async def _match(
             "sections": list(us.music_section_keys),
             "titles": titles,
             "artist": normalise_artist(artist),
-            "artist_rating_key": rating_key,
+            "artist_item_key": item_key,
         },
     )
     return {title: key for title, key in rows.all()}
@@ -283,7 +283,7 @@ async def library_songs(db: AsyncSession, us: LibraryConnection, parts: list[Par
     missing: list[tuple[str, str]] = []
     for part in parts:
         titles = [normalise_title(s.name) for s in part.songs]
-        own = await _match(db, us, part.artist, part.rating_key, titles)
+        own = await _match(db, us, part.artist, part.item_key, titles)
         covers: dict[tuple[str, str], int] = {}
         by_original: dict[str, list[str]] = defaultdict(list)
         for song, title in zip(part.songs, titles, strict=True):
@@ -511,7 +511,7 @@ async def _make_before(
         usual = await recent_setlist(
             http, settings, key, a["name"], mbids.get(normalise_artist(a["name"])), today
         )
-        parts.append(Part(a["name"], usual, a.get("rating_key")))
+        parts.append(Part(a["name"], usual, a.get("item_key")))
     us, matched = await _best_server(db, servers, parts)
     show = group[0]
     names = bill_names(list(reversed([a["name"] for a in bill])))  # headliners first
@@ -525,7 +525,7 @@ async def _make_before(
         gig_date=show.start_date,
         us=us,
         matched=matched,
-        headliner=bill[-1].get("rating_key") if bill else None,  # headliners last
+        headliner=bill[-1].get("item_key") if bill else None,  # headliners last
         name=f"{names} pre-gig playlist",
         description=(
             f"What {names} {'has' if len(bill) == 1 else 'have'} been playing lately "
@@ -656,7 +656,7 @@ async def _after(
             ),
         )
         parts = [
-            Part(str(s["artist"]), _set_songs(s.get("songs") or []), _rating_key(gig, s["artist"]))
+            Part(str(s["artist"]), _set_songs(s.get("songs") or []), _item_key(gig, s["artist"]))
             for s in setlists
         ]
         us, matched = await _best_server(db, servers, parts)
@@ -671,7 +671,7 @@ async def _after(
             gig_date=gig.date,
             us=us,
             matched=matched,
-            headliner=_rating_key(gig, str(gig.artists[0].get("name") or "")),
+            headliner=_item_key(gig, str(gig.artists[0].get("name") or "")),
             name=f"{names} post-gig playlist",
             description=(
                 "What was played"
@@ -710,11 +710,11 @@ async def _add_links(db: AsyncSession, user: User, gig: Gig) -> None:
     await db.commit()
 
 
-def _rating_key(gig: Gig, artist: str) -> int | None:
+def _item_key(gig: Gig, artist: str) -> int | None:
     wanted = normalise_artist(artist)
     for a in gig.artists:
-        if normalise_artist(str(a.get("name") or "")) == wanted and a.get("rating_key"):
-            return int(a["rating_key"])
+        if normalise_artist(str(a.get("name") or "")) == wanted and a.get("item_key"):
+            return int(a["item_key"])
     return None
 
 

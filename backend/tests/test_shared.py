@@ -102,7 +102,7 @@ async def test_a_share_links_counts_are_the_databases(app: FastAPI, plex: FakePl
         assert (await owner.put("/api/admin/sharing", json=on, headers=CSRF)).status_code == 200
         made = await owner.post(
             f"/api/libraries/{sid}/shares",
-            json={"kind": "album", "rating_key": 200, "expiry": "never"},
+            json={"kind": "album", "item_key": 200, "expiry": "never"},
             headers=CSRF,
         )
         assert made.status_code == 201, made.text

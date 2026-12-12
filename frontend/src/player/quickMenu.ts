@@ -305,9 +305,9 @@ export type MenuItem = { id: string; label: string; icon: string; action: () => 
 
 export async function albumSongs(libraryId: number, key: number): Promise<number[]> {
   const album = await unwrap(
-    api.GET('/api/libraries/{library_id}/library/albums/{rating_key}', { params: { path: { library_id: libraryId, rating_key: key } } }),
+    api.GET('/api/libraries/{library_id}/library/albums/{item_key}', { params: { path: { library_id: libraryId, item_key: key } } }),
   )
-  return album.tracks.map((t) => t.rating_key)
+  return album.tracks.map((t) => t.item_key)
 }
 
 /** Only what applies: play next and add to the queue when something's playing; going to the
@@ -415,9 +415,7 @@ export function menuItems(
   }
   // A song.
   const songs = t.songs?.length ? t.songs : [t.key]
-  add('play', 'Play', ICONS.play, () =>
-    start(t.libraryId, { kind: 'songs', rating_keys: songs, start_rating_key: t.key }, t.album ?? t.title),
-  )
+  add('play', 'Play', ICONS.play, () => start(t.libraryId, { kind: 'songs', item_keys: songs, start_item_key: t.key }, t.album ?? t.title))
   if (t.queueItem !== undefined) {
     // (In the queue already: moved up, or taken out.)
     if (ctx.queue) {

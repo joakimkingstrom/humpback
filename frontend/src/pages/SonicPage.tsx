@@ -255,8 +255,8 @@ function middle(track: SonicTrack): number {
 /** Play a track from `startMs`: for `seconds`, or until it's stopped. */
 function playFrom(libraryId: number, track: SonicTrack, startMs: number, seconds?: number) {
   void playClip(
-    `track:${libraryId}:${track.rating_key}`,
-    { rating_key: track.rating_key, url: streamUrl(libraryId, track.rating_key), start_ms: Math.round(startMs), quiet_intro: false },
+    `track:${libraryId}:${track.item_key}`,
+    { item_key: track.item_key, url: streamUrl(libraryId, track.item_key), start_ms: Math.round(startMs), quiet_intro: false },
     seconds,
   ).catch(() => undefined)
 }
@@ -265,7 +265,7 @@ function Listen({ libraryId, track, label }: { libraryId: number; track: SonicTr
   return (
     <PlayButton
       libraryId={libraryId}
-      ratingKey={track.rating_key}
+      itemKey={track.item_key}
       title={label}
       onPlay={() => playFrom(libraryId, track, middle(track), CLIP_SECONDS)}
     />
@@ -274,9 +274,9 @@ function Listen({ libraryId, track, label }: { libraryId: number; track: SonicTr
 
 /** A bar to move about in a round's track: it plays on from wherever it's let go of. */
 function Seek({ libraryId, track, label }: { libraryId: number; track: SonicTrack; label: string }) {
-  const at = useAudioPosition(`track:${libraryId}:${track.rating_key}`)
-  const levels = useLevels(libraryId, track.rating_key)
-  const sound = useSoundCurves(libraryId, track.rating_key)
+  const at = useAudioPosition(`track:${libraryId}:${track.item_key}`)
+  const levels = useLevels(libraryId, track.item_key)
+  const sound = useSoundCurves(libraryId, track.item_key)
   if (!track.duration_ms) return null
   return (
     <SeekBar
@@ -429,7 +429,7 @@ function Ends({
             <p className="mb-1 text-xs text-muted">{title}</p>
             <ul className="space-y-1">
               {tracks.map((t) => (
-                <li key={t.rating_key} className="flex items-center gap-2">
+                <li key={t.item_key} className="flex items-center gap-2">
                   <Listen libraryId={libraryId} track={t} label={name(t)} />
                   <span className="truncate">{name(t)}</span>
                 </li>
@@ -662,7 +662,7 @@ function EndArtists({
           placeholder={`Add an artist that sounds ${end}…`}
           query={q}
           onQuery={setQ}
-          found={(search.data?.artists ?? []).filter((a) => !taken.has(a.rating_key)).map((a) => ({ key: a.rating_key, label: a.title }))}
+          found={(search.data?.artists ?? []).filter((a) => !taken.has(a.item_key)).map((a) => ({ key: a.item_key, label: a.title }))}
           loading={search.isFetching}
           onPick={(f) => {
             onChange([...chosen, { key: f.key, name: f.label }])
@@ -858,10 +858,10 @@ function Instruments({ libraryId }: { libraryId: number }) {
                 // From its clearest stretch (each is ten seconds).
                 const clearest = Math.max(0, [...t.along].indexOf([...t.along].sort().at(-1) ?? '0'))
                 return (
-                  <li key={t.track.rating_key} className="flex items-center gap-2">
+                  <li key={t.track.item_key} className="flex items-center gap-2">
                     <PlayButton
                       libraryId={libraryId}
-                      ratingKey={t.track.rating_key}
+                      itemKey={t.track.item_key}
                       title={name(t.track)}
                       onPlay={() => playFrom(libraryId, t.track, clearest * 10_000, CLIP_SECONDS)}
                     />
@@ -965,7 +965,7 @@ function HearRounds({ libraryId, instrument }: { libraryId: number; instrument: 
           <div className="flex items-center gap-3">
             <PlayButton
               libraryId={libraryId}
-              ratingKey={round.track.rating_key}
+              itemKey={round.track.item_key}
               title={`these ten seconds of ${name(round.track)}`}
               onPlay={() => listen(round)}
             />

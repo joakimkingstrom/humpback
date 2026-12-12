@@ -37,7 +37,7 @@ import { connectNative, nowPlayingForApp } from './native'
 
 const ITEM = {
   item_id: 7,
-  rating_key: 70,
+  item_key: 70,
   title: 'Still into You',
   artist: 'Paramore',
   album: 'Paramore',
@@ -171,7 +171,7 @@ describe('the desktop app’s bridge', () => {
     await vi.waitFor(() => expect(engine.setItemRating).toHaveBeenCalledWith(70, 8))
     expect(post).toHaveBeenCalledWith('/api/libraries/{library_id}/ratings', {
       params: { path: { library_id: 1 } },
-      body: { rating_key: 70, rating: 8 },
+      body: { item_key: 70, rating: 8 },
     })
     expect(invalidate).toHaveBeenCalled()
     expect(engine.showNote).toHaveBeenCalledWith('Still into You: ★★★★')

@@ -67,8 +67,8 @@ async def merge(db: AsyncSession, library_id: int, kind: Kind, away: int, keep: 
     titles = dict(
         (
             await db.execute(
-                select(model.rating_key, model.title).where(
-                    model.library_id == library_id, model.rating_key.in_([away, keep])
+                select(model.item_key, model.title).where(
+                    model.library_id == library_id, model.item_key.in_([away, keep])
                 )
             )
         ).all()

@@ -12,7 +12,7 @@ from humpback.playlists.definition import Dial, Dials, Instrument
 
 
 class PreviewOut(BaseModel):
-    rating_key: int
+    item_key: int
     url: str = Field(description="The clip (AAC in MP4, 40 seconds).")
     start_ms: int = Field(description="Where the music starts in the clip (after silence).")
     quiet_intro: bool = Field(description="Silent or near-silent for 8 seconds or more.")
@@ -22,7 +22,7 @@ class QueueItemOut(BaseModel):
     """A song in a play queue, with what the player needs for fades and level matching."""
 
     item_id: int = Field(description="The item's id in the queue (a song can be in it twice).")
-    rating_key: int
+    item_key: int
     colour: str | None = Field(
         default=None, description="Its album cover's main colour (#rrggbb), when worked out."
     )
@@ -33,8 +33,8 @@ class QueueItemOut(BaseModel):
     artist: str | None
     album: str | None
     year: int | None = Field(default=None, description="Its album's year.")
-    album_rating_key: int | None
-    artist_rating_key: int | None
+    album_item_key: int | None
+    artist_item_key: int | None
     duration_ms: int | None
     thumb: str | None
     user_rating: float | None = Field(default=None, description="0-10, as Plex has it.")
@@ -73,7 +73,7 @@ PLAYER_ID = r"^[A-Za-z0-9-]{8,64}$"
 class AlbumNeighbourOut(BaseModel):
     """The artist's album before or after one, by release date (for autoplay)."""
 
-    rating_key: int
+    item_key: int
     title: str
     year: int | None
 
@@ -106,7 +106,7 @@ class LyricsOut(BaseModel):
 
 class HubItemOut(BaseModel):
     kind: Literal["album", "artist", "track"]
-    rating_key: int
+    item_key: int
     title: str
     subtitle: str | None
     thumb: str | None
@@ -116,16 +116,16 @@ class QueueCreate(BaseModel):
     """What to play: songs (in this order), an album, a playlist or an artist."""
 
     kind: Literal["songs", "album", "playlist", "artist"]
-    rating_keys: list[int] = Field(default_factory=list, max_length=500)
+    item_keys: list[int] = Field(default_factory=list, max_length=500)
     key: int | None = Field(default=None, description="The album, playlist or artist.")
     shuffle: bool = False
-    start_rating_key: int | None = Field(default=None, description="Start at this song.")
+    start_item_key: int | None = Field(default=None, description="Start at this song.")
 
 
 class QueueAdd(BaseModel):
     """Songs to put into the queue, kept in this order: after an item, or at the end."""
 
-    rating_keys: list[int] = Field(min_length=1, max_length=100)
+    item_keys: list[int] = Field(min_length=1, max_length=100)
     after_item_id: int | None = Field(default=None, description="None: at the end.")
 
 
@@ -134,7 +134,7 @@ class QueueShuffle(BaseModel):
 
 
 class SessionSong(BaseModel):
-    rating_key: int
+    item_key: int
     title: str = Field(max_length=500)
     artist: str | None = Field(default=None, max_length=500)
     thumb: str | None = Field(default=None, max_length=1000)
@@ -181,7 +181,7 @@ class TimelineIn(BaseModel):
 
     queue_id: int
     item_id: int
-    rating_key: int
+    item_key: int
     queue_version: int = 1
     state: Literal["buffering", "playing", "paused", "stopped"]
     time_ms: int = Field(ge=0)
@@ -199,7 +199,7 @@ class GameRoundOut(BaseModel):
 
 
 class GameSearchItem(BaseModel):
-    rating_key: int
+    item_key: int
     kind: GameMode
     title: str
     subtitle: str | None = Field(description="The artist, for albums and songs.")
@@ -376,7 +376,7 @@ class GuestDjIn(BaseModel):
 
 
 class RadioSong(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
     artist: str | None
     bridge: bool = Field(default=False, description="Put in by the DJ, to lead the way.")
@@ -394,12 +394,12 @@ class RadioNextOut(BaseModel):
 class MoarIn(BaseModel):
     """The song playing, and the songs already in the queue around it (not picked again)."""
 
-    rating_key: int
+    item_key: int
     exclude: list[int] = Field(default_factory=list, max_length=500)
 
 
 class MoarOut(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
     artist: str | None
 

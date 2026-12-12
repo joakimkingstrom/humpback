@@ -25,7 +25,7 @@ export async function saveThisSession(): Promise<SavedSession> {
     position: Math.floor(s.position),
     songs: s.items
       .slice(s.index, s.index + KEEP_SONGS)
-      .map((x) => ({ rating_key: x.rating_key, title: x.title, artist: x.artist, thumb: x.thumb })),
+      .map((x) => ({ item_key: x.item_key, title: x.title, artist: x.artist, thumb: x.thumb })),
     station: playingStation(),
   })
   stop()
@@ -40,7 +40,7 @@ export async function resumeSaved(libraryId: number, saved: SavedSession): Promi
     position: saved.position,
     label: saved.label ?? null,
     source: saved.source ?? null,
-    songs: saved.songs.map((x) => x.rating_key),
+    songs: saved.songs.map((x) => x.item_key),
     station: stationOf(saved.station),
   })
   await deleteSession(libraryId, saved.id).catch(() => undefined)

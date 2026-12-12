@@ -31,14 +31,14 @@ async def test_song_versions(app: FastAPI, plex: FakePlex) -> None:
     found = (await owner.get(f"/api/libraries/{sid}/library/tracks/302/versions")).json()
     assert (found["title"], found["artist"]) == ("Karma Police (Remastered)", "Radiohead")
     assert [
-        (v["rating_key"], v["album_title"], v["year"], v["release_type"], v["current"])
+        (v["item_key"], v["album_title"], v["year"], v["release_type"], v["current"])
         for v in found["versions"]
     ] == [
         (301, "OK Computer", 1997, "Album", False),
         (302, "OK Computer OKNOTOK", 2017, "Compilation", True),
     ]
     only = (await owner.get(f"/api/libraries/{sid}/library/tracks/300/versions")).json()
-    assert [v["rating_key"] for v in only["versions"]] == [300]
+    assert [v["item_key"] for v in only["versions"]] == [300]
     missing = await owner.get(f"/api/libraries/{sid}/library/tracks/999/versions")
     assert missing.status_code == 404
 
@@ -65,7 +65,7 @@ async def test_live_album_sources(app: FastAPI, plex: FakePlex) -> None:
     assert live["release_type"] == "Live"
     # Lucky is on OKNOTOK too, but that's a compilation: the single is its studio release.
     assert [
-        (s["rating_key"], s["title"], s["release_type"], s["songs"]) for s in live["song_sources"]
+        (s["item_key"], s["title"], s["release_type"], s["songs"]) for s in live["song_sources"]
     ] == [
         (207, "Lucky", "Single", 1),
         (200, "OK Computer", "Album", 2),
@@ -103,14 +103,14 @@ async def test_compilation_sources(app: FastAPI, plex: FakePlex) -> None:
 
     best_of = (await owner.get(f"/api/libraries/{sid}/library/albums/201")).json()
     assert best_of["release_type"] == "Compilation"
-    assert [(s["rating_key"], s["artist"], s["songs"]) for s in best_of["song_sources"]] == [
+    assert [(s["item_key"], s["artist"], s["songs"]) for s in best_of["song_sources"]] == [
         (200, "Radiohead", 1)  # Karma Police; not the remaster itself
     ]
     assert best_of["sources_unmatched"] == 1  # Lucky: only on the compilation
 
     various = (await owner.get(f"/api/libraries/{sid}/library/albums/208")).json()
     assert [
-        (s["rating_key"], s["title"], s["artist"], s["release_type"], s["songs"])
+        (s["item_key"], s["title"], s["artist"], s["release_type"], s["songs"])
         for s in various["song_sources"]
     ] == [
         (202, "Dummy", "Portishead", "EP", 1),

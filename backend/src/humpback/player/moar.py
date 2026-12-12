@@ -30,7 +30,7 @@ ALIKE = 8  # sounds like it: one of the closest few (not the very closest)
 
 @dataclass(frozen=True)
 class Pick:
-    rating_key: int
+    item_key: int
     title: str
     artist: str | None
 
@@ -44,20 +44,20 @@ async def seen(db: AsyncSession, user_id: int, library_id: int) -> set[int]:
     )
     return set(
         await db.scalars(
-            select(MoarAdded.rating_key).where(
+            select(MoarAdded.item_key).where(
                 MoarAdded.user_id == user_id, MoarAdded.library_id == library_id
             )
         )
     )
 
 
-async def remember(db: AsyncSession, user_id: int, library_id: int, rating_key: int) -> None:
+async def remember(db: AsyncSession, user_id: int, library_id: int, item_key: int) -> None:
     stmt = insert(MoarAdded).values(
-        user_id=user_id, library_id=library_id, rating_key=rating_key, added_at=func.now()
+        user_id=user_id, library_id=library_id, item_key=item_key, added_at=func.now()
     )
     await db.execute(
         stmt.on_conflict_do_update(
-            index_elements=["user_id", "library_id", "rating_key"], set_={"added_at": func.now()}
+            index_elements=["user_id", "library_id", "item_key"], set_={"added_at": func.now()}
         )
     )
 
@@ -110,7 +110,7 @@ async def pick(
     if found is None:
         found = await _by_artist(db, us, user_id, song, left_out, at, rng)
     if found is not None:
-        await remember(db, user_id, us.library_id, found.rating_key)
+        await remember(db, user_id, us.library_id, found.item_key)
     await db.commit()
     return found
 
@@ -133,7 +133,7 @@ async def _by_artist(
             await db.scalars(
                 select(Track.title_norm).where(
                     Track.library_id == us.library_id,
-                    Track.rating_key.in_(left_out),
+                    Track.item_key.in_(left_out),
                     Track.artist_key == song.artist_key,
                 )
             )
@@ -141,13 +141,13 @@ async def _by_artist(
     state, cond, where = visible(Track, user_id, us)
     rows = (
         await db.execute(
-            select(Track.rating_key, Track.popularity, state.user_rating, Track.title_norm)
+            select(Track.item_key, Track.popularity, state.user_rating, Track.title_norm)
             .join(state, cond)
             .where(
                 *where,
                 Track.artist_key == song.artist_key,
                 Track.title_norm.not_in(titles),  # (nor another version of one of them)
-                Track.rating_key.not_in(left_out) if left_out else Track.rating_key.is_not(None),
+                Track.item_key.not_in(left_out) if left_out else Track.item_key.is_not(None),
             )
         )
     ).all()
@@ -163,15 +163,15 @@ async def _by_artist(
     chosen = await db.get(Track, (us.library_id, rng.choice(keys)))
     if chosen is None:
         return None
-    return Pick(chosen.rating_key, chosen.title, chosen.original_title or await _artist(db, chosen))
+    return Pick(chosen.item_key, chosen.title, chosen.original_title or await _artist(db, chosen))
 
 
 async def _artist(db: AsyncSession, track: Track) -> str | None:
     from humpback.db.models import Artist
 
-    if track.artist_rating_key is None:
+    if track.artist_item_key is None:
         return None
-    artist = await db.get(Artist, (track.library_id, track.artist_rating_key))
+    artist = await db.get(Artist, (track.library_id, track.artist_item_key))
     return artist.title if artist else None
 
 
@@ -180,13 +180,13 @@ async def _alike_ours(
 ) -> Pick | None:
     """One that sounds like it by our own analysis: the closest few (one of each title),
     never just the very closest."""
-    near = [key for key in await own.nearest(song.rating_key) if key not in left_out]
+    near = [key for key in await own.nearest(song.item_key) if key not in left_out]
     if not near:
         return None
     tracks = {
-        t.rating_key: t
+        t.item_key: t
         for t in await db.scalars(
-            select(Track).where(Track.library_id == song.library_id, Track.rating_key.in_(near))
+            select(Track).where(Track.library_id == song.library_id, Track.item_key.in_(near))
         )
     }
     titles = {song.title_norm}
@@ -202,4 +202,4 @@ async def _alike_ours(
     if not candidates:
         return None
     chosen = rng.choice(candidates[1:] if len(candidates) > 1 else candidates)
-    return Pick(chosen.rating_key, chosen.title, chosen.original_title or await _artist(db, chosen))
+    return Pick(chosen.item_key, chosen.title, chosen.original_title or await _artist(db, chosen))

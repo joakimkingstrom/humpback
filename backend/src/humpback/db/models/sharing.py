@@ -24,7 +24,7 @@ from humpback.db.models.base import Base, utcnow
 class ShareLink(Base):
     """A public link to an album or a song, or a mix tape or a CD (humpback.sharing): its
     token, whose it is, what it shares (with its name, as it was), when it ends, and how often
-    it's been played. A mix tape or a CD (made from a playlist: rating_key is the playlist's id)
+    it's been played. A mix tape or a CD (made from a playlist: item_key is the playlist's id)
     has its songs, its look (a MixLook) and maybe a picture. The token is kept as its SHA-256
     (to find the link by) and encrypted (to show its maker the link again): the database alone
     gives no working link."""
@@ -40,7 +40,7 @@ class ShareLink(Base):
         ForeignKey("library_connections.id", ondelete="CASCADE")
     )
     kind: Mapped[str] = mapped_column(String(8))  # album | song
-    rating_key: Mapped[int] = mapped_column(BigInteger)
+    item_key: Mapped[int] = mapped_column(BigInteger)
     title: Mapped[str] = mapped_column(Text)
     subtitle: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[dt.datetime] = mapped_column(default=utcnow)

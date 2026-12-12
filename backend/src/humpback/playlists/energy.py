@@ -110,10 +110,10 @@ def song_energy(track: float | None, album: float | None, artist: float | None) 
 
 
 _WORDS = """
-    SELECT it.rating_key, t.kind, t.name
+    SELECT it.item_key, t.kind, t.name
     FROM item_tags it
     JOIN tags t ON t.id = it.tag_id
-    WHERE it.library_id = :library_id AND it.rating_key = ANY(:keys)
+    WHERE it.library_id = :library_id AND it.item_key = ANY(:keys)
       AND t.kind IN ('mood', 'style', 'genre')
 """
 

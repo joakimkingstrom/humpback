@@ -128,7 +128,7 @@ async def test_the_folders_files_become_a_library(
     albums = await _rows(
         "SELECT al.title, ar.title, al.year, al.track_count, al.release_type FROM albums al"
         " JOIN libraries s ON s.id = al.library_id"
-        " JOIN artists ar ON ar.library_id = al.library_id AND ar.rating_key = al.artist_rating_key"
+        " JOIN artists ar ON ar.library_id = al.library_id AND ar.item_key = al.artist_item_key"
         " WHERE s.kind = 'own' ORDER BY 1"
     )
     assert [tuple(a) for a in albums] == [
@@ -150,7 +150,7 @@ async def test_the_folders_files_become_a_library(
     assert tracks[2][3] == str(folder / "Radiohead" / "OK Computer" / "06 Karma Police.flac")
     assert tracks[2][4] == "flac" and 900 <= tracks[2][5] <= 1100
     # The copy isn't a track of its own, and each track's file knows which it is.
-    files = dict(await _rows("SELECT path, rating_key FROM media_files WHERE error IS NULL"))
+    files = dict(await _rows("SELECT path, item_key FROM media_files WHERE error IS NULL"))
     # (Of two copies the first by its path is the library's, the same one every scan.)
     assert files["Portishead/Dummy/11 Glory Box (copy).flac"] is not None
     assert files["Portishead/Dummy/11 Glory Box.flac"] is None
@@ -176,7 +176,7 @@ async def test_keys_survive_renaming_and_follow_what_is_there(
     await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
     await _scanned(owner)
     sql = (
-        "SELECT t.title, t.rating_key FROM tracks t JOIN libraries s ON s.id = t.library_id"
+        "SELECT t.title, t.item_key FROM tracks t JOIN libraries s ON s.id = t.library_id"
         " WHERE s.kind = 'own'"
     )
     before = dict(await _rows(sql))
@@ -473,7 +473,7 @@ async def test_ratings_and_plays_come_over_from_plex(
 
     carried = (
         "SELECT t.title, s.user_rating, s.view_count FROM user_item_state s"
-        " JOIN tracks t ON t.library_id = s.library_id AND t.rating_key = s.rating_key"
+        " JOIN tracks t ON t.library_id = s.library_id AND t.item_key = s.item_key"
         " WHERE s.library_id = :sid AND (s.user_rating IS NOT NULL OR s.view_count > 0)"
     )
 
@@ -490,7 +490,7 @@ async def test_ratings_and_plays_come_over_from_plex(
 
     # Two playlists in Plex: one with a track that's here too, one with none of them.
     plex_keys = dict(
-        await _rows(f"SELECT title, rating_key FROM tracks WHERE library_id = {theirs}")  # noqa: S608
+        await _rows(f"SELECT title, item_key FROM tracks WHERE library_id = {theirs}")  # noqa: S608
     )
     one_here = next(iter(shared))
     not_here = next(title for title in plex_keys if title not in here)
@@ -513,8 +513,8 @@ async def test_ratings_and_plays_come_over_from_plex(
     # here, one from a playlist, and a ready-made one.
     artist = (
         await _rows(
-            f"SELECT artist_rating_key FROM tracks WHERE library_id = {theirs}"  # noqa: S608
-            f" AND rating_key = {plex_keys[one_here]}"
+            f"SELECT artist_item_key FROM tracks WHERE library_id = {theirs}"  # noqa: S608
+            f" AND item_key = {plex_keys[one_here]}"
         )
     )[0][0]
 
@@ -548,12 +548,10 @@ async def test_ratings_and_plays_come_over_from_plex(
         # (And what Plex says that artist is similar to: one that's here too, one that isn't.)
         await db.execute(delete(SimilarArtist).where(SimilarArtist.library_id == theirs))
         for at, name in enumerate(("Portishead", "Somebody Else")):
-            db.add(
-                SimilarArtist(library_id=theirs, artist_rating_key=artist, position=at, name=name)
-            )
+            db.add(SimilarArtist(library_id=theirs, artist_item_key=artist, position=at, name=name))
         # (An artist in Plex none of whose tracks are paired, with the name of one here.)
         its_name = await db.scalar(
-            select(Artist.title).where(Artist.library_id == theirs, Artist.rating_key == artist)
+            select(Artist.title).where(Artist.library_id == theirs, Artist.item_key == artist)
         )
         other = await db.scalar(
             select(Artist.title).where(Artist.library_id == ours, Artist.title != its_name)
@@ -561,39 +559,37 @@ async def test_ratings_and_plays_come_over_from_plex(
         assert other is not None
         db.add(
             Artist(
-                library_id=theirs, rating_key=987654, section_key="1", title=other.upper(),
+                library_id=theirs, item_key=987654, section_key="1", title=other.upper(),
                 last_seen_at=dt.datetime.now(dt.UTC),
             )
         )  # fmt: skip
-        db.add(
-            SimilarArtist(library_id=theirs, artist_rating_key=987654, position=0, name="Tricky")
-        )
+        db.add(SimilarArtist(library_id=theirs, artist_item_key=987654, position=0, name="Tricky"))
         # (And what Plex knew about the music: a mood on that artist, and its album live.)
         await db.execute(
-            text("UPDATE tracks SET popularity = 5000 WHERE library_id = :s AND rating_key = :t"),
+            text("UPDATE tracks SET popularity = 5000 WHERE library_id = :s AND item_key = :t"),
             {"s": theirs, "t": plex_keys[one_here]},
         )
         await db.execute(
             text("UPDATE artists SET summary = 'Formed in Bristol.' WHERE library_id = :s"
-                 " AND rating_key = :a"),
+                 " AND item_key = :a"),
             {"s": theirs, "a": artist},
         )  # fmt: skip
         mood = Tag(library_id=theirs, kind="mood", name="Brooding")
         db.add(mood)
         await db.flush()
-        db.add(ItemTag(library_id=theirs, rating_key=artist, tag_id=mood.id))
+        db.add(ItemTag(library_id=theirs, item_key=artist, tag_id=mood.id))
         await db.execute(
             text(
-                "UPDATE albums SET release_type = 'Live' WHERE library_id = :s AND rating_key ="
-                " (SELECT album_rating_key FROM tracks WHERE library_id = :s AND rating_key = :t)"
+                "UPDATE albums SET release_type = 'Live' WHERE library_id = :s AND item_key ="
+                " (SELECT album_item_key FROM tracks WHERE library_id = :s AND item_key = :t)"
             ),
             {"s": theirs, "t": plex_keys[one_here]},
         )
         await db.execute(
             text(
                 "UPDATE albums SET studio = 'Go! Beat', critic_rating = 9.0"
-                " WHERE library_id = :s AND rating_key ="
-                " (SELECT album_rating_key FROM tracks WHERE library_id = :s AND rating_key = :t)"
+                " WHERE library_id = :s AND item_key ="
+                " (SELECT album_item_key FROM tracks WHERE library_id = :s AND item_key = :t)"
             ),
             {"s": theirs, "t": plex_keys[one_here]},
         )
@@ -646,7 +642,7 @@ async def test_ratings_and_plays_come_over_from_plex(
     # ...and when things were added to Plex, the album's label and its critic rating (the
     # files hold none of these: reading the folder again keeps them too).
     facts = (
-        "SELECT (SELECT count(*) FROM tracks o JOIN brought_facts b USING (library_id, rating_key)"
+        "SELECT (SELECT count(*) FROM tracks o JOIN brought_facts b USING (library_id, item_key)"
         "         WHERE o.library_id = :ours AND o.added_at = b.added_at),"
         " (SELECT count(*) FROM tracks WHERE library_id = :ours"
         "   AND added_at < now() - interval '1 year'),"
@@ -665,7 +661,7 @@ async def test_ratings_and_plays_come_over_from_plex(
     assert await _rows(bio, ours=ours) == [(1,)]
     assert await _rows(
         "SELECT s.name, a.title = :other FROM similar_artists s JOIN artists a"
-        " ON a.library_id = s.library_id AND a.rating_key = s.artist_rating_key"
+        " ON a.library_id = s.library_id AND a.item_key = s.artist_item_key"
         " WHERE s.library_id = :ours ORDER BY 2, s.position",
         other=other,
         ours=ours,
@@ -675,11 +671,11 @@ async def test_ratings_and_plays_come_over_from_plex(
         " JOIN library_connections us ON us.id = r.connection_id"
         " JOIN libraries s ON s.id = us.library_id AND s.kind = 'own'"
         " JOIN artists a ON a.library_id = us.library_id"
-        " AND a.rating_key = (r.spec->'source'->>'ref')::bigint"
+        " AND a.item_key = (r.spec->'source'->>'ref')::bigint"
     )
     their_artist = (
         await _rows(
-            f"SELECT title FROM artists WHERE library_id = {theirs} AND rating_key = {artist}"  # noqa: S608
+            f"SELECT title FROM artists WHERE library_id = {theirs} AND item_key = {artist}"  # noqa: S608
         )
     )[0][0]
     assert [(row[0], row[2], row[3]) for row in came] == [("From an artist", their_artist, None)]
@@ -690,7 +686,7 @@ async def test_ratings_and_plays_come_over_from_plex(
     assert found["playlists"] == 1
     made = await _rows(
         "SELECT p.title, p.summary, t.title FROM own_playlists p JOIN tracks t"
-        " ON t.library_id = p.library_id AND t.rating_key = (p.track_keys->>0)::bigint"
+        " ON t.library_id = p.library_id AND t.item_key = (p.track_keys->>0)::bigint"
     )
     assert [tuple(row) for row in made] == [("Road trip", "For the car", one_here)]
     # (With its picture, as Plex had it.)
@@ -703,15 +699,14 @@ async def test_ratings_and_plays_come_over_from_plex(
     # A rating made here since stays; running it again changes nothing else.
     key = (
         await _rows(
-            "SELECT rating_key FROM tracks t JOIN libraries s ON s.id = t.library_id"
+            "SELECT item_key FROM tracks t JOIN libraries s ON s.id = t.library_id"
             " WHERE s.kind = 'own' AND t.title = 'Karma Police'"
         )
     )[0][0]
     async with get_sessionmaker()() as db:
         await db.execute(
             text(
-                "UPDATE user_item_state SET user_rating = 3"
-                " WHERE library_id = :s AND rating_key = :k"
+                "UPDATE user_item_state SET user_rating = 3 WHERE library_id = :s AND item_key = :k"
             ),
             {"s": ours, "k": key},
         )
@@ -814,7 +809,7 @@ async def test_someone_brings_over_their_own_ratings_and_plays(
     # The friend rated a track in Plex that's in the folder too.
     title, key = (
         await _rows(
-            "SELECT p.title, p.rating_key FROM tracks p JOIN tracks o ON o.title = p.title"  # noqa: S608
+            "SELECT p.title, p.item_key FROM tracks p JOIN tracks o ON o.title = p.title"  # noqa: S608
             f" WHERE p.library_id = {theirs} AND o.library_id = {ours} LIMIT 1"
         )
     )[0]
@@ -829,7 +824,7 @@ async def test_someone_brings_over_their_own_ratings_and_plays(
     carried = (
         "SELECT u.is_admin, t.title, s.user_rating, s.view_count FROM user_item_state s"  # noqa: S608
         " JOIN users u ON u.id = s.user_id"
-        " JOIN tracks t ON t.library_id = s.library_id AND t.rating_key = s.rating_key"
+        " JOIN tracks t ON t.library_id = s.library_id AND t.item_key = s.item_key"
         f" WHERE s.library_id = {ours} AND (s.user_rating IS NOT NULL OR s.view_count > 0)"
     )
     assert await _rows(carried) == []
@@ -1018,8 +1013,8 @@ async def test_changing_files_in_a_second_folder(
     base = f"/api/libraries/{mine}/files"
     await owner.put(f"{base}/settings", json={"tag_editing": True}, headers=CSRF)
     [(file_id, track, album)] = await _rows(
-        "SELECT m.id, m.rating_key, t.album_rating_key FROM media_files m"
-        " JOIN tracks t ON t.library_id = m.library_id AND t.rating_key = m.rating_key"
+        "SELECT m.id, m.item_key, t.album_item_key FROM media_files m"
+        " JOIN tracks t ON t.library_id = m.library_id AND t.item_key = m.item_key"
         " JOIN music_folders f ON f.id = m.folder_id WHERE f.position = 1"
     )
 
@@ -1098,7 +1093,7 @@ async def test_changing_files_in_a_second_folder(
     there = more / "Radiohead" / "OK Computer"
     assert sorted(p.name for p in there.iterdir()) == ["Karma Police.flac", "Karma Police.lrc"]
     assert (folder / same).exists()  # the first folder's file with that path stays
-    paths = dict(await _rows("SELECT rating_key, file_path FROM tracks"))
+    paths = dict(await _rows("SELECT item_key, file_path FROM tracks"))
     assert paths[track] == str(there / "Karma Police.flac")
     assert await _rows("SELECT DISTINCT folder_id, status FROM tag_changes") == [
         (second, "applied")
@@ -1282,9 +1277,9 @@ async def test_new_albums_in_a_folder_get_the_actions_on_import(
         job = await db.scalar(select(ArtworkJob).where(ArtworkJob.library_id == sid))
         assert job is not None
         titles = await _rows(
-            "SELECT title FROM albums WHERE library_id = :s AND rating_key = ANY(:k)",
+            "SELECT title FROM albums WHERE library_id = :s AND item_key = ANY(:k)",
             s=sid,
-            k=job.params["rating_keys"],
+            k=job.params["item_keys"],
         )
         assert titles == [("The Bends",)]
         note = await db.scalar(select(Notification).where(Notification.key.like("new-music:%")))
@@ -1328,7 +1323,7 @@ async def test_the_analyser_is_told_the_other_folders(
             update(UserItemState)
             .where(
                 UserItemState.library_id == played.library_id,
-                UserItemState.rating_key == played.rating_key,
+                UserItemState.item_key == played.item_key,
             )
             .values(view_count=3)
         )
@@ -1401,13 +1396,13 @@ async def test_a_chosen_cover_and_picture_are_kept_here(
 
     base = f"/api/libraries/{sid}/artwork"
     cover = await owner.post(
-        f"{base}/albums/{album['rating_key']}/apply",
+        f"{base}/albums/{album['item_key']}/apply",
         json={"source": {"kind": "upload", "upload_id": await upload(picture_bytes(800, 800))}},
         headers=CSRF,
     )
     assert cover.status_code == 200, cover.text
     picture = await owner.post(
-        f"{base}/artists/{artist['rating_key']}/apply",
+        f"{base}/artists/{artist['item_key']}/apply",
         json={
             "source": {
                 "kind": "upload",
@@ -1421,10 +1416,10 @@ async def test_a_chosen_cover_and_picture_are_kept_here(
     assert plex.library.uploaded == []  # nothing went to Plex
 
     async def shown() -> tuple[str | None, str | None, set[str | None]]:
-        one = (await owner.get(f"{library}/albums/{album['rating_key']}")).json()
-        who = (await owner.get(f"{library}/artists/{artist['rating_key']}")).json()
+        one = (await owner.get(f"{library}/albums/{album['item_key']}")).json()
+        who = (await owner.get(f"{library}/artists/{artist['item_key']}")).json()
         tracks = await _rows(
-            "select thumb from tracks where album_rating_key = :key", key=album["rating_key"]
+            "select thumb from tracks where album_item_key = :key", key=album["item_key"]
         )
         return one["thumb"], who["thumb"], {t[0] for t in tracks}
 
@@ -1435,7 +1430,7 @@ async def test_a_chosen_cover_and_picture_are_kept_here(
     assert got.status_code == 200 and got.headers["content-type"] == "image/jpeg"
 
     # Plex's posters aren't a source of pictures any more.
-    none = await owner.get(f"{base}/albums/{album['rating_key']}/candidates?source=plex")
+    none = await owner.get(f"{base}/albums/{album['item_key']}/candidates?source=plex")
     assert none.status_code == 422, none.text
 
     # The folder read again (a file changed): the chosen ones stay.
@@ -1458,17 +1453,17 @@ async def test_two_artists_and_two_albums_are_merged_by_hand(
     found = await _scanned(owner)
     assert (found["artists"], found["albums"], found["tracks"]) == (3, 3, 5)
     artists_now = (
-        "SELECT title, rating_key FROM artists"
+        "SELECT title, item_key FROM artists"
         " WHERE library_id = (SELECT id FROM libraries WHERE kind = 'own')"
     )
     albums_now = (
-        "SELECT title, rating_key FROM albums"
+        "SELECT title, item_key FROM albums"
         " WHERE library_id = (SELECT id FROM libraries WHERE kind = 'own')"
     )
     artists = dict(await _rows(artists_now))
     albums = dict(await _rows(albums_now))
     tracks = (
-        "SELECT title, rating_key FROM tracks"
+        "SELECT title, item_key FROM tracks"
         " WHERE library_id = (SELECT id FROM libraries WHERE kind = 'own')"
     )
     before = dict(await _rows(tracks))
@@ -1494,14 +1489,14 @@ async def test_two_artists_and_two_albums_are_merged_by_hand(
         pictures = {"key": artists["Portishead"]}
         await db.execute(
             text(
-                "INSERT INTO own_chosen_pictures (library_id, kind, rating_key, thumb)"
+                "INSERT INTO own_chosen_pictures (library_id, kind, item_key, thumb)"
                 " SELECT id, 'artist', :key, '/own/aaaa' FROM libraries WHERE kind = 'own'"
             ),
             pictures,
         )
         await db.execute(
             text(
-                "INSERT INTO own_artist_pictures (library_id, rating_key, art)"
+                "INSERT INTO own_artist_pictures (library_id, item_key, art)"
                 " SELECT id, :key, '/own/bbbb' FROM libraries WHERE kind = 'own'"
             ),
             pictures,
@@ -1520,14 +1515,14 @@ async def test_two_artists_and_two_albums_are_merged_by_hand(
     await retake_metadata.func()
     by = (
         "SELECT b.title, a.title FROM albums b JOIN artists a"
-        " ON a.library_id = b.library_id AND a.rating_key = b.artist_rating_key"
+        " ON a.library_id = b.library_id AND a.item_key = b.artist_item_key"
         " WHERE b.library_id = (SELECT id FROM libraries WHERE kind = 'own')"
     )
     assert dict(await _rows(by))["Dummy"] == "Radiohead"
     now = dict(await _rows(artists_now))
     assert "Portishead" not in now and now["Radiohead"] == artists["Radiohead"]
     # The artist kept had no picture: it has the other one's.
-    shown = "SELECT thumb, art FROM artists WHERE rating_key = :key"
+    shown = "SELECT thumb, art FROM artists WHERE item_key = :key"
     assert await _rows(shown, key=artists["Radiohead"]) == [("/own/aaaa", "/own/bbbb")]
 
     album = await owner.post(
@@ -1539,7 +1534,7 @@ async def test_two_artists_and_two_albums_are_merged_by_hand(
     await retake_metadata.func()
     kept = (
         "SELECT title, track_count FROM albums"
-        " WHERE library_id = (SELECT id FROM libraries WHERE kind = 'own') AND rating_key = :key"
+        " WHERE library_id = (SELECT id FROM libraries WHERE kind = 'own') AND item_key = :key"
     )
     assert await _rows(kept, key=albums["OK Computer"]) == [("OK Computer", 4)]
     assert len(await _rows(albums_now)) == 2

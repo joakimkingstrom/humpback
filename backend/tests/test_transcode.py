@@ -186,7 +186,7 @@ async def test_shared_links_are_capped(
     link = (
         await owner.post(
             f"/api/libraries/{sid}/shares",
-            json={"kind": "album", "rating_key": 200, "expiry": "never"},
+            json={"kind": "album", "item_key": 200, "expiry": "never"},
             headers=CSRF,
         )
     ).json()
@@ -199,7 +199,7 @@ async def test_shared_links_are_capped(
 
     # Above it: converted to AAC at 128 kbps.
     async with get_sessionmaker()() as db:
-        await db.execute(update(Track).where(Track.rating_key == 300).values(file_size=40_000_000))
+        await db.execute(update(Track).where(Track.item_key == 300).values(file_size=40_000_000))
         await db.commit()
     big = await stranger.get(f"/api/s/{link['token']}/tracks/0/stream")
     assert big.status_code == 200, big.text

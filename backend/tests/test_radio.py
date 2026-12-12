@@ -82,7 +82,7 @@ def test_a_station_leans_by_the_servers_own_dials() -> None:
 
     def song(key: int, own: dict[str, float]) -> Song:
         return Song(
-            rating_key=key,
+            item_key=key,
             title=str(key),
             artist_key=key,
             artist=None,
@@ -102,7 +102,7 @@ def test_a_station_leans_by_the_servers_own_dials() -> None:
         for _ in range(600):
             pick = _choose(songs, Dials(), rng, own=own)
             assert pick is not None
-            got[pick.rating_key] += 1
+            got[pick.item_key] += 1
         return got
 
     sunny = picked({"sunny": 2})
@@ -122,14 +122,14 @@ async def test_next_songs(app: FastAPI, plex: FakePlex) -> None:
 
     got = await owner.post(url, json={"station": library, "count": 3}, headers=CSRF)
     assert got.status_code == 200, got.text
-    songs = [s["rating_key"] for s in got.json()["songs"]]
+    songs = [s["item_key"] for s in got.json()["songs"]]
     assert len(songs) == 3 and len(set(songs)) == 3
 
     # Never one already played.
     again = await owner.post(
         url, json={"station": library, "history": songs, "count": 2}, headers=CSRF
     )
-    assert not set(songs) & {s["rating_key"] for s in again.json()["songs"]}
+    assert not set(songs) & {s["item_key"] for s in again.json()["songs"]}
 
     # What's left out stays out: no Radiohead (artist 100).
     calm = {**library, "left_out": [{"kind": "artist", "key": 100, "name": "Radiohead"}]}
@@ -175,10 +175,10 @@ async def test_the_bridge_leads_the_way(app: FastAPI, plex: FakePlex, tmp_path: 
         headers=CSRF,
     )
     songs = got.json()["songs"]
-    print("SONGS", [(x["rating_key"], x["bridge"]) for x in songs])
+    print("SONGS", [(x["item_key"], x["bridge"]) for x in songs])
     assert songs[-1]["bridge"] is False  # the pick, after the songs leading to it
     assert songs[0]["bridge"] is True and len(songs) >= 2
-    assert 300 not in {s["rating_key"] for s in songs}
+    assert 300 not in {s["item_key"] for s in songs}
 
 
 @pytest.mark.db
@@ -265,9 +265,9 @@ async def test_not_heard_in_ten_years(
         keys = list(
             await db.scalars(
                 text(
-                    "SELECT s.rating_key FROM user_item_state s JOIN tracks t"
-                    " ON t.library_id = s.library_id AND t.rating_key = s.rating_key"
-                    " WHERE s.user_id = :u ORDER BY s.rating_key LIMIT 2"
+                    "SELECT s.item_key FROM user_item_state s JOIN tracks t"
+                    " ON t.library_id = s.library_id AND t.item_key = s.item_key"
+                    " WHERE s.user_id = :u ORDER BY s.item_key LIMIT 2"
                 ),
                 {"u": user_id},
             )
@@ -276,7 +276,7 @@ async def test_not_heard_in_ten_years(
             text(
                 "UPDATE user_item_state SET view_count = 3,"
                 " last_viewed_at = now() - interval '11 years'"
-                " WHERE user_id = :u AND rating_key = ANY(:keys)"
+                " WHERE user_id = :u AND item_key = ANY(:keys)"
             ),
             {"u": user_id, "keys": keys},
         )
@@ -294,7 +294,7 @@ async def test_not_heard_in_ten_years(
         headers=CSRF,
     )
     assert got.status_code == 200, got.text
-    assert sorted(s["rating_key"] for s in got.json()["songs"]) == sorted(keys)
+    assert sorted(s["item_key"] for s in got.json()["songs"]) == sorted(keys)
 
     # Deleted, it stays gone.
     await owner.delete(f"{url}/{unheard['id']}", headers=CSRF)

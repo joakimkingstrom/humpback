@@ -28,7 +28,7 @@ async def test_artists_to_add(app: FastAPI, plex: FakePlex) -> None:
         library_id = await db.scalar(select(Library.id))
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
         assert library_id is not None and user_id is not None
-        db.add(SimilarArtist(library_id=library_id, artist_rating_key=101, position=5, name="muse"))
+        db.add(SimilarArtist(library_id=library_id, artist_item_key=101, position=5, name="muse"))
         await db.commit()
     await add_listens(user_id, [(1, "Massive Attack", "Mezzanine", "Teardrop")] * 3)
 

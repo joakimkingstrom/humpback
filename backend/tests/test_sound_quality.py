@@ -23,13 +23,13 @@ async def _measured(tracks: dict[int, tuple[int, str, float, float]]) -> None:
         for key, (album, fmt, cutoff, clipped) in tracks.items():
             await db.execute(
                 update(Track)
-                .where(Track.rating_key == key)
-                .values(album_rating_key=album, file_path=f"/m/{key}.{fmt}")
+                .where(Track.item_key == key)
+                .values(album_item_key=album, file_path=f"/m/{key}.{fmt}")
             )
             measures = {"cutoff_hz": cutoff, "crest_db": 12.0, "clipped_share": clipped}
             db.add(
                 TrackAnalysis(
-                    library_id=library_id, rating_key=key, audio_id=str(key), measures=measures
+                    library_id=library_id, item_key=key, audio_id=str(key), measures=measures
                 )
             )
         await db.commit()
@@ -54,11 +54,11 @@ async def test_albums_by_their_sound(app: FastAPI, plex: FakePlex) -> None:
     )
     got = (await owner.get(url)).json()
     assert got["tracks"] == 6
-    assert [(a["rating_key"], a["tracks"], a["cutoff_hz"]) for a in got["lossy"]] == [
+    assert [(a["item_key"], a["tracks"], a["cutoff_hz"]) for a in got["lossy"]] == [
         (200, 3, 16_120)
     ]
     assert (got["lossy"][0]["title"], got["lossy"][0]["artist"]) == ("OK Computer", "Radiohead")
-    assert [a["rating_key"] for a in got["clipped"]] == [201]
+    assert [a["item_key"] for a in got["clipped"]] == [201]
     assert got["clipped"][0]["clipped_share"] == pytest.approx(0.014 / 3)
 
     # A dark recording reaches low too, but each track differently; one that reaches all the

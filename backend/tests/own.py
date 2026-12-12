@@ -46,14 +46,14 @@ TRACKS: dict[int, tuple[str, int, int, int]] = {
 }
 # What isn't in the tags: put on the rows once they're made.
 EXTRAS = """
-UPDATE tracks SET mbid = 'track-' || rating_key WHERE library_id = :sid;
-UPDATE albums SET release_type = 'Compilation' WHERE library_id = :sid AND rating_key = 201;
-UPDATE albums SET release_type = 'EP' WHERE library_id = :sid AND rating_key = 202;
-UPDATE albums SET critic_rating = 9.0 WHERE library_id = :sid AND rating_key = 200;
-UPDATE artists SET added_at = to_timestamp(:then + rating_key) WHERE library_id = :sid;
-UPDATE albums SET added_at = to_timestamp(:then + rating_key) WHERE library_id = :sid;
-UPDATE tracks SET added_at = to_timestamp(:then + rating_key) WHERE library_id = :sid;
-INSERT INTO similar_artists (library_id, artist_rating_key, position, name) VALUES
+UPDATE tracks SET mbid = 'track-' || item_key WHERE library_id = :sid;
+UPDATE albums SET release_type = 'Compilation' WHERE library_id = :sid AND item_key = 201;
+UPDATE albums SET release_type = 'EP' WHERE library_id = :sid AND item_key = 202;
+UPDATE albums SET critic_rating = 9.0 WHERE library_id = :sid AND item_key = 200;
+UPDATE artists SET added_at = to_timestamp(:then + item_key) WHERE library_id = :sid;
+UPDATE albums SET added_at = to_timestamp(:then + item_key) WHERE library_id = :sid;
+UPDATE tracks SET added_at = to_timestamp(:then + item_key) WHERE library_id = :sid;
+INSERT INTO similar_artists (library_id, artist_item_key, position, name) VALUES
   (:sid, 100, 0, 'Portishead'), (:sid, 100, 1, 'Muse'), (:sid, 101, 0, 'Massive Attack');
 """
 POPULARITY = {100: 3500, 101: 800, 102: 10, 200: 3000, 201: 2500, 202: 800, 203: 10}
@@ -126,7 +126,7 @@ async def _joined(name: str) -> None:
             await db.execute(
                 text(
                     "UPDATE user_item_state SET user_rating = 6, view_count = 1"
-                    " WHERE user_id = :uid AND library_id = :sid AND rating_key = 304"
+                    " WHERE user_id = :uid AND library_id = :sid AND item_key = 304"
                 ),
                 {"uid": user.id, "sid": server.id},
             )
@@ -238,7 +238,7 @@ async def make_library(
                 await db.execute(
                     text(
                         f"UPDATE {table} SET popularity = :p"  # noqa: S608
-                        " WHERE library_id = :sid AND rating_key = :k"
+                        " WHERE library_id = :sid AND item_key = :k"
                     ),
                     {"p": popularity, "sid": sid, "k": key},
                 )
@@ -254,7 +254,7 @@ async def make_library(
                 )
                 await db.execute(
                     text(
-                        "INSERT INTO item_tags (library_id, rating_key, tag_id)"
+                        "INSERT INTO item_tags (library_id, item_key, tag_id)"
                         " VALUES (:sid, :key, :tag)"
                     ),
                     {"sid": sid, "key": key, "tag": tag},
@@ -291,7 +291,7 @@ async def chosen_pictures(kind: str) -> dict[int, str]:
     each one's address (`/own/<sha1>`)."""
     async with get_sessionmaker()() as db:
         rows = await db.execute(
-            text("SELECT rating_key, thumb FROM own_chosen_pictures WHERE kind = :kind"),
+            text("SELECT item_key, thumb FROM own_chosen_pictures WHERE kind = :kind"),
             {"kind": kind},
         )
         return {key: thumb for key, thumb in rows}
@@ -304,7 +304,7 @@ async def change(table: str, key: int, **values: Any) -> None:
     sets = ", ".join(f"{column} = :{column}" for column in values)
     async with get_sessionmaker()() as db:
         await db.execute(
-            text(f"UPDATE {table} SET {sets} WHERE rating_key = :key"),  # noqa: S608
+            text(f"UPDATE {table} SET {sets} WHERE item_key = :key"),  # noqa: S608
             {**values, "key": key},
         )
         await db.commit()
@@ -330,7 +330,7 @@ async def _owners_marks(sid: int) -> None:
         await db.execute(
             text(
                 "UPDATE user_item_state SET user_rating = 8, last_rated_at = :at"
-                " WHERE library_id = :sid AND rating_key = 100"
+                " WHERE library_id = :sid AND item_key = 100"
             ),
             {"sid": sid, "at": when},
         )
@@ -338,7 +338,7 @@ async def _owners_marks(sid: int) -> None:
             text(
                 "UPDATE user_item_state SET user_rating = 10, last_rated_at = :at,"
                 " view_count = 5, last_viewed_at = :at"
-                " WHERE library_id = :sid AND rating_key = 300"
+                " WHERE library_id = :sid AND item_key = 300"
             ),
             {"sid": sid, "at": when},
         )

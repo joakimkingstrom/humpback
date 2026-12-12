@@ -116,9 +116,9 @@ function ArtworkEditor({ libraryId, isAdmin }: { libraryId: number; isAdmin: boo
   const counts = artists.data?.pages[0]?.counts ?? {}
   const total = Object.values(counts).reduce((a, b) => a + b, 0)
   const ticked = useRangeSelection<number>()
-  const order = items.map((a) => a.rating_key)
+  const order = items.map((a) => a.item_key)
   // Keep the selected artist in step with the list (status / thumb after applying).
-  const current = selected ? (items.find((a) => a.rating_key === selected.rating_key) ?? selected) : null
+  const current = selected ? (items.find((a) => a.item_key === selected.item_key) ?? selected) : null
 
   return (
     // The artists down the left third; the preview and (glued to the bottom of the window)
@@ -181,16 +181,16 @@ function ArtworkEditor({ libraryId, isAdmin }: { libraryId: number; isAdmin: boo
           >
             {items.map((a) => (
               <li
-                key={a.rating_key}
-                className={`flex items-center hover:bg-surface-2 ${current?.rating_key === a.rating_key ? 'bg-surface-2' : ''}`}
+                key={a.item_key}
+                className={`flex items-center hover:bg-surface-2 ${current?.item_key === a.item_key ? 'bg-surface-2' : ''}`}
               >
                 <input
                   type="checkbox"
                   aria-label={`Select ${a.title}`}
                   title="Select (shift-click: a range)"
-                  checked={ticked.selected.has(a.rating_key)}
+                  checked={ticked.selected.has(a.item_key)}
                   onChange={() => undefined}
-                  onClick={(e) => ticked.toggle(a.rating_key, order, e.shiftKey)}
+                  onClick={(e) => ticked.toggle(a.item_key, order, e.shiftKey)}
                   className="ml-2 shrink-0"
                 />
                 <button
@@ -235,7 +235,7 @@ function ArtworkEditor({ libraryId, isAdmin }: { libraryId: number; isAdmin: boo
         </p>
       </section>
       {current ? (
-        <ArtistEditor key={current.rating_key} libraryId={libraryId} artist={current} isAdmin={isAdmin} onBack={() => setSelected(null)} />
+        <ArtistEditor key={current.item_key} libraryId={libraryId} artist={current} isAdmin={isAdmin} onBack={() => setSelected(null)} />
       ) : (
         <Card>
           <p className="text-sm text-muted">Pick an artist to start.</p>
@@ -271,7 +271,7 @@ export function ArtistEditor({
   const [source, setSource] = useState<SourceSpec | null>(null)
   const [transform, setTransform] = useState<Transform>(DEFAULT_TRANSFORM)
   const [notice, setNotice] = useState<string | null>(null)
-  const preview = usePreview(libraryId, artist.rating_key, source, transform)
+  const preview = usePreview(libraryId, artist.item_key, source, transform)
   const apply = useApplyArtwork(libraryId)
   const setStatus = useSetArtworkStatus(libraryId)
   const patch = (p: Partial<Transform>) => setTransform((t) => ({ ...t, ...p }))
@@ -294,7 +294,7 @@ export function ArtistEditor({
           </button>
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-2xl font-bold">
-              <Link to={`/library/artists/${artist.rating_key}`} className="hover:underline">
+              <Link to={`/library/artists/${artist.item_key}`} className="hover:underline">
                 {artist.title}
               </Link>
             </h2>
@@ -314,7 +314,7 @@ export function ArtistEditor({
             size="sm"
             value={artist.status}
             options={STATUSES}
-            onChange={(status) => setStatus.mutate({ key: artist.rating_key, status })}
+            onChange={(status) => setStatus.mutate({ key: artist.item_key, status })}
           />
         </div>
 
@@ -375,7 +375,7 @@ export function ArtistEditor({
                 onClick={() =>
                   source &&
                   apply.mutate(
-                    { key: artist.rating_key, source, transform },
+                    { key: artist.item_key, source, transform },
                     {
                       onSuccess: (result) => {
                         onSaved?.()
@@ -494,7 +494,7 @@ function CandidateGrid({
   selected: string | null
   onChoose: (token: string) => void
 }) {
-  const found = useCandidates(libraryId, artist.rating_key, source, true)
+  const found = useCandidates(libraryId, artist.item_key, source, true)
   if (found.isPending)
     return (
       <div className="flex h-full items-center justify-center">
@@ -745,8 +745,8 @@ function BulkLogos({
   const stats = (latest?.stats ?? {}) as Record<string, number>
   const count = selected.length || listed.total
   const scope = selected.length
-    ? { rating_keys: selected, status: 'all' as const, q: null }
-    : { rating_keys: null, status: listed.status, q: listed.q || null }
+    ? { item_keys: selected, status: 'all' as const, q: null }
+    : { item_keys: null, status: listed.status, q: listed.q || null }
   const offered = (fonts.data ?? []).flatMap((g) => g.fonts)
   const start = () => {
     const done = {
@@ -973,7 +973,7 @@ function StatusDot({ libraryId, artist }: { libraryId: number; artist: Artist })
   return (
     <button
       type="button"
-      onClick={() => setStatus.mutate({ key: artist.rating_key, status: NEXT_STATUS[shown] })}
+      onClick={() => setStatus.mutate({ key: artist.item_key, status: NEXT_STATUS[shown] })}
       aria-label={`${artist.title}: ${label(shown)}. Change to ${label(NEXT_STATUS[shown])}`}
       className="flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-border"
     >

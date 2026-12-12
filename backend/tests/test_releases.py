@@ -124,12 +124,12 @@ def web(plex: FakePlex, monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
 async def test_releases(app: FastAPI, plex: FakePlex, web: dict[str, int]) -> None:
     owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
-        await db.execute(update(Artist).where(Artist.rating_key == 100).values(mbid=RADIOHEAD))
-        await db.execute(update(Artist).where(Artist.rating_key == 101).values(mbid=PORTISHEAD))
-        await db.execute(update(Artist).where(Artist.rating_key == 102).values(mbid=GONE))
+        await db.execute(update(Artist).where(Artist.item_key == 100).values(mbid=RADIOHEAD))
+        await db.execute(update(Artist).where(Artist.item_key == 101).values(mbid=PORTISHEAD))
+        await db.execute(update(Artist).where(Artist.item_key == 102).values(mbid=GONE))
         await db.execute(
             update(Album)
-            .where(Album.rating_key == 202)
+            .where(Album.item_key == 202)
             .values(mbid="00000011-0000-4000-8000-000000000000")
         )
         await db.commit()
@@ -299,9 +299,9 @@ async def test_a_huge_discography_and_a_failing_artist_dont_stop_the_rest(
     plex.router.get("https://musicbrainz.org/ws/2/release-group").mock(side_effect=browse)
     await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
-        await db.execute(update(Artist).where(Artist.rating_key == 100).values(mbid=RADIOHEAD))
-        await db.execute(update(Artist).where(Artist.rating_key == 101).values(mbid=PORTISHEAD))
-        await db.execute(update(Artist).where(Artist.rating_key == 102).values(mbid=GONE))
+        await db.execute(update(Artist).where(Artist.item_key == 100).values(mbid=RADIOHEAD))
+        await db.execute(update(Artist).where(Artist.item_key == 101).values(mbid=PORTISHEAD))
+        await db.execute(update(Artist).where(Artist.item_key == 102).values(mbid=GONE))
         await db.commit()
     async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
         # Radiohead (followed) first, then GONE (failing), then Portishead.

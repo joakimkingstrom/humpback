@@ -93,9 +93,9 @@ export function GigRow({
           {show.artists.map((a, i) => (
             <span key={a.name}>
               {i > 0 && ', '}
-              {a.library_id === libraryId && a.rating_key != null ? (
+              {a.library_id === libraryId && a.item_key != null ? (
                 <Link
-                  to={`/library/artists/${a.rating_key}`}
+                  to={`/library/artists/${a.item_key}`}
                   className={a.headliner ? 'font-semibold hover:underline' : 'font-normal hover:underline'}
                 >
                   {a.name}

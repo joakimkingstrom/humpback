@@ -180,11 +180,11 @@ async def colour_covers(
         if done >= limit:
             break
         rows = await db.execute(
-            select(Album.rating_key, Album.thumb)
+            select(Album.item_key, Album.thumb)
             .outerjoin(
                 AlbumColour,
                 (AlbumColour.library_id == Album.library_id)
-                & (AlbumColour.rating_key == Album.rating_key),
+                & (AlbumColour.item_key == Album.item_key),
             )
             .where(
                 Album.library_id == us.library_id,
@@ -218,7 +218,7 @@ async def colour_covers(
         values = [
             {
                 "library_id": us.library_id,
-                "rating_key": key,
+                "item_key": key,
                 "thumb": thumb,
                 "hex": c.hex if c else None,
                 "hue": c.hue if c else None,
@@ -234,7 +234,7 @@ async def colour_covers(
             stmt = insert(AlbumColour).values(values[start : start + 1000])
             await db.execute(
                 stmt.on_conflict_do_update(
-                    index_elements=["library_id", "rating_key"],
+                    index_elements=["library_id", "item_key"],
                     set_={
                         c: stmt.excluded[c]
                         for c in (

@@ -19,8 +19,8 @@ const styleName = (style: string) => style.split('---').at(-1) ?? style
  * the dials, the styles it sounds like and the instruments heard in it (and where along it).
  * Nothing for a track that hasn't been analysed.
  */
-export function TrackSound({ libraryId, ratingKey }: { libraryId: number; ratingKey: number }) {
-  const sound = useTrackSound(libraryId, ratingKey)
+export function TrackSound({ libraryId, itemKey }: { libraryId: number; itemKey: number }) {
+  const sound = useTrackSound(libraryId, itemKey)
   if (!sound) return null
   const m = sound.measures ?? {}
   const facts: [string, string][] = []

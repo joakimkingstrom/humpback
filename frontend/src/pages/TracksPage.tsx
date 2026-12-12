@@ -69,12 +69,12 @@ const COLUMNS: Record<ColumnId, Column> = {
     width: 200,
     sort: 'artist',
     cell: (r, libraryId) =>
-      r.artist_rating_key ? (
+      r.artist_item_key ? (
         <Link
-          to={`/library/artists/${r.artist_rating_key}`}
+          to={`/library/artists/${r.artist_item_key}`}
           className="truncate hover:underline"
           onClick={(e) => e.stopPropagation()}
-          {...menuProps({ kind: 'artist', libraryId, key: r.artist_rating_key, title: r.artist ?? 'Artist' })}
+          {...menuProps({ kind: 'artist', libraryId, key: r.artist_item_key, title: r.artist ?? 'Artist' })}
         >
           {r.artist}
         </Link>
@@ -87,18 +87,18 @@ const COLUMNS: Record<ColumnId, Column> = {
     width: 220,
     sort: 'album',
     cell: (r, libraryId) =>
-      r.album_rating_key ? (
+      r.album_item_key ? (
         <Link
-          to={`/library/albums/${r.album_rating_key}`}
+          to={`/library/albums/${r.album_item_key}`}
           className="truncate hover:underline"
           onClick={(e) => e.stopPropagation()}
           {...menuProps({
             kind: 'album',
             libraryId,
-            key: r.album_rating_key,
+            key: r.album_item_key,
             title: r.album_title ?? 'Album',
             artist: r.artist,
-            artistKey: r.artist_rating_key,
+            artistKey: r.artist_item_key,
             thumb: r.album_thumb,
           })}
         >
@@ -132,7 +132,7 @@ const COLUMNS: Record<ColumnId, Column> = {
     sort: 'rating',
     most: true,
     cell: (r, libraryId) => (
-      <RateStars libraryId={libraryId} ratingKey={r.rating_key} value={r.user_rating} label={`Rate ${r.title}`} size="size-3.5" />
+      <RateStars libraryId={libraryId} itemKey={r.item_key} value={r.user_rating} label={`Rate ${r.title}`} size="size-3.5" />
     ),
   },
   added: { label: 'Added', width: 124, sort: 'added', most: true, cell: (r) => (r.added_at ? formatRelative(r.added_at) : dash) },
@@ -388,10 +388,10 @@ function Tracks({ libraryId }: { libraryId: number }) {
   // list); closed again for another sort or filter.
   const [openState, setOpenState] = useState<{ key: string; songs: Map<number, number> }>({ key: filterKey, songs: new Map() })
   const opened = openState.key === filterKey ? openState.songs : new Map<number, number>()
-  const toggleSong = (ratingKey: number, i: number) => {
+  const toggleSong = (itemKey: number, i: number) => {
     const next = new Map(opened)
-    if (next.has(ratingKey)) next.delete(ratingKey)
-    else next.set(ratingKey, i)
+    if (next.has(itemKey)) next.delete(itemKey)
+    else next.set(itemKey, i)
     setOpenState({ key: filterKey, songs: next })
   }
   const { rows: versions, loading: versionsLoading } = useTrackVersions(libraryId, [...opened.keys()], filters)
@@ -412,7 +412,7 @@ function Tracks({ libraryId }: { libraryId: number }) {
   // as the list reloads: plays and ratings change), else where it was opened.
   const placeOf = (key: number, was: number): number => {
     for (const [p, page] of pages) {
-      const at = page.items.findIndex((t) => t.rating_key === key)
+      const at = page.items.findIndex((t) => t.item_key === key)
       if (at >= 0) return p * PAGE + at
     }
     return was
@@ -448,13 +448,13 @@ function Tracks({ libraryId }: { libraryId: number }) {
     for (let k = from; k < Math.min(total, i + 200); k++) {
       const r = rowAt(k)
       if (!r) break
-      keys.push(r.rating_key)
+      keys.push(r.item_key)
     }
     return keys
   }
   const play = (i: number) => {
     const r = rowAt(i)
-    if (r) void start(libraryId, { kind: 'songs', rating_keys: around(i), start_rating_key: r.rating_key }, 'Tracks')
+    if (r) void start(libraryId, { kind: 'songs', item_keys: around(i), start_item_key: r.item_key }, 'Tracks')
   }
 
   const template = [
@@ -539,7 +539,7 @@ function Tracks({ libraryId }: { libraryId: number }) {
                 if (version)
                   return (
                     <Row
-                      key={`v-${version.rating_key}`}
+                      key={`v-${version.item_key}`}
                       libraryId={libraryId}
                       row={version}
                       index={v}
@@ -547,28 +547,24 @@ function Tracks({ libraryId }: { libraryId: number }) {
                       template={template}
                       version
                       onPlay={() =>
-                        void start(
-                          libraryId,
-                          { kind: 'songs', rating_keys: [version.rating_key], start_rating_key: version.rating_key },
-                          'Tracks',
-                        )
+                        void start(libraryId, { kind: 'songs', item_keys: [version.item_key], start_item_key: version.item_key }, 'Tracks')
                       }
-                      songs={() => [version.rating_key]}
+                      songs={() => [version.item_key]}
                     />
                   )
                 const r = rowAt(i)
                 return r ? (
                   <Row
-                    key={r.rating_key}
+                    key={r.item_key}
                     libraryId={libraryId}
                     row={r}
                     index={v}
                     number={i + 1}
                     view={view}
                     template={template}
-                    open={opened.has(r.rating_key)}
-                    loading={versionsLoading.has(r.rating_key)}
-                    onToggle={r.versions > 1 ? () => toggleSong(r.rating_key, i) : undefined}
+                    open={opened.has(r.item_key)}
+                    loading={versionsLoading.has(r.item_key)}
+                    onToggle={r.versions > 1 ? () => toggleSong(r.item_key, i) : undefined}
                     onPlay={() => play(i)}
                     songs={() => around(i)}
                   />
@@ -1010,16 +1006,16 @@ function Row({
   songs: () => number[]
 }) {
   const player = usePlayer()
-  const playing = player.libraryId === libraryId && player.items[player.index]?.rating_key === r.rating_key
+  const playing = player.libraryId === libraryId && player.items[player.index]?.item_key === r.item_key
   const target = (): MenuTarget => ({
     kind: 'song',
     libraryId,
-    key: r.rating_key,
+    key: r.item_key,
     title: r.title,
     artist: r.artist,
     album: r.album_title,
-    albumKey: r.album_rating_key,
-    artistKey: r.artist_rating_key,
+    albumKey: r.album_item_key,
+    artistKey: r.artist_item_key,
     thumb: r.album_thumb,
     songs: songs(),
   })

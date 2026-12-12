@@ -255,7 +255,7 @@ function View({
           >
             {/* (Another album: the cover's the right way up again.) */}
             <Cover
-              key={item.album_rating_key ?? item.rating_key}
+              key={item.album_item_key ?? item.item_key}
               libraryId={libraryId}
               item={item}
               art={art}
@@ -332,7 +332,7 @@ function fly(a: DOMRect, b: DOMRect, src: string, big: HTMLElement, easing: stri
 function KaraokeButton({ libraryId, item }: { libraryId: number; item: QueueItem }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
-  const kind = useLyrics(libraryId, item.rating_key).data?.kind
+  const kind = useLyrics(libraryId, item.item_key).data?.kind
   const can = kind === 'word' || kind === 'synced'
   useEffect(() => {
     if (!open) return
@@ -583,7 +583,7 @@ function Cover({
 }) {
   const [flipped, onFlip] = useState(false)
   const flip = mode === 'flip'
-  const back = sleeve(item.colour, item.album_rating_key ?? item.rating_key)
+  const back = sleeve(item.colour, item.album_item_key ?? item.item_key)
   const face = 'pop-cover absolute inset-0 overflow-hidden rounded-xl shadow-[0_30px_80px_rgba(0,0,0,.45)] [backface-visibility:hidden]'
   return (
     <div
@@ -644,26 +644,26 @@ function TrackList({
   const muted = sleeve ? 'text-white/60' : 'text-muted'
   // (As the queue does: a station that hides what's next hides it here too.)
   const secret = (player.station?.rules.queue ?? 'shown') !== 'shown'
-  const fromAlbum = secret || (player.items.length > 0 && player.items.every((x) => x.album_rating_key === item.album_rating_key))
+  const fromAlbum = secret || (player.items.length > 0 && player.items.every((x) => x.album_item_key === item.album_item_key))
   // Why it's the album's back, in a popup until it's closed; or never again, once asked.
   const [told, setTold] = useState(() => secret && !localStorage.getItem(ALBUM_BACK_TOLD))
-  const album = useAlbum(libraryId, fromAlbum && item.album_rating_key ? item.album_rating_key : 0)
+  const album = useAlbum(libraryId, fromAlbum && item.album_item_key ? item.album_item_key : 0)
   const rows: { key: number; title: string; sub: string | null; ms: number | null; itemId: number | null }[] =
     fromAlbum && album.data
       ? album.data.tracks.map((t) => ({
-          key: t.rating_key,
+          key: t.item_key,
           title: t.title,
           sub: t.original_title,
           ms: t.duration_ms,
-          itemId: player.items.find((x) => x.rating_key === t.rating_key)?.item_id ?? null,
+          itemId: player.items.find((x) => x.item_key === t.item_key)?.item_id ?? null,
         }))
-      : player.items.map((x) => ({ key: x.rating_key, title: x.title, sub: x.artist, ms: x.duration_ms, itemId: x.item_id }))
+      : player.items.map((x) => ({ key: x.item_key, title: x.title, sub: x.artist, ms: x.duration_ms, itemId: x.item_id }))
   // The one playing: by its place in the queue (a track can be in it twice), else (the album's
   // list) by the track. The ones before it are dimmed, as in the queue (not on a real radio's
   // album back: the album isn't played through, so nothing on it is "played").
   const nowAt = Math.max(
     0,
-    fromAlbum && album.data ? rows.findIndex((r) => r.key === item.rating_key) : rows.findIndex((r) => r.itemId === item.item_id),
+    fromAlbum && album.data ? rows.findIndex((r) => r.key === item.item_key) : rows.findIndex((r) => r.itemId === item.item_id),
   )
   const dimmed = !(fromAlbum && (secret || radioLike(player)))
   const list = useRef<HTMLOListElement>(null)
@@ -682,8 +682,8 @@ function TrackList({
       title: row.title,
       artist: q?.artist ?? item.artist,
       album: q?.album ?? item.album,
-      albumKey: q?.album_rating_key ?? item.album_rating_key,
-      artistKey: q?.artist_rating_key ?? item.artist_rating_key,
+      albumKey: q?.album_item_key ?? item.album_item_key,
+      artistKey: q?.artist_item_key ?? item.artist_item_key,
       thumb: q?.thumb ?? item.thumb,
       queueItem: !secret && row.itemId !== null ? row.itemId : undefined,
     }
@@ -691,7 +691,7 @@ function TrackList({
   const playable = !secret && (!player.station || player.station.rules.skip)
   const play = (row: (typeof rows)[number]) => {
     if (row.itemId !== null) return jumpTo(row.itemId)
-    void start(libraryId, { kind: 'songs', rating_keys: rows.map((r) => r.key), start_rating_key: row.key }, item.album)
+    void start(libraryId, { kind: 'songs', item_keys: rows.map((r) => r.key), start_item_key: row.key }, item.album)
   }
   return (
     <div className="relative flex h-full flex-col p-5 text-left">
@@ -776,9 +776,9 @@ function TrackList({
         // As on a sleeve's back (Stage and crate): the record label and the year, and a barcode.
         <div className={`mt-3 flex items-end justify-between gap-4 pt-3 ${sleeve ? '' : 'border-t border-border'}`}>
           <span className={`min-w-0 truncate text-[11px] tracking-wide ${muted}`}>
-            {backLine(album.data.rating_key, album.data.studio, album.data.year)}
+            {backLine(album.data.item_key, album.data.studio, album.data.year)}
           </span>
-          <Barcode seed={album.data.rating_key} />
+          <Barcode seed={album.data.item_key} />
         </div>
       )}
     </div>
@@ -818,7 +818,7 @@ function Info({
 }) {
   const navigate = useNavigate()
   const settings = usePlayerSettings()
-  const lyrics = useLyrics(libraryId, item.rating_key)
+  const lyrics = useLyrics(libraryId, item.item_key)
   const busy = player.status === 'playing' || player.status === 'loading'
   const go = (to: string) => {
     closeNowPlaying()
@@ -835,12 +835,12 @@ function Info({
           {...menuProps({
             kind: 'song',
             libraryId,
-            key: item.rating_key,
+            key: item.item_key,
             title: item.title,
             artist: item.artist,
             album: item.album,
-            albumKey: item.album_rating_key,
-            artistKey: item.artist_rating_key,
+            albumKey: item.album_item_key,
+            artistKey: item.artist_item_key,
             thumb: item.thumb,
             queueItem: item.item_id,
           })}
@@ -848,13 +848,13 @@ function Info({
           {item.title}
         </h2>
         <p className="mt-2 truncate text-lg text-muted">
-          {item.artist_rating_key ? (
+          {item.artist_item_key ? (
             <button
               type="button"
-              onClick={() => go(`/library/artists/${item.artist_rating_key}`)}
+              onClick={() => go(`/library/artists/${item.artist_item_key}`)}
               data-click="open"
               className="hover:text-text hover:underline"
-              {...menuProps({ kind: 'artist', libraryId, key: item.artist_rating_key, title: item.artist ?? 'Artist' })}
+              {...menuProps({ kind: 'artist', libraryId, key: item.artist_item_key, title: item.artist ?? 'Artist' })}
             >
               {item.artist}
             </button>
@@ -864,19 +864,19 @@ function Info({
           {item.album && (
             <>
               {' · '}
-              {item.album_rating_key ? (
+              {item.album_item_key ? (
                 <button
                   type="button"
-                  onClick={() => go(`/library/albums/${item.album_rating_key}`)}
+                  onClick={() => go(`/library/albums/${item.album_item_key}`)}
                   data-click="open"
                   className="hover:text-text hover:underline"
                   {...menuProps({
                     kind: 'album',
                     libraryId,
-                    key: item.album_rating_key,
+                    key: item.album_item_key,
                     title: item.album,
                     artist: item.artist,
-                    artistKey: item.artist_rating_key,
+                    artistKey: item.artist_item_key,
                     thumb: item.thumb,
                   })}
                 >
@@ -892,10 +892,10 @@ function Info({
         <div className="mt-3 flex min-w-0 items-center gap-2">
           <RateStars
             libraryId={libraryId}
-            ratingKey={item.rating_key}
+            itemKey={item.item_key}
             value={item.user_rating}
             label={`Rate ${item.title}`}
-            onRated={(r) => setItemRating(item.rating_key, r)}
+            onRated={(r) => setItemRating(item.item_key, r)}
           />
           <span className="flex-1" />
           {(lyricKind === 'word' || lyricKind === 'synced') && (
@@ -1053,10 +1053,10 @@ function CoverNote({ cover, go }: { cover: NonNullable<QueueItem['cover_of']>; g
   // (As the format's pill beside it: no louder.)
   const pill =
     'inline-flex min-w-0 items-center gap-1 rounded border border-border px-1.5 py-px text-[11px] font-medium leading-[18px] tracking-wide text-muted'
-  const mine = cover.original_album_rating_key
-    ? { to: `/library/albums/${cover.original_album_rating_key}`, tip: 'The original, in your library' }
-    : cover.artist_rating_key
-      ? { to: `/library/artists/${cover.artist_rating_key}`, tip: `${cover.artist}, in your library` }
+  const mine = cover.original_album_item_key
+    ? { to: `/library/albums/${cover.original_album_item_key}`, tip: 'The original, in your library' }
+    : cover.artist_item_key
+      ? { to: `/library/artists/${cover.artist_item_key}`, tip: `${cover.artist}, in your library` }
       : null
   if (mine)
     return (
@@ -1168,12 +1168,12 @@ function Progress({ player }: { player: PlayerState }) {
   const length = player.duration
   const shown = drag ?? player.position
   const item = player.items[player.index]
-  const levels = useLevels(player.libraryId, item?.rating_key)
+  const levels = useLevels(player.libraryId, item?.item_key)
   // Where the pointer is along it (a line there).
   const [hover, setHover] = useState<number | null>(null)
   const curve = useMemo(() => outline(heights(levels.data ?? []), 1000), [levels.data])
   // (Beta, when it's turned on and the track's been analysed: the sound curve's bars.)
-  const sound = useSoundCurves(player.libraryId, item?.rating_key)
+  const sound = useSoundCurves(player.libraryId, item?.item_key)
   const bars = useMemo(() => soundBars(levels.data ?? [], sound), [levels.data, sound])
   const done = length ? Math.min(1, shown / length) : 0
   const at = (x: number) => {

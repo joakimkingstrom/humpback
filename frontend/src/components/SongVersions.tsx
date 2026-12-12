@@ -12,16 +12,16 @@ import { Notice, Spinner } from './ui'
  * versions, oldest first, each with your rating and plays, a preview, and its album. */
 export function SongVersions({
   libraryId,
-  ratingKey,
+  itemKey,
   title,
   onClose,
 }: {
   libraryId: number
-  ratingKey: number
+  itemKey: number
   title: string
   onClose: () => void
 }) {
-  const found = useSongVersions(libraryId, ratingKey)
+  const found = useSongVersions(libraryId, itemKey)
   const versions = found.data?.versions ?? []
   return (
     <Dialog
@@ -40,7 +40,7 @@ export function SongVersions({
       ) : (
         <ol className="divide-y divide-border">
           {versions.map((v) => (
-            <li key={v.rating_key} className={`flex items-center gap-3 py-2 text-sm ${v.current ? 'rounded-lg bg-surface-2/60 px-2' : ''}`}>
+            <li key={v.item_key} className={`flex items-center gap-3 py-2 text-sm ${v.current ? 'rounded-lg bg-surface-2/60 px-2' : ''}`}>
               <Artwork
                 libraryId={libraryId}
                 path={v.album_thumb}
@@ -54,8 +54,8 @@ export function SongVersions({
                   {v.current && <span className="sr-only"> (this one)</span>}
                 </div>
                 <div className="truncate text-xs text-muted">
-                  {v.album_rating_key ? (
-                    <Link to={`/library/albums/${v.album_rating_key}`} onClick={onClose} className="hover:text-text hover:underline">
+                  {v.album_item_key ? (
+                    <Link to={`/library/albums/${v.album_item_key}`} onClick={onClose} className="hover:text-text hover:underline">
                       {v.album_title}
                     </Link>
                   ) : (
@@ -72,13 +72,13 @@ export function SongVersions({
               </span>
               <RateStars
                 libraryId={libraryId}
-                ratingKey={v.rating_key}
+                itemKey={v.item_key}
                 value={v.user_rating}
                 label={`Rate ${v.title} (${v.album_title ?? ''})`}
                 size="size-4"
               />
               <span className="w-10 text-right text-xs text-muted tabular-nums">{formatDuration(v.duration_ms)}</span>
-              <PlayButton libraryId={libraryId} ratingKey={v.rating_key} title={v.title} size="size-7" />
+              <PlayButton libraryId={libraryId} itemKey={v.item_key} title={v.title} size="size-7" />
             </li>
           ))}
         </ol>

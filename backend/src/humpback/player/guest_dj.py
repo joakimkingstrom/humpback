@@ -62,11 +62,11 @@ def _seen(us: LibraryConnection, user_id: int) -> Any:
     return and_(
         Track.library_id == us.library_id,
         Track.section_key.in_(us.music_section_keys),
-        select(UserItemState.rating_key)
+        select(UserItemState.item_key)
         .where(
             UserItemState.user_id == user_id,
             UserItemState.library_id == Track.library_id,
-            UserItemState.rating_key == Track.rating_key,
+            UserItemState.item_key == Track.item_key,
         )
         .exists(),
     )
@@ -82,15 +82,15 @@ async def _tracks(
         select(Track, Album.year)
         .outerjoin(
             Album,
-            and_(Album.library_id == Track.library_id, Album.rating_key == Track.album_rating_key),
+            and_(Album.library_id == Track.library_id, Album.item_key == Track.album_item_key),
         )
-        .where(_seen(us, user_id), Track.rating_key.in_(list(keys)))
+        .where(_seen(us, user_id), Track.item_key.in_(list(keys)))
     )
-    return {t.rating_key: (t, year) for t, year in rows.all()}
+    return {t.item_key: (t, year) for t, year in rows.all()}
 
 
 def _song(t: Track) -> RadioSong:
-    return RadioSong(rating_key=t.rating_key, title=t.title, artist=t.original_title, bridge=True)
+    return RadioSong(item_key=t.item_key, title=t.title, artist=t.original_title, bridge=True)
 
 
 @dataclass
@@ -128,20 +128,20 @@ async def guest_songs(
     track, _ = known[after]
     skip = {*avoid, after, *([next_key] if next_key else [])}
     # (Not the same track again, nor another version of it.)
-    same = (track.artist_rating_key, track.title_norm)
+    same = (track.artist_item_key, track.title_norm)
 
     def fresh(t: Track) -> bool:
-        return t.rating_key not in skip and (t.artist_rating_key, t.title_norm) != same
+        return t.item_key not in skip and (t.artist_item_key, t.title_norm) != same
 
     # Spread: what was heard lately, and artists already in the queue (or this one's), less
     # likely; a hit leaning rather than deciding (popular=True).
     lately = await heard_lately(db, us, user_id)
     queued = await _tracks(db, us, user_id, list(avoid)[-40:])
-    artists = {t.artist_rating_key for t, _ in queued.values()} | {track.artist_rating_key}
+    artists = {t.artist_item_key for t, _ in queued.values()} | {track.artist_item_key}
 
     def weight(t: Track) -> float:
-        w = lately.get(t.rating_key, 1.0)
-        return w * SAME_ARTIST if t.artist_rating_key in artists else w
+        w = lately.get(t.item_key, 1.0)
+        return w * SAME_ARTIST if t.artist_item_key in artists else w
 
     if next_key is None:
         return DjAnswer([])

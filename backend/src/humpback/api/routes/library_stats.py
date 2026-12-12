@@ -159,7 +159,7 @@ async def released(
         artist = Artist.__table__.alias("owner")
         albums = await db.execute(
             select(
-                Album.rating_key,
+                Album.item_key,
                 Album.title,
                 Album.thumb,
                 Album.released,
@@ -170,7 +170,7 @@ async def released(
             .outerjoin(
                 artist,
                 (artist.c.library_id == Album.library_id)
-                & (artist.c.rating_key == Album.artist_rating_key),
+                & (artist.c.item_key == Album.artist_item_key),
             )
             .where(*where, Album.year == year)
             .order_by(Album.released.nulls_last(), Album.title)
@@ -179,7 +179,7 @@ async def released(
         return ReleasedOut(
             buckets=[DecadeCount(decade=m, albums=counts.get(m, 0)) for m in range(13)],
             albums=[
-                ReleasedAlbum(rating_key=k, title=t, thumb=th, released=r, artist_title=a, plays=p)
+                ReleasedAlbum(item_key=k, title=t, thumb=th, released=r, artist_title=a, plays=p)
                 for k, t, th, r, a, p in albums.all()
             ],
         )
@@ -219,7 +219,7 @@ async def name_words(
             select(func.min(Track.title))
             .join(state, cond)
             .where(*where)
-            .group_by(Track.artist_rating_key, Track.title_norm)
+            .group_by(Track.artist_item_key, Track.title_norm)
         )
     titles = list(await db.scalars(query))
     # (Counted in a thread: half a second for 100,000 titles, and others shouldn't wait.)
@@ -234,7 +234,7 @@ async def _artist_countries(
     MusicBrainz lookup."""
     state, cond, where = visible(Artist, user_id, us)
     rows = await db.execute(
-        select(Artist.rating_key, Artist.title, Artist.mbid, Artist.name_key)
+        select(Artist.item_key, Artist.title, Artist.mbid, Artist.name_key)
         .join(state, cond)
         .where(*where)
     )
@@ -279,7 +279,7 @@ async def country_artists(
     rows = await db.execute(
         select(Artist, state.user_rating, plays_of(state), album_count(user.id, us))
         .join(state, cond)
-        .where(*where, Artist.rating_key.in_(keys))
+        .where(*where, Artist.item_key.in_(keys))
         .order_by(plays_of(state).desc(), func.lower(Artist.title))
         .limit(500)
     )
@@ -302,7 +302,7 @@ async def _coloured(db: DbDep, user_id: int, us: LibraryConnection) -> tuple[lis
             AlbumColour.saturation,
             AlbumColour.lightness,
             AlbumColour.thumb == Album.thumb,
-            Album.rating_key,
+            Album.item_key,
             Album.title,
             Album.thumb,
             owner.c.title,
@@ -311,13 +311,11 @@ async def _coloured(db: DbDep, user_id: int, us: LibraryConnection) -> tuple[lis
         .join(state, cond)
         .outerjoin(
             AlbumColour,
-            (AlbumColour.library_id == Album.library_id)
-            & (AlbumColour.rating_key == Album.rating_key),
+            (AlbumColour.library_id == Album.library_id) & (AlbumColour.item_key == Album.item_key),
         )
         .outerjoin(
             owner,
-            (owner.c.library_id == Album.library_id)
-            & (owner.c.rating_key == Album.artist_rating_key),
+            (owner.c.library_id == Album.library_id) & (owner.c.item_key == Album.artist_item_key),
         )
         .where(*where, Album.thumb.is_not(None))
     )
@@ -371,7 +369,7 @@ async def colour_family(
     us = await get_connection(db, user, library_id)
     coloured, _waiting = await _coloured(db, user.id, us)
     return [
-        AlbumColourOut(rating_key=key, title=title, thumb=thumb, artist_title=artist, hex=hex_)
+        AlbumColourOut(item_key=key, title=title, thumb=thumb, artist_title=artist, hex=hex_)
         for fam, _hue, _light, hex_, key, title, thumb, artist in coloured
         if fam == name
     ][:400]
@@ -406,12 +404,12 @@ async def backgrounds(
         else AlbumColour.brightness <= DARK_COVER
     )
     rows = await db.execute(
-        select(Album.rating_key, Album.thumb)
+        select(Album.item_key, Album.thumb)
         .join(state, cond)
         .join(
             AlbumColour,
             (AlbumColour.library_id == Album.library_id)
-            & (AlbumColour.rating_key == Album.rating_key)
+            & (AlbumColour.item_key == Album.item_key)
             & (AlbumColour.thumb == Album.thumb),
         )
         .where(*where, Album.thumb.is_not(None), light)
@@ -429,13 +427,13 @@ async def _named(
         key: (title, artist, artist_key)
         for key, title, artist, artist_key in (
             await db.execute(
-                select(Album.rating_key, Album.title, Artist.title, Album.artist_rating_key)
+                select(Album.item_key, Album.title, Artist.title, Album.artist_item_key)
                 .outerjoin(
                     Artist,
                     (Artist.library_id == Album.library_id)
-                    & (Artist.rating_key == Album.artist_rating_key),
+                    & (Artist.item_key == Album.artist_item_key),
                 )
-                .where(Album.library_id == library_id, Album.rating_key.in_([k for k, _ in covers]))
+                .where(Album.library_id == library_id, Album.item_key.in_([k for k, _ in covers]))
             )
         ).all()
     }
@@ -444,11 +442,11 @@ async def _named(
         title, artist, artist_key = names.get(key, ("", None, None))
         out.append(
             BackgroundCover(
-                rating_key=key,
+                item_key=key,
                 thumb=thumb,
                 title=title,
                 artist=artist,
-                artist_rating_key=artist_key,
+                artist_item_key=artist_key,
             )
         )
     return out
@@ -469,9 +467,9 @@ async def file_types(library_id: int, db: DbDep, user: UserDep) -> list[FileType
         case((func.length(Track.file_format) <= 8, Track.file_format)), literal("")
     )
     scanned = (  # one size a song (a song can have more than one file scanned)
-        select(MediaFile.rating_key, func.max(MediaFile.size).label("size"))
-        .where(MediaFile.library_id == us.library_id, MediaFile.rating_key.is_not(None))
-        .group_by(MediaFile.rating_key)
+        select(MediaFile.item_key, func.max(MediaFile.size).label("size"))
+        .where(MediaFile.library_id == us.library_id, MediaFile.item_key.is_not(None))
+        .group_by(MediaFile.item_key)
         .subquery()
     )
     size = func.coalesce(Track.file_size, scanned.c.size)
@@ -479,7 +477,7 @@ async def file_types(library_id: int, db: DbDep, user: UserDep) -> list[FileType
         select(extension, func.count(), func.coalesce(func.sum(size), 0), func.count(size))
         .select_from(Track)
         .join(state, cond)
-        .outerjoin(scanned, scanned.c.rating_key == Track.rating_key)
+        .outerjoin(scanned, scanned.c.item_key == Track.item_key)
         .where(*where)
         .group_by(extension)
         .order_by(func.count().desc(), extension)
@@ -501,11 +499,11 @@ async def seen_live_share(library_id: int, db: DbDep, user: UserDep) -> SeenLive
     total = await db.scalar(select(func.count()).select_from(Track).join(state, cond).where(*where))
     per_artist = Counter[int]()
     rows = await db.execute(
-        select(Track.artist_rating_key, func.count())
+        select(Track.artist_item_key, func.count())
         .select_from(Track)
         .join(state, cond)
-        .where(*where, Track.artist_rating_key.is_not(None))
-        .group_by(Track.artist_rating_key)
+        .where(*where, Track.artist_item_key.is_not(None))
+        .group_by(Track.artist_item_key)
     )
     for key, count in rows.all():
         if key is not None:
@@ -541,13 +539,13 @@ async def seen_live_share(library_id: int, db: DbDep, user: UserDep) -> SeenLive
         return SeenLiveOut(**counts, seen=0, artists=[])
 
     # The library's artists who played songs at the person's gigs (by name).
-    artists = {a.rating_key: a for a in library_artists if normalise_artist(a.title or "") in seen}
+    artists = {a.item_key: a for a in library_artists if normalise_artist(a.title or "") in seen}
     tracks = await db.execute(
-        select(Track.artist_rating_key, Track.artist_key, Track.title_norm)
+        select(Track.artist_item_key, Track.artist_key, Track.title_norm)
         .join(state, cond)
         .where(
             *where,
-            (Track.artist_key.in_(list(seen))) | (Track.artist_rating_key.in_(list(artists))),
+            (Track.artist_key.in_(list(seen))) | (Track.artist_item_key.in_(list(artists))),
         )
     )
     seen_by = Counter[int]()
@@ -573,7 +571,7 @@ async def seen_live_share(library_id: int, db: DbDep, user: UserDep) -> SeenLive
         seen=seen_total,
         artists=[
             SeenLiveArtist(
-                rating_key=key,
+                item_key=key,
                 title=artists[key].title,
                 thumb=artists[key].thumb,
                 tracks=per_artist[key],
@@ -687,7 +685,7 @@ async def cover_stats(library_id: int, db: DbDep, user: UserDep) -> CoverStatsOu
         key: (rk, title, thumb)
         for key, rk, title, thumb in (
             await db.execute(
-                select(Artist.name_key, Artist.rating_key, Artist.title, Artist.thumb)
+                select(Artist.name_key, Artist.item_key, Artist.title, Artist.thumb)
                 .join(a_state, a_cond)
                 .where(*a_where, Artist.name_key.in_(wanted))
             )
@@ -698,7 +696,7 @@ async def cover_stats(library_id: int, db: DbDep, user: UserDep) -> CoverStatsOu
     def artist(key: str, fallback: str, count: int, others: int) -> CoverStatArtist:
         rk, title, thumb = known.get(key, (None, None, None))
         return CoverStatArtist(
-            name=title or fallback, rating_key=rk, thumb=thumb, songs=count, artists=others
+            name=title or fallback, item_key=rk, thumb=thumb, songs=count, artists=others
         )
 
     return CoverStatsOut(
@@ -711,7 +709,7 @@ async def cover_stats(library_id: int, db: DbDep, user: UserDep) -> CoverStatsOu
             CoverStatSong(
                 title=v["title"],
                 artist=v["artist"],
-                artist_rating_key=known.get(normalise_artist(v["artist"] or ""), (None,))[0],
+                artist_item_key=known.get(normalise_artist(v["artist"] or ""), (None,))[0],
                 versions=v["n"],
                 artists=len(v["who"]),
             )

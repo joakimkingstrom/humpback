@@ -54,8 +54,8 @@ beforeEach(() => {
         ])
       if (url.pathname === '/api/libraries/1/library/stats/backgrounds')
         return json([
-          { rating_key: 200, thumb: '/library/metadata/200/thumb/1', title: 'Riot!', artist: 'Paramore', artist_rating_key: 100 },
-          { rating_key: 201, thumb: '/library/metadata/201/thumb/1', title: 'Dummy', artist: 'Portishead', artist_rating_key: 101 },
+          { item_key: 200, thumb: '/library/metadata/200/thumb/1', title: 'Riot!', artist: 'Paramore', artist_item_key: 100 },
+          { item_key: 201, thumb: '/library/metadata/201/thumb/1', title: 'Dummy', artist: 'Portishead', artist_item_key: 101 },
         ])
       return json([])
     }),

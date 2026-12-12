@@ -166,7 +166,7 @@ async def sample_covers(db: DbDep, client: AnyClient, library_id: int) -> list[b
     thumbs = await db.scalars(
         select(Album.thumb)
         .where(Album.library_id == library_id, Album.thumb.is_not(None))
-        .order_by(Album.popularity.desc().nulls_last(), Album.rating_key)
+        .order_by(Album.popularity.desc().nulls_last(), Album.item_key)
         .limit(9)
     )
     return await images.album_covers(client, [t for t in thumbs if t])
@@ -178,16 +178,15 @@ async def covers_of(
     """The covers of these tracks' albums (each once, in the tracks' order, up to nine)."""
     rows = (
         await db.execute(
-            select(Track.rating_key, Album.thumb)
+            select(Track.item_key, Album.thumb)
             .join(
                 Album,
-                (Album.library_id == Track.library_id)
-                & (Album.rating_key == Track.album_rating_key),
+                (Album.library_id == Track.library_id) & (Album.item_key == Track.album_item_key),
             )
             .where(
                 Track.library_id == us.library_id,
                 Track.section_key.in_(us.music_section_keys),
-                Track.rating_key.in_(songs),
+                Track.item_key.in_(songs),
                 Album.thumb.is_not(None),
             )
         )
@@ -201,7 +200,7 @@ async def artist_mbid(db: DbDep, library_id: int, artist_key: int | None) -> str
     """The artist's MusicBrainz ID (the given one, else the library's best-known with one)."""
     query = select(Artist.mbid).where(Artist.library_id == library_id, Artist.mbid.is_not(None))
     if artist_key is not None:
-        query = query.where(Artist.rating_key == artist_key)
+        query = query.where(Artist.item_key == artist_key)
     else:
         query = query.order_by(Artist.popularity.desc().nulls_last(), func.random())
     for mbid in await db.scalars(query.limit(20)):

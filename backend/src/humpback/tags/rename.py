@@ -175,7 +175,7 @@ class Move:
     source: str
     target: str
     file_id: int | None = None
-    rating_key: int | None = None
+    item_key: int | None = None
     # The music folder both places are in (None: a Plex server's one).
     folder_id: int | None = None
 
@@ -192,18 +192,18 @@ async def _files(db: AsyncSession, library_id: int, scope: str, key: int) -> lis
         select(MediaFile)
         .join(
             Track,
-            (Track.library_id == MediaFile.library_id) & (Track.rating_key == MediaFile.rating_key),
+            (Track.library_id == MediaFile.library_id) & (Track.item_key == MediaFile.item_key),
         )
         .outerjoin(
             Album,
-            (Album.library_id == Track.library_id) & (Album.rating_key == Track.album_rating_key),
+            (Album.library_id == Track.library_id) & (Album.item_key == Track.album_item_key),
         )
         .where(MediaFile.library_id == library_id, MediaFile.error.is_(None))
     )
     if scope == "album":
-        query = query.where(Track.album_rating_key == key)
+        query = query.where(Track.album_item_key == key)
     else:
-        query = query.where(or_(Track.artist_rating_key == key, Album.artist_rating_key == key))
+        query = query.where(or_(Track.artist_item_key == key, Album.artist_item_key == key))
     return list(await db.scalars(query.order_by(MediaFile.path).limit(MAX_FILES + 1)))
 
 
@@ -319,7 +319,7 @@ async def run_rename_plan(db: AsyncSession, job_id: int) -> None:
             target = render(
                 template, values_for(t, f.path, discs[album]), PurePosixPath(f.path).suffix
             )
-            songs[f.folder_id].append(Move("song", f.path, target, f.id, f.rating_key))
+            songs[f.folder_id].append(Move("song", f.path, target, f.id, f.item_key))
         # Folder by folder: a file is renamed within its own music folder.
         moves, skipped, unchanged = [], [], 0
         for folder_id, in_folder in songs.items():

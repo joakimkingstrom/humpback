@@ -31,17 +31,17 @@ async def _library(db: DbDep) -> Library:
 async def _artists(db: DbDep, sid: int, where: list[ColumnElement[bool]]) -> list[MergeSide]:
     albums = (
         select(func.count())
-        .where(Album.library_id == sid, Album.artist_rating_key == Artist.rating_key)
+        .where(Album.library_id == sid, Album.artist_item_key == Artist.item_key)
         .scalar_subquery()
     )
     rows = await db.execute(
         select(Artist, albums)
         .where(Artist.library_id == sid, Artist.section_key != "shared", *where)
-        .order_by(Artist.title, Artist.rating_key)
+        .order_by(Artist.title, Artist.item_key)
         .limit(MOST)
     )
     return [
-        MergeSide(rating_key=a.rating_key, title=a.title, thumb=a.thumb, mbid=a.mbid, albums=n)
+        MergeSide(item_key=a.item_key, title=a.title, thumb=a.thumb, mbid=a.mbid, albums=n)
         for a, n in rows
     ]
 
@@ -49,28 +49,27 @@ async def _artists(db: DbDep, sid: int, where: list[ColumnElement[bool]]) -> lis
 async def _albums(db: DbDep, sid: int, where: list[ColumnElement[bool]]) -> list[MergeSide]:
     tracks = (
         select(func.count())
-        .where(Track.library_id == sid, Track.album_rating_key == Album.rating_key)
+        .where(Track.library_id == sid, Track.album_item_key == Album.item_key)
         .scalar_subquery()
     )
     path = (
         select(func.min(Track.file_path))
-        .where(Track.library_id == sid, Track.album_rating_key == Album.rating_key)
+        .where(Track.library_id == sid, Track.album_item_key == Album.item_key)
         .scalar_subquery()
     )
     rows = await db.execute(
         select(Album, Artist.title, tracks, path)
         .outerjoin(
             Artist,
-            (Artist.library_id == Album.library_id)
-            & (Artist.rating_key == Album.artist_rating_key),
+            (Artist.library_id == Album.library_id) & (Artist.item_key == Album.artist_item_key),
         )
         .where(Album.library_id == sid, Album.section_key != "shared", *where)
-        .order_by(Album.title, Album.year, Album.rating_key)
+        .order_by(Album.title, Album.year, Album.item_key)
         .limit(MOST)
     )
     return [
         MergeSide(
-            rating_key=a.rating_key,
+            item_key=a.item_key,
             title=a.title,
             artist=artist,
             year=a.year,
@@ -97,30 +96,30 @@ async def candidates(
     sid = own.id
     search = q.strip()
     if kind == "artist":
-        found = await _artists(db, sid, [Artist.rating_key == key])
+        found = await _artists(db, sid, [Artist.item_key == key])
         if not found:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "That isn't in the library.")
-        where: list[ColumnElement[bool]] = [Artist.rating_key != key]
+        where: list[ColumnElement[bool]] = [Artist.item_key != key]
         where.append(
             Artist.title.ilike(like_pattern(search))
             if search
             else Artist.name_key == normalise_artist(found[0].title)
         )
         return MergeCandidatesOut(item=found[0], candidates=await _artists(db, sid, where))
-    found = await _albums(db, sid, [Album.rating_key == key])
+    found = await _albums(db, sid, [Album.item_key == key])
     if not found:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That isn't in the library.")
-    where = [Album.rating_key != key]
+    where = [Album.item_key != key]
     if search:
         where.append(Album.title.ilike(like_pattern(search)))
     else:
         artist = await db.scalar(
-            select(Album.artist_rating_key).where(Album.library_id == sid, Album.rating_key == key)
+            select(Album.artist_item_key).where(Album.library_id == sid, Album.item_key == key)
         )
         where.append(
             or_(
                 Album.title_norm == normalise_title(found[0].title),
-                Album.artist_rating_key == artist,
+                Album.artist_item_key == artist,
             )
         )
     return MergeCandidatesOut(item=found[0], candidates=await _albums(db, sid, where))

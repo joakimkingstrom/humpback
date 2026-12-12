@@ -38,7 +38,7 @@ async def test_lyrics_icons(app: FastAPI, plex: FakePlex) -> None:
             db.add(
                 MediaFile(
                     library_id=us.library_id, path=f"m/{n}.flac", size=1, mtime=1.0, tags={},
-                    rating_key=key, lyrics=kind, reader=reader, error=error,
+                    item_key=key, lyrics=kind, reader=reader, error=error,
                 )
             )  # fmt: skip
         await db.commit()
@@ -46,7 +46,7 @@ async def test_lyrics_icons(app: FastAPI, plex: FakePlex) -> None:
     def lyrics_of(body: dict[str, object], field: str) -> dict[int, object]:
         rows = body[field]
         assert isinstance(rows, list)
-        return {row["rating_key"]: row["lyrics"] for row in rows}
+        return {row["item_key"]: row["lyrics"] for row in rows}
 
     # Off (the default): not marked.
     album = (await owner.get(f"/api/libraries/{sid}/library/albums/200")).json()

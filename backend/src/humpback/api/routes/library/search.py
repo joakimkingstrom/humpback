@@ -60,7 +60,7 @@ async def search_library(
                 owner,
                 and_(
                     owner.library_id == Album.library_id,
-                    owner.rating_key == Album.artist_rating_key,
+                    owner.item_key == Album.artist_item_key,
                 ),
             )
             .where(*al_where, Album.title.ilike(like, escape="\\"))
@@ -81,14 +81,14 @@ async def search_library(
                 song_artist,
                 and_(
                     song_artist.library_id == Track.library_id,
-                    song_artist.rating_key == Track.artist_rating_key,
+                    song_artist.item_key == Track.artist_item_key,
                 ),
             )
             .outerjoin(
                 song_album,
                 and_(
                     song_album.library_id == Track.library_id,
-                    song_album.rating_key == Track.album_rating_key,
+                    song_album.item_key == Track.album_item_key,
                 ),
             )
             .where(*t_where, Track.title.ilike(like, escape="\\"))
@@ -107,23 +107,23 @@ async def search_library(
     )[:SEARCH_EACH]
     return LibrarySearchOut(
         artists=[
-            SearchHit(rating_key=a.rating_key, title=a.title, thumb=a.thumb, subtitle=None)
+            SearchHit(item_key=a.item_key, title=a.title, thumb=a.thumb, subtitle=None)
             for a in artists
         ],
         albums=[
-            SearchHit(rating_key=a.rating_key, title=a.title, thumb=a.thumb, subtitle=artist)
+            SearchHit(item_key=a.item_key, title=a.title, thumb=a.thumb, subtitle=artist)
             for a, artist in albums
         ],
         songs=[
             SearchHit(
-                rating_key=t.rating_key,
+                item_key=t.item_key,
                 title=t.title,
                 thumb=album.thumb if album else None,
                 subtitle=" · ".join(
                     x for x in (t.original_title or artist, album.title if album else None) if x
                 )
                 or None,
-                album_rating_key=t.album_rating_key,
+                album_item_key=t.album_item_key,
             )
             for t, artist, album in songs
         ],

@@ -114,7 +114,7 @@ def _album_tags(kind: str) -> Any:
         .join(ItemTag, ItemTag.tag_id == Tag.id)
         .where(
             ItemTag.library_id == Track.library_id,
-            ItemTag.rating_key == Track.album_rating_key,
+            ItemTag.item_key == Track.album_item_key,
             Tag.kind == kind,
         )
         .scalar_subquery()
@@ -139,13 +139,13 @@ def _tracks_query(scope: Scope) -> Select[Any]:
         .join(state, cond)
         .outerjoin(
             album,
-            and_(album.library_id == Track.library_id, album.rating_key == Track.album_rating_key),
+            and_(album.library_id == Track.library_id, album.item_key == Track.album_item_key),
         )
         .outerjoin(
             artist,
             and_(
                 artist.library_id == Track.library_id,
-                artist.rating_key == Track.artist_rating_key,
+                artist.item_key == Track.artist_item_key,
             ),
         )
         .where(*where)
@@ -227,7 +227,7 @@ def _personal(state: Any) -> dict[str, Any]:
 
 def _base(item: Artist | Album | Track) -> dict[str, Any]:
     return {
-        "plex_rating_key": item.rating_key,
+        "item_key": item.item_key,
         "plex_guid": item.guid,
         "mbid": item.mbid,
         "title": item.title,
@@ -253,7 +253,7 @@ async def _json_chunks(scope: Scope) -> AsyncIterator[str]:
         tags: dict[int, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
         for key, kind, name in (
             await db.execute(
-                select(ItemTag.rating_key, Tag.kind, Tag.name)
+                select(ItemTag.item_key, Tag.kind, Tag.name)
                 .join(Tag, Tag.id == ItemTag.tag_id)
                 .where(ItemTag.library_id == scope.library_id)
                 .order_by(Tag.name)
@@ -263,9 +263,9 @@ async def _json_chunks(scope: Scope) -> AsyncIterator[str]:
         similar: dict[int, list[str]] = defaultdict(list)
         for key, name in (
             await db.execute(
-                select(SimilarArtist.artist_rating_key, SimilarArtist.name)
+                select(SimilarArtist.artist_item_key, SimilarArtist.name)
                 .where(SimilarArtist.library_id == scope.library_id)
-                .order_by(SimilarArtist.artist_rating_key, SimilarArtist.position)
+                .order_by(SimilarArtist.artist_item_key, SimilarArtist.position)
             )
         ).all():
             similar[key].append(name)
@@ -281,8 +281,8 @@ async def _json_chunks(scope: Scope) -> AsyncIterator[str]:
             select(Artist, state).join(state, cond).where(*where).order_by(Artist.title)
         ):
             item = _base(artist) | {
-                "tags": tags.get(artist.rating_key, {}),
-                "similar": similar.get(artist.rating_key, []),
+                "tags": tags.get(artist.item_key, {}),
+                "similar": similar.get(artist.item_key, []),
                 "user": _personal(st),
             }
             yield ("" if first else ",") + json.dumps(item)
@@ -297,12 +297,12 @@ async def _json_chunks(scope: Scope) -> AsyncIterator[str]:
             select(Album, state).join(state, cond).where(*where).order_by(Album.title)
         ):
             item = _base(album) | {
-                "artist_rating_key": album.artist_rating_key,
+                "artist_item_key": album.artist_item_key,
                 "year": album.year,
                 "released": album.released.isoformat() if album.released else None,
                 "label": album.studio,
                 "critic_rating": album.critic_rating,
-                "tags": tags.get(album.rating_key, {}),
+                "tags": tags.get(album.item_key, {}),
                 "user": _personal(st),
             }
             yield ("" if first else ",") + json.dumps(item)
@@ -317,12 +317,12 @@ async def _json_chunks(scope: Scope) -> AsyncIterator[str]:
             select(Track, state)
             .join(state, cond)
             .where(*where)
-            .order_by(Track.album_rating_key, Track.disc, Track.number)
+            .order_by(Track.album_item_key, Track.disc, Track.number)
             .execution_options(yield_per=CHUNK_ROWS)
         ):
             item = _base(track) | {
-                "artist_rating_key": track.artist_rating_key,
-                "album_rating_key": track.album_rating_key,
+                "artist_item_key": track.artist_item_key,
+                "album_item_key": track.album_item_key,
                 "track_artist": track.original_title,
                 "disc": track.disc,
                 "track": track.number,

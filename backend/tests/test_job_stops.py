@@ -141,7 +141,7 @@ async def _edit_of_two(owner: httpx.AsyncClient, sid: int) -> int:
     base = f"/api/libraries/{sid}/files"
     await owner.put(f"{base}/settings", json={"tag_editing": True}, headers=CSRF)
     album = (await owner.get(f"{base}/albums/200")).json()
-    files = {t["rating_key"]: t["file_id"] for t in album["tracks"]}
+    files = {t["item_key"]: t["file_id"] for t in album["tracks"]}
     changes = [
         {"file_id": files[301], "field": "title", "value": "Karma Police"},
         {"file_id": files[300], "field": "title", "value": "Paranoid Android (Edit)"},
@@ -240,7 +240,7 @@ async def test_cancelling_artwork_puts_the_old_pictures_back(app: FastAPI, plex:
         us = await db.scalar(select(LibraryConnection).where(LibraryConnection.library_id == sid))
         assert us is not None
         library_id = us.library_id
-        db.add(AlbumCover(library_id=library_id, rating_key=200, source="plex"))
+        db.add(AlbumCover(library_id=library_id, item_key=200, source="plex"))
         job = ArtworkJob(
             library_id=library_id,
             connection_id=us.id,
@@ -329,6 +329,5 @@ async def test_cancelling_a_covers_job(
     assert await chosen_pictures("album") == {}
     async with get_sessionmaker()() as db:
         assert (
-            await db.scalar(text("SELECT thumb FROM albums WHERE rating_key = 201"))
-            == (COVERS[201])
+            await db.scalar(text("SELECT thumb FROM albums WHERE item_key = 201")) == (COVERS[201])
         )

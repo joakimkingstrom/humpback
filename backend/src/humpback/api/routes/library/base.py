@@ -29,7 +29,7 @@ IMAGE_SIZES = (64, 128, 256, 400, 600, 1000)
 def artist_summary(row: Any) -> ArtistSummary:
     artist, user_rating, plays, album_count = row
     return ArtistSummary(
-        rating_key=artist.rating_key,
+        item_key=artist.item_key,
         title=artist.title,
         thumb=artist.thumb,
         popularity=artist.popularity,

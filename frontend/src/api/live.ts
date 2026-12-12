@@ -247,13 +247,13 @@ export function useSetDataThistle() {
 }
 
 /** A library artist's upcoming gigs (their page). */
-export function useArtistGigs(libraryId: number, ratingKey: number) {
+export function useArtistGigs(libraryId: number, itemKey: number) {
   return useQuery({
-    queryKey: [...liveKeys.all, 'shows', 'artist', libraryId, ratingKey],
+    queryKey: [...liveKeys.all, 'shows', 'artist', libraryId, itemKey],
     queryFn: () =>
       unwrap(
-        api.GET('/api/live/artists/{library_id}/{rating_key}/gigs', {
-          params: { path: { library_id: libraryId, rating_key: ratingKey } },
+        api.GET('/api/live/artists/{library_id}/{item_key}/gigs', {
+          params: { path: { library_id: libraryId, item_key: itemKey } },
         }),
       ),
   })

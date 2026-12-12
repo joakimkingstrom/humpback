@@ -82,6 +82,6 @@ async def test_a_link_to_a_mix_made_from_scratch(app: FastAPI, plex: FakePlex) -
     origins.add("https://music.example.org")
     on = {"enabled": True, "expiry": "never", "bandwidth_mb": None}
     await owner.put("/api/admin/sharing", json=on, headers=CSRF)
-    body = {"kind": "tape", "rating_key": 0, "songs": [304], "look": {"title": "To William"}}
+    body = {"kind": "tape", "item_key": 0, "songs": [304], "look": {"title": "To William"}}
     made = await owner.post(f"/api/libraries/{sid}/shares", json=body, headers=CSRF)
     assert made.status_code == 201, made.text

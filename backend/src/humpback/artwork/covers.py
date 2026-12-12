@@ -73,11 +73,11 @@ async def measure_covers(
         if done >= limit:
             break
         rows = await db.execute(
-            select(Album.rating_key, Album.thumb)
+            select(Album.item_key, Album.thumb)
             .outerjoin(
                 AlbumCover,
                 (AlbumCover.library_id == Album.library_id)
-                & (AlbumCover.rating_key == Album.rating_key),
+                & (AlbumCover.item_key == Album.item_key),
             )
             .where(
                 Album.library_id == us.library_id,
@@ -120,7 +120,7 @@ async def measure_covers(
 async def _save_size(
     db: AsyncSession,
     library_id: int,
-    rating_key: int,
+    item_key: int,
     thumb: str | None,
     size: tuple[int, int] | None,
     now: dt.datetime,
@@ -133,9 +133,9 @@ async def _save_size(
         "checked_at": now,
         **extra,
     }
-    stmt = insert(AlbumCover).values(library_id=library_id, rating_key=rating_key, **values)
+    stmt = insert(AlbumCover).values(library_id=library_id, item_key=item_key, **values)
     await db.execute(
-        stmt.on_conflict_do_update(index_elements=["library_id", "rating_key"], set_=values)
+        stmt.on_conflict_do_update(index_elements=["library_id", "item_key"], set_=values)
     )
 
 
@@ -644,7 +644,7 @@ async def apply(
     await _save_size(
         db,
         album.library_id,
-        album.rating_key,
+        album.item_key,
         album.thumb,
         size,
         now,
@@ -655,16 +655,16 @@ async def apply(
         kept=False,
     )
     await db.commit()
-    row = await db.get(AlbumCover, (album.library_id, album.rating_key), populate_existing=True)
+    row = await db.get(AlbumCover, (album.library_id, album.item_key), populate_existing=True)
     assert row is not None
     return row
 
 
 async def cover_row(db: AsyncSession, album: Album) -> AlbumCover:
     """The album's row of cover facts (made when missing)."""
-    row = await db.get(AlbumCover, (album.library_id, album.rating_key))
+    row = await db.get(AlbumCover, (album.library_id, album.item_key))
     if row is None:
-        row = AlbumCover(library_id=album.library_id, rating_key=album.rating_key, kept=False)
+        row = AlbumCover(library_id=album.library_id, item_key=album.item_key, kept=False)
         db.add(row)
         await db.flush()
     return row
@@ -718,7 +718,7 @@ async def run_best_covers(
     from humpback.db.instance import get_tidal_client
     from humpback.db.models import Artist, ArtworkJob
 
-    keys = [int(k) for k in job.params.get("rating_keys") or []]
+    keys = [int(k) for k in job.params.get("item_keys") or []]
     use = [s for s in job.params.get("sources") or BEST_SOURCES if s in BEST_SOURCES]
     client = client_for(settings, http, us)
     tidal_client = await get_tidal_client(db, settings)
@@ -732,8 +732,8 @@ async def run_best_covers(
         album = await db.get(Album, (us.library_id, key))
         if album is not None:
             artist = (
-                await db.get(Artist, (us.library_id, album.artist_rating_key))
-                if album.artist_rating_key
+                await db.get(Artist, (us.library_id, album.artist_item_key))
+                if album.artist_item_key
                 else None
             )
             try:

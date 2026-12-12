@@ -37,14 +37,14 @@ async def _examples(db: AsyncSession, library_id: int, artists: list[int]) -> li
     if not artists:
         return []
     rows = await db.execute(
-        select(Track.artist_rating_key, TrackAnalysis.audio_id)
+        select(Track.artist_item_key, TrackAnalysis.audio_id)
         .join(
             TrackAnalysis,
             (TrackAnalysis.library_id == Track.library_id)
-            & (TrackAnalysis.rating_key == Track.rating_key),
+            & (TrackAnalysis.item_key == Track.item_key),
         )
-        .where(Track.library_id == library_id, Track.artist_rating_key.in_(artists))
-        .group_by(Track.artist_rating_key, TrackAnalysis.audio_id)
+        .where(Track.library_id == library_id, Track.artist_item_key.in_(artists))
+        .group_by(Track.artist_item_key, TrackAnalysis.audio_id)
         .order_by(func.md5(TrackAnalysis.audio_id))
     )
     by_artist: dict[int, list[str]] = {}

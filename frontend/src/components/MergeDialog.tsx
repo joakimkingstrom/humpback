@@ -75,8 +75,8 @@ export function MergeDialog({
 
   if (other && item) {
     // (Unless chosen: the one with a MusicBrainz ID, else the one the menu was opened on.)
-    const kept = keep ?? (other.mbid && !item.mbid ? other.rating_key : item.rating_key)
-    const away = kept === item.rating_key ? other.rating_key : item.rating_key
+    const kept = keep ?? (other.mbid && !item.mbid ? other.item_key : item.item_key)
+    const away = kept === item.item_key ? other.item_key : item.item_key
     return (
       <Dialog
         title="Which one should be used?"
@@ -86,13 +86,13 @@ export function MergeDialog({
         <div className="space-y-3 text-sm">
           <ul className="space-y-2" aria-label="The two versions">
             {[item, other].map((side) => (
-              <li key={side.rating_key}>
+              <li key={side.item_key}>
                 <button
                   type="button"
-                  aria-pressed={kept === side.rating_key}
-                  onClick={() => setKeep(side.rating_key)}
+                  aria-pressed={kept === side.item_key}
+                  onClick={() => setKeep(side.item_key)}
                   className={`flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-left ${
-                    kept === side.rating_key ? 'border-accent bg-surface-2' : 'border-border hover:bg-surface-2'
+                    kept === side.item_key ? 'border-accent bg-surface-2' : 'border-border hover:bg-surface-2'
                   }`}
                 >
                   <Side libraryId={libraryId} kind={kind} side={side} />
@@ -159,7 +159,7 @@ export function MergeDialog({
             aria-label={kind === 'artist' ? 'Artists' : 'Albums'}
           >
             {candidates.map((side) => (
-              <li key={side.rating_key}>
+              <li key={side.item_key}>
                 <button
                   type="button"
                   onClick={() => {

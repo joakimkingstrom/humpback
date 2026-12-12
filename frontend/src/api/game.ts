@@ -15,14 +15,14 @@ const gameKeys = {
 // song is used when the card comes up.
 const rounds = new Map<string, Promise<GameRound>>()
 
-export function fetchRound(libraryId: number, mode: GameMode, ratingKey: number): Promise<GameRound> {
-  const key = `${libraryId}:${mode}:${ratingKey}`
+export function fetchRound(libraryId: number, mode: GameMode, itemKey: number): Promise<GameRound> {
+  const key = `${libraryId}:${mode}:${itemKey}`
   let round = rounds.get(key)
   if (!round) {
     const get = () =>
       unwrap(
         api.GET('/api/libraries/{library_id}/game/round', {
-          params: { path: { library_id: libraryId }, query: { mode, rating_key: ratingKey } },
+          params: { path: { library_id: libraryId }, query: { mode, item_key: itemKey } },
         }),
       )
     // A hiccup (the server busy making clips, a dropped connection) gets one more try.
@@ -94,13 +94,13 @@ export function useRecordResult() {
 // A song to listen to while rating a card (prepared ahead, like game rounds).
 const samples = new Map<string, Promise<GameRound>>()
 
-export function fetchSample(libraryId: number, mode: GameMode, ratingKey: number): Promise<GameRound> {
-  const key = `${libraryId}:${mode}:${ratingKey}`
+export function fetchSample(libraryId: number, mode: GameMode, itemKey: number): Promise<GameRound> {
+  const key = `${libraryId}:${mode}:${itemKey}`
   let sample = samples.get(key)
   if (!sample) {
     sample = unwrap(
       api.GET('/api/libraries/{library_id}/rate/sample', {
-        params: { path: { library_id: libraryId }, query: { mode, rating_key: ratingKey } },
+        params: { path: { library_id: libraryId }, query: { mode, item_key: itemKey } },
       }),
     )
     sample.catch(() => samples.delete(key))

@@ -97,15 +97,15 @@ The tables as first planned; `db/models.py` has them all as they are now.
 - `libraries`: machine identifier, name, owner account id
 - `library_connections`: user ↔ server, encrypted access token, `is_owner`, preferred connection URI, selected music section(s)
 - `server_settings`: library path mapping (Plex path → container path), capability flags
-- `artists`, `albums`, `tracks`: keyed by `(library_id, rating_key)`; title, sort title, parent keys, MBID/guid, year, duration, summary, popularity (tracks: Plex `ratingCount`; albums/artists: derived from their tracks), thumb path, `raw jsonb`
+- `artists`, `albums`, `tracks`: keyed by `(library_id, item_key)`; title, sort title, parent keys, MBID/guid, year, duration, summary, popularity (tracks: Plex `ratingCount`; albums/artists: derived from their tracks), thumb path, `raw jsonb`
 - `tags` + `item_tags`: genres/moods/styles (normalised, per server)
 - `similar_artists`: `(library_id, artist_key, similar_name, similar_key nullable, source)`
-- `user_item_state`: `(user_id, library_id, item_type, rating_key)` → user_rating, view_count, last_viewed_at
+- `user_item_state`: `(user_id, library_id, item_type, item_key)` → user_rating, view_count, last_viewed_at
 - `rating_events`: append-only log (enables undo and history)
 - `artist_artwork`: status (todo/custom/done), source, transform settings jsonb, image hash, updated_by
 - `playlists`: owner, server, Plex playlist key, name, `definition jsonb`, schedule, last build result
 - `sync_runs`: job bookkeeping and progress for the UI
-- `listens`: one row per play per user: time, artist/album/track names as played, MBIDs, duration, source + source reference, matched `(library_id, track rating_key)` (nullable), `duplicate_of`, ListenBrainz submission status
+- `listens`: one row per play per user: time, artist/album/track names as played, MBIDs, duration, source + source reference, matched `(library_id, track item_key)` (nullable), `duplicate_of`, ListenBrainz submission status
 - `listen_imports`: import jobs (Last.fm, ListenBrainz) with resumable cursor, progress and counts
 - `user_integrations`: per-user Last.fm username, encrypted ListenBrainz token, scrobbling on/off
 

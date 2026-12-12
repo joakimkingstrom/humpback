@@ -123,11 +123,11 @@ class BackgroundSettings(BaseModel):
 
 
 class BackgroundCover(BaseModel):
-    rating_key: int
+    item_key: int
     thumb: str
     title: str = Field(default="", description="The album's.")
     artist: str | None = Field(default=None, description="Its album artist.")
-    artist_rating_key: int | None = None
+    artist_item_key: int | None = None
 
 
 class PlayerSettings(BaseModel):

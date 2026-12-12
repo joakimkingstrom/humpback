@@ -4,12 +4,12 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { RediscoverPage } from './RediscoverPage'
 
-const song = (rating_key: number, title: string, extra: object) => ({
-  rating_key,
+const song = (item_key: number, title: string, extra: object) => ({
+  item_key,
   title,
   artist: 'Portishead',
   album: 'Dummy',
-  album_rating_key: 202,
+  album_item_key: 202,
   thumb: null,
   rating: 10,
   plays: 0,

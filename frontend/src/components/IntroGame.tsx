@@ -138,7 +138,7 @@ export function GuessBox({
     narrowed.current = true
     setArtist((current) => current ?? revealedArtist)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- by the artist, not the object
-  }, [mode, revealedArtist?.rating_key])
+  }, [mode, revealedArtist?.item_key])
   const songsFrom = Math.max(3, Math.min(5, Math.ceil(targetTitle.length * 0.8)))
 
   // Close the suggestions on a tap or click anywhere else.
@@ -158,7 +158,7 @@ export function GuessBox({
     libraryId,
     'track',
     text,
-    artist?.rating_key ?? null,
+    artist?.item_key ?? null,
     mode === 'track' && (artist !== null || text.length >= songsFrom),
   )
 
@@ -201,7 +201,7 @@ export function GuessBox({
         >
           {nameResults.map((item) => (
             <GuessRow
-              key={`n${item.rating_key}`}
+              key={`n${item.item_key}`}
               libraryId={libraryId}
               item={item}
               picture={pictures}
@@ -211,7 +211,7 @@ export function GuessBox({
             />
           ))}
           {songResults.map((item) => (
-            <GuessRow key={`s${item.rating_key}`} libraryId={libraryId} item={item} picture={pictures} disabled={checking} onPick={pick} />
+            <GuessRow key={`s${item.item_key}`} libraryId={libraryId} item={item} picture={pictures} disabled={checking} onPick={pick} />
           ))}
         </ul>
       )}

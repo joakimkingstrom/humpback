@@ -62,8 +62,8 @@ function Screen({ mode, libraryId, item }: { mode: KaraokeMode; libraryId: numbe
   const [nudge, setNudge] = useState(0)
   const [size, setSize] = useState(1)
   const lyrics = useQuery<Lyrics>({
-    queryKey: ['player', libraryId, 'lyrics', item.rating_key],
-    queryFn: () => fetchLyrics(libraryId, item.rating_key),
+    queryKey: ['player', libraryId, 'lyrics', item.item_key],
+    queryFn: () => fetchLyrics(libraryId, item.item_key),
     staleTime: 60 * 60_000,
   })
   const lines = useMemo(() => timeline(lyrics.data, player.duration || Infinity), [lyrics.data, player.duration])
@@ -71,7 +71,7 @@ function Screen({ mode, libraryId, item }: { mode: KaraokeMode; libraryId: numbe
   const covers = useCovers(libraryId, item)
   const tv = useCast()
   const byWord = lyrics.data?.kind === 'word'
-  useOnTv(tv.connected && tv.own && !lyrics.isPending, { mode, ratingKey: item.rating_key, lines, byWord, nudge, size })
+  useOnTv(tv.connected && tv.own && !lyrics.isPending, { mode, itemKey: item.item_key, lines, byWord, nudge, size })
   // The TV window shows it too (its own switch changes only the TV), with this one's timing
   // nudge and size; back to what's playing there when this closes.
   useEffect(() => setTvMode(mode), [mode])
@@ -279,8 +279,8 @@ const ms = (s: number) => Math.round(s * 1000) / 1000
 
 /** The lines to Humpback's receiver, whenever they change (it times them itself, to what it
  * plays); closing, it goes back to what's playing. */
-function useOnTv(on: boolean, k: { mode: KaraokeMode; ratingKey: number; lines: Line[]; byWord: boolean; nudge: number; size: number }) {
-  const { mode, ratingKey, lines, byWord, nudge, size } = k
+function useOnTv(on: boolean, k: { mode: KaraokeMode; itemKey: number; lines: Line[]; byWord: boolean; nudge: number; size: number }) {
+  const { mode, itemKey, lines, byWord, nudge, size } = k
   const sent = useRef(false)
   useEffect(() => {
     if (!on) return
@@ -291,8 +291,8 @@ function useOnTv(on: boolean, k: { mode: KaraokeMode; ratingKey: number; lines: 
       text: l.text,
       words: l.words.map((w) => ({ t: ms(w.t), e: ms(w.e), text: w.text })),
     }))
-    tellReceiver({ type: 'karaoke', mode, ratingKey, lines: timed, byWord, nudge, size })
-  }, [on, mode, ratingKey, lines, byWord, nudge, size])
+    tellReceiver({ type: 'karaoke', mode, itemKey, lines: timed, byWord, nudge, size })
+  }, [on, mode, itemKey, lines, byWord, nudge, size])
   useEffect(
     () => () => {
       if (sent.current) tellReceiver({ type: 'karaoke', mode: null })
@@ -317,15 +317,15 @@ function useClock(): number {
 }
 
 /** The album's cover, then the artist's other albums' (at most five in all). */
-export function useCovers(libraryId: number, item: Pick<TvItem, 'thumb' | 'artist_rating_key' | 'album_rating_key'>): string[] {
-  const artist = useArtist(libraryId, item.artist_rating_key ?? 0)
+export function useCovers(libraryId: number, item: Pick<TvItem, 'thumb' | 'artist_item_key' | 'album_item_key'>): string[] {
+  const artist = useArtist(libraryId, item.artist_item_key ?? 0)
   return useMemo(() => {
     const own = imageUrl(libraryId, item.thumb, 1200)
     const others = (artist.data?.albums ?? [])
-      .filter((a) => a.rating_key !== item.album_rating_key && a.thumb)
+      .filter((a) => a.item_key !== item.album_item_key && a.thumb)
       .map((a) => imageUrl(libraryId, a.thumb, 1200))
     return [own, ...others].filter((x): x is string => !!x).slice(0, 5)
-  }, [libraryId, item.thumb, item.album_rating_key, artist.data])
+  }, [libraryId, item.thumb, item.album_item_key, artist.data])
 }
 
 const MOVES = [
@@ -503,8 +503,8 @@ export function TvKaraokeFeed() {
   const libraryId = player.libraryId
   const on = Boolean(mode && open && item && libraryId !== null)
   const lyrics = useQuery<Lyrics>({
-    queryKey: ['player', libraryId, 'lyrics', item?.rating_key],
-    queryFn: () => fetchLyrics(libraryId!, item!.rating_key),
+    queryKey: ['player', libraryId, 'lyrics', item?.item_key],
+    queryFn: () => fetchLyrics(libraryId!, item!.item_key),
     enabled: on,
     staleTime: 60 * 60_000,
   })

@@ -18,13 +18,13 @@ afterEach(() => {
 
 const item = {
   item_id: 1,
-  rating_key: 300,
+  item_key: 300,
   title: 'Walk on the Mild Side',
   artist: 'Satin Tube',
   album: 'Grate Slowly and See',
   thumb: null,
-  artist_rating_key: 100,
-  album_rating_key: 200,
+  artist_item_key: 100,
+  album_item_key: 200,
 }
 const lines = [{ t: 0, e: 4, text: 'Took the long way round', words: [] }]
 

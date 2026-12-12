@@ -51,57 +51,57 @@ _ORDER_SQL = {
         "-ln(random() + 1e-12) / (power(plays + 1, :alpha) "
         "* (1 + ln(1 + coalesce(popularity, 0) / 1000.0)))"
     ),
-    "plays": "plays DESC, coalesce(popularity, 0) DESC, rating_key",
-    "popular": "coalesce(popularity, 0) DESC, plays DESC, rating_key",
+    "plays": "plays DESC, coalesce(popularity, 0) DESC, item_key",
+    "popular": "coalesce(popularity, 0) DESC, plays DESC, item_key",
     # Weighted random (Efraimidis-Spirakis), weight sqrt(popularity): a hit five times as
     # popular as the artist's fifth-best song is only about twice as likely.
     "known": "-ln(random() + 1e-12) / sqrt(popularity)",
     # Deep cuts (the game): least popular first, but only items with known popularity.
-    "obscure": "(coalesce(popularity, 0) = 0), popularity ASC NULLS LAST, rating_key",
+    "obscure": "(coalesce(popularity, 0) = 0), popularity ASC NULLS LAST, item_key",
 }
 
 # One row per song (earliest release); rating and plays from the song's best release.
 _TRACKS = """
     SELECT * FROM (
-        SELECT t.rating_key, t.title, t.artist_rating_key AS artist_key,
+        SELECT t.item_key, t.title, t.artist_item_key AS artist_key,
                coalesce(t.original_title, ar.title) AS subtitle,
-               al.title AS album_title, t.album_rating_key, al.thumb, al.year,
+               al.title AS album_title, t.album_item_key, al.thumb, al.year,
                t.duration_ms, t.popularity, NULL::text AS summary,
                NULL::float AS critic_rating,
                max(s.user_rating) OVER song AS user_rating,
                max(greatest(s.view_count, s.listens)) OVER song AS plays,
-               row_number() OVER (song ORDER BY al.year NULLS LAST, t.rating_key) AS release
+               row_number() OVER (song ORDER BY al.year NULLS LAST, t.item_key) AS release
         FROM tracks t
         JOIN user_item_state s
-          ON s.user_id = :user_id AND s.library_id = t.library_id AND s.rating_key = t.rating_key
-        LEFT JOIN albums al ON al.library_id = t.library_id AND al.rating_key = t.album_rating_key
+          ON s.user_id = :user_id AND s.library_id = t.library_id AND s.item_key = t.item_key
+        LEFT JOIN albums al ON al.library_id = t.library_id AND al.item_key = t.album_item_key
         LEFT JOIN artists ar
-          ON ar.library_id = t.library_id AND ar.rating_key = t.artist_rating_key
+          ON ar.library_id = t.library_id AND ar.item_key = t.artist_item_key
         WHERE t.library_id = :library_id AND t.section_key = ANY(:sections)
-        WINDOW song AS (PARTITION BY t.artist_rating_key, t.title_norm)
+        WINDOW song AS (PARTITION BY t.artist_item_key, t.title_norm)
     ) songs
     WHERE release = 1
 """
 _ALBUMS = """
-    SELECT al.rating_key, al.title, al.artist_rating_key AS artist_key,
-           ar.title AS subtitle, NULL::text AS album_title, NULL::bigint AS album_rating_key,
+    SELECT al.item_key, al.title, al.artist_item_key AS artist_key,
+           ar.title AS subtitle, NULL::text AS album_title, NULL::bigint AS album_item_key,
            al.thumb, al.year, NULL::int AS duration_ms, al.popularity, al.summary,
            al.critic_rating, s.user_rating, greatest(s.view_count, s.listens) AS plays
     FROM albums al
     JOIN user_item_state s
-      ON s.user_id = :user_id AND s.library_id = al.library_id AND s.rating_key = al.rating_key
-    LEFT JOIN artists ar ON ar.library_id = al.library_id AND ar.rating_key = al.artist_rating_key
+      ON s.user_id = :user_id AND s.library_id = al.library_id AND s.item_key = al.item_key
+    LEFT JOIN artists ar ON ar.library_id = al.library_id AND ar.item_key = al.artist_item_key
     WHERE al.library_id = :library_id AND al.section_key = ANY(:sections)
 """
 _ARTISTS = """
-    SELECT ar.rating_key, ar.title, ar.rating_key AS artist_key, NULL::text AS subtitle,
-           NULL::text AS album_title, NULL::bigint AS album_rating_key, ar.thumb,
+    SELECT ar.item_key, ar.title, ar.item_key AS artist_key, NULL::text AS subtitle,
+           NULL::text AS album_title, NULL::bigint AS album_item_key, ar.thumb,
            NULL::int AS year, NULL::int AS duration_ms, ar.popularity, ar.summary,
            NULL::float AS critic_rating, s.user_rating,
            greatest(s.view_count, s.listens) AS plays
     FROM artists ar
     JOIN user_item_state s
-      ON s.user_id = :user_id AND s.library_id = ar.library_id AND s.rating_key = ar.rating_key
+      ON s.user_id = :user_id AND s.library_id = ar.library_id AND s.item_key = ar.item_key
     WHERE ar.library_id = :library_id AND ar.section_key = ANY(:sections)
       AND lower(btrim(ar.title)) NOT IN ('various artists', 'various', 'va')
 """
@@ -114,10 +114,10 @@ _TAG_FILTER = """
         SELECT 1 FROM item_tags it
         WHERE it.library_id = :library_id AND it.tag_id = :tag_id
           AND (
-              it.rating_key IN (items.rating_key, items.album_rating_key, items.artist_key)
-              OR it.rating_key IN (
-                  SELECT al.rating_key FROM albums al
-                  WHERE al.library_id = :library_id AND al.artist_rating_key = items.rating_key
+              it.item_key IN (items.item_key, items.album_item_key, items.artist_key)
+              OR it.item_key IN (
+                  SELECT al.item_key FROM albums al
+                  WHERE al.library_id = :library_id AND al.artist_item_key = items.item_key
               )
           )
     )
@@ -126,13 +126,13 @@ _TAG_FILTER = """
 
 @dataclass
 class QueueItem:
-    rating_key: int
+    item_key: int
     kind: Kind
     title: str
     artist_key: int | None
     subtitle: str | None
     album_title: str | None
-    album_rating_key: int | None
+    album_item_key: int | None
     thumb: str | None
     year: int | None
     duration_ms: int | None
@@ -155,7 +155,7 @@ def interleave(
     """
     by_artist: dict[Any, deque[QueueItem]] = {}
     for item in items:
-        by_artist.setdefault(item.artist_key or item.rating_key, deque()).append(item)
+        by_artist.setdefault(item.artist_key or item.item_key, deque()).append(item)
     recent: deque[Any] = deque(maxlen=min(ARTIST_GAP, max(0, len(by_artist) - 1)))
     out: list[QueueItem] = []
     while by_artist and len(out) < limit:
@@ -193,12 +193,12 @@ async def build_queue(
         # Ranked among all the artist's items, before the pool and what's been shown.
         base = (
             "SELECT b.*, row_number() OVER (PARTITION BY b.artist_key "  # noqa: S608
-            f"ORDER BY coalesce(b.popularity, 0) DESC, b.rating_key) AS artist_rank FROM ({base}) b"
+            f"ORDER BY coalesce(b.popularity, 0) DESC, b.item_key) AS artist_rank FROM ({base}) b"
         )
         known = "AND artist_rank <= :known_top AND popularity > 0 "
     query = text(
         f"SELECT * FROM ({base}) items "  # noqa: S608 - constant SQL fragments
-        f"WHERE {_POOLS[pool]} AND NOT (rating_key = ANY(:exclude)) {known}"
+        f"WHERE {_POOLS[pool]} AND NOT (item_key = ANY(:exclude)) {known}"
         f"{_TAG_FILTER if tag_id is not None else ''}"
         f"ORDER BY {_ORDER_SQL[order]} LIMIT :fetch"
     )
@@ -217,13 +217,13 @@ async def build_queue(
     )
     items = [
         QueueItem(
-            rating_key=r.rating_key,
+            item_key=r.item_key,
             kind=kind,
             title=r.title,
             artist_key=r.artist_key,
             subtitle=r.subtitle,
             album_title=r.album_title,
-            album_rating_key=r.album_rating_key,
+            album_item_key=r.album_item_key,
             thumb=r.thumb,
             year=r.year,
             duration_ms=r.duration_ms,

@@ -45,7 +45,7 @@ def test_similarity() -> None:
 def media(n: int, path: str, fmt: str, size: int, **tags: Any) -> MediaFile:
     return MediaFile(
         id=n, library_id=1, path=path, size=size, mtime=1.0, format=fmt, duration_ms=200_000,
-        tags=tags, rating_key=None,
+        tags=tags, item_key=None,
     )  # fmt: skip
 
 
@@ -100,13 +100,13 @@ def test_the_copy_to_keep_by_its_sound() -> None:
 def test_moves_keep_a_copy() -> None:
     groups = [
         {"files": [
-            {"file_id": 1, "path": "a.flac", "rating_key": 300, "sidecars": []},
-            {"file_id": 2, "path": "b/a.mp3", "rating_key": None, "sidecars": ["b/a.lrc"]},
+            {"file_id": 1, "path": "a.flac", "item_key": 300, "sidecars": []},
+            {"file_id": 2, "path": "b/a.mp3", "item_key": None, "sidecars": ["b/a.lrc"]},
         ]}
     ]  # fmt: skip
     assert dupes.moves_for(groups, {2}) == [
-        {"file_id": 2, "rating_key": None, "source": "b/a.mp3", "target": ".humpback-duplicates/b/a.mp3", "folder_id": None},
-        {"file_id": None, "rating_key": None, "source": "b/a.lrc", "target": ".humpback-duplicates/b/a.lrc", "folder_id": None},
+        {"file_id": 2, "item_key": None, "source": "b/a.mp3", "target": ".humpback-duplicates/b/a.mp3", "folder_id": None},
+        {"file_id": None, "item_key": None, "source": "b/a.lrc", "target": ".humpback-duplicates/b/a.lrc", "folder_id": None},
     ]  # fmt: skip
     with pytest.raises(dupes.DuplicatesError, match="Keep at least one"):
         dupes.moves_for(groups, {1, 2})
@@ -169,9 +169,7 @@ async def test_finding_and_removing_duplicates(
     async with get_sessionmaker()() as db:
         library_id = await db.scalar(select(Library.id))
         measures = {"cutoff_hz": 16_100.4, "crest_db": 12.0, "clipped_share": 0.0}
-        db.add(
-            TrackAnalysis(library_id=library_id, rating_key=300, audio_id="x", measures=measures)
-        )
+        db.add(TrackAnalysis(library_id=library_id, item_key=300, audio_id="x", measures=measures))
         await db.commit()
 
     job = (await owner.post(f"{base}/duplicates", headers=CSRF)).json()

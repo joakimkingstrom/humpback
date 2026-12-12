@@ -56,7 +56,7 @@ def _old_release_type() -> Any:
             .join(Tag, ItemTag.tag_id == Tag.id)
             .where(
                 ItemTag.library_id == Album.library_id,
-                ItemTag.rating_key == Album.rating_key,
+                ItemTag.item_key == Album.item_key,
                 Tag.kind == kind,
             )
             .correlate(Album)
@@ -102,15 +102,13 @@ async def reference(
             .join(state, cond)
             .outerjoin(
                 Album,
-                and_(
-                    Album.library_id == Track.library_id, Album.rating_key == Track.album_rating_key
-                ),
+                and_(Album.library_id == Track.library_id, Album.item_key == Track.album_item_key),
             )
             .outerjoin(
                 Artist,
                 and_(
                     Artist.library_id == Track.library_id,
-                    Artist.rating_key == Track.artist_rating_key,
+                    Artist.item_key == Track.artist_item_key,
                 ),
             )
         )
@@ -126,14 +124,14 @@ async def reference(
             )
         )
     for tag_id in tag:
-        tagged = select(ItemTag.rating_key).where(
+        tagged = select(ItemTag.item_key).where(
             ItemTag.library_id == us.library_id, ItemTag.tag_id == tag_id
         )
         filters.append(
             or_(
-                Track.rating_key.in_(tagged),
-                Track.album_rating_key.in_(tagged),
-                Track.artist_rating_key.in_(tagged),
+                Track.item_key.in_(tagged),
+                Track.album_item_key.in_(tagged),
+                Track.artist_item_key.in_(tagged),
             )
         )
     if year_from is not None:
@@ -159,10 +157,10 @@ async def reference(
     if covers is not None:
         filters.append(_covers_filter(covers, us.library_id))
 
-    song_artist = func.coalesce(Track.artist_key, sql_cast(Track.artist_rating_key, Text), "")
-    song_title = func.coalesce(Track.title_core, sql_cast(Track.rating_key, Text))
+    song_artist = func.coalesce(Track.artist_key, sql_cast(Track.artist_item_key, Text), "")
+    song_title = func.coalesce(Track.title_core, sql_cast(Track.item_key, Text))
     if versions_of is not None:
-        of_song = query(song_artist, song_title).where(*where, Track.rating_key == versions_of)
+        of_song = query(song_artist, song_title).where(*where, Track.item_key == versions_of)
         its = (await db.execute(of_song)).first()
         if its is None:
             return [], 0
@@ -210,7 +208,7 @@ async def reference(
         func.lower(Album.title),
         Track.disc.nulls_last(),
         Track.number.nulls_last(),
-        Track.rating_key,
+        Track.item_key,
     ]
     album_kind = func.lower(_old_release_type())
     various = func.lower(func.btrim(func.coalesce(Artist.title, ""))).in_(sorted(VARIOUS))
@@ -232,7 +230,7 @@ async def reference(
         song = (song_artist, song_title)
         ranked = (
             query(
-                Track.rating_key.label("rk"),
+                Track.item_key.label("rk"),
                 func.row_number()
                 .over(
                     partition_by=song,
@@ -240,7 +238,7 @@ async def reference(
                         preference,
                         Album.year.asc().nulls_last(),
                         plays.desc(),
-                        Track.rating_key,
+                        Track.item_key,
                     ),
                 )
                 .label("n"),
@@ -253,8 +251,8 @@ async def reference(
         versions_of_song = dict(ranking.all())
         keys = (
             await db.scalars(
-                query(Track.rating_key)
-                .where(*where, Track.rating_key.in_(list(versions_of_song) or [-1]))
+                query(Track.item_key)
+                .where(*where, Track.item_key.in_(list(versions_of_song) or [-1]))
                 .order_by(*order)
                 .offset(offset)
                 .limit(limit)
@@ -264,7 +262,7 @@ async def reference(
     total = await db.scalar(query(func.count()).where(*filters)) or 0
     keys = (
         await db.scalars(
-            query(Track.rating_key).where(*filters).order_by(*order).offset(offset).limit(limit)
+            query(Track.item_key).where(*filters).order_by(*order).offset(offset).limit(limit)
         )
     ).all()
     return [(k, 1) for k in keys], total
@@ -349,7 +347,7 @@ async def build_library(db: AsyncSession, user_id: int, us: LibraryConnection) -
         db.add(
             Artist(
                 library_id=sid,
-                rating_key=key,
+                item_key=key,
                 section_key="3",
                 title=name,
                 title_sort=sort_name,
@@ -369,7 +367,7 @@ async def build_library(db: AsyncSession, user_id: int, us: LibraryConnection) -
     await db.flush()
 
     def tagged(key: int, kind: str, name: str) -> None:
-        db.add(ItemTag(library_id=sid, rating_key=key, tag_id=tags[(kind, name)].id))
+        db.add(ItemTag(library_id=sid, item_key=key, tag_id=tags[(kind, name)].id))
 
     albums: list[tuple[int, int]] = []  # (album, its artist)
     for n, (title, year, form, subformats) in enumerate(ALBUMS * 2):
@@ -378,12 +376,12 @@ async def build_library(db: AsyncSession, user_id: int, us: LibraryConnection) -
         db.add(
             Album(
                 library_id=sid,
-                rating_key=key,
+                item_key=key,
                 section_key="3",
                 title=title,
                 year=year,
                 title_sort=dice.pick([None, None, title[::-1]]),
-                artist_rating_key=artist,
+                artist_item_key=artist,
                 **seen,
             )
         )
@@ -415,13 +413,13 @@ async def build_library(db: AsyncSession, user_id: int, us: LibraryConnection) -
         db.add(
             Track(
                 library_id=sid,
-                rating_key=key,
+                item_key=key,
                 title=title,
                 **seen,
                 section_key="9" if n % 41 == 0 else "3",  # (a library they didn't choose)
                 title_sort=dice.pick([None, None, None, title.lower()[::-1]]),
-                album_rating_key=album,
-                artist_rating_key=None if n % 53 == 0 else artist,
+                album_item_key=album,
+                artist_item_key=None if n % 53 == 0 else artist,
                 original_title=other,
                 title_norm=title.lower(),
                 title_core=None if n % 29 == 0 else core_title(title),
@@ -445,7 +443,7 @@ async def build_library(db: AsyncSession, user_id: int, us: LibraryConnection) -
             UserItemState(
                 user_id=user_id,
                 library_id=sid,
-                rating_key=key,
+                item_key=key,
                 item_type="track",
                 section_key="3",
                 seen_at=NOW,
@@ -465,7 +463,7 @@ async def build_library(db: AsyncSession, user_id: int, us: LibraryConnection) -
                     path=f"{key}.flac",
                     size=1,
                     mtime=1.0,
-                    rating_key=key,
+                    item_key=key,
                     reader=dice.pick([LYRICS_READER, LYRICS_READER, LYRICS_READER - 1]),
                     error=dice.pick([None, None, None, "unreadable"]),
                     lyrics=dice.pick([None, "plain", "synced", "word", "instrumental"]),
@@ -477,14 +475,14 @@ async def build_library(db: AsyncSession, user_id: int, us: LibraryConnection) -
         db.add(
             Track(
                 library_id=sid,
-                rating_key=key,
+                item_key=key,
                 section_key="3",
                 title="Lone Song",
                 title_norm="lone song",
                 title_core="lone song",
                 artist_key="lonely",
-                album_rating_key=album,
-                artist_rating_key=None,
+                album_item_key=album,
+                artist_item_key=None,
                 **seen,
             )
         )
@@ -492,7 +490,7 @@ async def build_library(db: AsyncSession, user_id: int, us: LibraryConnection) -
             UserItemState(
                 user_id=user_id,
                 library_id=sid,
-                rating_key=key,
+                item_key=key,
                 item_type="track",
                 section_key="3",
                 seen_at=NOW,
@@ -616,5 +614,5 @@ async def test_the_page_lists_what_the_earlier_query_did(app: FastAPI, plex: Fak
                     "then": tuple(params.get("then", ())),
                 },
             )
-            got = [(row["rating_key"], row["versions"]) for row in page["items"]]
+            got = [(row["item_key"], row["versions"]) for row in page["items"]]
             assert (got, page["total"]) == (expected, total), params

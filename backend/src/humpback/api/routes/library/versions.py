@@ -58,15 +58,15 @@ async def _song_sources(
         select(Track.title, Track.artist_key, Album)
         .join(
             Album,
-            and_(Album.library_id == Track.library_id, Album.rating_key == Track.album_rating_key),
+            and_(Album.library_id == Track.library_id, Album.item_key == Track.album_item_key),
         )
         .join(state, cond)
-        .where(*where, Track.library_id == us.library_id, Album.rating_key != album.rating_key)
+        .where(*where, Track.library_id == us.library_id, Album.item_key != album.item_key)
     )
     if own_artist:
-        if album.artist_rating_key is None:
+        if album.artist_item_key is None:
             return [], len(tracks)
-        query = query.where(Album.artist_rating_key == album.artist_rating_key)
+        query = query.where(Album.artist_item_key == album.artist_item_key)
     else:
         artist_keys = {t.artist_key for t in tracks if t.artist_key}
         if not artist_keys:
@@ -77,13 +77,13 @@ async def _song_sources(
         return (None if own_artist else artist_key, core_title(title))
 
     rows = (await db.execute(query)).all()
-    albums = {a.rating_key: a for _, _, a in rows}
+    albums = {a.item_key: a for _, _, a in rows}
 
     def rank(a: Album) -> tuple[int, int, int]:
         return (
             _SOURCE_TYPES[a.release_type],
             a.year if a.year is not None else 9999,
-            a.rating_key,
+            a.item_key,
         )
 
     first: dict[tuple[str | None, str], Album] = {}
@@ -100,16 +100,16 @@ async def _song_sources(
         if source is None:
             unmatched += 1
         else:
-            counts.setdefault(source.rating_key, []).append(track)
+            counts.setdefault(source.item_key, []).append(track)
     if not counts:
         return [], unmatched
     artist_names = {
         key: title
         for key, title in (
             await db.execute(
-                select(Artist.rating_key, Artist.title).where(
+                select(Artist.item_key, Artist.title).where(
                     Artist.library_id == us.library_id,
-                    Artist.rating_key.in_({albums[k].artist_rating_key for k in counts} - {None}),
+                    Artist.item_key.in_({albums[k].artist_item_key for k in counts} - {None}),
                 )
             )
         ).all()
@@ -120,16 +120,16 @@ async def _song_sources(
     )
     return [
         SongSource(
-            rating_key=a.rating_key,
+            item_key=a.item_key,
             title=a.title,
-            artist=artist_names.get(a.artist_rating_key) if a.artist_rating_key else None,
+            artist=artist_names.get(a.artist_item_key) if a.artist_item_key else None,
             year=a.year,
             thumb=a.thumb,
             release_type=a.release_type,
-            songs=len(counts[a.rating_key]),
+            songs=len(counts[a.item_key]),
             tracks=[
-                SourceSong(rating_key=t.rating_key, title=t.title, disc=t.disc, number=t.number)
-                for t in counts[a.rating_key]
+                SourceSong(item_key=t.item_key, title=t.title, disc=t.disc, number=t.number)
+                for t in counts[a.item_key]
             ],
         )
         for a in sources
@@ -151,17 +151,17 @@ async def tracklists(
     state, cond, where = visible(Track, user.id, us)
     rows = await db.execute(
         select(
-            Track.album_rating_key,
-            Track.rating_key,
+            Track.album_item_key,
+            Track.item_key,
             Track.title,
             Track.duration_ms,
             Track.disc,
             Track.number,
         )
         .join(state, cond)
-        .where(*where, Track.album_rating_key.in_(albums))
+        .where(*where, Track.album_item_key.in_(albums))
         .order_by(
-            Track.album_rating_key, Track.disc.nulls_last(), Track.number.nulls_last(), Track.title
+            Track.album_item_key, Track.disc.nulls_last(), Track.number.nulls_last(), Track.title
         )
     )
     found: dict[int, list[TracklistTrack]] = {}
@@ -170,19 +170,19 @@ async def tracklists(
             continue
         found.setdefault(album, []).append(
             TracklistTrack(
-                rating_key=key, title=title, duration_ms=duration_ms, disc=disc, number=number
+                item_key=key, title=title, duration_ms=duration_ms, disc=disc, number=number
             )
         )
     # (The record label too, for the back.)
     labels = await db.execute(
-        select(Album.rating_key, Album.studio).where(
-            Album.library_id == us.library_id, Album.rating_key.in_(list(found))
+        select(Album.item_key, Album.studio).where(
+            Album.library_id == us.library_id, Album.item_key.in_(list(found))
         )
     )
     studios: dict[int, str | None] = {key: studio for key, studio in labels}
     return TracklistsOut(
         albums=[
-            AlbumTracklist(rating_key=k, studio=studios.get(k) or None, tracks=found[k])
+            AlbumTracklist(item_key=k, studio=studios.get(k) or None, tracks=found[k])
             for k in dict.fromkeys(albums)
             if k in found
         ]
@@ -190,14 +190,14 @@ async def tracklists(
 
 
 async def _cover_and_originals(
-    db: DbDep, user: User, us: LibraryConnection, rating_key: int, *, any_track: bool = False
+    db: DbDep, user: User, us: LibraryConnection, item_key: int, *, any_track: bool = False
 ) -> tuple[Track, SongCover | None, str, list[tuple[Track, Album | None, str | None]]]:
     """A cover in the library (`any_track`: or any track, for an admin to mark as one), what
     Cover songs have on it, its song's title, and the library's songs of that title by other
     artists (each artist's oldest release), oldest first."""
     state, cond, where = visible(Track, user.id, us)
     track = await db.scalar(
-        select(Track).join(state, cond).where(*where, Track.rating_key == rating_key)
+        select(Track).join(state, cond).where(*where, Track.item_key == item_key)
     )
     if track is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Track not found")
@@ -218,15 +218,13 @@ async def _cover_and_originals(
             .join(state, cond)
             .outerjoin(
                 Album,
-                and_(
-                    Album.library_id == Track.library_id, Album.rating_key == Track.album_rating_key
-                ),
+                and_(Album.library_id == Track.library_id, Album.item_key == Track.album_item_key),
             )
             .outerjoin(
                 Artist,
                 and_(
                     Artist.library_id == Track.library_id,
-                    Artist.rating_key == Track.artist_rating_key,
+                    Artist.item_key == Track.artist_item_key,
                 ),
             )
             .where(
@@ -238,7 +236,7 @@ async def _cover_and_originals(
     ).all()
     oldest: dict[str | None, tuple[Track, Album | None, str | None]] = {}
     for t, album, album_artist in sorted(
-        rows, key=lambda r: (r[1].year if r[1] and r[1].year is not None else 9999, r[0].rating_key)
+        rows, key=lambda r: (r[1].year if r[1] and r[1].year is not None else 9999, r[0].item_key)
     ):
         if core_title(t.title) == core:
             oldest.setdefault(t.artist_key, (t, album, t.original_title or album_artist))
@@ -261,11 +259,11 @@ def _originals_out(
         title=title,
         songs=[
             SameTitleSong(
-                rating_key=t.rating_key,
+                item_key=t.item_key,
                 title=t.title,
                 artist=artist,
-                artist_rating_key=t.artist_rating_key,
-                album_rating_key=t.album_rating_key,
+                artist_item_key=t.artist_item_key,
+                album_item_key=t.album_item_key,
                 album_title=album.title if album else None,
                 album_thumb=album.thumb if album else None,
                 year=album.year if album else None,
@@ -285,31 +283,29 @@ def _originals_out(
     )
 
 
-@router.get("/library/tracks/{rating_key}/originals", response_model=CoverOriginalsOut)
+@router.get("/library/tracks/{item_key}/originals", response_model=CoverOriginalsOut)
 async def cover_originals(
-    library_id: int, rating_key: int, db: DbDep, user: UserDep
+    library_id: int, item_key: int, db: DbDep, user: UserDep
 ) -> CoverOriginalsOut:
     """For a cover: the library's songs with its song's title by other artists, any of which
     an admin can choose as its original (MusicBrainz covers don't name one). Admins get them
     for any track, to mark it as a cover."""
     us = await get_connection(db, user, library_id)
     _track, cover, title, songs = await _cover_and_originals(
-        db, user, us, rating_key, any_track=user.is_admin
+        db, user, us, item_key, any_track=user.is_admin
     )
     return _originals_out(title, cover, songs, user)
 
 
-@router.put("/library/tracks/{rating_key}/original", response_model=CoverOriginalsOut)
+@router.put("/library/tracks/{item_key}/original", response_model=CoverOriginalsOut)
 async def choose_cover_original(
-    library_id: int, rating_key: int, body: CoverOriginalIn, db: DbDep, user: AdminDep
+    library_id: int, item_key: int, body: CoverOriginalIn, db: DbDep, user: AdminDep
 ) -> CoverOriginalsOut:
     """Choose a cover's original among the library's songs of its title (admins), or none:
     for everyone, as Cover songs' answers are. Any track can be marked as a cover this way,
     or as not one (`cover`: false); Cover songs leave what's marked by hand."""
     us = await get_connection(db, user, library_id)
-    track, cover, title, songs = await _cover_and_originals(
-        db, user, us, rating_key, any_track=True
-    )
+    track, cover, title, songs = await _cover_and_originals(db, user, us, item_key, any_track=True)
     if not track.artist_key or not track.title_norm:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "This track has no artist")
     if cover is None:
@@ -323,11 +319,11 @@ async def choose_cover_original(
         cover.original_title = without_suffixes(track.title) if body.cover else None
         cover.original_artist = cover.original_artist_key = cover.original_title_norm = None
         cover.checked_at = dt.datetime.now(dt.UTC)
-    if body.cover and body.rating_key is None:
+    if body.cover and body.item_key is None:
         cover.original_artist = None
         cover.original_artist_key = cover.original_title_norm = None
     elif body.cover:
-        picked = next((s for s in songs if s[0].rating_key == body.rating_key), None)
+        picked = next((s for s in songs if s[0].item_key == body.item_key), None)
         if picked is None or not picked[2]:
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT, "Not one of this track's other versions"
@@ -343,15 +339,13 @@ async def choose_cover_original(
     return _originals_out(title, cover, songs, user)
 
 
-@router.delete("/library/tracks/{rating_key}/original", response_model=CoverOriginalsOut)
+@router.delete("/library/tracks/{item_key}/original", response_model=CoverOriginalsOut)
 async def forget_cover_mark(
-    library_id: int, rating_key: int, db: DbDep, user: AdminDep
+    library_id: int, item_key: int, db: DbDep, user: AdminDep
 ) -> CoverOriginalsOut:
     """Forget a track's cover marked by hand (admins): Cover songs look it up again."""
     us = await get_connection(db, user, library_id)
-    _track, cover, title, songs = await _cover_and_originals(
-        db, user, us, rating_key, any_track=True
-    )
+    _track, cover, title, songs = await _cover_and_originals(db, user, us, item_key, any_track=True)
     if cover is not None and cover.source == MANUAL:
         await db.delete(cover)
         await db.commit()
@@ -360,16 +354,16 @@ async def forget_cover_mark(
     return _originals_out(title, cover, songs, user)
 
 
-@router.get("/library/tracks/{rating_key}/versions", response_model=SongVersionsOut)
+@router.get("/library/tracks/{item_key}/versions", response_model=SongVersionsOut)
 async def song_versions(
-    library_id: int, rating_key: int, db: DbDep, user: UserDep
+    library_id: int, item_key: int, db: DbDep, user: UserDep
 ) -> SongVersionsOut:
     """Every release of the song by the same artist: remasters, live, demo and other
     versions (the same title without its bracketed or dashed suffix), oldest first."""
     us = await get_connection(db, user, library_id)
     state, cond, where = visible(Track, user.id, us)
     track = await db.scalar(
-        select(Track).join(state, cond).where(*where, Track.rating_key == rating_key)
+        select(Track).join(state, cond).where(*where, Track.item_key == item_key)
     )
     if track is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Track not found")
@@ -377,7 +371,7 @@ async def song_versions(
     by_artist = (
         Track.artist_key == track.artist_key
         if track.artist_key
-        else Track.artist_rating_key == track.artist_rating_key
+        else Track.artist_item_key == track.artist_item_key
     )
     rows = [
         row
@@ -389,7 +383,7 @@ async def song_versions(
                     Album,
                     and_(
                         Album.library_id == Track.library_id,
-                        Album.rating_key == Track.album_rating_key,
+                        Album.item_key == Track.album_item_key,
                     ),
                 )
                 .where(*where, by_artist)
@@ -406,17 +400,17 @@ async def song_versions(
         )
     )
     artist = track.original_title
-    if artist is None and track.artist_rating_key is not None:
-        found = await db.get(Artist, (us.library_id, track.artist_rating_key))
+    if artist is None and track.artist_item_key is not None:
+        found = await db.get(Artist, (us.library_id, track.artist_item_key))
         artist = found.title if found else None
     return SongVersionsOut(
         title=track.title,
         artist=artist,
         versions=[
             SongVersion(
-                rating_key=t.rating_key,
+                item_key=t.item_key,
                 title=t.title,
-                album_rating_key=t.album_rating_key,
+                album_item_key=t.album_item_key,
                 album_title=a.title if a else None,
                 album_thumb=a.thumb if a else None,
                 year=a.year if a else None,
@@ -424,7 +418,7 @@ async def song_versions(
                 duration_ms=t.duration_ms,
                 user_rating=rating,
                 plays=plays,
-                current=t.rating_key == rating_key,
+                current=t.item_key == item_key,
             )
             for t, rating, plays, a in rows
         ],

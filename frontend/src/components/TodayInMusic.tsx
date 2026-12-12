@@ -52,7 +52,7 @@ function Mine({ libraryId, item, column = false }: { libraryId: number; item: Li
   return (
     <li>
       <Link
-        to={album ? `/library/albums/${item.rating_key}` : `/library/artists/${item.rating_key}`}
+        to={album ? `/library/albums/${item.item_key}` : `/library/artists/${item.item_key}`}
         className="flex items-center gap-3 rounded-lg p-1.5 hover:bg-surface-2"
       >
         <img
@@ -301,12 +301,12 @@ export function TodayReleases({ libraryId }: { libraryId: number }) {
             items={released(t)}
             label="Released on this day"
             round
-            item={(x) => <Mine key={x.rating_key} libraryId={libraryId} item={x} column />}
+            item={(x) => <Mine key={x.item_key} libraryId={libraryId} item={x} column />}
           />
         ) : (
           <ul aria-label="Released on this day">
             {released(t).map((x) => (
-              <Mine key={x.rating_key} libraryId={libraryId} item={x} />
+              <Mine key={x.item_key} libraryId={libraryId} item={x} />
             ))}
           </ul>
         )
@@ -331,12 +331,12 @@ export function TodayPeople({ libraryId }: { libraryId: number }) {
             items={people(t)}
             label="Births and deaths"
             round
-            item={(x) => <Mine key={`${x.kind}-${x.rating_key}`} libraryId={libraryId} item={x} column />}
+            item={(x) => <Mine key={`${x.kind}-${x.item_key}`} libraryId={libraryId} item={x} column />}
           />
         ) : (
           <ul aria-label="Births and deaths">
             {people(t).map((x) => (
-              <Mine key={`${x.kind}-${x.rating_key}`} libraryId={libraryId} item={x} />
+              <Mine key={`${x.kind}-${x.item_key}`} libraryId={libraryId} item={x} />
             ))}
           </ul>
         )

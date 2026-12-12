@@ -79,17 +79,17 @@ async def test_numbers_several_servers_say_alike_are_used(
     async with get_sessionmaker()() as db:
         keys = list(
             await db.scalars(
-                select(Track.rating_key).where(Track.library_id == sid).order_by(Track.rating_key)
+                select(Track.item_key).where(Track.library_id == sid).order_by(Track.item_key)
             )
         )
         assert len(keys) >= 3
         for key, mbid, n in zip(keys, (A, B, C), (None, None, 777), strict=False):
             await db.execute(
-                text("UPDATE tracks SET mbid = :m, popularity = :n WHERE rating_key = :k"),
+                text("UPDATE tracks SET mbid = :m, popularity = :n WHERE item_key = :k"),
                 {"m": mbid, "n": n, "k": key},
             )
         await db.execute(
-            text("UPDATE tracks SET mbid = NULL, popularity = NULL WHERE rating_key > :k"),
+            text("UPDATE tracks SET mbid = NULL, popularity = NULL WHERE item_key > :k"),
             {"k": keys[2]},
         )
         await db.commit()

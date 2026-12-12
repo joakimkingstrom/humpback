@@ -47,20 +47,20 @@ async def _library(db: DbDep, library_id: int, on: dt.date) -> list[TodayLibrary
     if day != "01-01":
         rows = await db.execute(
             select(
-                Album.rating_key,
+                Album.item_key,
                 Album.title,
                 Album.title_norm,
                 Album.released,
                 Album.thumb,
                 Album.popularity,
-                Album.artist_rating_key,
+                Album.artist_item_key,
                 Artist.title,
             )
             .outerjoin(
                 Artist,
                 and_(
                     Artist.library_id == Album.library_id,
-                    Artist.rating_key == Album.artist_rating_key,
+                    Artist.item_key == Album.artist_item_key,
                 ),
             )
             .where(
@@ -83,14 +83,14 @@ async def _library(db: DbDep, library_id: int, on: dt.date) -> list[TodayLibrary
                 years=years,
                 title=title,
                 artist=artist,
-                rating_key=key,
+                item_key=key,
                 artist_key=artist_key,
                 thumb=thumb,
             )
             found.append((item, pop or 0))
     artist_rows = await db.execute(
         select(
-            Artist.rating_key,
+            Artist.item_key,
             Artist.title,
             Artist.thumb,
             Artist.popularity,
@@ -110,7 +110,7 @@ async def _library(db: DbDep, library_id: int, on: dt.date) -> list[TodayLibrary
             year=when.year,
             years=on.year - when.year,
             title=name,
-            rating_key=key,
+            item_key=key,
             artist_key=key,
             thumb=thumb,
         )
@@ -165,12 +165,12 @@ async def _in_library(
         return
     entries = [Entry(title=n.text, artists=split_artists(n.artist or "")) for n in number_ones]
     found = await match(db, user_id, us, entries)
-    keys = [m.rating_key for m in found if m is not None and m.how == "exact"]
+    keys = [m.item_key for m in found if m is not None and m.how == "exact"]
     albums = dict(
         (
             await db.execute(
-                select(Track.rating_key, Track.album_rating_key).where(
-                    Track.library_id == us.library_id, Track.rating_key.in_(keys)
+                select(Track.item_key, Track.album_item_key).where(
+                    Track.library_id == us.library_id, Track.item_key.in_(keys)
                 )
             )
         ).all()
@@ -180,7 +180,7 @@ async def _in_library(
     artists = dict(
         (
             await db.execute(
-                select(Artist.name_key, Artist.rating_key)
+                select(Artist.name_key, Artist.item_key)
                 .join(state, cond)
                 .where(*where, Artist.name_key.in_(names))
             )
@@ -188,7 +188,7 @@ async def _in_library(
     )
     for n, m in zip(number_ones, found, strict=True):
         if m is not None and m.how == "exact":
-            n.album_key = albums.get(m.rating_key)
+            n.album_key = albums.get(m.item_key)
         n.artist_key = next(
             (
                 artists[k]

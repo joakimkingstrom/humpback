@@ -25,7 +25,7 @@ SOURCES_SHOWN = 8
 @dataclass(slots=True)
 class Source:
     name: str
-    rating_key: int
+    item_key: int
     plays: int
 
 
@@ -48,9 +48,9 @@ async def suggestions(
     the person's listens to them). `hidden`: the ones the person has hidden instead."""
     state, cond, where = visible(Artist, user_id, us)
     library = {
-        rating_key: (title, int(plays or 0))
-        for rating_key, title, plays in await db.execute(
-            select(Artist.rating_key, Artist.title, plays_of(state)).join(state, cond).where(*where)
+        item_key: (title, int(plays or 0))
+        for item_key, title, plays in await db.execute(
+            select(Artist.item_key, Artist.title, plays_of(state)).join(state, cond).where(*where)
         )
     }
     in_library = {normalise_artist(title) for title, _ in library.values() if title}
@@ -65,7 +65,7 @@ async def suggestions(
     # Each name once, with the artists it's given as similar to (the same names come back
     # for many artists: a third as many rows to read and to go through).
     rows = await db.execute(
-        select(SimilarArtist.name, func.array_agg(SimilarArtist.artist_rating_key))
+        select(SimilarArtist.name, func.array_agg(SimilarArtist.artist_item_key))
         .where(SimilarArtist.library_id == us.library_id)
         .group_by(SimilarArtist.name)
     )
@@ -77,7 +77,7 @@ async def suggestions(
         if not theirs:
             continue
         suggestion = found.setdefault(key, Suggestion(key, name))
-        known = {s.rating_key for s in suggestion.sources}
+        known = {s.item_key for s in suggestion.sources}
         for artist_key in dict.fromkeys(theirs):
             if artist_key not in known:
                 title, plays = library[artist_key]

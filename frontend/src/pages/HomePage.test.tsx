@@ -112,11 +112,11 @@ beforeEach(() => {
             previous: { listens: 100, listening_ms: 0, artists: 0, tracks: 0 },
             new_artists: 3,
             top_artists: [
-              { name: 'Radiohead', artist: null, listens: 40, listening_ms: 0, previous_rank: 2, rating_key: 100, thumb: null },
-              { name: 'Portishead', artist: null, listens: 20, listening_ms: 0, previous_rank: null, rating_key: null, thumb: null },
+              { name: 'Radiohead', artist: null, listens: 40, listening_ms: 0, previous_rank: 2, item_key: 100, thumb: null },
+              { name: 'Portishead', artist: null, listens: 20, listening_ms: 0, previous_rank: null, item_key: null, thumb: null },
             ],
             top_albums: [
-              { name: 'OK Computer', artist: 'Radiohead', listens: 25, listening_ms: 0, previous_rank: 1, rating_key: 200, thumb: null },
+              { name: 'OK Computer', artist: 'Radiohead', listens: 25, listening_ms: 0, previous_rank: 1, item_key: 200, thumb: null },
             ],
             top_tracks: [],
             current_streak: 6,
@@ -134,12 +134,12 @@ beforeEach(() => {
             heatmap: [],
           })
         case '/api/libraries/1/library/recent':
-          return json([{ rating_key: 202, title: 'Dummy', subtitle: 'Portishead', thumb: null, added_at: '2026-11-20T10:00:00Z' }])
+          return json([{ item_key: 202, title: 'Dummy', subtitle: 'Portishead', thumb: null, added_at: '2026-11-20T10:00:00Z' }])
         case '/api/libraries/1/ratings':
           return json({
             items: [
               {
-                rating_key: 300,
+                item_key: 300,
                 kind: 'track',
                 title: 'Paranoid Android',
                 subtitle: 'Radiohead · OK Computer',
@@ -159,21 +159,21 @@ beforeEach(() => {
                 year: 2025,
                 listens: 34,
                 artists: [
-                  { name: 'Radiohead', listens: 20, rating_key: 100, thumb: null },
-                  { name: 'Unknown Band', listens: 4, rating_key: null, thumb: null },
+                  { name: 'Radiohead', listens: 20, item_key: 100, thumb: null },
+                  { name: 'Unknown Band', listens: 4, item_key: null, thumb: null },
                 ],
                 tracks: [{ name: 'Airbag', artist: 'Radiohead', listens: 5 }],
                 album: 'OK Computer',
-                album_rating_key: 200,
+                album_item_key: 200,
                 album_thumb: null,
               },
               {
                 year: 2021,
                 listens: 1,
-                artists: [{ name: 'Portishead', listens: 1, rating_key: null, thumb: null }],
+                artists: [{ name: 'Portishead', listens: 1, item_key: null, thumb: null }],
                 tracks: [{ name: 'Roads', artist: 'Portishead', listens: 1 }],
                 album: null,
-                album_rating_key: null,
+                album_item_key: null,
                 album_thumb: null,
               },
               {
@@ -182,7 +182,7 @@ beforeEach(() => {
                 artists: [],
                 tracks: [],
                 album: null,
-                album_rating_key: null,
+                album_item_key: null,
                 album_thumb: null,
                 gigs: [
                   {

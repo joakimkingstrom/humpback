@@ -43,7 +43,7 @@ async def preview(client: httpx.AsyncClient, sid: int, **definition: Any) -> dic
 
 
 def keys(body: dict[str, Any]) -> list[int]:
-    return [s["rating_key"] for s in body["songs"]]
+    return [s["item_key"] for s in body["songs"]]
 
 
 async def run_queued_builds() -> list[Playlist]:
@@ -117,7 +117,7 @@ async def test_fresh_picks(app: FastAPI, plex: FakePlex) -> None:
         for key, days in added.items():
             await db.execute(
                 update(Album)
-                .where(Album.rating_key == key)
+                .where(Album.item_key == key)
                 .values(added_at=now - dt.timedelta(days=days))
             )
         await db.commit()
@@ -183,7 +183,7 @@ async def test_cover_and_lyrics_rules(app: FastAPI, plex: FakePlex) -> None:
             db.add(
                 MediaFile(
                     library_id=us.library_id, path=f"{key}.flac", size=1, mtime=1.0, tags={},
-                    rating_key=key, lyrics=kind, reader=reader,
+                    item_key=key, lyrics=kind, reader=reader,
                 )
             )  # fmt: skip
         db.add(
@@ -220,7 +220,7 @@ async def test_builder_helpers(app: FastAPI, plex: FakePlex) -> None:
     found = (await owner.get(f"{base}/search", params={"q": "head"})).json()
     assert [a["title"] for a in found["artists"]] == ["Radiohead", "Portishead"]
     found = (await owner.get(f"{base}/search", params={"q": "karma"})).json()
-    assert [(t["rating_key"], t["artist"]) for t in found["tracks"]] == [(301, "Radiohead")]
+    assert [(t["item_key"], t["artist"]) for t in found["tracks"]] == [(301, "Radiohead")]
 
     tags = {
         t["name"]: t["id"] for t in (await owner.get(f"/api/libraries/{sid}/library/tags")).json()
@@ -228,7 +228,7 @@ async def test_builder_helpers(app: FastAPI, plex: FakePlex) -> None:
     trip_hop = (await owner.get(f"{base}/tag-artists", params={"tag_id": tags["Trip Hop"]})).json()
     assert [a["title"] for a in trip_hop] == ["Portishead"]
     rock = (await owner.get(f"{base}/tag-artists", params={"tag_id": tags["Rock"]})).json()
-    assert [a["rating_key"] for a in rock] == [100, 102]  # most played first
+    assert [a["item_key"] for a in rock] == [100, 102]  # most played first
 
     # Similar: Portishead and Muse are listed for Radiohead; only Portishead is in the
     # library. By sound: nothing, with nothing analysed.
@@ -351,8 +351,8 @@ async def test_whole_library_and_the_energy_dial(app: FastAPI, plex: FakePlex) -
         db.add_all([loud, calm])
         await db.flush()
         db.add_all([
-            ItemTag(library_id=plex_id, rating_key=100, tag_id=loud.id),
-            ItemTag(library_id=plex_id, rating_key=101, tag_id=calm.id),
+            ItemTag(library_id=plex_id, item_key=100, tag_id=loud.id),
+            ItemTag(library_id=plex_id, item_key=101, tag_id=calm.id),
         ])  # fmt: skip
         await db.commit()
 
@@ -379,12 +379,10 @@ async def test_the_dials_go_by_the_tracks_own_sound(app: FastAPI, plex: FakePlex
         loud = Tag(library_id=plex_id, kind="mood", name="Aggressive")
         db.add(loud)
         await db.flush()
-        db.add(ItemTag(library_id=plex_id, rating_key=100, tag_id=loud.id))
+        db.add(ItemTag(library_id=plex_id, item_key=100, tag_id=loud.id))
         # One of the "aggressive" artist's tracks is in fact among the calmest and softest.
         db.add(
-            TrackAnalysis(
-                library_id=plex_id, rating_key=quiet, audio_id="a", energy=-0.9, heavy=-0.8
-            )
+            TrackAnalysis(library_id=plex_id, item_key=quiet, audio_id="a", energy=-0.9, heavy=-0.8)
         )
         await db.commit()
 
@@ -409,7 +407,7 @@ async def test_a_dial_of_the_servers_own_leans_the_pick(app: FastAPI, plex: Fake
         for key, place in ((dark, -0.9), (bright, 0.9)):
             db.add(
                 TrackAnalysis(
-                    library_id=plex_id, rating_key=key, audio_id=str(key), own={"d1": place}
+                    library_id=plex_id, item_key=key, audio_id=str(key), own={"d1": place}
                 )
             )
         await db.commit()
@@ -442,7 +440,7 @@ async def test_a_playlists_songs(app: FastAPI, plex: FakePlex) -> None:
     assert built.status == "ok", built.error
     songs = (await owner.get(f"{base}/{created['id']}/songs")).json()
     assert songs["built"] is True
-    assert [s["rating_key"] for s in songs["songs"]] == [301, 300, 303] == built.song_keys
+    assert [s["item_key"] for s in songs["songs"]] == [301, 300, 303] == built.song_keys
     first = songs["songs"][0]
     assert (first["title"], first["artist"], first["artist_key"]) == (
         "Karma Police",
@@ -467,18 +465,18 @@ async def test_adding_songs_to_a_playlist(app: FastAPI, plex: FakePlex) -> None:
     assert (await kept_playlists())[built.playlist_key]["items"] == [301, 300, 303]
 
     add = f"{base}/{created['id']}/songs"
-    resp = await owner.post(add, json={"rating_keys": [304, 300, 304]}, headers=CSRF)
+    resp = await owner.post(add, json={"item_keys": [304, 300, 304]}, headers=CSRF)
     assert resp.status_code == 200, resp.text
     assert resp.json()["definition"]["tracks"] == [304, 300]  # (sent on: only the new one)
     assert (await kept_playlists())[built.playlist_key]["items"] == [301, 300, 303, 304]
     assert resp.json()["status"] == "ok"  # nothing rebuilt
     # Again: nothing new, nothing sent.
-    again = await owner.post(add, json={"rating_keys": [304]}, headers=CSRF)
+    again = await owner.post(add, json={"item_keys": [304]}, headers=CSRF)
     assert again.status_code == 200
     assert (await kept_playlists())[built.playlist_key]["items"] == [301, 300, 303, 304]
-    missing = await owner.post(add, json={"rating_keys": [999_999]}, headers=CSRF)
+    missing = await owner.post(add, json={"item_keys": [999_999]}, headers=CSRF)
     assert missing.status_code == 404
-    other = await owner.post(f"{base}/9999/songs", json={"rating_keys": [304]}, headers=CSRF)
+    other = await owner.post(f"{base}/9999/songs", json={"item_keys": [304]}, headers=CSRF)
     assert other.status_code == 404
 
 
@@ -500,23 +498,21 @@ async def test_a_playlist_made_by_hand(app: FastAPI, plex: FakePlex) -> None:
 
     songs = f"{base}/{created['id']}/songs"
     # Moved, and one taken out (one twice counts once; one that isn't there is left out).
-    resp = await owner.put(songs, json={"rating_keys": [301, 303, 301, 999_999]}, headers=CSRF)
+    resp = await owner.put(songs, json={"item_keys": [301, 303, 301, 999_999]}, headers=CSRF)
     assert resp.status_code == 200, resp.text
     assert resp.json()["definition"]["tracks"] == [301, 303]
     assert resp.json()["status"] == "ok"
     assert (await kept_playlists())[key]["items"] == [301, 303]
     listed = (await owner.get(songs)).json()["songs"]
-    assert [s["rating_key"] for s in listed] == [301, 303]
+    assert [s["item_key"] for s in listed] == [301, 303]
     # One added from the menu: on the end, and listed at once.
-    added = await owner.post(songs, json={"rating_keys": [304]}, headers=CSRF)
+    added = await owner.post(songs, json={"item_keys": [304]}, headers=CSRF)
     assert added.status_code == 200, added.text
     assert (await kept_playlists())[key]["items"] == [301, 303, 304]
     listed = (await owner.get(songs)).json()["songs"]
-    assert [s["rating_key"] for s in listed] == [301, 303, 304]
+    assert [s["item_key"] for s in listed] == [301, 303, 304]
     # None of them known: refused (a playlist isn't emptied this way).
-    assert (
-        await owner.put(songs, json={"rating_keys": [999_999]}, headers=CSRF)
-    ).status_code == 404
+    assert (await owner.put(songs, json={"item_keys": [999_999]}, headers=CSRF)).status_code == 404
 
     # One made from rules is changed by its rules.
     ruled = {"name": "Rules", "definition": {"artists": [100], "order": "popular"}}
@@ -524,6 +520,6 @@ async def test_a_playlist_made_by_hand(app: FastAPI, plex: FakePlex) -> None:
     assert other["by_hand"] is False
     await run_queued_builds()
     refused = await owner.put(
-        f"{base}/{other['id']}/songs", json={"rating_keys": [300]}, headers=CSRF
+        f"{base}/{other['id']}/songs", json={"item_keys": [300]}, headers=CSRF
     )
     assert refused.status_code == 409

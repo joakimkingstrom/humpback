@@ -4,11 +4,11 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlaylistEditorPage, PlaylistSongsPage, PlaylistsPage } from './PlaylistsPage'
 
-const radiohead = { rating_key: 100, title: 'Radiohead', thumb: null }
-const portishead = { rating_key: 101, title: 'Portishead', thumb: null }
-const gloryBox = { rating_key: 304, title: 'Glory Box', artist: 'Portishead', thumb: null }
+const radiohead = { item_key: 100, title: 'Radiohead', thumb: null }
+const portishead = { item_key: 101, title: 'Portishead', thumb: null }
+const gloryBox = { item_key: 304, title: 'Glory Box', artist: 'Portishead', thumb: null }
 const song = (key: number, title: string) => ({
-  rating_key: key,
+  item_key: key,
   title,
   artist: 'Radiohead',
   artist_key: 100,

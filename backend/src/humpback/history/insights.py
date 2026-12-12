@@ -26,7 +26,7 @@ from humpback.db.models import Gig
 class DayArtist:
     name: str
     listens: int
-    rating_key: int | None = None
+    item_key: int | None = None
     thumb: str | None = None
 
 
@@ -53,7 +53,7 @@ class DayYear:
     artists: list[DayArtist]
     tracks: list[DayTrack]
     album: str | None = None
-    album_rating_key: int | None = None
+    album_item_key: int | None = None
     album_thumb: str | None = None
     gigs: list[DayGig] = field(default_factory=list)
     # Normalised names, to find these in the library.
@@ -76,24 +76,24 @@ _DAY = text(
 # A library artist per normalised name (the user can see it), for links and pictures.
 _ARTISTS_BY_KEY = text(
     """
-    SELECT DISTINCT ON (ar.name_key) ar.name_key, ar.rating_key, ar.thumb
+    SELECT DISTINCT ON (ar.name_key) ar.name_key, ar.item_key, ar.thumb
     FROM artists ar
     JOIN user_item_state s
-      ON s.user_id = :user_id AND s.library_id = ar.library_id AND s.rating_key = ar.rating_key
+      ON s.user_id = :user_id AND s.library_id = ar.library_id AND s.item_key = ar.item_key
     WHERE ar.library_id = :library_id AND ar.name_key = ANY(:keys)
-    ORDER BY ar.name_key, ar.popularity DESC NULLS LAST, ar.rating_key
+    ORDER BY ar.name_key, ar.popularity DESC NULLS LAST, ar.item_key
     """
 )
 
 _ALBUM_BY_KEY = text(
     """
-    SELECT al.rating_key, al.thumb
+    SELECT al.item_key, al.thumb
     FROM albums al
     JOIN user_item_state s
-      ON s.user_id = :user_id AND s.library_id = al.library_id AND s.rating_key = al.rating_key
-    JOIN artists ar ON ar.library_id = al.library_id AND ar.rating_key = al.artist_rating_key
+      ON s.user_id = :user_id AND s.library_id = al.library_id AND s.item_key = al.item_key
+    JOIN artists ar ON ar.library_id = al.library_id AND ar.item_key = al.artist_item_key
     WHERE al.library_id = :library_id AND al.title_norm = :album_key AND ar.name_key = :artist_key
-    ORDER BY al.year NULLS LAST, al.rating_key
+    ORDER BY al.year NULLS LAST, al.item_key
     LIMIT 1
     """
 )
@@ -212,7 +212,7 @@ async def on_this_day(
         for y in years:
             for artist, key in zip(y.artists, y.artist_keys, strict=True):
                 if (match := found.get(key)) is not None:
-                    artist.rating_key, artist.thumb = match.rating_key, match.thumb
+                    artist.item_key, artist.thumb = match.item_key, match.thumb
             if (match_keys := y.album_match) is not None:
                 album = (
                     await db.execute(
@@ -226,7 +226,7 @@ async def on_this_day(
                     )
                 ).first()
                 if album is not None:
-                    y.album_rating_key, y.album_thumb = album.rating_key, album.thumb
+                    y.album_item_key, y.album_thumb = album.item_key, album.thumb
     return years
 
 
@@ -271,8 +271,8 @@ _GENRES = text(
         SELECT DISTINCT ar.name_key, tg.name
         FROM artists ar
         JOIN user_item_state s
-          ON s.user_id = :user_id AND s.library_id = ar.library_id AND s.rating_key = ar.rating_key
-        JOIN item_tags it ON it.library_id = ar.library_id AND it.rating_key = ar.rating_key
+          ON s.user_id = :user_id AND s.library_id = ar.library_id AND s.item_key = ar.item_key
+        JOIN item_tags it ON it.library_id = ar.library_id AND it.item_key = ar.item_key
         JOIN tags tg ON tg.id = it.tag_id AND tg.kind = :tag_kind
         WHERE ar.library_id = :library_id AND ar.name_key IS NOT NULL
     ),
@@ -293,8 +293,8 @@ _YEAR_TOTALS = text(
         SELECT DISTINCT ar.name_key
         FROM artists ar
         JOIN user_item_state s
-          ON s.user_id = :user_id AND s.library_id = ar.library_id AND s.rating_key = ar.rating_key
-        JOIN item_tags it ON it.library_id = ar.library_id AND it.rating_key = ar.rating_key
+          ON s.user_id = :user_id AND s.library_id = ar.library_id AND s.item_key = ar.item_key
+        JOIN item_tags it ON it.library_id = ar.library_id AND it.item_key = ar.item_key
         JOIN tags tg ON tg.id = it.tag_id AND tg.kind = :tag_kind
         WHERE ar.library_id = :library_id AND ar.name_key IS NOT NULL
     )
@@ -316,9 +316,9 @@ _RELEASES = text(
         FROM songs so
         JOIN tracks t ON t.library_id = :library_id AND t.title_norm = so.track_key
         JOIN user_item_state s
-          ON s.user_id = :user_id AND s.library_id = t.library_id AND s.rating_key = t.rating_key
-        LEFT JOIN artists ar ON ar.library_id = t.library_id AND ar.rating_key = t.artist_rating_key
-        JOIN albums al ON al.library_id = t.library_id AND al.rating_key = t.album_rating_key
+          ON s.user_id = :user_id AND s.library_id = t.library_id AND s.item_key = t.item_key
+        LEFT JOIN artists ar ON ar.library_id = t.library_id AND ar.item_key = t.artist_item_key
+        JOIN albums al ON al.library_id = t.library_id AND al.item_key = t.album_item_key
         WHERE so.artist_key IN (t.artist_key, ar.name_key) AND al.year > 1000
         GROUP BY 1, 2
     )
@@ -411,17 +411,17 @@ RediscoverKind = Literal["forgotten", "unplayed", "disliked"]
 
 @dataclass
 class RediscoverSong:
-    rating_key: int
+    item_key: int
     title: str
     artist: str | None
     album: str | None
-    album_rating_key: int | None
+    album_item_key: int | None
     thumb: str | None
     rating: float | None
     plays: int
     last_played_at: dt.datetime | None
     hidden: bool = False
-    artist_rating_key: int | None = None
+    artist_item_key: int | None = None
 
 
 # One row per song: releases of the same song (by artist and normalised title) count
@@ -430,21 +430,21 @@ class RediscoverSong:
 # plays, when they were captured).
 _SONGS = """
     WITH songs AS (
-        SELECT (array_agg(t.rating_key ORDER BY s.user_rating DESC NULLS LAST,
-                          al.year NULLS LAST, t.rating_key))[1] AS rating_key,
+        SELECT (array_agg(t.item_key ORDER BY s.user_rating DESC NULLS LAST,
+                          al.year NULLS LAST, t.item_key))[1] AS item_key,
                max(s.user_rating) AS rating,
                greatest(sum(s.view_count), max(s.listens))::int AS plays,
                greatest(max(s.last_viewed_at), max(s.last_listened_at)) AS last_played_at,
                max(t.popularity) AS popularity,
-               bool_or(h.rating_key IS NOT NULL) AS hidden
+               bool_or(h.item_key IS NOT NULL) AS hidden
         FROM tracks t
         JOIN user_item_state s
-          ON s.user_id = :user_id AND s.library_id = t.library_id AND s.rating_key = t.rating_key
-        LEFT JOIN albums al ON al.library_id = t.library_id AND al.rating_key = t.album_rating_key
+          ON s.user_id = :user_id AND s.library_id = t.library_id AND s.item_key = t.item_key
+        LEFT JOIN albums al ON al.library_id = t.library_id AND al.item_key = t.album_item_key
         LEFT JOIN hidden_songs h
-          ON h.user_id = :user_id AND h.library_id = t.library_id AND h.rating_key = t.rating_key
+          ON h.user_id = :user_id AND h.library_id = t.library_id AND h.item_key = t.item_key
         WHERE t.library_id = :library_id AND t.section_key = ANY(:sections)
-        GROUP BY t.artist_rating_key, t.title_norm
+        GROUP BY t.artist_item_key, t.title_norm
     )
 """
 
@@ -452,18 +452,18 @@ _REDISCOVER_WHERE: dict[RediscoverKind, tuple[str, str]] = {
     # Loved, played before, but not for a year.
     "forgotten": (
         "so.rating >= :loved AND so.last_played_at < :cutoff",
-        "so.plays DESC, so.last_played_at, so.rating_key",
+        "so.plays DESC, so.last_played_at, so.item_key",
     ),
     # Loved, but hardly ever played (and not already a forgotten favourite).
     "unplayed": (
         "so.rating >= :loved AND so.plays <= :hardly"
         " AND (so.last_played_at IS NULL OR so.last_played_at >= :cutoff)",
-        "so.rating DESC, so.popularity DESC NULLS LAST, so.rating_key",
+        "so.rating DESC, so.popularity DESC NULLS LAST, so.item_key",
     ),
     # Played a lot, but rated low.
     "disliked": (
         "so.rating <= :disliked AND so.plays >= :a_lot",
-        "so.plays DESC, so.rating, so.rating_key",
+        "so.plays DESC, so.rating, so.item_key",
     ),
 }
 
@@ -496,15 +496,15 @@ async def rediscover(
     where, order = _REDISCOVER_WHERE[kind]
     query = text(
         f"""{_SONGS}
-        SELECT so.rating_key, so.rating, so.plays, so.last_played_at, so.hidden,
+        SELECT so.item_key, so.rating, so.plays, so.last_played_at, so.hidden,
                t.title, coalesce(t.original_title, ar.title) AS artist,
-               al.title AS album, al.rating_key AS album_rating_key, al.thumb,
-               t.artist_rating_key,
+               al.title AS album, al.item_key AS album_item_key, al.thumb,
+               t.artist_item_key,
                count(*) OVER () AS total
         FROM songs so
-        JOIN tracks t ON t.library_id = :library_id AND t.rating_key = so.rating_key
-        LEFT JOIN albums al ON al.library_id = t.library_id AND al.rating_key = t.album_rating_key
-        LEFT JOIN artists ar ON ar.library_id = t.library_id AND ar.rating_key = t.artist_rating_key
+        JOIN tracks t ON t.library_id = :library_id AND t.item_key = so.item_key
+        LEFT JOIN albums al ON al.library_id = t.library_id AND al.item_key = t.album_item_key
+        LEFT JOIN artists ar ON ar.library_id = t.library_id AND ar.item_key = t.artist_item_key
         WHERE {where} AND (:include_hidden OR NOT so.hidden)
         ORDER BY {order}
         LIMIT :limit
@@ -516,17 +516,17 @@ async def rediscover(
     ).all()
     songs = [
         RediscoverSong(
-            rating_key=r.rating_key,
+            item_key=r.item_key,
             title=r.title,
             artist=r.artist,
             album=r.album,
-            album_rating_key=r.album_rating_key,
+            album_item_key=r.album_item_key,
             thumb=r.thumb,
             rating=r.rating,
             plays=r.plays,
             last_played_at=r.last_played_at,
             hidden=r.hidden,
-            artist_rating_key=r.artist_rating_key,
+            artist_item_key=r.artist_item_key,
         )
         for r in rows
     ]
@@ -543,7 +543,7 @@ async def forgotten_keys(
     """Every forgotten favourite (one release per song), for the playlist source; not the
     ones hidden from Rediscover."""
     where, _ = _REDISCOVER_WHERE["forgotten"]
-    query = text(f"{_SONGS} SELECT so.rating_key FROM songs so WHERE {where} AND NOT so.hidden")  # noqa: S608
+    query = text(f"{_SONGS} SELECT so.item_key FROM songs so WHERE {where} AND NOT so.hidden")  # noqa: S608
     params = _params(user_id, library_id, sections, now or dt.datetime.now(dt.UTC))
     return list((await db.scalars(query, params)).all())
 
@@ -564,23 +564,23 @@ async def long_unheard_keys(
 ) -> list[int]:
     """Every song last heard ten years ago or more (one release per song), for the playlist
     and station source; not the ones hidden from Rediscover."""
-    query = text(f"{_SONGS} SELECT so.rating_key FROM songs so WHERE {_LONG_UNHEARD}")  # noqa: S608
+    query = text(f"{_SONGS} SELECT so.item_key FROM songs so WHERE {_LONG_UNHEARD}")  # noqa: S608
     params = {"user_id": user_id, "library_id": library_id, "sections": sections}
     long_ago = (now or dt.datetime.now(dt.UTC)) - LONG_UNHEARD_AFTER
     return list((await db.scalars(query, params | {"long_ago": long_ago})).all())
 
 
 async def hide_song(
-    db: AsyncSession, user_id: int, library_id: int, rating_key: int, hide: bool
+    db: AsyncSession, user_id: int, library_id: int, item_key: int, hide: bool
 ) -> None:
     """Hide a song from Rediscover, or show it again (every release of it). Caller commits."""
     if hide:
         await db.execute(
             text(
-                "INSERT INTO hidden_songs (user_id, library_id, rating_key)"
-                " VALUES (:user_id, :library_id, :rating_key) ON CONFLICT DO NOTHING"
+                "INSERT INTO hidden_songs (user_id, library_id, item_key)"
+                " VALUES (:user_id, :library_id, :item_key) ON CONFLICT DO NOTHING"
             ),
-            {"user_id": user_id, "library_id": library_id, "rating_key": rating_key},
+            {"user_id": user_id, "library_id": library_id, "item_key": item_key},
         )
         return
     await db.execute(
@@ -589,11 +589,11 @@ async def hide_song(
             DELETE FROM hidden_songs h
             USING tracks t, tracks song
             WHERE h.user_id = :user_id AND h.library_id = :library_id
-              AND t.library_id = :library_id AND t.rating_key = h.rating_key
-              AND song.library_id = :library_id AND song.rating_key = :rating_key
-              AND t.artist_rating_key IS NOT DISTINCT FROM song.artist_rating_key
+              AND t.library_id = :library_id AND t.item_key = h.item_key
+              AND song.library_id = :library_id AND song.item_key = :item_key
+              AND t.artist_item_key IS NOT DISTINCT FROM song.artist_item_key
               AND t.title_norm = song.title_norm
             """
         ),
-        {"user_id": user_id, "library_id": library_id, "rating_key": rating_key},
+        {"user_id": user_id, "library_id": library_id, "item_key": item_key},
     )

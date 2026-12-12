@@ -70,16 +70,16 @@ async def _tracks(db: AsyncSession, library_id: int, keys: set[int]) -> dict[int
         select(Track, Album.title, album_artist.title)
         .outerjoin(
             Album,
-            (Album.library_id == Track.library_id) & (Album.rating_key == Track.album_rating_key),
+            (Album.library_id == Track.library_id) & (Album.item_key == Track.album_item_key),
         )
         .outerjoin(
             album_artist,
             (album_artist.library_id == Track.library_id)
-            & (album_artist.rating_key == Track.artist_rating_key),
+            & (album_artist.item_key == Track.artist_item_key),
         )
-        .where(Track.library_id == library_id, Track.rating_key.in_(keys))
+        .where(Track.library_id == library_id, Track.item_key.in_(keys))
     )
-    return {t.rating_key: (t, album, artist) for t, album, artist in rows.all()}
+    return {t.item_key: (t, album, artist) for t, album, artist in rows.all()}
 
 
 def _key(value: Any) -> int | None:
@@ -106,10 +106,10 @@ async def listen_rows(
     rows = []
     for item in wanted:
         viewed = epoch(item.get("viewedAt"))
-        rating_key = _key(item.get("ratingKey"))
+        item_key = _key(item.get("ratingKey"))
         if viewed is None:
             continue
-        known = tracks.get(rating_key) if rating_key is not None else None
+        known = tracks.get(item_key) if item_key is not None else None
         if known:
             track, album_title, album_artist = known
             title, album = track.title, album_title
@@ -136,7 +136,7 @@ async def listen_rows(
                 "track_key": normalise_title(title),
                 "duration_ms": duration_ms,
                 "library_id": library_id,
-                "rating_key": rating_key,
+                "item_key": item_key,
                 "source_ref": str(item["historyKey"]),
             }
         )

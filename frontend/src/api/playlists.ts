@@ -155,11 +155,11 @@ export function useSavePlaylist(libraryId: number, id: number | null) {
 export function useSetPlaylistTracks(libraryId: number, id: number) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (ratingKeys: number[]) =>
+    mutationFn: (itemKeys: number[]) =>
       unwrap(
         api.PUT('/api/libraries/{library_id}/playlists/{playlist_id}/songs', {
           params: { path: { library_id: libraryId, playlist_id: id } },
-          body: { rating_keys: ratingKeys },
+          body: { item_keys: itemKeys },
         }),
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: playlistKeys.all(libraryId) }),
@@ -246,24 +246,24 @@ export function useSetSpotifyApp() {
 }
 
 /** Songs onto the end of a playlist (the menu's "Add to a playlist"). */
-export function addToPlaylist(libraryId: number, id: number, ratingKeys: number[]): Promise<Playlist> {
+export function addToPlaylist(libraryId: number, id: number, itemKeys: number[]): Promise<Playlist> {
   return unwrap(
     api.POST('/api/libraries/{library_id}/playlists/{playlist_id}/songs', {
       params: { path: { library_id: libraryId, playlist_id: id } },
-      body: { rating_keys: ratingKeys },
+      body: { item_keys: itemKeys },
     }),
   )
 }
 
 /** A new playlist of just these songs, in this order (the menu's "A new playlist…"). */
-export function newPlaylistOf(libraryId: number, name: string, ratingKeys: number[]): Promise<Playlist> {
+export function newPlaylistOf(libraryId: number, name: string, itemKeys: number[]): Promise<Playlist> {
   return unwrap(
     api.POST('/api/libraries/{library_id}/playlists', {
       params: { path: { library_id: libraryId } },
       body: {
         name,
         definition: {
-          tracks: ratingKeys,
+          tracks: itemKeys,
           order: 'listed',
           limit: null,
           forgotten: false,

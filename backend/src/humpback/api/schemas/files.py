@@ -33,7 +33,7 @@ class FilesSummaryOut(BaseModel):
 
 
 class TrackFileOut(BaseModel):
-    rating_key: int
+    item_key: int
     file_id: int | None = Field(default=None, description="The music file, for edits.")
     disc: int | None
     number: int | None
@@ -79,7 +79,7 @@ class TagChangeOut(BaseModel):
     id: int
     file_id: int | None
     path: str
-    rating_key: int | None
+    item_key: int | None
     field: str
     old_value: TagValue
     new_value: TagValue
@@ -96,7 +96,7 @@ class DupeFileOut(BaseModel):
     size: int
     duration_ms: int | None
     kbps: int | None = Field(description="Average bitrate.")
-    rating_key: int | None = Field(description="The Plex track, if Plex has it.")
+    item_key: int | None = Field(description="The Plex track, if Plex has it.")
     title: str | None
     artist: str | None
     album: str | None
@@ -124,7 +124,7 @@ class DupeGroupOut(BaseModel):
 
 
 class AlbumSoundOut(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
     artist: str | None
     year: int | None
@@ -579,11 +579,11 @@ class TagSettingsIn(BaseModel):
 class AlbumIssues(BaseModel):
     """An album with scanned files, and how many of them need a look, per kind."""
 
-    rating_key: int
+    item_key: int
     title: str
     year: int | None
     thumb: str | None
-    artist_rating_key: int | None
+    artist_item_key: int | None
     artist_title: str | None
     files: int
     differs: int = Field(description="Files whose tags differ from Plex's metadata.")

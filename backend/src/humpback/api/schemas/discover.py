@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 class SuggestionSourceOut(BaseModel):
     name: str
-    rating_key: int
+    item_key: int
 
 
 class SuggestionArtOut(BaseModel):

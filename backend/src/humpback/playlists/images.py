@@ -348,7 +348,7 @@ async def artist_mbid(db: AsyncSession, library_id: int, artist_key: int | None)
     if artist_key is None:
         return None
     mbid = await db.scalar(
-        select(Artist.mbid).where(Artist.library_id == library_id, Artist.rating_key == artist_key)
+        select(Artist.mbid).where(Artist.library_id == library_id, Artist.item_key == artist_key)
     )
     return mbid if mbid and musicbrainz.MBID.fullmatch(mbid) else None
 

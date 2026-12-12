@@ -42,10 +42,10 @@ class OwnEars:
             return keys
         can = set(
             await self.db.scalars(
-                select(UserItemState.rating_key).where(
+                select(UserItemState.item_key).where(
                     UserItemState.user_id == self.user_id,
                     UserItemState.library_id == self.library_id,
-                    UserItemState.rating_key.in_(keys),
+                    UserItemState.item_key.in_(keys),
                 )
             )
         )
@@ -63,9 +63,9 @@ class OwnEars:
         """The tracks on the way from one to the other (the two left out, and one track an
         album at most); None when either hasn't been analysed."""
         rows = await self.db.execute(
-            select(TrackAnalysis.rating_key, TrackAnalysis.audio_id).where(
+            select(TrackAnalysis.item_key, TrackAnalysis.audio_id).where(
                 TrackAnalysis.library_id == self.library_id,
-                TrackAnalysis.rating_key.in_([start, end]),
+                TrackAnalysis.item_key.in_([start, end]),
             )
         )
         audio = dict(rows.all())
@@ -78,7 +78,7 @@ class OwnEars:
             return None
         # (Some on the way may be other servers' tracks: they're left out.)
         keys = await self.db.execute(
-            select(TrackAnalysis.audio_id, func.min(TrackAnalysis.rating_key))
+            select(TrackAnalysis.audio_id, func.min(TrackAnalysis.item_key))
             .where(TrackAnalysis.library_id == self.library_id, TrackAnalysis.audio_id.in_(found))
             .group_by(TrackAnalysis.audio_id)
         )
@@ -88,8 +88,8 @@ class OwnEars:
         # One track an album, and none from the two's own albums: what's nearest a track is
         # mostly the rest of its album, and a path that lingers there leads nowhere.
         albums = await self.db.execute(
-            select(Track.rating_key, Track.album_rating_key).where(
-                Track.library_id == self.library_id, Track.rating_key.in_([start, end, *way])
+            select(Track.item_key, Track.album_item_key).where(
+                Track.library_id == self.library_id, Track.item_key.in_([start, end, *way])
             )
         )
         album = dict(albums.all())

@@ -40,12 +40,12 @@ async def image(
     client = server_client(us, cipher, settings, http)
     # A copy kept on disk is served without asking Plex, so only for an item their own
     # account can see (as the mirror has it); anything else is Plex's to decide, as before.
-    key = plex_images.rating_key(path)
+    key = plex_images.item_key(path)
     theirs = key is not None and await db.scalar(
         select(literal(True)).where(
             UserItemState.user_id == user.id,
             UserItemState.library_id == us.library_id,
-            UserItemState.rating_key == key,
+            UserItemState.item_key == key,
         )
     )
     await db.commit()  # (the connection goes back before any wait on Plex)

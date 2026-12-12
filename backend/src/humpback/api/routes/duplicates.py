@@ -124,7 +124,7 @@ async def remove_duplicates(
                 media_file_id=m["file_id"],
                 folder_id=m.get("folder_id"),
                 path=m["source"],
-                rating_key=m["rating_key"],
+                item_key=m["item_key"],
                 field="path",
                 old_value=m["source"],
                 new_value=m["target"],

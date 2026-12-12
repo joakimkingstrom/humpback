@@ -143,7 +143,7 @@ async def test_the_file_is_matched_to_the_library(
 
     # Nearest first: Glory Box, then Karma Police; Lucky has nothing in common.
     near = (await owner.get(f"{url}/tracks/300/sounds-like")).json()
-    assert [(n["rating_key"], n["title"]) for n in near] == [
+    assert [(n["item_key"], n["title"]) for n in near] == [
         (304, "Glory Box"),
         (301, "Karma Police"),
         (303, "Lucky"),
@@ -152,7 +152,7 @@ async def test_the_file_is_matched_to_the_library(
     assert near[0]["score"] > 0.99 and near[2]["score"] == 0
     assert len((await owner.get(f"{url}/tracks/300/sounds-like", params={"limit": 1})).json()) == 1
     by_clap = (await owner.get(f"{url}/tracks/300/sounds-like", params={"by": "clap"})).json()
-    assert [n["rating_key"] for n in by_clap] == [304, 301, 303]
+    assert [n["item_key"] for n in by_clap] == [304, 301, 303]
     # A set of numbers the file doesn't have, a track that isn't analysed: nothing.
     assert (await owner.get(f"{url}/tracks/300/sounds-like", params={"by": "effnet"})).json() == []
     assert (await owner.get(f"{url}/tracks/302/sounds-like")).json() == []
@@ -177,7 +177,7 @@ async def test_changes_in_the_file_follow(app: FastAPI, plex: FakePlex, tmp_path
     assert (await owner.get(f"{url}/tracks/303")).status_code == 404
     assert (await owner.get(f"{url}/tracks/300")).json()["measures"]["aggressive"] == 0.2
     near = (await owner.get(f"{url}/tracks/300/sounds-like")).json()
-    assert [n["rating_key"] for n in near] == [304, 301, 302]
+    assert [n["item_key"] for n in near] == [304, 301, 302]
     # The old numbers' files are cleared away.
     kept = sorted(p.name for p in (get_settings().data_dir / "sonic").iterdir())
     assert len(kept) == 5 and "current.json" in kept
@@ -238,10 +238,10 @@ async def test_only_what_you_can_see(app: FastAPI, plex: FakePlex, tmp_path: Pat
     assert await _read(path) == {library_id: 5}
 
     near = (await owner.get(f"/api/libraries/{owner_sid}/sonic/tracks/300/sounds-like")).json()
-    assert near[0]["rating_key"] == 305
+    assert near[0]["item_key"] == 305
     url = f"/api/libraries/{friend_sid}/sonic"
     near = (await friend.get(f"{url}/tracks/300/sounds-like")).json()
-    assert [n["rating_key"] for n in near] == [304, 301, 303]
+    assert [n["item_key"] for n in near] == [304, 301, 303]
     assert (await friend.get(f"{url}/tracks/305")).status_code == 404
     assert (await friend.get(f"{url}/tracks/305/sounds-like")).status_code == 404
 
@@ -359,7 +359,7 @@ async def test_one_model_is_gone_by_and_the_others_are_kept(
     db.close()
     await _read(path)
     url = f"/api/libraries/{sid}/sonic/tracks/300/sounds-like"
-    before = [n["rating_key"] for n in (await owner.get(url)).json()]
+    before = [n["item_key"] for n in (await owner.get(url)).json()]
     assert len(before) == 3
 
     models = (await owner.get("/api/sonic/analyser/models")).json()
@@ -375,7 +375,7 @@ async def test_one_model_is_gone_by_and_the_others_are_kept(
     )
     assert put.status_code == 200, put.text
     await _read(path)
-    assert [n["rating_key"] for n in (await owner.get(url)).json()] == [303]
+    assert [n["item_key"] for n in (await owner.get(url)).json()] == [303]
     models = (await owner.get("/api/sonic/analyser/models")).json()
     track = next(m for m in models if m["kind"] == "effnet_track")
     assert (track["going_by"], track["chosen"]) == ("newer", "newer")
@@ -391,4 +391,4 @@ async def test_one_model_is_gone_by_and_the_others_are_kept(
     )
     assert back.status_code == 200
     await _read(path)
-    assert [n["rating_key"] for n in (await owner.get(url)).json()] == before
+    assert [n["item_key"] for n in (await owner.get(url)).json()] == before

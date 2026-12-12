@@ -738,7 +738,7 @@ function PlaylistSongs({ libraryId, id }: { libraryId: number; id: number }) {
   const result = playlist.last_result as Result
   const building = playlist.status === 'queued' || playlist.status === 'running'
   const all = songs.data?.songs ?? []
-  const shown = changed && changed.of === songs.data ? changed.keys.flatMap((k) => all.find((s) => s.rating_key === k) ?? []) : all
+  const shown = changed && changed.of === songs.data ? changed.keys.flatMap((k) => all.find((s) => s.item_key === k) ?? []) : all
   const editable = playlist.by_hand && !building
   const save = (keys: number[]) => {
     setError(null)
@@ -752,10 +752,10 @@ function PlaylistSongs({ libraryId, id }: { libraryId: number; id: number }) {
   }
   /** Moves it to that place among the rest. */
   const moveTo = (key: number, place: number) => {
-    const rest = shown.map((s) => s.rating_key).filter((k) => k !== key)
+    const rest = shown.map((s) => s.item_key).filter((k) => k !== key)
     const at = Math.max(0, Math.min(place, rest.length))
     const keys = [...rest.slice(0, at), key, ...rest.slice(at)]
-    if (keys.some((k, i) => k !== shown[i].rating_key)) save(keys)
+    if (keys.some((k, i) => k !== shown[i].item_key)) save(keys)
   }
   const placeAt = (from: Element, y: number, key: number) => {
     const others = [...(from.closest('ol')?.querySelectorAll<HTMLElement>('[data-track]') ?? [])].filter(
@@ -814,29 +814,29 @@ function PlaylistSongs({ libraryId, id }: { libraryId: number; id: number }) {
           <ol className="-my-2 divide-y divide-border" aria-label="Tracks">
             {shown.map((s, i) => (
               <li
-                key={s.rating_key}
-                data-track={s.rating_key}
-                className={`relative flex items-center gap-3 py-2 text-sm ${drag?.key === s.rating_key ? 'opacity-40' : ''}`}
+                key={s.item_key}
+                data-track={s.item_key}
+                className={`relative flex items-center gap-3 py-2 text-sm ${drag?.key === s.item_key ? 'opacity-40' : ''}`}
                 {...menuProps(() => ({
                   kind: 'song',
                   libraryId,
-                  key: s.rating_key,
+                  key: s.item_key,
                   title: s.title,
                   artist: s.artist,
                   album: s.album,
                   albumKey: s.album_key,
                   artistKey: s.artist_key,
                   thumb: s.thumb,
-                  songs: shown.map((x) => x.rating_key),
+                  songs: shown.map((x) => x.item_key),
                 }))}
               >
                 {/* (Where the one dragged would go: a line before this row, or after the last.) */}
                 {drag !== null &&
-                  drag.key !== s.rating_key &&
-                  drag.over === shown.filter((x) => x.rating_key !== drag.key).findIndex((x) => x.rating_key === s.rating_key) && (
+                  drag.key !== s.item_key &&
+                  drag.over === shown.filter((x) => x.item_key !== drag.key).findIndex((x) => x.item_key === s.item_key) && (
                     <span aria-hidden className="absolute inset-x-0 -top-px z-[1] h-0.5 rounded bg-accent" />
                   )}
-                {drag !== null && drag.key !== s.rating_key && i === shown.length - 1 && drag.over >= shown.length - 1 && (
+                {drag !== null && drag.key !== s.item_key && i === shown.length - 1 && drag.over >= shown.length - 1 && (
                   <span aria-hidden className="absolute inset-x-0 -bottom-px z-[1] h-0.5 rounded bg-accent" />
                 )}
                 {editable && shown.length > 1 && (
@@ -849,23 +849,23 @@ function PlaylistSongs({ libraryId, id }: { libraryId: number; id: number }) {
                         if (e.button !== 0) return
                         e.preventDefault()
                         e.currentTarget.setPointerCapture(e.pointerId)
-                        setDrag({ key: s.rating_key, over: i })
+                        setDrag({ key: s.item_key, over: i })
                       }}
                       onPointerMove={(e) => {
-                        if (drag?.key !== s.rating_key) return
-                        const over = placeAt(e.currentTarget, e.clientY, s.rating_key)
-                        if (over !== drag.over) setDrag({ key: s.rating_key, over })
+                        if (drag?.key !== s.item_key) return
+                        const over = placeAt(e.currentTarget, e.clientY, s.item_key)
+                        if (over !== drag.over) setDrag({ key: s.item_key, over })
                       }}
                       onPointerUp={() => {
-                        if (drag?.key !== s.rating_key) return
+                        if (drag?.key !== s.item_key) return
                         setDrag(null)
-                        moveTo(s.rating_key, drag.over)
+                        moveTo(s.item_key, drag.over)
                       }}
                       onPointerCancel={() => setDrag(null)}
                       onKeyDown={(e) => {
                         if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
                         e.preventDefault()
-                        moveTo(s.rating_key, i + (e.key === 'ArrowUp' ? -1 : 1))
+                        moveTo(s.item_key, i + (e.key === 'ArrowUp' ? -1 : 1))
                       }}
                     >
                       <Icon name="grip" />
@@ -921,7 +921,7 @@ function PlaylistSongs({ libraryId, id }: { libraryId: number; id: number }) {
                   </p>
                 </div>
                 <span className="max-sm:hidden">
-                  <RateStars libraryId={libraryId} ratingKey={s.rating_key} value={s.rating} label={`Rate ${s.title}`} size="size-3.5" />
+                  <RateStars libraryId={libraryId} itemKey={s.item_key} value={s.rating} label={`Rate ${s.title}`} size="size-3.5" />
                 </span>
                 <span className="w-10 shrink-0 text-right text-xs text-muted tabular-nums">{formatDuration(s.duration_ms)}</span>
                 {editable && shown.length > 1 && (
@@ -929,7 +929,7 @@ function PlaylistSongs({ libraryId, id }: { libraryId: number; id: number }) {
                     <button
                       type="button"
                       aria-label={`Take ${s.title} out of the playlist`}
-                      onClick={() => save(shown.map((x) => x.rating_key).filter((k) => k !== s.rating_key))}
+                      onClick={() => save(shown.map((x) => x.item_key).filter((k) => k !== s.item_key))}
                       className="-mr-1.5 grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-text"
                     >
                       <Icon name="remove" />
@@ -1074,8 +1074,8 @@ function hasFinder(draft: Draft) {
 function definitionOf(draft: Draft): Definition | null {
   if (!hasSource(draft)) return null
   return {
-    artists: draft.artists.map((a) => a.rating_key),
-    tracks: draft.tracks.map((t) => t.rating_key),
+    artists: draft.artists.map((a) => a.item_key),
+    tracks: draft.tracks.map((t) => t.item_key),
     forgotten: draft.forgotten,
     long_unheard: draft.longUnheard,
     new_albums: draft.newAlbums,
@@ -1123,11 +1123,11 @@ function Builder({ libraryId, initial }: { libraryId: number; initial: PlaylistD
 
   const addArtists = (artists: SeedArtist[]) =>
     setDraft((d) => {
-      const have = new Set(d.artists.map((a) => a.rating_key))
-      return { ...d, artists: [...d.artists, ...artists.filter((a) => !have.has(a.rating_key))] }
+      const have = new Set(d.artists.map((a) => a.item_key))
+      return { ...d, artists: [...d.artists, ...artists.filter((a) => !have.has(a.item_key))] }
     })
   const addTrack = (track: SeedTrack) =>
-    setDraft((d) => (d.tracks.some((t) => t.rating_key === track.rating_key) ? d : { ...d, tracks: [...d.tracks, track] }))
+    setDraft((d) => (d.tracks.some((t) => t.item_key === track.item_key) ? d : { ...d, tracks: [...d.tracks, track] }))
 
   const submit = () => {
     const def = definitionOf(draft)
@@ -1263,7 +1263,7 @@ function Builder({ libraryId, initial }: { libraryId: number; initial: PlaylistD
                 title={draft.name}
                 art={draft.art}
                 onChange={(art) => set({ art })}
-                artistKey={draft.artists[0]?.rating_key ?? null}
+                artistKey={draft.artists[0]?.item_key ?? null}
               />
             </div>
             <div className="flex flex-wrap items-center gap-3">
@@ -1417,7 +1417,7 @@ function StartFrom({
               <ResultGroup title="Artists">
                 {results.data.artists.map((a) => (
                   <ResultRow
-                    key={a.rating_key}
+                    key={a.item_key}
                     libraryId={libraryId}
                     thumb={a.thumb}
                     title={a.title}
@@ -1430,7 +1430,7 @@ function StartFrom({
               <ResultGroup title="Tracks">
                 {results.data.tracks.map((t) => (
                   <ResultRow
-                    key={t.rating_key}
+                    key={t.item_key}
                     libraryId={libraryId}
                     thumb={t.thumb}
                     title={t.title}
@@ -1516,9 +1516,9 @@ function Chosen({ draft, libraryId, set }: { draft: Draft; libraryId: number; se
           <ul className="flex flex-wrap gap-1.5">
             {draft.artists.map((a) => (
               <Removable
-                key={a.rating_key}
+                key={a.item_key}
                 label={`Remove ${a.title}`}
-                onRemove={() => set({ artists: draft.artists.filter((x) => x.rating_key !== a.rating_key) })}
+                onRemove={() => set({ artists: draft.artists.filter((x) => x.item_key !== a.item_key) })}
               >
                 <Artwork libraryId={libraryId} path={a.thumb} title={a.title} size={64} round className="-ml-2 size-5 text-[10px]" />
                 {a.title}
@@ -1537,9 +1537,9 @@ function Chosen({ draft, libraryId, set }: { draft: Draft; libraryId: number; se
           <ul className="flex flex-wrap gap-1.5">
             {draft.tracks.map((t) => (
               <Removable
-                key={t.rating_key}
+                key={t.item_key}
                 label={`Remove ${t.title}`}
-                onRemove={() => set({ tracks: draft.tracks.filter((x) => x.rating_key !== t.rating_key) })}
+                onRemove={() => set({ tracks: draft.tracks.filter((x) => x.item_key !== t.item_key) })}
               >
                 {t.artist && <span className="text-muted">{t.artist} ·</span>}
                 {t.title}
@@ -1569,7 +1569,7 @@ function SoundsLike({ libraryId, draft, set }: { libraryId: number; draft: Draft
   const search = usePlaylistSearch(libraryId, draft.sound ? q.trim() : '')
   const sound = draft.sound
   if (!analysed && !sound) return null
-  const taken = new Set([...draft.artists.map((a) => a.rating_key), ...(sound?.notArtists ?? []).map((a) => a.key)])
+  const taken = new Set([...draft.artists.map((a) => a.item_key), ...(sound?.notArtists ?? []).map((a) => a.key)])
   return (
     <section aria-label="Sounds like them" className="mt-3 space-y-2.5 rounded-xl border border-border p-3">
       <div className="flex items-center justify-between gap-3">
@@ -1616,9 +1616,7 @@ function SoundsLike({ libraryId, draft, set }: { libraryId: number; draft: Draft
               placeholder="Add an artist it mustn’t sound like…"
               query={q}
               onQuery={setQ}
-              found={(search.data?.artists ?? [])
-                .filter((a) => !taken.has(a.rating_key))
-                .map((a) => ({ key: a.rating_key, label: a.title }))}
+              found={(search.data?.artists ?? []).filter((a) => !taken.has(a.item_key)).map((a) => ({ key: a.item_key, label: a.title }))}
               loading={search.isFetching}
               onPick={(f) => {
                 set({ sound: { ...sound, notArtists: [...sound.notArtists, { key: f.key, name: f.label }] } })
@@ -1661,15 +1659,15 @@ function Suggestions({
   onArtist: (a: SeedArtist) => void
   onTrack: (t: SeedTrack) => void
 }) {
-  const artistKeys = draft.artists.map((a) => a.rating_key)
-  const trackKeys = draft.tracks.map((t) => t.rating_key)
+  const artistKeys = draft.artists.map((a) => a.item_key)
+  const trackKeys = draft.tracks.map((t) => t.item_key)
   const suggestions = useSuggestions(libraryId, artistKeys, trackKeys)
   const chosenArtists = new Set(artistKeys)
   const chosenTracks = new Set(trackKeys)
   const data = suggestions.data
-  const similar = data?.similar.filter((a) => !chosenArtists.has(a.rating_key)) ?? []
-  const sonicArtists = data?.sonic_artists.filter((a) => !chosenArtists.has(a.rating_key)) ?? []
-  const sonicTracks = data?.sonic_tracks.filter((t) => !chosenTracks.has(t.rating_key)) ?? []
+  const similar = data?.similar.filter((a) => !chosenArtists.has(a.item_key)) ?? []
+  const sonicArtists = data?.sonic_artists.filter((a) => !chosenArtists.has(a.item_key)) ?? []
+  const sonicTracks = data?.sonic_tracks.filter((t) => !chosenTracks.has(t.item_key)) ?? []
   const empty = data && similar.length + sonicArtists.length + sonicTracks.length === 0
 
   return (
@@ -1694,7 +1692,7 @@ function Suggestions({
           {similar.length > 0 && (
             <SuggestionRow title="Similar artists">
               {similar.map((a) => (
-                <AddChip key={a.rating_key} onAdd={() => onArtist(a)} label={`Add ${a.title}`}>
+                <AddChip key={a.item_key} onAdd={() => onArtist(a)} label={`Add ${a.title}`}>
                   {a.title}
                 </AddChip>
               ))}
@@ -1703,7 +1701,7 @@ function Suggestions({
           {sonicArtists.length > 0 && (
             <SuggestionRow title="Sonically similar artists">
               {sonicArtists.map((a) => (
-                <AddChip key={a.rating_key} onAdd={() => onArtist(a)} label={`Add ${a.title}`}>
+                <AddChip key={a.item_key} onAdd={() => onArtist(a)} label={`Add ${a.title}`}>
                   {a.title}
                 </AddChip>
               ))}
@@ -1712,7 +1710,7 @@ function Suggestions({
           {sonicTracks.length > 0 && (
             <SuggestionRow title="Sonically similar tracks">
               {sonicTracks.map((t) => (
-                <AddChip key={t.rating_key} onAdd={() => onTrack(t)} label={`Add ${t.title}`}>
+                <AddChip key={t.item_key} onAdd={() => onTrack(t)} label={`Add ${t.title}`}>
                   {t.artist && <span className="opacity-70">{t.artist} ·</span>}
                   {t.title}
                 </AddChip>
@@ -1916,7 +1914,7 @@ function Preview({ libraryId, definition }: { libraryId: number; definition: Def
           </div>
           <ol className="max-h-[60vh] space-y-1 overflow-y-auto pr-1">
             {preview.data.songs.map((s: Song) => (
-              <li key={s.rating_key} className="flex items-center gap-2">
+              <li key={s.item_key} className="flex items-center gap-2">
                 <Artwork libraryId={libraryId} path={s.thumb} title={s.title} size={64} className="size-9 shrink-0 text-xs" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm">{s.title}</span>
@@ -1926,7 +1924,7 @@ function Preview({ libraryId, definition }: { libraryId: number; definition: Def
                   </span>
                 </span>
                 <span className="text-xs tabular-nums text-muted">{formatDuration(s.duration_ms)}</span>
-                <PlayButton libraryId={libraryId} ratingKey={s.rating_key} title={s.title} size="size-7" />
+                <PlayButton libraryId={libraryId} itemKey={s.item_key} title={s.title} size="size-7" />
               </li>
             ))}
           </ol>

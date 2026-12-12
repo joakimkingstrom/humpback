@@ -122,7 +122,7 @@ export function LogoPackImport({ libraryId, plain }: { libraryId: number; plain?
                 onClick={() => {
                   const items = preview.entries
                     .filter((x) => x.match && chosen.has(x.index))
-                    .map((x) => ({ index: x.index, rating_key: x.match!.rating_key }))
+                    .map((x) => ({ index: x.index, item_key: x.match!.item_key }))
                   applyPack.mutate({ importId: preview.import_id, items }, { onSuccess: () => upload.reset() })
                 }}
               >

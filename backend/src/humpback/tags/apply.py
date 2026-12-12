@@ -220,11 +220,11 @@ async def _apply_moves(db: AsyncSession, roots: Roots, server: Library, set_id: 
                 update(MediaFile).where(MediaFile.id == change.media_file_id).values(path=target)
             )
         now_at = roots.track_path(folder_id, target)
-        if change.rating_key is not None and now_at:
-            moved.add(change.rating_key)
+        if change.item_key is not None and now_at:
+            moved.add(change.item_key)
             await db.execute(  # what Plex will call it (the next library sync confirms)
                 update(Track)
-                .where(Track.library_id == server.id, Track.rating_key == change.rating_key)
+                .where(Track.library_id == server.id, Track.item_key == change.item_key)
                 .values(file_path=now_at)
             )
         await db.commit()
@@ -272,7 +272,7 @@ async def _apply_file(
             change.old_value = outcome.found  # what undo puts back
     if any(o.status == "applied" for o in outcomes.values()):
         await _reread(media, path)
-        touched.add((media.rating_key, str(PurePosixPath(media.path).parent)))
+        touched.add((media.item_key, str(PurePosixPath(media.path).parent)))
 
 
 async def _reread(media: MediaFile, path: Path) -> None:

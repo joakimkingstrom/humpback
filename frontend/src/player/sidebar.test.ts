@@ -20,12 +20,12 @@ it('keeps the sections in the saved order, each once, adding any new kind', () =
 it('remembers albums, playlists and radios played (not tracks), newest first, once each', () => {
   const lists = [{ id: 4, name: 'Rainy Sunday', playlist_key: 900 }]
   const item = { album: 'Mezzanine', artist: 'Massive Attack', thumb: '/t/201' }
-  const album = playedPin({ kind: 'album', key: 201, rating_keys: [] }, null, item, 'Mezzanine', lists)!
+  const album = playedPin({ kind: 'album', key: 201, item_keys: [] }, null, item, 'Mezzanine', lists)!
   expect(album).toMatchObject({ kind: 'album', key: '201', title: 'Mezzanine', subtitle: 'Massive Attack' })
-  const list = playedPin({ kind: 'playlist', key: 900, rating_keys: [] }, null, item, 'Rainy Sunday', lists)!
+  const list = playedPin({ kind: 'playlist', key: 900, item_keys: [] }, null, item, 'Rainy Sunday', lists)!
   expect(itemId(list)).toBe('playlist:4')
-  const radio = playedPin({ kind: 'songs', rating_keys: [1] }, { id: 7, name: 'Sunday morning' }, item, null, lists)!
+  const radio = playedPin({ kind: 'songs', item_keys: [1] }, { id: 7, name: 'Sunday morning' }, item, null, lists)!
   expect(itemId(radio)).toBe('radio:7')
-  expect(playedPin({ kind: 'songs', rating_keys: [1, 2] }, null, item, 'x', lists)).toBeNull()
+  expect(playedPin({ kind: 'songs', item_keys: [1, 2] }, null, item, 'x', lists)).toBeNull()
   expect(withPlayed(withPlayed([album, list], radio), album).map(itemId)).toEqual(['album:201', 'radio:7', 'playlist:4'])
 })

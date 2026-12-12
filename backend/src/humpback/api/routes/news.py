@@ -98,12 +98,12 @@ async def stories(
         .limit(300)
     )
     artists = await db.execute(
-        select(Artist.rating_key, Artist.title)
+        select(Artist.item_key, Artist.title)
         .join(
             UserItemState,
             (UserItemState.user_id == user.id)
             & (UserItemState.library_id == Artist.library_id)
-            & (UserItemState.rating_key == Artist.rating_key),
+            & (UserItemState.item_key == Artist.item_key),
         )
         .where(Artist.library_id == us.library_id, Artist.section_key.in_(us.music_section_keys))
     )
@@ -129,7 +129,7 @@ async def stories(
                 site=feed_title or httpx.URL(feed_url).host,
                 published_at=item.published_at,
                 picture=item.image_url is not None,
-                artists=[NewsArtistOut(rating_key=k, name=n) for k, n in found],
+                artists=[NewsArtistOut(item_key=k, name=n) for k, n in found],
             )
         )
     # Yours first (the newest of them), then the rest (newest first).

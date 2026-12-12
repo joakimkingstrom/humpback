@@ -7,7 +7,7 @@ import { RatingsPage } from './RatingsPage'
 const now = new Date()
 const yesterday = new Date(now.getTime() - 86_400_000)
 const item = (key: number, kind: string, title: string, subtitle: string | null, rating: number, at: Date | null) => ({
-  rating_key: key,
+  item_key: key,
   kind,
   title,
   subtitle,
@@ -56,10 +56,10 @@ beforeEach(() => {
       const items = kind ? all.filter((i) => i.kind === kind) : all
       return json({ items, total: items.length })
     }
-    if (url.pathname === '/api/libraries/1/ratings/303/undo') return json({ rating_key: 303, item_type: 'track', user_rating: 4 })
+    if (url.pathname === '/api/libraries/1/ratings/303/undo') return json({ item_key: 303, item_type: 'track', user_rating: 4 })
     if (url.pathname === '/api/libraries/1/ratings' && input.method === 'POST') {
       const body = await input.clone().json()
-      return json({ rating_key: body.rating_key, item_type: 'track', user_rating: body.rating })
+      return json({ item_key: body.item_key, item_type: 'track', user_rating: body.rating })
     }
     return json({ detail: 'Not found' })
   })
@@ -107,7 +107,7 @@ describe('RatingsPage', () => {
     fireEvent.keyDown(screen.getByRole('slider', { name: 'Rate Lucky' }), { key: '4' })
     await vi.waitFor(async () => {
       const post = fetchMock.mock.calls.find(([r]) => r.method === 'POST' && new URL(r.url).pathname === '/api/libraries/1/ratings')
-      expect(await post![0].clone().json()).toEqual({ rating_key: 303, rating: 8 })
+      expect(await post![0].clone().json()).toEqual({ item_key: 303, rating: 8 })
     })
   })
 })

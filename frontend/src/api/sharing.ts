@@ -40,14 +40,14 @@ export type MixParts = { songs: number[]; look: Schemas['MixLook']; picture: str
 export function makeShareLink(
   libraryId: number,
   kind: ShareKind,
-  ratingKey: number,
+  itemKey: number,
   expiry: NonNullable<Expiry>,
   mix?: MixParts,
 ): Promise<ShareLink> {
   return unwrap(
     api.POST('/api/libraries/{library_id}/shares', {
       params: { path: { library_id: libraryId } },
-      body: { kind, rating_key: ratingKey, expiry, ...mix },
+      body: { kind, item_key: itemKey, expiry, ...mix },
     }),
   )
 }

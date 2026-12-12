@@ -5,12 +5,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const item = {
   item_id: 500,
-  rating_key: 300,
+  item_key: 300,
   title: 'Paranoid Android',
   artist: 'Radiohead',
   album: 'OK Computer',
-  album_rating_key: 200,
-  artist_rating_key: 100,
+  album_item_key: 200,
+  artist_item_key: 100,
   duration_ms: 383_000,
   thumb: null,
   codec: 'flac',
@@ -41,7 +41,7 @@ beforeEach(() => {
           selected_item_id: 500,
           total: 2,
           shuffled: false,
-          items: [item, { ...item, item_id: 501, rating_key: 301, title: 'Karma Police' }],
+          items: [item, { ...item, item_id: 501, item_key: 301, title: 'Karma Police' }],
         })
       return new Response('{}', { status: 404 })
     }),

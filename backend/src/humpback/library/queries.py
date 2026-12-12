@@ -20,7 +20,7 @@ def visible(
     condition = and_(
         state.user_id == user_id,
         state.library_id == model.library_id,
-        state.rating_key == model.rating_key,
+        state.item_key == model.item_key,
     )
     where = (model.library_id == us.library_id, model.section_key.in_(us.music_section_keys))
     return state, condition, where
@@ -44,28 +44,28 @@ def album_count(user_id: int, us: LibraryConnection) -> Any:
         select(func.count())
         .select_from(Album)
         .join(state, cond)
-        .where(*where, Album.artist_rating_key == Artist.rating_key)
+        .where(*where, Album.artist_item_key == Artist.item_key)
         .scalar_subquery()
     )
 
 
 def album_has_tag(library_id: int, tag_id: int) -> ColumnElement[bool]:
     """The album has the tag, or its artist has it."""
-    tagged = select(ItemTag.rating_key).where(
+    tagged = select(ItemTag.item_key).where(
         ItemTag.library_id == library_id, ItemTag.tag_id == tag_id
     )
-    return Album.rating_key.in_(tagged) | Album.artist_rating_key.in_(tagged)
+    return Album.item_key.in_(tagged) | Album.artist_item_key.in_(tagged)
 
 
 def artist_has_tag(library_id: int, tag_id: int) -> ColumnElement[bool]:
     """The artist has the tag, or one of their albums has it. Plex puts most styles and
     moods on albums, so an artist's own tags alone would miss them."""
-    tagged = select(ItemTag.rating_key).where(
+    tagged = select(ItemTag.item_key).where(
         ItemTag.library_id == library_id, ItemTag.tag_id == tag_id
     )
-    return Artist.rating_key.in_(tagged) | Artist.rating_key.in_(
-        select(Album.artist_rating_key).where(
-            Album.library_id == library_id, Album.rating_key.in_(tagged)
+    return Artist.item_key.in_(tagged) | Artist.item_key.in_(
+        select(Album.artist_item_key).where(
+            Album.library_id == library_id, Album.item_key.in_(tagged)
         )
     )
 

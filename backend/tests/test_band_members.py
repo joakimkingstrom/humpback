@@ -134,9 +134,9 @@ async def test_band_members(app: FastAPI, plex: FakePlex, monkeypatch: pytest.Mo
     assert thom["page_url"] == "https://en.wikipedia.org/wiki/Thom_Yorke"
     assert thom["photo"] == f"/api/band-member-photos/{THOM}"
     assert thom["photo_page"] == "https://commons.wikimedia.org/wiki/File:Thom_Yorke_2019.jpg"
-    assert thom["rating_key"] == 106  # his own page in the library
+    assert thom["item_key"] == 106  # his own page in the library
     jonny = next(m for m in found["members"] if m["name"] == "Jonny Greenwood")
-    assert (jonny["photo"], jonny["rating_key"]) == (None, None)
+    assert (jonny["photo"], jonny["item_key"]) == (None, None)
     early = next(m for m in found["members"] if m["name"] == "An Early Member")
     assert (early["current"], early["bio"]) == (False, None)
     photo = await owner.get(thom["photo"])

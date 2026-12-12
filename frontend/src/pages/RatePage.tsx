@@ -64,7 +64,7 @@ function loadSettings(): Settings {
 /** Ratings changed this session, on top of what the server sent (0-10 or null). */
 type Overrides = Record<number, number | null>
 
-type RateFn = (ratingKey: number, rating: number | null) => void
+type RateFn = (itemKey: number, rating: number | null) => void
 
 export function RatePage() {
   const { active, blocker } = useLibraryServer()
@@ -139,22 +139,22 @@ function Rater({ libraryId }: { libraryId: number }) {
   const swiped = useRef<RateItem[]>([])
 
   const rate: RateFn = useCallback(
-    (ratingKey, rating) => {
+    (itemKey, rating) => {
       setError(null)
       let previous: number | null | undefined
       setOverrides((o) => {
-        previous = o[ratingKey]
-        return { ...o, [ratingKey]: rating }
+        previous = o[itemKey]
+        return { ...o, [itemKey]: rating }
       })
       rateMutation.mutate(
-        { rating_key: ratingKey, rating },
+        { item_key: itemKey, rating },
         {
           onSuccess: () => setCanUndo(true),
           onError: (e) => {
             setOverrides((o) => {
               const next = { ...o }
-              if (previous === undefined) delete next[ratingKey]
-              else next[ratingKey] = previous
+              if (previous === undefined) delete next[itemKey]
+              else next[itemKey] = previous
               return next
             })
             setError(errorMessage(e))
@@ -169,9 +169,9 @@ function Rater({ libraryId }: { libraryId: number }) {
     setError(null)
     undoMutation.mutate(undefined, {
       onSuccess: (result) => {
-        setOverrides((o) => ({ ...o, [result.rating_key]: result.user_rating }))
+        setOverrides((o) => ({ ...o, [result.item_key]: result.user_rating }))
         const last = swiped.current.at(-1)
-        if (last?.rating_key === result.rating_key) {
+        if (last?.item_key === result.item_key) {
           swiped.current.pop()
           queue.putBack(last)
         }
@@ -311,7 +311,7 @@ function Rater({ libraryId }: { libraryId: number }) {
         <GameIntro
           libraryId={libraryId}
           mode={settings.kind}
-          firstKey={props.queue.items[0]?.rating_key ?? null}
+          firstKey={props.queue.items[0]?.item_key ?? null}
           onStart={() => {
             unlockAudio()
             setGameStarted(true)
@@ -339,8 +339,8 @@ type ViewProps = {
   settings: Settings
 }
 
-function current(item: { rating_key: number; user_rating: number | null }, overrides: Overrides) {
-  return item.rating_key in overrides ? overrides[item.rating_key] : item.user_rating
+function current(item: { item_key: number; user_rating: number | null }, overrides: Overrides) {
+  return item.item_key in overrides ? overrides[item.item_key] : item.user_rating
 }
 
 function details(item: RateItem): string {
@@ -394,8 +394,8 @@ function SwipeView({
     active: game,
     libraryId,
     mode: settings.kind,
-    ratingKey: item.rating_key,
-    nextKey: next?.rating_key ?? null,
+    itemKey: item.item_key,
+    nextKey: next?.item_key ?? null,
     onUnplayable: () => {
       skippedInARow.current += 1
       setUnplayable(skippedInARow.current)
@@ -414,12 +414,12 @@ function SwipeView({
   const autoplay = settings.autoplay && !game
 
   // "Play songs": each card's song starts as the card comes up; the next one is prepared.
-  const nextKey = next?.rating_key ?? null
+  const nextKey = next?.item_key ?? null
   useEffect(() => {
     if (!autoplay) return
-    void playSample(libraryId, settings.kind, item.rating_key)
+    void playSample(libraryId, settings.kind, item.item_key)
     if (nextKey !== null) void fetchSample(libraryId, settings.kind, nextKey).catch(() => undefined)
-  }, [autoplay, libraryId, settings.kind, item.rating_key, nextKey])
+  }, [autoplay, libraryId, settings.kind, item.item_key, nextKey])
   // Leaving the card view stops whatever plays.
   useEffect(() => () => stopAudio(), [])
   const cardRef = useRef<HTMLDivElement>(null)
@@ -449,7 +449,7 @@ function SwipeView({
     setLeaving(action === 'skip' ? 'down' : drag.dx > 0 ? 'right' : 'left')
     window.setTimeout(() => {
       if (action === 'rate' && rating !== undefined) {
-        rate(item.rating_key, rating)
+        rate(item.item_key, rating)
         onSwiped(item)
       }
       next_()
@@ -560,7 +560,7 @@ function SwipeView({
         )}
         <div
           ref={cardRef}
-          key={item.rating_key}
+          key={item.item_key}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -614,14 +614,14 @@ function SwipeView({
                   {/* Play keeps playing: every next card's track too, until stopped. */}
                   <PlayButton
                     libraryId={libraryId}
-                    ratingKey={item.rating_key}
+                    itemKey={item.item_key}
                     title={item.title}
                     size="size-8"
                     kind={settings.kind}
                     onPlay={() =>
                       // Already on (this card's clip ended): play it again; otherwise switch on,
                       // which plays this card and the ones after it.
-                      settings.autoplay ? void playSample(libraryId, settings.kind, item.rating_key) : setAutoplay(true)
+                      settings.autoplay ? void playSample(libraryId, settings.kind, item.item_key) : setAutoplay(true)
                     }
                     onStop={() => setAutoplay(false)}
                   />
@@ -630,7 +630,7 @@ function SwipeView({
             </div>
             {game && (round.phase === 'won' || round.phase === 'lost') && (
               <div className="pt-2" onPointerDown={(e) => e.stopPropagation()}>
-                {playlistAdd.isSuccess && playlistAdd.variables?.target === item.rating_key ? (
+                {playlistAdd.isSuccess && playlistAdd.variables?.target === item.item_key ? (
                   <p className="text-xs text-ok" role="status">
                     {playlistAdd.data.added.length
                       ? `Added ${playlistAdd.data.added.length} tracks to “${playlistAdd.data.playlist}”.`
@@ -642,12 +642,12 @@ function SwipeView({
                     size="sm"
                     className="w-full"
                     busy={playlistAdd.isPending}
-                    onClick={() => playlistAdd.mutate({ mode: settings.kind, target: item.rating_key })}
+                    onClick={() => playlistAdd.mutate({ mode: settings.kind, target: item.item_key })}
                   >
                     ＋ Top 5 tracks by {item.kind === 'artist' ? item.title : (item.subtitle ?? 'this artist')} to “{gameSettings.playlist}”
                   </Button>
                 )}
-                {playlistAdd.isError && playlistAdd.variables?.target === item.rating_key && (
+                {playlistAdd.isError && playlistAdd.variables?.target === item.item_key && (
                   <p className="pt-1 text-xs text-danger">{errorMessage(playlistAdd.error)}</p>
                 )}
               </div>
@@ -672,7 +672,7 @@ function SwipeView({
       </div>
       {guessing ? (
         <GuessBox
-          key={item.rating_key}
+          key={item.item_key}
           libraryId={libraryId}
           mode={settings.kind}
           targetTitle={item.title}
@@ -681,7 +681,7 @@ function SwipeView({
           artistFeedback={gameSettings.artist_feedback}
           revealedArtist={
             settings.kind === 'track' && round.reveal.artist && item.artist_key != null
-              ? { rating_key: item.artist_key, kind: 'artist', title: item.subtitle ?? '', subtitle: null, thumb: null }
+              ? { item_key: item.artist_key, kind: 'artist', title: item.subtitle ?? '', subtitle: null, thumb: null }
               : null
           }
           onGuess={round.guess}
@@ -694,7 +694,7 @@ function SwipeView({
             value={value}
             size="size-7"
             onChange={(rating) => {
-              rate(item.rating_key, rating)
+              rate(item.item_key, rating)
               if (rating !== null) {
                 onSwiped(item)
                 next_()
@@ -738,8 +738,8 @@ function SongsGrid({ libraryId, queue, overrides, rate }: ViewProps) {
 
   const page = queue.items.slice(0, SONGS_PER_PAGE)
   const handled = (key: number) => key in overrides || skipped.has(key)
-  const done = page.filter((i) => handled(i.rating_key)).length
-  const pageKey = page.map((i) => i.rating_key).join(',')
+  const done = page.filter((i) => handled(i.item_key)).length
+  const pageKey = page.map((i) => i.item_key).join(',')
 
   const next = useCallback(() => {
     queue.advance(page.length)
@@ -765,11 +765,11 @@ function SongsGrid({ libraryId, queue, overrides, rate }: ViewProps) {
       <ol className="divide-y divide-border pop-card rounded-2xl border border-border bg-surface">
         {page.map((item, index) => {
           const value = current(item, overrides)
-          const isSkipped = skipped.has(item.rating_key) && !(item.rating_key in overrides)
+          const isSkipped = skipped.has(item.item_key) && !(item.item_key in overrides)
           return (
             <li
-              key={item.rating_key}
-              className={`flex items-center gap-3 px-3 ${item.rating_key in overrides ? 'bg-accent/5' : ''} ${isSkipped ? 'opacity-40' : ''}`}
+              key={item.item_key}
+              className={`flex items-center gap-3 px-3 ${item.item_key in overrides ? 'bg-accent/5' : ''} ${isSkipped ? 'opacity-40' : ''}`}
               style={{ height: rowHeight }}
               onKeyDown={(e) => {
                 if (e.key === 'ArrowDown') {
@@ -780,7 +780,7 @@ function SongsGrid({ libraryId, queue, overrides, rate }: ViewProps) {
                   focusRow(Math.max(0, index - 1))
                 } else if (e.key === 's' || e.key === 'S') {
                   e.preventDefault()
-                  skip(item.rating_key)
+                  skip(item.item_key)
                   focusRow(Math.min(page.length - 1, index + 1))
                 }
               }}
@@ -804,11 +804,11 @@ function SongsGrid({ libraryId, queue, overrides, rate }: ViewProps) {
                 <span className="text-xs text-muted tabular-nums">{formatCount(item.plays)} plays</span>
               </Tooltip>
               <span className="hidden w-10 text-right text-xs text-muted tabular-nums md:block">{formatDuration(item.duration_ms)}</span>
-              <PlayButton libraryId={libraryId} ratingKey={item.rating_key} title={item.title} size="size-7" />
-              <StarRating label={`Rate ${item.title}`} value={value} onChange={(rating) => rate(item.rating_key, rating)} />
+              <PlayButton libraryId={libraryId} itemKey={item.item_key} title={item.title} size="size-7" />
+              <StarRating label={`Rate ${item.title}`} value={value} onChange={(rating) => rate(item.item_key, rating)} />
               <button
                 type="button"
-                onClick={() => skip(item.rating_key)}
+                onClick={() => skip(item.item_key)}
                 disabled={isSkipped}
                 aria-label={`Skip ${item.title}`}
                 className="rounded px-2 py-1 text-xs text-muted hover:bg-surface-2 hover:text-text disabled:invisible"
@@ -881,20 +881,20 @@ function NextBar({ onNext, label }: { onNext: () => void; label: string }) {
 
 function AlbumRater({ libraryId, queue, overrides, rate }: ViewProps) {
   const item = queue.items[0]
-  const album = useAlbum(libraryId, item.rating_key)
+  const album = useAlbum(libraryId, item.item_key)
   const value = current(item, overrides)
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,20rem)_1fr]">
         <div className="space-y-3">
-          <CoverRating label={`Rate ${item.title}`} value={value} onChange={(r) => rate(item.rating_key, r)}>
+          <CoverRating label={`Rate ${item.title}`} value={value} onChange={(r) => rate(item.item_key, r)}>
             <Artwork libraryId={libraryId} path={item.thumb} title={item.title} size={600} className="w-full" />
           </CoverRating>
           <div>
             <h2 className="text-2xl font-bold leading-tight">{item.title}</h2>
             <p className="text-sm text-muted">{details(item)}</p>
           </div>
-          <StarRating label={`Rate the album ${item.title}`} value={value} size="size-7" onChange={(r) => rate(item.rating_key, r)} />
+          <StarRating label={`Rate the album ${item.title}`} value={value} size="size-7" onChange={(r) => rate(item.item_key, r)} />
           <p className="text-xs text-muted">
             {formatCount(item.plays)} plays
             {item.critic_rating !== null && ` · critics ${item.critic_rating.toFixed(1)}/10`}
@@ -914,11 +914,11 @@ function AlbumRater({ libraryId, queue, overrides, rate }: ViewProps) {
             ) : (
               <ol className="divide-y divide-border">
                 {album.data.tracks.map((t) => (
-                  <li key={t.rating_key} className="flex items-center gap-3 py-2 text-sm">
+                  <li key={t.item_key} className="flex items-center gap-3 py-2 text-sm">
                     <span className="w-6 text-right text-xs text-muted tabular-nums">{t.number ?? ''}</span>
                     <span className="min-w-0 flex-1 truncate">{t.title}</span>
                     <span className="w-10 text-right text-xs text-muted tabular-nums">{formatDuration(t.duration_ms)}</span>
-                    <StarRating label={`Rate ${t.title}`} value={current(t, overrides)} onChange={(r) => rate(t.rating_key, r)} />
+                    <StarRating label={`Rate ${t.title}`} value={current(t, overrides)} onChange={(r) => rate(t.item_key, r)} />
                   </li>
                 ))}
               </ol>
@@ -945,20 +945,20 @@ function Biography({ text }: { text: string }) {
 
 function ArtistRater({ libraryId, queue, overrides, rate }: ViewProps) {
   const item = queue.items[0]
-  const artist = useArtist(libraryId, item.rating_key)
+  const artist = useArtist(libraryId, item.item_key)
   const value = current(item, overrides)
   const albums = artist.data ? [...artist.data.albums].sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0)).slice(0, 6) : []
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,16rem)_1fr]">
         <div className="space-y-3">
-          <CoverRating label={`Rate ${item.title}`} value={value} onChange={(r) => rate(item.rating_key, r)}>
+          <CoverRating label={`Rate ${item.title}`} value={value} onChange={(r) => rate(item.item_key, r)}>
             <Artwork libraryId={libraryId} path={item.thumb} title={item.title} size={600} round className="w-full" />
           </CoverRating>
           <h2 className="text-2xl font-bold leading-tight">{item.title}</h2>
-          <StarRating label={`Rate the artist ${item.title}`} value={value} size="size-7" onChange={(r) => rate(item.rating_key, r)} />
+          <StarRating label={`Rate the artist ${item.title}`} value={value} size="size-7" onChange={(r) => rate(item.item_key, r)} />
           <p className="text-xs text-muted">{formatCount(item.plays)} plays</p>
-          {item.summary && <Biography key={item.rating_key} text={item.summary} />}
+          {item.summary && <Biography key={item.item_key} text={item.summary} />}
         </div>
         <div className="min-w-0 space-y-4">
           {artist.isPending ? (
@@ -970,14 +970,14 @@ function ArtistRater({ libraryId, queue, overrides, rate }: ViewProps) {
               <Card title="Most popular albums">
                 <ul className="grid grid-cols-3 gap-3 sm:grid-cols-6">
                   {albums.map((al) => (
-                    <li key={al.rating_key} className="min-w-0 space-y-1.5">
+                    <li key={al.item_key} className="min-w-0 space-y-1.5">
                       <Artwork libraryId={libraryId} path={al.thumb} title={al.title} size={256} className="w-full" />
                       <p className="truncate text-sm font-medium">{al.title}</p>
                       <StarRating
                         label={`Rate ${al.title}`}
                         value={current(al, overrides)}
                         size="size-4"
-                        onChange={(r) => rate(al.rating_key, r)}
+                        onChange={(r) => rate(al.item_key, r)}
                       />
                     </li>
                   ))}
@@ -986,13 +986,13 @@ function ArtistRater({ libraryId, queue, overrides, rate }: ViewProps) {
               <Card title="Most popular tracks">
                 <ol className="divide-y divide-border">
                   {artist.data.top_tracks.slice(0, 5).map((t, i) => (
-                    <li key={t.rating_key} className="flex items-center gap-3 py-2 text-sm">
+                    <li key={t.item_key} className="flex items-center gap-3 py-2 text-sm">
                       <span className="w-4 text-right text-xs text-muted tabular-nums">{i + 1}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate">{t.title}</span>
                         <span className="block truncate text-xs text-muted">{t.album_title}</span>
                       </span>
-                      <StarRating label={`Rate ${t.title}`} value={current(t, overrides)} onChange={(r) => rate(t.rating_key, r)} />
+                      <StarRating label={`Rate ${t.title}`} value={current(t, overrides)} onChange={(r) => rate(t.item_key, r)} />
                     </li>
                   ))}
                 </ol>

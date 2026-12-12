@@ -76,7 +76,7 @@ async def files_summary(library_id: int, db: DbDep, user: UserDep) -> FilesSumma
         await db.execute(
             select(
                 func.count(),
-                func.count(MediaFile.rating_key),
+                func.count(MediaFile.item_key),
                 func.count(MediaFile.error),
             ).where(MediaFile.library_id == us.library_id)
         )
@@ -172,7 +172,7 @@ async def _album_genres(db: DbDep, library_id: int, album_key: int) -> list[str]
             .join(ItemTag, ItemTag.tag_id == Tag.id)
             .where(
                 ItemTag.library_id == library_id,
-                ItemTag.rating_key == album_key,
+                ItemTag.item_key == album_key,
                 Tag.kind == "genre",
             )
             .order_by(Tag.name)
@@ -188,8 +188,8 @@ async def album_files(library_id: int, album_key: int, db: DbDep, user: UserDep)
     if album is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Album not found")
     album_artist = (
-        await db.get(Artist, (us.library_id, album.artist_rating_key))
-        if album.artist_rating_key
+        await db.get(Artist, (us.library_id, album.artist_item_key))
+        if album.artist_item_key
         else None
     )
     genres = await _album_genres(db, us.library_id, album_key)
@@ -199,15 +199,14 @@ async def album_files(library_id: int, album_key: int, db: DbDep, user: UserDep)
             .outerjoin(
                 Artist,
                 (Artist.library_id == Track.library_id)
-                & (Artist.rating_key == Track.artist_rating_key),
+                & (Artist.item_key == Track.artist_item_key),
             )
             .outerjoin(
                 MediaFile,
-                (MediaFile.library_id == Track.library_id)
-                & (MediaFile.rating_key == Track.rating_key),
+                (MediaFile.library_id == Track.library_id) & (MediaFile.item_key == Track.item_key),
             )
-            .where(Track.library_id == us.library_id, Track.album_rating_key == album_key)
-            .order_by(Track.disc.nulls_last(), Track.number.nulls_last(), Track.rating_key)
+            .where(Track.library_id == us.library_id, Track.album_item_key == album_key)
+            .order_by(Track.disc.nulls_last(), Track.number.nulls_last(), Track.item_key)
         )
     ).all()
     tracks = []
@@ -225,7 +224,7 @@ async def album_files(library_id: int, album_key: int, db: DbDep, user: UserDep)
         tags = media.tags if media else {}
         tracks.append(
             TrackFileOut(
-                rating_key=track.rating_key,
+                item_key=track.item_key,
                 file_id=media.id if media else None,
                 disc=track.disc,
                 number=track.number,
@@ -375,7 +374,7 @@ async def _sets_out(db: DbDep, sets: list[TagChangeSet]) -> list[TagChangeSetOut
                 id=c.id,
                 file_id=c.media_file_id,
                 path=c.path,
-                rating_key=c.rating_key,
+                item_key=c.item_key,
                 field=c.field,
                 old_value=_shown(c.old_value, c.field),
                 new_value=_shown(c.new_value, c.field),
@@ -479,7 +478,7 @@ async def edit_tags(library_id: int, body: TagEditIn, db: DbDep, user: UserDep) 
             TagChange(
                 media_file_id=media.id,
                 path=media.path,
-                rating_key=media.rating_key,
+                item_key=media.item_key,
                 field=c.field,
                 old_value=old,
                 new_value=new,
@@ -532,7 +531,7 @@ async def undo_tags(library_id: int, body: TagUndoIn, db: DbDep, user: UserDep) 
             media_file_id=c.media_file_id,
             folder_id=c.folder_id,
             path=c.path,
-            rating_key=c.rating_key,
+            item_key=c.item_key,
             field=c.field,
             old_value=c.new_value,  # what the file should hold now
             new_value=c.old_value,
@@ -570,11 +569,11 @@ async def tag_history(
     if not everything:
         touched = touched.where(TagChange.status == "applied")
     if album is not None or artist is not None:
-        column = Track.album_rating_key if album is not None else Track.artist_rating_key
-        keys = select(Track.rating_key).where(
+        column = Track.album_item_key if album is not None else Track.artist_item_key
+        keys = select(Track.item_key).where(
             Track.library_id == us.library_id, column == (album if album is not None else artist)
         )
-        touched = touched.where(TagChange.rating_key.in_(keys))
+        touched = touched.where(TagChange.item_key.in_(keys))
     sets = list(
         await db.scalars(
             select(TagChangeSet)
@@ -648,7 +647,7 @@ async def plex_sync(library_id: int, body: PlexSyncIn, db: DbDep, user: UserDep)
             "change_set_id": change_set.id,
             "media_file_id": p.media_file_id,
             "path": p.path,
-            "rating_key": p.rating_key,
+            "item_key": p.item_key,
             "field": p.field,
             "old_value": p.old_value,
             "new_value": p.new_value,
@@ -696,7 +695,7 @@ async def cover_tags(library_id: int, db: DbDep, user: UserDep) -> TagChangeSetO
             "change_set_id": change_set.id,
             "media_file_id": p.media_file_id,
             "path": p.path,
-            "rating_key": p.rating_key,
+            "item_key": p.item_key,
             "field": p.field,
             "old_value": p.old_value,
             "new_value": p.new_value,
@@ -770,11 +769,11 @@ async def _album_files(db: DbDep, library_id: int, album_key: int) -> list[Album
         select(MediaFile)
         .join(
             Track,
-            (Track.library_id == MediaFile.library_id) & (Track.rating_key == MediaFile.rating_key),
+            (Track.library_id == MediaFile.library_id) & (Track.item_key == MediaFile.item_key),
         )
         .where(
             MediaFile.library_id == library_id,
-            Track.album_rating_key == album_key,
+            Track.album_item_key == album_key,
             MediaFile.error.is_(None),
         )
         .order_by(MediaFile.path)
@@ -783,7 +782,7 @@ async def _album_files(db: DbDep, library_id: int, album_key: int) -> list[Album
         AlbumFile(
             m.id,
             m.path,
-            m.rating_key,
+            m.item_key,
             m.tags or {},
             m.duration_ms,
             _recordings(m),
@@ -842,7 +841,7 @@ async def _mb_plan(
                 Planned(
                     f.id,
                     f.path,
-                    f.rating_key or 0,
+                    f.item_key or 0,
                     field,
                     clean(field, f.tags.get(field)),
                     new,
@@ -914,7 +913,7 @@ async def musicbrainz_apply(
         TagChange(
             media_file_id=p.media_file_id,
             path=p.path,
-            rating_key=p.rating_key or None,
+            item_key=p.item_key or None,
             field=p.field,
             old_value=p.old_value,
             new_value=p.new_value,
@@ -974,17 +973,15 @@ async def _artist_nfo(db: DbDep, library_id: int, artist_key: int) -> NfoFile | 
             select(MediaFile.path, MediaFile.folder_id)
             .join(
                 Track,
-                (Track.library_id == MediaFile.library_id)
-                & (Track.rating_key == MediaFile.rating_key),
+                (Track.library_id == MediaFile.library_id) & (Track.item_key == MediaFile.item_key),
             )
             .outerjoin(
                 Album,
-                (Album.library_id == Track.library_id)
-                & (Album.rating_key == Track.album_rating_key),
+                (Album.library_id == Track.library_id) & (Album.item_key == Track.album_item_key),
             )
             .where(
                 MediaFile.library_id == library_id,
-                or_(Track.artist_rating_key == artist_key, Album.artist_rating_key == artist_key),
+                or_(Track.artist_item_key == artist_key, Album.artist_item_key == artist_key),
             )
             .limit(2000)
         )
@@ -1000,13 +997,13 @@ async def _artist_nfo(db: DbDep, library_id: int, artist_key: int) -> NfoFile | 
     return await _nfo(db, library_id, "artist", folders, {folder_id for _, folder_id in rows})
 
 
-async def nfo_text(db: DbDep, kind: str, library_id: int, rating_key: int) -> str | None:
+async def nfo_text(db: DbDep, kind: str, library_id: int, item_key: int) -> str | None:
     """The biography in the artist's artist.nfo, or the review in the album's album.nfo
     (None: no such file, or nothing written in it)."""
     if kind == "album":
-        nfo = await _album_nfo(db, library_id, await _album_files(db, library_id, rating_key))
+        nfo = await _album_nfo(db, library_id, await _album_files(db, library_id, item_key))
     else:
-        nfo = await _artist_nfo(db, library_id, rating_key)
+        nfo = await _artist_nfo(db, library_id, item_key)
     if nfo is None or nfo.error:
         return None
     text = str((nfo.data or {}).get("review" if kind == "album" else "biography") or "").strip()

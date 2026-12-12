@@ -43,12 +43,12 @@ async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
     ]
     android = page["items"][1]
     assert android | {"last_played": None, "added_at": None} == {
-        "rating_key": 300,
+        "item_key": 300,
         "title": "Paranoid Android",
         "artist": "Radiohead",
-        "artist_rating_key": 100,
+        "artist_item_key": 100,
         "album_title": "OK Computer",
-        "album_rating_key": 200,
+        "album_item_key": 200,
         "album_thumb": android["album_thumb"],
         "year": 1997,
         "disc": 1,
@@ -127,7 +127,7 @@ async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
                     size=1,
                     mtime=1.0,
                     tags={},
-                    rating_key=key,
+                    item_key=key,
                     reader=LYRICS_READER,
                     lyrics=kind,
                 )
@@ -181,7 +181,7 @@ async def test_each_song_once_with_its_versions(app: FastAPI, plex: FakePlex) ->
     assert karma["year"] == 1997
 
     # Its versions, oldest first, with every column.
-    versions = (await owner.get(url, params={"versions_of": karma["rating_key"]})).json()
+    versions = (await owner.get(url, params={"versions_of": karma["item_key"]})).json()
     assert [(t["title"], t["year"]) for t in versions["items"]] == [
         ("Karma Police", 1997),
         ("Karma Police (Remastered)", 2017),
@@ -252,11 +252,11 @@ async def test_the_listed_version_by_its_albums_kind(app: FastAPI, plex: FakePle
         library_id = await db.scalar(select(Library.id))
         assert library_id is not None
         # The remaster's album: live, and older than OK Computer.
-        await db.execute(update(Album).where(Album.rating_key == 201).values(year=1990))
+        await db.execute(update(Album).where(Album.item_key == 201).values(year=1990))
         live = Tag(library_id=library_id, kind="subformat", name="Live")
         db.add(live)
         await db.flush()
-        db.add(ItemTag(library_id=library_id, rating_key=201, tag_id=live.id))
+        db.add(ItemTag(library_id=library_id, item_key=201, tag_id=live.id))
         await db.commit()
     page = (await owner.get(url)).json()["items"]
     karma = next(t for t in page if t["title"].startswith("Karma Police"))
@@ -265,14 +265,14 @@ async def test_the_listed_version_by_its_albums_kind(app: FastAPI, plex: FakePle
         "OK Computer",
         2,
     )
-    versions = (await owner.get(url, params={"versions_of": karma["rating_key"]})).json()
+    versions = (await owner.get(url, params={"versions_of": karma["item_key"]})).json()
     assert len(versions["items"]) == karma["versions"]
 
     # A bootleg (named after its date) is live too, tagged or not.
     async with get_sessionmaker()() as db:
-        await db.execute(ItemTag.__table__.delete().where(ItemTag.rating_key == 201))
+        await db.execute(ItemTag.__table__.delete().where(ItemTag.item_key == 201))
         await db.execute(
-            update(Album).where(Album.rating_key == 201).values(title="1990-06-19: Somewhere")
+            update(Album).where(Album.item_key == 201).values(title="1990-06-19: Somewhere")
         )
         await db.commit()
     page = (await owner.get(url)).json()["items"]
@@ -290,13 +290,13 @@ async def test_a_rating_shows_at_once(app: FastAPI, plex: FakePlex) -> None:
     async def rated_at_least_four(sort: str = "artist") -> set[int]:
         got = (await owner.get(url, params={"rating": 4, "sort": sort})).json()
         assert got["total"] == len(got["items"])
-        return {t["rating_key"] for t in got["items"]}
+        return {t["item_key"] for t in got["items"]}
 
     before = await rated_at_least_four()
     assert 303 not in before
     assert await rated_at_least_four("title") == before  # (the same list, sorted again)
     rated = await owner.post(
-        f"/api/libraries/{sid}/ratings", json={"rating_key": 303, "rating": 10}, headers=CSRF
+        f"/api/libraries/{sid}/ratings", json={"item_key": 303, "rating": 10}, headers=CSRF
     )
     assert rated.status_code == 200, rated.text
     assert await rated_at_least_four() == before | {303}
@@ -372,11 +372,11 @@ async def test_sorted_by_the_albums_artist(app: FastAPI, plex: FakePlex) -> None
     url = f"/api/libraries/{sid}/library/tracks"
     async with get_sessionmaker()() as db:
         for key, by in ((300, "Radiohead feat. Zed"), (301, "Radiohead (featuring Abe)")):
-            await db.execute(update(Track).where(Track.rating_key == key).values(original_title=by))
+            await db.execute(update(Track).where(Track.item_key == key).values(original_title=by))
         await db.commit()
 
     def radiohead(page: dict[str, Any]) -> list[int]:
-        return [t["rating_key"] for t in page["items"] if t["rating_key"] in (300, 301, 302)]
+        return [t["item_key"] for t in page["items"] if t["item_key"] in (300, 301, 302)]
 
     every = (await owner.get(url, params={"versions": "all"})).json()
     # OK Computer (1997): Paranoid Android (2), Karma Police (6); then OKNOTOK (2017). Not
@@ -409,30 +409,28 @@ async def test_sorted_by_the_albums_artist(app: FastAPI, plex: FakePlex) -> None
         db.add(
             Artist(
                 library_id=library_id,
-                rating_key=199,
+                item_key=199,
                 section_key="3",
                 title="Various Artists",
                 last_seen_at=dt.datetime.now(dt.UTC),
             )
         )
-        await db.execute(update(Album).where(Album.rating_key == 201).values(artist_rating_key=199))
+        await db.execute(update(Album).where(Album.item_key == 201).values(artist_item_key=199))
         await db.execute(
             update(Track)
-            .where(Track.rating_key == 302)
-            .values(artist_rating_key=199, original_title="Radiohead")
+            .where(Track.item_key == 302)
+            .values(artist_item_key=199, original_title="Radiohead")
         )
         await db.commit()
     every = (await owner.get(url, params={"versions": "all"})).json()
     assert radiohead(every) == [300, 301, 302]
     async with get_sessionmaker()() as db:
         await db.execute(
-            update(Track)
-            .where(Track.rating_key == 302)
-            .values(original_title="Zed feat. Radiohead")
+            update(Track).where(Track.item_key == 302).values(original_title="Zed feat. Radiohead")
         )
         await db.commit()
     every = (await owner.get(url, params={"versions": "all"})).json()
-    assert every["items"][-1]["rating_key"] == 302  # (no artist here comes after Z)
+    assert every["items"][-1]["item_key"] == 302  # (no artist here comes after Z)
 
     for wrong in (["nothing"], ["year:up"], ["year", "plays", "title"]):
         assert (await owner.get(url, params={"then": wrong})).status_code == 422

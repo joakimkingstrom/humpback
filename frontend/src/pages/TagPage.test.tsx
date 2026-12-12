@@ -45,10 +45,10 @@ beforeEach(() => {
             name: 'Art Rock',
             artist_count: 1,
             album_count: 1,
-            artists: [{ rating_key: 100, title: 'Radiohead', thumb: null, popularity: null, user_rating: null, plays: 12, album_count: 2 }],
+            artists: [{ item_key: 100, title: 'Radiohead', thumb: null, popularity: null, user_rating: null, plays: 12, album_count: 2 }],
             albums: [
               {
-                rating_key: 200,
+                item_key: 200,
                 title: 'OK Computer',
                 year: 1997,
                 thumb: null,
@@ -58,7 +58,7 @@ beforeEach(() => {
                 user_rating: null,
                 plays: 5,
                 release_type: 'Album',
-                artist_rating_key: 100,
+                artist_item_key: 100,
                 artist_title: 'Radiohead',
               },
             ],

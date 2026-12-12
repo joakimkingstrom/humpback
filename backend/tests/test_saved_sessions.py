@@ -26,8 +26,8 @@ def _session(n: int) -> dict[str, Any]:
         "item_id": 7,
         "position": 81.5,
         "songs": [
-            {"rating_key": 300, "title": "Airbag", "artist": "Radiohead", "thumb": "/t/1"},
-            {"rating_key": 301, "title": "Paranoid Android", "artist": "Radiohead"},
+            {"item_key": 300, "title": "Airbag", "artist": "Radiohead", "thumb": "/t/1"},
+            {"item_key": 301, "title": "Paranoid Android", "artist": "Radiohead"},
         ],
     }
 
@@ -41,7 +41,7 @@ async def test_sessions(app: FastAPI, plex: FakePlex) -> None:
     assert first.status_code == 201, first.text
     saved = first.json()
     assert saved["songs"][1] == {
-        "rating_key": 301,
+        "item_key": 301,
         "title": "Paranoid Android",
         "artist": "Radiohead",
         "thumb": None,

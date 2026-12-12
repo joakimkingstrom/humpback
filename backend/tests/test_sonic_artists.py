@@ -68,10 +68,10 @@ async def test_sounds_like_on_a_library_of_our_own(
         assert await sonic_artists.scan_due(db, data_dir) == {library_id: 6}
         links = await db.execute(
             select(
-                SonicNeighbour.artist_rating_key,
-                SonicNeighbour.neighbour_rating_key,
+                SonicNeighbour.artist_item_key,
+                SonicNeighbour.neighbour_item_key,
                 SonicNeighbour.rank,
-            ).order_by(SonicNeighbour.artist_rating_key, SonicNeighbour.rank)
+            ).order_by(SonicNeighbour.artist_item_key, SonicNeighbour.rank)
         )
         assert [tuple(row) for row in links] == [
             (100, 101, 0), (100, 102, 1), (101, 100, 0), (101, 102, 1), (102, 101, 0),
@@ -87,5 +87,5 @@ async def test_sounds_like_on_a_library_of_our_own(
         assert (await db.scalar(select(SonicScan.links))) == 6
     # The artist's page: the closest first.
     near = (await owner.get(url)).json()
-    assert [a["rating_key"] for a in near] == [101, 102]
+    assert [a["item_key"] for a in near] == [101, 102]
     assert near[0]["name"] == "Portishead"

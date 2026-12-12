@@ -100,7 +100,7 @@ export function CoverBackground({ theme, settings }: { theme: Theme; settings: B
 function BackgroundInfo({ libraryId, cover }: { libraryId: number; cover: Schemas['BackgroundCover'] }) {
   const [open, setOpen] = useState(false)
   const id = useId()
-  const album = `/library/albums/${cover.rating_key}`
+  const album = `/library/albums/${cover.item_key}`
   return (
     // (Above the now-playing bar when it's there: it sets --np-bottom.)
     <div className="fixed bottom-4 right-4 z-20 transition-[bottom] duration-300 md:bottom-[calc(1rem+var(--np-bottom,0px))]">
@@ -116,9 +116,9 @@ function BackgroundInfo({ libraryId, cover }: { libraryId: number; cover: Schema
           </Link>
           <span className="min-w-0 flex-1">
             {cover.artist &&
-              (cover.artist_rating_key ? (
+              (cover.artist_item_key ? (
                 <Link
-                  to={`/library/artists/${cover.artist_rating_key}`}
+                  to={`/library/artists/${cover.artist_item_key}`}
                   className="block truncate text-xs text-muted hover:text-text hover:underline"
                 >
                   {cover.artist}

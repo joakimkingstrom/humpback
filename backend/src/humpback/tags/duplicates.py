@@ -213,7 +213,7 @@ def best(files: list[MediaFile], sounds: dict[int, Sound] | None = None) -> Medi
             (f.format or "") in LOSSLESS,
             *by_sound(f, False),
             kbps(f) or 0,
-            f.rating_key is not None,
+            f.item_key is not None,
             bool((f.tags or {}).get("musicbrainz_trackid")),
             -len(f.path),
         ),
@@ -223,14 +223,14 @@ def best(files: list[MediaFile], sounds: dict[int, Sound] | None = None) -> Medi
 async def sounds_of(db: AsyncSession, library_id: int, files: list[MediaFile]) -> dict[int, Sound]:
     """What the analysis measured of each file Plex knows, by file id (none for a file not
     analysed, or analysed before these were measured)."""
-    by_key = {f.rating_key: f.id for f in files if f.rating_key is not None}
+    by_key = {f.item_key: f.id for f in files if f.item_key is not None}
     out: dict[int, Sound] = {}
     keys = list(by_key)
     for start in range(0, len(keys), 20_000):
         rows = await db.execute(
-            select(TrackAnalysis.rating_key, TrackAnalysis.measures).where(
+            select(TrackAnalysis.item_key, TrackAnalysis.measures).where(
                 TrackAnalysis.library_id == library_id,
-                TrackAnalysis.rating_key.in_(keys[start : start + 20_000]),
+                TrackAnalysis.item_key.in_(keys[start : start + 20_000]),
             )
         )
         for key, measures in rows:
@@ -253,7 +253,7 @@ class DupeFile:
     size: int
     duration_ms: int | None
     kbps: int | None
-    rating_key: int | None
+    item_key: int | None
     title: str | None
     artist: str | None
     album: str | None
@@ -402,7 +402,7 @@ async def run_duplicates(db: AsyncSession, settings: Settings, job_id: int) -> N
                             size=f.size,
                             duration_ms=f.duration_ms,
                             kbps=kbps(f),
-                            rating_key=f.rating_key,
+                            item_key=f.item_key,
                             title=tags.get("title"),
                             artist=tags.get("artist") or tags.get("albumartist"),
                             album=tags.get("album"),
@@ -472,7 +472,7 @@ def moves_for(groups: list[dict[str, Any]], remove: set[int]) -> list[dict[str, 
             moves.append(
                 {
                     "file_id": f["file_id"],
-                    "rating_key": f["rating_key"],
+                    "item_key": f["item_key"],
                     "source": f["path"],
                     "target": f"{TRASH}/{f['path']}",
                     "folder_id": f.get("folder_id"),
@@ -482,7 +482,7 @@ def moves_for(groups: list[dict[str, Any]], remove: set[int]) -> list[dict[str, 
                 moves.append(
                     {
                         "file_id": None,
-                        "rating_key": None,
+                        "item_key": None,
                         "source": extra,
                         "target": f"{TRASH}/{extra}",
                         "folder_id": f.get("folder_id"),

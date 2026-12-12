@@ -23,12 +23,12 @@ const headers = () => ({ 'x-humpback-player': playerId() })
 
 /** Where the audio element gets a track from (through Humpback, with seeking): the file as
  * it is, or converted to `target` (the person's quality, or a format the browser can't play). */
-export function streamUrl(libraryId: number, ratingKey: number, target: string | null = null): string {
-  return `/api/libraries/${libraryId}/player/tracks/${ratingKey}/stream?player=${encodeURIComponent(playerId())}${target ? `&t=${target}` : ''}`
+export function streamUrl(libraryId: number, itemKey: number, target: string | null = null): string {
+  return `/api/libraries/${libraryId}/player/tracks/${itemKey}/stream?player=${encodeURIComponent(playerId())}${target ? `&t=${target}` : ''}`
 }
 
 /** Where an Apple TV gets the person's tracks as now-playing screens (a signed key, for 12
- * hours): {base}/{rating_key}.mp4. */
+ * hours): {base}/{item_key}.mp4. */
 export function airplayBase(libraryId: number): Promise<string> {
   return unwrap(api.POST('/api/libraries/{library_id}/airplay', { params: { path: { library_id: libraryId } } })).then((r) => r.base)
 }
@@ -59,11 +59,11 @@ export function shuffleQueue(libraryId: number, queueId: number, shuffle: boolea
   )
 }
 
-export function addToQueue(libraryId: number, queueId: number, ratingKeys: number[], afterItemId: number | null): Promise<Queue> {
+export function addToQueue(libraryId: number, queueId: number, itemKeys: number[], afterItemId: number | null): Promise<Queue> {
   return unwrap(
     api.POST('/api/libraries/{library_id}/player/queues/{queue_id}/items', {
       params: { path: { library_id: libraryId, queue_id: queueId }, header: headers() },
-      body: { rating_keys: ratingKeys, after_item_id: afterItemId },
+      body: { item_keys: itemKeys, after_item_id: afterItemId },
     }),
   )
 }
@@ -73,7 +73,7 @@ export function sendTimeline(
   body: {
     queue_id: number
     item_id: number
-    rating_key: number
+    item_key: number
     queue_version: number
     state: TimelineState
     time_ms: number
@@ -91,12 +91,12 @@ export function sendTimeline(
 /** The artist's album after (or before) this one, by release date (null: none). */
 export async function fetchAlbumNeighbour(
   libraryId: number,
-  ratingKey: number,
+  itemKey: number,
   direction: 'next' | 'previous',
   wrap = false,
 ): Promise<Schemas['AlbumNeighbourOut'] | null> {
-  const { data } = await api.GET('/api/libraries/{library_id}/player/albums/{rating_key}/neighbour', {
-    params: { path: { library_id: libraryId, rating_key: ratingKey }, query: { direction, wrap } },
+  const { data } = await api.GET('/api/libraries/{library_id}/player/albums/{item_key}/neighbour', {
+    params: { path: { library_id: libraryId, item_key: itemKey }, query: { direction, wrap } },
   })
   return data ?? null
 }
@@ -104,31 +104,31 @@ export async function fetchAlbumNeighbour(
 export type Lyrics = Schemas['LyricsOut']
 
 /** A song's loudness along it (dB), from Plex's analysis; empty when it has none. */
-function fetchLevels(libraryId: number, ratingKey: number): Promise<number[]> {
+function fetchLevels(libraryId: number, itemKey: number): Promise<number[]> {
   return unwrap(
-    api.GET('/api/libraries/{library_id}/player/tracks/{rating_key}/levels', {
-      params: { path: { library_id: libraryId, rating_key: ratingKey } },
+    api.GET('/api/libraries/{library_id}/player/tracks/{item_key}/levels', {
+      params: { path: { library_id: libraryId, item_key: itemKey } },
     }),
   ).then((r) => r.levels)
 }
 
 /** A song's loudness curve, for the progress lines (none while it loads, or when Plex has
  * none). */
-export function useLevels(libraryId: number | null, ratingKey: number | undefined) {
+export function useLevels(libraryId: number | null, itemKey: number | undefined) {
   return useQuery({
-    queryKey: ['player', libraryId, 'levels', ratingKey],
-    queryFn: () => fetchLevels(libraryId!, ratingKey!),
-    enabled: ratingKey !== undefined && libraryId !== null,
+    queryKey: ['player', libraryId, 'levels', itemKey],
+    queryFn: () => fetchLevels(libraryId!, itemKey!),
+    enabled: itemKey !== undefined && libraryId !== null,
     staleTime: Infinity,
     retry: false,
   })
 }
 
 /** A song's lyrics (timed by the word or the line, plain, or none). */
-export function fetchLyrics(libraryId: number, ratingKey: number): Promise<Lyrics> {
+export function fetchLyrics(libraryId: number, itemKey: number): Promise<Lyrics> {
   return unwrap(
-    api.GET('/api/libraries/{library_id}/player/tracks/{rating_key}/lyrics', {
-      params: { path: { library_id: libraryId, rating_key: ratingKey } },
+    api.GET('/api/libraries/{library_id}/player/tracks/{item_key}/lyrics', {
+      params: { path: { library_id: libraryId, item_key: itemKey } },
     }),
   )
 }
@@ -155,11 +155,11 @@ export function removeFromQueue(libraryId: number, queueId: number, itemId: numb
 export type MoarPick = Schemas['MoarOut']
 
 /** The song MOAR! adds after this one (by the person's MOAR! settings); 404: nothing new. */
-export function fetchMoar(libraryId: number, ratingKey: number, exclude: number[]): Promise<MoarPick> {
+export function fetchMoar(libraryId: number, itemKey: number, exclude: number[]): Promise<MoarPick> {
   return unwrap(
     api.POST('/api/libraries/{library_id}/player/moar', {
       params: { path: { library_id: libraryId } },
-      body: { rating_key: ratingKey, exclude: exclude.slice(0, 500) },
+      body: { item_key: itemKey, exclude: exclude.slice(0, 500) },
     }),
   )
 }

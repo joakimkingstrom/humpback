@@ -56,7 +56,7 @@ export function SoundQualityDialog({ libraryId, onClose }: { libraryId: number; 
             ) : (
               <ul className="divide-y divide-border">
                 {albums.map((a) => (
-                  <Row key={a.rating_key} album={a} list={list} onOpen={onClose} />
+                  <Row key={a.item_key} album={a} list={list} onOpen={onClose} />
                 ))}
               </ul>
             )}
@@ -70,7 +70,7 @@ export function SoundQualityDialog({ libraryId, onClose }: { libraryId: number; 
 function Row({ album, list, onOpen }: { album: Album; list: List; onOpen: () => void }) {
   return (
     <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2">
-      <Link to={`/library/albums/${album.rating_key}`} onClick={onOpen} className="min-w-0 hover:underline">
+      <Link to={`/library/albums/${album.item_key}`} onClick={onOpen} className="min-w-0 hover:underline">
         <span className="font-medium">
           {album.artist ? `${album.artist} · ` : ''}
           {album.title}

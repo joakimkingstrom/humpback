@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 type Item = {
   item_id: number
-  rating_key: number
+  item_key: number
   title: string
   codec: string
   duration_ms: number
@@ -19,7 +19,7 @@ type Item = {
 }
 
 const songs = (keys: number[], first = 500): Item[] =>
-  keys.map((k, i) => ({ item_id: first + i, rating_key: k, title: `Song ${k}`, codec: 'flac', duration_ms: 200_000 }))
+  keys.map((k, i) => ({ item_id: first + i, item_key: k, title: `Song ${k}`, codec: 'flac', duration_ms: 200_000 }))
 
 function queue(items: Item[], selected = items[0].item_id) {
   return {
@@ -31,8 +31,8 @@ function queue(items: Item[], selected = items[0].item_id) {
     items: items.map((x) => ({
       artist: 'Radiohead',
       album: 'OK Computer',
-      album_rating_key: 200,
-      artist_rating_key: 100,
+      album_item_key: 200,
+      artist_item_key: 100,
       thumb: null,
       container: 'flac',
       bitrate: 900,
@@ -122,7 +122,7 @@ async function engine() {
 
 /** The audio element that's playing (the one whose song is the current one). */
 function playingSrc(e: Awaited<ReturnType<typeof engine>>) {
-  return e.getPlayerState().items[e.getPlayerState().index]?.rating_key
+  return e.getPlayerState().items[e.getPlayerState().index]?.item_key
 }
 
 it('plays an album, hands over to the next song, and tells Plex', async () => {
@@ -145,13 +145,13 @@ it('plays an album, hands over to the next song, and tells Plex', async () => {
   await flush()
   expect(playingSrc(e)).toBe(301)
   const stopped = requests.filter((r) => r.path.endsWith('/timeline') && (r.body as { state: string }).state === 'stopped')
-  expect(stopped[0].body).toMatchObject({ rating_key: 300, time_ms: 200_000, queue_id: 77, item_id: 500 })
+  expect(stopped[0].body).toMatchObject({ item_key: 300, time_ms: 200_000, queue_id: 77, item_id: 500 })
 })
 
 it('goes back a song early on, and to the start of the song later', async () => {
   served = queue(songs([300, 301, 302]))
   const e = await engine()
-  await e.start(5, { kind: 'songs', rating_keys: [300, 301, 302] })
+  await e.start(5, { kind: 'songs', item_keys: [300, 301, 302] })
   e.next()
   await flush()
   expect(playingSrc(e)).toBe(301)
@@ -188,8 +188,8 @@ it('repeats a song, and stops at the end of the queue (autoplay off)', async () 
 it("converts a track the browser can't play, and follows the quality chosen", async () => {
   served = queue([
     ...songs([300]),
-    { item_id: 600, rating_key: 301, title: 'Lossless', codec: 'alac', duration_ms: 1000 },
-    { item_id: 601, rating_key: 302, title: 'Hi-res', codec: 'flac', bit_depth: 24, sampling_rate: 96000, duration_ms: 1000 },
+    { item_id: 600, item_key: 301, title: 'Lossless', codec: 'alac', duration_ms: 1000 },
+    { item_id: 601, item_key: 302, title: 'Hi-res', codec: 'flac', bit_depth: 24, sampling_rate: 96000, duration_ms: 1000 },
   ])
   const e = await engine()
   const { setQuality } = await import('./quality')
@@ -319,10 +319,10 @@ function elements() {
 it('fades a song into the next near its end, and lets the old one go once faded', async () => {
   Object.defineProperty(HTMLMediaElement.prototype, 'duration', { configurable: true, get: () => 200 })
   // Two songs from different albums (an album's are played gapless).
-  served = queue(songs([300, 301]).map((s, i) => ({ ...s, album_rating_key: 200 + i })) as Item[])
+  served = queue(songs([300, 301]).map((s, i) => ({ ...s, album_item_key: 200 + i })) as Item[])
   const e = await engine()
   e.setFades({ on: true, seconds: 2, onSkip: true })
-  await e.start(5, { kind: 'songs', rating_keys: [300, 301] })
+  await e.start(5, { kind: 'songs', item_keys: [300, 301] })
   await flush()
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
   try {
@@ -428,7 +428,7 @@ it('autoplays a radio of the last track when an album ends: a station of our own
   e.setPlayerOptions({ autoplay: true, albums: 'radio' })
   await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
   await flush()
-  answers.set('/radio/next', { songs: [{ rating_key: 320, title: 'Exit Music', artist: 'Radiohead', bridge: false }] })
+  answers.set('/radio/next', { songs: [{ item_key: 320, title: 'Exit Music', artist: 'Radiohead', bridge: false }] })
   const play = HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>
   for (let i = 0; i < 2; i++) {
     ;(play.mock.contexts.at(-1) as HTMLMediaElement).dispatchEvent(new Event('ended'))
@@ -450,7 +450,7 @@ it("autoplays the artist's next album when an album ends, and marks it as autopl
   await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
   await flush()
   expect(e.getPlayerState().autoplayed).toBe(false)
-  answers.set('/player/albums/200/neighbour', { rating_key: 201, title: 'OK Computer OKNOTOK', year: 2017 })
+  answers.set('/player/albums/200/neighbour', { item_key: 201, title: 'OK Computer OKNOTOK', year: 2017 })
   ;((HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement).dispatchEvent(
     new Event('ended'),
   )
@@ -469,7 +469,7 @@ it('edits the queue: a track ahead moved or taken out (and put back), never the 
   const e = await engine()
   await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
   await flush()
-  const order = () => e.getPlayerState().items.map((x) => x.rating_key)
+  const order = () => e.getPlayerState().items.map((x) => x.item_key)
 
   // Moved: 303 to straight after the playing one.
   served = queue(songs([300, 303, 301, 302]).map((x, i) => ({ ...x, item_id: [500, 503, 501, 502][i] })))
@@ -482,12 +482,12 @@ it('edits the queue: a track ahead moved or taken out (and put back), never the 
   // Taken out, then put back where it was.
   served = queue(songs([300, 303, 302]).map((x, i) => ({ ...x, item_id: [500, 503, 502][i] })))
   const gone = await e.removeQueueItem(501)
-  expect(gone).toEqual({ ratingKey: 301, after: 503 })
+  expect(gone).toEqual({ itemKey: 301, after: 503 })
   expect(order()).toEqual([300, 303, 302])
   expect(requests.filter((r) => r.method === 'DELETE').map((r) => r.path.split('/').at(-1))).toEqual(['501'])
-  await e.putBackInQueue(gone!.ratingKey, gone!.after)
+  await e.putBackInQueue(gone!.itemKey, gone!.after)
   const adds = requests.filter((r) => r.method === 'POST' && r.path.endsWith('/items')).map((r) => r.body)
-  expect(adds.at(-1)).toEqual({ rating_keys: [301], after_item_id: 503 })
+  expect(adds.at(-1)).toEqual({ item_keys: [301], after_item_id: 503 })
 
   // Not the one playing.
   expect(await e.removeQueueItem(500)).toBeNull()
@@ -504,7 +504,7 @@ it('repeat turned on during the last track repeats the album, not autoplay', asy
   expect(playingSrc(e)).toBe(302)
   e.cycleRepeat()
   expect(e.getPlayerState().repeat).toBe('all')
-  answers.set('/player/albums/200/neighbour', { rating_key: 201, title: 'OK Computer OKNOTOK', year: 2017 })
+  answers.set('/player/albums/200/neighbour', { item_key: 201, title: 'OK Computer OKNOTOK', year: 2017 })
   ;((HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement).dispatchEvent(
     new Event('ended'),
   )
@@ -522,7 +522,7 @@ it("doesn't autoplay after tracks picked one by one", async () => {
   served = queue(songs([300]))
   const e = await engine()
   e.setPlayerOptions({ autoplay: true, albums: 'next' })
-  await e.start(5, { kind: 'songs', rating_keys: [300] })
+  await e.start(5, { kind: 'songs', item_keys: [300] })
   await flush()
   ;((HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement).dispatchEvent(
     new Event('ended'),
@@ -546,7 +546,7 @@ it("doesn't autoplay when it's off", async () => {
   expect(e.getPlayerState().status).toBe('paused')
 })
 
-const radioSong = (k: number, bridge = false) => ({ rating_key: k, title: `Song ${k}`, artist: 'Radiohead', bridge })
+const radioSong = (k: number, bridge = false) => ({ item_key: k, title: `Song ${k}`, artist: 'Radiohead', bridge })
 const library = {
   source: { kind: 'library' as const },
   dj: 'bridge' as const,
@@ -562,7 +562,7 @@ it('plays a station, keeps a few songs ahead, and keeps to its rules', async () 
   await e.startStation(5, { id: 9, name: 'Real radio', spec: library, rules: { queue: 'next', skip: false, back: false } })
   await flush()
   const create = requests.find((r) => r.method === 'POST' && r.path.endsWith('/player/queues'))!
-  expect(create.body).toEqual({ kind: 'songs', rating_keys: [300, 301, 302, 303], shuffle: false })
+  expect(create.body).toEqual({ kind: 'songs', item_keys: [300, 301, 302, 303], shuffle: false })
   expect(e.getPlayerState()).toMatchObject({ status: 'playing', label: 'Real radio', dj: [501] })
   // No skipping, no going back.
   e.next()
@@ -588,7 +588,7 @@ it('plays a station, keeps a few songs ahead, and keeps to its rules', async () 
   const asked = requests.filter((r) => r.path.endsWith('/radio/next')).map((r) => r.body as { history: number[]; count: number })
   expect(asked.at(-1)!.history.slice(0, 4)).toEqual([300, 301, 302, 303])
   const added = requests.filter((r) => r.method === 'POST' && r.path.endsWith('/items')).map((r) => r.body)
-  expect(added.at(-1)).toEqual({ rating_keys: [304], after_item_id: null })
+  expect(added.at(-1)).toEqual({ item_keys: [304], after_item_id: null })
 })
 
 it("on a radio, shuffle's off and repeat is just off or this track; elsewhere it goes round all three", async () => {
@@ -641,21 +641,21 @@ it('MOAR! adds after the playing song, and after the MOAR! songs before it', asy
   await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
   await flush()
   // The first: right after the playing song (item 500).
-  answers.set('/player/moar', { rating_key: 310, title: 'Lucky', artist: 'Radiohead' })
+  answers.set('/player/moar', { item_key: 310, title: 'Lucky', artist: 'Radiohead' })
   served = queue([...songs([300]), ...songs([310], 600), ...songs([301, 302], 501)])
   await e.moar()
   const adds = () => requests.filter((r) => r.method === 'POST' && r.path.endsWith('/items')).map((r) => r.body)
-  expect(adds()).toEqual([{ rating_keys: [310], after_item_id: 500 }])
+  expect(adds()).toEqual([{ item_keys: [310], after_item_id: 500 }])
   expect(e.getPlayerState().moar).toEqual([600])
   expect(e.getPlayerState().note).toBe('MOAR! Radiohead · “Lucky” plays next')
   // What's in the queue was left out of the pick.
   const asked = requests.filter((r) => r.path.endsWith('/player/moar')).map((r) => r.body)
-  expect(asked[0]).toEqual({ rating_key: 300, exclude: [300, 301, 302] })
+  expect(asked[0]).toEqual({ item_key: 300, exclude: [300, 301, 302] })
   // The second: after the first MOAR! song (item 600), not before it.
-  answers.set('/player/moar', { rating_key: 311, title: 'Airbag', artist: 'Radiohead' })
+  answers.set('/player/moar', { item_key: 311, title: 'Airbag', artist: 'Radiohead' })
   served = queue([...songs([300]), ...songs([310, 311], 600), ...songs([301, 302], 501)])
   await e.moar()
-  expect(adds()[1]).toEqual({ rating_keys: [311], after_item_id: 600 })
+  expect(adds()[1]).toEqual({ item_keys: [311], after_item_id: 600 })
   expect(e.getPlayerState().moar).toEqual([600, 601])
 })
 
@@ -665,7 +665,7 @@ it('a DJ on what plays: its tracks go in after each of yours as it starts, not a
   await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
   await flush()
   // Picked while the first plays: it starts there, on the way to the next of yours.
-  answers.set('/radio/dj', { songs: [{ rating_key: 320, title: 'Exit Music', artist: 'Radiohead', bridge: true }] })
+  answers.set('/radio/dj', { songs: [{ item_key: 320, title: 'Exit Music', artist: 'Radiohead', bridge: true }] })
   served = queue([...songs([300]), ...songs([320], 600), ...songs([301, 302], 501)])
   e.setGuestDj('bridge')
   await flush()
@@ -673,7 +673,7 @@ it('a DJ on what plays: its tracks go in after each of yours as it starts, not a
   const asked = () => requests.filter((r) => r.path.endsWith('/radio/dj')).map((r) => r.body)
   expect(asked()).toEqual([{ dj: 'bridge', after: 300, next: 301, avoid: [300, 301, 302] }])
   const adds = () => requests.filter((r) => r.method === 'POST' && r.path.endsWith('/items')).map((r) => r.body)
-  expect(adds()).toEqual([{ rating_keys: [320], after_item_id: 500 }])
+  expect(adds()).toEqual([{ item_keys: [320], after_item_id: 500 }])
   expect(e.getPlayerState().dj).toEqual([600])
   expect(localStorage.getItem('humpback-guest-dj')).toBe('bridge')
 
@@ -732,7 +732,7 @@ it('turning the DJ off takes out its tracks still to come', async () => {
   const e = await engine()
   await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
   await flush()
-  const bridged = { songs: [{ rating_key: 320, title: 'Exit Music', artist: 'Radiohead', bridge: true }] }
+  const bridged = { songs: [{ item_key: 320, title: 'Exit Music', artist: 'Radiohead', bridge: true }] }
   answers.set('/radio/dj', bridged)
   served = queue([...songs([300]), ...songs([320], 600), ...songs([301, 302], 501)])
   await e.setGuestDj('bridge')
@@ -820,7 +820,7 @@ it('casts: the TV plays each song, here goes quiet, and taking it back picks up 
   const tv = { load: vi.fn(async () => undefined), play: vi.fn(), pause: vi.fn(), seek: vi.fn(), volume: vi.fn() }
   await e.setRemote(tv)
   expect(local.paused).toBe(true)
-  expect(tv.load).toHaveBeenLastCalledWith(expect.objectContaining({ rating_key: 300 }), 42, true)
+  expect(tv.load).toHaveBeenLastCalledWith(expect.objectContaining({ item_key: 300 }), 42, true)
   expect(e.isCasting()).toBe(true)
   // The TV's word goes.
   e.remoteState('playing')
@@ -835,7 +835,7 @@ it('casts: the TV plays each song, here goes quiet, and taking it back picks up 
   // A song ends there: the next goes to the TV.
   e.remoteEnded()
   await flush()
-  expect(tv.load).toHaveBeenLastCalledWith(expect.objectContaining({ rating_key: 301 }), 0, true)
+  expect(tv.load).toHaveBeenLastCalledWith(expect.objectContaining({ item_key: 301 }), 0, true)
   // Back here: the same song and place, paused.
   e.remoteTime(12)
   await e.setRemote(null)
@@ -865,12 +865,12 @@ it('plays each track as its now-playing screen while on AirPlay, from where it w
 
 it('levels loudness by the volume where there is no Web Audio: down, never up past full', async () => {
   served = queue([
-    { item_id: 600, rating_key: 300, title: 'Loud', codec: 'flac', duration_ms: 1000, gain: -6.0206, peak: 1 },
-    { item_id: 601, rating_key: 301, title: 'Quiet', codec: 'flac', duration_ms: 1000, gain: 6, peak: 0.5 },
+    { item_id: 600, item_key: 300, title: 'Loud', codec: 'flac', duration_ms: 1000, gain: -6.0206, peak: 1 },
+    { item_id: 601, item_key: 301, title: 'Quiet', codec: 'flac', duration_ms: 1000, gain: 6, peak: 0.5 },
   ])
   const e = await engine()
   e.setFades({ on: false, seconds: 15, onSkip: false }) // (no fade in to wait for)
-  await e.start(5, { kind: 'songs', rating_keys: [300, 301] })
+  await e.start(5, { kind: 'songs', item_keys: [300, 301] })
   const el = () => e.playingElement()
   expect(el().volume).toBeCloseTo(0.8, 5) // (the player's volume)
   e.setLevelling({ on: true, preamp: 0, limiter: true, dsd: 0, headroom: 0, downmix: false })
@@ -928,7 +928,7 @@ it("turns the equaliser's bands in the sound chain, with a limiter while anythin
   const e = await engine()
   const eq = await import('./equaliser')
   e.setLevelling({ on: false, preamp: 0, limiter: false, dsd: 0, headroom: 0, downmix: false })
-  await e.start(5, { kind: 'songs', rating_keys: [300, 301] })
+  await e.start(5, { kind: 'songs', item_keys: [300, 301] })
   await flush()
   expect(filters).toHaveLength(0) // (off: the sound isn't taken through Web Audio for it)
   expect(e.equalised()).toBe(false)

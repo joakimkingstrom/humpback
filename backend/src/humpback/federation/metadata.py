@@ -662,7 +662,7 @@ _COVERS_WANTED = text(
     """
     SELECT DISTINCT coalesce(m.tags ->> 'musicbrainz_trackid', t.mbid) AS mbid
     FROM tracks t
-    LEFT JOIN media_files m ON m.library_id = t.library_id AND m.rating_key = t.rating_key
+    LEFT JOIN media_files m ON m.library_id = t.library_id AND m.item_key = t.item_key
     LEFT JOIN song_covers c ON c.artist_key = t.artist_key AND c.title_norm = t.title_norm
     WHERE t.library_id = :sid AND t.section_key = :section
       AND coalesce(m.tags ->> 'musicbrainz_trackid', t.mbid) IS NOT NULL
@@ -1247,7 +1247,7 @@ async def mismatches(
             .outerjoin(
                 Artist,
                 (Artist.library_id == Album.library_id)
-                & (Artist.rating_key == Album.artist_rating_key),
+                & (Artist.item_key == Album.artist_item_key),
             )
             .where(Album.mbid.in_(releases))
         ):

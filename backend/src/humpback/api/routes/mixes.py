@@ -51,7 +51,7 @@ async def _detail(db: DbDep, user: UserDep, us: LibraryConnection, mix: Mix) -> 
     state, cond, where = visible(Track, user.id, us)
     rows = await db.execute(
         select(
-            Track.rating_key,
+            Track.item_key,
             Track.title,
             func.coalesce(Track.original_title, Artist.title),
             Album.thumb,
@@ -60,17 +60,16 @@ async def _detail(db: DbDep, user: UserDep, us: LibraryConnection, mix: Mix) -> 
         .join(state, cond)
         .outerjoin(
             Album,
-            (Album.library_id == Track.library_id) & (Album.rating_key == Track.album_rating_key),
+            (Album.library_id == Track.library_id) & (Album.item_key == Track.album_item_key),
         )
         .outerjoin(
             Artist,
-            (Artist.library_id == Track.library_id)
-            & (Artist.rating_key == Track.artist_rating_key),
+            (Artist.library_id == Track.library_id) & (Artist.item_key == Track.artist_item_key),
         )
-        .where(*where, Track.rating_key.in_(mix.songs))
+        .where(*where, Track.item_key.in_(mix.songs))
     )
     found = {
-        key: MixSongOut(rating_key=key, title=title, artist=artist, thumb=thumb, duration_ms=ms)
+        key: MixSongOut(item_key=key, title=title, artist=artist, thumb=thumb, duration_ms=ms)
         for key, title, artist, thumb, ms in rows
     }
     out = _out(mix, await _has_picture(db, mix.id))
@@ -141,7 +140,7 @@ async def search_songs(
     )
     return [
         SeedTrack(
-            rating_key=t.rating_key,
+            item_key=t.item_key,
             title=t.title,
             artist=t.artist,
             thumb=t.thumb,

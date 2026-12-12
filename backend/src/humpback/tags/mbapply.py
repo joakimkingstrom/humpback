@@ -34,7 +34,7 @@ IDS = {f for f in MB_FIELDS if f.startswith("musicbrainz_")}
 class AlbumFile:
     id: int
     path: str
-    rating_key: int | None
+    item_key: int | None
     tags: dict[str, Any]
     duration_ms: int | None
     recordings: frozenset[str] = frozenset()  # identified by sound (MusicBrainz recordings)

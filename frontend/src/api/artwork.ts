@@ -50,8 +50,8 @@ export function useArtworkArtist(libraryId: number, key: number) {
     queryKey: artworkKeys.artist(libraryId, key),
     queryFn: () =>
       unwrap(
-        api.GET('/api/libraries/{library_id}/artwork/artists/{rating_key}', {
-          params: { path: { library_id: libraryId, rating_key: key } },
+        api.GET('/api/libraries/{library_id}/artwork/artists/{item_key}', {
+          params: { path: { library_id: libraryId, item_key: key } },
         }),
       ),
   })
@@ -64,8 +64,8 @@ export function useCandidates(libraryId: number, key: number, source: CandidateS
     staleTime: 10 * 60_000,
     queryFn: () =>
       unwrap(
-        api.GET('/api/libraries/{library_id}/artwork/artists/{rating_key}/candidates', {
-          params: { path: { library_id: libraryId, rating_key: key }, query: { source } },
+        api.GET('/api/libraries/{library_id}/artwork/artists/{item_key}/candidates', {
+          params: { path: { library_id: libraryId, item_key: key }, query: { source } },
         }),
       ),
   })
@@ -125,8 +125,8 @@ export function useSetArtworkStatus(libraryId: number) {
   return useMutation({
     mutationFn: ({ key, status }: { key: number; status: ArtworkStatus }) =>
       unwrap(
-        api.PUT('/api/libraries/{library_id}/artwork/artists/{rating_key}/status', {
-          params: { path: { library_id: libraryId, rating_key: key } },
+        api.PUT('/api/libraries/{library_id}/artwork/artists/{item_key}/status', {
+          params: { path: { library_id: libraryId, item_key: key } },
           body: { status },
         }),
       ),
@@ -161,8 +161,8 @@ export function useApplyArtwork(libraryId: number) {
   return useMutation({
     mutationFn: ({ key, source, transform }: { key: number; source: SourceSpec; transform: Transform }) =>
       unwrap(
-        api.POST('/api/libraries/{library_id}/artwork/artists/{rating_key}/apply', {
-          params: { path: { library_id: libraryId, rating_key: key } },
+        api.POST('/api/libraries/{library_id}/artwork/artists/{item_key}/apply', {
+          params: { path: { library_id: libraryId, item_key: key } },
           body: { source, transform },
         }),
       ),

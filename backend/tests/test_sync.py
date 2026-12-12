@@ -121,7 +121,7 @@ async def test_full_sync_mirrors_library(app: FastAPI, plex: FakePlex) -> None:
     assert {a["title"] for a in tagged["items"]} == {"Radiohead", "Secret Band"}
 
     artist = (await owner.get(f"/api/libraries/{sid}/library/artists/100")).json()
-    assert [(s["name"], s["rating_key"]) for s in artist["similar"]] == [
+    assert [(s["name"], s["item_key"]) for s in artist["similar"]] == [
         ("Portishead", 101),
         ("Muse", None),
     ]
@@ -211,7 +211,7 @@ async def test_someone_elses_full_sync_leaves_the_librarys_rows(
     and tracks, which are the owner's syncs' to keep (and the same rows for everyone)."""
     await owner_with_library(app, plex)
     async with get_sessionmaker()() as db:
-        before = dict((await db.execute(select(Track.rating_key, Track.last_seen_at))).all())
+        before = dict((await db.execute(select(Track.item_key, Track.last_seen_at))).all())
     lib = plex.library
     lib.touch(202, title="Dummy (Deluxe)")  # (the owner's next sync brings this)
     lib.add(dict(lib.items[304], ratingKey="306", title="Roads", index=7, ratingCount=900))
@@ -222,8 +222,8 @@ async def test_someone_elses_full_sync_leaves_the_librarys_rows(
     assert [(r.kind, r.status) for r in runs] == [("full", "succeeded")]
 
     async with get_sessionmaker()() as db:
-        after = dict((await db.execute(select(Track.rating_key, Track.last_seen_at))).all())
-        album = await db.scalar(select(Album.title).where(Album.rating_key == 202))
+        after = dict((await db.execute(select(Track.item_key, Track.last_seen_at))).all())
+        album = await db.scalar(select(Album.title).where(Album.item_key == 202))
     assert {key: after[key] for key in before} == before  # not written again
     assert album == "Dummy"
     assert set(after) - set(before) == {306}  # the new track: added, so they see it at once

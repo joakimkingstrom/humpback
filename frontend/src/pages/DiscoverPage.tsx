@@ -150,9 +150,9 @@ function Sources({ artist, linkClass = 'text-text' }: { artist: ArtistSuggestion
   return (
     <>
       {artist.sources.map((s, i) => (
-        <span key={s.rating_key}>
+        <span key={s.item_key}>
           {i > 0 && (i === artist.sources.length - 1 && more <= 0 ? and : ', ')}
-          <Link to={`/library/artists/${s.rating_key}`} className={`${linkClass} hover:underline`}>
+          <Link to={`/library/artists/${s.item_key}`} className={`${linkClass} hover:underline`}>
             {s.name}
           </Link>
         </span>

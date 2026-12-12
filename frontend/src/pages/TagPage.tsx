@@ -84,8 +84,8 @@ function TagView({ libraryId, tagId }: { libraryId: number; tagId: number }) {
           <Card title={`Artists (${formatCount(t.artist_count)})`}>
             <ul className="grid grid-cols-3 gap-4 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
               {t.artists.map((a) => (
-                <li key={a.rating_key}>
-                  <Link to={`/library/artists/${a.rating_key}`} className="group block">
+                <li key={a.item_key}>
+                  <Link to={`/library/artists/${a.item_key}`} className="group block">
                     <Artwork libraryId={libraryId} path={a.thumb} title={a.title} round className="w-full group-hover:opacity-85" />
                     <div className="mt-1.5 truncate text-center text-sm font-medium">{a.title}</div>
                   </Link>
@@ -102,15 +102,15 @@ function TagView({ libraryId, tagId }: { libraryId: number; tagId: number }) {
           <Card title={`Albums (${formatCount(t.album_count)})`}>
             <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
               {t.albums.map((al) => (
-                <li key={al.rating_key}>
-                  <Link to={`/library/albums/${al.rating_key}`} className="group block">
+                <li key={al.item_key}>
+                  <Link to={`/library/albums/${al.item_key}`} className="group block">
                     <Artwork libraryId={libraryId} path={al.thumb} title={al.title} className="w-full group-hover:opacity-85" />
                     <div className="mt-2 truncate text-sm font-medium">{al.title}</div>
                   </Link>
                   <div className="truncate text-xs text-muted">{[al.artist_title, al.year].filter(Boolean).join(' · ')}</div>
                   <RateStars
                     libraryId={libraryId}
-                    ratingKey={al.rating_key}
+                    itemKey={al.item_key}
                     value={al.user_rating}
                     label={`Rate ${al.title}`}
                     size="size-3.5"

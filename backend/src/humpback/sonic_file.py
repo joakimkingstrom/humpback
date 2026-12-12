@@ -845,7 +845,7 @@ async def import_server(
     # humpback.federation.analysis, and is left alone here.)
     shared: set[int] = set()
     for key, file_path, section in await db.execute(
-        select(Track.rating_key, Track.file_path, Track.section_key).where(
+        select(Track.item_key, Track.file_path, Track.section_key).where(
             Track.library_id == server.id
         )
     ):
@@ -866,7 +866,7 @@ async def import_server(
     have = dict(
         (
             await db.execute(
-                select(TrackAnalysis.rating_key, TrackAnalysis.audio_id).where(
+                select(TrackAnalysis.item_key, TrackAnalysis.audio_id).where(
                     TrackAnalysis.library_id == server.id
                 )
             )
@@ -878,7 +878,7 @@ async def import_server(
 
     given = set(
         await db.scalars(
-            select(NetworkAnalysis.rating_key).where(NetworkAnalysis.library_id == server.id)
+            select(NetworkAnalysis.item_key).where(NetworkAnalysis.library_id == server.id)
         )
     )
     gone = [key for key in have if key not in wanted and key not in shared and key not in given]
@@ -886,7 +886,7 @@ async def import_server(
         await db.execute(
             delete(TrackAnalysis).where(
                 TrackAnalysis.library_id == server.id,
-                TrackAnalysis.rating_key.in_(gone[i : i + 5000]),
+                TrackAnalysis.item_key.in_(gone[i : i + 5000]),
             )
         )
     new = [key for key, audio_id in wanted.items() if again or have.get(key) != audio_id]
@@ -901,7 +901,7 @@ async def import_server(
         rows = [
             {
                 "library_id": server.id,
-                "rating_key": key,
+                "item_key": key,
                 "audio_id": wanted[key],
                 "measures": known[wanted[key]][0],
                 "styles": known[wanted[key]][1],
@@ -911,7 +911,7 @@ async def import_server(
         statement = insert(TrackAnalysis).values(rows)
         await db.execute(
             statement.on_conflict_do_update(
-                index_elements=[TrackAnalysis.library_id, TrackAnalysis.rating_key],
+                index_elements=[TrackAnalysis.library_id, TrackAnalysis.item_key],
                 set_={
                     name: statement.excluded[name] for name in ("audio_id", "measures", "styles")
                 },
@@ -989,13 +989,13 @@ async def read(db: AsyncSession, path: Path, data_dir: Path) -> dict[int, int]:
 
 
 async def sounds_like(
-    db: AsyncSession, data_dir: Path, library_id: int, rating_key: int, kind: str, count: int
+    db: AsyncSession, data_dir: Path, library_id: int, item_key: int, kind: str, count: int
 ) -> list[tuple[int, float]]:
     """A server's tracks that sound most like one of them, by our own analysis: (rating key,
     how alike), the nearest first. Other copies of the same audio aren't listed."""
     audio_id = await db.scalar(
         select(TrackAnalysis.audio_id).where(
-            TrackAnalysis.library_id == library_id, TrackAnalysis.rating_key == rating_key
+            TrackAnalysis.library_id == library_id, TrackAnalysis.item_key == item_key
         )
     )
     if audio_id is None:
@@ -1004,7 +1004,7 @@ async def sounds_like(
     found = await asyncio.to_thread(nearest, data_dir, kind, audio_id, count * 3 + 20)
     scores = dict(found)
     rows = await db.execute(
-        select(func.min(TrackAnalysis.rating_key), TrackAnalysis.audio_id)
+        select(func.min(TrackAnalysis.item_key), TrackAnalysis.audio_id)
         .where(TrackAnalysis.library_id == library_id, TrackAnalysis.audio_id.in_(scores))
         .group_by(TrackAnalysis.audio_id)
     )

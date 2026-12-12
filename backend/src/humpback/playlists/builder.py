@@ -23,18 +23,18 @@ from humpback.tags.read import LYRICS_READER
 # best-rated release's. Popularity rank is within each artist (0 = most popular).
 _SONGS = """
     WITH songs AS (
-        SELECT t.rating_key, t.title, t.artist_rating_key, t.album_rating_key,
+        SELECT t.item_key, t.title, t.artist_item_key, t.album_item_key,
                t.duration_ms, coalesce(t.popularity, 0) AS popularity,
                coalesce(t.original_title, ar.title) AS artist_name, al.title AS album_title,
                al.thumb,
                max(s.user_rating) OVER song AS rating,
-               row_number() OVER (song ORDER BY al.year NULLS LAST, t.rating_key) AS release,
-               t.rating_key = ANY(:tracks) AS chosen,
-               t.rating_key = ANY(:fresh) AS fresh,
+               row_number() OVER (song ORDER BY al.year NULLS LAST, t.item_key) AS release,
+               t.item_key = ANY(:tracks) AS chosen,
+               t.item_key = ANY(:fresh) AS fresh,
                cardinality(CAST(:tags AS integer[])) = 0 OR EXISTS (
                    SELECT 1 FROM item_tags it
                    WHERE it.library_id = t.library_id AND it.tag_id = ANY(CAST(:tags AS integer[]))
-                     AND it.rating_key IN (t.album_rating_key, t.artist_rating_key)
+                     AND it.item_key IN (t.album_item_key, t.artist_item_key)
                ) AS tagged,
                EXISTS (
                    SELECT 1 FROM song_covers c
@@ -44,21 +44,21 @@ _SONGS = """
                (SELECT min(CASE m.lyrics WHEN 'word' THEN 0 WHEN 'synced' THEN 1
                                          WHEN 'plain' THEN 2 END)
                 FROM media_files m
-                WHERE m.library_id = t.library_id AND m.rating_key = t.rating_key
+                WHERE m.library_id = t.library_id AND m.item_key = t.item_key
                   AND m.reader >= :lyrics_reader AND m.error IS NULL) AS lyrics_rank
         FROM tracks t
         JOIN user_item_state s
-          ON s.user_id = :user_id AND s.library_id = t.library_id AND s.rating_key = t.rating_key
-        LEFT JOIN albums al ON al.library_id = t.library_id AND al.rating_key = t.album_rating_key
-        LEFT JOIN artists ar ON ar.library_id = t.library_id AND ar.rating_key = t.artist_rating_key
+          ON s.user_id = :user_id AND s.library_id = t.library_id AND s.item_key = t.item_key
+        LEFT JOIN albums al ON al.library_id = t.library_id AND al.item_key = t.album_item_key
+        LEFT JOIN artists ar ON ar.library_id = t.library_id AND ar.item_key = t.artist_item_key
         WHERE t.library_id = :library_id AND t.section_key = ANY(:sections)
-          AND (:whole OR t.artist_rating_key = ANY(:artists) OR t.rating_key = ANY(:tracks)
-               OR t.rating_key = ANY(:found) OR t.rating_key = ANY(:fresh))
-        WINDOW song AS (PARTITION BY t.artist_rating_key, t.title_norm)
+          AND (:whole OR t.artist_item_key = ANY(:artists) OR t.item_key = ANY(:tracks)
+               OR t.item_key = ANY(:found) OR t.item_key = ANY(:fresh))
+        WINDOW song AS (PARTITION BY t.artist_item_key, t.title_norm)
     ),
     ranked AS (
         SELECT *, percent_rank() OVER (
-            PARTITION BY artist_rating_key ORDER BY popularity DESC, rating_key
+            PARTITION BY artist_item_key ORDER BY popularity DESC, item_key
         ) AS pct
         FROM songs WHERE release = 1 OR chosen OR fresh
     )
@@ -70,16 +70,16 @@ _SONGS = """
 # albums often have no popularity yet). A new album's songs are its own, not an earlier
 # release of the same song.
 _FRESH = """
-    SELECT rating_key FROM (
-        SELECT t.rating_key, row_number() OVER (
-                   PARTITION BY t.album_rating_key
+    SELECT item_key FROM (
+        SELECT t.item_key, row_number() OVER (
+                   PARTITION BY t.album_item_key
                    ORDER BY coalesce(t.popularity, 0) DESC, s.user_rating DESC NULLS LAST,
-                            t.disc NULLS LAST, t.number NULLS LAST, t.rating_key
+                            t.disc NULLS LAST, t.number NULLS LAST, t.item_key
                ) AS n
         FROM tracks t
         JOIN user_item_state s
-          ON s.user_id = :user_id AND s.library_id = t.library_id AND s.rating_key = t.rating_key
-        JOIN albums al ON al.library_id = t.library_id AND al.rating_key = t.album_rating_key
+          ON s.user_id = :user_id AND s.library_id = t.library_id AND s.item_key = t.item_key
+        JOIN albums al ON al.library_id = t.library_id AND al.item_key = t.album_item_key
         WHERE t.library_id = :library_id AND t.section_key = ANY(:sections)
           AND al.added_at >= :since
     ) ranked
@@ -89,10 +89,10 @@ _FRESH = """
 
 # Songs whose title has the word somewhere (narrowed down further in Python).
 _WORDS = """
-    SELECT t.rating_key, t.title
+    SELECT t.item_key, t.title
     FROM tracks t
     JOIN user_item_state s
-      ON s.user_id = :user_id AND s.library_id = t.library_id AND s.rating_key = t.rating_key
+      ON s.user_id = :user_id AND s.library_id = t.library_id AND s.item_key = t.item_key
     WHERE t.library_id = :library_id AND t.section_key = ANY(:sections)
       AND t.title ILIKE ANY(:likes)
 """
@@ -100,10 +100,10 @@ _WORDS = """
 
 # Every song that's a cover (by Cover songs).
 _COVERS = """
-    SELECT t.rating_key
+    SELECT t.item_key
     FROM tracks t
     JOIN user_item_state s
-      ON s.user_id = :user_id AND s.library_id = t.library_id AND s.rating_key = t.rating_key
+      ON s.user_id = :user_id AND s.library_id = t.library_id AND s.item_key = t.item_key
     JOIN song_covers c
       ON c.artist_key = t.artist_key AND c.title_norm = t.title_norm AND c.status = 'cover'
     WHERE t.library_id = :library_id AND t.section_key = ANY(:sections)
@@ -164,7 +164,7 @@ async def new_album_keys(
 
 @dataclass
 class Song:
-    rating_key: int
+    item_key: int
     title: str
     artist_key: int | None
     artist: str | None
@@ -266,20 +266,20 @@ async def matching_songs(
     )
     songs = [
         Song(
-            rating_key=r.rating_key,
+            item_key=r.item_key,
             title=r.title,
-            artist_key=r.artist_rating_key,
+            artist_key=r.artist_item_key,
             artist=r.artist_name,
             album=r.album_title,
             thumb=r.thumb,
             duration_ms=r.duration_ms,
             popularity=r.popularity,
             rating=r.rating,
-            album_key=r.album_rating_key,
+            album_key=r.album_item_key,
             pct=float(r.pct),
         )
         for r in rows.all()
-        if _passes(r, d) and (has is None or r.chosen or r.rating_key in has)
+        if _passes(r, d) and (has is None or r.chosen or r.item_key in has)
     ]
     turned = {slug: turn for slug, turn in d.own_dials.items() if turn}
     if (d.dials.energy or d.dials.heavy or turned) and d.order == "random":
@@ -287,9 +287,9 @@ async def matching_songs(
         songs = [s for s in songs if not other_way(s, d.dials, turned)]
     if d.order == "listed":  # as the tracks are listed (the rest after them)
         place = {key: i for i, key in enumerate(d.tracks)}
-        songs.sort(key=lambda s: (place.get(s.rating_key, len(place)), -s.popularity))
+        songs.sort(key=lambda s: (place.get(s.item_key, len(place)), -s.popularity))
     else:
-        songs.sort(key=lambda s: (-s.popularity, s.rating_key))
+        songs.sort(key=lambda s: (-s.popularity, s.item_key))
     return songs
 
 
@@ -303,18 +303,18 @@ async def add_sound(
     server's own dials too."""
     placed: dict[int, tuple[float | None, float | None]] = {}
     places: dict[int, dict[str, float]] = {}
-    keys = [s.rating_key for s in songs]
+    keys = [s.item_key for s in songs]
     for start in range(0, len(keys), 20_000):
         has = [TrackAnalysis.energy.is_not(None), TrackAnalysis.heavy.is_not(None)]
         rows = await db.execute(
             select(
-                TrackAnalysis.rating_key,
+                TrackAnalysis.item_key,
                 TrackAnalysis.energy,
                 TrackAnalysis.heavy,
                 TrackAnalysis.own if own else null(),
             ).where(
                 TrackAnalysis.library_id == library_id,
-                TrackAnalysis.rating_key.in_(keys[start : start + 20_000]),
+                TrackAnalysis.item_key.in_(keys[start : start + 20_000]),
                 or_(*has, TrackAnalysis.own.is_not(None)) if own else or_(*has),
             )
         )
@@ -322,20 +322,20 @@ async def add_sound(
             placed[key] = (energy, heavy)
             if theirs:
                 places[key] = theirs
-    rest = [s for s in songs if placed.get(s.rating_key, (None, None))[0] is None]
+    rest = [s for s in songs if placed.get(s.item_key, (None, None))[0] is None]
     words = await energies(
         db,
         library_id,
-        [k for s in rest for k in (s.rating_key, s.album_key, s.artist_key) if k is not None],
+        [k for s in rest for k in (s.item_key, s.album_key, s.artist_key) if k is not None],
     )
     for s in songs:
-        energy, s.heavy = placed.get(s.rating_key, (None, None))
-        s.own = places.get(s.rating_key, {})
+        energy, s.heavy = placed.get(s.item_key, (None, None))
+        s.own = places.get(s.item_key, {})
         s.energy = (
             energy
             if energy is not None
             else song_energy(
-                words.get(s.rating_key),
+                words.get(s.item_key),
                 words.get(s.album_key) if s.album_key is not None else None,
                 words.get(s.artist_key) if s.artist_key is not None else None,
             )
@@ -373,12 +373,12 @@ def weights(songs: list[Song], dials: Dials, own: dict[str, int] | None = None) 
     overall: dict[int, float] = {}
     if dials.popularity and len(songs) > 1:
         ranked = sorted(songs, key=lambda s: -s.popularity)
-        overall = {s.rating_key: i / (len(songs) - 1) for i, s in enumerate(ranked)}
+        overall = {s.item_key: i / (len(songs) - 1) for i, s in enumerate(ranked)}
     out = []
     for s in songs:
         lean = 0.0
         if dials.popularity:
-            pct = (s.pct + overall.get(s.rating_key, s.pct)) / 2
+            pct = (s.pct + overall.get(s.item_key, s.pct)) / 2
             lean += dials.popularity * (1 - 2 * pct)
         if dials.rating:
             lean += dials.rating * ((s.rating - 5) / 5 if s.rating is not None else 0.0)
@@ -415,28 +415,28 @@ def pick(songs: list[Song], d: Definition, rng: Any) -> list[Song]:
 
 
 _SEARCH_ARTISTS = """
-    SELECT ar.rating_key, ar.title, ar.thumb, ar.popularity
+    SELECT ar.item_key, ar.title, ar.thumb, ar.popularity
     FROM artists ar
     JOIN user_item_state s
-      ON s.user_id = :user_id AND s.library_id = ar.library_id AND s.rating_key = ar.rating_key
+      ON s.user_id = :user_id AND s.library_id = ar.library_id AND s.item_key = ar.item_key
     WHERE ar.library_id = :library_id AND ar.section_key = ANY(:sections)
       AND ar.title ILIKE :like ESCAPE '\\'
     ORDER BY (lower(ar.title) = lower(:q)) DESC, ar.popularity DESC NULLS LAST, ar.title
     LIMIT 8
 """
 _SEARCH_TRACKS = """
-    SELECT DISTINCT ON (t.artist_rating_key, t.title_norm)
-           t.rating_key, t.title, coalesce(t.original_title, ar.title) AS artist,
+    SELECT DISTINCT ON (t.artist_item_key, t.title_norm)
+           t.item_key, t.title, coalesce(t.original_title, ar.title) AS artist,
            al.thumb, t.popularity, t.duration_ms
     FROM tracks t
     JOIN user_item_state s
-      ON s.user_id = :user_id AND s.library_id = t.library_id AND s.rating_key = t.rating_key
-    LEFT JOIN albums al ON al.library_id = t.library_id AND al.rating_key = t.album_rating_key
-    LEFT JOIN artists ar ON ar.library_id = t.library_id AND ar.rating_key = t.artist_rating_key
+      ON s.user_id = :user_id AND s.library_id = t.library_id AND s.item_key = t.item_key
+    LEFT JOIN albums al ON al.library_id = t.library_id AND al.item_key = t.album_item_key
+    LEFT JOIN artists ar ON ar.library_id = t.library_id AND ar.item_key = t.artist_item_key
     WHERE t.library_id = :library_id AND t.section_key = ANY(:sections)
       AND (t.title ILIKE :like ESCAPE '\\'
            OR (:artists_too AND coalesce(t.original_title, ar.title) ILIKE :like ESCAPE '\\'))
-    ORDER BY t.artist_rating_key, t.title_norm, al.year NULLS LAST
+    ORDER BY t.artist_item_key, t.title_norm, al.year NULLS LAST
 """
 
 
@@ -479,21 +479,21 @@ async def top_artists_for_tag(
     rows = await db.execute(
         text(
             """
-            SELECT ar.rating_key, ar.title, ar.thumb, ar.popularity,
+            SELECT ar.item_key, ar.title, ar.thumb, ar.popularity,
                    greatest(s.view_count, s.listens) AS plays
             FROM artists ar
             JOIN user_item_state s
               ON s.user_id = :user_id AND s.library_id = ar.library_id
-             AND s.rating_key = ar.rating_key
+             AND s.item_key = ar.item_key
             WHERE ar.library_id = :library_id AND ar.section_key = ANY(:sections)
               AND lower(btrim(ar.title)) NOT IN ('various artists', 'various', 'va')
               AND EXISTS (
                   SELECT 1 FROM item_tags it
                   WHERE it.library_id = ar.library_id AND it.tag_id = :tag_id
-                    AND (it.rating_key = ar.rating_key OR it.rating_key IN (
-                        SELECT al.rating_key FROM albums al
+                    AND (it.item_key = ar.item_key OR it.item_key IN (
+                        SELECT al.item_key FROM albums al
                         WHERE al.library_id = ar.library_id
-                          AND al.artist_rating_key = ar.rating_key
+                          AND al.artist_item_key = ar.item_key
                     ))
               )
             ORDER BY plays DESC, ar.popularity DESC NULLS LAST, ar.title
@@ -520,7 +520,7 @@ async def similar_artists(
     rows = await db.execute(
         text(
             "SELECT name, position FROM similar_artists "
-            "WHERE library_id = :library_id AND artist_rating_key = ANY(:artists)"
+            "WHERE library_id = :library_id AND artist_item_key = ANY(:artists)"
         ),
         {"library_id": library_id, "artists": artists},
     )
@@ -534,13 +534,13 @@ async def similar_artists(
     found = await db.execute(
         text(
             """
-            SELECT DISTINCT ON (ar.name_key) ar.rating_key, ar.title, ar.thumb, ar.name_key
+            SELECT DISTINCT ON (ar.name_key) ar.item_key, ar.title, ar.thumb, ar.name_key
             FROM artists ar
             JOIN user_item_state s
               ON s.user_id = :user_id AND s.library_id = ar.library_id
-             AND s.rating_key = ar.rating_key
+             AND s.item_key = ar.item_key
             WHERE ar.library_id = :library_id AND ar.section_key = ANY(:sections)
-              AND ar.name_key = ANY(:keys) AND NOT (ar.rating_key = ANY(:artists))
+              AND ar.name_key = ANY(:keys) AND NOT (ar.item_key = ANY(:artists))
             ORDER BY ar.name_key, ar.popularity DESC NULLS LAST
             """
         ),
@@ -576,13 +576,13 @@ async def visible_items(
     artists = await db.execute(
         text(
             """
-            SELECT ar.rating_key, ar.title, ar.thumb, ar.popularity
+            SELECT ar.item_key, ar.title, ar.thumb, ar.popularity
             FROM artists ar
             JOIN user_item_state s
               ON s.user_id = :user_id AND s.library_id = ar.library_id
-             AND s.rating_key = ar.rating_key
+             AND s.item_key = ar.item_key
             WHERE ar.library_id = :library_id AND ar.section_key = ANY(:sections)
-              AND ar.rating_key = ANY(:artists)
+              AND ar.item_key = ANY(:artists)
             """
         ),
         params,
@@ -590,18 +590,18 @@ async def visible_items(
     tracks = await db.execute(
         text(
             """
-            SELECT t.rating_key, t.title, coalesce(t.original_title, ar.title) AS artist,
-                   t.artist_rating_key, al.thumb, t.popularity
+            SELECT t.item_key, t.title, coalesce(t.original_title, ar.title) AS artist,
+                   t.artist_item_key, al.thumb, t.popularity
             FROM tracks t
             JOIN user_item_state s
               ON s.user_id = :user_id AND s.library_id = t.library_id
-             AND s.rating_key = t.rating_key
+             AND s.item_key = t.item_key
             LEFT JOIN albums al
-              ON al.library_id = t.library_id AND al.rating_key = t.album_rating_key
+              ON al.library_id = t.library_id AND al.item_key = t.album_item_key
             LEFT JOIN artists ar
-              ON ar.library_id = t.library_id AND ar.rating_key = t.artist_rating_key
+              ON ar.library_id = t.library_id AND ar.item_key = t.artist_item_key
             WHERE t.library_id = :library_id AND t.section_key = ANY(:sections)
-              AND t.rating_key = ANY(:tracks)
+              AND t.item_key = ANY(:tracks)
             """
         ),
         params,

@@ -74,10 +74,10 @@ def _key(settings: Settings) -> bytes:
     return settings.derive_key("cast-links")
 
 
-def sign(settings: Settings, connection_id: int, rating_key: int, now: float | None = None) -> str:
+def sign(settings: Settings, connection_id: int, item_key: int, now: float | None = None) -> str:
     """A link's token: whose library, which song, until when; signed."""
     until = int((now or time.time()) + LINK_FOR)
-    body = f"{connection_id}.{rating_key}.{until}"
+    body = f"{connection_id}.{item_key}.{until}"
     mac = hmac.new(_key(settings), body.encode(), hashlib.sha256).digest()[:18]
     return f"{body}.{base64.urlsafe_b64encode(mac).decode().rstrip('=')}"
 

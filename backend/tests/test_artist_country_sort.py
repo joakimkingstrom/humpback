@@ -23,7 +23,7 @@ async def test_artists_by_country(app: FastAPI, plex: FakePlex) -> None:
     async with get_sessionmaker()() as db:
         # Portishead: MusicBrainz says Sweden (for the test). Radiohead has Plex's "United
         # Kingdom"; Secret Band isn't known anywhere.
-        name_key = await db.scalar(text("SELECT name_key FROM artists WHERE rating_key = 101"))
+        name_key = await db.scalar(text("SELECT name_key FROM artists WHERE item_key = 101"))
         await db.execute(text("DELETE FROM artist_areas WHERE key = :k"), {"k": f"name:{name_key}"})
         db.add(
             ArtistArea(

@@ -116,13 +116,13 @@ async def test_guess_the_intro(app: FastAPI, plex: FakePlex, songs: dict[str, by
     base = f"/api/libraries/{sid}/game"
 
     async def round_(mode: str, key: int) -> dict:
-        resp = await owner.get(f"{base}/round", params={"mode": mode, "rating_key": key})
+        resp = await owner.get(f"{base}/round", params={"mode": mode, "item_key": key})
         assert resp.status_code == 200, resp.text
         body: dict = resp.json()
         return body
 
     song = await round_("track", 300)
-    assert song["playable"] is True and song["preview"]["rating_key"] == 300
+    assert song["playable"] is True and song["preview"]["item_key"] == 300
     assert await round_("track", 301) == {
         "playable": False,
         "reason": "quiet-intro",
@@ -132,15 +132,15 @@ async def test_guess_the_intro(app: FastAPI, plex: FakePlex, songs: dict[str, by
     # OK Computer: Karma Police is its most popular song but has a silent intro, so Paranoid
     # Android plays.
     album = await round_("album", 200)
-    assert album["playable"] is True and album["preview"]["rating_key"] == 300
+    assert album["playable"] is True and album["preview"]["item_key"] == 300
     artist = await round_("artist", 100)
-    assert artist["preview"]["rating_key"] == 300
+    assert artist["preview"]["item_key"] == 300
     assert (await round_("artist", 101))["playable"] is False  # no files
 
     async def search(**params: object) -> list[tuple[int, str]]:
         resp = await owner.get(f"{base}/search", params=params)
         assert resp.status_code == 200, resp.text
-        return [(i["rating_key"], i["title"]) for i in resp.json()]
+        return [(i["item_key"], i["title"]) for i in resp.json()]
 
     assert await search(kind="artist", q="head") == [(100, "Radiohead"), (101, "Portishead")]
     # One or two letters ("U2"): names that start with them, not every name containing them.
@@ -204,7 +204,7 @@ async def test_songs_to_rate_by(app: FastAPI, plex: FakePlex, songs: dict[str, b
 
     async def sample(mode: str, key: int) -> dict:
         resp = await owner.get(
-            f"/api/libraries/{sid}/rate/sample", params={"mode": mode, "rating_key": key}
+            f"/api/libraries/{sid}/rate/sample", params={"mode": mode, "item_key": key}
         )
         assert resp.status_code == 200, resp.text
         body: dict = resp.json()
@@ -214,14 +214,14 @@ async def test_songs_to_rate_by(app: FastAPI, plex: FakePlex, songs: dict[str, b
     # silence, rather than nothing; the game would skip it.
     plex.library.part_files = {301: songs["silent_intro"]}
     only_quiet = await sample("album", 200)
-    assert only_quiet["playable"] is True and only_quiet["preview"]["rating_key"] == 301
+    assert only_quiet["playable"] is True and only_quiet["preview"]["item_key"] == 301
     assert only_quiet["preview"]["quiet_intro"] is True
 
     plex.library.part_files = {300: songs["starts_soon"], 301: songs["silent_intro"]}
     quiet = await sample("track", 301)  # the game skips it; rating plays it after the silence
     assert quiet["playable"] is True and quiet["preview"]["start_ms"] >= 10_000
-    assert (await sample("album", 200))["preview"]["rating_key"] == 300
-    assert (await sample("artist", 100))["preview"]["rating_key"] == 300
+    assert (await sample("album", 200))["preview"]["item_key"] == 300
+    assert (await sample("artist", 100))["preview"]["item_key"] == 300
     assert (await sample("artist", 101))["reason"] == "no-file"
 
 
@@ -233,7 +233,7 @@ async def test_game_extras(app: FastAPI, plex: FakePlex, songs: dict[str, bytes]
     owner, sid = await owner_with_own_library(app)
     base = f"/api/libraries/{sid}/game"
 
-    album = (await owner.get(f"{base}/round", params={"mode": "album", "rating_key": 200})).json()
+    album = (await owner.get(f"{base}/round", params={"mode": "album", "item_key": 200})).json()
     assert album["song_title"] == "Paranoid Android"
 
     async def check(mode: str, target: int, guess: int, kind: str | None = None) -> dict:
@@ -268,7 +268,7 @@ async def test_game_extras(app: FastAPI, plex: FakePlex, songs: dict[str, bytes]
     )
     assert bad.status_code == 422
     # Deep cuts: Radiohead's least popular songs (Lucky, of Paranoid Android and Lucky).
-    deep = (await owner.get(f"{base}/round", params={"mode": "artist", "rating_key": 100})).json()
+    deep = (await owner.get(f"{base}/round", params={"mode": "artist", "item_key": 100})).json()
     assert deep["song_title"] == "Lucky"
 
     # The playlist: made when missing, then only new songs added.
@@ -371,10 +371,10 @@ async def test_a_compilation_version_is_right(app: FastAPI, plex: FakePlex) -> N
     owner, sid = await owner_with_own_library(app)
     # Karma Police again, on a "Various Artists" compilation, credited to the band.
     async with get_sessionmaker()() as db:
-        await db.execute(text("CREATE TEMP TABLE t AS SELECT * FROM tracks WHERE rating_key = 301"))
+        await db.execute(text("CREATE TEMP TABLE t AS SELECT * FROM tracks WHERE item_key = 301"))
         await db.execute(
             text(
-                "UPDATE t SET rating_key = 990, artist_rating_key = 999, album_rating_key = 998, "
+                "UPDATE t SET item_key = 990, artist_item_key = 999, album_item_key = 998, "
                 "title = 'Karma Police - 2008 Remaster', original_title = 'Radiohead'"
             )
         )

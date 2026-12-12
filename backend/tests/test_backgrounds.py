@@ -23,7 +23,7 @@ async def test_backgrounds(app: FastAPI, plex: FakePlex) -> None:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
         us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
         assert us is not None
-        thumbs = {a.rating_key: a.thumb for a in await db.scalars(select(Album))}
+        thumbs = {a.item_key: a.thumb for a in await db.scalars(select(Album))}
         # (album, brightness, hue, saturation, lightness)
         for key, brightness, hue, sat, light in (
             (200, 0.8, 50, 0.1, 0.9),  # a light, near-white cover
@@ -32,7 +32,7 @@ async def test_backgrounds(app: FastAPI, plex: FakePlex) -> None:
         ):
             db.add(
                 AlbumColour(
-                    library_id=us.library_id, rating_key=key, thumb=thumbs[key], hex="#123456",
+                    library_id=us.library_id, item_key=key, thumb=thumbs[key], hex="#123456",
                     hue=hue, saturation=sat, lightness=light, brightness=brightness,
                     checked_at=dt.datetime.now(dt.UTC),
                 )
@@ -40,7 +40,7 @@ async def test_backgrounds(app: FastAPI, plex: FakePlex) -> None:
         # A colour worked out for an older cover doesn't count.
         db.add(
             AlbumColour(
-                library_id=us.library_id, rating_key=203, thumb="/old", hex="#000000", hue=0,
+                library_id=us.library_id, item_key=203, thumb="/old", hex="#000000", hue=0,
                 saturation=0, lightness=0.02, brightness=0.02, checked_at=dt.datetime.now(dt.UTC),
             )
         )  # fmt: skip
@@ -50,7 +50,7 @@ async def test_backgrounds(app: FastAPI, plex: FakePlex) -> None:
     async def keys(**params: str) -> list[int]:
         resp = await owner.get(base, params=params)
         assert resp.status_code == 200, resp.text
-        return sorted(c["rating_key"] for c in resp.json())
+        return sorted(c["item_key"] for c in resp.json())
 
     assert await keys(mode="covers", theme="light") == [200]
     assert await keys(mode="covers", theme="dark") == [201]
@@ -58,7 +58,7 @@ async def test_backgrounds(app: FastAPI, plex: FakePlex) -> None:
     assert await keys(mode="colour", family="white") == [200]
     assert await keys(mode="colour", family="green") == []
     # Each with its album and artist, to say what's showing.
-    named = lambda c: (c["title"], c["artist"], c["artist_rating_key"])  # noqa: E731
+    named = lambda c: (c["title"], c["artist"], c["artist_item_key"])  # noqa: E731
     light = (await owner.get(base, params={"mode": "covers", "theme": "light"})).json()
     assert [named(c) for c in light] == [("OK Computer", "Radiohead", 100)]
     blue = (await owner.get(base, params={"mode": "colour", "family": "blue"})).json()

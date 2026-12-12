@@ -5,12 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RatePage } from './RatePage'
 
 const song = (key: number, title: string) => ({
-  rating_key: key,
+  item_key: key,
   kind: 'track',
   title,
   subtitle: 'Radiohead',
   album_title: 'OK Computer',
-  album_rating_key: 200,
+  album_item_key: 200,
   thumb: null,
   year: 1997,
   duration_ms: 240_000,
@@ -58,9 +58,9 @@ beforeEach(() => {
     if (path === '/api/libraries/1/rate/queue') return json(queuePages.shift() ?? [])
     if (path === '/api/libraries/1/ratings') {
       const body = await input.clone().json()
-      return json({ rating_key: body.rating_key, item_type: 'track', user_rating: body.rating })
+      return json({ item_key: body.item_key, item_type: 'track', user_rating: body.rating })
     }
-    if (path === '/api/libraries/1/ratings/undo') return json({ rating_key: 1, item_type: 'track', user_rating: null })
+    if (path === '/api/libraries/1/ratings/undo') return json({ item_key: 1, item_type: 'track', user_rating: null })
     return json({ detail: 'Not found' }, 404)
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -94,7 +94,7 @@ describe('RatePage', () => {
 
     fireEvent.keyDown(screen.getByRole('slider', { name: 'Rate Airbag' }), { key: '4' })
     expect(await screen.findByRole('heading', { name: 'Paranoid Android' })).toBeInTheDocument()
-    await vi.waitFor(async () => expect(await ratingsPosted()).toEqual([{ rating_key: 1, rating: 8 }]))
+    await vi.waitFor(async () => expect(await ratingsPosted()).toEqual([{ item_key: 1, rating: 8 }]))
 
     fireEvent.click(screen.getByRole('button', { name: /Undo/ }))
     expect(await screen.findByRole('heading', { name: 'Airbag' })).toBeInTheDocument()
@@ -105,7 +105,7 @@ describe('RatePage', () => {
     renderPage()
     const second = await screen.findByRole('slider', { name: 'Rate Paranoid Android' })
     fireEvent.keyDown(second, { key: '3', shiftKey: true }) // 2½ stars
-    await vi.waitFor(async () => expect(await ratingsPosted()).toEqual([{ rating_key: 2, rating: 5 }]))
+    await vi.waitFor(async () => expect(await ratingsPosted()).toEqual([{ item_key: 2, rating: 5 }]))
     expect(screen.getByText(/1 of 2 done/)).toBeInTheDocument()
 
     // Skipping the other one finishes the page: the next songs load by themselves.

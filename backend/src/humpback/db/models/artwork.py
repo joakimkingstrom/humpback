@@ -24,10 +24,10 @@ class ArtistArtwork(Base):
     """Artwork work-in-progress per artist: a to-do status and what was applied."""
 
     __tablename__ = "artist_artwork"
-    __table_args__ = (PrimaryKeyConstraint("library_id", "rating_key"),)
+    __table_args__ = (PrimaryKeyConstraint("library_id", "item_key"),)
 
     library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
-    rating_key: Mapped[int] = mapped_column(BigInteger)
+    item_key: Mapped[int] = mapped_column(BigInteger)
     # none: not looked at | custom: needs a custom image | done: happy with it
     status: Mapped[str] = mapped_column(String(8), default="none")
     # What was applied last: fanart | plex | search | upload | text

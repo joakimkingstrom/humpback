@@ -8,7 +8,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 // Twenty-five songs of ten minutes: four a side on a tape (90 minutes), seven on a CD (74).
 const songs = Array.from({ length: 25 }, (_, i) => ({
-  rating_key: 300 + i,
+  item_key: 300 + i,
   title: `Song ${i + 1}`,
   artist: 'Radiohead',
   artist_key: 100,
@@ -66,7 +66,7 @@ beforeEach(() => {
           bandwidth_mb: 2000,
         })
       if (path === '/api/libraries/1/mixes/search')
-        return json([{ rating_key: 900, title: 'Glory Box', artist: 'Portishead', thumb: null, duration_ms: 300_000 }])
+        return json([{ item_key: 900, title: 'Glory Box', artist: 'Portishead', thumb: null, duration_ms: 300_000 }])
       if (path === '/api/libraries/1/mixes' && input.method === 'POST') {
         const body = await input.clone().json()
         kept.push(body)
@@ -105,7 +105,7 @@ beforeEach(() => {
           playlist_id: null,
           picture: false,
           updated_at: '2026-12-03T00:00:00Z',
-          songs: [{ rating_key: 900, title: 'Glory Box', artist: 'Portishead', thumb: null, duration_ms: 300_000 }],
+          songs: [{ item_key: 900, title: 'Glory Box', artist: 'Portishead', thumb: null, duration_ms: 300_000 }],
         })
       if (path === '/api/libraries/1/shares') {
         made.push(await input.clone().json())
@@ -194,8 +194,8 @@ it('makes the link with its songs and its look', async () => {
   expect(made).toHaveLength(1)
   expect(made[0]).toMatchObject({
     kind: 'tape',
-    rating_key: 12,
-    songs: songs.slice(0, 8).map((s) => s.rating_key),
+    item_key: 12,
+    songs: songs.slice(0, 8).map((s) => s.item_key),
     look: { title: 'Drive up the coast', message: 'For the drive. x Sam', hand: 'marker', shell: 'red', sound: 'played' },
     picture: null,
   })

@@ -81,12 +81,12 @@ async def test_import_a_playlist(app: FastAPI, plex: FakePlex) -> None:
     assert (body["name"], body["total"], body["matched"]) == ("My Mix", 3, 2)
     karma, glory, missing = body["songs"]
     # Two Karma Polices in the library: the one on the same album.
-    assert (karma["match"]["rating_key"], karma["match"]["album"], karma["match"]["how"]) == (
+    assert (karma["match"]["item_key"], karma["match"]["album"], karma["match"]["how"]) == (
         301,
         "OK Computer",
         "exact",
     )
-    assert glory["match"]["rating_key"] == 304
+    assert glory["match"]["item_key"] == 304
     assert missing["match"] is None
 
     # The other Karma Police (on OKNOTOK) for the JSPF that names that album.
@@ -96,11 +96,11 @@ async def test_import_a_playlist(app: FastAPI, plex: FakePlex) -> None:
         content=JSPF.encode(),
         headers={**CSRF, "content-type": "application/json"},
     )
-    assert jspf.json()["songs"][0]["match"]["rating_key"] == 302
+    assert jspf.json()["songs"][0]["match"]["item_key"] == 302
 
     made = await owner.post(
         f"/api/libraries/{sid}/playlists/import",
-        json={"name": "My Mix", "rating_keys": [301, 304, 999999]},
+        json={"name": "My Mix", "item_keys": [301, 304, 999999]},
         headers=CSRF,
     )
     assert made.status_code == 201, made.text
@@ -196,7 +196,7 @@ async def test_import_from_spotify(
     assert preview.status_code == 200, preview.text
     body = preview.json()
     assert (body["name"], body["total"], body["matched"]) == ("Sunday", 2, 2)
-    assert [s["match"]["rating_key"] for s in body["songs"]] == [301, 304]
+    assert [s["match"]["item_key"] for s in body["songs"]] == [301, 304]
 
     gone = await owner.post(
         f"/api/libraries/{sid}/playlists/import/spotify",
@@ -304,7 +304,7 @@ async def test_import_from_tidal(app: FastAPI, plex: FakePlex) -> None:
     assert preview.status_code == 200, preview.text
     body = preview.json()
     assert (body["name"], body["total"], body["matched"]) == ("Sunday", 3, 2)
-    assert [s["match"] and s["match"]["rating_key"] for s in body["songs"]] == [301, 304, None]
+    assert [s["match"] and s["match"]["item_key"] for s in body["songs"]] == [301, 304, None]
     assert [(s["title"], s["artist"], s["album"]) for s in body["songs"]][2] == (
         "Not In The Library (Live)",
         "Somebody",

@@ -91,7 +91,7 @@ class Followed:
     name: str
     mbid: str | None
     plays: int
-    refs: list[tuple[int, int]] = field(default_factory=list)  # (library_id, rating_key)
+    refs: list[tuple[int, int]] = field(default_factory=list)  # (library_id, item_key)
 
 
 def follow_count(listened: int, percent: int) -> int:
@@ -143,18 +143,18 @@ async def listened_artists(
                 func.coalesce(Artist.mbid, work.mbid),
                 plays,
                 Artist.library_id,
-                Artist.rating_key,
+                Artist.item_key,
             )
             .join(state, cond)
             .outerjoin(
                 work,
-                (work.library_id == Artist.library_id) & (work.rating_key == Artist.rating_key),
+                (work.library_id == Artist.library_id) & (work.item_key == Artist.item_key),
             )
         )
         if recent is not None:
             query = query.join(recent, recent.c.artist_key == Artist.name_key)
         rows = await db.execute(query.where(*where, plays > 0))
-        for title, raw_mbid, count, library_id, rating_key in rows.all():
+        for title, raw_mbid, count, library_id, item_key in rows.all():
             name = (title or "").strip()
             if not name or name.lower() in SKIP_NAMES:
                 continue
@@ -162,9 +162,9 @@ async def listened_artists(
             key = mbid or normalise_artist(name)
             if found := merged.get(key):
                 found.plays = max(found.plays, int(count))
-                found.refs.append((library_id, rating_key))
+                found.refs.append((library_id, item_key))
             else:
-                merged[key] = Followed(name, mbid, int(count), [(library_id, rating_key)])
+                merged[key] = Followed(name, mbid, int(count), [(library_id, item_key)])
     return sorted(merged.values(), key=lambda a: (-a.plays, a.name.lower()))
 
 
@@ -787,12 +787,12 @@ def _collect(
         event = replace(event, performers=performers)
     for performer in event.performers:
         if artist := match(performer.name, performer.mbid):
-            for library_id, rating_key in artist.refs:
-                matched[(library_id, rating_key)] = {
+            for library_id, item_key in artist.refs:
+                matched[(library_id, item_key)] = {
                     "name": artist.name,
                     "headliner": performer.headliner,
                     "library_id": library_id,
-                    "rating_key": rating_key,
+                    "item_key": item_key,
                 }
     if not matched and not keep_unmatched:
         return  # nobody the user follows (or a name search's look-alike)

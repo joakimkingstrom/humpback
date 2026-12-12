@@ -510,10 +510,10 @@ function SourcePick({ libraryId, source, onChange }: { libraryId: number; source
   }
   const found: Found[] =
     source.kind === 'artist'
-      ? (search.data?.artists ?? []).map((a) => ({ key: a.rating_key, label: a.title }))
+      ? (search.data?.artists ?? []).map((a) => ({ key: a.item_key, label: a.title }))
       : source.kind === 'song'
-        ? (search.data?.tracks ?? []).map((t) => ({ key: t.rating_key, label: t.title, sub: t.artist }))
-        : (albums.data?.pages[0]?.items ?? []).slice(0, 12).map((a) => ({ key: a.rating_key, label: a.title, sub: a.artist_title }))
+        ? (search.data?.tracks ?? []).map((t) => ({ key: t.item_key, label: t.title, sub: t.artist }))
+        : (albums.data?.pages[0]?.items ?? []).slice(0, 12).map((a) => ({ key: a.item_key, label: a.title, sub: a.artist_title }))
   return (
     <div className="space-y-1.5">
       {source.ref != null && (
@@ -600,7 +600,7 @@ function LeaveOut({ libraryId, value, onChange }: { libraryId: number; value: Le
   const already = new Set(value.map((x) => `${x.kind}:${x.key}`))
   const found: Found[] = (
     kind === 'artist'
-      ? (search.data?.artists ?? []).map((a) => ({ key: a.rating_key, label: a.title }))
+      ? (search.data?.artists ?? []).map((a) => ({ key: a.item_key, label: a.title }))
       : (tags.data ?? []).filter((t) => t.name.toLowerCase().includes(term)).map((t) => ({ key: t.id, label: t.name }))
   ).filter((f) => !already.has(`${kind}:${f.key}`))
   return (

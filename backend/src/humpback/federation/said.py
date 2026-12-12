@@ -111,7 +111,7 @@ async def _items(db: AsyncSession, own: Library) -> dict[int, tuple[str, bool]]:
     out: dict[int, tuple[str, bool]] = {}
     for model, artist in ((Artist, True), (Album, False)):
         for key, mbid in await db.execute(
-            select(model.rating_key, model.mbid).where(
+            select(model.item_key, model.mbid).where(
                 model.library_id == own.id,
                 model.section_key == own_library.SECTION,
                 model.mbid.is_not(None),
@@ -125,16 +125,16 @@ async def _held(db: AsyncSession, own: Library) -> dict[str, dict[int, list[str]
     """What our items have of each kind: kind → {key: names, in order}."""
     out: dict[str, dict[int, list[str]]] = {kind: {} for kind in KINDS}
     for key, name in await db.execute(
-        select(SimilarArtist.artist_rating_key, SimilarArtist.name)
+        select(SimilarArtist.artist_item_key, SimilarArtist.name)
         .where(SimilarArtist.library_id == own.id)
-        .order_by(SimilarArtist.artist_rating_key, SimilarArtist.position)
+        .order_by(SimilarArtist.artist_item_key, SimilarArtist.position)
     ):
         out[SIMILAR].setdefault(key, []).append(name)
     for key, kind, name in await db.execute(
-        select(ItemTag.rating_key, Tag.kind, Tag.name)
+        select(ItemTag.item_key, Tag.kind, Tag.name)
         .join(Tag, Tag.id == ItemTag.tag_id)
         .where(ItemTag.library_id == own.id, Tag.kind.in_(("style", "mood")))
-        .order_by(ItemTag.rating_key, Tag.name)
+        .order_by(ItemTag.item_key, Tag.name)
     ):
         out[STYLES if kind == "style" else MOODS].setdefault(key, []).append(name)
     return out
@@ -144,7 +144,7 @@ async def _filled(db: AsyncSession, own: Library) -> set[tuple[int, str]]:
     return {
         (key, kind)
         for key, kind in await db.execute(
-            select(NetworkFilled.rating_key, NetworkFilled.kind).where(
+            select(NetworkFilled.item_key, NetworkFilled.kind).where(
                 NetworkFilled.library_id == own.id
             )
         )
@@ -446,13 +446,13 @@ async def apply(db: AsyncSession, now: dt.datetime | None = None) -> dict[str, i
             if kind == SIMILAR:
                 await db.execute(
                     delete(SimilarArtist).where(
-                        SimilarArtist.library_id == own.id, SimilarArtist.artist_rating_key == item
+                        SimilarArtist.library_id == own.id, SimilarArtist.artist_item_key == item
                     )
                 )
                 await db.execute(
                     insert(SimilarArtist).values(
                         [
-                            {"library_id": own.id, "artist_rating_key": item, "position": at,
+                            {"library_id": own.id, "artist_item_key": item, "position": at,
                              "name": name[:255]}
                             for at, name in enumerate(names)
                         ]
@@ -463,19 +463,19 @@ async def apply(db: AsyncSession, now: dt.datetime | None = None) -> dict[str, i
                 await db.execute(
                     delete(ItemTag).where(
                         ItemTag.library_id == own.id,
-                        ItemTag.rating_key == item,
+                        ItemTag.item_key == item,
                         ItemTag.tag_id.in_(kinds),
                     )
                 )
                 ids = [await tag(TAG_KIND[kind], name[:255]) for name in names]
                 await db.execute(
                     insert(ItemTag)
-                    .values([{"library_id": own.id, "rating_key": item, "tag_id": i} for i in ids])
+                    .values([{"library_id": own.id, "item_key": item, "tag_id": i} for i in ids])
                     .on_conflict_do_nothing()
                 )
             await db.execute(
                 insert(NetworkFilled)
-                .values(library_id=own.id, rating_key=item, kind=kind)
+                .values(library_id=own.id, item_key=item, kind=kind)
                 .on_conflict_do_nothing()
             )
             out[kind] += 1
@@ -491,7 +491,7 @@ async def ours_now(db: AsyncSession, library_id: int, kind: str, items: list[int
             delete(NetworkFilled).where(
                 NetworkFilled.library_id == library_id,
                 NetworkFilled.kind == kind,
-                NetworkFilled.rating_key.in_(items[start : start + 5000]),
+                NetworkFilled.item_key.in_(items[start : start + 5000]),
             )
         )
 

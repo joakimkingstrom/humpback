@@ -200,12 +200,12 @@ async def owner_listening(app: FastAPI, plex: FakePlex) -> tuple[httpx.AsyncClie
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
         assert user_id
-        await db.execute(update(Artist).where(Artist.rating_key == 100).values(mbid=RADIOHEAD_MBID))
+        await db.execute(update(Artist).where(Artist.item_key == 100).values(mbid=RADIOHEAD_MBID))
         for key, plays in ((100, 50), (101, 10)):
             await db.execute(
                 text(
                     "UPDATE user_item_state SET view_count = :plays"
-                    " WHERE user_id = :user AND rating_key = :key"
+                    " WHERE user_id = :user AND item_key = :key"
                 ),
                 {"plays": plays, "user": user_id, "key": key},
             )
@@ -270,7 +270,7 @@ async def test_live_shows_flow(app: FastAPI, plex: FakePlex) -> None:
     assert [(a["name"], a["headliner"]) for a in festival["artists"]] == [
         ("Portishead", True), ("Radiohead", False),
     ]  # fmt: skip
-    assert festival["artists"][0]["rating_key"] == 101
+    assert festival["artists"][0]["item_key"] == 101
     assert shows["artists"] == [
         {"name": "Radiohead", "shows": 2},
         {"name": "Portishead", "shows": 1},
@@ -383,12 +383,10 @@ async def test_live_unknown_artist_ids(app: FastAPI, plex: FakePlex) -> None:
     unknown = "0103c1cc-4a09-4a5d-a344-56ad99a77193"
     also_unknown = "ffe02aed-ef7e-4736-a186-c2f1dd55ce8d"
     async with get_sessionmaker()() as db:
-        await db.execute(update(Artist).where(Artist.rating_key == 101).values(mbid=unknown))
-        await db.execute(update(Artist).where(Artist.rating_key == 102).values(mbid=also_unknown))
+        await db.execute(update(Artist).where(Artist.item_key == 101).values(mbid=unknown))
+        await db.execute(update(Artist).where(Artist.item_key == 102).values(mbid=also_unknown))
         await db.execute(
-            text(
-                "UPDATE user_item_state SET view_count = 5 WHERE user_id = :u AND rating_key = 102"
-            ),
+            text("UPDATE user_item_state SET view_count = 5 WHERE user_id = :u AND item_key = 102"),
             {"u": user_id},
         )
         await db.commit()

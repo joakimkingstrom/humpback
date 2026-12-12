@@ -250,7 +250,7 @@ async def test_it_plays_rates_and_counts(
         async with get_sessionmaker()() as db:
             found: float | None = await db.scalar(
                 select(UserItemState.user_rating).where(
-                    UserItemState.library_id == sid, UserItemState.rating_key == keys[title]
+                    UserItemState.library_id == sid, UserItemState.item_key == keys[title]
                 )
             )
             return found
@@ -281,7 +281,7 @@ async def test_it_plays_rates_and_counts(
         await rest.ok("scrobble", id=karma, time=at)
     async with get_sessionmaker()() as db:
         plays = list(
-            await db.scalars(select(Listen).where(Listen.rating_key == keys["Karma Police"]))
+            await db.scalars(select(Listen).where(Listen.item_key == keys["Karma Police"]))
         )
     assert [(p.source, p.track_name, int(p.listened_at.timestamp())) for p in plays] == [
         ("own", "Karma Police", at // 1000)
@@ -382,7 +382,7 @@ async def test_what_sounds_alike_and_the_way_between(
     )
     async with get_sessionmaker()() as db:
         for title in titles:
-            db.add(TrackAnalysis(library_id=sid, rating_key=keys[title], audio_id=title))
+            db.add(TrackAnalysis(library_id=sid, item_key=keys[title], audio_id=title))
         await db.commit()
 
     alike = (await rest.ok("getSonicSimilarTracks", id=android, count=2))["sonicMatch"]

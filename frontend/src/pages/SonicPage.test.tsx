@@ -28,8 +28,8 @@ vi.mock('../audio', () => ({
   sampleKey: () => '',
 }))
 
-const track = (rating_key: number, artist: string, title: string) => ({
-  rating_key,
+const track = (item_key: number, artist: string, title: string) => ({
+  item_key,
   artist,
   title,
   album: 'An album',
@@ -171,7 +171,7 @@ beforeEach(() => {
           }
           return json(own)
         case '/api/libraries/1/playlists/search':
-          return json({ artists: [{ rating_key: 101, title: 'Portishead' }], albums: [], tracks: [] })
+          return json({ artists: [{ item_key: 101, title: 'Portishead' }], albums: [], tracks: [] })
         case '/api/libraries/1/sonic/heavier':
           return json(dial)
         case '/api/libraries/1/sonic/heavier/next':

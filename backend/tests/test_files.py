@@ -137,7 +137,7 @@ async def test_scan_and_compare(app: FastAPI, plex: FakePlex, music: Path) -> No
 
     album = (await owner.get(f"{base}/albums/200")).json()
     assert album["scanned"] is True
-    rows = {t["rating_key"]: t for t in album["tracks"]}
+    rows = {t["item_key"]: t for t in album["tracks"]}
     android = rows[300]
     assert android["file"] == "300.flac" and android["format"] == "flac"
     assert android["differences"] == []  # the file agrees with Plex
@@ -156,13 +156,13 @@ async def test_scan_and_compare(app: FastAPI, plex: FakePlex, music: Path) -> No
     assert second["last"]["stats"]["removed"] == 1
     assert second["files"] == 3
     album = (await owner.get(f"{base}/albums/200")).json()
-    assert {t["rating_key"]: t["differences"] for t in album["tracks"]}[301] == []
+    assert {t["item_key"]: t["differences"] for t in album["tracks"]}[301] == []
     # Case counts: "radiohead" isn't "Radiohead".
     tag_flac(music / "300.flac", artist="radiohead")
     os.utime(music / "300.flac", (1, 1_800_000_100))
     await scan()
     album = (await owner.get(f"{base}/albums/200")).json()
-    assert {t["rating_key"]: t["differences"] for t in album["tracks"]}[300] == ["artist"]
+    assert {t["item_key"]: t["differences"] for t in album["tracks"]}[300] == ["artist"]
 
     # Only the server's owner sees files.
     friend, _ = await sign_in(app, plex, "friend-token")
@@ -180,7 +180,7 @@ async def test_editing_tags_with_history_and_undo(
     owner, sid = await owner_with_files(app, music)
     base = f"/api/libraries/{sid}/files"
     album = (await owner.get(f"{base}/albums/200")).json()
-    files = {t["rating_key"]: t["file_id"] for t in album["tracks"]}
+    files = {t["item_key"]: t["file_id"] for t in album["tracks"]}
 
     async def edit(changes: list[dict[str, Any]], description: str | None = None) -> dict[str, Any]:
         resp = await owner.post(
@@ -232,7 +232,7 @@ async def test_editing_tags_with_history_and_undo(
     assert FLAC(music / "301.flac")["title"] == ["Karma Police"]
     assert FLAC(music / "300.flac")["genre"] == ["Alternative", "Rock"]
     album = (await owner.get(f"{base}/albums/200")).json()
-    assert {t["rating_key"]: t["tags"].get("title") for t in album["tracks"]}[301] == "Karma Police"
+    assert {t["item_key"]: t["tags"].get("title") for t in album["tracks"]}[301] == "Karma Police"
 
     # Edited elsewhere since the scan: that change isn't written (a conflict).
     tag_flac(music / "300.flac", composer="Thom Yorke")
@@ -1364,7 +1364,7 @@ async def test_nfo_files_on_album_and_artist_pages(
         for key in (300, 301):
             await db.execute(
                 update(Track)
-                .where(Track.rating_key == key)
+                .where(Track.item_key == key)
                 .values(file_path=f"/m/Radiohead/OK Computer/{key}.flac")
             )
         await db.commit()

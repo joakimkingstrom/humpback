@@ -4,12 +4,12 @@ import { grade, GRADE_PILL, signalPath, summary } from './signalPath'
 
 const flac = {
   item_id: 1,
-  rating_key: 1,
+  item_key: 1,
   title: 'Song',
   artist: null,
   album: null,
-  album_rating_key: null,
-  artist_rating_key: null,
+  album_item_key: null,
+  artist_item_key: null,
   duration_ms: 1000,
   thumb: null,
   codec: 'flac',

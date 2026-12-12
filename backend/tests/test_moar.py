@@ -32,9 +32,7 @@ async def test_moar_by_the_artist(app: FastAPI, plex: FakePlex) -> None:
     url = f"/api/libraries/{sid}/player/moar"
 
     async def moar(exclude: list[int] | None = None) -> Any:
-        return await owner.post(
-            url, json={"rating_key": 300, "exclude": exclude or []}, headers=CSRF
-        )
+        return await owner.post(url, json={"item_key": 300, "exclude": exclude or []}, headers=CSRF)
 
     # Paranoid Android: Radiohead's other songs (Karma Police once, whichever version).
     first = await moar()
@@ -73,8 +71,8 @@ async def test_moar_that_sounds_alike(app: FastAPI, plex: FakePlex, tmp_path: Pa
     ).status_code == 200
     url = f"/api/libraries/{sid}/player/moar"
     # Only Karma Police sounds like Paranoid Android.
-    got = await owner.post(url, json={"rating_key": 300}, headers=CSRF)
+    got = await owner.post(url, json={"item_key": 300}, headers=CSRF)
     assert got.status_code == 200 and got.json()["title"].startswith("Karma Police"), got.text
     # A track that hasn't been analysed: by the artist instead.
-    got = await owner.post(url, json={"rating_key": 302}, headers=CSRF)
+    got = await owner.post(url, json={"item_key": 302}, headers=CSRF)
     assert got.status_code == 200 and got.json()["artist"] == "Radiohead", got.text

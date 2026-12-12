@@ -110,26 +110,24 @@ def _recent_plays(user_id: int, library_id: int, keys: Sequence[int] | None = No
     )
     track, artist = aliased(Track), aliased(Artist)
     found = (
-        select(track.rating_key, func.sum(heard.c.n).label("n"))
+        select(track.item_key, func.sum(heard.c.n).label("n"))
         .select_from(heard)
         .join(track, and_(track.library_id == library_id, track.title_norm == heard.c.track_key))
         .outerjoin(
             artist,
-            and_(
-                artist.library_id == track.library_id, artist.rating_key == track.artist_rating_key
-            ),
+            and_(artist.library_id == track.library_id, artist.item_key == track.artist_item_key),
         )
         .where(or_(heard.c.artist_key == track.artist_key, heard.c.artist_key == artist.name_key))
-        .group_by(track.rating_key)
+        .group_by(track.item_key)
     )
-    return found if keys is None else found.where(track.rating_key.in_(keys))
+    return found if keys is None else found.where(track.item_key.in_(keys))
 
 
 def _has_lyrics(kinds: tuple[str, ...]) -> ColumnElement[bool]:
     """Its files (read for lyrics) have lyrics of one of these kinds."""
     return exists().where(
         MediaFile.library_id == Track.library_id,
-        MediaFile.rating_key == Track.rating_key,
+        MediaFile.item_key == Track.item_key,
         MediaFile.reader >= LYRICS_READER,
         MediaFile.error.is_(None),
         MediaFile.lyrics.in_(kinds),
@@ -233,7 +231,7 @@ async def list_tracks(
     album_kind = func.lower(Album.release_type)
     al = (
         select(
-            Album.rating_key,
+            Album.item_key,
             Album.year,
             Album.title,
             func.lower(Album.title).label("title_lower"),
@@ -251,7 +249,7 @@ async def list_tracks(
     )
     ar = (
         select(
-            Artist.rating_key,
+            Artist.item_key,
             Artist.title,
             func.lower(func.coalesce(Artist.title_sort, Artist.title)).label("sort_name"),
             func.lower(func.btrim(Artist.title)).in_(sorted(VARIOUS)).label("various"),
@@ -274,11 +272,11 @@ async def list_tracks(
             select(*columns)
             .select_from(Track)
             .join(state, cond)
-            .outerjoin(al, al.c.rating_key == Track.album_rating_key)
-            .outerjoin(ar, ar.c.rating_key == Track.artist_rating_key)
+            .outerjoin(al, al.c.item_key == Track.album_item_key)
+            .outerjoin(ar, ar.c.item_key == Track.artist_item_key)
         )
         if recent is not None:
-            found = found.outerjoin(recent, recent.c.rating_key == Track.rating_key)
+            found = found.outerjoin(recent, recent.c.item_key == Track.item_key)
         return found
 
     filters: list[Any] = list(where)
@@ -292,14 +290,14 @@ async def list_tracks(
             )
         )
     for tag_id in tag:
-        tagged = select(ItemTag.rating_key).where(
+        tagged = select(ItemTag.item_key).where(
             ItemTag.library_id == us.library_id, ItemTag.tag_id == tag_id
         )
         filters.append(
             or_(
-                Track.rating_key.in_(tagged),
-                Track.album_rating_key.in_(tagged),
-                Track.artist_rating_key.in_(tagged),
+                Track.item_key.in_(tagged),
+                Track.album_item_key.in_(tagged),
+                Track.artist_item_key.in_(tagged),
             )
         )
     if year_from is not None:
@@ -327,8 +325,8 @@ async def list_tracks(
 
     # A song: its artist and its title without any suffix (each track on its own without one).
     # (Only told apart, never put in order, so compared as bytes: quicker to sort by.)
-    song_artist = func.coalesce(Track.artist_key, sql_cast(Track.artist_rating_key, Text), "")
-    song_title = func.coalesce(Track.title_core, sql_cast(Track.rating_key, Text))
+    song_artist = func.coalesce(Track.artist_key, sql_cast(Track.artist_item_key, Text), "")
+    song_title = func.coalesce(Track.title_core, sql_cast(Track.item_key, Text))
     song = (song_artist.collate("C"), song_title.collate("C"))
     if versions_of is not None:
         # The song's versions: those grouped with it (the same expressions, worked out for it in
@@ -338,7 +336,7 @@ async def list_tracks(
                 select(song_artist, song_title)
                 .select_from(Track)
                 .join(state, cond)
-                .where(*where, Track.rating_key == versions_of)
+                .where(*where, Track.item_key == versions_of)
             )
         ).first()
         if its is None:
@@ -379,7 +377,7 @@ async def list_tracks(
         al.c.title_lower.label("by_album"),
         Track.disc.label("disc"),
         Track.number.label("number"),
-        Track.rating_key.label("rk"),
+        Track.item_key.label("rk"),
     )
     if versions == "one":
         # Each song once. Which of its versions is the one listed: by its album's kind (an
@@ -407,7 +405,7 @@ async def list_tracks(
                         preference,
                         al.c.year.asc().nulls_last(),
                         plays.desc(),
-                        Track.rating_key,
+                        Track.item_key,
                     ),
                 )
                 .label("n"),
@@ -460,7 +458,7 @@ async def list_tracks(
 
     # The page's rows, in the order found.
     by_key = {
-        row[0].rating_key: row
+        row[0].item_key: row
         for row in (
             await db.execute(
                 select(
@@ -477,17 +475,17 @@ async def list_tracks(
                     Album,
                     and_(
                         Album.library_id == Track.library_id,
-                        Album.rating_key == Track.album_rating_key,
+                        Album.item_key == Track.album_item_key,
                     ),
                 )
                 .outerjoin(
                     Artist,
                     and_(
                         Artist.library_id == Track.library_id,
-                        Artist.rating_key == Track.artist_rating_key,
+                        Artist.item_key == Track.artist_item_key,
                     ),
                 )
-                .where(*where, Track.rating_key.in_(keys))
+                .where(*where, Track.item_key.in_(keys))
             )
         ).all()
     }
@@ -497,14 +495,14 @@ async def list_tracks(
     lately = dict((await db.execute(_recent_plays(user.id, us.library_id, keys))).all())
 
     # Each row's genres: its album's, else its artist's.
-    owners = {r[0].album_rating_key for r in rows} | {r[0].artist_rating_key for r in rows}
+    owners = {r[0].album_item_key for r in rows} | {r[0].artist_item_key for r in rows}
     owners.discard(None)
     genre_rows = await db.execute(
-        select(ItemTag.rating_key, Tag.name)
+        select(ItemTag.item_key, Tag.name)
         .join(Tag, Tag.id == ItemTag.tag_id)
         .where(
             ItemTag.library_id == us.library_id,
-            ItemTag.rating_key.in_(owners),
+            ItemTag.item_key.in_(owners),
             Tag.kind == "genre",
         )
         .order_by(Tag.name)
@@ -516,9 +514,9 @@ async def list_tracks(
     # The best lyrics each one's files have (None: none of its files read for them yet).
     found: dict[int, Kind | None] = {}
     lyric_rows = await db.execute(
-        select(MediaFile.rating_key, MediaFile.lyrics).where(
+        select(MediaFile.item_key, MediaFile.lyrics).where(
             MediaFile.library_id == us.library_id,
-            MediaFile.rating_key.in_(keys),
+            MediaFile.item_key.in_(keys),
             MediaFile.reader >= LYRICS_READER,
             MediaFile.error.is_(None),
         )
@@ -531,7 +529,7 @@ async def list_tracks(
     # song each is.
     # (Whose: the file's tag and the lookups, by the Ingest rules: humpback.take_in.)
     cover_rows = await db.execute(
-        select(Track.rating_key, Track.cover_of, SongCover.original_title)
+        select(Track.item_key, Track.cover_of, SongCover.original_title)
         .outerjoin(
             SongCover,
             and_(
@@ -542,7 +540,7 @@ async def list_tracks(
         )
         .where(
             Track.library_id == us.library_id,
-            Track.rating_key.in_(keys),
+            Track.item_key.in_(keys),
             or_(SongCover.artist_key.is_not(None), Track.cover_of.is_not(None)),
         )
     )
@@ -580,33 +578,33 @@ async def list_tracks(
     for track, album, artist_name, n, last, user_rating in rows:
         items.append(
             TrackRow(
-                rating_key=track.rating_key,
+                item_key=track.item_key,
                 title=track.title,
                 artist=artist_name,
-                artist_rating_key=track.artist_rating_key,
+                artist_item_key=track.artist_item_key,
                 album_title=album.title if album else None,
-                album_rating_key=track.album_rating_key,
+                album_item_key=track.album_item_key,
                 album_thumb=album.thumb if album else None,
                 year=album.year if album else None,
                 disc=track.disc,
                 number=track.number,
                 duration_ms=track.duration_ms,
                 plays=n,
-                recent_plays=int(lately.get(track.rating_key, 0)),
+                recent_plays=int(lately.get(track.item_key, 0)),
                 last_played=last,
                 user_rating=user_rating,
                 added_at=track.added_at,
                 popularity=track.popularity,
                 genres=(
-                    genres.get(track.album_rating_key or -1)
-                    or genres.get(track.artist_rating_key or -1)
+                    genres.get(track.album_item_key or -1)
+                    or genres.get(track.artist_item_key or -1)
                     or []
                 )[:GENRES],
                 format=track.file_format,
                 size=track.file_size,
-                lyrics=((found[track.rating_key] or "none") if track.rating_key in found else None),
-                versions=count_of.get(track.rating_key, 1),
-                cover_of=cover_ofs.get(track.rating_key),
+                lyrics=((found[track.item_key] or "none") if track.item_key in found else None),
+                versions=count_of.get(track.item_key, 1),
+                cover_of=cover_ofs.get(track.item_key),
             )
         )
     return TrackListPage(

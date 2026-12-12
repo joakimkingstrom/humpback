@@ -69,18 +69,16 @@ async def test_track_lists_for_the_crate(app: FastAPI, plex: FakePlex) -> None:
     see (or that don't exist) are left out."""
     owner, sid = await owner_with_own_library(app)
     every = (await owner.get(f"/api/libraries/{sid}/library/albums")).json()["items"]
-    keys = {a["title"]: a["rating_key"] for a in every}
+    keys = {a["title"]: a["item_key"] for a in every}
     asked = [keys["OK Computer"], keys["Dummy"], 999_999]
     resp = await owner.get(f"/api/libraries/{sid}/library/tracklists", params={"albums": asked})
     assert resp.status_code == 200, resp.text
     found = resp.json()["albums"]
-    assert [a["rating_key"] for a in found] == asked[:2]
+    assert [a["item_key"] for a in found] == asked[:2]
     album = (await owner.get(f"/api/libraries/{sid}/library/albums/{keys['OK Computer']}")).json()
     assert [t["title"] for t in found[0]["tracks"]] == [t["title"] for t in album["tracks"]]
-    assert set(found[0]["tracks"][0]) == {"rating_key", "title", "duration_ms", "disc", "number"}
-    assert [t["rating_key"] for t in found[0]["tracks"]] == [
-        t["rating_key"] for t in album["tracks"]
-    ]
+    assert set(found[0]["tracks"][0]) == {"item_key", "title", "duration_ms", "disc", "number"}
+    assert [t["item_key"] for t in found[0]["tracks"]] == [t["item_key"] for t in album["tracks"]]
     # With the record label, as the album has it.
     assert found[0]["studio"] == album["studio"]
     too_many = {"albums": list(range(61))}
@@ -125,7 +123,7 @@ async def test_where_albums_stand_among_those_played(app: FastAPI, plex: FakePle
         for key, plays in ((200, 10), (201, 3), (202, 1)):  # the fourth, Secret Album, isn't played
             await db.execute(
                 update(UserItemState)
-                .where(UserItemState.item_type == "album", UserItemState.rating_key == key)
+                .where(UserItemState.item_type == "album", UserItemState.item_key == key)
                 .values(view_count=plays, listens=0)
             )
         await db.commit()

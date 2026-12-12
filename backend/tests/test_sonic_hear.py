@@ -31,7 +31,7 @@ async def analysed() -> int:
         library_id = await db.scalar(select(Library.id))
         assert library_id is not None
         for key in (300, 301, 303, 304, 305):
-            db.add(TrackAnalysis(library_id=library_id, rating_key=key, audio_id=audio(key)))
+            db.add(TrackAnalysis(library_id=library_id, item_key=key, audio_id=audio(key)))
         heard = {
             (303, HAMMOND): "0000077777",
             (304, HAMMOND): "0000000040",
@@ -107,7 +107,7 @@ async def test_answering_and_the_tally(app: FastAPI, plex: FakePlex) -> None:
         assert got.status_code == 200, got.text
         found = got.json()
         assert found["seconds"] == 10 and found["start_ms"] % 10_000 == 0
-        key = found["track"]["rating_key"]
+        key = found["track"]["item_key"]
         seen.append(key)
         # (This listener hears the Hammond in Lucky, 303, and in Karma Police, 301.)
         answer = await owner.post(

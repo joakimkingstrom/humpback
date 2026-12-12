@@ -17,7 +17,7 @@ class TagOut(BaseModel):
 
 
 class ArtistSummary(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
     thumb: str | None
     popularity: int | None
@@ -31,7 +31,7 @@ class ArtistSummary(BaseModel):
 
 class CoverStatArtist(BaseModel):
     name: str
-    rating_key: int | None = Field(description="Their page, when they're in the library.")
+    item_key: int | None = Field(description="Their page, when they're in the library.")
     thumb: str | None
     songs: int = Field(
         description="Covers: how many songs of theirs are covers / of theirs covered."
@@ -44,7 +44,7 @@ class CoverStatArtist(BaseModel):
 class CoverStatSong(BaseModel):
     title: str
     artist: str | None = Field(description="Whose song it is.")
-    artist_rating_key: int | None
+    artist_item_key: int | None
     versions: int = Field(description="Covers of it in the library.")
     artists: int = Field(description="By how many different artists.")
 
@@ -59,7 +59,7 @@ class CoverStatsOut(BaseModel):
 
 
 class SeenLiveArtist(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
     thumb: str | None
     tracks: int = Field(description="Songs by them in the library.")
@@ -97,7 +97,7 @@ LyricsKind = Literal["word", "synced", "plain", "instrumental", "none"]
 
 
 class AlbumSummary(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
     year: int | None
     thumb: str | None
@@ -127,12 +127,12 @@ class AlbumSummary(BaseModel):
 
 
 class TagAlbum(AlbumSummary):
-    artist_rating_key: int | None
+    artist_item_key: int | None
     artist_title: str | None
 
 
 class AppearsOnSong(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
 
 
@@ -187,21 +187,21 @@ class CoverOf(BaseModel):
     url: str | None = Field(description="The original on the source.")
     cover_url: str | None = Field(description="This recording on the source.")
     source: str = Field(description="secondhandsongs | musicbrainz")
-    artist_rating_key: int | None = Field(
+    artist_item_key: int | None = Field(
         default=None, description="The original artist, when they're in the library."
     )
-    original_rating_key: int | None = Field(
+    original_item_key: int | None = Field(
         default=None,
         description="The original song in the library (its oldest release), when it's there.",
     )
-    original_album_rating_key: int | None = Field(default=None, description="Its album.")
+    original_album_item_key: int | None = Field(default=None, description="Its album.")
     original_versions: int = Field(
         default=0, description="Releases of the original song in the library."
     )
 
 
 class TrackOut(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
     original_title: str | None
     disc: int | None
@@ -210,10 +210,10 @@ class TrackOut(BaseModel):
     popularity: int | None
     user_rating: float | None
     plays: int
-    album_rating_key: int | None
+    album_item_key: int | None
     album_title: str | None
     album_thumb: str | None
-    artist_rating_key: int | None = Field(
+    artist_item_key: int | None = Field(
         default=None, description="The album's artist (Plex's grandparent), for the song's menu."
     )
     listens: int = Field(default=0, description="Your listens of this song (all sources).")
@@ -236,12 +236,12 @@ class TrackCover(BaseModel):
 class TrackRow(BaseModel):
     """A row on Play's Tracks page: everything its columns can show."""
 
-    rating_key: int
+    item_key: int
     title: str
     artist: str | None = Field(description="The track's own artist, else its album's.")
-    artist_rating_key: int | None = Field(description="The album's artist.")
+    artist_item_key: int | None = Field(description="The album's artist.")
     album_title: str | None
-    album_rating_key: int | None
+    album_item_key: int | None
     album_thumb: str | None
     year: int | None = Field(description="Its album's year.")
     disc: int | None
@@ -292,9 +292,9 @@ class TrackListPage(BaseModel):
 
 
 class SongVersion(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
-    album_rating_key: int | None
+    album_item_key: int | None
     album_title: str | None
     album_thumb: str | None
     year: int | None
@@ -309,11 +309,11 @@ class SameTitleSong(BaseModel):
     """A song in the library with the title a cover is of, by another artist (its oldest
     release)."""
 
-    rating_key: int
+    item_key: int
     title: str
     artist: str | None
-    artist_rating_key: int | None
-    album_rating_key: int | None
+    artist_item_key: int | None
+    album_item_key: int | None
     album_title: str | None
     album_thumb: str | None
     year: int | None
@@ -333,7 +333,7 @@ class CoverOriginalsOut(BaseModel):
 
 
 class CoverOriginalIn(BaseModel):
-    rating_key: int | None = Field(
+    item_key: int | None = Field(
         description="The library song that's the original; None: none of them (no artist)."
     )
     cover: bool = Field(
@@ -349,11 +349,11 @@ class SongVersionsOut(BaseModel):
 
 
 class SearchHit(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
     thumb: str | None
     subtitle: str | None = Field(description="Albums and songs: the artist (songs: · album).")
-    album_rating_key: int | None = Field(default=None, description="Songs: their album.")
+    album_item_key: int | None = Field(default=None, description="Songs: their album.")
 
 
 class LibrarySearchOut(BaseModel):
@@ -364,7 +364,7 @@ class LibrarySearchOut(BaseModel):
 
 class SimilarArtistOut(BaseModel):
     name: str
-    rating_key: int | None  # set when the artist is in your library
+    item_key: int | None  # set when the artist is in your library
 
 
 class SonicOwnDialNameOut(BaseModel):
@@ -428,7 +428,7 @@ class TrackSoundOut(BaseModel):
 
 
 class SoundsLikeOut(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
     artist: str | None
     album: str | None
@@ -467,7 +467,7 @@ class SonicCompareOut(BaseModel):
 
 
 class SonicRoundTrackOut(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
     artist: str | None
     album: str | None
@@ -814,7 +814,7 @@ class SonicOwnDialIn(BaseModel):
 
 
 class SonicDialArtistOut(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
 
 
@@ -876,7 +876,7 @@ class ArtistLinksOut(BaseModel):
     """An artist in the library, and how many of the library's other artists are similar to
     it (by Plex's similar lists, either way: they list it, or it lists them)."""
 
-    rating_key: int
+    item_key: int
     title: str
     thumb: str | None
     links: int
@@ -900,7 +900,7 @@ class ScrobbledChoiceOut(BaseModel):
     name: str
     hidden: bool
     library_id: int | None = None
-    rating_key: int | None = None
+    item_key: int | None = None
     linked_to: str | None = Field(default=None, description="The library artist's name.")
 
 
@@ -909,11 +909,11 @@ class ScrobbledChoiceIn(BaseModel):
     name: str = Field(min_length=1, max_length=500)
     choice: Literal["hide", "link", "clear"]
     library_id: int | None = Field(default=None, description="Linking: the server (yours).")
-    rating_key: int | None = Field(default=None, description="Linking: the library artist.")
+    item_key: int | None = Field(default=None, description="Linking: the library artist.")
 
 
 class NewsArtistOut(BaseModel):
-    rating_key: int
+    item_key: int
     name: str
 
 
@@ -1004,15 +1004,15 @@ class ItemListensOut(BaseModel):
 class ArtistCover(BaseModel):
     """A song by the artist that's a cover (its oldest release in the library)."""
 
-    rating_key: int
+    item_key: int
     title: str
     artist: str | None = Field(
         default=None,
         description="Who the song credits, when that isn't the artist whose page it is (Various"
         ' Artists, "Radiohead & Friends").',
     )
-    artist_rating_key: int | None = None
-    album_rating_key: int | None
+    artist_item_key: int | None = None
+    album_item_key: int | None
     album_title: str | None
     year: int | None
     cover_of: CoverOf
@@ -1022,18 +1022,18 @@ class CoveredSong(BaseModel):
     """The artist's song, covered by someone else in the library (the cover's oldest
     release)."""
 
-    rating_key: int
+    item_key: int
     title: str
     artist: str | None = Field(description="Who covered it.")
-    artist_rating_key: int | None
-    album_rating_key: int | None
+    artist_item_key: int | None
+    album_item_key: int | None
     album_title: str | None
     year: int | None
     original_title: str | None = Field(description="The song as the artist recorded it.")
-    original_rating_key: int | None = Field(
+    original_item_key: int | None = Field(
         default=None, description="The artist's own recording in the library (oldest release)."
     )
-    original_album_rating_key: int | None = None
+    original_album_item_key: int | None = None
     original_versions: int = Field(default=0, description="Releases of it in the library.")
     cover_url: str | None = Field(description="The cover on its source.")
     source: str
@@ -1111,7 +1111,7 @@ class ArtistDetail(ArtistSummary):
 class SourceSong(BaseModel):
     """A song on the album, as the album has it."""
 
-    rating_key: int
+    item_key: int
     title: str
     disc: int | None
     number: int | None
@@ -1120,7 +1120,7 @@ class SourceSong(BaseModel):
 class SongSource(BaseModel):
     """A release a live album's or a compilation's songs first came out on."""
 
-    rating_key: int
+    item_key: int
     title: str
     artist: str | None = Field(description="Its album artist.")
     year: int | None
@@ -1145,7 +1145,7 @@ class AlbumDetail(AlbumSummary):
     )
     released: dt.date | None
     studio: str | None
-    artist_rating_key: int | None
+    artist_item_key: int | None
     artist_title: str | None
     tags: list[TagOut]
     tracks: list[TrackOut]
@@ -1165,7 +1165,7 @@ class AlbumDetail(AlbumSummary):
 class RecentItem(BaseModel):
     """An album or artist recently added to Plex."""
 
-    rating_key: int
+    item_key: int
     title: str
     subtitle: str | None = Field(description="Albums: the artist.")
     thumb: str | None
@@ -1173,7 +1173,7 @@ class RecentItem(BaseModel):
 
 
 class ArtistNeighbourOut(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
 
 
@@ -1192,7 +1192,7 @@ class BandMemberOut(BaseModel):
     end: str | None = Field(description="When they left; None while they're in the band.")
     current: bool
     founder: bool
-    rating_key: int | None = Field(description="Their own artist page in the library, if any.")
+    item_key: int | None = Field(description="Their own artist page in the library, if any.")
     bio: str | None = Field(description="The start of their English Wikipedia article.")
     page_url: str | None = Field(description="That article.")
     photo: str | None = Field(description="Their photo (from Wikimedia Commons): an API path.")
@@ -1207,7 +1207,7 @@ class BandMembersOut(BaseModel):
 
 
 class TracklistTrack(BaseModel):
-    rating_key: int
+    item_key: int
     title: str
     duration_ms: int | None
     disc: int | None
@@ -1215,7 +1215,7 @@ class TracklistTrack(BaseModel):
 
 
 class AlbumTracklist(BaseModel):
-    rating_key: int
+    item_key: int
     studio: str | None = Field(default=None, description="The record label, as Plex has it.")
     tracks: list[TracklistTrack]
 
@@ -1229,7 +1229,7 @@ class TracklistsOut(BaseModel):
 class MergeSide(BaseModel):
     """One of two artists or albums that may be the same."""
 
-    rating_key: int
+    item_key: int
     title: str
     artist: str | None = Field(None, description="An album's artist.")
     year: int | None = None

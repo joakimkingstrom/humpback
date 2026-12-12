@@ -79,7 +79,7 @@ async def test_texts_several_servers_give_alike_are_taken_and_checked(
     async with get_sessionmaker()() as db:
         # Portishead has a text of its own: nothing is wanted for it.
         await db.execute(
-            text("UPDATE artists SET summary = 'Their own words.' WHERE rating_key = :k"),
+            text("UPDATE artists SET summary = 'Their own words.' WHERE item_key = :k"),
             {"k": artists["Portishead"]},
         )
         await db.execute(text("UPDATE artists SET summary = NULL WHERE title = 'Radiohead'"))

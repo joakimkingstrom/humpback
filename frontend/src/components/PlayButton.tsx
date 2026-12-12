@@ -7,7 +7,7 @@ import { Tooltip } from './Tooltip'
  * `kind`, the song for a rating card (an album's or artist's popular song). */
 export function PlayButton({
   libraryId,
-  ratingKey,
+  itemKey,
   title,
   size = 'size-8',
   kind,
@@ -15,7 +15,7 @@ export function PlayButton({
   onStop,
 }: {
   libraryId: number
-  ratingKey: number
+  itemKey: number
   title: string
   size?: string
   kind?: GameMode
@@ -24,7 +24,7 @@ export function PlayButton({
   onStop?: () => void
 }) {
   const audio = useAudio()
-  const key = kind ? sampleKey(libraryId, kind, ratingKey) : `track:${libraryId}:${ratingKey}`
+  const key = kind ? sampleKey(libraryId, kind, itemKey) : `track:${libraryId}:${itemKey}`
   const mine = audio.key === key
   const loading = mine && audio.status === 'loading'
   const playing = mine && audio.status === 'playing'
@@ -44,7 +44,7 @@ export function PlayButton({
           }
           unlockAudio()
           if (onPlay) onPlay()
-          else void (kind ? playSample(libraryId, kind, ratingKey) : playTrack(libraryId, ratingKey))
+          else void (kind ? playSample(libraryId, kind, itemKey) : playTrack(libraryId, itemKey))
         }}
         className={`pop-outline flex ${size} shrink-0 items-center justify-center rounded-full ${
           playing ? 'bg-accent text-on-accent' : 'bg-surface-2 text-text hover:bg-border'

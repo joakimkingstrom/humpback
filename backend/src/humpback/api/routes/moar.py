@@ -33,7 +33,7 @@ async def moar_pick(
         client,
         us,
         user.id,
-        body.rating_key,
+        body.item_key,
         prefs.moar_mode,
         prefs.moar_pick,
         set(body.exclude),
@@ -41,7 +41,7 @@ async def moar_pick(
     )
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "MOAR! has nothing new to add for this one")
-    return MoarOut(rating_key=found.rating_key, title=found.title, artist=found.artist)
+    return MoarOut(item_key=found.item_key, title=found.title, artist=found.artist)
 
 
 @router.get("/seen", response_model=MoarSeenOut)

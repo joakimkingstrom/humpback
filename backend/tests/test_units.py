@@ -138,7 +138,7 @@ def test_track_row_and_tags() -> None:
         section_key="3",
         seen=seen,
     )
-    assert row["rating_key"] == 42
+    assert row["item_key"] == 42
     assert row["popularity"] == 1234
     assert row["mbid"] == "abc"
     assert row["title_norm"] == "song"
