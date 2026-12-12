@@ -11,6 +11,7 @@ import { Dialog } from './Dialog'
 import { SyncPanel } from './library'
 import { pillClass } from './looks'
 import { PlexSync } from './PlexSync'
+import { PlexFiles } from './PlexFiles'
 import { Select } from './Select'
 import { Button, Notice, ProgressBar, Spinner } from './ui'
 
@@ -364,12 +365,14 @@ function FolderRead({ own, reading }: { own: Schemas['OwnLibraryOut']; reading: 
   )
 }
 
-/** Plex's tags (titles, artists, albums, genres…) written into the files, for a Plex library
- * whose folder is known here: the same tool as in Settings, tucked away until asked for. */
+/** Plex's tags (titles, artists, albums, genres…) written into the files: the same tool as in
+ * Settings, tucked away until asked for. It needs the Plex library's folder known here and
+ * its files read: set up here where it isn't. */
 function PlexTags({ serverId }: { serverId: number }) {
   const summary = useFilesSummary(serverId)
   const [open, setOpen] = useState(false)
-  if (!summary.data?.mapped || !summary.data.files) return null
+  if (!summary.data) return null
+  const ready = summary.data.mapped && summary.data.files > 0
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -381,10 +384,12 @@ function PlexTags({ serverId }: { serverId: number }) {
           </span>
         </span>
         <Button size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? 'Hide' : 'Choose tags'}
+          {open ? 'Hide' : ready ? 'Choose tags' : 'Set up'}
         </Button>
       </div>
-      {open && <PlexSync serverId={serverId} scope="library" canWrite={summary.data.tag_editing} />}
+      {/* (Not set up yet: where Plex's folder is here, its files read, changing them allowed. Then the tags.) */}
+      {open && (!ready || !summary.data.tag_editing) && <PlexFiles serverId={serverId} />}
+      {open && ready && <PlexSync serverId={serverId} scope="library" canWrite={summary.data.tag_editing} />}
     </div>
   )
 }

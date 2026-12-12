@@ -11,6 +11,7 @@ import { fontPreviewUrl, useEditFonts, useFanartKey, useFontCatalogue, useFonts,
 import { Segmented } from '../components/Segmented'
 import { ArtworkSummaryCard } from '../components/FileArtwork'
 import { PlexSync } from '../components/PlexSync'
+import { PlexFiles } from '../components/PlexFiles'
 import { CoverTags } from '../components/CoverTags'
 import { UnknownFiles } from '../components/UnknownFiles'
 import { useFilesSummary } from '../api/files'
@@ -634,14 +635,31 @@ export function CoverTagsCard({ serverId }: { serverId: number }) {
 
 export function PlexSyncCard({ serverId }: { serverId: number }) {
   const summary = useFilesSummary(serverId)
-  if (!summary.data?.mapped || !summary.data.files) return null
+  const ready = Boolean(summary.data?.mapped && summary.data.files)
+  // (Set up already: the set-up is tucked away.)
+  const [setUp, setSetUp] = useState(false)
+  if (!summary.data) return null
   return (
-    <Card title="Plex's metadata">
+    <Card
+      title="Plex's metadata"
+      action={
+        ready && (
+          <Button size="sm" variant="ghost" aria-expanded={setUp} onClick={() => setSetUp(!setUp)}>
+            {setUp ? 'Hide the set-up' : 'Set-up'}
+          </Button>
+        )
+      }
+    >
       <p className="mb-3 text-sm text-muted">
-        Make your files' tags match Plex across the whole library (for one artist: on their page). Only tags that differ are changed, and
-        the whole run can be undone.
+        Make your files' tags match Plex across the whole library, before the folder is read into Humpback's own. Only tags that differ are
+        changed, and the whole run can be undone.
       </p>
-      <PlexSync serverId={serverId} scope="library" canWrite={summary.data.tag_editing} />
+      {(!ready || setUp) && <PlexFiles serverId={serverId} />}
+      {ready && (
+        <div className={setUp ? 'mt-4 border-t border-border pt-4' : undefined}>
+          <PlexSync serverId={serverId} scope="library" canWrite={summary.data.tag_editing} />
+        </div>
+      )}
     </Card>
   )
 }

@@ -27,6 +27,14 @@ export function useFilesSummary(serverId: number) {
   })
 }
 
+export function useStartScan(serverId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => unwrap(api.POST('/api/servers/{server_id}/files/scans', { params: { path: { server_id: serverId } } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: filesKeys.summary(serverId) }),
+  })
+}
+
 export function useAlbumFiles(serverId: number, albumKey: number, enabled: boolean) {
   return useQuery({
     queryKey: filesKeys.album(serverId, albumKey),
@@ -43,6 +51,20 @@ export function useAlbumFiles(serverId: number, albumKey: number, enabled: boole
 export type TagChangeSet = Schemas['TagChangeSetOut']
 export type TagChange = Schemas['TagChangeOut']
 export type TagEdit = Schemas['TagEditChange']
+
+export function useSetTagEditing(serverId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (on: boolean) =>
+      unwrap(
+        api.PUT('/api/servers/{server_id}/files/settings', {
+          params: { path: { server_id: serverId } },
+          body: { tag_editing: on },
+        }),
+      ),
+    onSuccess: (data) => qc.setQueryData(filesKeys.summary(serverId), data),
+  })
+}
 
 const busy = (sets: TagChangeSet[] | undefined) => sets?.some((s) => s.status === 'queued' || s.status === 'running')
 
