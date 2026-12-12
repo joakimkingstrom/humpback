@@ -467,7 +467,9 @@ export function ServersPage({ firstRun = false, bare = false }: { firstRun?: boo
   return (
     <>
       {bare ? null : firstRun ? (
-        <PageTitle subtitle="Connect a Plex server and pick the music library Humpback should work with.">Get started</PageTitle>
+        <PageTitle subtitle="Humpback plays from a music folder of its own. A Plex server can be connected to bring things over from.">
+          Get started
+        </PageTitle>
       ) : (
         <p className="mb-4 text-sm text-muted">Plex servers connected to Humpback.</p>
       )}

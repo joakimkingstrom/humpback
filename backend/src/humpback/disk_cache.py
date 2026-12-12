@@ -1,5 +1,5 @@
 """Folders under the data folder that only hold what can be made again (clips, conversions,
-covers from Plex): kept under a size, the files least recently used going first."""
+sized pictures): kept under a size, the files least recently used going first."""
 
 from __future__ import annotations
 

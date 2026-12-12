@@ -86,7 +86,7 @@ class OwnItem(Base):
     """An item's key in a library of Humpback's own (humpback.own_library): given once,
     by what the item is (`identity`: a MusicBrainz id, or its names), never by where its file
     is, and kept when the item goes, so what hangs on the key survives renaming, moving and
-    coming back. One run of numbers for artists, albums and tracks, as Plex's keys are."""
+    coming back. One run of numbers for artists, albums and tracks, one never used twice."""
 
     __tablename__ = "own_items"
     __table_args__ = (UniqueConstraint("library_id", "kind", "identity"),)
@@ -250,7 +250,7 @@ class Track(_LibraryItem, Base):
     artist_key: Mapped[str | None] = mapped_column(Text)
     part_key: Mapped[str | None] = mapped_column(Text)
     file_path: Mapped[str | None] = mapped_column(Text)
-    file_size: Mapped[int | None] = mapped_column(BigInteger)  # bytes, as Plex has the file
+    file_size: Mapped[int | None] = mapped_column(BigInteger)  # bytes
     # Worked out by Postgres whenever the row is written, so they're never out of date and
     # the Tracks page doesn't run a regular expression over every track for each request.
     # The file's type, from its name ("…/01 Angel.flac": "flac").
@@ -286,7 +286,7 @@ class ItemTag(Base):
 
 
 class ArtistArea(Base):
-    """Where an artist is from, as MusicBrainz says (for artists Plex has no country for).
+    """Where an artist is from, as MusicBrainz says (for artists the library has no country for).
     Shared by every server: keyed by MusicBrainz ID ("mbid:…") or normalised name
     ("name:…"). A None country was looked up and not found (tried again after a while)."""
 
@@ -382,7 +382,7 @@ class AlbumColour(Base):
 
 
 class AlbumCover(Base):
-    """An album cover's size in Plex (measured by the worker, for Library → Edit →
+    """An album cover's size (measured by the worker, for Library → Edit →
     Album covers), and what's been done about it."""
 
     __tablename__ = "album_covers"
@@ -391,12 +391,12 @@ class AlbumCover(Base):
         ForeignKey("libraries.id", ondelete="CASCADE"), primary_key=True
     )
     item_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    # The Plex image measured (a new one is measured again); null size: unreadable.
+    # The picture measured (a new one is measured again); null size: unreadable.
     thumb: Mapped[str | None] = mapped_column(Text)
     width: Mapped[int | None]
     height: Mapped[int | None]
     checked_at: Mapped[dt.datetime | None]
-    # MusicBrainz release group found by name (when Plex has no MBID for the album).
+    # MusicBrainz release group found by name (when the library has no MBID for the album).
     mbid: Mapped[str | None] = mapped_column(String(64))
     # "This one's fine": left out of the lists of covers to improve.
     kept: Mapped[bool] = mapped_column(default=False)
@@ -430,13 +430,13 @@ class UserItemState(Base):
     item_key: Mapped[int] = mapped_column(BigInteger)
     item_type: Mapped[str] = mapped_column(String(8))  # artist | album | track
     section_key: Mapped[str] = mapped_column(String(16))
-    user_rating: Mapped[float | None] = mapped_column(Float)  # 0-10, like Plex
+    user_rating: Mapped[float | None] = mapped_column(Float)  # 0-10 (half stars)
     view_count: Mapped[int] = mapped_column(default=0)
     skip_count: Mapped[int] = mapped_column(default=0)
     last_viewed_at: Mapped[dt.datetime | None]
     last_rated_at: Mapped[dt.datetime | None]
     seen_at: Mapped[dt.datetime]
-    # The user's listens from Humpback's history (Plex plays + imports), matched by name.
+    # The user's listens from Humpback's history (plays here, Plex's and imports), matched by name.
     listens: Mapped[int] = mapped_column(default=0, server_default="0")
     # Tracks: the user's latest listen in that history, matched the same way.
     last_listened_at: Mapped[dt.datetime | None]

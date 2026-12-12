@@ -20,7 +20,7 @@ import { Button, Card, Notice, Spinner } from './ui'
  * It opens by itself, once a visit, until there's a library (Later puts it off till the next
  * visit), and from the library pages' "Get started" button. Someone who isn't an admin has
  * only the steps that are theirs: the library, where there's a Plex server of their own to
- * connect, and their history.
+ * bring their ratings and plays over from, and their history.
  */
 
 const LATER = 'humpback-get-started-later'
@@ -39,7 +39,7 @@ function steps(admin: boolean, ready: boolean, own: boolean): Step[] {
       name: 'Your music',
       about: admin
         ? 'Point Humpback at your music folder: everything works from that.'
-        : 'Connect a Plex server and pick its music library: everything works from that.',
+        : 'The music here is this server’s library. Coming from Plex? Connect your server to bring your own ratings and play counts with you.',
       body: (
         <>
           <ServersPage bare />

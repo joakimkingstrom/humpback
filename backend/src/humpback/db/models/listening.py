@@ -56,7 +56,7 @@ class ListenImport(Base):
 
 
 class Listen(Base):
-    """One play by one user, from Plex or an imported history.
+    """One play by one user: played here, read from Plex, or from an imported history.
 
     Listens keep the names they were played under (plus normalised keys), so plays of
     music that isn't, or is no longer, in a library still count.
@@ -136,7 +136,7 @@ class HistoryCursor(Base):
 
 
 class ListenBrainzLink(TimestampMixin, Base):
-    """A user's ListenBrainz account, for scrobbling their new Plex plays."""
+    """A user's ListenBrainz account, for scrobbling their new plays."""
 
     __tablename__ = "listenbrainz_links"
 
@@ -181,7 +181,7 @@ class RatingEvent(Base):
 
 
 class PlaySession(Base):
-    """A track noted as it played (by the player's own reports; once, polled from Plex), to
+    """A track noted as it played (by the player's own reports), to
     tell finished plays from skips and to know the player and where it played from."""
 
     __tablename__ = "play_sessions"
@@ -259,7 +259,7 @@ class ScrobbledArtistChoice(Base):
 
 
 class ScrobbleTarget(Base):
-    """Another service a user's new Plex plays are sent to: Last.fm, a ListenBrainz-compatible
+    """Another service a user's new plays are sent to: Last.fm, a ListenBrainz-compatible
     server (Maloja, Koito, Multi-Scrobbler…) or Libre.fm (or another GNU FM server)."""
 
     __tablename__ = "scrobble_targets"

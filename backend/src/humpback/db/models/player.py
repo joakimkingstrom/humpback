@@ -66,8 +66,8 @@ class GameRound(Base):
 
 class SavedSession(Base):
     """A session saved for later (Play: "Save this session"): what was playing, where in it,
-    and the songs after it. Kept a week. Plex's queue id carries a radio on if Plex still has
-    the queue; the songs are what plays if it doesn't. A station of Humpback's is kept as
+    and the songs after it. Kept a week. The queue's id carries a radio on if the queue is
+    still there; the songs are what plays if it doesn't. A station of Humpback's is kept as
     it was (what it plays, what it has played, how long it had been on)."""
 
     __tablename__ = "saved_sessions"
@@ -130,8 +130,8 @@ class MoarAdded(Base):
 
 
 class OwnQueue(Base):
-    """A play queue of a library of Humpback's own (humpback.own_queues): what Plex keeps
-    for its libraries. One person's, on any of their players."""
+    """A play queue of a library of Humpback's own (humpback.own_queues). One
+    person's, on any of their players."""
 
     __tablename__ = "own_queues"
     __table_args__ = (Index("ix_own_queues_user", "user_id", "used_at"),)
@@ -139,7 +139,7 @@ class OwnQueue(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    # Goes up with every change, as Plex's does.
+    # Goes up with every change.
     version: Mapped[int] = mapped_column(default=1)
     selected_item_id: Mapped[int | None] = mapped_column(BigInteger)
     shuffled: Mapped[bool] = mapped_column(default=False)
@@ -156,8 +156,8 @@ class OwnQueue(Base):
 
 
 class OwnPlaylist(Base):
-    """A playlist of a library of Humpback's own (humpback.own_playlists): what Plex
-    keeps for its libraries. One person's. Its id is a key from `own_items`."""
+    """A playlist of a library of Humpback's own (humpback.own_playlists). One
+    person's. Its id is a key from `own_items`."""
 
     __tablename__ = "own_playlists"
     __table_args__ = (Index("ix_own_playlists_user", "user_id", "library_id"),)

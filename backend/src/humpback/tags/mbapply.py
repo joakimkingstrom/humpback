@@ -5,8 +5,9 @@ Files are matched to the release's tracks by disc and track number, title and le
 person can change any match before applying). Only tags that differ are changed: "2" already
 is track 2, and a full date isn't replaced by just its year.
 
-Genres come from Plex (MusicBrainz's are free-form tags), so the files agree with the album
-page afterwards. A release without a date gets its first release date, or Plex's year.
+Genres come from the library (MusicBrainz's are free-form tags), so the files agree with the
+album page afterwards. A release without a date gets its first release date, or the library's
+year.
 """
 
 from __future__ import annotations
@@ -84,10 +85,10 @@ def wanted(
     release: Release,
     track: ReleaseTrack,
     genres: list[str] | None = None,
-    plex_year: int | None = None,
+    library_year: int | None = None,
 ) -> dict[str, Any]:
     """Every tag a release track gives a file (genres and, failing the release's dates, the
-    year: Plex's album)."""
+    year: the library's album)."""
     return {
         "title": track.title,
         "artist": track.artist,
@@ -95,7 +96,9 @@ def wanted(
         "albumartist": release.artist,
         "tracknumber": (track.position, release.tracks_on(track.disc)),
         "discnumber": (track.disc, release.discs),
-        "date": release.date or release.original_date or (str(plex_year) if plex_year else None),
+        "date": release.date
+        or release.original_date
+        or (str(library_year) if library_year else None),
         "originaldate": release.original_date,
         "genre": list(genres or []),
         "releasecountry": release.country,

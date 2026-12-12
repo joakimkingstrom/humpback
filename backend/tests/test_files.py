@@ -513,7 +513,7 @@ def test_matching_files_to_release_tracks() -> None:
     undated = Release(
         "rel", "OK Computer", "Radiohead", "a", None, None, "GB", "g", 1, None, tracks
     )  # type: ignore[arg-type]
-    assert wanted(undated, tracks[1], plex_year=1997)["date"] == "1997"
+    assert wanted(undated, tracks[1], library_year=1997)["date"] == "1997"
     assert wanted(undated, tracks[1])["date"] is None
 
 

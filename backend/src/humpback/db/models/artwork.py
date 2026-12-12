@@ -34,7 +34,7 @@ class ArtistArtwork(Base):
     source: Mapped[str | None] = mapped_column(String(16))
     source_url: Mapped[str | None] = mapped_column(Text)
     settings: Mapped[dict[str, Any]] = mapped_column(default=dict)
-    # MusicBrainz ID found by name when Plex has none.
+    # MusicBrainz ID found by name when the library has none.
     mbid: Mapped[str | None] = mapped_column(String(36))
     image_sha256: Mapped[str | None] = mapped_column(String(64))
     applied_at: Mapped[dt.datetime | None]

@@ -1,7 +1,6 @@
 """Lyrics for the player, made into lines timed by the line or (enhanced LRC, a word-synced
-Lyricsfile) by the word: from the song's own files when the music folder is mapped (a
-Lyricsfile, an LRC or text file beside it, or its tags: Plex doesn't read Lyricsfiles, and
-may not have the rest), else from Plex (a song's lyrics are a stream of its file)."""
+Lyricsfile) by the word: from the track's own files (a Lyricsfile, an LRC or text
+file beside it, or its tags)."""
 
 from __future__ import annotations
 

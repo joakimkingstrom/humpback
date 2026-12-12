@@ -135,7 +135,8 @@ class Library(TimestampMixin, Base):
 
 
 class LibraryConnection(TimestampMixin, Base):
-    """A user's connection to a Plex server, using that user's own server access token."""
+    """A user's connection to a library: Humpback's own, or a Plex server's (then with that
+    user's own server access token)."""
 
     __tablename__ = "library_connections"
     __table_args__ = (UniqueConstraint("user_id", "library_id"),)

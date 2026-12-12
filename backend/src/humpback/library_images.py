@@ -1,8 +1,8 @@
-"""Covers from Plex, kept on disk once fetched.
+"""The library's pictures at the sizes pages ask for, kept on disk once made.
 
-A page of albums asks for 15 to 40 covers, and each was fetched from Plex (and resized by
-it) again for everyone who looked. Plex's artwork paths end in a version, so a kept copy
-never goes out of date: a new cover has a new path. The copies live in the data folder
+A page of albums asks for 15 to 40 covers, and each would be made at its size again for
+everyone who looked. A picture's path ends in a version, so a kept copy never goes out of
+date: a new cover has a new path. The copies live in the data folder
 and are trimmed to `MAX_CACHE_BYTES`, the least recently used first (a daily job)."""
 
 from __future__ import annotations
@@ -70,9 +70,9 @@ def _write(path: Path, data: bytes) -> None:
 async def photo(
     settings: Settings, client: AnyClient, library_id: int, path: str, size: int
 ) -> tuple[bytes, str]:
-    """As `client.photo`: the kept copy when there is one, else from Plex (and kept, when
+    """As `client.photo`: the kept copy when there is one, else from the library (and kept, when
     it's a JPEG of something keepable). For a caller that has checked the person may see it:
-    a kept copy isn't checked against Plex again."""
+    a kept copy isn't checked again."""
     kept = kept_path(settings, library_id, path, size)
     if kept is not None:
         data = await asyncio.to_thread(_read, kept)
