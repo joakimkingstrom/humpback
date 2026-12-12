@@ -138,3 +138,10 @@ export function describeCover(cover: { artist: string | null; title: string | nu
   if (cover.artist) return `A cover: the original by ${[cover.artist, cover.title].filter(Boolean).join(' · ')}`
   return cover.title ? `A cover of ‘${cover.title}’` : 'A cover'
 }
+
+const VARIOUS = new Set(['various artists', 'various', 'va'])
+
+/** Whether an artist's name is the one compilations go under (as the server tells them). */
+export function isVariousArtists(title: string): boolean {
+  return VARIOUS.has(title.trim().toLowerCase())
+}

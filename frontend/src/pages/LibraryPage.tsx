@@ -47,7 +47,7 @@ import {
   type TagKind,
 } from '../api/library'
 import { ColumnChart } from '../components/charts'
-import { Artwork } from '../components/library'
+import { Artwork, CoverCollage } from '../components/library'
 import { BandMembers } from '../components/BandMembers'
 import { RateStars } from '../components/RateStars'
 import { useLibraryServer } from '../components/useLibraryServer'
@@ -58,8 +58,8 @@ import { TagChips } from '../components/TagChip'
 import { Segmented } from '../components/Segmented'
 import { Card, Chip, Notice, Spinner } from '../components/ui'
 import { fieldClass, pillClass } from '../components/looks'
-import { formatCompact, formatCount, formatDate, formatDuration, formatList, formatRelative } from '../format'
-import { countryFlag, countryName, sungInOtherLanguages } from '../places'
+import { formatCompact, formatCount, formatDate, formatDuration, formatList, formatRelative, isVariousArtists } from '../format'
+import { countryFlag, countryName } from '../places'
 import { InfoNote } from '../components/InfoNote'
 import { COVER_PIXELS, useCoverSize, type CoverSize } from '../coverSize'
 import { useStoredChoice } from '../storedChoice'
@@ -1354,7 +1354,18 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
       {!(play && hidePicture && heroPicture(a) && a.fanart?.logo) && (
         <div className="relative w-40 shrink-0 self-center sm:self-start">
           <ArtistPictureView serverId={serverId} artist={a} className="w-full">
-            <Artwork serverId={serverId} path={a.thumb} title={a.title} size={400} round className="w-full" />
+            {!a.thumb && isVariousArtists(a.title) ? (
+              <CoverCollage
+                serverId={serverId}
+                covers={a.albums.map((al) => al.thumb)}
+                title={a.title}
+                size={400}
+                round
+                className="w-full"
+              />
+            ) : (
+              <Artwork serverId={serverId} path={a.thumb} title={a.title} size={400} round className="w-full" />
+            )}
           </ArtistPictureView>
           {(gigs.data?.length ?? 0) > 0 && <GigMarker className="bottom-[6%] right-[6%] size-9" />}
         </div>
@@ -1447,12 +1458,10 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
         <Card
           title="Similar artists"
           action={
-            sungInOtherLanguages(a.country) ? (
-              <InfoNote label="About similar artists">
-                Similar artists are less reliable for artists from smaller countries. The match is often based on where they’re from, or the
-                language they sing in, rather than how they sound.
-              </InfoNote>
-            ) : undefined
+            <InfoNote label="About similar artists">
+              Similar artists are less reliable for lesser known artists, especially so if they’re also from a smaller country. Such artists
+              are often matched based on where they’re from, or the language they sing in, rather than what they sound like.
+            </InfoNote>
           }
         >
           <ul className="flex flex-wrap gap-2">

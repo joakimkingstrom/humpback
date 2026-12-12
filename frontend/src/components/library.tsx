@@ -53,6 +53,48 @@ export function Artwork({
   )
 }
 
+/** A picture made of covers: four of them in a square, or the one there is. For "Various
+ * Artists", who has no face: their releases stand in. */
+export function CoverCollage({
+  serverId,
+  covers,
+  title,
+  size = 256,
+  round = false,
+  className = '',
+}: {
+  serverId: number
+  covers: (string | null | undefined)[]
+  title: string
+  size?: number
+  round?: boolean
+  className?: string
+}) {
+  const [failed, setFailed] = useState<string[]>([])
+  const good = [...new Set(covers.filter((c): c is string => Boolean(c)))].filter((c) => !failed.includes(c))
+  const shown = good.length >= 4 ? good.slice(0, 4) : good.slice(0, 1)
+  if (shown.length === 0) return <Artwork serverId={serverId} path={null} title={title} size={size} round={round} className={className} />
+  return (
+    <div
+      data-testid="cover-collage"
+      aria-hidden
+      className={`pop-art ${size < 200 ? 'pop-thin' : ''} grid aspect-square overflow-hidden bg-surface-2 ${shown.length === 4 ? 'grid-cols-2' : ''} ${round ? 'rounded-full' : 'rounded-lg'} ${className}`}
+    >
+      {shown.map((cover) => (
+        <img
+          key={cover}
+          src={imageUrl(serverId, cover, shown.length === 4 ? Math.ceil(size / 2) : size) ?? undefined}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed((f) => [...f, cover])}
+          className="size-full object-cover"
+        />
+      ))}
+    </div>
+  )
+}
+
 /** Read-only rating on Plex's 0-10 scale, shown as 5 stars with halves. */
 export function Stars({ rating, className = '' }: { rating: number | null | undefined; className?: string }) {
   if (rating === null || rating === undefined) {

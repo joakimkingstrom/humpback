@@ -383,18 +383,12 @@ describe('Artist page', () => {
     expect(await within(songs).findByText('The original')).toBeInTheDocument()
   })
 
-  it('explains similar artists for an artist from a country that sings in another language', async () => {
-    renderArtist(101) // Sigur Rós, from Iceland
+  it('explains similar artists, wherever the artist is from', async () => {
+    renderArtist(99) // Portishead, from Britain
     fireEvent.click(await screen.findByRole('button', { name: 'About similar artists' }))
-    expect(screen.getByRole('note')).toHaveTextContent(/less reliable for artists from smaller countries/)
+    expect(screen.getByRole('note')).toHaveTextContent(/less reliable for lesser known artists.*rather than what they sound like/)
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('note')).toBeNull()
-  })
-
-  it('has no such note for an artist from an English-language country, or an unknown one', async () => {
-    renderArtist(99) // Portishead, from Britain
-    expect(await screen.findByText('Massive Attack')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'About similar artists' })).toBeNull()
   })
 
   it('steps to the previous and next artist by name', async () => {
