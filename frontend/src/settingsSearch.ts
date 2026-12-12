@@ -35,6 +35,12 @@ export const TABS: Tab[] = [
                   'music folder path mount read again scan artist.jpg pictures album covers kept at artists pictures sync schedule music library tracks albums allow changing files tag editing rename read only new music albums added automatic actions on import playlist',
               },
               {
+                slug: 'merges',
+                label: 'Merges',
+                who: 'admin',
+                keywords: 'merged folders merge artists albums listed twice duplicates same take back split',
+              },
+              {
                 slug: 'unknown',
                 label: 'Unknown files',
                 keywords: 'unknown files identify AcoustID fingerprint untagged',

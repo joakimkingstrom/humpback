@@ -130,13 +130,20 @@ function Folders() {
             {/* (How often Plex is synced: a library of our own has its scan schedule above.) */}
             {admin && !own && <LibrarySettings part="schedule" />}
             {own && admin && <PicturesCard serverId={active.id} />}
-            {own && admin && <MergedCard serverId={active.id} />}
           </>
         }
         right={<NewMusicCard serverId={active.id} own={own} />}
       />
     </Stack>
   )
+}
+
+/** Common → Library → Merges: the artists and albums merged by hand, each to take back. */
+function Merges() {
+  const { active } = useActiveServer()
+  if (!active) return null
+  if (active.kind !== 'own') return <Notice>Merging is for a library of your own files.</Notice>
+  return <MergedCard serverId={active.id} />
 }
 
 function Unknown() {
@@ -290,6 +297,7 @@ function OtherServices() {
 /** Each page's content, by its address after /settings/. */
 const VIEWS: Record<string, () => ReactNode> = {
   'common/library/folders': () => <Folders />,
+  'common/library/merges': () => <Merges />,
   'common/library/unknown': () => <Unknown />,
   'common/library/tuning': () => <LibrarySettings part="popularity" />,
   'common/library/tools': () => <Tools />,

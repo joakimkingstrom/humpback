@@ -100,7 +100,7 @@ export function MergeDialog({
               </li>
             ))}
           </ul>
-          <p className="text-muted">Your music files aren’t changed, and a merge can be taken back in Settings → Library → Folders.</p>
+          <p className="text-muted">Your music files aren’t changed, and a merge can be taken back in Settings → Library → Merges.</p>
           {merge.isError && <Notice tone="error">{errorMessage(merge.error)}</Notice>}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setOther(null)}>
@@ -179,20 +179,26 @@ export function MergeDialog({
   )
 }
 
-/** What's been merged by hand, each to take back (Settings → Library → Folders). Not shown
- * while there's nothing. */
+/** What's been merged by hand, each to take back (Settings → Library → Merges). */
 export function MergedCard({ serverId }: { serverId: number }) {
   const merges = useMerges()
   const back = useTakeBackMerge(serverId)
   const rows = merges.data?.merges ?? []
-  if (rows.length === 0) return null
   return (
-    <Card title="Merged by hand">
+    <Card title="Merged folders">
       <p className="mb-2 text-sm text-muted">
-        Artists and albums you said are the same (right click one, then Merge). Taking one back makes them two again, as the files say.
+        Artists and albums you said are the same (right click one in the library, then Merge with…). Taking one back makes them two again,
+        as the files say.
       </p>
+      {merges.isPending ? (
+        <Spinner small />
+      ) : merges.isError ? (
+        <Notice tone="error">{errorMessage(merges.error)}</Notice>
+      ) : (
+        rows.length === 0 && <p className="text-sm text-muted">Nothing has been merged.</p>
+      )}
       {back.isError && <Notice tone="error">{errorMessage(back.error)}</Notice>}
-      <ul className="divide-y divide-border text-sm" aria-label="Merged by hand">
+      <ul className="divide-y divide-border text-sm" aria-label="Merged folders">
         {rows.map((m) => (
           <li key={m.id} className="flex items-center gap-3 py-2">
             <span className="min-w-0 flex-1">
