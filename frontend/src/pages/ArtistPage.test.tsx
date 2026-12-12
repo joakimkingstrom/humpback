@@ -472,6 +472,32 @@ describe('Artist page', () => {
     )
   })
 
+  it('in Play: Various Artists get a header made of their releases’ covers, shuffled on request', async () => {
+    localStorage.setItem('humpback-play-mode', '1')
+    const base = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const path = new URL((input as Request).url).pathname
+      const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
+      if (path === '/api/servers/1/library/artists/99') {
+        const one = artist(99, 'Various Artists')
+        const albums = Array.from({ length: 12 }, (_, n) => ({ ...one.albums[0], rating_key: 500 + n, thumb: `/own/cover-${n}` }))
+        return json({ ...one, albums })
+      }
+      return base(input)
+    })
+    renderArtist(99)
+    const collage = await screen.findByTestId('hero-collage')
+    const order = () => [...collage.querySelectorAll('img')].map((i) => new URL(i.src, 'http://x').searchParams.get('path'))
+    const first = order()
+    // Far more than a handful: every cover, gone through again until the header is full.
+    expect(first.length).toBe(96)
+    expect(new Set(first.slice(0, 12)).size).toBe(12)
+    fireEvent.click(screen.getByRole('button', { name: 'Shuffle the picture' }))
+    expect(order()).not.toEqual(first)
+    expect(new Set(order()).size).toBe(12)
+    localStorage.removeItem('humpback-play-mode')
+  })
+
   it('in Play: a picture header (decided at once), the name only in it, no …, the flag by the rating', async () => {
     localStorage.setItem('humpback-play-mode', '1')
     const base = vi.mocked(fetch).getMockImplementation()!

@@ -47,7 +47,7 @@ import {
   type TagKind,
 } from '../api/library'
 import { ColumnChart } from '../components/charts'
-import { Artwork, CoverCollage } from '../components/library'
+import { Artwork } from '../components/library'
 import { BandMembers } from '../components/BandMembers'
 import { RateStars } from '../components/RateStars'
 import { useLibraryServer } from '../components/useLibraryServer'
@@ -1018,13 +1018,53 @@ export function ArtistPage() {
   )
 }
 
-type HeroArtist = { rating_key: number; title: string; art: string | null; fanart?: Schemas['ArtistFanartOut'] | null }
+type HeroArtist = {
+  rating_key: number
+  title: string
+  art: string | null
+  fanart?: Schemas['ArtistFanartOut'] | null
+  albums?: { thumb: string | null }[]
+}
+
+/** The covers a header can be made of: "Various Artists" has no face, so their releases
+ * stand in (unless the owner chose a picture for them). None: no collage. */
+function heroCovers(a: HeroArtist): string[] {
+  if (!isVariousArtists(a.title) || (a.fanart?.background && a.fanart.background_chosen)) return []
+  return [...new Set((a.albums ?? []).map((al) => al.thumb).filter((t): t is string => Boolean(t)))]
+}
+
+const COLLAGE_TILES = 96 // enough for four rows on the widest window
+
+/** The covers in an order of their own for each `seed`, gone through again until there are
+ * enough to fill the header. */
+function collageOf(covers: string[], seed: number): string[] {
+  let state = seed >>> 0
+  const random = () => {
+    // (mulberry32: the same order every time for the same seed.)
+    state = (state + 0x6d2b79f5) >>> 0
+    let t = state
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  const out: string[] = []
+  while (covers.length > 0 && out.length < COLLAGE_TILES) {
+    const round = [...covers]
+    for (let i = round.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1))
+      ;[round[i], round[j]] = [round[j], round[i]]
+    }
+    out.push(...round)
+  }
+  return out.slice(0, COLLAGE_TILES)
+}
 
 /** Where Play's artist header's picture comes from, decided before anything's drawn (so the
  * header doesn't come and go): Plex's (the server owner's choice) when it has one, else
  * fanart.tv's background; none, no header. */
-function heroPicture(a: HeroArtist): 'fanart' | 'plex' | null {
+function heroPicture(a: HeroArtist): 'fanart' | 'plex' | 'collage' | null {
   if (a.fanart?.background && a.fanart.background_chosen) return 'fanart' // (the owner chose it: before the library's own)
+  if (heroCovers(a).length > 0) return 'collage'
   return a.art ? 'plex' : a.fanart?.background ? 'fanart' : null
 }
 
@@ -1041,7 +1081,11 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
   const fanart = `/api/servers/${serverId}/library/artists/${a.rating_key}/fanart`
   // (In the pictures' addresses: it changes when the owner chooses another, so that one shows.)
   const stamp = a.fanart?.version ? `?v=${a.fanart.version}` : ''
-  const [background, setBackground] = useState<'fanart' | 'plex' | null>(() => heroPicture(a))
+  const [background, setBackground] = useState<'fanart' | 'plex' | 'collage' | null>(() => heroPicture(a))
+  // The collage's order: kept in this browser, so it's the same picture until it's shuffled.
+  const seedKey = `hero-collage:${serverId}:${a.rating_key}`
+  const [seed, setSeed] = useState(() => Number(localStorage.getItem(seedKey)) || 1)
+  const covers = useMemo(() => (background === 'collage' ? collageOf(heroCovers(a), seed) : []), [background, a, seed])
   const [logo, setLogo] = useState(a.fanart ? a.fanart.logo : true)
   const [shown, setShown] = useState(false)
   // Its size: the usual one, half as tall again, or the whole picture (as far as the picture
@@ -1076,7 +1120,7 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const src = background === 'fanart' ? `${fanart}/background${stamp}` : background === 'plex' ? imageUrl(serverId, a.art, 1600) : null
-  if (!src) return null
+  if (!src && covers.length === 0) return null
   const round = 'flex items-center justify-center rounded-full shadow-lg transition-transform hover:scale-105'
   const menu = menuProps({ kind: 'artist', serverId, key: a.rating_key, title: a.title })
   return (
@@ -1086,24 +1130,72 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
       className={`pop-card relative -mx-4 mb-6 h-[clamp(12rem,30vw,21rem)] overflow-hidden bg-surface-2 sm:mx-0 sm:rounded-2xl ${chosen !== null ? 'transition-[height] duration-350 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none' : ''}`}
       style={{ ...menu.style, ...(natural && room.width ? { height: steps[at] } : {}) }}
     >
-      <img
-        key={src}
-        src={src}
-        alt=""
-        onLoad={(e) => {
-          setShown(true)
-          const { naturalWidth: w, naturalHeight: h } = e.currentTarget
-          if (w && h) setNatural({ w, h })
-        }}
-        onError={() => setBackground(background === 'plex' && a.fanart?.background !== false ? 'fanart' : null)}
-        className={`absolute inset-0 size-full object-cover object-[50%_30%] transition-opacity duration-700 ${shown ? 'opacity-100' : 'opacity-0'}`}
-        // (The part the owner chose to show; a taller header grows from it both ways.)
-        style={
-          natural && room.width && a.fanart?.spot != null
-            ? { objectPosition: `50% ${heroPosition((room.width * natural.h) / natural.w, steps[at], a.fanart.spot)}%` }
-            : undefined
-        }
-      />
+      {!src && (
+        <div
+          data-testid="hero-collage"
+          aria-hidden
+          className="absolute inset-0 grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] content-center overflow-hidden"
+        >
+          {covers.map((cover, at) => (
+            <img
+              key={`${at}:${cover}`}
+              src={imageUrl(serverId, cover, 256) ?? undefined}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              className="aspect-square w-full bg-surface-2 object-cover"
+            />
+          ))}
+        </div>
+      )}
+      {!src && (
+        <Tooltip content="Shuffle the picture" className={`absolute top-3 ${owner ? 'right-14' : 'right-3'}`}>
+          <button
+            type="button"
+            aria-label="Shuffle the picture"
+            onClick={() => {
+              const next = Math.floor(Math.random() * 2 ** 31) + 1
+              localStorage.setItem(seedKey, String(next))
+              setSeed(next)
+            }}
+            className="flex size-9 items-center justify-center rounded-full bg-black/35 text-white shadow-lg backdrop-blur transition-transform hover:scale-105"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="size-4.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+            >
+              <rect x="3" y="3" width="18" height="18" rx="3" />
+              <path d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01" />
+            </svg>
+          </button>
+        </Tooltip>
+      )}
+      {src && (
+        <img
+          key={src}
+          src={src}
+          alt=""
+          onLoad={(e) => {
+            setShown(true)
+            const { naturalWidth: w, naturalHeight: h } = e.currentTarget
+            if (w && h) setNatural({ w, h })
+          }}
+          onError={() => setBackground(background === 'plex' && a.fanart?.background !== false ? 'fanart' : null)}
+          className={`absolute inset-0 size-full object-cover object-[50%_30%] transition-opacity duration-700 ${shown ? 'opacity-100' : 'opacity-0'}`}
+          // (The part the owner chose to show; a taller header grows from it both ways.)
+          style={
+            natural && room.width && a.fanart?.spot != null
+              ? { objectPosition: `50% ${heroPosition((room.width * natural.h) / natural.w, steps[at], a.fanart.spot)}%` }
+              : undefined
+          }
+        />
+      )}
       <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
       {owner && (
         <span className={`absolute top-3 ${sizing ? 'right-14' : 'right-3'}`}>
@@ -1354,18 +1446,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
       {!(play && hidePicture && heroPicture(a) && a.fanart?.logo) && (
         <div className="relative w-40 shrink-0 self-center sm:self-start">
           <ArtistPictureView serverId={serverId} artist={a} className="w-full">
-            {!a.thumb && isVariousArtists(a.title) ? (
-              <CoverCollage
-                serverId={serverId}
-                covers={a.albums.map((al) => al.thumb)}
-                title={a.title}
-                size={400}
-                round
-                className="w-full"
-              />
-            ) : (
-              <Artwork serverId={serverId} path={a.thumb} title={a.title} size={400} round className="w-full" />
-            )}
+            <Artwork serverId={serverId} path={a.thumb} title={a.title} size={400} round className="w-full" />
           </ArtistPictureView>
           {(gigs.data?.length ?? 0) > 0 && <GigMarker className="bottom-[6%] right-[6%] size-9" />}
         </div>
