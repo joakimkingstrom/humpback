@@ -14,7 +14,7 @@ from sqlalchemy import update
 from humpback.db import get_sessionmaker
 from humpback.db.models import AboutText
 from tests.fakes import CSRF, FakePlex
-from tests.test_sync import owner_with_library
+from tests.own import change, owner_with_own_library
 
 pytestmark = pytest.mark.db
 
@@ -31,9 +31,6 @@ async def test_about_an_artist_and_an_album(
 
     monkeypatch.setattr(musicbrainz, "INTERVAL", 0.0)
     musicbrainz.clear_cache()
-    plex.library.items[100]["Guid"] = [{"id": f"mbid://{BAND}"}]
-    plex.library.items[200]["Guid"] = [{"id": f"mbid://{RELEASE}"}]
-    plex.library.items[101]["summary"] = "Their own words."
     queued: list[tuple[str, str]] = []
 
     async def enqueue(kind: str, mbid: str) -> None:
@@ -77,7 +74,9 @@ async def test_about_an_artist_and_an_album(
         return_value=httpx.Response(200, json={"reviews": []})
     )
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
+    await change("albums", 200, mbid=RELEASE)
+    await change("artists", 101, summary="Their own words.")
     artist = f"/api/servers/{sid}/library/artists/100"
     album = f"/api/servers/{sid}/library/albums/200"
     # Not looked up yet: the worker is asked to, and the page is told to ask again.
@@ -134,8 +133,6 @@ async def test_other_sources_and_their_order(
 
     monkeypatch.setattr(musicbrainz, "INTERVAL", 0.0)
     musicbrainz.clear_cache()
-    plex.library.items[100]["Guid"] = [{"id": f"mbid://{BAND}"}]
-    plex.library.items[200]["Guid"] = [{"id": f"mbid://{RELEASE}"}]
 
     async def enqueue(kind: str, mbid: str) -> None:
         pass
@@ -195,7 +192,9 @@ async def test_other_sources_and_their_order(
     plex.router.get("https://api.discogs.com/artists/3840").mock(side_effect=discogs)
     plex.router.get("https://critiquebrainz.org/ws/1/review/").mock(side_effect=critiquebrainz)
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
+    await change("albums", 200, mbid=RELEASE)
+    await change("artists", 101, summary="Their own words.")
     async with get_sessionmaker()() as db:
         await set_lastfm_api_key(db, get_settings(), "a-key")
         await db.commit()

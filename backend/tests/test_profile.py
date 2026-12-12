@@ -10,20 +10,20 @@ from fastapi import FastAPI
 from humpback.db import get_sessionmaker
 from humpback.db.models import Notification
 from tests.fakes import CSRF, FakePlex
+from tests.own import owner_with_own_library
 from tests.test_stats import add_listens
-from tests.test_sync import owner_with_library
 
 pytestmark = pytest.mark.db
 
 
 async def test_profile_and_preferences(app: FastAPI, plex: FakePlex) -> None:
-    owner, _sid = await owner_with_library(app, plex)
+    owner, _sid = await owner_with_own_library(app)
     me = (await owner.get("/api/auth/me")).json()
     await add_listens(me["id"], [(0, "Radiohead", "OK Computer", "Lucky")] * 3)
 
     profile = (await owner.get("/api/auth/me/profile")).json()
     assert (profile["username"], profile["is_admin"]) == ("owner", True)
-    assert profile["servers"] == [{"name": "Home", "is_owner": True}]
+    assert profile["servers"] == [{"name": "Your music", "is_owner": True}]
     # Radiohead and Paranoid Android were rated in Plex.
     assert (profile["scrobbles"], profile["ratings"], profile["gigs"]) == (3, 2, 0)
     assert profile["first_listen_at"] is not None and profile["joined_at"]

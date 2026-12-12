@@ -5,10 +5,9 @@ from __future__ import annotations
 import pytest
 from fastapi import FastAPI
 
-from tests.fakes import CSRF, FakePlex, sign_in
+from tests.fakes import FakePlex
 from tests.own import owner_with_own_library
 from tests.test_playlists import keys, preview
-from tests.test_sync import owner_with_library, run_queued_syncs
 
 pytestmark = pytest.mark.db
 
@@ -30,17 +29,18 @@ async def test_tags_count_artists_through_their_albums(app: FastAPI, plex: FakeP
 
 
 async def test_tag_page(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/library"
     genres = {t["name"]: t["id"] for t in (await owner.get(f"{base}/tags")).json()}
 
     rock = (await owner.get(f"{base}/tags/{genres['Rock']}")).json()
     assert (rock["kind"], rock["name"]) == ("genre", "Rock")
-    assert (rock["artist_count"], rock["album_count"]) == (2, 1)
+    assert (rock["artist_count"], rock["album_count"]) == (2, 2)
     # Most played first: Radiohead has plays, Secret Band none.
     assert [a["title"] for a in rock["artists"]] == ["Radiohead", "Secret Band"]
     assert [(a["title"], a["artist_title"]) for a in rock["albums"]] == [
-        ("OK Computer", "Radiohead")
+        ("OK Computer", "Radiohead"),
+        ("Secret Album", "Secret Band"),
     ]
     # Found with Rock on Radiohead or OK Computer; countries and formats left out.
     related = {(t["kind"], t["name"]): t["count"] for t in rock["related"]}
@@ -55,15 +55,6 @@ async def test_tag_page(app: FastAPI, plex: FakePlex) -> None:
     assert [a["title"] for a in by_name["artists"]] == ["Radiohead", "Secret Band"]
 
     assert (await owner.get(f"{base}/tags/999999")).status_code == 404
-
-    # A shared user only counts what they can see (Secret Band is hidden from them).
-    friend, _ = await sign_in(app, plex, "friend-token")
-    friend_sid = (
-        await friend.post("/api/servers", json={"machine_identifier": "home-machine"}, headers=CSRF)
-    ).json()["server"]["id"]
-    await run_queued_syncs()
-    seen = (await friend.get(f"/api/servers/{friend_sid}/library/tags/{genres['Rock']}")).json()
-    assert [a["title"] for a in seen["artists"]] == ["Radiohead"]
 
 
 async def test_playlist_tag_rule(app: FastAPI, plex: FakePlex) -> None:

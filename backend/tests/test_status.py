@@ -14,8 +14,9 @@ from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.instance import _put, get_jambase_usage
 from humpback.db.models import ScrobbleTarget, User
-from tests.fakes import CSRF, FakePlex, sign_in
-from tests.test_sync import connect, owner_with_library, run_queued_syncs
+from tests.fakes import CSRF, FakePlex
+from tests.own import connection, owner_with_own_library, signed_in
+from tests.test_sync import run_queued_syncs
 
 
 @pytest.mark.db
@@ -28,7 +29,7 @@ async def test_connections_status(
     plex.router.get("https://api.data.jambase.com/v3/quota").mock(
         return_value=httpx.Response(200, json={"quota": 1000, "remainingCalls": 1000})
     )
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     assert (
         await owner.put(
             "/api/admin/jambase", json={"api_key": "jbd_test_0123456789abcdef"}, headers=CSRF
@@ -51,7 +52,7 @@ async def test_connections_status(
         "name": "Plex",
         "group": "yours",
         "state": "ok",
-        "subtitle": "Home",
+        "subtitle": "Your music",
         "detail": None,
         "usage": None,
         "link": "/settings/common/plex",
@@ -76,8 +77,8 @@ async def test_connections_status(
     assert names.index("Koito") < names.index("JamBase")  # the user's own first
 
     # Not an admin: whether each is set up, without numbers or links to admin pages.
-    friend, _ = await sign_in(app, plex, "friend-token")
-    await connect(friend)
+    friend = await signed_in(app, "friend", admin=owner)
+    await connection(friend)
     await run_queued_syncs()
     theirs = {c["name"]: c for c in (await friend.get("/api/status/connections")).json()}
     assert "Koito" not in theirs

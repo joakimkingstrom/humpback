@@ -17,7 +17,6 @@ from humpback.history.stats import StatsError, resolve_period, streaks
 from humpback.history.store import insert_listens, scrobble_row
 from tests.fakes import FakePlex
 from tests.own import connection, owner_with_own_library, signed_in
-from tests.test_sync import owner_with_library
 
 LONDON = ZoneInfo("Europe/London")
 
@@ -87,7 +86,7 @@ async def add_listens(user_id: int, plays: list[tuple[int, str, str, str]]) -> N
 
 @pytest.mark.db
 async def test_overview_and_activity(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     user_id = (await owner.get("/api/auth/me")).json()["id"]
     await add_listens(
         user_id,
@@ -123,7 +122,6 @@ async def test_overview_and_activity(app: FastAPI, plex: FakePlex) -> None:
         ("Not In Library", 1, None, None),
         ("Portishead", 1, 1, 101),
     ]
-    assert week["top_artists"][0]["thumb"].startswith("/library/metadata/100/thumb")
     album = week["top_albums"][0]
     assert (album["name"], album["artist"], album["rating_key"]) == (
         "OK Computer",

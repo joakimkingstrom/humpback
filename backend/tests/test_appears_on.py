@@ -6,8 +6,8 @@ import pytest
 from fastapi import FastAPI
 
 from humpback.appears_on import credits
-from tests.fakes import FakePlex, _artist, _track
-from tests.test_sync import owner_with_library
+from tests.fakes import FakePlex
+from tests.own import more_tags, owner_with_own_library
 
 
 @pytest.mark.parametrize(
@@ -47,20 +47,20 @@ def test_a_band_in_the_library_keeps_its_name_whole() -> None:
 
 
 async def test_appears_on(app: FastAPI, plex: FakePlex) -> None:
-    def song(key: int, title: str, album: int, artist: int, number: int, credit: str | None):
-        track = _track(key, title, album, artist, number, 100)
-        if credit:
-            track["originalTitle"] = credit
-        plex.library.items[key] = track
-
-    # On Portishead's Dummy: one song credits them as a guest, another names them in its title.
-    song(3091, "Roads", 202, 101, 1, "Portishead feat. Radiohead")
-    song(3092, "Sour Times (feat. Radiohead)", 202, 101, 3, None)
-    # Not them: a longer name, or a band named with theirs that's in the library.
-    song(3093, "Tribute", 203, 102, 2, "Radioheads Tribute")
-    plex.library.items[105] = _artist(105, "Radiohead & Friends")
-    song(3094, "Friends", 202, 101, 5, "Radiohead & Friends")
-    owner, sid = await owner_with_library(app, plex)
+    more = {
+        # On Portishead's Dummy: one track credits them as a guest, another names them in
+        # its title.
+        3091: more_tags(202, "Roads", 1, artist="Portishead feat. Radiohead"),
+        3092: more_tags(202, "Sour Times (feat. Radiohead)", 3),
+        # Not them: a longer name, or a band named with theirs that's in the library.
+        3093: more_tags(203, "Tribute", 2, artist="Radioheads Tribute"),
+        3094: more_tags(202, "Friends", 5, artist="Radiohead & Friends"),
+        3095: more_tags(
+            202, "Theirs", 1, album="Together", albumartist="Radiohead & Friends",
+            artist="Radiohead & Friends",
+        ),
+    }  # fmt: skip
+    owner, sid = await owner_with_own_library(app, more)
 
     found = (await owner.get(f"/api/servers/{sid}/library/artists/100/appears-on")).json()
     assert [

@@ -12,10 +12,16 @@ from sqlalchemy import select
 
 from humpback import maintenance
 from humpback.db import get_sessionmaker
-from humpback.db.models import FileScan, PlexServer, SyncRun, TagChange, TagChangeSet
+from humpback.db.models import (
+    FileScan,
+    PlexServer,
+    SyncRun,
+    TagChange,
+    TagChangeSet,
+    UserServer,
+)
 from tests.fakes import FakePlex
 from tests.own import owner_with_own_library
-from tests.test_sync import owner_with_library
 
 
 async def test_finished_jobs_leave_the_queue(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -34,7 +40,7 @@ async def test_finished_jobs_leave_the_queue(monkeypatch: pytest.MonkeyPatch) ->
 
 @pytest.mark.db
 async def test_old_task_records_go_but_the_latest_stay(app: FastAPI, plex: FakePlex) -> None:
-    await owner_with_library(app, plex)  # one sync run, kept (the latest)
+    await owner_with_own_library(app)
     now = dt.datetime.now(dt.UTC)
     old = now - dt.timedelta(days=200)
     async with get_sessionmaker()() as db:
@@ -46,6 +52,13 @@ async def test_old_task_records_go_but_the_latest_stay(app: FastAPI, plex: FakeP
                 server_id=server.id, kind=kind, status=status, finished_at=at, updated_at=at
             )
 
+        # One sync run, kept (the latest).
+        db.add(
+            SyncRun(
+                user_server_id=await db.scalar(select(UserServer.id)),
+                kind="full", trigger="setup", status="succeeded", finished_at=old, updated_at=old,
+            )
+        )  # fmt: skip
         db.add_all([scan("scan", "succeeded", old) for _ in range(7)])
         await db.flush()
         db.add_all(

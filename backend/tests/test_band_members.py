@@ -10,8 +10,8 @@ from fastapi import FastAPI
 
 from humpback.band_members import members_of
 from tests.fakes import FakePlex
+from tests.own import more_tags, owner_with_own_library
 from tests.test_discover import picture
-from tests.test_sync import owner_with_library
 
 pytestmark = pytest.mark.db
 
@@ -62,9 +62,6 @@ async def test_band_members(app: FastAPI, plex: FakePlex, monkeypatch: pytest.Mo
 
     monkeypatch.setattr(musicbrainz, "INTERVAL", 0.0)
     musicbrainz.clear_cache()
-    plex.library.items[100]["Guid"] = [{"id": f"mbid://{BAND}"}]
-    # Thom Yorke is in the library too (his own albums).
-    plex.library.items[106] = plex.library.items[101] | {"ratingKey": "106", "title": "Thom Yorke"}
     queued: list[str] = []
 
     async def enqueue(mbid: str) -> None:
@@ -118,7 +115,12 @@ async def test_band_members(app: FastAPI, plex: FakePlex, monkeypatch: pytest.Mo
         return_value=httpx.Response(200, content=picture("JPEG", (320, 400)))
     )
 
-    owner, sid = await owner_with_library(app, plex)
+    # Thom Yorke is in the library too (his own albums).
+    solo = more_tags(
+        200, "Hearing Damage", 1, album="The Eraser", albumartist="Thom Yorke", artist="Thom Yorke"
+    )
+    del solo["musicbrainz_albumartistid"]
+    owner, sid = await owner_with_own_library(app, {3100: solo}, {"Thom Yorke": 106})
     url = f"/api/servers/{sid}/library/artists/100/members"
     # Not looked up yet: the worker is asked to.
     assert (await owner.get(url)).json() == {"status": "looking", "members": []}

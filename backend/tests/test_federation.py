@@ -16,8 +16,7 @@ from fastapi import FastAPI
 from humpback.federation import keys, signing
 from humpback.federation.signing import BadSignature, b64, key_id, unb64
 from tests.fakes import CSRF, FakePlex
-from tests.own import owner_with_own_library
-from tests.test_sync import owner_with_library
+from tests.own import owner_with_own_library, signed_in
 
 pytestmark = pytest.mark.db
 URL = "/api/federation"
@@ -350,10 +349,9 @@ async def test_a_pairing_has_a_limit(app: FastAPI, plex: FakePlex) -> None:
 
 
 async def test_only_admins_pair(app: FastAPI, plex: FakePlex) -> None:
-    from tests.test_sync import sign_in
 
-    await owner_with_library(app, plex)
-    friend, _ = await sign_in(app, plex, "friend-token")
+    owner, _ = await owner_with_own_library(app)
+    friend = await signed_in(app, "friend", admin=owner)
     assert (await friend.get(URL)).status_code == 403
     assert (await friend.post(f"{URL}/invites", json={}, headers=CSRF)).status_code == 403
     assert (await friend.post(f"{URL}/key", headers=CSRF)).status_code == 403

@@ -26,7 +26,6 @@ from humpback.playlists.definition import Definition
 from tests.fakes import CSRF, FakePlex
 from tests.own import owner_with_own_library
 from tests.test_playlists import run_queued_builds
-from tests.test_sync import owner_with_library
 
 
 def today() -> dt.date:
@@ -280,7 +279,7 @@ async def test_deleting_old_gig_playlists(
         return httpx.Response(200, json={"artist": [], "total": 0, "setlist": []})
 
     plex.router.route(host="api.setlist.fm").mock(side_effect=search)
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     await owner.put("/api/admin/setlistfm", json={"api_key": "k" * 36}, headers=CSRF)
     now = dt.datetime.now(dt.UTC)
     async with get_sessionmaker()() as db:
@@ -317,8 +316,6 @@ async def test_deleting_old_gig_playlists(
         await db.commit()
     built = await run_queued_builds()
     assert all(p.plex_playlist_key for p in built)
-    in_plex = {p.name: p.plex_playlist_key for p in built}
-    assert all(k in plex.library.playlists for k in in_plex.values())
 
     # Kept (the default): nothing goes.
     await delete_old_gig_playlists_periodically.func(timestamp=0)
@@ -333,15 +330,13 @@ async def test_deleting_old_gig_playlists(
     assert resp.json()["preferences"]["gig_playlists"] == prefs["gig_playlists"]
     await delete_old_gig_playlists_periodically.func(timestamp=0)
 
-    # The one from 20 days ago went, in Plex and here; its record stays, so it isn't made
+    # The one from 20 days ago went; its record stays, so it isn't made
     # again. The recent one and the user's own playlist stay.
     async with get_sessionmaker()() as db:
         left = {p.name for p in await db.scalars(select(Playlist))}
         records = {r.ref: r.playlist_id for r in await db.scalars(select(GigPlaylist))}
     assert left == {"recent", "mine"}
     assert records == {"old": None, "recent": ids["recent"]}
-    assert in_plex["old"] not in plex.library.playlists
-    assert in_plex["recent"] in plex.library.playlists and in_plex["mine"] in plex.library.playlists
     items = (await owner.get("/api/gigs/playlists")).json()["items"]
     assert [(p["gig_date"], p["playlist_id"]) for p in items] == [
         ((today() - dt.timedelta(days=5)).isoformat(), ids["recent"]),

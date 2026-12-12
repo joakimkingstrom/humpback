@@ -10,6 +10,7 @@ when the library came from Plex. Accounts are made by the setup code and by invi
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 from typing import Any
 
 import httpx
@@ -60,6 +61,14 @@ TAGS = {
     201: [("format", "Album"), ("subformat", "Compilation")],
     202: [("format", "EP")],
 }
+
+
+def _sha1(album: int) -> str:
+    return hashlib.sha1(f"cover-{album}".encode(), usedforsecurity=False).hexdigest()
+
+
+# Each album's cover, as its files have it embedded: the album's (and its tracks') thumb.
+COVERS = {album: f"/own/{_sha1(album)}" for album in ALBUMS}
 
 
 def tags_of(key: int) -> dict[str, Any]:
@@ -129,9 +138,35 @@ async def connection(client: httpx.AsyncClient) -> int:
     return found
 
 
-async def make_library() -> int:
+def more_tags(on: int, title: str, number: int, **tags: Any) -> dict[str, Any]:
+    """The tags of one more track on one of the albums above, for `more`: with whatever else
+    the test wants its file to say (`artist="Portishead feat. Radiohead"`, or another
+    `album` and `albumartist` for a new one)."""
+    album_title, artist, date, genres = ALBUMS[on]
+    return (
+        {
+            "title": title,
+            "artist": ARTISTS[artist],
+            "albumartist": ARTISTS[artist],
+            "album": album_title,
+            "date": date,
+            "track": number,
+            "disc": 1,
+            "genre": genres,
+        }
+        | ({"musicbrainz_albumartistid": RADIOHEAD} if artist == 100 else {})
+        | tags
+    )
+
+
+async def make_library(
+    more: dict[int, dict[str, Any]] | None = None, names: dict[str, int] | None = None
+) -> int:
     """The library, for everyone with an account: its rows from the tags, under the keys
-    above. Returns the library's id."""
+    above. `more`: other files' tags, by the key their track gets; `names`: the keys new
+    artists and albums of theirs get, by title (any other gets the next free one, from 1000).
+    Returns the library's id."""
+    more, names = more or {}, names or {}
     async with get_sessionmaker()() as db:
         server = await own_library.ensure(db, FOLDER)
         sid = server.id
@@ -142,16 +177,21 @@ async def make_library() -> int:
         files = [
             (key, f"{key}.flac", key * 1000, float(NOW - 10_000 + key), 240_000, tags_of(key))
             for key in TRACKS
+        ] + [
+            (key, f"{key}.flac", key * 1000, float(NOW - 10_000 + key % 1000), 240_000, tags)
+            for key, tags in more.items()
         ]
         # The keys: each identity given the number the tests know it by.
         found = own_library.read(files, FOLDER)
         wanted: list[tuple[str, str, int]] = []
         for identity, artist in found.artists.items():
-            key = next(k for k, title in ARTISTS.items() if title == artist.title)
-            wanted.append(("artist", identity, key))
+            known = [k for k, title in ARTISTS.items() if title == artist.title]
+            if known or artist.title in names:
+                wanted.append(("artist", identity, known[0] if known else names[artist.title]))
         for identity, album in found.albums.items():
-            key = next(k for k, a in ALBUMS.items() if a[0] == album.title)
-            wanted.append(("album", identity, key))
+            known = [k for k, a in ALBUMS.items() if a[0] == album.title]
+            if known or album.title in names:
+                wanted.append(("album", identity, known[0] if known else names[album.title]))
         for identity, track in found.tracks.items():
             wanted.append(("track", identity, track.file_id))
         db.add_all(
@@ -169,8 +209,16 @@ async def make_library() -> int:
                 format="flac",
                 duration_ms=duration,
                 tags=tags,
+                has_cover=True,
+                cover={
+                    "sha1": _sha1(TRACKS[key][1] if key in TRACKS else key),
+                    "mime": "image/jpeg",
+                    "bytes": 50_000,
+                    "width": 1000,
+                    "height": 1000,
+                },
             )
-            for _, path, size, mtime, duration, tags in files
+            for key, path, size, mtime, duration, tags in files
         )
         await db.flush()
         await own_library.build(db, server)
@@ -179,7 +227,9 @@ async def make_library() -> int:
             await db.execute(
                 text(statement), {k: v for k, v in values.items() if f":{k}" in statement}
             )
-        popular = POPULARITY | {key: track[3] for key, track in TRACKS.items()}
+        popular = (
+            POPULARITY | {key: track[3] for key, track in TRACKS.items()} | dict.fromkeys(more, 100)
+        )
         for table in ("artists", "albums", "tracks"):
             for key, popularity in popular.items():
                 await db.execute(
@@ -210,11 +260,29 @@ async def make_library() -> int:
         return sid
 
 
-async def owner_with_own_library(app: FastAPI) -> tuple[httpx.AsyncClient, int]:
+async def change(table: str, key: int, **values: Any) -> None:
+    """Something about one of the library's artists, albums or tracks, set as a test needs
+    it (its MusicBrainz id, say): `await change("albums", 200, mbid=...)`."""
+    assert table in ("artists", "albums", "tracks") and all(c.isidentifier() for c in values)
+    sets = ", ".join(f"{column} = :{column}" for column in values)
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            text(f"UPDATE {table} SET {sets} WHERE rating_key = :key"),  # noqa: S608
+            {**values, "key": key},
+        )
+        await db.commit()
+
+
+async def owner_with_own_library(
+    app: FastAPI,
+    more: dict[int, dict[str, Any]] | None = None,
+    names: dict[str, int] | None = None,
+) -> tuple[httpx.AsyncClient, int]:
     """The first account (an admin, "owner") with the library, and what `FakePlex`'s owner
-    had on it: Radiohead rated 8, Paranoid Android rated 10 and played five times."""
+    had on it: Radiohead rated 8, Paranoid Android rated 10 and played five times. (`more`
+    and `names`: see `make_library`.)"""
     owner = await signed_in(app)
-    sid = await make_library()
+    sid = await make_library(more, names)
     when = dt.datetime.fromtimestamp(NOW - 500, dt.UTC)
     async with get_sessionmaker()() as db:
         await db.execute(

@@ -26,9 +26,9 @@ from humpback import (
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from tests.fakes import CSRF, FakePlex
-from tests.own import owner_with_own_library
+from tests.own import connection, owner_with_own_library, signed_in
 from tests.test_sonic_file import SOUNDS, _folder, results_file
-from tests.test_sync import connect, owner_with_library, run_queued_syncs, sign_in
+from tests.test_sync import owner_with_library, run_queued_syncs
 
 
 async def post(client: httpx.AsyncClient, url: str, **more: Any) -> httpx.Response:
@@ -157,9 +157,9 @@ async def test_no_round_when_they_agree(app: FastAPI, plex: FakePlex, tmp_path: 
 
 
 async def test_only_the_owner(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
-    await owner_with_library(app, plex)
-    friend, _ = await sign_in(app, plex, "friend-token")
-    sid = await connect(friend)
+    owner, _ = await owner_with_own_library(app)
+    friend = await signed_in(app, "friend", admin=owner)
+    sid = await connection(friend)
     await run_queued_syncs()
     url = f"/api/servers/{sid}/sonic"
     assert (await post(friend, f"{url}/follow/next")).status_code == 403

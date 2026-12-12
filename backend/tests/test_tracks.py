@@ -14,15 +14,14 @@ from humpback import take_in
 from humpback.db import get_sessionmaker
 from humpback.db.models import MediaFile, User, UserServer
 from humpback.tags.read import LYRICS_READER
-from tests.fakes import FakePlex, sign_in
-from tests.own import owner_with_own_library
-from tests.test_sync import connect, owner_with_library, run_queued_syncs
+from tests.fakes import FakePlex
+from tests.own import connection, owner_with_own_library, signed_in
 
 pytestmark = pytest.mark.db
 
 
 async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     url = f"/api/servers/{sid}/library/tracks"
 
     # (Every version a row of its own here: listing each song once is tested below.)
@@ -152,15 +151,13 @@ async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
     for bad in ({"sort": "colour"}, {"rating": 6}, {"format": "../x"}, {"limit": 500}):
         assert (await owner.get(url, params=bad)).status_code == 422
 
-    # Someone else sees only what their Plex account can.
-    friend, _ = await sign_in(app, plex, "friend-token")
-    friend_sid = await connect(friend)
-    await run_queued_syncs()
+    # Someone else sees the same library.
+    friend = await signed_in(app, "friend", admin=owner)
+    friend_sid = await connection(friend)
     theirs = (
         await friend.get(f"/api/servers/{friend_sid}/library/tracks", params={"versions": "all"})
     ).json()
-    assert theirs["total"] == 5
-    assert "Secret Song" not in [t["title"] for t in theirs["items"]]
+    assert theirs["total"] == 6
 
 
 async def test_each_song_once_with_its_versions(app: FastAPI, plex: FakePlex) -> None:

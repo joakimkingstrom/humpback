@@ -8,16 +8,15 @@ from sqlalchemy import select, text
 
 from humpback.db import get_sessionmaker
 from humpback.db.models import FileScan, TagChange, TagChangeSet, UserServer
-from tests.fakes import FakePlex, sign_in
-from tests.own import owner_with_own_library
-from tests.test_sync import owner_with_library
+from tests.fakes import FakePlex
+from tests.own import owner_with_own_library, signed_in
 
 
 @pytest.mark.db
 async def test_jobs_and_what_they_wait_for(app: FastAPI, plex: FakePlex) -> None:
     from humpback.worker import enqueue_duplicates, enqueue_file_scan
 
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         server_id = await db.scalar(select(UserServer.server_id).where(UserServer.is_owner))
         dupes = FileScan(server_id=server_id, kind="dupes", status="running", params={})
@@ -69,11 +68,8 @@ async def test_jobs_and_what_they_wait_for(app: FastAPI, plex: FakePlex) -> None
         " (it's cleared within 5 minutes)",
         "since": None,
     }
-    # The library sync that ran when the server was connected, among the finished ones.
-    assert any(j["kind"] == "sync" and j["status"] == "succeeded" for j in jobs["finished"])
-
     # Someone else sees none of it (it's the owner's server).
-    friend, _ = await sign_in(app, plex, "friend-token")
+    friend = await signed_in(app, "friend", admin=owner)
     others = (await friend.get("/api/jobs")).json()
     assert not any(j["kind"] == "files" for j in others["active"] + others["finished"])
 

@@ -17,8 +17,8 @@ from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.models import PlexServer, Track, TrackAnalysis, UserItemState
 from tests.fakes import CSRF, FakePlex
+from tests.own import signed_in
 from tests.test_own_library import URL, _rows, _scanned, folder  # noqa: F401 - a fixture
-from tests.test_sync import owner_with_library, sign_in
 
 PLAYER = "player-0001"
 HEAD = {**CSRF, "X-Humpback-Player": PLAYER}
@@ -84,7 +84,7 @@ async def test_the_media_service_gives_only_what_was_signed(tmp_path: Path) -> N
 async def _library(app: FastAPI, plex: FakePlex, root: Path) -> tuple[httpx.AsyncClient, int, int]:
     """An own library read from `root`, and the media service answering for its files: the
     owner, their connection to it (what the routes go by) and the library itself."""
-    owner, _ = await owner_with_library(app, plex)
+    owner = await signed_in(app)
     put = await owner.put(URL, json={"folder": str(root)}, headers=CSRF)
     assert put.status_code == 200, put.text
     assert (await _scanned(owner))["scan_status"] == "succeeded"
@@ -275,7 +275,7 @@ async def test_play_queues_are_kept_here(
     assert station.status_code == 404
 
     # A queue is its owner's: someone else's player doesn't get it.
-    friend, _ = await sign_in(app, plex, "friend-token")
+    friend = await signed_in(app, "friend", admin=owner)
     theirs = next(s["id"] for s in (await friend.get("/api/servers")).json() if s["kind"] == "own")
     other = await friend.get(f"/api/servers/{theirs}/player/queues/{qid}", headers=HEAD)
     assert other.status_code == 404
@@ -442,7 +442,7 @@ async def test_playlists_are_kept_here(
     assert [(p["title"], p["tracks"], p["smart"]) for p in others] == [("From a file", 2, False)]
 
     # Each person's playlists are their own.
-    friend, _ = await sign_in(app, plex, "friend-token")
+    friend = await signed_in(app, "friend", admin=owner)
     theirs = next(s["id"] for s in (await friend.get("/api/servers")).json() if s["kind"] == "own")
     assert (await friend.get(f"/api/servers/{theirs}/playlists/plex")).json() == []
     stolen = await friend.post(
