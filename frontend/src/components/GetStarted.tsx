@@ -38,7 +38,7 @@ function steps(admin: boolean, ready: boolean, own: boolean): Step[] {
       id: 'music',
       name: 'Your music',
       about: admin
-        ? 'Point Humpback at your music folder, or connect a Plex server and pick its music library: everything works from that.'
+        ? 'Point Humpback at your music folder: everything works from that.'
         : 'Connect a Plex server and pick its music library: everything works from that.',
       body: (
         <>

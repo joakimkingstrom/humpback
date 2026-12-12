@@ -151,7 +151,7 @@ it('shows new releases from followed artists, and hides one', async () => {
   expect(within(out).getByRole('link', { name: 'Radiohead' })).toHaveAttribute('href', '/library/artists/100')
   // Releases you have are listed too; artists not read yet are said to be.
   expect(within(out).getByText(/including what you already have: that's marked "In your library"/)).toBeInTheDocument()
-  expect(within(out).getByText(/2 of them have no MusicBrainz ID in Plex/)).toBeInTheDocument()
+  expect(within(out).getByText(/2 of them have no MusicBrainz ID/)).toBeInTheDocument()
   expect(screen.getByText(/Still reading releases from MusicBrainz: 4 of the 10 artists you follow so far/)).toBeInTheDocument()
   // Albums and EPs unless chosen otherwise.
   expect(requests('/api/servers/1/releases/new')[0].searchParams.getAll('kind')).toEqual(['album', 'ep'])
@@ -258,7 +258,7 @@ it('lists what is missing by artist, with how far the MusicBrainz lookups are', 
   )
   expect(screen.getByText("3 artists have releases you don't")).toBeInTheDocument()
   expect(screen.getByText(/Still reading releases from MusicBrainz: 5 of 8 artists so far/)).toBeInTheDocument()
-  expect(screen.getByText(/2 of your 10 artists have no MusicBrainz ID in Plex/)).toBeInTheDocument()
+  expect(screen.getByText(/2 of your 10 artists have no MusicBrainz ID/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'More artists' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }))
   expect(within(artist).queryByText('Album · 2001')).not.toBeInTheDocument()

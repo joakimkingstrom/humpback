@@ -136,7 +136,7 @@ const WIDGETS: Record<string, Widget> = {
   mixes: {
     name: 'Mixes for you',
     size: 'l',
-    about: "Plex's own mixes for your library, as in Plexamp",
+    about: 'Ready-made mixes for your library',
     body: (id) => <PlexMixes serverId={id} />,
   },
   added: { name: 'Recently added', size: 'l', about: 'New in your library', body: (id) => <RecentlyAdded serverId={id} /> },
@@ -1298,7 +1298,7 @@ function Gigs({ serverId }: { serverId: number }) {
 function PlexMixes({ serverId }: { serverId: number }) {
   const mixes = usePlexMixes(serverId)
   if (mixes.isPending) return <Spinner />
-  if (!mixes.data?.length) return <Empty text="No mixes for this library yet (with Plex, they need Plex Pass and its sonic analysis)." />
+  if (!mixes.data?.length) return <Empty text="No mixes for this library yet." />
   return (
     <Strip>
       {mixes.data.slice(0, MOST_TILES).map((m) => (

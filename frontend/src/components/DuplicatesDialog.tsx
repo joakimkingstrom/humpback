@@ -61,7 +61,7 @@ export function DuplicatesDialog({ serverId, canWrite, onClose }: { serverId: nu
   return (
     <Dialog
       title="Duplicate files"
-      subtitle="Tracks kept more than once: the same recording (compared by sound), whatever the files are called. The copies you don't keep move to a hidden folder, .humpback-duplicates, in the music folder, which Plex doesn't look in. Undo moves them back."
+      subtitle="Tracks kept more than once: the same recording (compared by sound), whatever the files are called. The copies you don't keep move to a hidden folder, .humpback-duplicates, in the music folder, which the library doesn't look in. Undo moves them back."
       onClose={() => {
         void refresh()
         onClose()

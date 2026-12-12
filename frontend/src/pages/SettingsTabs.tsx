@@ -147,9 +147,8 @@ function History({ settings, put }: { settings: PlayerSettings; put: (patch: Par
         <span>
           <span className="font-medium">Record what plays</span>
           <span className="block text-muted">
-            What you play goes into your listening history, and from there to any scrobbling (ListenBrainz, Last.fm). From a Plex server it
-            goes into Plex&rsquo;s history too. Off: nothing played is recorded, for trying things out (a staging build) or listening
-            privately. While it&rsquo;s off, the play bar says so.
+            What you play goes into your listening history, and from there to any scrobbling (ListenBrainz, Last.fm). Off: nothing played is
+            recorded, for trying things out (a staging build) or listening privately. While it&rsquo;s off, the play bar says so.
           </span>
         </span>
       </label>
@@ -271,7 +270,7 @@ function Levelling({ settings, put }: { settings: PlayerSettings; put: (patch: P
         {row(
           'lv-on',
           'Loudness levelling',
-          'Every track at the same loudness, from the analysis of it (Humpback’s own for a music folder, Plex’s for a Plex server). An album’s tracks played together keep the album’s levels, so its quiet songs stay quiet.',
+          'Every track at the same loudness, from Humpback’s analysis of it. An album’s tracks played together keep the album’s levels, so its quiet songs stay quiet.',
           <Switch on={on} onChange={(loudness) => put({ loudness })} labelledBy="lv-on" />,
         )}
         {row(

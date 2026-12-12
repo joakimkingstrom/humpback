@@ -181,7 +181,7 @@ describe('Skip rate', () => {
     })
     const card = (await screen.findByRole('heading', { name: 'Skip rate' })).closest('section')!
     expect(await within(card).findByText('15%')).toBeInTheDocument()
-    expect(within(card).getByText('45 of 300 plays skipped in Plex')).toBeInTheDocument()
+    expect(within(card).getByText('45 of 300 plays skipped')).toBeInTheDocument()
     const rows = within(card).getAllByRole('listitem')
     expect(rows.map((li) => [li.querySelector('p')!.textContent, li.lastElementChild!.textContent])).toEqual([
       ['Portishead', '80%'],
@@ -206,7 +206,7 @@ describe('Skip rate', () => {
       '/api/stats/skips': { threshold: 80, watching: true, items: [] },
       '/api/stats/skip-rate': { threshold: 80, watching: true, skips: 0, plays: 0, min_plays: 5, artists: [] },
     })
-    expect(await screen.findByText('No Plex plays in this period.')).toBeInTheDocument()
+    expect(await screen.findByText('Nothing played here in this period.')).toBeInTheDocument()
   })
 })
 

@@ -520,7 +520,7 @@ function PlaylistInfo({ serverId, playlist, onClose }: { serverId: number; playl
               <dt className="text-muted">Download (M3U8)</dt>
               <dd>
                 <a href={`/api/servers/${serverId}/playlists/${playlist.id}/export.m3u8`} download className="text-accent underline">
-                  Plex's file paths
+                  Whole file paths
                 </a>
                 {' · '}
                 <Tooltip content="Paths relative to your music folder: save the file in that folder.">
@@ -566,8 +566,7 @@ function PlaylistList({ serverId, view }: { serverId: number; view: CardView }) 
             <p className="font-semibold">No playlists yet</p>
             <p className="text-muted">
               Start from a few artists, tracks, or a genre, add similar artists, then keep only what you rate highly or each artist's
-              best-known tracks. Playlists are saved to the library (with Plex, they show up in Plexamp), and can refresh themselves daily,
-              weekly, or monthly.
+              best-known tracks. Playlists are saved to the library, and can refresh themselves daily, weekly, or monthly.
             </p>
           </div>
         </Card>

@@ -54,8 +54,7 @@ function Stations({ serverId, large = false }: { serverId: number; large?: boole
   const player = usePlayer()
   if (stations.isPending) return <Spinner />
   if (stations.isError) return <Notice tone="error">{errorMessage(stations.error)}</Notice>
-  if (!stations.data.length)
-    return <p className="text-sm text-muted">No radios for this library (with Plex, they need Plex Pass and its sonic analysis).</p>
+  if (!stations.data.length) return <p className="text-sm text-muted">No radios for this library.</p>
   return (
     <ul
       className={`grid gap-4 ${large ? 'grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]'}`}
@@ -119,7 +118,7 @@ export function RadioTile({
       </button>
       {/* Below, as an album's: its name and what it is. */}
       <span className="mt-2 block truncate text-sm font-medium">{station.title}</span>
-      <span className={`block truncate text-xs ${playing ? 'text-accent' : 'text-muted'}`}>{playing ? 'Playing' : 'Plex radio'}</span>
+      <span className={`block truncate text-xs ${playing ? 'text-accent' : 'text-muted'}`}>{playing ? 'Playing' : 'Radio'}</span>
     </div>
   )
 }

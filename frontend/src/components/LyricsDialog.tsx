@@ -12,7 +12,7 @@ const DESTINATIONS: [keyof LyricsDestinations, string, string][] = [
   [
     'sidecar',
     'Next to each track as .lrc or .txt',
-    'Synced lyrics as .lrc, plain ones as .txt. Humpback reads these, and so do Plex and Plexamp.',
+    'Synced lyrics as .lrc, plain ones as .txt. Humpback reads these, and so do most other players.',
   ],
   [
     'lyricsfile',

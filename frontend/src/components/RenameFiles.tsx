@@ -86,7 +86,7 @@ export function RenameFiles({
                   setJobId(null)
                 }}
               >
-                Plex's layout
+                The usual layout
               </Button>
             )}
           </div>

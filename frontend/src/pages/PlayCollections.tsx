@@ -103,10 +103,7 @@ export function PlayCollectionsPage() {
       ) : found.isError ? (
         <Notice tone="error">{errorMessage(found.error)}</Notice>
       ) : found.data.length === 0 ? (
-        <p className="max-w-xl text-sm text-muted">
-          No collections in this library yet. They&rsquo;re made in Plex (select albums or artists, then Add to collection), for a Plex
-          library, and show up here.
-        </p>
+        <p className="max-w-xl text-sm text-muted">No collections in this library yet.</p>
       ) : (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-5" aria-label="Collections">
           {found.data.map((c) => (

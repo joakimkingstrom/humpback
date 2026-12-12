@@ -812,7 +812,7 @@ function BulkRename({
           </Button>
           {template !== DEFAULT_TEMPLATE && (
             <Button variant="ghost" onClick={() => setTemplate(DEFAULT_TEMPLATE)}>
-              Plex's layout
+              The usual layout
             </Button>
           )}
         </form>

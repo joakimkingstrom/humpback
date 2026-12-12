@@ -237,7 +237,7 @@ describe('Playlists', () => {
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByText('The best of them.')).toBeInTheDocument()
     expect(within(dialog).getByText('Radiohead, Portishead and 10 more')).toBeInTheDocument()
-    expect(within(dialog).getByRole('link', { name: "Plex's file paths" })).toHaveAttribute(
+    expect(within(dialog).getByRole('link', { name: "Whole file paths" })).toHaveAttribute(
       'href',
       '/api/servers/1/playlists/1/export.m3u8',
     )

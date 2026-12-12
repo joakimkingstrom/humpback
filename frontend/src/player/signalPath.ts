@@ -8,7 +8,7 @@ import { describeTarget, type Target } from './quality'
  * the volume) and the output.
  */
 
-export type Step = { name: 'Source' | 'Plex' | 'Browser' | 'Output'; text: string; changed: boolean; better?: boolean }
+export type Step = { name: 'Source' | 'Server' | 'Browser' | 'Output'; text: string; changed: boolean; better?: boolean }
 export type Output = { sampleRate: number | null; channels: number | null; volume: number; muted: boolean }
 
 const LOSSLESS = ['flac', 'alac', 'pcm', 'wav', 'aiff', 'ape', 'wavpack', 'dsd']
@@ -103,8 +103,8 @@ export function signalPath(
   return [
     { name: 'Source', text: `${source}${lossless ? ' (lossless)' : ' (lossy)'}`, changed: false },
     target
-      ? { name: 'Plex', text: `Converted by Humpback to ${describeTarget(target)}`, changed: true }
-      : { name: 'Plex', text: 'Direct play: the file as it is, through Humpback', changed: false },
+      ? { name: 'Server', text: `Converted by Humpback to ${describeTarget(target)}`, changed: true }
+      : { name: 'Server', text: 'Direct play: the file as it is, through Humpback', changed: false },
     { name: 'Browser', text: browser, changed: resampled || quieter, better: level !== null || equalised },
     { name: 'Output', text: output, changed: false },
   ]

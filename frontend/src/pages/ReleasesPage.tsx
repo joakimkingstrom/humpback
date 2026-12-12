@@ -403,7 +403,7 @@ function NewReleases({
             Everything the {formatCount(following)} artists you follow have put out (of the kinds chosen above), including what you already
             have: that's marked "In your library".
             {following > withMbid &&
-              ` ${formatCount(following - withMbid)} of them have no MusicBrainz ID in Plex, so their releases can't be looked up.`}
+              ` ${formatCount(following - withMbid)} of them have no MusicBrainz ID, so their releases can't be looked up.`}
           </p>
         </Card>
       )}
@@ -579,8 +579,8 @@ function MissingReleases({ serverId, kinds, includeHidden }: { serverId: number;
       )}
       {coverage && coverage.with_mbid < coverage.artists && (
         <p className="text-xs text-muted">
-          {formatCount(coverage.artists - coverage.with_mbid)} of your {formatCount(coverage.artists)} artists have no MusicBrainz ID in
-          Plex, so their releases can't be looked up. Plex's music agent adds one when it matches an artist.
+          {formatCount(coverage.artists - coverage.with_mbid)} of your {formatCount(coverage.artists)} artists have no MusicBrainz ID, so
+          their releases can't be looked up. It comes from the files' tags.
         </p>
       )}
     </>

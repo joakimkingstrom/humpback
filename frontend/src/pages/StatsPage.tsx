@@ -163,8 +163,7 @@ export function StatsPage() {
     return (
       <Card>
         <p className="text-sm text-muted">
-          No listens yet. What you play is added as it plays (from a Plex server, every few minutes), and you can import your Last.fm or
-          ListenBrainz history on{' '}
+          No listens yet. What you play is added as it plays, and you can import your Last.fm or ListenBrainz history on{' '}
           <Link to="/settings/you/data/scrobbles" className="text-accent underline">
             Settings → Import &amp; Export → History
           </Link>
@@ -300,13 +299,13 @@ function SkipRate({ serverId, range }: { serverId: number; range: string }) {
       ) : rate.isError ? (
         <Notice tone="error">{errorMessage(rate.error)}</Notice>
       ) : !data!.watching ? (
-        <p className="text-sm text-muted">Skips are recorded from now on, for tracks played in Plex.</p>
+        <p className="text-sm text-muted">Skips are recorded from now on.</p>
       ) : data!.plays === 0 ? (
-        <p className="text-sm text-muted">No Plex plays in this period.</p>
+        <p className="text-sm text-muted">Nothing played here in this period.</p>
       ) : (
         <>
           <p className="font-display text-3xl font-bold tabular-nums">{formatShare(data!.skips, data!.plays)}</p>
-          <p className="text-xs text-muted">{skipNote(data!.skips, data!.plays)} in Plex</p>
+          <p className="text-xs text-muted">{skipNote(data!.skips, data!.plays)}</p>
           <h3 className="mt-4 mb-2 text-sm font-medium">Artists you skip most often</h3>
           {data!.artists.length === 0 ? (
             <p className="text-sm text-muted">No artist with {data!.min_plays} or more plays has been skipped in this period.</p>
@@ -330,8 +329,8 @@ function SkipRate({ serverId, range }: { serverId: number; range: string }) {
             </ol>
           )}
           <p className="mt-3 text-xs text-muted">
-            Of their plays in Plex, for artists played at least {data!.min_plays} times. Last.fm and ListenBrainz plays aren't counted,
-            since they don't say how much of a track was heard.
+            Of their plays here, for artists played at least {data!.min_plays} times. Last.fm and ListenBrainz plays aren't counted, since
+            they don't say how much of a track was heard.
           </p>
         </>
       )}
@@ -355,9 +354,7 @@ function MostSkipped({ serverId, range }: { serverId: number; range: string }) {
       ) : skips.isError ? (
         <Notice tone="error">{errorMessage(skips.error)}</Notice>
       ) : !data!.watching ? (
-        <p className="text-sm text-muted">
-          Skips are recorded from now on: Humpback checks what's playing in Plex every 10 seconds and notes how far each track got.
-        </p>
+        <p className="text-sm text-muted">Skips are recorded from now on: Humpback notes how far each track got.</p>
       ) : data!.items.length === 0 ? (
         <p className="text-sm text-muted">Nothing skipped in this period.</p>
       ) : (

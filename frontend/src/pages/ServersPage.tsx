@@ -177,8 +177,8 @@ export function OwnFolderCard({ server, title }: { server?: Schemas['ServerOut']
     >
       <div className="space-y-4">
         <p className="text-sm text-muted">
-          A library read straight from the music folder, by the files&rsquo; tags, with no Plex in between. Everyone here sees it, plays
-          from it, and has their own ratings and plays on it.
+          A library read straight from the music folder, by the files&rsquo; tags. Everyone here sees it, plays from it, and has their own
+          ratings and plays on it.
         </p>
         {library.isPending ? (
           <Spinner small />

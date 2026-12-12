@@ -1298,10 +1298,7 @@ function TrackCount({ total, every, filtered }: { total: number; every: number; 
               With every version, there are {formatCount(every)} {every === 1 ? 'track' : 'tracks'}.
             </span>
           )}
-          <span className="block">
-            {filtered ? 'Only the tracks the search and filters let through, ' : 'Only '}in the music libraries you chose, that your Plex
-            account can see.
-          </span>
+          <span className="block">{filtered ? 'Only the tracks the search and filters let through, ' : 'Only '}in the library.</span>
         </span>
       }
     >

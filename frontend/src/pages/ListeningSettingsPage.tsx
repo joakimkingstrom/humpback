@@ -504,9 +504,7 @@ export function DeleteHistoryCard() {
   return (
     <Card title="Delete">
       <div className="space-y-4">
-        <p className="text-sm text-muted">
-          Deleting removes listens from Humpback only. Last.fm, ListenBrainz and Plex keep their own copies.
-        </p>
+        <p className="text-sm text-muted">Deleting removes listens from Humpback only. Last.fm and ListenBrainz keep their own copies.</p>
         <div className="flex flex-wrap gap-4">
           <ConfirmDelete label="Delete imported Last.fm listens" source="lastfm" />
           <ConfirmDelete label="Delete imported ListenBrainz listens" source="listenbrainz" />
@@ -529,9 +527,9 @@ export function SkipsCard() {
     <Card title="Skips">
       <div className="space-y-3">
         <p className="text-sm text-muted">
-          While something plays from a Plex server, Humpback notes how far each track gets. A play counts as skipped when less than this
-          much of the track was heard and another track started straight after on the same player. Pausing, or stopping with nothing after,
-          isn’t a skip. Used for "Most skipped" on History.
+          While something plays, Humpback notes how far each track gets. A play counts as skipped when less than this much of the track was
+          heard and another track started straight after on the same player. Pausing, or stopping with nothing after, isn’t a skip. Used for
+          "Most skipped" on History.
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <Stepper label="Skip threshold" value={current} min={10} max={95} onChange={setValue} invalid={!valid} />
