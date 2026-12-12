@@ -286,7 +286,7 @@ async def plex_playlists(
     except PlaylistError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     except (LibraryError, httpx.HTTPError) as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Plex couldn't be reached.") from exc
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "The playlists couldn't be read.") from exc
     out = []
     for p in found:
         key = _int(p.get("ratingKey"))
@@ -327,13 +327,13 @@ async def adopt_plex_playlist(
         if found.get("smart"):
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
-                "A smart playlist is kept up to date by Plex: play it as it is.",
+                "A smart playlist keeps itself up to date: play it as it is.",
             )
         keys = list(dict.fromkeys(await client.playlist_item_keys(key)))
     except PlaylistError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     except (LibraryError, httpx.HTTPError) as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Plex couldn't be reached.") from exc
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "The playlists couldn't be read.") from exc
     if not keys:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That playlist is empty.")
     if len(keys) > MAX_ALWAYS:
@@ -552,7 +552,7 @@ async def add_songs(
                 playlist.playlist_key, us.server.machine_identifier, missing
             )
     except (LibraryError, httpx.HTTPError) as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Plex didn't take them: {exc}") from exc
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"They couldn't be added: {exc}") from exc
     await db.commit()
     await db.refresh(playlist)
     return _out(playlist)

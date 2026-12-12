@@ -115,10 +115,10 @@ async def _client(
     return us, playing_client(us, cipher, settings, http)
 
 
-def _plex_failed(exc: LibraryError) -> HTTPException:
+def _library_failed(exc: LibraryError) -> HTTPException:
     if exc.status == 404:
         return HTTPException(status.HTTP_404_NOT_FOUND, "Not on the server")
-    return HTTPException(status.HTTP_502_BAD_GATEWAY, "Plex couldn't do that")
+    return HTTPException(status.HTTP_502_BAD_GATEWAY, "The library couldn't do that")
 
 
 async def _queue_out(db: AsyncSession, us: LibraryConnection, queue: Queue) -> QueueOut:
@@ -304,11 +304,13 @@ async def stream_file(
             await cm.__aexit__(None, None, None)
 
     if resp.status_code not in (200, 206):
-        log.warning("Streaming song %s: Plex answered %s", item_key, resp.status_code)
+        log.warning("Streaming track %s: the media service answered %s", item_key, resp.status_code)
         await close()
         if resp.status_code == 416:
             raise HTTPException(status.HTTP_416_RANGE_NOT_SATISFIABLE, "Bad range")
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Plex returned HTTP {resp.status_code}")
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY, f"The file couldn't be read (HTTP {resp.status_code})"
+        )
 
     async def body() -> Any:
         try:
@@ -449,7 +451,7 @@ async def levels(
         try:
             found = await client.levels(item_key)
         except LibraryError as exc:
-            raise _plex_failed(exc) from exc
+            raise _library_failed(exc) from exc
         if len(_levels) > 2000:  # (the oldest go)
             for old in list(_levels)[:500]:
                 del _levels[old]
@@ -551,7 +553,7 @@ async def create_queue(
         )
         return await _queue_out(db, us, queue_of(container))
     except LibraryError as exc:
-        raise _plex_failed(exc) from exc
+        raise _library_failed(exc) from exc
 
 
 @router.get("/queues/{queue_id}", response_model=QueueOut)
@@ -575,7 +577,7 @@ async def get_queue(
         )
         return await _queue_out(db, us, queue_of(container))
     except LibraryError as exc:
-        raise _plex_failed(exc) from exc
+        raise _library_failed(exc) from exc
 
 
 @router.post("/queues/{queue_id}/items", response_model=QueueOut)
@@ -607,7 +609,7 @@ async def add_to_queue(
         )
         return await _queue_out(db, us, queue_of(container))
     except LibraryError as exc:
-        raise _plex_failed(exc) from exc
+        raise _library_failed(exc) from exc
 
 
 @router.post("/queues/{queue_id}/items/{item_id}/move", response_model=QueueOut)
@@ -631,7 +633,7 @@ async def move_in_queue(
             )
         return await _queue_out(db, us, queue_of(container))
     except LibraryError as exc:
-        raise _plex_failed(exc) from exc
+        raise _library_failed(exc) from exc
 
 
 @router.post("/queues/{queue_id}/shuffle", response_model=QueueOut)
@@ -655,7 +657,7 @@ async def shuffle_queue(
             )
         return await _queue_out(db, us, queue_of(container))
     except LibraryError as exc:
-        raise _plex_failed(exc) from exc
+        raise _library_failed(exc) from exc
 
 
 @router.delete("/queues/{queue_id}/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -675,7 +677,7 @@ async def remove_from_queue(
         async with queue_lock(str(us.library_id), queue_id):
             await client.play_queue_remove(queue_id, item_id, player=x_humpback_player)
     except LibraryError as exc:
-        raise _plex_failed(exc) from exc
+        raise _library_failed(exc) from exc
 
 
 # --- what's playing -----------------------------------------------------------------------
@@ -718,4 +720,4 @@ async def timeline(
     try:
         await client.timeline(params, player=x_humpback_player)
     except LibraryError as exc:
-        raise _plex_failed(exc) from exc
+        raise _library_failed(exc) from exc

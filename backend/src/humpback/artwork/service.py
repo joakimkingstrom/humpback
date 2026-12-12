@@ -217,7 +217,7 @@ async def load_source(
         data = path.read_bytes()
     elif spec.kind == "current":
         if not artist.thumb:
-            raise ArtworkError("This artist has no image in Plex yet.")
+            raise ArtworkError("This artist has no picture yet.")
         data = await ref_bytes(http, client, f"plex:{artist.thumb}")
     else:
         assert spec.token is not None

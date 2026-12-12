@@ -12,7 +12,7 @@ function setup(status: number) {
   const fetch = vi.fn(async (input: Request) => {
     const body = await input.clone().json()
     return new Response(
-      JSON.stringify(status === 200 ? { item_key: 300, item_type: 'track', user_rating: body.rating } : { detail: "Plex didn't save it" }),
+      JSON.stringify(status === 200 ? { item_key: 300, item_type: 'track', user_rating: body.rating } : { detail: "It wasn't saved" }),
       { status, headers: { 'content-type': 'application/json' } },
     )
   })
@@ -38,7 +38,7 @@ describe('RateStars', () => {
     setup(502)
     const stars = screen.getByRole('slider', { name: 'Rate Airbag' })
     fireEvent.keyDown(stars, { key: '2' })
-    expect(await screen.findByRole('alert')).toHaveTextContent("Plex didn't save it")
+    expect(await screen.findByRole('alert')).toHaveTextContent("It wasn't saved")
     expect(stars).toHaveAttribute('aria-valuenow', '0')
   })
 })

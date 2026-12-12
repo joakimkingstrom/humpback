@@ -418,7 +418,7 @@ async def game_playlists(
     try:
         found = await server_client(us, cipher, settings, http).audio_playlists()
     except (LibraryError, httpx.HTTPError) as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Plex couldn't be reached.") from exc
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "The playlists couldn't be read.") from exc
     return sorted({str(p.get("title")) for p in found if p.get("title") and not p.get("smart")})
 
 

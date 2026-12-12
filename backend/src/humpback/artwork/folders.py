@@ -64,7 +64,7 @@ async def artist_folder(db: AsyncSession, server: Library, artist: Artist) -> Pa
     )
     folder = artist_plex_folder([p for p in paths if p])
     if folder is None:
-        raise FolderError("Plex has no file paths for this artist's tracks.")
+        raise FolderError("There are no file paths for this artist's tracks.")
     if normalise_artist(folder.name) != normalise_artist(artist.title):
         raise FolderError(f"The artist's folder ({folder.name}) doesn't match the artist's name.")
     for shown, here in prefixes:

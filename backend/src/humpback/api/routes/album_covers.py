@@ -398,7 +398,7 @@ async def _render(
         data, source, url = path.read_bytes(), "upload", None
     elif spec.kind == "current":
         if not album.thumb:
-            raise CoverError("This album has no cover in Plex yet.")
+            raise CoverError("This album has no cover yet.")
         data, source, url = (
             await covers.image_bytes(http, client, f"plex:{album.thumb}"),
             "plex",

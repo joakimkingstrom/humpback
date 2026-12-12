@@ -34,7 +34,7 @@ async def image(
     Only Plex library artwork paths are accepted; this is not a general-purpose proxy.
     """
     if not IMAGE_PATH.match(path):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Not a Plex artwork path")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Not a picture's path")
     us = await get_connection(db, user, library_id)
     snapped = next((s for s in IMAGE_SIZES if s >= size), IMAGE_SIZES[-1])
     client = server_client(us, cipher, settings, http)

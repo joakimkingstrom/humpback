@@ -47,7 +47,7 @@ _locks: dict[Path, asyncio.Lock] = {}
 
 
 class TranscodeError(Exception):
-    """The track couldn't be converted (no file, Plex unreachable, unreadable audio)."""
+    """The track couldn't be converted (no file, the file out of reach, unreadable audio)."""
 
 
 def media_type(target: Target) -> str:

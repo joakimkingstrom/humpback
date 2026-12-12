@@ -1,4 +1,4 @@
-"""Writing a smart playlist to Plex, and when to rebuild it."""
+"""Building a smart playlist into the library, and when to rebuild it."""
 
 from __future__ import annotations
 
@@ -19,7 +19,6 @@ from humpback.playlists import images
 from humpback.playlists.builder import Song, matching_songs, pick
 from humpback.playlists.definition import Definition
 from humpback.plex.server import AnyClient, client_for, writable
-from humpback.plex.tv import PlexAuthError
 from humpback.security.crypto import DecryptionError
 
 log = logging.getLogger(__name__)
@@ -29,7 +28,7 @@ SCHEDULES = {
     "weekly": dt.timedelta(days=7),
     "monthly": dt.timedelta(days=30),
 }
-# Songs per request when adding to a Plex playlist (keeps the URL a sane length).
+# Tracks added to a playlist at a time.
 BATCH = 200
 
 
@@ -85,19 +84,17 @@ async def write_to_library(
     playlist: Playlist,
     keys: list[int],
 ) -> int:
-    """Create the Plex playlist, or replace an existing one's songs in place. Returns its key."""
+    """Create the playlist, or replace an existing one's tracks in place. Returns its key."""
     batches = [keys[i : i + BATCH] for i in range(0, len(keys), BATCH)]
     key = playlist.playlist_key
     if key is not None:
         try:
             await writable(client).clear_playlist(key)
             await writable(client).rename_playlist(key, playlist.name, playlist.description)
-        except PlexAuthError:
-            raise
         except LibraryError as exc:
             if exc.status != 404:
                 raise
-            key = None  # deleted in Plex: make a new one
+            key = None  # deleted since: make a new one
     if key is None:
         key = await writable(client).create_playlist(playlist.name, machine_id, batches[0])
         if playlist.description:
@@ -115,7 +112,7 @@ async def build(
     playlist_id: int,
     rng: random.Random | None = None,
 ) -> None:
-    """Rebuild one playlist in Plex, recording the outcome on the playlist."""
+    """Rebuild one playlist, recording the outcome on it."""
     playlist = await db.get(Playlist, playlist_id)
     if playlist is None:
         return
@@ -135,7 +132,7 @@ async def build(
             rng or random.Random(),  # noqa: S311 - not security
         )
         if not songs:
-            raise PlaylistError("No tracks match this playlist; nothing was changed in Plex.")
+            raise PlaylistError("No tracks match this playlist; nothing was changed.")
         client = _client(settings, http, us)
         playlist.playlist_key = await write_to_library(
             client, server.machine_identifier, playlist, [s.item_key for s in songs]
@@ -147,19 +144,16 @@ async def build(
         try:
             await images.apply(db, http, settings, client, us, playlist, songs)
         except (*images.IMAGE_ERRORS, LibraryError, httpx.HTTPError) as exc:
-            # The songs are in Plex either way; the image is tried again next time.
+            # The tracks are saved either way; the image is tried again next time.
             log.warning("playlist %s: its image: %s", playlist_id, exc)
             playlist.last_result = {**playlist.last_result, "image_error": str(exc)}
     except PlaylistError as exc:
         playlist.status = "error"
         playlist.error = str(exc)
-    except PlexAuthError:
-        playlist.status = "error"
-        playlist.error = "Plex rejected your access to this server; reconnect it in Settings."
     except (LibraryError, httpx.HTTPError) as exc:
-        log.warning("playlist %s: Plex error: %s", playlist_id, exc)
+        log.warning("playlist %s: %s", playlist_id, exc)
         playlist.status = "error"
-        playlist.error = "Plex couldn't be reached or refused the change; try again later."
+        playlist.error = "The playlist couldn't be saved; try again later."
     now = utcnow()
     playlist.last_built_at = now
     playlist.updated_at = now
@@ -170,7 +164,7 @@ async def build(
 async def remove_from_library(
     db: AsyncSession, http: httpx.AsyncClient, settings: Settings, playlist: Playlist
 ) -> None:
-    """Delete the Plex playlist too (best effort: it may already be gone)."""
+    """Delete the library's playlist too (best effort: it may already be gone)."""
     if playlist.playlist_key is None:
         return
     us = await db.get(LibraryConnection, playlist.connection_id)
@@ -180,9 +174,9 @@ async def remove_from_library(
         await writable(_client(settings, http, us)).delete_playlist(playlist.playlist_key)
     except LibraryError as exc:
         if exc.status != 404:
-            raise PlaylistError("Plex couldn't delete the playlist; try again later.") from exc
+            raise PlaylistError("The playlist couldn't be deleted; try again later.") from exc
     except (PlaylistError, httpx.HTTPError) as exc:
-        raise PlaylistError("Plex couldn't delete the playlist; try again later.") from exc
+        raise PlaylistError("The playlist couldn't be deleted; try again later.") from exc
 
 
 # --- M3U ------------------------------------------------------------------------------------
@@ -194,7 +188,7 @@ def _library_root(first: str | None, last: str | None) -> str:
     if not first or not last:
         return ""
     # Character by character on purpose: trimmed back to the last separator below, which
-    # also works for Plex servers on Windows (backslashes).
+    # also works for paths from Windows (backslashes).
     # (os.path.commonprefix does this too, but it's deprecated from Python 3.15.)
     same = next(
         (i for i, (a, b) in enumerate(zip(first, last, strict=False)) if a != b),
@@ -206,7 +200,7 @@ def _library_root(first: str | None, last: str | None) -> str:
 
 
 async def m3u(db: AsyncSession, us: LibraryConnection, playlist: Playlist, relative: bool) -> str:
-    """The last build as an extended M3U: file paths as Plex sees them, or relative to
+    """The last build as an extended M3U: file paths as the library has them, or relative to
     the music library's root folder (for a file saved there)."""
     keys = list(playlist.song_keys)
     rows = (

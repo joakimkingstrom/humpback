@@ -76,7 +76,7 @@ async def rate(
     except NotRateable as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Item not found") from exc
     except LibraryError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Plex didn't save it: {exc}") from exc
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"It wasn't saved: {exc}") from exc
     return RatingOut(
         item_key=state.item_key, item_type=state.item_type, user_rating=state.user_rating
     )
@@ -97,7 +97,7 @@ async def undo(
     try:
         undone = await undo_last(db, client, user_id=user.id, library_id=us.library_id)
     except LibraryError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Plex didn't save it: {exc}") from exc
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"It wasn't saved: {exc}") from exc
     if undone is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Nothing to undo")
     state, _ = undone
@@ -160,7 +160,7 @@ async def undo_item(
             db, client, user_id=user.id, library_id=us.library_id, item_key=item_key
         )
     except LibraryError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Plex didn't save it: {exc}") from exc
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"It wasn't saved: {exc}") from exc
     if undone is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Nothing to undo")
     state, _ = undone

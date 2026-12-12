@@ -51,7 +51,7 @@ _SILENCE = re.compile(r"silence_(start|end): (-?[\d.]+)")
 
 
 class PreviewError(Exception):
-    """The clip couldn't be made (no file, Plex unreachable, unreadable audio)."""
+    """The clip couldn't be made (no file, the file out of reach, unreadable audio)."""
 
 
 @dataclass
@@ -152,7 +152,7 @@ async def _run_piped(
         try:
             async with client.stream_part(part_key) as resp:
                 if resp.status_code != 200:
-                    raise PreviewError(f"Plex returned HTTP {resp.status_code} for the file.")
+                    raise PreviewError(f"The file couldn't be read (HTTP {resp.status_code}).")
                 async for chunk in resp.aiter_bytes(256 * 1024):
                     proc.stdin.write(chunk)
                     await proc.stdin.drain()
@@ -177,7 +177,7 @@ async def _run_piped(
         if isinstance(exc, PreviewError):
             raise exc
         if isinstance(exc, (httpx.HTTPError, LibraryError)):
-            raise PreviewError("Plex couldn't be reached for the file.") from exc
+            raise PreviewError("The file couldn't be reached.") from exc
     return code, (await stderr).decode(errors="replace")
 
 
@@ -196,7 +196,7 @@ async def _run_downloaded(
         with os.fdopen(fd, "wb") as out:
             async with client.stream_part(part_key) as resp:
                 if resp.status_code != 200:
-                    raise PreviewError(f"Plex returned HTTP {resp.status_code} for the file.")
+                    raise PreviewError(f"The file couldn't be read (HTTP {resp.status_code}).")
                 async for chunk in resp.aiter_bytes(1024 * 1024):
                     size += len(chunk)
                     if size > MAX_DOWNLOAD:
@@ -215,7 +215,7 @@ async def _run_downloaded(
             raise PreviewError("Making the preview took too long.") from None
         return proc.returncode or 0, err.decode(errors="replace")
     except (httpx.HTTPError, LibraryError) as exc:
-        raise PreviewError("Plex couldn't be reached for the file.") from exc
+        raise PreviewError("The file couldn't be reached.") from exc
     finally:
         await asyncio.to_thread(Path(name).unlink, missing_ok=True)
 
@@ -252,7 +252,7 @@ async def get_clip(
         if intro is not None and await asyncio.to_thread(path.exists):
             return Clip(path, intro.leading_silence_ms)
         if not track.part_key:
-            raise PreviewError("Plex has no file for this track.")
+            raise PreviewError("There's no file for this track.")
         # Making a clip takes seconds (up to FFMPEG_TIMEOUT, and waits its turn): don't hold
         # a database connection meanwhile, or a few at once can run the pool dry.
         await db.commit()

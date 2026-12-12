@@ -566,7 +566,7 @@ async def make_show_playlist(
         if us.music_section_keys
     ]
     if not servers:
-        raise ShowPlaylistError("Connect a Plex server with a music library first.")
+        raise ShowPlaylistError("Set up a music folder first.")
     show = await db.get(LiveShow, show_id)
     if show is None or show.user_id != user.id:
         raise LookupError(show_id)
