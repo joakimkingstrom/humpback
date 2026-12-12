@@ -155,6 +155,8 @@ async def test_the_owner_chooses_an_artists_logo(
         "note": None,
         "spot": None,
         "search": False,
+        "zoom": 1.0,
+        "across": 0.5,
     }
     small = await owner.get(f"{url}/logo/choices/12")
     assert small.status_code == 200 and small.headers["content-type"] == "image/png"
@@ -201,6 +203,8 @@ async def test_the_owner_chooses_an_artists_logo(
         "note": None,
         "spot": None,
         "search": False,
+        "zoom": 1.0,
+        "across": 0.5,
     }
     assert (
         await owner.post(f"{url}/background", content=_logo(False, 70), headers=CSRF)
@@ -257,6 +261,31 @@ async def test_the_owner_chooses_an_artists_logo(
     assert (await owner.get(page)).json()["fanart"]["spot"] == 0.2
     assert size((await owner.get(f"{url}/background")).content) == (800, 310)
 
+    # Zoomed in and moved sideways: the one shown is cut from the whole picture, as long
+    # as what's left is wide enough for a header.
+    def wide() -> bytes:
+        img = Image.new("RGB", (3000, 1500), (0, 0, 0))
+        img.paste((255, 255, 255), (2000, 0, 3000, 1500))  # (white down the right)
+        out = io.BytesIO()
+        img.save(out, "PNG")
+        return out.getvalue()
+
+    def right(body: bytes) -> int:
+        img = Image.open(io.BytesIO(body)).convert("L")
+        return int(img.getpixel((img.width - 5, 5)))  # type: ignore[arg-type]
+
+    assert (await owner.post(f"{url}/background", content=wide(), headers=CSRF)).status_code == 204
+    shown = (await owner.get(f"{url}/background")).content
+    assert size(shown) == (1920, 960) and right(shown) > 200
+    view = {"spot": 0.5, "zoom": 2, "across": 0.0}
+    assert (await owner.put(f"{url}/background/spot", json=view, headers=CSRF)).status_code == 204
+    shown = (await owner.get(f"{url}/background")).content
+    assert size(shown) == (1500, 844) and right(shown) < 50  # (the left half, at 16:9)
+    now = (await owner.get(f"{url}/background/choices")).json()
+    assert (now["spot"], now["zoom"], now["across"]) == (0.5, 2.0, 0.0)
+    too_far = await owner.put(f"{url}/background/spot", json={"spot": 0.5, "zoom": 4}, headers=CSRF)
+    assert too_far.status_code == 422 and "big enough" in too_far.json()["detail"]
+
     # A header picture can be looked for with the image search: wide, big ones first.
     assert (await owner.get(f"{url}/background/choices")).json()["search"] is False
     monkeypatch.setattr(get_settings(), "searxng_url", "http://searxng:8080")
@@ -274,7 +303,16 @@ async def test_the_owner_chooses_an_artists_logo(
     assert (await owner.get(f"{url}/background/choices")).json()["search"] is True
     assert (await owner.get(f"{url}/logo/choices")).json()["search"] is False
     found = (await owner.get(f"{url}/background/search")).json()["candidates"]
-    assert [c["width"] for c in found] == [1920, 800]
+    assert [c["width"] for c in found] == [1920]  # (only ones wide enough for a header)
+    # Other words can be searched for (the same answer here), and a found picture can be
+    # looked at whole before it's chosen: nothing is kept by that.
+    asked = await owner.get(f"{url}/background/search", params={"q": "radiohead live 1997"})
+    assert [c["width"] for c in asked.json()["candidates"]] == [1920]
+    before = (await owner.get(f"{url}/background/choices")).json()["chosen"]
+    looked_at = await owner.get(f"{url}/background/draft", params={"token": found[0]["token"]})
+    assert looked_at.status_code == 200 and size(looked_at.content) == (600, 900)
+    assert (await owner.get(f"{url}/background/draft")).status_code == 422
+    assert (await owner.get(f"{url}/background/choices")).json()["chosen"] == before
     assert (
         await owner.put(f"{url}/background", json={"token": found[0]["token"]}, headers=CSRF)
     ).status_code == 204

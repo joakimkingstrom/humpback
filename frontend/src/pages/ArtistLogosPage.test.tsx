@@ -6,11 +6,11 @@ import { ArtistLogosPage } from './ArtistLogosPage'
 const json = (body: unknown, status = 200) =>
   new Response(body === null ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
-function serve(owner = true) {
-  const calls: { call: string; body: unknown }[] = []
+function serve(owner = true, search = true) {
+  const calls: { call: string; body: unknown; query?: string }[] = []
   let chosen: string | null = null
   let header: string | null = null
-  let spot: number | null = null
+  let view: { spot: number | null; zoom: number; across: number } = { spot: null, zoom: 1, across: 0.5 }
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -18,7 +18,7 @@ function serve(owner = true) {
       const url = new URL(request.url)
       const call = `${request.method} ${url.pathname}`
       const text = request.method === 'GET' ? '' : await request.text()
-      calls.push({ call, body: text.startsWith('{') ? JSON.parse(text) : text })
+      calls.push({ call, body: text.startsWith('{') ? JSON.parse(text) : text, query: url.search })
       if (url.pathname === '/api/servers')
         return json([
           {
@@ -53,9 +53,9 @@ function serve(owner = true) {
         return json(null, 204)
       }
       if (call === 'GET /api/servers/1/library/artists/99/fanart/background/choices')
-        return json({ choices: [], chosen: header, note: null, spot, search: true })
+        return json({ choices: [], chosen: header, note: null, ...view, search })
       if (call === 'PUT /api/servers/1/library/artists/99/fanart/background/spot') {
-        spot = JSON.parse(text).spot
+        view = JSON.parse(text)
         return json(null, 204)
       }
       if (call === 'GET /api/servers/1/library/artists/99/fanart/background/search')
@@ -80,15 +80,24 @@ function serve(owner = true) {
   return calls
 }
 
+// (jsdom has no pointer events of its own: a mouse event knows where it is just the same.)
+window.PointerEvent ??= MouseEvent as unknown as typeof PointerEvent
+
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
 })
 
-it('finds an artist, chooses a logo, says why an upload won’t do, and goes back', async () => {
-  const calls = serve()
+const open = async () => {
   fireEvent.change(await screen.findByPlaceholderText('Search your artists'), { target: { value: 'port' } })
   fireEvent.click(await screen.findByRole('button', { name: 'Portishead' }))
+}
+const changes = (calls: { call: string; body: unknown }[]) =>
+  calls.filter((c) => !c.call.startsWith('GET')).map(({ call, body }) => ({ call, body }))
+
+it('finds an artist, picks a logo, and nothing changes until it’s saved', async () => {
+  const calls = serve()
+  await open()
   // It opens on the logo. The header picture: nothing on fanart.tv for it here, so an upload is offered.
   expect(await screen.findByText(/The most liked one on fanart.tv, chosen by itself/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Header picture' }))
@@ -96,10 +105,9 @@ it('finds an artist, chooses a logo, says why an upload won’t do, and goes bac
   expect(screen.getByLabelText('Upload a picture')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Logo' }))
   expect(await screen.findByText(/The most liked one on fanart.tv, chosen by itself/)).toBeInTheDocument()
-  // The header in small, at its own shape: the picture and the logo over it, asked for anew.
+  // The header in small, at its own shape: the picture and the logo over it.
   const logoNow = () => screen.getByRole('img', { name: 'Portishead’s logo' }).getAttribute('src')!
   expect(logoNow()).toMatch(/^\/api\/servers\/1\/library\/artists\/99\/fanart\/logo\?v=/)
-  const before = logoNow()
   const preview = screen.getByTestId('header-preview')
   const shape = () => preview.style.aspectRatio
   const standard = shape()
@@ -108,28 +116,43 @@ it('finds an artist, chooses a logo, says why an upload won’t do, and goes bac
   expect(screen.getByRole('button', { name: 'Standard' })).toHaveAttribute('aria-pressed', 'true')
   const picture = screen.getByRole('img', { name: 'Portishead’s header picture' })
   Object.defineProperty(picture, 'naturalWidth', { value: 1000 })
-  Object.defineProperty(picture, 'naturalHeight', { value: 1000 })
+  Object.defineProperty(picture, 'naturalHeight', { value: 500 })
   fireEvent.load(picture)
   fireEvent.click(screen.getByRole('button', { name: 'Whole' }))
   expect(shape()).not.toBe(standard)
   fireEvent.click(screen.getByRole('button', { name: 'Standard' }))
   expect(shape()).toBe(standard)
   expect(screen.queryByRole('button', { name: 'Back to the most liked' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
 
-  const other = screen.getByRole('button', { name: 'Logo 12, 1 like' })
-  expect(other).toHaveAttribute('aria-pressed', 'false')
-  fireEvent.click(other)
-  expect(await screen.findByText('One you chose.')).toBeInTheDocument()
-  // (The preview shows the one chosen, without the page being loaded again.)
-  await waitFor(() => expect(logoNow()).not.toBe(before))
+  // Picked: shown in the preview, and not kept.
+  fireEvent.click(screen.getByRole('button', { name: 'Logo 12, 1 like' }))
+  expect(screen.getByText('The one you picked, once saved.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Logo 12, 1 like' })).toHaveAttribute('aria-pressed', 'true')
-  expect(calls.find((c) => c.call.startsWith('PUT'))?.body).toEqual({ id: '12' })
+  expect(logoNow()).toBe('/api/servers/1/library/artists/99/fanart/logo/choices/12')
+  expect(screen.getByText('Not saved yet.')).toBeInTheDocument()
+  expect(changes(calls)).toEqual([])
+  // Given up: as it was.
+  fireEvent.click(screen.getByRole('button', { name: 'Undo changes' }))
+  expect(screen.getByRole('button', { name: 'Logo 12, 1 like' })).toHaveAttribute('aria-pressed', 'false')
+  expect(changes(calls)).toEqual([])
 
+  // Picked again and saved.
+  fireEvent.click(screen.getByRole('button', { name: 'Logo 12, 1 like' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByText('One you chose.')).toBeInTheDocument()
+  expect(changes(calls)).toEqual([{ call: 'PUT /api/servers/1/library/artists/99/fanart/logo', body: { id: '12' } }])
+
+  // An upload that won't do: said when it's saved.
   fireEvent.change(screen.getByLabelText('Upload a logo'), { target: { files: [new File(['x'], 'logo.png', { type: 'image/png' })] } })
+  expect(screen.getByText('logo.png, once saved.')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByText(/isn’t see-through/)).toBeInTheDocument()
 
   fireEvent.click(screen.getByRole('button', { name: 'Back to the most liked' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByText(/The most liked one on fanart.tv, chosen by itself/)).toBeInTheDocument()
+  expect(changes(calls).at(-1)?.call).toBe('DELETE /api/servers/1/library/artists/99/fanart/logo')
 })
 
 it('is the owner’s to choose', async () => {
@@ -137,37 +160,73 @@ it('is the owner’s to choose', async () => {
   expect(await screen.findByText('Only the server’s owner chooses the artists’ headers.')).toBeInTheDocument()
 })
 
-it('searches the web for a header picture, and chooses which part of it shows', async () => {
+it('searches the web for a header picture, zooms in and chooses the part that shows, then saves', async () => {
   const calls = serve()
-  fireEvent.change(await screen.findByPlaceholderText('Search your artists'), { target: { value: 'port' } })
-  fireEvent.click(await screen.findByRole('button', { name: 'Portishead' }))
+  await open()
   fireEvent.click(await screen.findByRole('button', { name: 'Header picture' }))
-  // Searching is asked for, not done by itself.
+  // Searching is asked for, not done by itself: with the words typed, or for the artist.
+  const box = await screen.findByLabelText('Search the web for pictures')
   expect(calls.some((c) => c.call.endsWith('/background/search'))).toBe(false)
-  fireEvent.click(await screen.findByRole('button', { name: 'Search for pictures' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Found picture 1, from pics.example.org, 1,920 × 1,080' }))
-  expect(await screen.findByText('One you found.')).toBeInTheDocument()
-  expect(calls.find((c) => c.call === 'PUT /api/servers/1/library/artists/99/fanart/background')?.body).toEqual({ token: 'tok-1' })
-
-  // The whole picture, so any part of it can be chosen: a slider, once the picture is taller than the header.
+  fireEvent.change(box, { target: { value: 'portishead live' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+  const found = await screen.findByRole('button', { name: 'Found picture 1, from pics.example.org, 1,920 × 1,080' })
+  expect(calls.find((c) => c.call.endsWith('/background/search'))?.query).toBe('?q=portishead%20live')
+  fireEvent.click(found)
+  expect(found).toHaveAttribute('aria-pressed', 'true')
+  // The picture picked, whole, in the preview: nothing kept yet.
   const picture = screen.getByRole('img', { name: 'Portishead’s header picture' })
-  expect(picture.getAttribute('src')).toMatch(/\/fanart\/background\/whole\?v=/)
-  expect(screen.queryByLabelText(/Which part of the picture shows/)).toBeNull()
-  Object.defineProperty(picture, 'naturalWidth', { value: 1000 })
-  Object.defineProperty(picture, 'naturalHeight', { value: 1500 })
+  expect(picture.getAttribute('src')).toBe('/api/servers/1/library/artists/99/fanart/background/draft?token=tok-1')
+  expect(changes(calls)).toEqual([])
+
+  // Big enough to zoom into, and taller than the header: sliders for both, and it can be dragged.
+  expect(screen.queryByLabelText(/Zoom/)).toBeNull()
+  Object.defineProperty(picture, 'naturalWidth', { value: 3000 })
+  Object.defineProperty(picture, 'naturalHeight', { value: 3000 })
   fireEvent.load(picture)
-  const slider = await screen.findByLabelText(/Which part of the picture shows/)
-  expect(screen.getByText('As it is by itself')).toBeInTheDocument()
-  const before = picture.style.objectPosition
-  fireEvent.change(slider, { target: { value: '100' } })
-  // Shown at once; kept a moment later.
+  const part = await screen.findByLabelText(/Which part of the picture shows/)
+  expect(screen.queryByLabelText(/Left to right/)).toBeNull()
+  fireEvent.change(screen.getByLabelText(/Zoom/), { target: { value: '2' } })
+  expect(screen.getByText('2.00×')).toBeInTheDocument()
+  expect(picture.style.width).toBe('200%')
+  expect(picture.style.left).toBe('-50%')
+  fireEvent.change(screen.getByLabelText(/Left to right/), { target: { value: '0' } })
+  expect(picture.style.left).toBe('0%')
+  fireEvent.change(part, { target: { value: '100' } })
   expect(screen.getByText('The bottom')).toBeInTheDocument()
-  expect(picture.style.objectPosition).toBe('50% 100%')
-  expect(picture.style.objectPosition).not.toBe(before)
-  await waitFor(() => expect(calls.find((c) => c.call.endsWith('/background/spot'))?.body).toEqual({ spot: 1 }), { timeout: 2000 })
-  // And back to how it is by itself.
+  // Dragged to the left: further across the picture.
+  const preview = screen.getByTestId('header-preview')
+  Object.defineProperty(preview, 'clientWidth', { value: 600 })
+  fireEvent.pointerDown(preview, { clientX: 300, clientY: 50, pointerId: 1 })
+  fireEvent.pointerMove(preview, { clientX: 0, clientY: 50, pointerId: 1 })
+  fireEvent.pointerUp(preview, { pointerId: 1 })
+  expect(picture.style.left).toBe('-50%')
+  expect(changes(calls)).toEqual([])
+
+  // Saved: the picture, then what shows of it.
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByText('One you found.')).toBeInTheDocument()
+  expect(changes(calls)).toEqual([
+    { call: 'PUT /api/servers/1/library/artists/99/fanart/background', body: { token: 'tok-1' } },
+    { call: 'PUT /api/servers/1/library/artists/99/fanart/background/spot', body: { spot: 1, zoom: 2, across: 0.5 } },
+  ])
+  // What it has now is the whole picture kept; and back to how it is by itself.
+  await waitFor(() =>
+    expect(screen.getByRole('img', { name: 'Portishead’s header picture' }).getAttribute('src')).toMatch(/\/fanart\/background\/whole\?v=/),
+  )
+  const kept = screen.getByRole('img', { name: 'Portishead’s header picture' })
+  Object.defineProperty(kept, 'naturalWidth', { value: 3000 })
+  Object.defineProperty(kept, 'naturalHeight', { value: 3000 })
+  fireEvent.load(kept)
+  expect(screen.getByText('2.00×')).toBeInTheDocument()
   fireEvent.click(await screen.findByRole('button', { name: 'As it is by itself' }))
-  await waitFor(() => expect(calls.filter((c) => c.call.endsWith('/background/spot')).at(-1)?.body).toEqual({ spot: null }), {
-    timeout: 2000,
-  })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(changes(calls).at(-1)?.body).toEqual({ spot: null, zoom: 1, across: 0.5 }))
+})
+
+it('says when the web can’t be searched', async () => {
+  serve(true, false)
+  await open()
+  fireEvent.click(await screen.findByRole('button', { name: 'Header picture' }))
+  expect(await screen.findByText(/needs the image search \(SearXNG\)/)).toBeInTheDocument()
+  expect(screen.queryByLabelText('Search the web for pictures')).toBeNull()
 })

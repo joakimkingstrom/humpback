@@ -4802,10 +4802,33 @@ export interface paths {
         };
         /**
          * Artist Header Search
-         * @description Pictures of the artist from the image search, wide and big ones first, to choose a
-         *     header picture from (`token` goes back to choose one). The server's owner only.
+         * @description Pictures from the image search to choose a header picture from (`token` goes back to
+         *     choose one): of the artist, or what `q` asks for. Only ones wide enough for a header,
+         *     wide and big ones first. The server's owner only.
          */
         get: operations["artist_header_search_api_servers__server_id__library_artists__rating_key__fanart_background_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/library/artists/{rating_key}/fanart/background/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Artist Header Draft
+         * @description A picture that could become the artist's header picture, whole, to look at (and
+         *     choose a part of) before saving it: one of fanart.tv's (`id`) or one the image search
+         *     found (`token`). Nothing is kept. The server's owner only.
+         */
+        get: operations["artist_header_draft_api_servers__server_id__library_artists__rating_key__fanart_background_draft_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11065,6 +11088,18 @@ export interface components {
              * @default false
              */
             search: boolean;
+            /**
+             * Zoom
+             * @description A header picture: how far it's zoomed in.
+             * @default 1
+             */
+            zoom: number;
+            /**
+             * Across
+             * @description A header picture: how far across it the middle shown is.
+             * @default 0.5
+             */
+            across: number;
         };
         /** CityListensOut */
         CityListensOut: {
@@ -20481,6 +20516,18 @@ export interface components {
              * @description How far down the picture; null: as it was.
              */
             spot: number | null;
+            /**
+             * Zoom
+             * @description How far it's zoomed in (1: not).
+             * @default 1
+             */
+            zoom: number;
+            /**
+             * Across
+             * @description How far across the middle is.
+             * @default 0.5
+             */
+            across: number;
         };
         /** SpotifyAppIn */
         SpotifyAppIn: {
@@ -30640,7 +30687,9 @@ export interface operations {
     };
     artist_header_search_api_servers__server_id__library_artists__rating_key__fanart_background_search_get: {
         parameters: {
-            query?: never;
+            query?: {
+                q?: string | null;
+            };
             header?: never;
             path: {
                 server_id: number;
@@ -30667,6 +30716,40 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    artist_header_draft_api_servers__server_id__library_artists__rating_key__fanart_background_draft_get: {
+        parameters: {
+            query?: {
+                id?: string | null;
+                token?: string | null;
+            };
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                    "image/png": unknown;
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

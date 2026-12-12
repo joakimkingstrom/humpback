@@ -56,3 +56,35 @@ export function heroStart(steps: number[], size: HeroSize): number {
   if (size === 'large') return Math.min(1, steps.length - 1)
   return steps.length - 1
 }
+
+/** A header picture is at least this wide (px): found ones, and what's left when zoomed in. */
+export const HERO_MIN_WIDTH = 1000
+
+/** The size a chosen picture is kept whole at, at most (px). */
+export const HERO_WHOLE = 3840
+
+/** How far a picture this wide can be zoomed into. */
+export function heroMostZoom(width: number): number {
+  return Math.max(1, Math.floor((Math.min(width, HERO_WHOLE) / HERO_MIN_WIDTH) * 100) / 100)
+}
+
+/**
+ * The part of the whole picture a header is cut from (px of the picture): `zoom` times
+ * closer, round `across` and `spot` as far as the edges allow, never taller for its width
+ * than a header's picture may be. With no spot: nearer the top than the middle. (The
+ * server cuts the same way: artist_art.window.)
+ */
+export function heroWindow(
+  width: number,
+  height: number,
+  spot: number | null,
+  zoom = 1,
+  across = 0.5,
+): { left: number; top: number; width: number; height: number } {
+  const wide = Math.min(width, Math.max(1, width / Math.max(zoom, 1)))
+  const left = Math.min(Math.max(across * width - wide / 2, 0), width - wide)
+  const kept = Math.min(height, wide / HERO_WIDE)
+  const slack = height - kept
+  const top = spot === null ? slack * 0.3 : Math.min(Math.max(spot * height - kept / 2, 0), slack)
+  return { left, top, width: wide, height: kept }
+}

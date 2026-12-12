@@ -1,9 +1,16 @@
-import { useEffect, useState } from 'react'
-import { useHeaderChoices, useHeaderSearch, useSetHeaderPicture, useSetHeaderSpot, type HeaderPicture } from '../api/artistLogos'
+import { useEffect, useMemo, useState } from 'react'
+import {
+  useHeaderChoices,
+  useHeaderSearch,
+  useSaveHeader,
+  type HeaderChoice,
+  type HeaderPicture,
+  type HeaderView,
+} from '../api/artistLogos'
 import { errorMessage } from '../api/client'
 import { usePlayerSettings } from '../api/hooks'
 import { useActiveServer, useArtists } from '../api/library'
-import { HERO_LOGO, HERO_WIDE, heroBase, heroPosition, heroStart, heroSteps, type HeroSize } from '../components/heroSize'
+import { HERO_LOGO, heroBase, heroMostZoom, heroPosition, heroStart, heroSteps, heroWindow, type HeroSize } from '../components/heroSize'
 import { FilePicker, Slider } from '../components/controls'
 import { Dialog } from '../components/Dialog'
 import { Segmented } from '../components/Segmented'
@@ -32,28 +39,49 @@ const WORDS: Record<HeaderPicture, { own: string; none: string; upload: string; 
   },
 }
 
-/** One of the header's two pictures for an artist: what's shown now, the ones to choose
- * from, an upload, and back to the most liked. */
-function Choices({ serverId, artist, kind }: { serverId: number; artist: number; kind: HeaderPicture }) {
+/** One of the header's two pictures for an artist: the ones to choose from, a search of the
+ * web (a header picture), an upload, and back to the most liked. Nothing is kept here:
+ * `picked` is what's been chosen in the editor and not saved yet (undefined: nothing). */
+function Choices({
+  serverId,
+  artist,
+  kind,
+  title,
+  picked,
+  onPick,
+}: {
+  serverId: number
+  artist: number
+  kind: HeaderPicture
+  title: string
+  picked: HeaderChoice | undefined
+  onPick: (choice: HeaderChoice) => void
+}) {
   const found = useHeaderChoices(serverId, artist, kind)
-  const set = useSetHeaderPicture(serverId, artist, kind)
   const base = `/api/servers/${serverId}/library/artists/${artist}/fanart/${kind}`
   const words = WORDS[kind]
-  const [searching, setSearching] = useState(false)
   const fit = kind === 'logo' ? 'max-h-full max-w-full object-contain p-3' : 'size-full object-cover'
   if (found.isPending) return <Spinner />
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
   const now = found.data
+  // (What the header will have once saved: what's picked here, else what it has.)
+  const chosen = picked === undefined ? now.chosen : typeof picked === 'string' ? picked : null
   return (
     <div className="space-y-4 text-sm">
       <p className="text-muted">
-        {now.chosen === 'upload'
-          ? 'One you uploaded.'
-          : now.chosen === 'search'
-            ? 'One you found.'
-            : now.chosen
-              ? 'One you chose.'
-              : words.own}
+        {picked === null
+          ? 'Back to the one chosen by itself, once saved.'
+          : picked instanceof File
+            ? `${picked.name}, once saved.`
+            : picked !== undefined
+              ? 'The one you picked, once saved.'
+              : now.chosen === 'upload'
+                ? 'One you uploaded.'
+                : now.chosen === 'search'
+                  ? 'One you found.'
+                  : now.chosen
+                    ? 'One you chose.'
+                    : words.own}
       </p>
       {now.note && <Notice>{now.note}</Notice>}
       {now.choices.length > 0 && (
@@ -64,11 +92,10 @@ function Choices({ serverId, artist, kind }: { serverId: number; artist: number;
               <li key={one.id}>
                 <button
                   type="button"
-                  aria-pressed={now.chosen === one.id}
+                  aria-pressed={chosen === one.id}
                   aria-label={`${kind === 'logo' ? 'Logo' : 'Picture'} ${one.id}, ${formatCount(one.likes)} ${one.likes === 1 ? 'like' : 'likes'}`}
-                  disabled={set.isPending}
-                  onClick={() => set.mutate(one.id)}
-                  className={`${tile} w-full border-2 transition-colors ${now.chosen === one.id ? 'border-accent' : 'border-transparent hover:border-border'}`}
+                  onClick={() => onPick(one.id)}
+                  className={`${tile} w-full border-2 transition-colors ${chosen === one.id ? 'border-accent' : 'border-transparent hover:border-border'}`}
                 >
                   <img src={`${base}/choices/${one.id}`} alt="" className={fit} />
                 </button>
@@ -78,22 +105,27 @@ function Choices({ serverId, artist, kind }: { serverId: number; artist: number;
         </div>
       )}
       {!now.note && now.choices.length === 0 && <p className="text-muted">{words.none}</p>}
-      {now.search && (
+      {kind === 'background' && (
         <div className="space-y-2">
           <p className="font-medium">From the web</p>
-          {searching ? (
-            <Found serverId={serverId} artist={artist} busy={set.isPending} onChoose={(token) => set.mutate({ token })} />
+          {now.search ? (
+            <Found
+              serverId={serverId}
+              artist={artist}
+              title={title}
+              picked={picked !== null && typeof picked === 'object' && !(picked instanceof File) ? picked.token : null}
+              onChoose={onPick}
+            />
           ) : (
-            <Button onClick={() => setSearching(true)}>Search for pictures</Button>
+            <p className="text-muted">
+              Searching the web for pictures needs the image search (SearXNG), which isn’t set up on this server or is switched off.
+            </p>
           )}
         </div>
       )}
-      <FilePicker accept={words.accept} label={words.upload} hint={words.hint} onFile={(file) => set.mutate(file)} />
-      {set.isError && <Notice tone="error">{errorMessage(set.error)}</Notice>}
-      {now.chosen && (
-        <Button onClick={() => set.mutate(null)} disabled={set.isPending}>
-          Back to the most liked
-        </Button>
+      <FilePicker accept={words.accept} label={words.upload} hint={words.hint} onFile={onPick} />
+      {(now.chosen || (picked !== undefined && picked !== null)) && picked !== null && (
+        <Button onClick={() => onPick(null)}>Back to the most liked</Button>
       )}
     </div>
   )
@@ -102,88 +134,118 @@ function Choices({ serverId, artist, kind }: { serverId: number; artist: number;
 /** In the real header (px): the room around what's in it. */
 const INSET = 20
 
+const clamp = (v: number, low = 0, high = 1) => Math.min(Math.max(v, low), high)
+
 /**
  * The header as it will look, in small: the picture at the header's shape (as wide as the
  * page is now, as tall as the size chosen makes it), the logo over it where it will sit
  * (else the name). The size starts at the one the person has set; changing it here is
- * only for looking. Under it, which part of the picture shows: chosen for the usual size,
- * and the taller sizes grow from there.
+ * only for looking. The picture is dragged to choose which part shows (up and down; and
+ * sideways once zoomed in), and zoomed into as far as it's big enough for; the sliders
+ * under it do the same. The part is chosen for the usual size: taller sizes grow from it.
  */
 function HeaderPreview({
-  serverId,
-  artist,
   title,
-  libraryPicture,
+  src,
+  logo,
+  view,
+  onView,
 }: {
-  serverId: number
-  artist: number
   title: string
-  libraryPicture?: string | null
+  /** The whole picture the header has, or would have (null: none). */
+  src: string | null
+  logo: string | null
+  view: HeaderView
+  onView: (view: HeaderView) => void
 }) {
-  const background = useHeaderChoices(serverId, artist, 'background')
-  const logo = useHeaderChoices(serverId, artist, 'logo')
-  const setSpot = useSetHeaderSpot(serverId, artist)
   const player = usePlayerSettings()
   const [size, setSize] = useState<HeroSize>(player.artist_hero)
-  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null)
-  // (A picture that didn't load, by when it was asked for: asked again after a change.)
-  const [gone, setGone] = useState<Partial<Record<HeaderPicture, number>>>({})
-  // The part being chosen, until the server has it (undefined: as the server says).
-  const [moved, setMoved] = useState<number | null | undefined>(undefined)
-  const fanart = `/api/servers/${serverId}/library/artists/${artist}/fanart`
-  // The picture the header has: one chosen for it, else the library's own, else fanart.tv's.
-  // (Whole: one too tall for a header is cut round the part chosen, so that's chosen on all of it.)
-  const own = libraryPicture && !background.data?.chosen ? libraryPicture : null
-  const src = own ?? `${fanart}/background/whole?v=${background.dataUpdatedAt}`
-  const there = (own !== null || background.dataUpdatedAt > 0) && gone.background !== background.dataUpdatedAt
+  const [natural, setNatural] = useState<{ src: string; w: number; h: number } | null>(null)
+  const [gone, setGone] = useState<{ picture?: string; logo?: string }>({})
+  const [drag, setDrag] = useState<{ x: number; y: number; view: HeaderView; spot: number } | null>(null)
+  const there = src !== null && gone.picture !== src
+  const seen = there && natural?.src === src ? natural : null
   const page = document.querySelector('main')?.clientWidth || window.innerWidth
   const base = heroBase(window.innerWidth)
-  // (As the header gets it: no taller for its width than 16:9.)
-  const steps = natural && there ? heroSteps(page, base, { w: natural.w, h: Math.min(natural.h, natural.w / HERO_WIDE) }) : [base]
+  // The part the header is cut from, and the band of it this size shows (px of the picture).
+  const cut = seen ? heroWindow(seen.w, seen.h, view.spot, view.zoom, view.across) : null
+  const steps = cut ? heroSteps(page, base, { w: cut.width, h: cut.height }) : [base]
   const height = steps[heroStart(steps, size)]
-  const whole = natural ? (page * natural.h) / natural.w : height
-  const spot = moved !== undefined ? moved : (background.data?.spot ?? null)
-  const position = heroPosition(whole, height, spot)
-  // Where the slider stands with nothing chosen: the middle of what the usual size shows.
-  const usual = whole > base ? ((heroPosition(whole, base, null) / 100) * (whole - base) + base / 2) / whole : 0.5
+  const whole = cut ? (page * cut.height) / cut.width : height
+  const band = (shown: number) => {
+    if (!seen || !cut) return 0
+    const onShown = view.spot === null ? null : clamp((view.spot * seen.h - cut.top) / cut.height)
+    return cut.top + (((heroPosition(whole, shown, onShown) / 100) * Math.max(whole - shown, 0)) / page) * cut.width
+  }
+  // Where the middle of the usual size is with nothing chosen: where a drag starts from.
+  const usual = seen && cut ? clamp((band(base) + ((base / 2) * cut.width) / page) / seen.h) : 0.5
+  const most = seen ? heroMostZoom(seen.w) : 1
+  const movable = Boolean(seen && cut && whole > base + 8)
   // (Of the preview's own width: everything in it is as much smaller as the preview is.)
   const scaled = (px: number) => `${((px / page) * 100).toFixed(3)}cqw`
-  // Kept once the slider has been still a moment, not at every step of a drag.
-  const saveSpot = setSpot.mutate
-  useEffect(() => {
-    if (moved === undefined) return
-    const timer = window.setTimeout(() => saveSpot(moved, { onSuccess: () => setMoved(undefined) }), 500)
-    return () => window.clearTimeout(timer)
-  }, [moved, saveSpot])
   return (
     <div className="space-y-3">
       <div
         data-testid="header-preview"
-        className="relative w-full overflow-hidden rounded-xl bg-neutral-800 transition-[aspect-ratio] duration-300 motion-reduce:transition-none"
+        className={`relative w-full touch-none select-none overflow-hidden rounded-xl bg-neutral-800 transition-[aspect-ratio] duration-300 motion-reduce:transition-none ${movable || view.zoom > 1 ? (drag ? 'cursor-grabbing' : 'cursor-grab') : ''}`}
         style={{ containerType: 'inline-size', aspectRatio: `${page} / ${height}` }}
+        onPointerDown={(e) => {
+          if (!seen || (!movable && view.zoom <= 1)) return
+          e.currentTarget.setPointerCapture?.(e.pointerId)
+          setDrag({ x: e.clientX, y: e.clientY, view, spot: view.spot ?? usual })
+        }}
+        onPointerMove={(e) => {
+          if (!drag || !seen || !cut) return
+          // (A pixel of the preview is this much of the picture.)
+          const each = cut.width / e.currentTarget.clientWidth
+          const half = cut.width / seen.w / 2
+          onView({
+            zoom: drag.view.zoom,
+            // (From where the picture really stands: at an edge, the middle is half a width in.)
+            across:
+              drag.view.zoom > 1
+                ? clamp(clamp(drag.view.across, half, 1 - half) - ((e.clientX - drag.x) * each) / seen.w, half, 1 - half)
+                : drag.view.across,
+            spot: movable ? clamp(drag.spot - ((e.clientY - drag.y) * each) / seen.h) : drag.view.spot,
+          })
+        }}
+        onPointerUp={() => setDrag(null)}
+        onPointerCancel={() => setDrag(null)}
       >
         {there && (
           <img
             key={src}
             src={src}
             alt={`${title}’s header picture`}
+            draggable={false}
             onLoad={(e) => {
               const { naturalWidth: w, naturalHeight: h } = e.currentTarget
-              if (w && h) setNatural({ w, h })
+              if (w && h) setNatural({ src, w, h })
             }}
-            onError={() => setGone((g) => ({ ...g, background: background.dataUpdatedAt }))}
-            className="absolute inset-0 size-full object-cover"
-            style={{ objectPosition: `50% ${position}%` }}
+            onError={() => setGone((g) => ({ ...g, picture: src }))}
+            className={seen && cut ? 'absolute max-w-none' : 'absolute inset-0 size-full object-cover'}
+            style={
+              seen && cut
+                ? {
+                    width: `${(seen.w / cut.width) * 100}%`,
+                    left: `${(-cut.left / cut.width) * 100}%`,
+                    top: `${((-band(height) / cut.width) * 100).toFixed(3)}cqw`,
+                  }
+                : undefined
+            }
           />
         )}
-        <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
-        <div className="absolute flex items-end" style={{ left: scaled(INSET), right: scaled(INSET), bottom: scaled(INSET) }}>
-          {logo.dataUpdatedAt > 0 && gone.logo !== logo.dataUpdatedAt ? (
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+        <div
+          className="pointer-events-none absolute flex items-end"
+          style={{ left: scaled(INSET), right: scaled(INSET), bottom: scaled(INSET) }}
+        >
+          {logo && gone.logo !== logo ? (
             <img
-              key={logo.dataUpdatedAt}
-              src={`${fanart}/logo?v=${logo.dataUpdatedAt}`}
+              key={logo}
+              src={logo}
               alt={`${title}’s logo`}
-              onError={() => setGone((g) => ({ ...g, logo: logo.dataUpdatedAt }))}
+              onError={() => setGone((g) => ({ ...g, logo }))}
               className="min-w-0 max-w-[60%] object-contain object-left drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]"
               style={{ maxHeight: scaled(HERO_LOGO[player.artist_logo ?? 'standard']) }}
             />
@@ -204,91 +266,195 @@ function HeaderPreview({
         ]}
         onChange={setSize}
       />
-      {there && natural && whole > base + 8 && (
-        <div className="space-y-1 text-sm">
-          <Slider
-            label="Which part of the picture shows"
-            value={Math.round((spot ?? usual) * 100)}
-            min={0}
-            max={100}
-            step={1}
-            format={(v) => (spot === null ? 'As it is by itself' : v <= 0 ? 'The top' : v >= 100 ? 'The bottom' : `${v}% down`)}
-            onChange={(v) => setMoved(v / 100)}
-          />
+      {seen && (movable || most > 1) && (
+        <div className="space-y-2 text-sm">
+          {most > 1 && (
+            <Slider
+              label="Zoom"
+              value={Math.min(view.zoom, most)}
+              min={1}
+              max={most}
+              step={0.01}
+              format={(v) => (v <= 1 ? 'The whole width' : `${v.toFixed(2)}×`)}
+              onChange={(zoom) => onView({ ...view, zoom })}
+            />
+          )}
+          {view.zoom > 1 && (
+            <Slider
+              label="Left to right"
+              value={Math.round(view.across * 100)}
+              min={0}
+              max={100}
+              step={1}
+              format={(v) => (v <= 0 ? 'The left' : v >= 100 ? 'The right' : v === 50 ? 'The middle' : `${v}% across`)}
+              onChange={(v) => onView({ ...view, across: v / 100 })}
+            />
+          )}
+          {movable && (
+            <Slider
+              label="Which part of the picture shows"
+              value={Math.round((view.spot ?? usual) * 100)}
+              min={0}
+              max={100}
+              step={1}
+              format={(v) => (view.spot === null ? 'As it is by itself' : v <= 0 ? 'The top' : v >= 100 ? 'The bottom' : `${v}% down`)}
+              onChange={(v) => onView({ ...view, spot: v / 100 })}
+            />
+          )}
           <p className="text-xs text-muted">
-            Chosen for the standard size. The taller sizes grow from there, equally up and down, and past an edge of the picture only the
-            other way.
+            Drag the picture, or use the sliders. The part is chosen for the standard size: the taller sizes grow from there, equally up and
+            down, and past an edge of the picture only the other way.
           </p>
-          {spot !== null && (
-            <Button size="sm" onClick={() => setMoved(null)} disabled={setSpot.isPending}>
+          {(view.spot !== null || view.zoom > 1) && (
+            <Button size="sm" onClick={() => onView({ spot: null, zoom: 1, across: 0.5 })}>
               As it is by itself
             </Button>
           )}
-          {setSpot.isError && <Notice tone="error">{errorMessage(setSpot.error)}</Notice>}
         </div>
       )}
     </div>
   )
 }
 
-/** Pictures of the artist the image search found, wide and big ones first: one click makes
- * one the header picture. */
+/** Pictures the image search found, wide and big ones first, and only ones wide enough for
+ * a header: of the artist, or what's typed. A click picks one (kept once saved). */
 function Found({
   serverId,
   artist,
+  title,
+  picked,
   onChoose,
-  busy,
 }: {
   serverId: number
   artist: number
-  onChoose: (token: string) => void
-  busy: boolean
+  title: string
+  picked: string | null
+  onChoose: (found: { token: string; thumb: string }) => void
 }) {
-  const found = useHeaderSearch(serverId, artist, true)
-  if (found.isPending) return <Spinner />
-  if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
-  if (found.data.candidates.length === 0) return <p className="text-muted">{found.data.note ?? 'The search found nothing.'}</p>
+  const [typed, setTyped] = useState('')
+  const [asked, setAsked] = useState<string | null>(null)
+  const found = useHeaderSearch(serverId, artist, asked ?? '', asked !== null)
   return (
-    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-      {found.data.candidates.map((one, at) => {
-        const size = one.width && one.height ? `${formatCount(one.width)} × ${formatCount(one.height)}` : null
-        return (
-          <li key={one.token}>
-            <button
-              type="button"
-              aria-label={`Found picture ${at + 1}${one.label ? `, from ${one.label}` : ''}${size ? `, ${size}` : ''}`}
-              disabled={busy}
-              onClick={() => onChoose(one.token)}
-              className={`${tile} w-full border-2 border-transparent transition-colors hover:border-border`}
-            >
-              <img src={one.thumb} alt="" loading="lazy" className="size-full object-cover" />
-            </button>
-            <span className="mt-1 block truncate text-xs text-muted">{[one.label, size].filter(Boolean).join(' · ')}</span>
-          </li>
-        )
-      })}
-    </ul>
+    <div className="space-y-3">
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          setAsked(typed.trim())
+        }}
+      >
+        <input
+          type="search"
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          placeholder={`${title} band`}
+          aria-label="Search the web for pictures"
+          className={`${fieldClass} min-w-0 flex-1`}
+        />
+        <Button type="submit">Search</Button>
+      </form>
+      {asked === null ? null : found.isPending ? (
+        <Spinner />
+      ) : found.isError ? (
+        <Notice tone="error">{errorMessage(found.error)}</Notice>
+      ) : found.data.candidates.length === 0 ? (
+        <p className="text-muted">{found.data.note ?? 'The search found nothing.'}</p>
+      ) : (
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {found.data.candidates.map((one, at) => {
+            const size = one.width && one.height ? `${formatCount(one.width)} × ${formatCount(one.height)}` : null
+            return (
+              <li key={one.token}>
+                <button
+                  type="button"
+                  aria-pressed={picked === one.token}
+                  aria-label={`Found picture ${at + 1}${one.label ? `, from ${one.label}` : ''}${size ? `, ${size}` : ''}`}
+                  onClick={() => onChoose({ token: one.token, thumb: one.thumb })}
+                  className={`${tile} w-full border-2 transition-colors ${picked === one.token ? 'border-accent' : 'border-transparent hover:border-border'}`}
+                >
+                  <img src={one.thumb} alt="" loading="lazy" className="size-full object-cover" />
+                </button>
+                <span className="mt-1 block truncate text-xs text-muted">{[one.label, size].filter(Boolean).join(' · ')}</span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
   )
 }
 
-/** An artist's header: how it will look, then its logo and its picture, one at a time.
- * `libraryPicture`: the library's own picture of the artist, which the header has until
- * another is chosen. */
+/** A picked file as an address to show it from, let go of when another is picked. */
+function useFileUrl(file: File | null): string | null {
+  const url = useMemo(() => (file && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : null), [file])
+  useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url])
+  return url
+}
+
+const AS_IT_IS: HeaderView = { spot: null, zoom: 1, across: 0.5 }
+
+/**
+ * An artist's header: how it will look, then its logo and its picture, one at a time.
+ * Nothing changes until Save: what's picked is shown in the preview first. `libraryPicture`:
+ * the library's own picture of the artist, which the header has until another is chosen.
+ */
 export function ArtistHeaderChooser({
   serverId,
   artist,
   title,
   libraryPicture,
+  onDone,
 }: {
   serverId: number
   artist: number
   title: string
   libraryPicture?: string | null
+  /** Saved, or given up: a dialog closes. */
+  onDone?: () => void
 }) {
   const [kind, setKind] = useState<HeaderPicture>('logo')
+  // What's picked and not saved yet (undefined: as it is).
+  const [logo, setLogo] = useState<HeaderChoice | undefined>(undefined)
+  const [picture, setPicture] = useState<HeaderChoice | undefined>(undefined)
+  const [view, setView] = useState<HeaderView | undefined>(undefined)
+  const background = useHeaderChoices(serverId, artist, 'background')
+  const logos = useHeaderChoices(serverId, artist, 'logo')
+  const save = useSaveHeader(serverId, artist)
+  const fanart = `/api/servers/${serverId}/library/artists/${artist}/fanart`
+  const pictureFile = useFileUrl(picture instanceof File ? picture : null)
+  const logoFile = useFileUrl(logo instanceof File ? logo : null)
+  // The picture the header has, whole: one chosen for it, else the library's own, else
+  // fanart.tv's. One picked here comes first. (Back to the most liked: seen once saved.)
+  const own = libraryPicture && !background.data?.chosen ? libraryPicture : null
+  const src =
+    picture instanceof File
+      ? pictureFile
+      : typeof picture === 'string'
+        ? `${fanart}/background/draft?id=${picture}`
+        : picture
+          ? `${fanart}/background/draft?token=${encodeURIComponent(picture.token)}`
+          : picture === null
+            ? (libraryPicture ?? null)
+            : (own ?? (background.dataUpdatedAt > 0 ? `${fanart}/background/whole?v=${background.dataUpdatedAt}` : null))
+  const logoSrc =
+    logo instanceof File
+      ? logoFile
+      : typeof logo === 'string'
+        ? `${fanart}/logo/choices/${logo}`
+        : logo === null
+          ? null
+          : logos.dataUpdatedAt > 0
+            ? `${fanart}/logo?v=${logos.dataUpdatedAt}`
+            : null
+  // (Another picture: the part chosen of the last one says nothing about it.)
+  const kept: HeaderView =
+    picture !== undefined || !background.data
+      ? AS_IT_IS
+      : { spot: background.data.spot ?? null, zoom: background.data.zoom ?? 1, across: background.data.across ?? 0.5 }
+  const changed = logo !== undefined || picture !== undefined || view !== undefined
   return (
     <div className="space-y-4">
-      <HeaderPreview serverId={serverId} artist={artist} title={title} libraryPicture={libraryPicture} />
+      <HeaderPreview title={title} src={src} logo={logoSrc} view={view ?? kept} onView={setView} />
       <Segmented
         label="Which picture"
         value={kind}
@@ -298,7 +464,57 @@ export function ArtistHeaderChooser({
         ]}
         onChange={setKind}
       />
-      <Choices key={kind} serverId={serverId} artist={artist} kind={kind} />
+      <Choices
+        key={kind}
+        serverId={serverId}
+        artist={artist}
+        kind={kind}
+        title={title}
+        picked={kind === 'logo' ? logo : picture}
+        onPick={(choice) => {
+          if (kind === 'logo') return setLogo(choice)
+          setPicture(choice)
+          setView(undefined)
+        }}
+      />
+      {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
+      <div className="sticky bottom-0 -mx-1 flex items-center justify-end gap-2 border-t border-border bg-surface px-1 pt-3">
+        {changed && !save.isPending && <span className="mr-auto text-sm text-muted">Not saved yet.</span>}
+        {(onDone || changed) && (
+          <Button
+            variant="ghost"
+            disabled={save.isPending}
+            onClick={() => {
+              setLogo(undefined)
+              setPicture(undefined)
+              setView(undefined)
+              onDone?.()
+            }}
+          >
+            {onDone ? 'Cancel' : 'Undo changes'}
+          </Button>
+        )}
+        <Button
+          variant="primary"
+          disabled={!changed || save.isPending}
+          onClick={() =>
+            save.mutate(
+              // (A picture's part is kept after the picture: a new picture starts with none.)
+              { logo, background: picture, view },
+              {
+                onSuccess: () => {
+                  setLogo(undefined)
+                  setPicture(undefined)
+                  setView(undefined)
+                  onDone?.()
+                },
+              },
+            )
+          }
+        >
+          {save.isPending ? 'Saving…' : 'Save'}
+        </Button>
+      </div>
     </div>
   )
 }
@@ -343,7 +559,13 @@ export function ArtistHeaderButton({
           subtitle="The picture and the logo at the top of their page in Play, for everyone on this server."
           onClose={() => setOpen(false)}
         >
-          <ArtistHeaderChooser serverId={serverId} artist={artist} title={title} libraryPicture={libraryPicture} />
+          <ArtistHeaderChooser
+            serverId={serverId}
+            artist={artist}
+            title={title}
+            libraryPicture={libraryPicture}
+            onDone={() => setOpen(false)}
+          />
         </Dialog>
       )}
     </>

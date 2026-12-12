@@ -4,8 +4,9 @@ server's owner chooses for them (the pencil on their page; Settings → Play →
 from __future__ import annotations
 
 import hashlib
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, Query, Request, status
 from fastapi.responses import Response as RawResponse
 from pydantic import BaseModel, Field
 
@@ -42,6 +43,10 @@ class ChoicesOut(BaseModel):
     search: bool = Field(
         default=False, description="A header picture can be looked for with the image search."
     )
+    zoom: float = Field(default=1.0, description="A header picture: how far it's zoomed in.")
+    across: float = Field(
+        default=0.5, description="A header picture: how far across it the middle shown is."
+    )
 
 
 class ChoiceIn(BaseModel):
@@ -53,6 +58,8 @@ class ChoiceIn(BaseModel):
 
 class SpotIn(BaseModel):
     spot: float | None = Field(ge=0, le=1, description="How far down the picture; null: as it was.")
+    zoom: float = Field(default=1.0, ge=1, le=8, description="How far it's zoomed in (1: not).")
+    across: float = Field(default=0.5, ge=0, le=1, description="How far across the middle is.")
 
 
 @router.get("/{rating_key}/fanart/{kind}/choices", response_model=ChoicesOut)
@@ -85,29 +92,72 @@ async def artist_fanart_choices(
             mbid = await artist_art._mbid(db, http, settings, artist)
         except artist_art.NoChoice:
             mbid = None
+    view = artist_art.view_of(settings, mbid) if kind == "background" else (None, 1.0, 0.5)
     return ChoicesOut(
         choices=[ChoiceOut(**one) for one in found],
         chosen=chosen,
-        spot=artist_art.spot_of(settings, mbid)[1],
+        spot=view[0],
         search=search,
+        zoom=view[1],
+        across=view[2],
     )
 
 
 @router.get("/{rating_key}/fanart/background/search", response_model=CandidatesOut)
 async def artist_header_search(
-    server_id: int, rating_key: int, db: DbDep, user: UserDep, settings: SettingsDep, http: HttpDep
+    server_id: int,
+    rating_key: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    q: Annotated[str | None, Query(max_length=200)] = None,
 ) -> CandidatesOut:
-    """Pictures of the artist from the image search, wide and big ones first, to choose a
-    header picture from (`token` goes back to choose one). The server's owner only."""
+    """Pictures from the image search to choose a header picture from (`token` goes back to
+    choose one): of the artist, or what `q` asks for. Only ones wide enough for a header,
+    wide and big ones first. The server's owner only."""
     us = await owner_server(db, user, server_id)
     artist = await get_artist(db, user, us, rating_key)
     if "search" in await get_cover_sources_off(db):
         raise HTTPException(status.HTTP_409_CONFLICT, "An admin has turned this source off.")
     try:
-        found, note = await artist_art.found_by_search(db, http, settings, artist)
+        found, note = await artist_art.found_by_search(db, http, settings, artist, q)
     except artist_art.NoChoice as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
     return candidates_out(settings, server_id, found, note)
+
+
+@router.get(
+    "/{rating_key}/fanart/background/draft",
+    response_class=RawResponse,
+    responses={200: {"content": {"image/jpeg": {}, "image/png": {}}}, 422: {}},
+)
+async def artist_header_draft(
+    server_id: int,
+    rating_key: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    id: Annotated[str | None, Query(pattern=artist_art.PICTURE_ID.pattern)] = None,
+    token: Annotated[str | None, Query(max_length=4096)] = None,
+) -> RawResponse:
+    """A picture that could become the artist's header picture, whole, to look at (and
+    choose a part of) before saving it: one of fanart.tv's (`id`) or one the image search
+    found (`token`). Nothing is kept. The server's owner only."""
+    us = await owner_server(db, user, server_id)
+    artist = await get_artist(db, user, us, rating_key)
+    if (id is None) == (token is None):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Say which picture.")
+    try:
+        body = await artist_art.draft(db, http, settings, artist, id, token)
+    except artist_art.NoChoice as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    return RawResponse(
+        body,
+        media_type=discover_art.media_type(body),
+        headers={"Cache-Control": "private, max-age=600"},
+    )
 
 
 @router.get(
@@ -148,7 +198,7 @@ async def artist_header_spot(
     us = await owner_server(db, user, server_id)
     artist = await get_artist(db, user, us, rating_key)
     try:
-        await artist_art.set_spot(db, http, settings, artist, body.spot)
+        await artist_art.set_spot(db, http, settings, artist, body.spot, body.zoom, body.across)
     except artist_art.NoChoice as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
 
