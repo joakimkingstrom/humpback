@@ -28,11 +28,11 @@ from humpback.config import Settings
 from humpback.db.instance import get_fanart_api_key
 from humpback.db.models import Artist, ArtistArtwork, ImageSearchCache, PlexServer
 from humpback.own_client import OwnClient
-from humpback.plex.server import PlexServerClient
+from humpback.plex.server import READ_ONLY, PlexServerClient
 from humpback.plex.tv import PlexError
 from humpback.security.crypto import Signer
 
-SourceKind = Literal["fanart", "plex", "search"]
+SourceKind = Literal["fanart", "search"]
 SEARCH_TTL = dt.timedelta(days=30)
 TOKEN_MAX_AGE = 24 * 3600
 UPLOAD_ID = re.compile(r"^[0-9a-f]{32}$")
@@ -122,24 +122,6 @@ async def candidates(
         except SourceError as exc:
             raise ArtworkError(str(exc)) from exc
         return found, None if found else "fanart.tv has no logos for this artist yet."
-    if source == "plex":
-        if isinstance(client, OwnClient):
-            return [], "This library isn't on a Plex server."
-        try:
-            posters = await client.posters(artist.rating_key)
-        except PlexError as exc:
-            raise ArtworkError(f"Plex didn't list the posters: {exc}") from exc
-        out = [
-            Candidate(
-                url=f"plex:{p['key']}",
-                label=("Current · " if p.get("selected") else "")
-                + str(p.get("provider") or "Plex"),
-                extra={"selected": bool(p.get("selected"))},
-            )
-            for p in posters
-            if isinstance(p.get("key"), str) and p["key"]
-        ]
-        return out, None if out else "Plex has no other posters for this artist."
     if not settings.searxng_url:
         return [], "Image search isn't set up on this instance (SEARXNG_URL)."
     query = f"{artist.title} logo"
@@ -307,17 +289,13 @@ async def apply(
     as artist.jpg in the artist's folder). Only the worker writes music folders: called
     from the web app (`in_worker=False`), the image is queued for it (`Applied.folder_queued`)."""
     jpeg = await render(http, settings, client, artist, spec, transform)
-    if isinstance(client, OwnClient):
-        # A library of our own: kept here, nothing is sent anywhere.
-        try:
-            await own_pictures.choose(db, settings.data_dir, artist, jpeg)
-        except own_pictures.NotAPicture as exc:
-            raise ArtworkError(str(exc)) from exc
-    else:
-        try:
-            await client.upload_poster(artist.rating_key, jpeg)
-        except PlexError as exc:
-            raise ArtworkError(f"Plex didn't accept the image: {exc}") from exc
+    if not isinstance(client, OwnClient):
+        raise ArtworkError(READ_ONLY)
+    # Kept here, nothing is sent anywhere.
+    try:
+        await own_pictures.choose(db, settings.data_dir, artist, jpeg)
+    except own_pictures.NotAPicture as exc:
+        raise ArtworkError(str(exc)) from exc
     folder: str | None = None
     folder_error: str | None = None
     queued = False

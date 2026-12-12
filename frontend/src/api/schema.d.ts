@@ -11248,7 +11248,7 @@ export interface components {
         /** CoverSourcesOut */
         CoverSourcesOut: {
             /** Sources */
-            sources: ("coverartarchive" | "deezer" | "itunes" | "tidal" | "fanart" | "plex" | "search")[];
+            sources: ("coverartarchive" | "deezer" | "itunes" | "tidal" | "fanart" | "search")[];
             /**
              * Upload
              * @description A picture of one's own can be uploaded.
@@ -17399,7 +17399,7 @@ export interface components {
              * @default deezer
              * @enum {string}
              */
-            cover_source: "deezer" | "itunes" | "coverartarchive" | "tidal" | "fanart" | "plex" | "search";
+            cover_source: "deezer" | "itunes" | "coverartarchive" | "tidal" | "fanart" | "search";
             /**
              * Best Cover Sources
              * @description Album covers: where a best match may come from.
@@ -17409,7 +17409,7 @@ export interface components {
              * Cover Tabs
              * @description Album covers: the sources' tabs in this order (others after them).
              */
-            cover_tabs?: ("deezer" | "itunes" | "coverartarchive" | "tidal" | "fanart" | "plex" | "search" | "upload")[];
+            cover_tabs?: ("deezer" | "itunes" | "coverartarchive" | "tidal" | "fanart" | "search" | "upload")[];
             /**
              * Square Covers
              * @description Album covers: crop a cover chosen by hand to a square, unless unticked (best matches always are).
@@ -29938,7 +29938,7 @@ export interface operations {
     candidates_api_servers__server_id__artwork_albums__rating_key__candidates_get: {
         parameters: {
             query: {
-                source: "coverartarchive" | "deezer" | "itunes" | "tidal" | "fanart" | "plex" | "search";
+                source: "coverartarchive" | "deezer" | "itunes" | "tidal" | "fanart" | "search";
                 /** @description Web search: own words. */
                 q?: string | null;
             };
@@ -30651,7 +30651,7 @@ export interface operations {
     get_candidates_api_servers__server_id__artwork_artists__rating_key__candidates_get: {
         parameters: {
             query: {
-                source: "fanart" | "plex" | "search";
+                source: "fanart" | "search";
             };
             header?: never;
             path: {

@@ -43,7 +43,6 @@ from humpback.db.instance import (
 from humpback.db.models import Album, AlbumCover, Artist, User, UserServer
 from humpback.library.queries import like_pattern, visible
 from humpback.plex.server import PlexServerClient
-from humpback.plex.tv import PlexError
 from humpback.worker import enqueue_cover_sizes
 
 router = APIRouter(prefix="/api/servers/{server_id}/artwork/albums", tags=["artwork"])
@@ -254,15 +253,13 @@ async def cover_sources(
     """The sources that can be used here: the open ones unless an admin turned them off;
     Tidal and fanart.tv once an admin has set them up (checked when saved); web search
     while SearXNG answers."""
-    us = await owner_server(db, user, server_id)
+    await owner_server(db, user, server_id)
     off = await get_cover_sources_off(db)
     found: list[CoverSource] = [s for s in ("deezer", "itunes", "coverartarchive") if s not in off]
     if await get_tidal_client(db, settings) is not None:
         found.append("tidal")
     if (await get_fanart_api_key(db, settings))[0]:
         found.append("fanart")
-    if us.connection_kind != "own":  # (a library of our own has no Plex to ask)
-        found.append("plex")
     if (
         "search" not in off
         and settings.searxng_url
@@ -374,25 +371,6 @@ async def candidates(
             else:
                 found = await covers.tidal(http, settings, client, ref)
                 note = None if found else "Tidal found nothing by that name."
-        elif source == "plex" and us.connection_kind == "own":
-            found, note = [], "This library isn't on a Plex server."
-        elif source == "plex":
-            try:
-                posters = await server_client(us, cipher, settings, http).posters(rating_key)
-            except PlexError as exc:
-                raise HTTPException(
-                    status.HTTP_502_BAD_GATEWAY, f"Plex didn't list them: {exc}"
-                ) from exc
-            found = [
-                Candidate(
-                    url=f"plex:{p['key']}",
-                    label=("Current · " if p.get("selected") else "")
-                    + str(p.get("provider") or "Plex"),
-                )
-                for p in posters
-                if isinstance(p.get("key"), str) and p["key"]
-            ]
-            note = None if found else "Plex has no other covers for this album."
         else:
             if not settings.searxng_url:
                 note = "Image search isn't set up on this instance (SEARXNG_URL)."

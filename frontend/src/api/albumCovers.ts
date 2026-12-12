@@ -10,7 +10,7 @@ export type CoverFilter = NonNullable<NonNullable<paths['/api/servers/{server_id
 // Low resolution: under this many pixels on the shorter side.
 export type LowPx = 600 | 1000 | 1500
 export type CoverSort = 'name' | 'added' | 'changed' | 'smallest'
-export type CoverSource = 'coverartarchive' | 'deezer' | 'itunes' | 'tidal' | 'fanart' | 'plex' | 'search'
+export type CoverSource = 'coverartarchive' | 'deezer' | 'itunes' | 'tidal' | 'fanart' | 'search'
 
 const keys = {
   all: (serverId: number) => ['servers', serverId, 'artwork', 'albums'] as const,

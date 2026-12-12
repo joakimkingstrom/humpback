@@ -50,7 +50,6 @@ const TABS: [Tab, string][] = [
   ['coverartarchive', 'Cover Art Archive'],
   ['tidal', 'Tidal'],
   ['fanart', 'fanart.tv'],
-  ['plex', 'Plex'],
   ['search', 'Web search'],
   ['upload', 'Upload'],
 ]
@@ -595,7 +594,7 @@ const BEST_SOURCES: [BestSource, string][] = [
 ]
 
 // Needing nothing set up: what's offered until the server says which are usable.
-const OPEN_SOURCES: CoverSource[] = ['deezer', 'itunes', 'coverartarchive', 'plex']
+const OPEN_SOURCES: CoverSource[] = ['deezer', 'itunes', 'coverartarchive']
 
 function useUsableSources(serverId: number): CoverSource[] {
   return useCoverSources(serverId).data?.sources ?? OPEN_SOURCES

@@ -138,16 +138,6 @@ class FakeLibrary:
         # Play history, as /status/sessions/history/all lists it.
         self.history: list[dict[str, Any]] = []
         self.history_denied: set[str] = set()  # tokens Plex refuses history to
-        self.posters: dict[int, list[dict[str, Any]]] = {
-            100: [
-                {"key": "https://images.example-agent.com/radiohead.jpg", "provider": "agent"},
-                {
-                    "key": "/library/metadata/100/file?url=upload%3A%2F%2Fposters%2Fabc",
-                    "provider": "upload",
-                    "selected": True,
-                },
-            ]
-        }
         self.uploaded: list[tuple[int, bytes]] = []
         # /status/sessions: what's playing (each entry needs "User": {"id": ...}).
         self.now_playing: list[dict[str, Any]] = []
@@ -318,28 +308,6 @@ class FakeLibrary:
             ]
         found = [{**i, "librarySectionID": int(SECTION)} for i in found]
         return httpx.Response(200, json={"MediaContainer": {"Metadata": found}})
-
-    def poster_request(self, request: httpx.Request) -> httpx.Response:
-        """GET lists an item's posters; POST uploads one (Plex then selects it)."""
-        if request.headers.get("X-Plex-Token") != "srv-owner":
-            return httpx.Response(401)
-        key = int(request.url.path.split("/")[3])
-        if request.method == "POST":
-            self.uploaded.append((key, request.content))
-            if key in self.items:  # a playlist's isn't one of the library's items
-                self.items[key]["thumb"] = f"/library/metadata/{key}/thumb/{len(self.uploaded)}"
-            # Plex keeps it among the item's posters, selected.
-            listed = self.posters.setdefault(key, [])
-            for poster in listed:
-                poster["selected"] = False
-            n = len(self.uploaded)
-            listed.append({
-                "ratingKey": f"upload://posters/{n}", "key": f"/library/metadata/{key}/file?n={n}",
-                "provider": "upload", "selected": True,
-            })  # fmt: skip
-            return httpx.Response(200)
-        posters = self.posters.get(key, [])
-        return httpx.Response(200, json={"MediaContainer": {"Metadata": posters}})
 
     def playing(
         self, account: int, key: int, offset_ms: int, session: str, *, lan: bool, address: str
@@ -529,9 +497,6 @@ class FakePlex:
             side_effect=self.library.metadata
         )
         router.get(f"{SERVER_URI}/photo/:/transcode").mock(side_effect=self.library.photo)
-        router.route(url__regex=rf"{re.escape(SERVER_URI)}/library/metadata/\d+/posters").mock(
-            side_effect=self.library.poster_request
-        )
         router.get(f"{SERVER_URI}/status/sessions").mock(side_effect=self.library.sessions_list)
         router.get(url__startswith="http://media:8081/file").mock(
             side_effect=self.library.media_request

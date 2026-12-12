@@ -42,7 +42,7 @@ const requests = (path: string) =>
 beforeEach(() => {
   localStorage.clear() // the threshold and sort chosen are kept between visits
   jobs = []
-  usable = ['deezer', 'itunes', 'coverartarchive', 'tidal', 'fanart', 'plex', 'search']
+  usable = ['deezer', 'itunes', 'coverartarchive', 'tidal', 'fanart', 'search']
   prefs = {
     accent: null,
     skip_threshold: 80,
@@ -262,7 +262,7 @@ describe('Album covers', () => {
   })
 
   it('offers only the sources that are set up', async () => {
-    usable = ['deezer', 'itunes', 'coverartarchive', 'plex'] // no Tidal, fanart.tv or web search
+    usable = ['deezer', 'itunes', 'coverartarchive'] // no Tidal, fanart.tv or web search
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter>
@@ -273,7 +273,7 @@ describe('Album covers', () => {
     await vi.waitFor(() => expect(requests('/api/servers/1/artwork/albums/sources')).not.toHaveLength(0))
     fireEvent.click(await screen.findByRole('button', { name: /OK Computer OKNOTOK/ }))
     await vi.waitFor(() =>
-      expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Deezer', 'iTunes', 'Cover Art Archive', 'Plex', 'Upload']),
+      expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Deezer', 'iTunes', 'Cover Art Archive', 'Upload']),
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Apply best matches' }))

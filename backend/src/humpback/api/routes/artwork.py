@@ -336,7 +336,7 @@ async def put_status(
 async def get_candidates(
     server_id: int,
     rating_key: int,
-    source: Literal["fanart", "plex", "search"],
+    source: Literal["fanart", "search"],
     db: DbDep,
     user: UserDep,
     settings: SettingsDep,

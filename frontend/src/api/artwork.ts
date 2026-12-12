@@ -4,7 +4,7 @@ import { api, postRaw, unwrap, type Schemas } from './client'
 import { libraryKeys } from './library'
 
 export type ArtworkStatus = Schemas['ArtworkStatusIn']['status']
-export type CandidateSource = 'fanart' | 'plex' | 'search'
+export type CandidateSource = 'fanart' | 'search'
 export type SourceSpec = Schemas['SourceSpec']
 export type Transform = Schemas['Transform']
 

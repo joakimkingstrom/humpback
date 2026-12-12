@@ -1379,9 +1379,9 @@ async def test_a_chosen_cover_and_picture_are_kept_here(
     got = await owner.get(f"/api/servers/{sid}/image", params={"path": cover_now, "size": 1000})
     assert got.status_code == 200 and got.headers["content-type"] == "image/jpeg"
 
-    # Asking for "Plex's" pictures isn't an error: there are none.
+    # Plex's posters aren't a source of pictures any more.
     none = await owner.get(f"{base}/albums/{album['rating_key']}/candidates?source=plex")
-    assert none.status_code == 200, none.text
+    assert none.status_code == 422, none.text
 
     # The folder read again (a file changed): the chosen ones stay.
     tag_flac(folder / "Portishead" / "Dummy" / "11 Glory Box.flac", title="Glory Box!")

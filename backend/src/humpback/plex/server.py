@@ -202,12 +202,6 @@ class PlexServerClient:
         items: list[dict[str, Any]] = data.get("MediaContainer", {}).get("Metadata", [])
         return items
 
-    async def posters(self, rating_key: int) -> list[dict[str, Any]]:
-        """The posters Plex offers for an item (agent images and uploads)."""
-        data = await self._get(f"/library/metadata/{rating_key}/posters")
-        items: list[dict[str, Any]] = data.get("MediaContainer", {}).get("Metadata", [])
-        return items
-
     async def photo(self, path: str, size: int) -> tuple[bytes, str]:
         """A resized image from Plex's photo transcoder. Returns (bytes, content type)."""
         resp = await self._request(

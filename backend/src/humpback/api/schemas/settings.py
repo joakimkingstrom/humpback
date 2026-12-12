@@ -33,7 +33,7 @@ class GameSettings(BaseModel):
 
 BestCoverSource = Literal["deezer", "itunes", "tidal", "coverartarchive"]
 CoverTab = Literal[
-    "deezer", "itunes", "coverartarchive", "tidal", "fanart", "plex", "search", "upload"
+    "deezer", "itunes", "coverartarchive", "tidal", "fanart", "search", "upload"
 ]  # fmt: skip
 BEST_COVER_SOURCES: tuple[BestCoverSource, ...] = ("deezer", "itunes", "tidal", "coverartarchive")
 
@@ -462,9 +462,9 @@ class Preferences(BaseModel):
     instance_notifications: bool = Field(
         default=True, description="Admins: notifications about this Humpback's services."
     )
-    cover_source: Literal[
-        "deezer", "itunes", "coverartarchive", "tidal", "fanart", "plex", "search"
-    ] = Field(default="deezer", description="Album covers: the source an album opens on.")
+    cover_source: Literal["deezer", "itunes", "coverartarchive", "tidal", "fanart", "search"] = (
+        Field(default="deezer", description="Album covers: the source an album opens on.")
+    )
     best_cover_sources: list[BestCoverSource] = Field(
         default_factory=lambda: list(BEST_COVER_SOURCES),
         min_length=1,
