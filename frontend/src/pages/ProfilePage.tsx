@@ -1,10 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useRef } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage, unwrap } from '../api/client'
-import { useMe, useSetPreferences } from '../api/hooks'
+import { useMe, useSetPicture, useSetPreferences } from '../api/hooks'
 import { AchievementList } from '../components/Achievements'
 import { GigPlaylistsCard } from '../components/GigPlaylistsCard'
+import { iconButton } from '../components/looks'
 import { SharedWithYouCard } from '../components/SharedWithYouCard'
+import { Tooltip } from '../components/Tooltip'
 import { Avatar, Badge, Card, Columns, Notice, Spinner } from '../components/ui'
 import { formatCount, formatDate } from '../format'
 import { PhoneCard } from './SettingsPage'
@@ -35,6 +38,81 @@ function Toggle({
   )
 }
 
+const PICTURE_ICONS = {
+  change:
+    'M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 16.5a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z',
+  remove: 'M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3',
+}
+
+function PictureIcon({ d }: { d: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="size-[18px]"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d={d} />
+    </svg>
+  )
+}
+
+/** Your picture, with the buttons that change it and take it away. */
+function ProfilePicture({ url, name }: { url?: string | null; name: string }) {
+  const set = useSetPicture()
+  const input = useRef<HTMLInputElement>(null)
+  return (
+    <div className="flex shrink-0 flex-col items-center gap-1">
+      <span className="[&>*]:size-16 [&>*]:text-2xl">
+        <Avatar url={url} name={name} />
+      </span>
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        aria-label="A picture of you"
+        className="sr-only"
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          if (file) set.mutate(file)
+          e.target.value = ''
+        }}
+      />
+      <span className="flex">
+        <Tooltip content={url ? 'Change your picture' : 'Add a picture of you'}>
+          <button
+            type="button"
+            aria-label={url ? 'Change your picture' : 'Add a picture of you'}
+            disabled={set.isPending}
+            onClick={() => input.current?.click()}
+            className={iconButton}
+          >
+            <PictureIcon d={PICTURE_ICONS.change} />
+          </button>
+        </Tooltip>
+        {url && (
+          <Tooltip content="Take your picture away">
+            <button
+              type="button"
+              aria-label="Take your picture away"
+              disabled={set.isPending}
+              onClick={() => set.mutate(null)}
+              className={iconButton}
+            >
+              <PictureIcon d={PICTURE_ICONS.remove} />
+            </button>
+          </Tooltip>
+        )}
+      </span>
+      {set.isError && <p className="max-w-40 text-center text-xs text-danger">{errorMessage(set.error)}</p>}
+    </div>
+  )
+}
+
 /** Settings → You → Profile (and where the avatar leads): who you are here and a few numbers,
  * then what Humpback tells you about and how it opens on a phone. */
 export function ProfilePage() {
@@ -53,9 +131,7 @@ export function ProfilePage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-4">
-        <span className="[&>*]:size-16 [&>*]:text-2xl">
-          <Avatar url={p.thumb_url} name={p.username} />
-        </span>
+        <ProfilePicture url={p.thumb_url} name={p.username} />
         <div className="min-w-0">
           <h3 className="truncate font-display text-2xl font-bold tracking-tight">{p.username}</h3>
           <p className="text-sm text-muted">{[p.email, `Here since ${formatDate(p.joined_at)}`].filter(Boolean).join(' · ')}</p>

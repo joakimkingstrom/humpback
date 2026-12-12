@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import logging
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi.responses import FileResponse
 from sqlalchemy import delete, func, select, text
 
-from humpback import achievements, origins
+from humpback import achievements, origins, profile_pictures
 from humpback.api.deps import (
     CipherDep,
     DbDep,
@@ -34,6 +36,7 @@ from humpback.api.schemas import (
     SetupOut,
     UserOut,
 )
+from humpback.artwork.images import ImageError
 from humpback.auth import invites, passwords, setup
 from humpback.auth.sessions import (
     PIN_COOKIE,
@@ -416,6 +419,53 @@ async def profile(db: DbDep, user: UserDep) -> ProfileOut:
         rated_albums=rated.get("album", 0),
         rated_artists=rated.get("artist", 0),
         gigs=gigs or 0,
+    )
+
+
+@router.post(
+    "/me/picture",
+    response_model=UserOut,
+    dependencies=[rate_limit("profile-picture", 20, 60)],
+    openapi_extra={"requestBody": {"content": {"application/octet-stream": {}}, "required": True}},
+)
+async def put_picture(request: Request, db: DbDep, user: UserDep, settings: SettingsDep) -> UserOut:
+    """Upload a profile picture (the raw image bytes as the request body). The middle of it
+    is kept, square; it replaces the picture there was."""
+    raw = bytearray()
+    async for chunk in request.stream():
+        raw.extend(chunk)
+        if len(raw) > profile_pictures.MAX_UPLOAD:
+            raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Images can be up to 15 MB.")
+    try:
+        version = await asyncio.to_thread(
+            profile_pictures.keep, settings.data_dir, user.id, bytes(raw)
+        )
+    except ImageError as exc:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "That isn't an image Humpback can read."
+        ) from exc
+    user.thumb_url = profile_pictures.url(user.id, version)
+    await db.commit()
+    return user_out(user)
+
+
+@router.delete("/me/picture", response_model=UserOut)
+async def delete_picture(db: DbDep, user: UserDep, settings: SettingsDep) -> UserOut:
+    """Take the profile picture away; the first letter of the name is shown instead."""
+    await asyncio.to_thread(profile_pictures.remove, settings.data_dir, user.id)
+    user.thumb_url = None
+    await db.commit()
+    return user_out(user)
+
+
+@router.get("/users/{user_id}/picture", response_class=FileResponse)
+async def get_picture(user_id: int, user: UserDep, settings: SettingsDep) -> FileResponse:
+    """Somebody's profile picture (a square JPEG), for anyone signed in."""
+    file = profile_pictures.path(settings.data_dir, user_id)
+    if not file.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No picture")
+    return FileResponse(
+        file, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=31536000"}
     )
 
 

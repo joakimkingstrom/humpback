@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError, api, unwrap, type Schemas } from './client'
+import { ApiError, api, postRaw, unwrap, type Schemas } from './client'
 
 export const keys = {
   me: ['me'] as const,
@@ -428,6 +428,21 @@ export function useTrackPreviews(): boolean {
 }
 
 /** Change some preferences (the rest stay as saved). */
+/** Upload a profile picture (a file) or take it away (null). */
+export function useSetPicture() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (file: File | null) =>
+      file === null
+        ? unwrap(api.DELETE('/api/auth/me/picture'))
+        : postRaw<Schemas['UserOut']>('/api/auth/me/picture', file, 'application/octet-stream'),
+    onSuccess: (me) => {
+      qc.setQueryData(keys.me, me)
+      qc.invalidateQueries({ queryKey: ['me', 'profile'] })
+    },
+  })
+}
+
 export function useSetPreferences() {
   const qc = useQueryClient()
   const merged = (patch: Partial<Schemas['Preferences']>): Schemas['Preferences'] => ({

@@ -9,7 +9,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, select
 
-from humpback import acoustid, cover_songs, musicbrainz, tidal, unsplash
+from humpback import acoustid, cover_songs, musicbrainz, profile_pictures, tidal, unsplash
 from humpback.api.deps import AdminDep, DbDep, HttpDep, SettingsDep
 from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import (
@@ -207,7 +207,7 @@ async def update_user(user_id: int, body: AdminUserIn, db: DbDep, admin: AdminDe
 
 
 @router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_user(user_id: int, db: DbDep, admin: AdminDep) -> None:
+async def delete_user(user_id: int, db: DbDep, admin: AdminDep, settings: SettingsDep) -> None:
     """Removes the user and all their data and sessions. They can sign in again if allowed."""
     if user_id == admin.id:
         raise HTTPException(status.HTTP_409_CONFLICT, "You can't remove yourself")
@@ -216,6 +216,7 @@ async def delete_user(user_id: int, db: DbDep, admin: AdminDep) -> None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
     await db.delete(user)
     await db.commit()
+    profile_pictures.remove(settings.data_dir, user_id)
 
 
 # --- invite links ---------------------------------------------------------------------------
