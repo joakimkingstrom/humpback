@@ -2462,109 +2462,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/player/stations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Stations
-         * @description The radio stations Plex offers for the user's music libraries (those that play as they
-         *     are; Genre, Style, Mood and Decade radio need a choice first, and come later).
-         */
-        get: operations["stations_api_servers__server_id__player_stations_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/servers/{server_id}/player/mixes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Plex Mixes
-         * @description Plex's own mixes for the user's music libraries ("Mixes for you", as in Plexamp).
-         */
-        get: operations["plex_mixes_api_servers__server_id__player_mixes_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/servers/{server_id}/player/mixes/tracks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Plex Mix Tracks
-         * @description A Plex mix's tracks, in order (to keep it as a playlist).
-         */
-        get: operations["plex_mix_tracks_api_servers__server_id__player_mixes_tracks_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/servers/{server_id}/player/hubs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Hubs
-         * @description Plex's home hubs for the user's music libraries (recently played and the like): their
-         *     albums, artists and songs, for Play mode's home.
-         */
-        get: operations["hubs_api_servers__server_id__player_hubs_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/servers/{server_id}/player/radio/{rating_key}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Item Radio
-         * @description An artist's, an album's or a song's radio, as Plexamp starts it (started with kind
-         *     "station"): an artist's own station, or the library's station 3 from an album or song.
-         */
-        get: operations["item_radio_api_servers__server_id__player_radio__rating_key__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/servers/{server_id}/player/albums/{rating_key}/neighbour": {
         parameters: {
             query?: never;
@@ -12976,21 +12873,6 @@ export interface components {
             /** Thumb */
             thumb: string | null;
         };
-        /**
-         * HubOut
-         * @description One of Plex's home hubs for the library (e.g. "music.recent.played").
-         */
-        HubOut: {
-            /**
-             * Id
-             * @description Plex's hub identifier, without the library's number.
-             */
-            id: string;
-            /** Title */
-            title: string;
-            /** Items */
-            items: components["schemas"]["HubItemOut"][];
-        };
         /** IdentifyApplyIn */
         IdentifyApplyIn: {
             /** Choices */
@@ -16927,12 +16809,6 @@ export interface components {
              */
             autoplay_recent: boolean;
             /**
-             * Radio Degrees
-             * @description Plex's radios: how far they roam from where they started (degrees of separation: 1 close by ... 6 far and wide).
-             * @default 2
-             */
-            radio_degrees: number;
-            /**
              * Sound Curve
              * @description Beta. The progress curve also shows what the track sounds like along it, from our own analysis: how wide its bars are is how heavy, their colour how energetic. Off: the loudness curve alone. Only for tracks that have been analysed.
              * @default false
@@ -17422,31 +17298,6 @@ export interface components {
             listens: number;
         };
         /**
-         * PlexMixOut
-         * @description One of Plex's own mixes for the library ("Mixes for you"), played as Plexamp plays it.
-         */
-        PlexMixOut: {
-            /** Title */
-            title: string;
-            /**
-             * Key
-             * @description Its tracks, as Plex gives them (to play, or keep).
-             */
-            key: string;
-            /** Subtitle */
-            subtitle?: string | null;
-            /**
-             * Thumb
-             * @description Its picture (Plex's, often four covers).
-             */
-            thumb?: string | null;
-            /**
-             * Covers
-             * @description Without a picture of its own: up to four covers of its albums, to show.
-             */
-            covers?: string[];
-        };
-        /**
          * PlexPlaylistOut
          * @description One of your playlists in Plex that Humpback didn't make (made in Plex, Plexamp, or
          *     imported from a file or a link).
@@ -17844,15 +17695,15 @@ export interface components {
         };
         /**
          * QueueCreate
-         * @description What to play: songs (in this order), an album, a playlist, an artist, a station, one
-         *     of Plex's mixes, or a Plex collection.
+         * @description What to play: songs (in this order), an album, a playlist, an artist or a
+         *     collection.
          */
         QueueCreate: {
             /**
              * Kind
              * @enum {string}
              */
-            kind: "songs" | "album" | "playlist" | "artist" | "station" | "mix" | "collection";
+            kind: "songs" | "album" | "playlist" | "artist" | "collection";
             /** Rating Keys */
             rating_keys?: number[];
             /**
@@ -17860,21 +17711,6 @@ export interface components {
              * @description The album, playlist, artist or collection.
              */
             key?: number | null;
-            /**
-             * Station
-             * @description A station's key, as Plex gives it.
-             */
-            station?: string | null;
-            /**
-             * Max Degrees
-             * @description A station's degrees of separation.
-             */
-            max_degrees?: number | null;
-            /**
-             * Mix
-             * @description A Plex mix's key.
-             */
-            mix?: string | null;
             /**
              * Shuffle
              * @default false
@@ -20494,21 +20330,6 @@ export interface components {
         SpotifyImportIn: {
             /** Url */
             url: string;
-        };
-        /**
-         * StationOut
-         * @description A radio station Plex offers for the library (started with kind "station").
-         */
-        StationOut: {
-            /** Title */
-            title: string;
-            /**
-             * Station
-             * @description Its key, for starting it.
-             */
-            station: string;
-            /** Thumb */
-            thumb: string | null;
         };
         /**
          * StationRules
@@ -26533,164 +26354,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    stations_api_servers__server_id__player_stations_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                server_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StationOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    plex_mixes_api_servers__server_id__player_mixes_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                server_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlexMixOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    plex_mix_tracks_api_servers__server_id__player_mixes_tracks_get: {
-        parameters: {
-            query: {
-                key: string;
-            };
-            header?: never;
-            path: {
-                server_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": number[];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    hubs_api_servers__server_id__player_hubs_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                server_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HubOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    item_radio_api_servers__server_id__player_radio__rating_key__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                server_id: number;
-                rating_key: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StationOut"];
-                };
             };
             /** @description Validation Error */
             422: {

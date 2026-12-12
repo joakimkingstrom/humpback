@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   useEffect,
   useRef,
@@ -10,7 +10,6 @@ import {
 } from 'react'
 import { useNavigate } from 'react-router'
 import { imageUrl, useActiveServer } from '../api/library'
-import { fetchStations } from '../api/player'
 import { usePlaylists, usePlexPlaylists, type Playlist } from '../api/playlists'
 import { stationPicture, useRadioStations, type RadioStation } from '../api/radio'
 import { deleteSession, sessionKeys, useSavedSessions, type SavedSession } from '../api/sessions'
@@ -68,8 +67,6 @@ function loadUi(): Ui {
     return { rail: false, shut: {} }
   }
 }
-
-const RADIO_COLOURS = ['#3987e5', '#d95926', '#199e70', '#c98500', '#8b5cf6', '#e24a8d']
 
 /** One row: a picture and a name; what a click does, and the quick menu. */
 type Entry = {
@@ -217,24 +214,10 @@ function Sidebar({
   const { pins, toggle: togglePin } = usePins()
   const side = useSidebar()
   const sessions = useSavedSessions(serverId)
-  const stations = useQuery({ queryKey: ['player', serverId, 'stations'], queryFn: () => fetchStations(serverId), staleTime: 10 * 60_000 })
   const playlists = usePlaylists(serverId)
   const inPlex = (playlists.data ?? []).filter((p) => p.plex_playlist_key !== null)
   const plexOnes = usePlexPlaylists(serverId).data ?? []
 
-  const station = (key: string, title: string, i: number): Entry => {
-    const play = () => void start(serverId, { kind: 'station', station: key }, title)
-    return {
-      id: `station:${key}`,
-      title,
-      subtitle: 'Radio',
-      pic: null,
-      colour: RADIO_COLOURS[i % RADIO_COLOURS.length],
-      play,
-      open: play,
-      menu: { kind: 'station', serverId, station: key, title },
-    }
-  }
   const ours = useRadioStations(serverId).data ?? []
   const radio = (st: RadioStation): Entry => ({
     id: `radio:${st.id}`,
@@ -276,7 +259,7 @@ function Sidebar({
       menu: { kind: 'playlist', serverId, id: null, plexKey: key, title, thumb: thumb ?? p?.picture ?? null },
     }
   }
-  const pinned = (p: Pin, i: number): Entry | null => {
+  const pinned = (p: Pin): Entry | null => {
     const key = Number(p.key)
     switch (p.kind) {
       case 'album':
@@ -305,14 +288,9 @@ function Sidebar({
           ? plexPlaylist(Number(p.key.slice(5)), p.title, p.thumb ?? null)
           : playlist(key, p.title, p.thumb ?? null)
       default: {
-        // One of your stations (gone: not shown).
-        if (p.key.startsWith('radio:')) {
-          const st = ours.find((x) => `radio:${x.id}` === p.key)
-          return st ? radio(st) : null
-        }
-        // (The same colour as in "Your radios".)
-        const at = stations.data?.findIndex((x) => x.station === p.key) ?? -1
-        return station(p.key, p.title, at >= 0 ? at : i)
+        // One of your stations (gone, or one of Plex's radios from before: not shown).
+        const st = ours.find((x) => `radio:${x.id}` === p.key)
+        return st ? radio(st) : null
       }
     }
   }
@@ -330,7 +308,7 @@ function Sidebar({
   const row = (e: Entry, inPinned = false, inRecent = false) => (
     <Item key={e.id} entry={e} rail={ui.rail} {...swipes(e, inPinned, inRecent)} />
   )
-  const radioEntries = [...ours.map(radio), ...(stations.data ?? []).map((x, i) => station(x.station, x.title, i))].filter(keep)
+  const radioEntries = ours.map(radio).filter(keep)
   const playlistEntries = [
     ...inPlex.map((x) => playlist(x.id, x.name, playlistPicture(serverId, x))),
     ...plexOnes.map((x) => plexPlaylist(x.key, x.title, x.picture ?? null)),
@@ -350,16 +328,16 @@ function Sidebar({
       empty: '',
     },
     pinned: {
-      items: pins.flatMap((p, i) => {
-        const e = pinned(p, i)
+      items: pins.flatMap((p) => {
+        const e = pinned(p)
         return e ? [row({ ...e, id: itemId(p) }, true)] : []
       }),
       empty: 'Pin artists, albums, playlists and radios from their menus, or swipe one left.',
     },
     recent: {
       items: side.recent
-        .map((p, i) => {
-          const e = pinned(p, i)
+        .map((p) => {
+          const e = pinned(p)
           return e && { ...e, id: itemId(p) }
         })
         .filter(keep)
@@ -369,7 +347,7 @@ function Sidebar({
     },
     radios: {
       items: radioEntries.map((e) => row(e)),
-      empty: stations.isPending ? '' : 'No radios for this library.',
+      empty: 'No stations yet.',
       add: { label: 'A new station', to: '/play/radios/new' },
     },
     playlists: {

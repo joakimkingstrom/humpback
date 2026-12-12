@@ -460,20 +460,6 @@ export function Radios() {
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
                     <span>
-                      <span className="block font-medium">How far Plex's radios roam</span>
-                      <span className="block text-muted">
-                        Degrees of separation from where they start: 1 stays close by, 6 goes far and wide.
-                      </span>
-                    </span>
-                    <Segmented
-                      label="How far Plex's radios roam"
-                      value={String(settings.radio_degrees) as '1' | '2' | '3' | '4' | '5' | '6'}
-                      options={(['1', '2', '3', '4', '5', '6'] as const).map((n) => [n, n])}
-                      onChange={(n) => put({ radio_degrees: Number(n) })}
-                    />
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-                    <span>
                       <span className="block font-medium">Go by Humpback's own analysis (beta)</span>
                       <span className="block text-muted">
                         The DJs and stations pick what sounds alike, and what lies between two tracks, from Humpback's own analysis of the

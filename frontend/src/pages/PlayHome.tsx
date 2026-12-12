@@ -28,10 +28,9 @@ import { NewsList, NewsSources } from '../components/News'
 import { ScrobbledMissing } from '../components/ScrobbledMissing'
 import { isOver } from '../live'
 import { useLibraryServer } from '../components/useLibraryServer'
-import { showError, showNote, start, usePlayer } from '../player/engine'
-import { fetchMixTracks, usePlexMixes, type PlexMix } from '../api/player'
+import { start, usePlayer } from '../player/engine'
 import { menuProps, useMenuOpeners, type MenuTarget } from '../player/quickMenu'
-import { AlbumTile, RADIO_COLOURS, RadioTile, usePlexStations } from './PlayPages'
+import { AlbumTile } from './PlayPages'
 import { shownWidgets, STANDARD } from '../player/home'
 import { TodayCharts, TodayMore, TodayNumberOnes, TodayPeople, TodayReleases } from '../components/TodayInMusic'
 import { RoomOf, useRoom, useSideways, useWide, type Room } from '../components/widgetRoom'
@@ -132,12 +131,6 @@ const WIDGETS: Record<string, Widget> = {
     to: '/play/rediscover',
     about: "Tracks you loved and haven't played for a while",
     body: (id) => <Rediscover serverId={id} />,
-  },
-  mixes: {
-    name: 'Mixes for you',
-    size: 'l',
-    about: 'Ready-made mixes for your library',
-    body: (id) => <PlexMixes serverId={id} />,
   },
   added: { name: 'Recently added', size: 'l', about: 'New in your library', body: (id) => <RecentlyAdded serverId={id} /> },
   yearago: { name: 'A year ago', size: 'm', about: 'What you played this week last year', body: (id) => <YearAgo serverId={id} /> },
@@ -930,8 +923,7 @@ function Down({ children, text }: { children: ReactNode; text: boolean }) {
 }
 const Empty = ({ text }: { text: string }) => <p className="text-sm text-muted">{text}</p>
 
-/** The albums played lately: from the listening history (every play, Plexamp's and radios'
- * too), else Plex's own "recently played". */
+/** The albums played lately, from the listening history (every play, radios' too). */
 function RecentlyPlayed({ serverId }: { serverId: number }) {
   const n = MOST_TILES
   const recent = useQuery({
@@ -940,18 +932,9 @@ function RecentlyPlayed({ serverId }: { serverId: number }) {
       unwrap(api.GET('/api/servers/{server_id}/player/recent', { params: { path: { server_id: serverId }, query: { limit: n } } })),
     staleTime: 60_000,
   })
-  const hubs = useQuery({
-    queryKey: ['player', serverId, 'hubs'],
-    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/player/hubs', { params: { path: { server_id: serverId } } })),
-    staleTime: 60_000,
-    enabled: recent.isSuccess && recent.data.length === 0,
-  })
   if (recent.isPending) return <Spinner />
   if (recent.isError) return <Notice tone="error">{errorMessage(recent.error)}</Notice>
-  const albums = recent.data.length
-    ? recent.data.slice(0, n)
-    : (hubs.data?.find((h) => h.id === 'music.recent.played')?.items ?? []).filter((i) => i.kind === 'album').slice(0, n)
-  if (!albums.length && hubs.isPending && hubs.fetchStatus !== 'idle') return <Spinner />
+  const albums = recent.data.slice(0, n)
   if (!albums.length) return <Empty text="Nothing played lately." />
   return (
     <Strip>
@@ -1210,15 +1193,12 @@ function RecentlyAdded({ serverId }: { serverId: number }) {
   )
 }
 
-/** Your stations, then Plex's radios: one strip (no text under them: their names are on them). */
+/** Your stations: one strip (no text under them: their names are on them). */
 function Radios({ serverId }: { serverId: number }) {
   const mine = useRadioStations(serverId)
-  const plex = usePlexStations(serverId)
-  const player = usePlayer()
-  if (mine.isPending || plex.isPending) return <Spinner />
+  if (mine.isPending) return <Spinner />
   const ours = mine.data ?? []
-  const theirs = plex.data ?? []
-  if (!ours.length && !theirs.length) return <Empty text="No radios yet: make a station on Radios." />
+  if (!ours.length) return <Empty text="No radios yet: make a station on Radios." />
   return (
     <Strip>
       {ours.map((st) => (
@@ -1226,17 +1206,11 @@ function Radios({ serverId }: { serverId: number }) {
           <StationTile serverId={serverId} station={st} />
         </li>
       ))}
-      {theirs.map((s, i) => (
-        <li key={s.station}>
-          <RadioTile
-            serverId={serverId}
-            station={s}
-            colour={RADIO_COLOURS[i % RADIO_COLOURS.length]}
-            playing={player.label === s.title && player.status !== 'idle'}
-          />
-        </li>
-      ))}
     </Strip>
+  )
+}
+
+/** What you played this week last year    </Strip>
   )
 }
 
@@ -1290,96 +1264,5 @@ function Gigs({ serverId }: { serverId: number }) {
         <GigRow key={show.id} show={show} serverId={serverId} />
       ))}
     </Scrolling>
-  )
-}
-
-/** Plex's own mixes ("Mixes for you"): a click plays one; the bookmark keeps it as a playlist
- * in Plex (its tracks as they are now). */
-function PlexMixes({ serverId }: { serverId: number }) {
-  const mixes = usePlexMixes(serverId)
-  if (mixes.isPending) return <Spinner />
-  if (!mixes.data?.length) return <Empty text="No mixes for this library yet." />
-  return (
-    <Strip>
-      {mixes.data.slice(0, MOST_TILES).map((m) => (
-        <MixTile key={m.key} serverId={serverId} mix={m} />
-      ))}
-    </Strip>
-  )
-}
-
-/** A mix's picture: Plex's, else (when the app can't show Plex's) its albums' covers. */
-function MixPicture({ serverId, mix: m }: { serverId: number; mix: PlexMix }) {
-  const box = 'aspect-square w-full overflow-hidden rounded-lg bg-surface-2 shadow'
-  const covers = m.covers ?? []
-  if (!m.thumb && covers.length >= 4)
-    return (
-      <span className={`grid grid-cols-2 ${box}`} aria-hidden>
-        {covers.slice(0, 4).map((c) => (
-          <img key={c} src={imageUrl(serverId, c, 200) ?? undefined} alt="" loading="lazy" className="size-full object-cover" />
-        ))}
-      </span>
-    )
-  const src = m.thumb ?? covers[0]
-  return src ? (
-    <img src={imageUrl(serverId, src, 300) ?? undefined} alt="" className={`${box} object-cover`} loading="lazy" />
-  ) : (
-    <span className={`block ${box}`} aria-hidden />
-  )
-}
-
-function MixTile({ serverId, mix: m }: { serverId: number; mix: PlexMix }) {
-  const [keeping, setKeeping] = useState(false)
-  const play = () => void start(serverId, { kind: 'mix', mix: m.key }, m.title)
-  const keep = async () => {
-    setKeeping(true)
-    try {
-      const keys = await fetchMixTracks(serverId, m.key)
-      if (!keys.length) throw new Error(`${m.title} has no tracks to keep.`)
-      await unwrap(
-        api.POST('/api/servers/{server_id}/playlists/import', {
-          params: { path: { server_id: serverId } },
-          body: { name: m.title, rating_keys: keys },
-        }),
-      )
-      showNote(`Kept: “${m.title}” is a playlist now`)
-    } catch (error) {
-      showError(errorMessage(error))
-    } finally {
-      setKeeping(false)
-    }
-  }
-  return (
-    <li className="group relative min-w-0">
-      <button type="button" onClick={play} aria-label={`Play ${m.title}`} data-click="play" className="block w-full text-left">
-        <MixPicture serverId={serverId} mix={m} />
-        <span className="mt-2 block truncate text-sm font-medium">{m.title}</span>
-        {m.subtitle && <span className="block truncate text-xs text-muted">{m.subtitle}</span>}
-      </button>
-      <div className="absolute right-2 top-2 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-        <Tooltip content="Keep it as a playlist">
-          <button
-            type="button"
-            aria-label={`Keep ${m.title} as a playlist`}
-            disabled={keeping}
-            onClick={() => void keep()}
-            className="flex size-8 items-center justify-center rounded-full bg-black/55 text-white hover:bg-black/70 disabled:opacity-60"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              className="size-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden
-            >
-              <path d="M6 3h12v18l-6-4-6 4z" />
-            </svg>
-          </button>
-        </Tooltip>
-      </div>
-    </li>
   )
 }

@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
-import re
 from pathlib import Path
 from typing import Any
 
@@ -109,16 +108,9 @@ async def test_queues(app: FastAPI, plex: FakePlex) -> None:
     assert [i["rating_key"] for i in s["items"]] == [304, 300, 303]
     assert s["selected_item_id"] == s["items"][1]["item_id"]
 
-    station = await owner.post(
-        base,
-        json={"kind": "station", "station": "/library/sections/3/stations/1", "max_degrees": 2},
-        headers=HEAD,
-    )
-    assert station.status_code == 200 and station.json()["total"] == 6
-    assert "maxDegreesOfSeparation=2" in plex.queues.queues[station.json()["queue_id"]]["uri"]
-
-    bad = await owner.post(base, json={"kind": "station", "station": "/etc/passwd"}, headers=HEAD)
-    assert bad.status_code == 422
+    # (Plex's own radios and mixes aren't started any more.)
+    for gone in ({"kind": "station", "station": "/library/sections/3/stations/1"}, {"kind": "mix"}):
+        assert (await owner.post(base, json=gone, headers=HEAD)).status_code == 422
     no_player = await owner.post(base, json={"kind": "album", "key": 200}, headers=CSRF)
     assert no_player.status_code == 422
 
@@ -355,19 +347,6 @@ async def test_shuffle_whats_next(app: FastAPI, plex: FakePlex) -> None:
     assert plex.queues.order(qid) == [300, 301, 302, 303]
 
 
-async def test_stations(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
-    resp = await owner.get(f"/api/servers/{sid}/player/stations")
-    assert resp.status_code == 200, resp.text
-    # Not Genre Radio (a choice inside it comes later), nor keys from elsewhere.
-    assert [s["title"] for s in resp.json()] == [
-        "Library Radio",
-        "Deep Cuts Radio",
-        "Random Album Radio",
-    ]
-    assert resp.json()[0]["station"] == "/library/sections/3/stations/1"
-
-
 async def test_stream_tries_a_fresh_connection(app: FastAPI, plex: FakePlex) -> None:
     """A kept connection Plex has closed fails at once: the stream is opened again."""
     data = b"abc" * 1000
@@ -395,44 +374,6 @@ async def test_stream_tries_a_fresh_connection(app: FastAPI, plex: FakePlex) -> 
         f"/api/servers/{sid}/player/tracks/300/stream", params={"player": PLAYER}
     )
     assert again.status_code == 502
-
-
-async def test_an_items_own_radio(app: FastAPI, plex: FakePlex) -> None:
-    """Radios as Plexamp starts them: an artist's is the station Plex keeps for it; an album's
-    or a song's is the library's station 3, from it."""
-    owner, sid = await owner_with_library(app, plex)
-    resp = await owner.get(f"/api/servers/{sid}/player/radio/100")
-    assert resp.status_code == 200, resp.text
-    station = resp.json()["station"]
-    assert station == "/library/metadata/100/station/9f1c2d3e-0000-4a5b-8c7d-000000000100"
-    q = await owner.post(
-        f"/api/servers/{sid}/player/queues",
-        json={"kind": "station", "station": station, "max_degrees": 2},
-        headers=HEAD,
-    )
-    assert q.status_code == 200, q.text
-    assert plex.queues.queues[q.json()["queue_id"]]["uri"].endswith(
-        "?type=10&maxDegreesOfSeparation=2"
-    )
-
-    # An album, or a song: the library's station 3, from it, with a new id each time.
-    song = (await owner.get(f"/api/servers/{sid}/player/radio/300")).json()["station"]
-    assert re.fullmatch(r"/library/sections/3/stations/3/300/[0-9a-f-]{36}", song)
-    album = (await owner.get(f"/api/servers/{sid}/player/radio/200")).json()["station"]
-    assert re.fullmatch(r"/library/sections/3/stations/3/200/[0-9a-f-]{36}", album)
-    assert (await owner.get(f"/api/servers/{sid}/player/radio/200")).json()["station"] != album
-    q = await owner.post(
-        f"/api/servers/{sid}/player/queues",
-        json={"kind": "station", "station": album, "max_degrees": 2},
-        headers=HEAD,
-    )
-    assert q.status_code == 200, q.text
-    assert plex.queues.queues[q.json()["queue_id"]]["uri"].endswith(
-        f"{album}?maxDegreesOfSeparation=2"
-    )
-
-    # An artist Plex keeps no station for.
-    assert (await owner.get(f"/api/servers/{sid}/player/radio/102")).status_code == 404
 
 
 async def test_queue_songs_carry_their_cover_colour(app: FastAPI, plex: FakePlex) -> None:
@@ -600,21 +541,6 @@ async def test_lyrics_from_the_files(app: FastAPI, plex: FakePlex, tmp_path: Pat
     resp = await owner.get(f"/api/servers/{sid}/player/tracks/301/lyrics")
     assert resp.json()["kind"] == "synced"
     assert asked.called
-
-
-async def test_home_hubs(app: FastAPI, plex: FakePlex) -> None:
-    """Plex's home hubs (recently played…): their albums, artists and songs, by hub."""
-    owner, sid = await owner_with_library(app, plex)
-    resp = await owner.get(f"/api/servers/{sid}/player/hubs")
-    assert resp.status_code == 200, resp.text
-    hubs = {h["id"]: h for h in resp.json()}
-    assert "music.recent.added" not in hubs  # (empty)
-    played = hubs["music.recent.played"]
-    assert played["title"] == "Recently Played"
-    assert [(i["kind"], i["rating_key"], i["subtitle"]) for i in played["items"]] == [
-        ("album", 201, "Radiohead"),
-        ("album", 200, "Radiohead"),
-    ]
 
 
 async def test_a_cover_says_whose_song_it_is(app: FastAPI, plex: FakePlex) -> None:

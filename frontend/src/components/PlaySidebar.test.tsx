@@ -8,7 +8,7 @@ const day = 864e5
 const session = (id: number, label: string, ago: number) => ({
   id,
   label,
-  source: { kind: 'station', station: '/library/sections/3/stations/1', shuffle: false },
+  source: { kind: 'album', key: 200, shuffle: false },
   queue_id: 77,
   item_id: 5,
   position: 81,
@@ -51,8 +51,20 @@ beforeEach(() => {
           username: 'me',
           preferences: { play_pins: [{ kind: 'album', key: '200', title: 'OK Computer', subtitle: 'Radiohead', thumb: null }] },
         })
-      if (url.endsWith('/player/stations'))
-        return json([{ title: 'Library Radio', station: '/library/sections/3/stations/1', thumb: null }])
+      if (url.endsWith('/radio/stations'))
+        return json([
+          {
+            id: 3,
+            name: 'Library Radio',
+            picture: 0,
+            picture_preset: null,
+            source: { kind: 'library' },
+            dj: 'bridge',
+            dials: {},
+            left_out: [],
+            rules: { queue: 'shown', skip: true, back: true },
+          },
+        ])
       if (url.endsWith('/playlists')) return json([])
       if (url.endsWith('/playlists/plex')) return json(plexLists)
       if (url.endsWith('/player/sessions')) return json([session(2, 'Library Radio', 3600e3), session(1, 'Deep Cuts Radio', 2 * day)])

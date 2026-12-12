@@ -5,18 +5,18 @@
   </picture>
 </h1>
 
-A self-hosted music server and player, for a folder of music of your own or alongside your Plex & Plexamp library. A player of its own, with radios, DJs and Plex's mixes; mix tapes and CDs to give someone as a link; fast rating; your listening history with stats; playlists with rules; new releases, requests and gigs; and tools for artwork, tags and lyrics. Several people can use one instance, each with their own Plex account.
+A self-hosted music server and player, for a folder of music of your own or alongside your Plex & Plexamp library. A player of its own, with radios and DJs; mix tapes and CDs to give someone as a link; fast rating; your listening history with stats; playlists with rules; new releases, requests and gigs; and tools for artwork, tags and lyrics. Several people can use one instance, each with their own Plex account.
 
 **Documentation, every feature, the services it uses, and the API reference: [plekstender.com](https://plekstender.com).**
 
 > [!WARNING]
 > Humpback is in active development, and things can change quickly, sometimes several versions in one day. Before you update, read the [release notes](https://github.com/joakimkingstrom/humpback/releases), and take regular [backups](#backups).
 
-![Play mode's home: recently played albums, Plex's mixes for you, your radios, the sidebar and the player bar](docs/screenshots/play-home.png)
+![Play mode's home: recently played albums, your radios, the sidebar and the player bar](docs/screenshots/play-home.png)
 
 ## What it does
 
-- **Play**: Humpback's own player. A home page of widgets, your library as tiles and a Tracks table, now playing with lyrics and karaoke, gapless fades, your own radio stations with DJs (Humpback's and Plex's), Plex's mixes, casting, and keyboard shortcuts.
+- **Play**: Humpback's own player. A home page of widgets, your library as tiles and a Tracks table, now playing with lyrics and karaoke, gapless fades, your own radio stations with DJs, casting, and keyboard shortcuts.
 - **Other apps**: a music folder's library also plays from any Subsonic or OpenSubsonic app (Symfonium, Feishin, …), with a password made for each in your profile.
 - **Friends' libraries**: pair two Humpback servers, and share a library with named people on the other: it becomes part of theirs, and plays straight from yours.
 - **Metadata, your way**: genres, release dates, labels, release types, countries and band members from MusicBrainz, and from friends' servers so each thing is looked up once. You choose field by field: never, fill blanks, suggest or replace. Titles are only ever suggested, and your files aren't changed.

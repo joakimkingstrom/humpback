@@ -254,8 +254,7 @@ async def test_play_queues_are_kept_here(
     ).json()
     assert (_titles(back), back["shuffled"]) == (order, False)
 
-    # A queue shuffled from the start plays the track asked for first; what Plex alone has (a
-    # station) isn't here.
+    # A queue shuffled from the start plays the track asked for first.
     mixed = await owner.post(
         f"{base}/queues",
         json={
@@ -267,12 +266,6 @@ async def test_play_queues_are_kept_here(
         headers=HEAD,
     )
     assert _titles(mixed.json())[0] == "Glory Box" and mixed.json()["total"] == len(keys)
-    station = await owner.post(
-        f"{base}/queues",
-        json={"kind": "station", "station": "/library/sections/1/stations/1"},
-        headers=HEAD,
-    )
-    assert station.status_code == 404
 
     # A queue is its owner's: someone else's player doesn't get it.
     friend = await signed_in(app, "friend", admin=owner)

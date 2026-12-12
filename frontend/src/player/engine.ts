@@ -120,9 +120,13 @@ type Saved = {
   radio?: { played: number[]; ids: number[] }
 }
 
+const SOURCES: string[] = ['songs', 'album', 'playlist', 'artist', 'collection']
 function loadSaved(): Partial<Saved> {
   try {
-    return JSON.parse(localStorage.getItem(STORE_KEY) ?? '{}') as Partial<Saved>
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? '{}') as Partial<Saved>
+    // (One of Plex's radios or mixes, from before they went: its tracks play, it can't start again.)
+    if (saved.source && !SOURCES.includes(saved.source.kind)) saved.source = null
+    return saved
   } catch {
     return {}
   }
@@ -882,7 +886,7 @@ async function autoplay(): Promise<boolean> {
   const item = current()
   const serverId = state.serverId
   const was = source
-  if (!options.autoplay || !item || serverId === null || !was || was.kind === 'station' || was.kind === 'songs') return false
+  if (!options.autoplay || !item || serverId === null || !was || was.kind === 'songs') return false
   if (was.kind === 'album' && was.key && options.albums !== 'radio') {
     const album = await fetchAlbumNeighbour(serverId, was.key, options.albums, true).catch(() => null)
     if (album) {
@@ -934,24 +938,22 @@ function take(q: Queue, itemId: number | null) {
 // --- what the app calls -------------------------------------------------------------------
 
 // The player's settings the engine follows (Settings → Play; kept up to date by the app).
-const options: PlayerOptions = { autoplay: true, albums: 'next', degrees: 2 }
-type PlayerOptions = { autoplay: boolean; albums: 'next' | 'previous' | 'radio'; degrees: number }
+const options: PlayerOptions = { autoplay: true, albums: 'next' }
+type PlayerOptions = { autoplay: boolean; albums: 'next' | 'previous' | 'radio' }
 
-/** The settings the engine follows: autoplay (and what after an album), and how far Plex's
- * radios roam. */
+/** The settings the engine follows: autoplay (and what after an album). */
 export function setPlayerOptions(next: PlayerOptions) {
   Object.assign(options, next)
 }
 
-/** Start playing something: songs, an album, a playlist, an artist or a station. */
+/** Start playing something: songs, an album, a playlist, an artist or a collection. (A
+ * station starts with `startStation`.) */
 export async function start(serverId: number, what: QueueSource, label: string | null = null): Promise<void> {
   keepBefore()
   if (state.status !== 'idle' && current()) timeline('stopped')
-  // Plex's radios roam as far as the setting says.
-  if (what.kind === 'station') what = { ...what, max_degrees: options.degrees }
   source = what
   djDone.clear()
-  const radio = what.kind === 'station'
+  const radio = false
   set({
     serverId,
     status: 'loading',
@@ -1025,7 +1027,7 @@ export async function resumeSession(serverId: number, s: Resumable): Promise<voi
   const st = s.station
   radioPlayed = st ? [...st.played] : []
   radioIds = []
-  const radio = Boolean(st) || s.source?.kind === 'station'
+  const radio = Boolean(st)
   set({
     serverId,
     status: 'loading',
@@ -1621,7 +1623,7 @@ export async function restore(): Promise<void> {
     serverId: s.serverId,
     label: s.label ?? null,
     station: s.station ?? null,
-    radio: Boolean(s.station) || s.source?.kind === 'station',
+    radio: Boolean(s.station),
   })
   try {
     const q = await fetchQueue(s.serverId, s.queueId, s.itemId, WINDOW)

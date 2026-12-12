@@ -272,7 +272,7 @@ function Menu({
         {thumb ? (
           <img src={thumb} alt="" className={`size-10 shrink-0 object-cover ${t.kind === 'artist' ? 'rounded-full' : 'rounded'}`} />
         ) : (
-          // (Plex's own radios have no picture: a radio's sign.)
+          // (No picture: a sign for what it is.)
           <span className="flex size-10 shrink-0 items-center justify-center rounded bg-surface-2 text-muted" aria-hidden>
             {t.kind === 'outside' && (
               <svg
@@ -287,7 +287,7 @@ function Menu({
                 <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" />
               </svg>
             )}
-            {(t.kind === 'station' || t.kind === 'radio') && (
+            {t.kind === 'radio' && (
               <svg
                 viewBox="0 0 24 24"
                 className="size-5"

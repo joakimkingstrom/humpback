@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
-import uuid
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -465,73 +464,6 @@ class PlexServerClient:
             player=player,
         )
         return _container(resp)
-
-    async def hubs(self, section_key: str) -> list[dict[str, Any]]:
-        """The library's home hubs (recently played, recently added, …), as Plexamp asks."""
-        data = await self._get(f"/hubs/sections/{section_key}", params={"count": 12})
-        hubs: list[dict[str, Any]] = data.get("MediaContainer", {}).get("Hub", [])
-        return hubs
-
-    async def mixes(self, section_key: str) -> list[dict[str, Any]]:
-        """The library's own mixes ("Mixes for you"), from its mix hubs, asked for as Plexamp
-        asks (includeMyMixes): whatever Plex sends in them, items or folders."""
-        data = await self._get(
-            f"/hubs/sections/{section_key}", params={"count": 12, "includeMyMixes": 1}
-        )
-        out: list[dict[str, Any]] = []
-        for hub in data.get("MediaContainer", {}).get("Hub", []):
-            if "mix" not in str(hub.get("hubIdentifier", "")).lower():
-                continue
-            out += hub.get("Metadata", []) + hub.get("Directory", [])
-        return out
-
-    async def items_of(self, key: str) -> list[dict[str, Any]]:
-        """What a path of Plex's lists (a mix's tracks, say)."""
-        data = await self._get(key)
-        items: list[dict[str, Any]] = data.get("MediaContainer", {}).get("Metadata", [])
-        return items
-
-    async def stations(self, section_key: str) -> list[dict[str, Any]]:
-        """The library's radio stations (Library Radio, Deep Cuts, Time Travel, …), from the
-        station hub, as Plex Web and Plexamp ask for them."""
-        data = await self._get(
-            f"/hubs/sections/{section_key}",
-            params={"count": 12, "includeStations": 1, "includeStationDirectories": 1},
-        )
-        out: list[dict[str, Any]] = []
-        for hub in data.get("MediaContainer", {}).get("Hub", []):
-            if not str(hub.get("hubIdentifier", "")).startswith("music.stations"):
-                continue
-            out += hub.get("Metadata", [])
-        return out
-
-    async def item_station(self, rating_key: int) -> str | None:
-        """An artist's, an album's or a song's radio, as Plexamp starts it (its key, without
-        the query). An artist's is the station Plex keeps for it (asked for with the item); an
-        album's or a song's is the library's station 3 started from it, with a new id (as
-        Plexamp does, in every library seen)."""
-        data = await self._get(f"/library/metadata/{rating_key}", params={"includeStations": 1})
-        meta = (data.get("MediaContainer", {}).get("Metadata") or [{}])[0]
-        if meta.get("type") in {"album", "track"} and meta.get("librarySectionID") is not None:
-            section = int(meta["librarySectionID"])
-            return f"/library/sections/{section}/stations/3/{rating_key}/{uuid.uuid4()}"
-        prefix = f"/library/metadata/{rating_key}/station/"
-
-        def find(node: Any) -> str | None:
-            if isinstance(node, dict):
-                key = node.get("key")
-                if isinstance(key, str) and key.startswith(prefix):
-                    return key.split("?", 1)[0]
-                for value in node.values():
-                    if (hit := find(value)) is not None:
-                        return hit
-            elif isinstance(node, list):
-                for value in node:
-                    if (hit := find(value)) is not None:
-                        return hit
-            return None
-
-        return find(data.get("MediaContainer", {}))
 
     async def levels(self, rating_key: int, points: int = 128) -> list[float] | None:
         """A song's loudness along it (dB, `points` of them), from Plex's analysis of its audio

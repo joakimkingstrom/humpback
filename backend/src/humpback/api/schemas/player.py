@@ -68,27 +68,6 @@ class QueueOut(BaseModel):
 
 
 PLAYER_ID = r"^[A-Za-z0-9-]{8,64}$"
-# A Plex mix's key (its tracks), as Plex gives it: a library path, with a query at most.
-MIX_PATH = r"^/(library|playlists|hubs)/[A-Za-z0-9/_.,-]+(\?[A-Za-z0-9=&%_.,:-]*)?$"
-
-
-class PlexMixOut(BaseModel):
-    """One of Plex's own mixes for the library ("Mixes for you"), played as Plexamp plays it."""
-
-    title: str
-    key: str = Field(description="Its tracks, as Plex gives them (to play, or keep).")
-    subtitle: str | None = None
-    thumb: str | None = Field(default=None, description="Its picture (Plex's, often four covers).")
-    covers: list[str] = Field(
-        default_factory=list,
-        description="Without a picture of its own: up to four covers of its albums, to show.",
-    )
-
-
-STATION_PATH = (
-    r"^/library/sections/\d+/stations/[A-Za-z0-9_-]+(/\d+/[A-Za-z0-9-]+)?$"
-    r"|^/library/metadata/\d+/station/[A-Za-z0-9_-]+$"
-)
 
 
 class AlbumNeighbourOut(BaseModel):
@@ -97,14 +76,6 @@ class AlbumNeighbourOut(BaseModel):
     rating_key: int
     title: str
     year: int | None
-
-
-class StationOut(BaseModel):
-    """A radio station Plex offers for the library (started with kind "station")."""
-
-    title: str
-    station: str = Field(description="Its key, for starting it.")
-    thumb: str | None
 
 
 class LyricWordOut(BaseModel):
@@ -141,30 +112,13 @@ class HubItemOut(BaseModel):
     thumb: str | None
 
 
-class HubOut(BaseModel):
-    """One of Plex's home hubs for the library (e.g. "music.recent.played")."""
-
-    id: str = Field(description="Plex's hub identifier, without the library's number.")
-    title: str
-    items: list[HubItemOut]
-
-
 class QueueCreate(BaseModel):
-    """What to play: songs (in this order), an album, a playlist, an artist, a station, one
-    of Plex's mixes, or a Plex collection."""
+    """What to play: songs (in this order), an album, a playlist, an artist or a
+    collection."""
 
-    kind: Literal["songs", "album", "playlist", "artist", "station", "mix", "collection"]
+    kind: Literal["songs", "album", "playlist", "artist", "collection"]
     rating_keys: list[int] = Field(default_factory=list, max_length=500)
     key: int | None = Field(default=None, description="The album, playlist, artist or collection.")
-    station: str | None = Field(
-        default=None, pattern=STATION_PATH, description="A station's key, as Plex gives it."
-    )
-    max_degrees: int | None = Field(
-        default=None, ge=1, le=6, description="A station's degrees of separation."
-    )
-    mix: str | None = Field(
-        default=None, pattern=MIX_PATH, max_length=500, description="A Plex mix's key."
-    )
     shuffle: bool = False
     start_rating_key: int | None = Field(default=None, description="Start at this song.")
 

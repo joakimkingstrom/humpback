@@ -381,7 +381,6 @@ const DEFAULT_PLAYER: PlayerSettings = {
   history: true,
   autoplay_albums: 'next',
   autoplay_recent: false,
-  radio_degrees: 2,
   sound_curve: false,
   own_ears: false,
   moar_mode: 'artist',

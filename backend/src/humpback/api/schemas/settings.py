@@ -217,13 +217,6 @@ class PlayerSettings(BaseModel):
         default=False,
         description="Whether what autoplay starts goes into Play's Recently played.",
     )
-    radio_degrees: int = Field(
-        default=2,
-        ge=1,
-        le=6,
-        description="Plex's radios: how far they roam from where they started (degrees of "
-        "separation: 1 close by ... 6 far and wide).",
-    )
     sound_curve: bool = Field(
         default=False,
         description="Beta. The progress curve also shows what the track sounds like along it, from "

@@ -62,8 +62,6 @@ export function playedPin(
       ? { kind: 'playlist', key: String(ours.id), title: ours.name, subtitle: 'Playlist', thumb: null }
       : { kind: 'playlist', key: `plex:${source.key}`, title: label ?? 'A playlist', subtitle: 'Playlist', thumb: null }
   }
-  if (source.kind === 'station' && source.station)
-    return { kind: 'station', key: source.station, title: label ?? 'A radio', subtitle: 'Radio', thumb: null }
   return null
 }
 

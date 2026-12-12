@@ -88,13 +88,6 @@ export function sendTimeline(
   ).then(() => undefined)
 }
 
-export type Station = Schemas['StationOut']
-
-/** The library's radio stations (Library Radio, Deep Cuts, …). */
-export function fetchStations(serverId: number): Promise<Station[]> {
-  return unwrap(api.GET('/api/servers/{server_id}/player/stations', { params: { path: { server_id: serverId } } }))
-}
-
 /** The artist's album after (or before) this one, by release date (null: none). */
 export async function fetchAlbumNeighbour(
   serverId: number,
@@ -179,20 +172,4 @@ export function forgetMoar(serverId: number): Promise<void> {
   return unwrap(api.DELETE('/api/servers/{server_id}/player/moar/seen', { params: { path: { server_id: serverId } } })).then(
     () => undefined,
   )
-}
-
-export type PlexMix = Schemas['PlexMixOut']
-
-/** Plex's own mixes for the library ("Mixes for you", as in Plexamp). */
-export function usePlexMixes(serverId: number) {
-  return useQuery({
-    queryKey: ['player', serverId, 'mixes'],
-    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/player/mixes', { params: { path: { server_id: serverId } } })),
-    staleTime: 10 * 60_000,
-  })
-}
-
-/** A Plex mix's tracks, in order (to keep it as a playlist). */
-export function fetchMixTracks(serverId: number, key: string): Promise<number[]> {
-  return unwrap(api.GET('/api/servers/{server_id}/player/mixes/tracks', { params: { path: { server_id: serverId }, query: { key } } }))
 }

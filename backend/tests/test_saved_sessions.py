@@ -21,7 +21,7 @@ pytestmark = pytest.mark.db
 def _session(n: int) -> dict[str, Any]:
     return {
         "label": f"Library radio {n}",
-        "source": {"kind": "station", "station": "/library/sections/3/stations/1"},
+        "source": {"kind": "album", "key": 200},
         "queue_id": 900 + n,
         "item_id": 7,
         "position": 81.5,
@@ -46,7 +46,7 @@ async def test_sessions(app: FastAPI, plex: FakePlex) -> None:
         "artist": "Radiohead",
         "thumb": None,
     }
-    assert saved["source"]["kind"] == "station"
+    assert saved["source"]["kind"] == "album"
     made = dt.datetime.fromisoformat(saved["created_at"])
     assert dt.datetime.fromisoformat(saved["expires_at"]) - made == dt.timedelta(days=7)
 

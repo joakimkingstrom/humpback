@@ -210,15 +210,14 @@ export function Layout() {
     if (pointers) document.documentElement.dataset.pointers = ''
     else delete document.documentElement.dataset.pointers
   }, [pointers])
-  // The engine follows the player's settings (autoplay, how far Plex's radios roam).
+  // The engine follows the player's settings (autoplay).
   useEffect(
     () =>
       setPlayerOptions({
         autoplay: playerSettings.autoplay,
         albums: playerSettings.autoplay_albums,
-        degrees: playerSettings.radio_degrees,
       }),
-    [playerSettings.autoplay, playerSettings.autoplay_albums, playerSettings.radio_degrees],
+    [playerSettings.autoplay, playerSettings.autoplay_albums],
   )
   // Casting (in Chrome): ready once we know whose receiver it is.
   const cast = useCastSettings(Boolean(me))

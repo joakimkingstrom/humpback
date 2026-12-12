@@ -45,9 +45,8 @@ it('lets an admin mark a song as a cover', () => {
   expect(cover).toHaveBeenCalled()
 })
 
-it('has an artist’s and a radio’s', () => {
+it('has an artist’s', () => {
   expect(ids({ kind: 'artist', serverId: 5, key: 100, title: 'Radiohead' })).toEqual(['play', 'shuffle', 'radio', 'artist'])
-  expect(ids({ kind: 'station', serverId: 5, station: '/library/sections/3/stations/1', title: 'Library Radio' })).toEqual(['play'])
 })
 
 it('goes where it says', () => {
@@ -184,10 +183,9 @@ it('holds to do what Settings say, or opens the menu when that isn’t one for i
   holdAction(album, 'artist', go, at)!()
   expect(go).toHaveBeenCalledWith('/library/artists/100')
   const artist: MenuTarget = { kind: 'artist', serverId: 5, key: 100, title: 'Radiohead' }
-  // (An artist isn't played next, nor has an album; a radio has none of them.)
+  // (An artist isn't played next, nor has an album.)
   expect(holdAction(artist, 'next', go, at)).toBeNull()
   expect(holdAction(artist, 'album', go, at)).toBeNull()
-  expect(holdAction({ kind: 'station', serverId: 5, station: 's', title: 'Library Radio' }, 'artist', go, at)).toBeNull()
   expect(holdAction(song, 'next', go, at)).toBeTypeOf('function')
 })
 

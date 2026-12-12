@@ -11,7 +11,6 @@ import asyncio
 import datetime as dt
 import logging
 import re
-from collections import Counter
 from dataclasses import asdict
 from pathlib import Path, PurePosixPath
 from typing import Annotated, Any
@@ -33,31 +32,25 @@ from humpback.api.deps import (
     UserDep,
 )
 from humpback.api.routes import shared_libraries
-from humpback.api.routes.library.base import IMAGE_PATH
 from humpback.api.routes.library.parts import _cover_of, _originals, cover_rows
 from humpback.api.routes.previews import visible_track
 from humpback.api.routes.servers import get_user_server, server_client
 from humpback.api.schemas import (
-    MIX_PATH,
     PLAYER_ID,
-    STATION_PATH,
     AlbumNeighbourOut,
     CoverOf,
     HubItemOut,
-    HubOut,
     LevelsOut,
     LyricLineOut,
     LyricsOut,
     LyricWordOut,
     PlayerSettings,
-    PlexMixOut,
     QueueAdd,
     QueueCreate,
     QueueItemOut,
     QueueMove,
     QueueOut,
     QueueShuffle,
-    StationOut,
     TimelineIn,
 )
 from humpback.config import Settings
@@ -343,234 +336,6 @@ async def stream_file(
     )
 
 
-# --- stations -----------------------------------------------------------------------------
-
-
-@router.get("/stations", response_model=list[StationOut])
-async def stations(
-    server_id: int,
-    db: DbDep,
-    user: UserDep,
-    settings: SettingsDep,
-    http: HttpDep,
-    cipher: CipherDep,
-) -> list[StationOut]:
-    """The radio stations Plex offers for the user's music libraries (those that play as they
-    are; Genre, Style, Mood and Decade radio need a choice first, and come later)."""
-    us, client = await _client(db, user, server_id, settings, http, cipher)
-    out: list[StationOut] = []
-    seen: set[str] = set()
-    for section in us.music_section_keys:
-        try:
-            found = await client.stations(section)
-        except PlexError:
-            continue
-        for item in found:
-            key = str(item.get("key", ""))
-            if item.get("type") == "directory" or not re.match(STATION_PATH, key) or key in seen:
-                continue
-            seen.add(key)
-            out.append(
-                StationOut(
-                    title=str(item.get("title") or "Radio"), station=key, thumb=item.get("thumb")
-                )
-            )
-    return out
-
-
-@router.get("/mixes", response_model=list[PlexMixOut])
-async def plex_mixes(
-    server_id: int,
-    db: DbDep,
-    user: UserDep,
-    settings: SettingsDep,
-    http: HttpDep,
-    cipher: CipherDep,
-) -> list[PlexMixOut]:
-    """Plex's own mixes for the user's music libraries ("Mixes for you", as in Plexamp)."""
-    us, client = await _client(db, user, server_id, settings, http, cipher)
-    out: list[PlexMixOut] = []
-    seen: set[str] = set()
-    for section in us.music_section_keys:
-        try:
-            found = await client.mixes(section)
-        except PlexError:
-            continue
-        for m in found:
-            key = str(m.get("key") or "")
-            if key in seen or not re.match(MIX_PATH, key) or ".." in key:
-                continue
-            seen.add(key)
-            thumb = m.get("composite") or m.get("thumb")
-            if thumb and not IMAGE_PATH.match(str(thumb)):
-                # (Logged, so a new form of Plex's mix pictures can be allowed in IMAGE_PATH.)
-                log.info("A Plex mix's picture isn't one the image proxy serves: %s", thumb)
-                thumb = None
-            out.append(
-                PlexMixOut(
-                    title=str(m.get("title") or "A mix"),
-                    key=key,
-                    subtitle=m.get("summary") or m.get("subtitle") or None,
-                    thumb=thumb,
-                )
-            )
-    # Its picture: the artist it's built on (Plex's own mix pictures don't always come
-    # through): the one it's named after ("Paramore Mix"), else the one most of its first
-    # tracks are by. Without one with a picture, the covers of its first few albums.
-    artists = {
-        title.lower(): (key, thumb)
-        for key, title, thumb in (
-            await db.execute(
-                select(Artist.rating_key, Artist.title, Artist.thumb).where(
-                    Artist.server_id == us.server_id,
-                    Artist.section_key.in_(us.music_section_keys),
-                    Artist.thumb.is_not(None),
-                )
-            )
-        ).all()
-    }
-    named = {
-        mix.key: artists[base.lower()][1]
-        for mix in out
-        if (base := re.sub(r"\s+(mix|radio)$", "", mix.title, flags=re.I)).lower() in artists
-    }
-    for mix in out:
-        if mix.key in named:
-            mix.thumb = named[mix.key]
-    bare = [mix for mix in out if mix.key not in named]
-    listed = await asyncio.gather(
-        *(client.items_of(mix.key) for mix in bare), return_exceptions=True
-    )
-    tracks = {
-        mix.key: [
-            int(i["ratingKey"]) for i in items if i.get("type") == "track" and i.get("ratingKey")
-        ][:60]
-        for mix, items in zip(bare, listed, strict=True)
-        if isinstance(items, list)
-    }
-    wanted = {k for keys in tracks.values() for k in keys}
-    album_of: dict[int, tuple[int, str]] = {}
-    artist_of: dict[int, str] = {}
-    if wanted:
-        rows = await db.execute(
-            select(Track.rating_key, Album.rating_key, Album.thumb, Artist.thumb)
-            .join(Album, Album.rating_key == Track.album_rating_key)
-            .outerjoin(
-                Artist,
-                (Artist.server_id == Track.server_id)
-                & (Artist.rating_key == Track.artist_rating_key),
-            )
-            .where(
-                Track.server_id == us.server_id,
-                Album.server_id == us.server_id,
-                Track.rating_key.in_(wanted),
-            )
-        )
-        for track, album, cover, picture in rows.all():
-            if cover:
-                album_of[track] = (album, cover)
-            if picture:
-                artist_of[track] = picture
-    for mix in bare:
-        keys = tracks.get(mix.key, [])
-        most = Counter(artist_of[k] for k in keys[:20] if k in artist_of).most_common(1)
-        if most:
-            mix.thumb = most[0][0]
-            continue
-        albums: dict[int, str] = {}
-        for k in keys:
-            if k in album_of and len(albums) < 4:
-                albums.setdefault(*album_of[k])
-        mix.covers = list(albums.values())
-        mix.thumb = None if mix.covers else mix.thumb
-    return out
-
-
-@router.get("/mixes/tracks", response_model=list[int])
-async def plex_mix_tracks(
-    server_id: int,
-    db: DbDep,
-    user: UserDep,
-    settings: SettingsDep,
-    http: HttpDep,
-    cipher: CipherDep,
-    key: Annotated[str, Query(pattern=MIX_PATH, max_length=500)],
-) -> list[int]:
-    """A Plex mix's tracks, in order (to keep it as a playlist)."""
-    if ".." in key:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Not a mix")
-    _, client = await _client(db, user, server_id, settings, http, cipher)
-    try:
-        items = await client.items_of(key)
-    except PlexError as exc:
-        raise _plex_failed(exc) from exc
-    return [int(i["ratingKey"]) for i in items if i.get("type") == "track" and i.get("ratingKey")]
-
-
-@router.get("/hubs", response_model=list[HubOut])
-async def hubs(
-    server_id: int,
-    db: DbDep,
-    user: UserDep,
-    settings: SettingsDep,
-    http: HttpDep,
-    cipher: CipherDep,
-) -> list[HubOut]:
-    """Plex's home hubs for the user's music libraries (recently played and the like): their
-    albums, artists and songs, for Play mode's home."""
-    us, client = await _client(db, user, server_id, settings, http, cipher)
-    out: dict[str, HubOut] = {}
-    for section in us.music_section_keys:
-        try:
-            found = await client.hubs(section)
-        except PlexError:
-            continue
-        for hub in found:
-            hub_id = re.sub(r"\.\d+$", "", str(hub.get("hubIdentifier", "")))
-            items = [
-                HubItemOut(
-                    kind=m["type"],
-                    rating_key=int(m["ratingKey"]),
-                    title=str(m.get("title") or ""),
-                    subtitle=m.get("parentTitle")
-                    if m["type"] == "album"
-                    else m.get("grandparentTitle"),
-                    thumb=m.get("thumb"),
-                )
-                for m in hub.get("Metadata", [])
-                if m.get("type") in {"album", "artist", "track"} and m.get("ratingKey")
-            ]
-            if not hub_id or not items:
-                continue
-            if hub_id in out:
-                out[hub_id].items.extend(items)
-            else:
-                out[hub_id] = HubOut(id=hub_id, title=str(hub.get("title") or ""), items=items)
-    return list(out.values())
-
-
-@router.get("/radio/{rating_key}", response_model=StationOut)
-async def item_radio(
-    server_id: int,
-    rating_key: int,
-    db: DbDep,
-    user: UserDep,
-    settings: SettingsDep,
-    http: HttpDep,
-    cipher: CipherDep,
-) -> StationOut:
-    """An artist's, an album's or a song's radio, as Plexamp starts it (started with kind
-    "station"): an artist's own station, or the library's station 3 from an album or song."""
-    _us, client = await _client(db, user, server_id, settings, http, cipher)
-    try:
-        station = await client.item_station(rating_key)
-    except PlexError as exc:
-        raise _plex_failed(exc) from exc
-    if station is None or not re.match(STATION_PATH, station):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Plex has no radio for this one")
-    return StationOut(title="Radio", station=station, thumb=None)
-
-
 @router.get("/albums/{rating_key}/neighbour", response_model=AlbumNeighbourOut)
 async def album_neighbour(
     server_id: int,
@@ -775,17 +540,6 @@ def _source_uri(us: UserServer, body: QueueCreate) -> str:
         if not body.rating_keys:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "No tracks")
         return songs_uri(machine, body.rating_keys)
-    if body.kind == "station":
-        if not body.station:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which station?")
-        query = "?type=10" if "/station/" in body.station else ""
-        if body.max_degrees:
-            query += ("&" if query else "?") + f"maxDegreesOfSeparation={body.max_degrees}"
-        return library_uri(machine, body.station + query)
-    if body.kind == "mix":
-        if not body.mix or ".." in body.mix:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which mix?")
-        return library_uri(machine, body.mix)
     if body.key is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which one?")
     if body.kind == "playlist":

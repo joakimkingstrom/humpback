@@ -167,7 +167,7 @@ it('goes back a song early on, and to the start of the song later', async () => 
 it('repeats a song, and stops at the end of the queue (autoplay off)', async () => {
   served = queue(songs([300, 301]))
   const e = await engine()
-  e.setPlayerOptions({ autoplay: false, albums: 'next', degrees: 2 })
+  e.setPlayerOptions({ autoplay: false, albums: 'next' })
   await e.start(5, { kind: 'album', key: 200 })
   e.cycleRepeat()
   e.cycleRepeat()
@@ -425,7 +425,7 @@ it('cuts straight over when skip fades are off', async () => {
 it('autoplays a radio of the last track when an album ends: a station of our own, from that track', async () => {
   served = queue(songs([300, 301]))
   const e = await engine()
-  e.setPlayerOptions({ autoplay: true, albums: 'radio', degrees: 4 })
+  e.setPlayerOptions({ autoplay: true, albums: 'radio' })
   await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
   await flush()
   answers.set('/radio/next', { songs: [{ rating_key: 320, title: 'Exit Music', artist: 'Radiohead', bridge: false }] })
@@ -446,7 +446,7 @@ it('autoplays a radio of the last track when an album ends: a station of our own
 it("autoplays the artist's next album when an album ends, and marks it as autoplay's", async () => {
   served = queue(songs([300]))
   const e = await engine()
-  e.setPlayerOptions({ autoplay: true, albums: 'next', degrees: 2 })
+  e.setPlayerOptions({ autoplay: true, albums: 'next' })
   await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
   await flush()
   expect(e.getPlayerState().autoplayed).toBe(false)
@@ -496,7 +496,7 @@ it('edits the queue: a track ahead moved or taken out (and put back), never the 
 it('repeat turned on during the last track repeats the album, not autoplay', async () => {
   served = queue(songs([300, 301, 302]))
   const e = await engine()
-  e.setPlayerOptions({ autoplay: true, albums: 'next', degrees: 2 })
+  e.setPlayerOptions({ autoplay: true, albums: 'next' })
   await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
   await flush()
   await e.jumpTo(502)
@@ -521,7 +521,7 @@ it('repeat turned on during the last track repeats the album, not autoplay', asy
 it("doesn't autoplay after tracks picked one by one", async () => {
   served = queue(songs([300]))
   const e = await engine()
-  e.setPlayerOptions({ autoplay: true, albums: 'next', degrees: 2 })
+  e.setPlayerOptions({ autoplay: true, albums: 'next' })
   await e.start(5, { kind: 'songs', rating_keys: [300] })
   await flush()
   ;((HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement).dispatchEvent(
@@ -535,7 +535,7 @@ it("doesn't autoplay after tracks picked one by one", async () => {
 it("doesn't autoplay when it's off", async () => {
   served = queue(songs([300]))
   const e = await engine()
-  e.setPlayerOptions({ autoplay: false, albums: 'next', degrees: 2 })
+  e.setPlayerOptions({ autoplay: false, albums: 'next' })
   await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
   await flush()
   ;((HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement).dispatchEvent(
@@ -597,8 +597,9 @@ it("on a radio, shuffle's off and repeat is just off or this track; elsewhere it
   await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
   e.cycleRepeat()
   expect(e.getPlayerState()).toMatchObject({ radio: false, repeat: 'all' })
-  // One of Plex's radios: repeating all means nothing on it, so that's off.
-  await e.start(5, { kind: 'station', station: '/library/sections/3/stations/3/301/abc' }, 'Song 301 radio')
+  // A station: repeating all means nothing on it, so that's off.
+  answers.set('/radio/next', { songs: [300, 301].map((k) => radioSong(k)) })
+  await e.startStation(5, { id: 9, name: 'Real radio', spec: library, rules: { queue: 'shown', skip: true, back: true } })
   expect(e.getPlayerState()).toMatchObject({ radio: true, repeat: 'off' })
   const repeats = () => [1, 2, 3].map(() => (e.cycleRepeat(), e.getPlayerState().repeat))
   expect(repeats()).toEqual(['one', 'off', 'one'])
@@ -606,8 +607,7 @@ it("on a radio, shuffle's off and repeat is just off or this track; elsewhere it
   await e.toggleShuffle()
   expect(e.getPlayerState().shuffled).toBe(false)
   expect(requests.some((r) => r.path.endsWith('/shuffle'))).toBe(false)
-  // A station of Humpback's you can skip on: the same.
-  answers.set('/radio/next', { songs: [300, 301].map((k) => radioSong(k)) })
+  // One that isn't kept: the same.
   await e.startStation(5, { id: null, name: 'Try it', spec: library, rules: { queue: 'shown', skip: true, back: true } })
   expect(repeats()).toEqual(['one', 'off', 'one'])
   await e.toggleShuffle()
@@ -985,17 +985,17 @@ it('goes back to what played before something else was started, where it was, an
   e.next()
   await flush()
   expect(playingSrc(e)).toBe(301)
-  // A radio, by mistake.
+  // Another album, by mistake.
   served = { ...queue(songs([900, 901], 700)), queue_id: 88 }
-  await e.start(5, { kind: 'station', station: '/library/sections/1/stations/1' }, 'Library Radio')
+  await e.start(5, { kind: 'album', key: 201 }, 'Dummy')
   await flush()
-  expect(e.getPlayerState()).toMatchObject({ label: 'Library Radio', radio: true, previous: { label: 'OK Computer' } })
-  // Back: Plex's queue for the album, at the track it was on.
+  expect(e.getPlayerState()).toMatchObject({ label: 'Dummy', previous: { label: 'OK Computer' } })
+  // Back: the queue for the album, at the track it was on.
   served = queue(songs([300, 301, 302]), 501)
   requests.length = 0
   await e.goBack()
   await flush()
   expect(requests.some((r) => r.method === 'GET' && r.path.endsWith('/queues/77'))).toBe(true)
-  expect(e.getPlayerState()).toMatchObject({ label: 'OK Computer', radio: false, status: 'playing', previous: { label: 'Library Radio' } })
+  expect(e.getPlayerState()).toMatchObject({ label: 'OK Computer', radio: false, status: 'playing', previous: { label: 'Dummy' } })
   expect(playingSrc(e)).toBe(301)
 })

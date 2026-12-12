@@ -26,8 +26,6 @@ export function pinFor(t: MenuTarget): Pin | null {
         subtitle: 'Playlist',
         thumb: t.thumb ?? null,
       }
-    case 'station':
-      return { kind: 'station', key: t.station, title: t.title, subtitle: 'Radio', thumb: null }
     case 'radio':
       return { kind: 'station', key: `radio:${t.station.id}`, title: t.title, subtitle: 'Your station', thumb: String(t.station.picture) }
     default:

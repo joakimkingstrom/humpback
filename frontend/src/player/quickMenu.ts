@@ -47,7 +47,6 @@ export type MenuTarget =
       queueItem?: number
     }
   | { kind: 'artist'; serverId: number; key: number; title: string; thumb?: string | null }
-  | { kind: 'station'; serverId: number; station: string; title: string }
   /** One of Humpback's playlists (`id`), played as the playlist it is in Plex (`plexKey`). */
   // (id: ours; null: one of the person's other playlists in Plex, by its Plex key.)
   | { kind: 'playlist'; serverId: number; id: number | null; plexKey: number | null; title: string; thumb?: string | null }
@@ -375,10 +374,6 @@ export function menuItems(
     if (ctx.path !== `/play/collections/${t.key}`)
       add('collection', 'Go to the collection', ICONS.queue, () => ctx.go(`/play/collections/${t.key}`))
     return items
-  }
-  if (t.kind === 'station') {
-    add('play', `Play ${t.title}`, ICONS.play, () => start(t.serverId, { kind: 'station', station: t.station }, t.title))
-    return pin()
   }
   if (t.kind === 'radio') {
     const st = t.station
