@@ -237,10 +237,7 @@ describe('Playlists', () => {
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByText('The best of them.')).toBeInTheDocument()
     expect(within(dialog).getByText('Radiohead, Portishead and 10 more')).toBeInTheDocument()
-    expect(within(dialog).getByRole('link', { name: "Whole file paths" })).toHaveAttribute(
-      'href',
-      '/api/servers/1/playlists/1/export.m3u8',
-    )
+    expect(within(dialog).getByRole('link', { name: 'Whole file paths' })).toHaveAttribute('href', '/api/servers/1/playlists/1/export.m3u8')
     fireEvent.click(within(dialog).getByRole('button', { name: /Close/ }))
     // Details: the image beside them, remembered.
     fireEvent.click(screen.getByRole('button', { name: 'Details' }))

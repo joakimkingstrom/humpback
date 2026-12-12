@@ -114,6 +114,17 @@ class CoverSourcesSettings(BaseModel):
     upload: bool = True
 
 
+class AboutSourcesSettings(BaseModel):
+    """Where biographies and reviews come from: the places in the order they come first
+    ("nfo": the music folder's own files), and the ones switched off."""
+
+    order: list[str]
+    off: list[str] = []
+    lastfm_key: bool = Field(
+        default=False, description="Whether Last.fm's API key is set (it's asked only then)."
+    )
+
+
 class ServiceOut(BaseModel):
     """An outside service an admin can switch off: whether something's set for it (a key,
     an app, tokens), and whether it's on."""

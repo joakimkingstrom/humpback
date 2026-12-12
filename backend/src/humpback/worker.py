@@ -1476,13 +1476,18 @@ async def look_up_band_members(mbid: str) -> None:
 
 @app.task(queue="maintenance")
 async def look_up_about(kind: str, mbid: str) -> None:
-    """When a page with no text of its own asks: what Wikipedia has written about the
+    """When a page with no text of its own asks: what the sources have written about the
     artist or album (see humpback.about)."""
     from humpback import about
 
     async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
-        row = await about.look_up(db, http, "album" if kind == "album" else "artist", mbid)
-    log.info("Looked up what's written about %s %s: %d letters", kind, mbid, len(row.text or ""))
+        rows = await about.look_up_all(db, http, "album" if kind == "album" else "artist", mbid)
+    log.info(
+        "Looked up what's written about %s %s: %s",
+        kind,
+        mbid,
+        ", ".join(f"{row.source} {len(row.text or '')}" for row in rows) or "nothing due",
+    )
 
 
 async def enqueue_about(kind: str, mbid: str) -> None:

@@ -13,7 +13,7 @@ from sqlalchemy import update
 
 from humpback.db import get_sessionmaker
 from humpback.db.models import AboutText
-from tests.fakes import FakePlex
+from tests.fakes import CSRF, FakePlex
 from tests.test_sync import owner_with_library
 
 pytestmark = pytest.mark.db
@@ -73,6 +73,9 @@ async def test_about_an_artist_and_an_album(
     plex.router.get(url__startswith="https://musicbrainz.org/ws/2/").mock(side_effect=mb)
     plex.router.get("https://www.wikidata.org/w/api.php").mock(side_effect=wikidata)
     plex.router.get("https://en.wikipedia.org/w/api.php").mock(side_effect=wikipedia)
+    plex.router.get("https://critiquebrainz.org/ws/1/review/").mock(
+        return_value=httpx.Response(200, json={"reviews": []})
+    )
 
     owner, sid = await owner_with_library(app, plex)
     artist = f"/api/servers/{sid}/library/artists/100"
@@ -117,3 +120,127 @@ async def test_about_an_artist_and_an_album(
     again = (await owner.get(artist)).json()
     assert again["about"]["text"] == LEAD and again["about_looking"] is False
     assert queued[-1] == ("artist", BAND) and len(queued) == 3
+
+
+async def test_other_sources_and_their_order(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Last.fm (with a key), Discogs and CritiqueBrainz are asked beside Wikipedia; the
+    first in the admin's order that has a text is the one shown, and a source that's off
+    isn't asked."""
+    from humpback import about, musicbrainz, worker
+    from humpback.config import get_settings
+    from humpback.db.instance import set_lastfm_api_key
+
+    monkeypatch.setattr(musicbrainz, "INTERVAL", 0.0)
+    musicbrainz.clear_cache()
+    plex.library.items[100]["Guid"] = [{"id": f"mbid://{BAND}"}]
+    plex.library.items[200]["Guid"] = [{"id": f"mbid://{RELEASE}"}]
+
+    async def enqueue(kind: str, mbid: str) -> None:
+        pass
+
+    monkeypatch.setattr(worker, "enqueue_about", enqueue)
+    asked: list[str] = []
+
+    def mb(request: httpx.Request) -> httpx.Response:
+        entity, mbid = request.url.path.rsplit("/", 2)[-2:]
+        if entity == "release":
+            return httpx.Response(200, json={"id": mbid, "release-group": {"id": GROUP}})
+        rels = [{"type": "discogs", "url": {"resource": "https://www.discogs.com/artist/3840"}}]
+        return httpx.Response(200, json={"id": mbid, "relations": rels})
+
+    def lastfm(request: httpx.Request) -> httpx.Response:
+        asked.append("lastfm " + request.url.params["method"])
+        assert request.url.params["api_key"] == "a-key"
+        if request.url.params["method"] == "album.getinfo":
+            return httpx.Response(200, json={"error": 6, "message": "Album not found"})
+        bio = (
+            "Radiohead are a band.\n\nMore of it. "
+            '<a href="https://www.last.fm/music/Radiohead">Read more on Last.fm</a>. User-'
+            "contributed text is available under the Creative Commons By-SA License."
+        )
+        return httpx.Response(
+            200,
+            json={
+                "artist": {
+                    "url": "https://www.last.fm/music/Radiohead",
+                    "bio": {"published": "01 Jan 2020, 10:00", "content": bio},
+                }
+            },
+        )
+
+    def discogs(request: httpx.Request) -> httpx.Response:
+        asked.append("discogs " + request.url.path)
+        profile = "English band from [l=Oxford], with [a=Thom Yorke] ([a123]). [b]Loud[/b]."
+        return httpx.Response(200, json={"id": 3840, "profile": profile})
+
+    def critiquebrainz(request: httpx.Request) -> httpx.Response:
+        asked.append("critiquebrainz " + request.url.params["entity_id"])
+        review = {
+            "id": "11111111-2222-4333-8444-555555555555",
+            "text": "A landmark of a record.",
+            "rating": 5,
+            "last_updated": "2014-07-22T12:00:00+00:00",
+            "license": {"id": "CC BY-NC-SA 3.0"},
+            "source": "BBC",
+        }
+        return httpx.Response(200, json={"reviews": [review], "count": 1})
+
+    plex.router.get(url__startswith="https://musicbrainz.org/ws/2/").mock(side_effect=mb)
+    plex.router.get("https://ws.audioscrobbler.com/2.0/").mock(side_effect=lastfm)
+    plex.router.get("https://api.discogs.com/artists/3840").mock(side_effect=discogs)
+    plex.router.get("https://critiquebrainz.org/ws/1/review/").mock(side_effect=critiquebrainz)
+
+    owner, sid = await owner_with_library(app, plex)
+    async with get_sessionmaker()() as db:
+        await set_lastfm_api_key(db, get_settings(), "a-key")
+        await db.commit()
+    artist = f"/api/servers/{sid}/library/artists/100"
+    album = f"/api/servers/{sid}/library/albums/200"
+    await worker.look_up_about.func(kind="artist", mbid=BAND)
+    await worker.look_up_about.func(kind="album", mbid=RELEASE)
+    assert asked == [
+        "lastfm artist.getinfo",
+        "discogs /artists/3840",
+        "lastfm album.getinfo",
+        f"critiquebrainz {GROUP}",
+    ]
+    # Wikipedia has nothing (no link to it): Last.fm's comes next, without its tail.
+    shown = (await owner.get(artist)).json()
+    assert shown["about_looking"] is False
+    assert shown["about"] == {
+        "text": "Radiohead are a band.\n\nMore of it.",
+        "source": "Last.fm",
+        "url": "https://www.last.fm/music/Radiohead/+wiki",
+        "licence": "CC BY-SA",
+    }
+    review = (await owner.get(album)).json()["about"]
+    assert (review["text"], review["source"], review["licence"]) == (
+        "A landmark of a record.",
+        "CritiqueBrainz",
+        "CC BY-NC-SA 3.0",
+    )
+    assert review["url"] == "https://critiquebrainz.org/review/11111111-2222-4333-8444-555555555555"
+
+    # The admin puts Discogs first: its profile, without the markup.
+    settings = (await owner.get("/api/admin/about-sources")).json()
+    assert settings["order"] == ["nfo", "wikipedia", "lastfm", "critiquebrainz", "discogs"]
+    assert settings["lastfm_key"] is True
+    put = await owner.put(
+        "/api/admin/about-sources", json={"order": ["discogs"], "off": []}, headers=CSRF
+    )
+    assert put.json()["order"][0] == "discogs"
+    shown = (await owner.get(artist)).json()["about"]
+    assert shown["text"] == "English band from Oxford, with Thom Yorke. Loud."
+    assert (shown["source"], shown["licence"]) == ("Discogs", "CC0")
+
+    # Switched off: not shown, and not asked again.
+    await owner.put(
+        "/api/admin/about-sources",
+        json={"order": ["discogs"], "off": ["discogs", "lastfm"]},
+        headers=CSRF,
+    )
+    assert (await owner.get(artist)).json()["about"] is None
+    async with get_sessionmaker()() as db:
+        assert await about.asked(db, "artist") == ["wikipedia"]

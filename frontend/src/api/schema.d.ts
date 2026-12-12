@@ -7056,6 +7056,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/about-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get About Sources
+         * @description Where biographies and reviews come from, first to last, and which are off.
+         */
+        get: operations["get_about_sources_api_admin_about_sources_get"];
+        /**
+         * Put About Sources
+         * @description Choose which place's text is shown where several have one, and switch places off (a
+         *     source that's off isn't asked).
+         */
+        put: operations["put_about_sources_api_admin_about_sources_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/services": {
         parameters: {
             query?: never;
@@ -9211,6 +9236,26 @@ export interface components {
             source_url: string;
             /** Releases Url */
             releases_url: string;
+        };
+        /**
+         * AboutSourcesSettings
+         * @description Where biographies and reviews come from: the places in the order they come first
+         *     ("nfo": the music folder's own files), and the ones switched off.
+         */
+        AboutSourcesSettings: {
+            /** Order */
+            order: string[];
+            /**
+             * Off
+             * @default []
+             */
+            off: string[];
+            /**
+             * Lastfm Key
+             * @description Whether Last.fm's API key is set (it's asked only then).
+             * @default false
+             */
+            lastfm_key: boolean;
         };
         /**
          * AboutTextOut
@@ -34531,6 +34576,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CoverSourcesSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_about_sources_api_admin_about_sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AboutSourcesSettings"];
+                };
+            };
+        };
+    };
+    put_about_sources_api_admin_about_sources_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AboutSourcesSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AboutSourcesSettings"];
                 };
             };
             /** @description Validation Error */

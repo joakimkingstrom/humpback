@@ -463,41 +463,58 @@ async def about_for(
     own: str | None,
     item: tuple[int, int] | None = None,
 ) -> tuple[AboutTextOut | None, bool]:
-    """What's written about an artist or album with no text of its own: what the music
-    folder's own .nfo says (`item`: the server and rating key), else what a source has
-    written, and whether that's being looked up now (the worker is asked when it's due)."""
+    """What's written about an artist or album with no text of its own: the first there is,
+    in the order an admin chose, of what the music folder's own .nfo says (`item`: the
+    server and rating key) and what the sources have written; and whether that's being
+    looked up now (the worker is asked when a source is due)."""
     from humpback import about, musicbrainz, worker
     from humpback.api.routes.files import nfo_text
 
     if (own or "").strip():
         return None, False
-    if item is not None:
-        written = await nfo_text(db, kind, *item)
-        if written:
+    places, off = await about.order(db)
+    known = bool(mbid and musicbrainz.MBID.fullmatch(mbid))
+    rows: dict[str, AboutText] = {}
+    looking = False
+    if known and mbid:
+        asked = await about.asked(db, kind)
+        found = await db.scalars(select(AboutText).where(AboutText.key == about.key(kind, mbid)))
+        rows = {row.source: row for row in found}
+        now = dt.datetime.now(dt.UTC)
+        if any(about.due(rows.get(source), now) for source in asked):
+            await worker.enqueue_about(kind, mbid)
+        looking = any(source not in rows for source in asked)
+    for place in places:
+        if place in off:
+            continue
+        if place == about.NFO:
+            written = await nfo_text(db, kind, *item) if item is not None else None
+            if written:
+                return (
+                    AboutTextOut(
+                        text=written[: about.MOST],
+                        source=f"{kind}.nfo in the music folder",
+                        url=None,
+                        licence=None,
+                    ),
+                    False,
+                )
+            continue
+        row = rows.get(place)
+        if row is None:
+            # (A source before this one is still being asked: nothing is shown and then
+            # swapped for another.)
+            if looking and place in await about.asked(db, kind):
+                return None, True
+            continue
+        if row.text:
             return (
                 AboutTextOut(
-                    text=written[: about.MOST],
-                    source=f"{kind}.nfo in the music folder",
-                    url=None,
-                    licence=None,
+                    text=row.text,
+                    source=about.NAMES.get(row.source, row.source),
+                    url=row.url,
+                    licence=row.licence,
                 ),
                 False,
             )
-    if not mbid or not musicbrainz.MBID.fullmatch(mbid):
-        return None, False
-    row = await db.get(AboutText, (about.key(kind, mbid), about.WIKIPEDIA))
-    if about.due(row, dt.datetime.now(dt.UTC)):
-        await worker.enqueue_about(kind, mbid)
-    if row is None:
-        return None, True
-    if not row.text:
-        return None, False
-    return (
-        AboutTextOut(
-            text=row.text,
-            source=about.NAMES.get(row.source, row.source),
-            url=row.url,
-            licence=row.licence,
-        ),
-        False,
-    )
+    return None, looking

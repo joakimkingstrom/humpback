@@ -13,6 +13,7 @@ from humpback import acoustid, cover_songs, musicbrainz, tidal, unsplash
 from humpback.api.deps import AdminDep, DbDep, HttpDep, SettingsDep
 from humpback.api.routes.servers import get_user_server
 from humpback.api.schemas import (
+    AboutSourcesSettings,
     AccessSettingsIn,
     AccessSettingsOut,
     AcoustIdKeyIn,
@@ -418,6 +419,33 @@ async def put_cover_sources(
     await set_cover_sources_off(db, {s for s, on in body.model_dump().items() if not on})
     await db.commit()
     return await get_cover_sources(db, admin)
+
+
+@router.get("/about-sources", response_model=AboutSourcesSettings)
+async def get_about_sources(db: DbDep, _: AdminDep, settings: SettingsDep) -> AboutSourcesSettings:
+    """Where biographies and reviews come from, first to last, and which are off."""
+    from humpback import about
+    from humpback.db.instance import get_lastfm_api_key
+
+    order, off = await about.order(db)
+    return AboutSourcesSettings(
+        order=order,
+        off=sorted(off),
+        lastfm_key=bool((await get_lastfm_api_key(db, settings))[0]),
+    )
+
+
+@router.put("/about-sources", response_model=AboutSourcesSettings)
+async def put_about_sources(
+    body: AboutSourcesSettings, db: DbDep, admin: AdminDep, settings: SettingsDep
+) -> AboutSourcesSettings:
+    """Choose which place's text is shown where several have one, and switch places off (a
+    source that's off isn't asked)."""
+    from humpback import about
+
+    await about.set_order(db, body.order, set(body.off))
+    await db.commit()
+    return await get_about_sources(db, admin, settings)
 
 
 @router.get("/services", response_model=list[ServiceOut])

@@ -8,6 +8,7 @@ import { AcoustIdKeyCard } from '../components/AcoustIdKeyCard'
 import { AppPasswordsCard } from '../components/AppPasswordsCard'
 import { CastSettings } from '../components/CastSettings'
 import { CoverSongsCard } from '../components/CoverSongsCard'
+import { AboutSourcesCard } from '../components/AboutSourcesCard'
 import { CoverSourcesCard } from '../components/CoverSourcesCard'
 import { DataThistleCard } from '../components/DataThistleCard'
 import { FolderSettings } from '../components/FolderSettings'
@@ -304,6 +305,7 @@ const VIEWS: Record<string, () => ReactNode> = {
     <Stack>
       <Columns left={<MusicBrainzContactCard />} right={<AcoustIdKeyCard />} />
       <CoverSongsCard />
+      <AboutSourcesCard />
     </Stack>
   ),
   'common/services/artwork': () => (

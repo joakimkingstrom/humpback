@@ -134,6 +134,9 @@ async def test_texts_several_servers_give_alike_are_taken_and_checked(
         raise AssertionError((kind, mbid))
 
     monkeypatch.setattr("humpback.worker.enqueue_about", no_lookup)
+    async with get_sessionmaker()() as db:  # (only Wikipedia is asked in this test)
+        await about.set_order(db, [], {"lastfm", "discogs", "critiquebrainz"})
+        await db.commit()
     page = (await owner.get(f"/api/servers/{mine}/library/artists/{artists['Radiohead']}")).json()
     assert page["about"]["text"] == BAND_TEXT and page["about"]["source"] == "Wikipedia"
     seen = (await owner.get(URL)).json()
