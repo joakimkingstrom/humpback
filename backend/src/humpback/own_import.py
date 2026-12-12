@@ -102,8 +102,9 @@ _PLAYS = """
         last_viewed_at = GREATEST(o.last_viewed_at, p.last_viewed_at)"""
 
 
-def _copy(ratings: bool, plays: bool) -> Any:
-    """Bring the ratings, the play counts, or both, of the tracks paired."""
+def _copy(ratings: bool, plays: bool, *, mine: bool = False) -> Any:
+    """Bring the ratings, the play counts, or both, of the tracks paired: everyone's, or
+    (`mine`) one person's, `:user`."""
     sets = ",".join(part for part, wanted in ((_RATINGS, ratings), (_PLAYS, plays)) if wanted)
     has = " OR ".join(
         part
@@ -119,7 +120,7 @@ def _copy(ratings: bool, plays: bool) -> Any:
     FROM unnest(CAST(:theirs AS bigint[]), CAST(:ours AS bigint[])) AS m(theirs, ours)
     JOIN user_item_state p ON p.server_id = :plex AND p.rating_key = m.theirs
     WHERE o.server_id = :own AND o.rating_key = m.ours AND o.user_id = p.user_id
-      AND ({has})
+      AND ({has}){" AND p.user_id = :user" if mine else ""}
     """
     )
 
@@ -193,9 +194,11 @@ async def from_plex(
     *,
     ratings: bool = True,
     plays: bool = True,
+    user_id: int | None = None,
 ) -> tuple[dict[str, int], dict[int, int], dict[int, int]]:
     """Bring over what people have on `plex`'s library: their ratings, their play counts, or
-    both (neither: only the pairing is worked out). Returns how much matched and how many
+    both (neither: only the pairing is worked out). `user_id`: one person's only. Returns how
+    much matched and how many
     ratings and play counts came over; which track there is which here (for the playlists);
     and the same for every item, albums and artists too (for the stations). The caller
     commits."""
@@ -206,11 +209,12 @@ async def from_plex(
         **_parents(tracks, theirs, ours, 5),
         **_parents(tracks, theirs, ours, 6),
     }
-    before = await _carried(db, own.id)
+    before = await _carried(db, own.id, user_id)
     keys = list(matched.items())
     if not (ratings or plays):
         keys = []
-    copy = _copy(ratings or not plays, plays)
+    copy = _copy(ratings or not plays, plays, mine=user_id is not None)
+    who = {} if user_id is None else {"user": user_id}
     for start in range(0, len(keys), CHUNK):
         part = keys[start : start + CHUNK]
         await db.execute(
@@ -220,9 +224,10 @@ async def from_plex(
                 "ours": [k for _, k in part],
                 "plex": plex.id,
                 "own": own.id,
+                **who,
             },
         )
-    after = await _carried(db, own.id)
+    after = await _carried(db, own.id, user_id)
     counts = {
         "tracks": len(theirs),
         "matched": len(tracks),
@@ -677,15 +682,16 @@ async def popularity_from_plex(
     return got
 
 
-async def _carried(db: AsyncSession, server_id: int) -> tuple[int, int]:
-    """(ratings, items with plays) on the library, everyone's together."""
-    row = (
-        await db.execute(
-            select(text("count(user_rating)"), text("count(*) FILTER (WHERE view_count > 0)"))
-            .select_from(UserItemState)
-            .where(UserItemState.server_id == server_id)
-        )
-    ).one()
+async def _carried(db: AsyncSession, server_id: int, user_id: int | None = None) -> tuple[int, int]:
+    """(ratings, items with plays) on the library: everyone's together, or one person's."""
+    query = (
+        select(text("count(user_rating)"), text("count(*) FILTER (WHERE view_count > 0)"))
+        .select_from(UserItemState)
+        .where(UserItemState.server_id == server_id)
+    )
+    if user_id is not None:
+        query = query.where(UserItemState.user_id == user_id)
+    row = (await db.execute(query)).one()
     return int(row[0]), int(row[1])
 
 

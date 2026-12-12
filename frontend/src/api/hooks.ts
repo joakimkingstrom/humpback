@@ -179,6 +179,17 @@ export function useImportFromPlex() {
   })
 }
 
+/** Bring over your own ratings and play counts from a Plex server you've connected (anyone
+ * can, for themselves: the whole import is the admin's). */
+export function useImportMineFromPlex() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (serverId: number) =>
+      unwrap(api.POST('/api/own-library/import/{server_id}/mine', { params: { path: { server_id: serverId } } })),
+    onSuccess: () => qc.invalidateQueries(),
+  })
+}
+
 /** The last time things were brought over from Plex (null: never); asked again every few
  * seconds while the artists' pictures are still being fetched. */
 export function useLastImport(enabled = true) {

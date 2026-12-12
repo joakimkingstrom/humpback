@@ -9,6 +9,7 @@ import {
   useAvailableServers,
   useConnectServer,
   useDisconnectServer,
+  useImportMineFromPlex,
   useLastImport,
   useMe,
   useOwnLibrary,
@@ -17,7 +18,7 @@ import {
   useSelectSections,
   useServers,
 } from '../api/hooks'
-import { formatRelative } from '../format'
+import { formatCount, formatRelative } from '../format'
 import { openImportWizard } from '../importWizard'
 import { fieldClass, cardGrid } from '../components/looks'
 import { CountTiles, SyncPanel } from '../components/library'
@@ -68,10 +69,42 @@ export function SectionPicker({ server }: { server: Schemas['ServerOut'] }) {
   )
 }
 
+/** Your own ratings and play counts, from this Plex library to the library here (the rest of
+ * what Plex knows is the admin's to bring over, for everyone). */
+function BringMine({ serverId }: { serverId: number }) {
+  const bring = useImportMineFromPlex()
+  const came = bring.data
+  return (
+    <div className="space-y-2 border-t border-border pt-4 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">Your ratings and plays</span>
+          <span className="block text-muted">
+            Bring them over to the library here, as they were when this library was last synced. Nothing is taken away, so it can be done
+            again.
+          </span>
+        </span>
+        <Button size="sm" variant="primary" busy={bring.isPending} onClick={() => bring.mutate(serverId)}>
+          Bring them over
+        </Button>
+      </div>
+      {came && (
+        <p role="status" className="text-muted">
+          {formatCount(came.matched)} of {formatCount(came.tracks)} tracks are here too. {formatCount(came.ratings)}{' '}
+          {came.ratings === 1 ? 'rating' : 'ratings'} and {formatCount(came.played)} {came.played === 1 ? 'play count' : 'play counts'} came
+          over{came.ratings + came.played === 0 ? ': everything was here already, or nothing was rated or played' : ''}.
+        </p>
+      )}
+      {bring.isError && <Notice tone="error">{errorMessage(bring.error)}</Notice>}
+    </div>
+  )
+}
+
 export function ConnectedServer({ server }: { server: Schemas['ServerOut'] }) {
   const connect = useConnectServer()
   const disconnect = useDisconnectServer()
   const [ask, asking] = useConfirm()
+  const admin = Boolean(useMe().data?.is_admin)
   return (
     <Card
       title={
@@ -123,6 +156,7 @@ export function ConnectedServer({ server }: { server: Schemas['ServerOut'] }) {
             </Link>
             .
           </p>
+          {!admin && <BringMine serverId={server.id} />}
         </div>
       )}
       {connect.isError && (
@@ -341,6 +375,34 @@ function ConnectPlex() {
         Connect a Plex account
       </Button>
     </div>
+  )
+}
+
+/** You → Export & import, for people who aren't admins: the way in to bringing their own
+ * ratings and plays over from Plex (their Plex account, then the server; once one is
+ * connected, the rest is on Settings → Plex, which they then have). */
+export function FromPlexCard() {
+  const me = useMe().data
+  const connected = (useServers().data ?? []).some((s) => s.kind !== 'own')
+  if (!me || me.is_admin) return null
+  return (
+    <Card title="From Plex">
+      <p className="mb-3 text-sm text-muted">
+        Your ratings and play counts in Plex can be brought over to the library here. Connect your Plex account and the server they&rsquo;re
+        on, then bring them over.
+      </p>
+      {connected ? (
+        <p className="text-sm">
+          A Plex server is connected:{' '}
+          <Link to="/settings/common/plex" className="text-accent underline">
+            bring them over on the Plex page
+          </Link>
+          .
+        </p>
+      ) : (
+        <AvailableServers />
+      )}
+    </Card>
   )
 }
 

@@ -792,6 +792,57 @@ async def test_ratings_and_plays_come_over_from_plex(
     assert {thumb for thumb, _ in await _rows(pictures.format(ours))} == from_plex
 
 
+@pytest.mark.db
+async def test_someone_brings_over_their_own_ratings_and_plays(
+    app: FastAPI, plex: FakePlex, folder: Path
+) -> None:
+    """Anyone who's connected the Plex server brings over their own ratings and plays: only
+    theirs, and nothing else."""
+    from tests.fakes import sign_in
+    from tests.test_sync import connect, run_queued_syncs
+
+    owner, _ = await owner_with_library(app, plex)
+    friend, _ = await sign_in(app, plex, "friend-token")
+    await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
+    assert (await _scanned(owner))["scan_status"] == "succeeded"
+    servers = dict(await _rows("SELECT kind, id FROM plex_servers"))
+    theirs, ours = servers["plex"], servers["own"]
+    # The friend rated a track in Plex that's in the folder too.
+    title, key = (
+        await _rows(
+            "SELECT p.title, p.rating_key FROM tracks p JOIN tracks o ON o.title = p.title"  # noqa: S608
+            f" WHERE p.server_id = {theirs} AND o.server_id = {ours} LIMIT 1"
+        )
+    )[0]
+    plex.library.state["srv-friend"] = {key: {"userRating": 8.0, "viewCount": 3}}
+
+    # Not theirs to bring until they've connected the server.
+    mine = f"{URL}/import/{theirs}/mine"
+    assert (await friend.post(mine, headers=CSRF)).status_code == 404
+    await connect(friend)
+    await run_queued_syncs()
+
+    carried = (
+        "SELECT u.is_admin, t.title, s.user_rating, s.view_count FROM user_item_state s"  # noqa: S608
+        " JOIN users u ON u.id = s.user_id"
+        " JOIN tracks t ON t.server_id = s.server_id AND t.rating_key = s.rating_key"
+        f" WHERE s.server_id = {ours} AND (s.user_rating IS NOT NULL OR s.view_count > 0)"
+    )
+    assert await _rows(carried) == []
+    done = await friend.post(mine, headers=CSRF)
+    assert done.status_code == 200, done.text
+    assert done.json()["matched"] > 0
+    assert (done.json()["ratings"], done.json()["played"]) == (1, 1)
+    # Theirs, on the track here; the owner's ratings in Plex stayed there.
+    assert [tuple(row) for row in await _rows(carried)] == [(False, title, 8.0, 3)]
+    # Again: nothing more. Only the ratings, or only the plays, when asked.
+    again = await friend.post(mine, json={"parts": ["ratings"]}, headers=CSRF)
+    assert (again.json()["ratings"], again.json()["played"]) == (0, 0)
+    assert (await friend.post(mine, json={"parts": ["pictures"]}, headers=CSRF)).status_code == 422
+    # The whole import is still the admin's.
+    assert (await friend.post(f"{URL}/import/{theirs}", headers=CSRF)).status_code == 403
+
+
 def test_tracks_pair_by_their_files_first() -> None:
     from humpback import own_import
     from humpback.db.models import PlexServer

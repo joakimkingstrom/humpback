@@ -659,6 +659,21 @@ class OwnImportIn(BaseModel):
     parts: list[ImportPart] = Field(default_factory=lambda: list(IMPORT_PARTS), min_length=1)
 
 
+class OwnImportMineIn(BaseModel):
+    """Which of your own things to bring over from Plex (both, when not said)."""
+
+    parts: list[Literal["ratings", "plays"]] = Field(default=["ratings", "plays"], min_length=1)
+
+
+class OwnImportMineOut(BaseModel):
+    """What of one person's came over from a Plex library."""
+
+    tracks: int = Field(description="Tracks in the Plex library.")
+    matched: int = Field(description="...that are a track here too.")
+    ratings: int = Field(description="Your ratings that came over (tracks, albums, artists).")
+    played: int = Field(description="Items that got your play count.")
+
+
 class OwnImportOut(BaseModel):
     """What came over from a Plex library to the library of Humpback's own."""
 

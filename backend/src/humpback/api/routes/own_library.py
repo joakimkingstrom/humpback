@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import artist_jpg, music_folders, own_import, own_library, take_in
-from humpback.api.deps import AdminDep, DbDep, HttpDep, SettingsDep
+from humpback.api.deps import AdminDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.schemas import (
     MusicFolderIn,
     MusicFolderOut,
@@ -20,7 +20,7 @@ from humpback.api.schemas import (
     OwnLibraryOut,
     OwnScheduleIn,
 )
-from humpback.api.schemas.library import IMPORT_PARTS
+from humpback.api.schemas.library import IMPORT_PARTS, OwnImportMineIn, OwnImportMineOut
 from humpback.db.models import FileScan, MediaFile, PlexServer, UserServer
 
 router = APIRouter(prefix="/api/own-library", tags=["own library"])
@@ -301,6 +301,36 @@ async def import_from_plex(
     if pictures:
         await enqueue_plex_pictures(plex.id)
     return came
+
+
+@router.post("/import/{server_id}/mine", response_model=OwnImportMineOut)
+async def import_mine_from_plex(
+    server_id: int, db: DbDep, user: UserDep, body: OwnImportMineIn | None = None
+) -> OwnImportMineOut:
+    """Bring over your own ratings and play counts from a Plex server you've connected (as
+    last synced for you) to the library of Humpback's own. For anyone; nobody else's are
+    touched, and nothing else comes (the pictures, the texts and the rest are the admin's
+    to bring). Takes nothing away, so it can be run again."""
+    parts = set((body or OwnImportMineIn()).parts)
+    own = await own_library.find(db)
+    plex = await db.get(PlexServer, server_id)
+    if own is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no music folder here yet")
+    connected = plex is not None and await db.scalar(
+        select(UserServer.id).where(
+            UserServer.user_id == user.id, UserServer.server_id == server_id
+        )
+    )
+    if plex is None or plex.kind != "plex" or not connected:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such Plex server")
+    found, _, _ = await own_import.from_plex(
+        db, own, plex, ratings="ratings" in parts, plays="plays" in parts, user_id=user.id
+    )
+    await db.commit()
+    from humpback.worker import enqueue_listen_counts
+
+    await enqueue_listen_counts([user.id])
+    return OwnImportMineOut(**found)
 
 
 @router.get("/import", response_model=OwnImportLastOut | None)

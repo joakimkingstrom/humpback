@@ -69,7 +69,7 @@ import { OtherServersPage, SharingPage } from './OtherServersPage'
 import { PlaylistImagesPage } from './PlaylistImagesPage'
 import { ProfilePage } from './ProfilePage'
 import { FoldersCard, PicturesCard } from './FoldersPage'
-import { AvailableServers, ConnectedServer, ImportEntry, OwnFolderCard } from './ServersPage'
+import { AvailableServers, ConnectedServer, FromPlexCard, ImportEntry, OwnFolderCard } from './ServersPage'
 import {
   AddFonts,
   ArtworkCard,
@@ -357,7 +357,12 @@ const VIEWS: Record<string, () => ReactNode> = {
   'you/account/news': () => <YourNewsFeedsCard />,
   'you/data/scrobbles': () => <Scrobbles />,
   'you/data/gigs': () => <Columns left={<GigImportCard />} right={<GigExportCard />} />,
-  'you/data/library': () => <LibraryExportCard />,
+  'you/data/library': () => (
+    <Stack>
+      <LibraryExportCard />
+      <FromPlexCard />
+    </Stack>
+  ),
 }
 
 /** A tab's sidebar: its groups of pages, each under its name if it has one, and the parts of
