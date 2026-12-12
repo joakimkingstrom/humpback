@@ -28,7 +28,7 @@ from humpback.playlists.service import build
 from humpback.tags.read import LYRICS_READER
 from humpback.worker import schedule_due_playlists
 from tests.fakes import CSRF, FakePlex, sign_in
-from tests.own import owner_with_own_library, signed_in
+from tests.own import connection, kept_playlists, owner_with_own_library, signed_in
 from tests.test_sync import owner_with_library
 
 pytestmark = pytest.mark.db
@@ -61,7 +61,7 @@ async def run_queued_builds() -> list[Playlist]:
 
 
 async def test_choosing_songs(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
 
     # Radiohead: Karma Police (twice; once as the 1997 original), Paranoid Android (rated
     # 10), Lucky. Most popular first.
@@ -101,12 +101,9 @@ async def test_choosing_songs(app: FastAPI, plex: FakePlex) -> None:
     resp = await owner.post(f"/api/servers/{sid}/playlists/preview", json={}, headers=CSRF)
     assert resp.status_code == 422  # nothing chosen
 
-    # A shared user only gets what their access covers (Secret Band is hidden from them).
-    friend, _ = await sign_in(app, plex, "friend-token")
-    friend_sid = (
-        await friend.post("/api/servers", json={"machine_identifier": "home-machine"}, headers=CSRF)
-    ).json()["server"]["id"]
-    assert keys(await preview(friend, friend_sid, artists=[102])) == []
+    # Someone else chooses from the same library.
+    friend = await signed_in(app, "friend", admin=owner)
+    assert keys(await preview(friend, await connection(friend), artists=[102])) == [305]
 
 
 async def test_fresh_picks(app: FastAPI, plex: FakePlex) -> None:
@@ -216,7 +213,7 @@ async def test_cover_and_lyrics_rules(app: FastAPI, plex: FakePlex) -> None:
 
 
 async def test_builder_helpers(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/playlists"
 
     found = (await owner.get(f"{base}/search", params={"q": "head"})).json()
@@ -232,15 +229,13 @@ async def test_builder_helpers(app: FastAPI, plex: FakePlex) -> None:
     rock = (await owner.get(f"{base}/tag-artists", params={"tag_id": tags["Rock"]})).json()
     assert [a["rating_key"] for a in rock] == [100, 102]  # most played first
 
-    # Similar: Plex lists Portishead and Muse for Radiohead; only Portishead is in the
-    # library. Sonic: Plex's analysis (Secret Band, Glory Box); Radiohead itself is left out.
-    plex.library.nearest[100] = [100, 102, 304]
+    # Similar: Portishead and Muse are listed for Radiohead; only Portishead is in the
+    # library. By sound: nothing, with nothing analysed.
     resp = await owner.get(f"{base}/suggestions", params={"artists": [100], "tracks": [301]})
     assert resp.status_code == 200, resp.text
     found = resp.json()
     assert [a["title"] for a in found["similar"]] == ["Portishead"]
-    assert [a["rating_key"] for a in found["sonic_artists"]] == [102]
-    assert [t["rating_key"] for t in found["sonic_tracks"]] == [304]
+    assert (found["sonic_artists"], found["sonic_tracks"]) == ([], [])
 
 
 async def test_playlists_in_plex(app: FastAPI, plex: FakePlex) -> None:
@@ -476,26 +471,25 @@ async def test_a_playlists_songs(app: FastAPI, plex: FakePlex) -> None:
 
 
 async def test_adding_songs_to_a_playlist(app: FastAPI, plex: FakePlex) -> None:
-    """The menu's "Add to a playlist": on the end in Plex at once (no rebuild, its order
+    """The menu's "Add to a playlist": on the end at once (no rebuild, its order
     stays), and kept by later refreshes; ones it has or you can't see are left out."""
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/playlists"
     body = {"name": "Mine", "definition": {"artists": [100], "order": "popular"}}
     created = (await owner.post(base, json=body, headers=CSRF)).json()
     [built] = await run_queued_builds()
-    items = plex.library.playlists[built.plex_playlist_key]["items"]
-    assert items == [301, 300, 303]
+    assert (await kept_playlists())[built.plex_playlist_key]["items"] == [301, 300, 303]
 
     add = f"{base}/{created['id']}/songs"
     resp = await owner.post(add, json={"rating_keys": [304, 300, 304]}, headers=CSRF)
     assert resp.status_code == 200, resp.text
-    assert resp.json()["definition"]["tracks"] == [304, 300]  # (in Plex: only the new one)
-    assert plex.library.playlists[built.plex_playlist_key]["items"] == [301, 300, 303, 304]
+    assert resp.json()["definition"]["tracks"] == [304, 300]  # (sent on: only the new one)
+    assert (await kept_playlists())[built.plex_playlist_key]["items"] == [301, 300, 303, 304]
     assert resp.json()["status"] == "ok"  # nothing rebuilt
     # Again: nothing new, nothing sent.
     again = await owner.post(add, json={"rating_keys": [304]}, headers=CSRF)
     assert again.status_code == 200
-    assert plex.library.playlists[built.plex_playlist_key]["items"] == [301, 300, 303, 304]
+    assert (await kept_playlists())[built.plex_playlist_key]["items"] == [301, 300, 303, 304]
     missing = await owner.post(add, json={"rating_keys": [999_999]}, headers=CSRF)
     assert missing.status_code == 404
     other = await owner.post(f"{base}/9999/songs", json={"rating_keys": [304]}, headers=CSRF)
@@ -505,7 +499,7 @@ async def test_adding_songs_to_a_playlist(app: FastAPI, plex: FakePlex) -> None:
 async def test_a_playlist_made_by_hand(app: FastAPI, plex: FakePlex) -> None:
     """Just tracks, in their order: they can be moved and taken out one by one, and one
     added goes on the end, all written at once. One made from rules can't be changed so."""
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/playlists"
     body = {
         "name": "By hand",
@@ -516,7 +510,7 @@ async def test_a_playlist_made_by_hand(app: FastAPI, plex: FakePlex) -> None:
     assert created["by_hand"] is True
     [built] = await run_queued_builds()
     key = built.plex_playlist_key
-    assert plex.library.playlists[key]["items"] == [303, 300, 301]
+    assert (await kept_playlists())[key]["items"] == [303, 300, 301]
 
     songs = f"{base}/{created['id']}/songs"
     # Moved, and one taken out (one twice counts once; one that isn't there is left out).
@@ -524,13 +518,13 @@ async def test_a_playlist_made_by_hand(app: FastAPI, plex: FakePlex) -> None:
     assert resp.status_code == 200, resp.text
     assert resp.json()["definition"]["tracks"] == [301, 303]
     assert resp.json()["status"] == "ok"
-    assert plex.library.playlists[key]["items"] == [301, 303]
+    assert (await kept_playlists())[key]["items"] == [301, 303]
     listed = (await owner.get(songs)).json()["songs"]
     assert [s["rating_key"] for s in listed] == [301, 303]
     # One added from the menu: on the end, and listed at once.
     added = await owner.post(songs, json={"rating_keys": [304]}, headers=CSRF)
     assert added.status_code == 200, added.text
-    assert plex.library.playlists[key]["items"] == [301, 303, 304]
+    assert (await kept_playlists())[key]["items"] == [301, 303, 304]
     listed = (await owner.get(songs)).json()["songs"]
     assert [s["rating_key"] for s in listed] == [301, 303, 304]
     # None of them known: refused (a playlist isn't emptied this way).

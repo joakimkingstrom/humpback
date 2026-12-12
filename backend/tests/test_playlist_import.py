@@ -11,8 +11,7 @@ from fastapi import FastAPI
 
 from humpback.playlists.imports import PlaylistFileError, parse, split_artists
 from tests.fakes import CSRF, FakePlex
-from tests.own import owner_with_own_library
-from tests.test_sync import owner_with_library
+from tests.own import kept_playlists, owner_with_own_library
 
 EXPORTIFY = (
     '"Track URI","Track Name","Artist Name(s)","Album Name","Disc Number","Track Number","Track Duration (ms)","ISRC"\n'
@@ -70,7 +69,7 @@ def test_reading_playlist_files() -> None:
 
 @pytest.mark.db
 async def test_import_a_playlist(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     preview = await owner.post(
         f"/api/servers/{sid}/playlists/import/preview",
         params={"filename": "My Mix.csv"},
@@ -106,7 +105,7 @@ async def test_import_a_playlist(app: FastAPI, plex: FakePlex) -> None:
     )
     assert made.status_code == 201, made.text
     assert made.json()["songs"] == 2  # not in the library: left out
-    created = plex.library.playlists[made.json()["plex_playlist_key"]]
+    created = (await kept_playlists())[made.json()["plex_playlist_key"]]
     assert (created["title"], created["items"]) == ("My Mix", [301, 304])
 
     bad = await owner.post(

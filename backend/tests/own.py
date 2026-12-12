@@ -52,6 +52,8 @@ UPDATE albums SET critic_rating = 9.0 WHERE server_id = :sid AND rating_key = 20
 UPDATE artists SET added_at = to_timestamp(:then + rating_key) WHERE server_id = :sid;
 UPDATE albums SET added_at = to_timestamp(:then + rating_key) WHERE server_id = :sid;
 UPDATE tracks SET added_at = to_timestamp(:then + rating_key) WHERE server_id = :sid;
+INSERT INTO similar_artists (server_id, artist_rating_key, position, name) VALUES
+  (:sid, 100, 0, 'Portishead'), (:sid, 100, 1, 'Muse'), (:sid, 101, 0, 'Massive Attack');
 """
 POPULARITY = {100: 3500, 101: 800, 102: 10, 200: 3000, 201: 2500, 202: 800, 203: 10}
 # (Genres are in the tags: an album's and an artist's are their tracks'.)
@@ -258,6 +260,19 @@ async def make_library(
                 )
         await db.commit()
         return sid
+
+
+async def kept_playlists() -> dict[int, dict[str, Any]]:
+    """The playlists the library keeps, by key: each one's title and its tracks' keys, in
+    order (`items`), and whether it has been given a picture."""
+    async with get_sessionmaker()() as db:
+        rows = await db.execute(
+            text("SELECT id, title, track_keys, pictured_at FROM own_playlists")
+        )
+        return {
+            key: {"title": title, "items": list(items), "pictured": pictured is not None}
+            for key, title, items, pictured in rows
+        }
 
 
 async def change(table: str, key: int, **values: Any) -> None:

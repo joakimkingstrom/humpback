@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from fastapi import FastAPI
 
 from humpback.sync.parse import core_title
 from tests.fakes import FakePlex
-from tests.own import owner_with_own_library
-from tests.test_sync import owner_with_library
+from tests.own import change, more_tags, owner_with_own_library
 
 
 def test_core_title() -> None:
@@ -45,24 +46,20 @@ async def test_song_versions(app: FastAPI, plex: FakePlex) -> None:
 @pytest.mark.db
 async def test_live_album_sources(app: FastAPI, plex: FakePlex) -> None:
     """A live album's songs, by the studio release each first came out on."""
-    from tests.fakes import _album, _tags, _track
 
-    lib = plex.library
-    for item in (
-        _album(206, "I Might Be Wrong", 100, 2001),
-        _album(207, "Lucky", 100, 1995),
-        _track(3061, "Paranoid Android (Live)", 206, 100, 1, 50),
-        _track(3062, "Karma Police - Live in Oslo", 206, 100, 2, 40),
-        _track(3063, "Lucky (Live)", 206, 100, 3, 30),
-        _track(3064, "Like Spinning Plates (Live)", 206, 100, 4, 20),
-        _track(3071, "Lucky", 207, 100, 1, 10),
-    ):
-        if item["type"] == "track":
-            item["grandparentTitle"] = "Radiohead"
-        lib.items[int(item["ratingKey"])] = item
-    lib.details[206] = {"Format": _tags("Album"), "Subformat": _tags("Live")}
-    lib.details[207] = {"Format": _tags("Single")}
-    owner, sid = await owner_with_library(app, plex)
+    def on(album: str, year: str, title: str, number: int) -> dict[str, Any]:
+        return more_tags(200, title, number, album=album, date=year)
+
+    more = {
+        3061: on("I Might Be Wrong", "2001", "Paranoid Android (Live)", 1),
+        3062: on("I Might Be Wrong", "2001", "Karma Police - Live in Oslo", 2),
+        3063: on("I Might Be Wrong", "2001", "Lucky (Live)", 3),
+        3064: on("I Might Be Wrong", "2001", "Like Spinning Plates (Live)", 4),
+        3071: on("Lucky", "1995", "Lucky", 1),
+    }
+    owner, sid = await owner_with_own_library(app, more, {"I Might Be Wrong": 206, "Lucky": 207})
+    await change("albums", 206, release_type="Live")
+    await change("albums", 207, release_type="Single")
 
     live = (await owner.get(f"/api/servers/{sid}/library/albums/206")).json()
     assert live["release_type"] == "Live"
@@ -87,30 +84,22 @@ async def test_live_album_sources(app: FastAPI, plex: FakePlex) -> None:
 async def test_compilation_sources(app: FastAPI, plex: FakePlex) -> None:
     """A compilation's songs, by the release each first came out on: the artist's own for
     their best-of, each song's own artist's for a various artists one."""
-    from tests.fakes import _album, _artist, _tags, _track
 
-    lib = plex.library
-    for item in (
-        _artist(104, "Various Artists"),
-        _album(208, "Trip-Hop Classics", 104, 2005),
-        _track(3081, "Glory Box", 208, 104, 1, 50),
-        _track(3082, "Paranoid Android (Radio Edit)", 208, 104, 2, 40),
-        _track(3083, "Teardrop", 208, 104, 3, 30),
-        _track(3084, "Karma Police", 208, 104, 4, 20),  # someone else's song of that name
-    ):
-        lib.items[int(item["ratingKey"])] = item
-    for key, artist in (
-        (3081, "Portishead"),
-        (3082, "Radiohead"),
-        (3083, "Massive Attack"),
-        (3084, "Some Tribute Band"),
-    ):
-        lib.items[key] |= {"grandparentTitle": "Various Artists", "originalTitle": artist}
-    for key in (300, 301, 302, 303):
-        lib.items[key]["grandparentTitle"] = "Radiohead"
-    lib.items[304]["grandparentTitle"] = "Portishead"
-    lib.details[208] = {"Format": _tags("Album")}  # Plex didn't say compilation: its artist does
-    owner, sid = await owner_with_library(app, plex)
+    def on(title: str, number: int, artist: str) -> dict[str, Any]:
+        tags = more_tags(
+            202, title, number, album="Trip-Hop Classics", date="2005",
+            albumartist="Various Artists", artist=artist,
+        )  # fmt: skip
+        return tags
+
+    more = {
+        3081: on("Glory Box", 1, "Portishead"),
+        3082: on("Paranoid Android (Radio Edit)", 2, "Radiohead"),
+        3083: on("Teardrop", 3, "Massive Attack"),
+        3084: on("Karma Police", 4, "Some Tribute Band"),  # someone else's song of that name
+    }
+    # (Nothing says it's a compilation: its artist does.)
+    owner, sid = await owner_with_own_library(app, more, {"Trip-Hop Classics": 208})
 
     best_of = (await owner.get(f"/api/servers/{sid}/library/albums/201")).json()
     assert best_of["release_type"] == "Compilation"

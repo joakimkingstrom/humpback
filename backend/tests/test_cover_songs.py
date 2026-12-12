@@ -15,14 +15,21 @@ from sqlalchemy import select, update
 from humpback import cover_songs, take_in
 from humpback.db import get_sessionmaker
 from humpback.db.models import Claim, SongCover, Track
-from tests.fakes import CSRF, FakePlex, sign_in
-from tests.own import owner_with_own_library
+from tests.fakes import CSRF, FakePlex
+from tests.own import change, connection, more_tags, owner_with_own_library, signed_in
 from tests.test_sync import owner_with_library
 
 pytestmark = pytest.mark.db
 
 API = "https://api.secondhandsongs.com"
 KEY = "ed0a8c61-4520-4317-9b95-7a260260b4c0"
+
+
+def _by(artist: str, album: str, year: str, title: str) -> dict[str, Any]:
+    """One more track for the library: by another artist, on an album of theirs."""
+    return more_tags(
+        202, title, 1, album=album, albumartist=artist, artist=artist, date=year, genre=[]
+    )
 
 
 def performance(n: int, title: str, artist: str, original: bool) -> dict[str, Any]:
@@ -273,32 +280,17 @@ async def test_a_songs_other_versions(
 ) -> None:
     """A cover's song page lists every version of it: the library's other versions are
     settled from it (one request instead of one or more each), when that's turned on."""
-    from tests.fakes import _album, _artist, _track
 
     monkeypatch.setattr(
         cover_songs, "WITHOUT_KEY", cover_songs.Limits(per_minute=60_000, per_hour=90, per_day=900)
     )
     # Three versions of Hurt: Johnny Cash's (looked up first: the most popular), Nine Inch
     # Nails' original, and Sevendust's.
-    lib = plex.library
-    for item in (
-        _artist(110, "Johnny Cash"),
-        _artist(111, "Nine Inch Nails"),
-        _artist(112, "Sevendust"),
-        _album(210, "American IV", 110, 2002),
-        _album(211, "The Downward Spiral", 111, 1994),
-        _album(212, "Hurt Tribute", 112, 2004),
-        _track(3100, "Hurt", 210, 110, 1, 5000),
-        _track(3110, "Hurt", 211, 111, 1, 400),
-        _track(3120, "Hurt", 212, 112, 1, 300),
-    ):
-        if item["type"] == "track":
-            item["grandparentTitle"] = {
-                110: "Johnny Cash",
-                111: "Nine Inch Nails",
-                112: "Sevendust",
-            }[int(item["grandparentRatingKey"])]
-        lib.items[int(item["ratingKey"])] = item
+    more = {
+        3100: _by("Johnny Cash", "American IV", "2002", "Hurt"),
+        3110: _by("Nine Inch Nails", "The Downward Spiral", "1994", "Hurt"),
+        3120: _by("Sevendust", "Hurt Tribute", "2004", "Hurt"),
+    }
     cash, nin, sevendust = (performance(n, "Hurt", a, n == 61) for n, a in (
         (50, "Johnny Cash"), (61, "Nine Inch Nails"), (52, "Sevendust"),
     ))  # fmt: skip
@@ -328,7 +320,9 @@ async def test_a_songs_other_versions(
         return httpx.Response(404)
 
     plex.router.route(host="api.secondhandsongs.com").mock(side_effect=shs)
-    owner, _sid = await owner_with_library(app, plex)
+    owner, _sid = await owner_with_own_library(app, more)
+    for key, popularity in ((3100, 5000), (3110, 400), (3120, 300)):
+        await change("tracks", key, popularity=popularity)
     body = {"enabled": True, "musicbrainz": False, "song_versions": versions}
     saved = (await owner.put("/api/admin/cover-songs", json=body, headers=CSRF)).json()
     assert saved["song_versions"] is versions
@@ -482,20 +476,12 @@ async def test_cover_stats(app: FastAPI, plex: FakePlex) -> None:
 async def test_choosing_a_covers_original(app: FastAPI, plex: FakePlex) -> None:
     """A cover with no original artist (MusicBrainz's): the library's songs of its title by
     other artists, oldest first, one of which an admin can choose as the original."""
-    from tests.fakes import _album, _artist, _track
-    from tests.test_sync import connect, run_queued_syncs
 
-    lib = plex.library
-    for item in (
-        _artist(120, "Isaac Hayes"),
-        _album(220, "Hot Buttered Soul", 120, 1969),
-        _track(3200, "Glory Box (Remastered)", 220, 120, 1, 10),
-        _track(3201, "Glory Box (Live)", 200, 100, 14, 10),  # Radiohead's, say
-    ):
-        lib.items[int(item["ratingKey"])] = item
-    lib.items[3200]["grandparentTitle"] = "Isaac Hayes"
-    lib.items[3201]["grandparentTitle"] = "Radiohead"
-    owner, sid = await owner_with_library(app, plex)
+    more = {
+        3200: _by("Isaac Hayes", "Hot Buttered Soul", "1969", "Glory Box (Remastered)"),
+        3201: more_tags(200, "Glory Box (Live)", 14),  # Radiohead's, say
+    }
+    owner, sid = await owner_with_own_library(app, more, {"Isaac Hayes": 120})
     async with get_sessionmaker()() as db:
         db.add(
             SongCover(
@@ -534,9 +520,8 @@ async def test_choosing_a_covers_original(app: FastAPI, plex: FakePlex) -> None:
     assert [s["original"] for s in none.json()["songs"]] == [False, False]
 
     # Others see the list, but only admins choose.
-    friend, _ = await sign_in(app, plex, "friend-token")
-    friend_sid = await connect(friend)
-    await run_queued_syncs()
+    friend = await signed_in(app, "friend", admin=owner)
+    friend_sid = await connection(friend)
     seen = (await friend.get(f"/api/servers/{friend_sid}/library/tracks/304/originals")).json()
     assert seen["can_choose"] is False
     not_theirs = await friend.get(f"/api/servers/{friend_sid}/library/tracks/301/originals")
@@ -552,19 +537,12 @@ async def test_choosing_a_covers_original(app: FastAPI, plex: FakePlex) -> None:
 async def test_marking_a_cover_by_hand(app: FastAPI, plex: FakePlex) -> None:
     """An admin marks a track as a cover of another (for everyone), or as not one; Cover songs
     leave it be, until it's forgotten."""
-    from tests.fakes import _album, _artist, _track
 
-    lib = plex.library
-    for item in (
-        _artist(120, "Isaac Hayes"),
-        _album(220, "Hot Buttered Soul", 120, 1969),
-        _track(3200, "Glory Box", 220, 120, 1, 10),
-        _track(3201, "Glory Box (Live)", 200, 100, 14, 10),  # Radiohead's
-    ):
-        lib.items[int(item["ratingKey"])] = item
-    lib.items[3200]["grandparentTitle"] = "Isaac Hayes"
-    lib.items[3201]["grandparentTitle"] = "Radiohead"
-    owner, sid = await owner_with_library(app, plex)
+    more = {
+        3200: _by("Isaac Hayes", "Hot Buttered Soul", "1969", "Glory Box"),
+        3201: more_tags(200, "Glory Box (Live)", 14),  # Radiohead's
+    }
+    owner, sid = await owner_with_own_library(app, more)
     base = f"/api/servers/{sid}/library/tracks/3201"
     before = (await owner.get(f"{base}/originals")).json()
     assert (before["status"], before["title"]) == ("unknown", "Glory Box (Live)")
@@ -615,12 +593,9 @@ async def test_artist_covers_whatever_the_songs_credit(app: FastAPI, plex: FakeP
     """An artist's covers include the songs on their albums that credit someone with them
     (Plex's track artist: "Radiohead & Friends"), as album pages show them."""
     from humpback.sync.parse import normalise_artist
-    from tests.fakes import _track
 
-    guest = _track(3090, "Guest Song", 200, 100, 13, 10)
-    guest |= {"grandparentTitle": "Radiohead", "originalTitle": "Radiohead & Friends"}
-    plex.library.items[3090] = guest
-    owner, sid = await owner_with_library(app, plex)
+    guest = more_tags(200, "Guest Song", 13, artist="Radiohead & Friends")
+    owner, sid = await owner_with_own_library(app, {3090: guest})
     async with get_sessionmaker()() as db:
         db.add(
             SongCover(

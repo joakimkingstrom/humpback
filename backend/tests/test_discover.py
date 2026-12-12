@@ -9,14 +9,14 @@ from sqlalchemy import select
 from humpback.db import get_sessionmaker
 from humpback.db.models import PlexServer, SimilarArtist, User
 from tests.fakes import CSRF, FakePlex
+from tests.own import owner_with_own_library
 from tests.test_stats import add_listens
-from tests.test_sync import owner_with_library
 
 pytestmark = pytest.mark.db
 
 
 async def test_artists_to_add(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     url = f"/api/servers/{sid}/library/discover"
     # Plex: Radiohead is like Portishead (in the library) and Muse; Portishead like Massive Attack.
     first = (await owner.get(url)).json()
@@ -115,7 +115,7 @@ async def test_top_suggestions_get_fanart_artwork(
 
     plex.router.get(url__startswith=FANART).mock(side_effect=image)
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         await set_fanart_api_key(db, get_settings(), "f" * 32)
         await db.commit()

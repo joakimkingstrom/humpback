@@ -9,11 +9,11 @@ from fastapi import FastAPI
 from sqlalchemy import select, update
 
 from humpback.db import get_sessionmaker
-from humpback.db.models import Album, Track
+from humpback.db.models import Album, MediaFile, Track
 from humpback.library_stats import words
-from tests.fakes import SERVER_URI, FakePlex, sign_in
-from tests.own import owner_with_own_library
-from tests.test_sync import connect, owner_with_library, run_queued_syncs
+from tests.fakes import SERVER_URI, FakePlex
+from tests.own import connection, owner_with_own_library, signed_in
+from tests.test_sync import owner_with_library
 
 pytestmark = pytest.mark.db
 
@@ -284,12 +284,15 @@ async def test_recently_added(app: FastAPI, plex: FakePlex) -> None:
 
 @pytest.mark.db
 async def test_file_types(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         await db.execute(update(Track).where(Track.rating_key == 303).values(file_path="/m/x.MP3"))
         await db.execute(update(Track).where(Track.rating_key == 304).values(file_path=None))
-        # Plex's sizes (the fake's: rating key x 1000); one not known (no full sync since).
+        # The files' sizes (the test library's: the key x 1000); one that isn't known.
         await db.execute(update(Track).where(Track.rating_key == 305).values(file_size=None))
+        await db.execute(
+            update(MediaFile).where(MediaFile.path == "305.flac").values(rating_key=None)
+        )
         await db.commit()
     types = (await owner.get(f"/api/servers/{sid}/library/stats/file-types")).json()
     assert types == [
@@ -297,8 +300,7 @@ async def test_file_types(app: FastAPI, plex: FakePlex) -> None:
         {"format": "", "tracks": 1, "bytes": 304_000, "sized": 1},
         {"format": "mp3", "tracks": 1, "bytes": 303_000, "sized": 1},
     ]
-    friend, _ = await sign_in(app, plex, "friend-token")
-    friend_sid = await connect(friend)
-    await run_queued_syncs()
+    friend = await signed_in(app, "friend", admin=owner)
+    friend_sid = await connection(friend)
     seen = (await friend.get(f"/api/servers/{friend_sid}/library/stats/file-types")).json()
-    assert sum(t["tracks"] for t in seen) == 5  # the hidden Secret Song isn't counted
+    assert sum(t["tracks"] for t in seen) == 6

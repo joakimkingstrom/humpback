@@ -13,9 +13,9 @@ from humpback.db.instance import LibrarySettings, get_library_settings
 from humpback.db.models import ArtistArea, SyncRun
 from humpback.sync.schedule import due_sync
 from humpback.worker import recompute_all_popularity, schedule_due_syncs
-from tests.fakes import CSRF, FakePlex, _album, _artist, _track, sign_in
-from tests.own import owner_with_own_library
-from tests.test_sync import connect, owner_with_library
+from tests.fakes import CSRF, FakePlex, _album, _artist, _track
+from tests.own import owner_with_own_library, signed_in
+from tests.test_sync import owner_with_library
 
 NOW = dt.datetime(2026, 11, 18, 12, 0, tzinfo=dt.UTC)
 SETTINGS = LibrarySettings(incremental_minutes=30, full_days=7)
@@ -108,9 +108,8 @@ async def test_admin_edits_library_settings(app: FastAPI, plex: FakePlex) -> Non
 
 @pytest.mark.db
 async def test_library_settings_are_admin_only(app: FastAPI, plex: FakePlex) -> None:
-    owner, _ = await sign_in(app, plex, "owner-token")
-    await connect(owner)  # approves the server so the friend may sign in
-    friend, _ = await sign_in(app, plex, "friend-token")
+    owner = await signed_in(app)
+    friend = await signed_in(app, "friend", admin=owner)
     assert (await friend.get("/api/admin/library")).status_code == 403
     put = await friend.put("/api/admin/library", json=LibrarySettings().model_dump(), headers=CSRF)
     assert put.status_code == 403

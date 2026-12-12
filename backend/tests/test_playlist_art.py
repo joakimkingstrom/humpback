@@ -15,7 +15,7 @@ from PIL import Image, ImageFont
 from humpback.playlists import images
 from humpback.playlists.artwork import ArtStyle, fit, render
 from tests.fakes import CSRF, FakePlex
-from tests.own import owner_with_own_library
+from tests.own import COVERS, kept_playlists, owner_with_own_library
 from tests.test_discover import picture
 from tests.test_sync import owner_with_library
 
@@ -273,7 +273,7 @@ async def test_a_playlists_image_goes_to_plex(app: FastAPI, plex: FakePlex) -> N
 async def test_an_uploaded_image(app: FastAPI, plex: FakePlex) -> None:
     from tests.test_playlists import run_queued_builds
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     url = f"/api/servers/{sid}/playlist-art/uploads"
     bad = await owner.post(
         url, content=b"not an image", headers={**CSRF, "content-type": "application/octet-stream"}
@@ -308,7 +308,8 @@ async def test_an_uploaded_image(app: FastAPI, plex: FakePlex) -> None:
         await owner.post(f"/api/servers/{sid}/playlists", json=body, headers=CSRF)
     ).status_code == 201
     [built] = await run_queued_builds()
-    assert built.status == "ok" and len(plex.library.uploaded) == 1
+    assert built.status == "ok"
+    assert [p["pictured"] for p in (await kept_playlists()).values()] == [True]
     # Ids are checked.
     wrong = await owner.post(
         f"/api/servers/{sid}/playlists",
@@ -351,7 +352,7 @@ async def test_unsplash_photos(
     plex.router.get(url__startswith="https://images.unsplash.com/").mock(
         return_value=httpx.Response(200, content=picture("JPEG", (1080, 720)))
     )
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     url = f"/api/servers/{sid}/playlist-art/unsplash"
     # No key yet: nothing to search.
     assert (await owner.get(url, params={"q": "night"})).json() == {
@@ -399,7 +400,8 @@ async def test_unsplash_photos(
         await owner.post(f"/api/servers/{sid}/playlists", json=body, headers=CSRF)
     ).status_code == 201
     [built] = await run_queued_builds()
-    assert built.status == "ok" and len(plex.library.uploaded) == 1
+    assert built.status == "ok"
+    assert [p["pictured"] for p in (await kept_playlists()).values()] == [True]
 
 
 async def test_a_mixs_picture_uses_its_own_albums(
@@ -416,7 +418,7 @@ async def test_a_mixs_picture_uses_its_own_albums(
 
     monkeypatch.setattr(images, "font_file", font_file)
     monkeypatch.setattr(images, "album_covers", album_covers)
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     style = ArtStyle(background="covers").model_dump()
     body = {"style": style, "title": "Mix", "size": 240, "name_on_image": False}
 
@@ -427,7 +429,7 @@ async def test_a_mixs_picture_uses_its_own_albums(
         headers=CSRF,
     )
     assert made.status_code == 200, made.text
-    assert [t.split("/")[3] for t in asked[-1]] == ["201", "200"]
+    assert asked[-1] == [COVERS[201], COVERS[200]]
 
     # None (or none known): the library's best-known albums, as before.
     await owner.post(f"/api/servers/{sid}/playlist-art/preview", json=body, headers=CSRF)

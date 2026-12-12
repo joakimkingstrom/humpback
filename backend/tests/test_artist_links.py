@@ -8,11 +8,12 @@ from sqlalchemy import text
 
 from humpback.db import get_sessionmaker
 from tests.fakes import FakePlex
+from tests.own import owner_with_own_library
 from tests.test_sync import owner_with_library
 
 
 async def test_islands_and_hubs(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     # Radiohead lists Portishead (and Muse, not in the library); Portishead lists Massive
     # Attack (not in it either). Secret Band lists Radiohead.
     async with get_sessionmaker()() as db:
