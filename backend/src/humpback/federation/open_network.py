@@ -447,6 +447,7 @@ async def round_(
         census,
         gigs,
         open_analysis,
+        popularity,
         records,
         said,
         standing,
@@ -473,6 +474,8 @@ async def round_(
         out["analysis"] += await open_analysis.take(db, http, settings, me, by_id[key_id], rng)
         # What it says that no source can be asked about: similar artists, styles, moods.
         out["said"] += await said.take(db, http, settings, me, by_id[key_id], rng)
+        # ...and how popular tracks are, which goes by the same switches.
+        out["said"] += await popularity.take(db, http, settings, me, by_id[key_id], rng)
         # What's written about artists and albums, where servers give the very same text.
         out["texts"] += await texts.take(db, http, settings, me, by_id[key_id], rng)
         current = [n.key_id for n in await _neighbours(db)]

@@ -27,6 +27,7 @@ __all__ = [
     "MapRecord",
     "NetworkAnalysis",
     "NetworkFilled",
+    "NetworkPopularity",
     "NetworkText",
     "OpenClaim",
     "OpenServer",
@@ -267,10 +268,26 @@ class NetworkText(Base):
     got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 
+class NetworkPopularity(Base):
+    """How popular a server of the open network with standing here says a recording is
+    (humpback.federation.popularity). Used only where several such servers say about the
+    same."""
+
+    __tablename__ = "network_popularity"
+
+    mbid: Mapped[str] = mapped_column(String(36), primary_key=True)
+    server: Mapped[str] = mapped_column(
+        ForeignKey("open_servers.key_id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    value: Mapped[int] = mapped_column(BigInteger)
+    got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
 class NetworkFilled(Base):
     """An artist or album here whose similar artists, styles or moods are what servers of
-    the open network agreed on (humpback.federation.said): kept up as that changes, and
-    never given out as this server's own word."""
+    the open network agreed on (humpback.federation.said), or a track whose popularity is
+    (humpback.federation.popularity): kept up as that changes, and never given out as this
+    server's own word."""
 
     __tablename__ = "network_filled"
 
@@ -278,7 +295,9 @@ class NetworkFilled(Base):
         ForeignKey("plex_servers.id", ondelete="CASCADE"), primary_key=True
     )
     rating_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    kind: Mapped[str] = mapped_column(String(16), primary_key=True)  # similar | styles | moods
+    kind: Mapped[str] = mapped_column(
+        String(16), primary_key=True
+    )  # similar | styles | moods | popularity
     filled_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 

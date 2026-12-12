@@ -23,6 +23,7 @@ from humpback.federation import (
     keys,
     open_analysis,
     open_network,
+    popularity,
     records,
     rounds,
     said,
@@ -67,6 +68,9 @@ class Other:
         # and what it was asked for.
         self.writes: dict[tuple[str, str], tuple[str, str, str]] | None = None
         self.texts_asked: list[Any] = []
+        # How popular it says recordings are ({recording: listeners}; None: it says nothing).
+        self.popular: dict[str, int] | None = None
+        self.popular_asked: list[int] = []
 
     @property
     def id(self) -> str:
@@ -95,6 +99,7 @@ class Other:
             open_analysis.PATH,
             said.PATH,
             texts.PATH,
+            popularity.PATH,
         )
         said_ = json.loads(request.content)
         signed = signing.read(
@@ -111,6 +116,14 @@ class Other:
                 return httpx.Response(404)
             self.said_asked.append(said_["bucket"])
             return httpx.Response(200, json={"items": [[k, v] for k, v in self.says.items()]})
+        if request.url.path == popularity.PATH:
+            if self.popular is None:
+                return httpx.Response(404)
+            self.popular_asked.append(said_["bucket"])
+            numbers = [
+                [m, n] for m, n in self.popular.items() if popularity.bucket(m) == said_["bucket"]
+            ]
+            return httpx.Response(200, json={"items": numbers})
         if request.url.path == texts.PATH:
             if self.writes is None:
                 return httpx.Response(404)

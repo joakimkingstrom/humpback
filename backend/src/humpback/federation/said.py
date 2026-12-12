@@ -533,6 +533,12 @@ async def overview(db: AsyncSession) -> dict[str, Any]:
         "said": (await db.scalar(select(func.count(func.distinct(Said.key)))) or 0),
         "given": len(await mine(db, own)) if own is not None else 0,
         "wanted": len(await wanted(db, own)) if own is not None else 0,
-        "filled": filled,
+        "filled": {**filled, "popularity": await _popular(db)},
         "needed": standing.AGREE,
     }
+
+
+async def _popular(db: AsyncSession) -> int:
+    from humpback.federation import popularity  # (built on this)
+
+    return await popularity.filled(db)

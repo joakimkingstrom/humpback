@@ -159,7 +159,10 @@ async def test_names_several_servers_say_are_filled_in(
     assert await _similar(sid, artists["Portishead"]) == ["Tricky"]
     assert await _tags(sid, "style") == [("OK Computer", "Art Rock")]
     seen = (await owner.get(URL)).json()
-    assert seen["filled"] == {"similar": 1, "styles": 1, "moods": 0} and seen["said"] == 2
+    assert (
+        seen["filled"] == {"similar": 1, "styles": 1, "moods": 0, "popularity": 0}
+        and seen["said"] == 2
+    )
 
     # It's kept up as what's said changes: One now says Coldplay too.
     one.says[f"similar/{RADIOHEAD}"] = ["Coldplay", "Blur", "Thom Yorke"]

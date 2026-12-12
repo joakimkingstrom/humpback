@@ -670,6 +670,10 @@ async def popularity_from_plex(
         got += max(0, getattr(done, "rowcount", 0) or 0)
     if got:
         await recompute_popularity(db, own.id)
+    # (A number Plex has is this server's own from now on, whatever the network said.)
+    from humpback.federation import said
+
+    await said.ours_now(db, own.id, "popularity", [k for _, k in keys])
     return got
 
 
