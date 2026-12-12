@@ -25,14 +25,17 @@ import { ArtistHeaderButton } from './ArtistLogosPage'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router'
-import { api, errorMessage, unwrap, type Schemas } from '../api/client'
-import { useQuery } from '@tanstack/react-query'
+import { errorMessage, type Schemas } from '../api/client'
 import {
   imageUrl,
   useAlbum,
   useArtist,
   useArtistAppearsOn,
+  useArtistCovers,
+  useArtistMembers,
   useArtistNeighbours,
+  useArtistSoundsLike,
+  useArtistsAhead,
   useAlbumIndex,
   useActiveServer,
   useAlbumWindow,
@@ -1258,6 +1261,7 @@ function PageSteps({
 /** Previous and next artist, by name as the library lists them. */
 function ArtistSteps({ serverId, artistKey }: { serverId: number; artistKey: number }) {
   const found = useArtistNeighbours(serverId, artistKey)
+  useArtistsAhead(serverId, [found.data?.previous?.rating_key, found.data?.next?.rating_key])
   return <PageSteps what="artist" path="/library/artists" previous={found.data?.previous} next={found.data?.next} />
 }
 
@@ -1304,6 +1308,12 @@ function usePageMargins(): { left: number; right: number } | null {
 
 function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: number }) {
   const artist = useArtist(serverId, artistKey)
+  // What the page's parts below ask for, asked for now: alongside the artist, not after.
+  useArtistNeighbours(serverId, artistKey)
+  useArtistAppearsOn(serverId, artistKey)
+  useArtistMembers(serverId, artistKey)
+  useArtistCovers(serverId, artistKey)
+  useArtistSoundsLike(serverId, artistKey)
   // The releases' cover size, for "Appears on" too.
   const [size, setSize] = useCoverSize('artist-cover-size')
   // How the releases are shown: a grid or a crate (no Stage here).
@@ -1676,16 +1686,7 @@ function AlbumView({ serverId, albumKey }: { serverId: number; albumKey: number 
 /** Artists in the library that sound like this one (Plex's sonic analysis), beside the
  * similar ones (by listeners): none without the analysis, no card. */
 function SoundsLike({ serverId, artistKey }: { serverId: number; artistKey: number }) {
-  const found = useQuery({
-    queryKey: ['servers', serverId, 'library', 'artists', artistKey, 'sounds-like'],
-    queryFn: () =>
-      unwrap(
-        api.GET('/api/servers/{server_id}/library/artists/{rating_key}/sounds-like', {
-          params: { path: { server_id: serverId, rating_key: artistKey } },
-        }),
-      ),
-    staleTime: 60 * 60_000,
-  })
+  const found = useArtistSoundsLike(serverId, artistKey)
   if (!found.data?.length) return null
   return (
     <Card

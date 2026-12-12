@@ -276,8 +276,11 @@ function whileLooking(query: { state: { data?: { about_looking?: boolean }; data
 
 /** (A key of 0 asks for nothing: for when there's none.) */
 export function useArtist(serverId: number, key: number) {
-  return useQuery({
-    enabled: key > 0,
+  return useQuery({ enabled: key > 0, ...artistQuery(serverId, key), refetchInterval: whileLooking })
+}
+
+function artistQuery(serverId: number, key: number) {
+  return {
     queryKey: libraryKeys.artist(serverId, key),
     queryFn: () =>
       unwrap(
@@ -285,7 +288,30 @@ export function useArtist(serverId: number, key: number) {
           params: { path: { server_id: serverId, rating_key: key }, query: { tz: localTimeZone() } },
         }),
       ),
-    refetchInterval: whileLooking,
+  }
+}
+
+/** Fetch the artists a step away ahead of time, so the arrows open their pages at once. */
+export function useArtistsAhead(serverId: number, keys: (number | undefined)[]) {
+  const qc = useQueryClient()
+  const wanted = keys.filter((k): k is number => !!k).join(',')
+  useEffect(() => {
+    for (const key of wanted ? wanted.split(',').map(Number) : [])
+      void qc.prefetchQuery({ ...artistQuery(serverId, key), staleTime: 60_000 })
+  }, [qc, serverId, wanted])
+}
+
+/** Artists in the library that sound like this one, by the sound analysis. */
+export function useArtistSoundsLike(serverId: number, key: number) {
+  return useQuery({
+    queryKey: [...libraryKeys.artist(serverId, key), 'sounds-like'],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/servers/{server_id}/library/artists/{rating_key}/sounds-like', {
+          params: { path: { server_id: serverId, rating_key: key } },
+        }),
+      ),
+    staleTime: 60 * 60_000,
   })
 }
 

@@ -21,6 +21,8 @@ export function useFilesSummary(serverId: number) {
       if (previous?.active && !data.active) void qc.invalidateQueries({ queryKey: filesKeys.all(serverId) })
       return data
     },
+    // (Asked on every artist's and album's page: not each time, it counts every file.)
+    staleTime: 30_000,
     refetchInterval: (query) => (query.state.data?.active ? 1500 : false),
   })
 }

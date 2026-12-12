@@ -204,9 +204,19 @@ async def _albums_with_lyrics(
     icons). Albums none of whose files have been read are left unmarked."""
     if not albums or not wants_lyrics_icons(user):
         return albums
+    keys = [a.rating_key for a in albums]
+    # (Only these albums' files: grouping every file of the library took most of the time
+    # an artist's page needed.)
+    theirs = select(Track.rating_key).where(
+        Track.server_id == server_id, Track.album_rating_key.in_(keys)
+    )
     read = (
         select(MediaFile.rating_key, func.bool_or(MediaFile.lyrics.is_not(None)).label("has"))
-        .where(MediaFile.server_id == server_id, *_READ_FOR_LYRICS)
+        .where(
+            MediaFile.server_id == server_id,
+            MediaFile.rating_key.in_(theirs),
+            *_READ_FOR_LYRICS,
+        )
         .group_by(MediaFile.rating_key)
         .subquery()
     )
@@ -220,7 +230,7 @@ async def _albums_with_lyrics(
         .outerjoin(read, read.c.rating_key == Track.rating_key)
         .where(
             Track.server_id == server_id,
-            Track.album_rating_key.in_([a.rating_key for a in albums]),
+            Track.album_rating_key.in_(keys),
         )
         .group_by(Track.album_rating_key)
     )
