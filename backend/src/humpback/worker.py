@@ -88,7 +88,6 @@ async def sync_library(run_id: int) -> None:
         us = await db.get(LibraryConnection, run.connection_id) if run else None
     if run is not None and run.status == "succeeded" and us is not None:
         await enqueue_listen_counts([us.user_id])  # new or changed items to match
-        await enqueue_new_music(us.library_id)  # logos, covers and lyrics for what's new
         await enqueue_sonic_scans([us.library_id], only_new=True)  # (a first one, at once)
         await schedule_play_capture()  # Plex's play history, for the import
 
@@ -578,8 +577,8 @@ async def refresh_shared_libraries(timestamp: int | None = None) -> None:
 
 @app.task(queue="maintenance", lock="new-music")
 async def act_on_new_music(library_id: int) -> None:
-    """After a sync: the owner's automatic actions for artists and albums new in Plex (see
-    humpback.new_music)."""
+    """After a scan of the music folders: the owner's automatic actions for artists and albums
+    new in the library (see humpback.new_music)."""
     from humpback import new_music
 
     async with get_sessionmaker()() as db:

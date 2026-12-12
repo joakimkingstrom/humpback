@@ -1,19 +1,17 @@
 """Automatic actions for new music: what a server's owner wants done when new artists and
-albums arrive in Plex (Settings → New music), done after each library sync.
+albums arrive in the library of Humpback's own (Settings → New music), done after each scan
+of its folders. A Plex library gets none of this: it's only there to be brought over.
 
 - fanart.tv's most liked logo for new artists (the artwork `fanart` job, for those keys);
 - the best cover match for new albums (the artwork `covers` job, with the owner's sources);
 - lyrics for the new albums' songs (a lyrics lookup, written where the owner chose, when
   tag editing is on for the server).
 
-"New" is added to Plex after the last check: each run moves that mark on, and turning the
-first action on sets it to then, so the library already there isn't worked through.
-
-A library of Humpback's own gets them after each scan of its folders. There "new" is having
-come into the library since the last check (`first_seen_at`: a file's date says nothing
-about when it arrived), and only what has a file in a folder with "Actions on import" on
-counts (`music_folders.new_music`). One
-notification says what was found and what's being done (the jobs show on Settings → About → Jobs).
+"New" is having come into the library since the last check (`first_seen_at`: a file's date says
+nothing about when it arrived): each run moves that mark on, and turning the first action on
+sets it to then, so the library already there isn't worked through. Only what has a file in a
+folder with "Actions on import" on counts (`music_folders.new_music`). One notification says
+what was found and what's being done (the jobs show on Settings → About → Jobs).
 """
 
 from __future__ import annotations
@@ -61,7 +59,7 @@ class NewMusicSettings(BaseModel):
     covers: bool = False
     lyrics: bool = False
     lyrics_write: LyricsWrite | None = None
-    # Things added to Plex after this are new (moved on after each run).
+    # Things that came after this are new (moved on after each run).
     since: dt.datetime | None = None
 
 
@@ -87,29 +85,28 @@ async def save(
 
 
 async def _new(
-    db: AsyncSession, model: Any, us: LibraryConnection, since: dt.datetime, own: bool = False
+    db: AsyncSession, model: Any, us: LibraryConnection, since: dt.datetime
 ) -> list[Any]:
-    when = model.first_seen_at if own else model.added_at
+    when = model.first_seen_at
+    # (Only what has a file in a folder whose "Actions on import" is on.)
     found = select(model).where(
         model.library_id == us.library_id,
         model.section_key.in_(us.music_section_keys),
         when > since,
     )
-    if own:
-        # (Only what has a file in a folder whose "Actions on import" is on.)
-        parent = Track.album_item_key if model is Album else Track.artist_item_key
-        found = found.where(
-            exists()
-            .where(
-                Track.library_id == model.library_id,
-                parent == model.item_key,
-                MediaFile.library_id == Track.library_id,
-                MediaFile.item_key == Track.item_key,
-                MediaFile.folder_id == MusicFolder.id,
-                MusicFolder.new_music,
-            )
-            .correlate(model)
+    parent = Track.album_item_key if model is Album else Track.artist_item_key
+    found = found.where(
+        exists()
+        .where(
+            Track.library_id == model.library_id,
+            parent == model.item_key,
+            MediaFile.library_id == Track.library_id,
+            MediaFile.item_key == Track.item_key,
+            MediaFile.folder_id == MusicFolder.id,
+            MusicFolder.new_music,
         )
+        .correlate(model)
+    )
     return list(await db.scalars(found.order_by(when)))
 
 
@@ -140,19 +137,15 @@ async def act(
         .limit(1)
     )
     server = await db.get(Library, library_id)
-    if us is None or server is None or not us.music_section_keys:
+    if us is None or server is None or server.kind != "own" or not us.music_section_keys:
         return {}
-    own = server.kind == "own"
-    artists = await _new(db, Artist, us, choices.since, own)
-    albums = await _new(db, Album, us, choices.since, own)
-    if own:
-        # (Everything that came since is behind us now, whichever folder it's in.)
-        newest = await db.scalar(
-            select(func.max(Album.first_seen_at)).where(Album.library_id == library_id)
-        )
-        newest = max(newest, choices.since) if newest else None
-    else:
-        newest = max((x.added_at for x in [*artists, *albums] if x.added_at), default=None)
+    artists = await _new(db, Artist, us, choices.since)
+    albums = await _new(db, Album, us, choices.since)
+    # (Everything that came since is behind us now, whichever folder it's in.)
+    newest = await db.scalar(
+        select(func.max(Album.first_seen_at)).where(Album.library_id == library_id)
+    )
+    newest = max(newest, choices.since) if newest else None
     if newest is not None:
         choices.since = newest
         await put_instance_value(db, _key(library_id), choices.model_dump(mode="json"))
@@ -244,7 +237,7 @@ async def act(
             key=f"new-music:{library_id}:{now.isoformat()}",
             user_id=us.user_id,
             level="info",
-            title=f"New in {'your library' if own else 'Plex'}: {what}",
+            title=f"New in your library: {what}",
             detail=" ".join([f"{detail}. {action}.", *notes]),
             link="/settings/about/jobs",
         ),
