@@ -926,12 +926,19 @@ function PastGigs({ serverId, artistKey, name }: { serverId: number; artistKey: 
   )
 }
 
+/** What's written about an artist or an album. A long text is set in columns of a width
+ * that reads well (two where there's room, three at most, about 500 px each), a short one
+ * in one; until it's opened, its first lines only. */
 function Summary({ text }: { text: string | null }) {
   const [open, setOpen] = useState(false)
   if (!text) return null
+  const columns = text.length > COLUMNS_FROM
+  const shown = columns
+    ? `gap-x-8 [columns:3_26rem] ${open ? '' : 'h-[6lh] overflow-hidden [column-fill:auto]'}`
+    : `max-w-[40rem] ${open ? '' : 'line-clamp-4'}`
   return (
-    <div className="text-sm text-muted">
-      <p className={open ? 'whitespace-pre-line' : 'line-clamp-4 whitespace-pre-line'}>{text}</p>
+    <div className="max-w-[98rem] text-sm text-muted">
+      <p className={`whitespace-pre-line ${shown}`}>{text}</p>
       {text.length > 300 && (
         <button type="button" className="mt-1 text-accent" onClick={() => setOpen(!open)}>
           {open ? 'Less' : 'More'}
@@ -940,6 +947,9 @@ function Summary({ text }: { text: string | null }) {
     </div>
   )
 }
+
+/** A text this long (characters) is set in columns. */
+const COLUMNS_FROM = 600
 
 function BackLink({ to, label }: { to: string; label: string }) {
   return (
@@ -1753,7 +1763,9 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
   )
 
   return (
-    <>
+    // (Play: the page is the window's width, but never wider than the bio's three columns
+    // with the widgets beside them.)
+    <div className={play ? 'mx-auto max-w-[165rem]' : undefined}>
       <BackLink to="/library/artists" label="Library" />
       <ArtistSteps serverId={serverId} artistKey={artistKey} />
       {/* (Made afresh when the owner changes its picture or logo: it starts from what there is.) */}
@@ -1776,7 +1788,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
           </div>
         </>
       )}
-    </>
+    </div>
   )
 }
 
