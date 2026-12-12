@@ -27,6 +27,7 @@ __all__ = [
     "MapRecord",
     "NetworkAnalysis",
     "NetworkFilled",
+    "NetworkText",
     "OpenClaim",
     "OpenServer",
     "Peer",
@@ -244,6 +245,25 @@ class Said(Base):
         ForeignKey("open_servers.key_id", ondelete="CASCADE"), primary_key=True, index=True
     )
     value: Mapped[list[Any]] = mapped_column(JSONB)  # names, in the server's order
+    got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class NetworkText(Base):
+    """What a server of the open network with standing here lists of a text about an
+    artist or album (humpback.federation.texts): the page's revision and a hash of the
+    text, not the text. Texts are taken only where several such servers list the same."""
+
+    __tablename__ = "network_texts"
+
+    key: Mapped[str] = mapped_column(String(80), primary_key=True)  # artist/<mbid>, album/…
+    source: Mapped[str] = mapped_column(String(24), primary_key=True)
+    server: Mapped[str] = mapped_column(
+        ForeignKey("open_servers.key_id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    language: Mapped[str] = mapped_column(String(12))
+    revision: Mapped[str] = mapped_column(String(40))
+    sha256: Mapped[str] = mapped_column(String(64))
+    length: Mapped[int]
     got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 

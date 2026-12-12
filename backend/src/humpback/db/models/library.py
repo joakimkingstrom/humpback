@@ -300,6 +300,11 @@ class AboutText(Base):
     licence: Mapped[str | None] = mapped_column(String(40))
     checked_at: Mapped[dt.datetime]
     error: Mapped[str | None] = mapped_column(Text)
+    # Taken from the open network, where servers with standing agree on it, and not yet
+    # held up against the source by this server (humpback.federation.texts).
+    network: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # SHA-256 of the page's address and the text (humpback.about.digest): what servers compare.
+    sha256: Mapped[str | None] = mapped_column(String(64))
 
 
 class AlbumColour(Base):

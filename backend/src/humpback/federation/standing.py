@@ -95,6 +95,7 @@ from humpback.db.models import (
     ArtistArea,
     Claim,
     ClaimPack,
+    NetworkText,
     OpenClaim,
     OpenServer,
     Peer,
@@ -492,6 +493,7 @@ async def stop(db: AsyncSession, server: OpenServer, now: dt.datetime) -> None:
     )
     await db.execute(delete(OpenClaim).where(OpenClaim.server == server.key_id))
     await db.execute(delete(Said).where(Said.server == server.key_id))
+    await db.execute(delete(NetworkText).where(NetworkText.server == server.key_id))
     # (And the sound analysis it gave: the tracks wait for our own, or another server's.)
     from humpback.config import get_settings
     from humpback.federation import open_analysis

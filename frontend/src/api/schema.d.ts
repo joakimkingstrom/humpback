@@ -8498,6 +8498,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/federation/texts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open Texts Overview
+         * @description What's written about artists and albums over the open network: whether this server
+         *     gives and takes texts, and how many.
+         */
+        get: operations["open_texts_overview_api_federation_texts_get"];
+        /**
+         * Open Texts Change
+         * @description Give the texts this server fetched itself to the open network's servers, or not;
+         *     take theirs, or not. Turning taking off keeps what was taken already.
+         */
+        put: operations["open_texts_change_api_federation_texts_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/federation/analysis": {
         parameters: {
             query?: never;
@@ -15933,6 +15959,41 @@ export interface components {
             stopped_at: string | null;
             /** Problem */
             problem: string | null;
+        };
+        /**
+         * OpenTextsOut
+         * @description What's written about artists and albums over the open network, as the admin sees it.
+         */
+        OpenTextsOut: {
+            /** Give */
+            give: boolean;
+            /** Take */
+            take: boolean;
+            /**
+             * Listed
+             * @description Texts other servers list that this library has a use for.
+             */
+            listed: number;
+            /**
+             * Given
+             * @description Texts this server fetched itself and would give.
+             */
+            given: number;
+            /**
+             * Wanted
+             * @description Artists and albums here with nothing written about them.
+             */
+            wanted: number;
+            /**
+             * Taken
+             * @description Texts here that came from the network, not yet checked.
+             */
+            taken: number;
+            /**
+             * Needed
+             * @description Servers on unrelated networks that must give the same.
+             */
+            needed: number;
         };
         /** OwnGigActIn */
         OwnGigActIn: {
@@ -37094,6 +37155,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpenSaidOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_texts_overview_api_federation_texts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenTextsOut"];
+                };
+            };
+        };
+    };
+    open_texts_change_api_federation_texts_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenAnalysisIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenTextsOut"];
                 };
             };
             /** @description Validation Error */

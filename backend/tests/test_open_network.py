@@ -27,6 +27,7 @@ from humpback.federation import (
     rounds,
     said,
     signing,
+    texts,
 )
 from humpback.federation.pairing import PairingError
 from humpback.security.crypto import token_cipher
@@ -62,6 +63,10 @@ class Other:
         # the buckets it was asked for (humpback.federation.said).
         self.says: dict[str, list[str]] | None = None
         self.said_asked: list[int] = []
+        # The texts it lists ({(key, source): (revision, url, text)}; None: it gives none),
+        # and what it was asked for.
+        self.writes: dict[tuple[str, str], tuple[str, str, str]] | None = None
+        self.texts_asked: list[Any] = []
 
     @property
     def id(self) -> str:
@@ -84,7 +89,13 @@ class Other:
             )
         if request.url.path == "/federation/open/claims":
             return httpx.Response(404)  # (it gives no answers from the source)
-        assert request.url.path in (MEET, records.PATH, open_analysis.PATH, said.PATH)
+        assert request.url.path in (
+            MEET,
+            records.PATH,
+            open_analysis.PATH,
+            said.PATH,
+            texts.PATH,
+        )
         said_ = json.loads(request.content)
         signed = signing.read(
             method="POST", path=request.url.path, query="", body=request.content,
@@ -100,6 +111,24 @@ class Other:
                 return httpx.Response(404)
             self.said_asked.append(said_["bucket"])
             return httpx.Response(200, json={"items": [[k, v] for k, v in self.says.items()]})
+        if request.url.path == texts.PATH:
+            if self.writes is None:
+                return httpx.Response(404)
+            if "bucket" in said_:
+                self.texts_asked.append(said_["bucket"])
+                items = [
+                    [key, source, "en", revision, texts.digest(url, text), len(text)]
+                    for (key, source), (revision, url, text) in sorted(self.writes.items())
+                    if texts.bucket(key) == said_["bucket"]
+                ]
+                return httpx.Response(200, json={"items": items})
+            self.texts_asked.append(sorted(tuple(pair) for pair in said_["want"]))
+            given = [
+                [key, source, *self.writes[(key, source)]]
+                for key, source in (tuple(pair) for pair in said_["want"])
+                if (key, source) in self.writes
+            ]
+            return httpx.Response(200, json={"texts": given})
         self.met += 1
         if self.answer != 200:
             return httpx.Response(self.answer, headers={"Retry-After": "120"})
@@ -341,7 +370,8 @@ async def test_a_round_takes_up_only_servers_found_where_they_were_said_to_be(
         await db.commit()
         did = await open_network.round_(db, http, settings, me, rng)
     assert did == {
-            "asked": 1, "answered": 1, "new": 1, "taken": 0, "records": 0, "analysis": 0, "said": 0
+            "asked": 1, "answered": 1, "new": 1, "taken": 0,
+            "records": 0, "analysis": 0, "said": 0, "texts": 0,
         }  # fmt: skip
     known = await _known()
     assert set(known) == {"First", "Second"}

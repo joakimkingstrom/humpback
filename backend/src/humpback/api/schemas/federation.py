@@ -231,6 +231,18 @@ class OpenSaidOut(BaseModel):
     needed: int = Field(description="Servers on unrelated networks that must say a name.")
 
 
+class OpenTextsOut(BaseModel):
+    """What's written about artists and albums over the open network, as the admin sees it."""
+
+    give: bool
+    take: bool
+    listed: int = Field(description="Texts other servers list that this library has a use for.")
+    given: int = Field(description="Texts this server fetched itself and would give.")
+    wanted: int = Field(description="Artists and albums here with nothing written about them.")
+    taken: int = Field(description="Texts here that came from the network, not yet checked.")
+    needed: int = Field(description="Servers on unrelated networks that must give the same.")
+
+
 class OpenAnalysisIn(BaseModel):
     give: bool | None = None
     take: bool | None = None

@@ -488,6 +488,18 @@ async def take_metadata(timestamp: int | None = None) -> None:
             await db.commit()
             if any(filled.values()):
                 log.info("open network: filled from what servers agree on: %s", filled)
+            # Texts taken from the network: a few held up against the source itself.
+            from humpback.federation import texts
+
+            await texts.tidy(db)
+            await db.commit()
+            texts_judged, texts_stopped = await texts.check(db, http)
+            if texts_judged or texts_stopped:
+                log.info(
+                    "open network: %d texts held up against the source, stopped: %s",
+                    texts_judged,
+                    ", ".join(texts_stopped) or "none",
+                )
             if judged or agreed:
                 log.info(
                     "open network: %d answers asked of the source, %d servers stopped, "

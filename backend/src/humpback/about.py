@@ -8,6 +8,7 @@ month after that."""
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import logging
 from typing import Any, Literal
 
@@ -31,6 +32,12 @@ API = "https://en.wikipedia.org/w/api.php"
 REFRESH_AFTER = dt.timedelta(days=30)
 RETRY_AFTER = dt.timedelta(days=1)  # after an error
 MOST = 20_000  # letters kept of a text
+
+
+def digest(url: str | None, text: str) -> str:
+    """What servers compare when a text is passed on: the page's address and the text, to
+    the letter (humpback.federation.texts)."""
+    return hashlib.sha256(f"{url or ''}\n{text}".encode()).hexdigest()
 
 
 def key(kind: Kind, mbid: str) -> str:
@@ -102,6 +109,8 @@ async def look_up(db: AsyncSession, http: httpx.AsyncClient, kind: Kind, mbid: s
         "licence": LICENCE,
         "error": None,
         "checked_at": now,
+        "network": False,  # this server's own asking
+        "sha256": None,
     }
     try:
         entry = await _links(http, kind, mbid)
@@ -111,6 +120,8 @@ async def look_up(db: AsyncSession, http: httpx.AsyncClient, kind: Kind, mbid: s
             title = await _english_title(http, agent, qid) or title
         if title:
             values |= await _lead(http, agent, title) or {}
+            if values["text"]:
+                values["sha256"] = digest(values["url"], values["text"])
     except musicbrainz.NotFound:
         pass  # not on MusicBrainz (any more): nothing to show
     except musicbrainz.MusicBrainzError as exc:

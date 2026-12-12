@@ -37,6 +37,7 @@ from humpback.api.schemas import (
     OpenSaidOut,
     OpenServerIn,
     OpenServerOut,
+    OpenTextsOut,
     PairIn,
     PeerChange,
     PeerGrantIn,
@@ -61,6 +62,7 @@ from humpback.federation import (
     shared,
     signing,
     standing,
+    texts,
     world_map,
 )
 from humpback.federation.keys import OurKey
@@ -470,6 +472,42 @@ async def open_said_give(request: Request, db: DbDep, cipher: CipherDep) -> dict
         ) from exc
 
 
+@peers.post("/open/texts")
+async def open_texts_give(request: Request, db: DbDep, cipher: CipherDep) -> dict[str, Any]:
+    """A server of the open network asking for a bucket of the texts this one lists, or
+    for texts by key: signed with its own key, which it sends (humpback.federation.texts)."""
+    if not await open_network.is_on(db):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in the open network")
+    body = await _body(request)
+    me = await keys.ours(db, cipher)
+    try:
+        out = await texts.give(
+            db,
+            me,
+            method="POST",
+            path=request.url.path,
+            query=request.url.query,
+            body=body,
+            headers=_headers(request),
+        )
+        await db.commit()  # (what was given, against the day's budget)
+        return out
+    except BadSignature as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed as it should be") from exc
+    except standing.Stopped as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not answered") from exc
+    except texts.NotGiven as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No texts are given here") from exc
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Not a bucket or texts") from exc
+    except open_network.Busy as exc:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Busy this round",
+            headers={"Retry-After": str(max(1, math.ceil(exc.again_in)))},
+        ) from exc
+
+
 async def _open_out(db: DbDep, settings: SettingsDep) -> OpenNetworkOut:
     rows = await db.scalars(
         select(OpenServer)
@@ -547,6 +585,22 @@ async def open_said_change(body: OpenAnalysisIn, db: DbDep, _: AdminDep) -> Open
     await said.set_switches(db, body.give, body.take)
     await db.commit()
     return OpenSaidOut(**await said.overview(db))
+
+
+@router.get("/texts", response_model=OpenTextsOut)
+async def open_texts_overview(db: DbDep, _: AdminDep) -> OpenTextsOut:
+    """What's written about artists and albums over the open network: whether this server
+    gives and takes texts, and how many."""
+    return OpenTextsOut(**await texts.overview(db))
+
+
+@router.put("/texts", response_model=OpenTextsOut)
+async def open_texts_change(body: OpenAnalysisIn, db: DbDep, _: AdminDep) -> OpenTextsOut:
+    """Give the texts this server fetched itself to the open network's servers, or not;
+    take theirs, or not. Turning taking off keeps what was taken already."""
+    await texts.set_switches(db, body.give, body.take)
+    await db.commit()
+    return OpenTextsOut(**await texts.overview(db))
 
 
 @router.get("/analysis", response_model=OpenAnalysisOut)

@@ -23,6 +23,7 @@ import { NetworkFiguresCard } from '../components/NetworkFiguresCard'
 import { NetworkMapCard } from '../components/NetworkMapCard'
 import { OpenAnalysisCard } from '../components/OpenAnalysisCard'
 import { OpenSaidCard } from '../components/OpenSaidCard'
+import { OpenTextsCard } from '../components/OpenTextsCard'
 import { SharedGigsCard } from '../components/SharedGigsCard'
 import { OpenNetworkCard } from '../components/OpenNetworkCard'
 import { ToCopy } from '../components/ToCopy'
@@ -404,6 +405,7 @@ export function OtherServersPage() {
         <NetworkMapCard className="lg:col-span-2" />
         <OpenAnalysisCard className="lg:col-span-2" />
         <OpenSaidCard className="lg:col-span-2" />
+        <OpenTextsCard className="lg:col-span-2" />
         <SharedGigsCard className="lg:col-span-2" />
       </div>
     </div>

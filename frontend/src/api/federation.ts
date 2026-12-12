@@ -155,6 +155,16 @@ export function useOpenSaid(enabled: boolean) {
 export const useSetOpenSaid = () =>
   useChange((body: { give?: boolean; take?: boolean }) => unwrap(api.PUT('/api/federation/said', { body })))
 
+const textsKey = ['federation', 'texts'] as const
+
+/** What's written about artists and albums over the open network: the switches and the counts. */
+export function useOpenTexts(enabled: boolean) {
+  return useQuery({ queryKey: textsKey, queryFn: () => unwrap(api.GET('/api/federation/texts')), enabled })
+}
+
+export const useSetOpenTexts = () =>
+  useChange((body: { give?: boolean; take?: boolean }) => unwrap(api.PUT('/api/federation/texts', { body })))
+
 /** How many megabytes a day this server gives servers of the open network. */
 export const useSetOpenBudget = () =>
   useChange((megabytes: number) => unwrap(api.PUT('/api/federation/open/budget', { body: { mb_a_day: megabytes } })))
