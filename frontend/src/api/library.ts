@@ -64,7 +64,13 @@ export function useActiveServer() {
   const servers = useServers()
   const stored = useSyncExternalStore(subscribeServer, () => storedServer)
   const list = servers.data ?? []
-  const active = list.find((s) => s.id === stored) ?? list.find((s) => s.music_section_keys.length > 0) ?? list[0] ?? null
+  // (The library of our own first: a Plex server's is only there to be brought over.)
+  const active =
+    list.find((s) => s.id === stored) ??
+    list.find((s) => s.kind === 'own') ??
+    list.find((s) => s.music_section_keys.length > 0) ??
+    list[0] ??
+    null
 
   const choose = (id: number) => {
     setStored(id)

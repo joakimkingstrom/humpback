@@ -16,10 +16,10 @@ from sqlalchemy import select
 from humpback import take_in
 from humpback.db import get_sessionmaker
 from humpback.db.models import AlbumColour, PlexServer, SongCover, Track
-from humpback.player.queues import _in_order, parse_ramp
-from tests.fakes import CSRF, FakePlex, sign_in
+from humpback.player.queues import parse_ramp
+from tests.fakes import CSRF, FakePlex
 from tests.own import owner_with_own_library
-from tests.test_sync import connect, owner_with_library, run_queued_syncs
+from tests.test_sync import owner_with_library
 
 pytestmark = pytest.mark.db
 
@@ -27,7 +27,7 @@ PLAYER = "test-player-0001"
 HEAD = {**CSRF, "X-Humpback-Player": PLAYER}
 
 
-def test_ramps_and_order_checks() -> None:
+def test_ramps() -> None:
     assert parse_ramp("-51.00 0.00;-9.76 0.40;3.05 8.50;") == [
         (-51.0, 0.0),
         (-9.76, 0.4),
@@ -35,10 +35,6 @@ def test_ramps_and_order_checks() -> None:
     ]
     assert parse_ramp(None) == []
     assert parse_ramp("junk;1 2;x y") == [(1.0, 2.0)]
-    assert _in_order([1, 2, 5, 7, 9], [2, 5, 7])
-    assert not _in_order([1, 7, 2, 5, 9], [2, 5, 7])
-    assert not _in_order([1, 2, 5, 9, 7], [2, 5, 7])
-    assert not _in_order([1, 2], [3])
 
 
 async def test_stream_with_ranges(app: FastAPI, plex: FakePlex) -> None:
@@ -69,20 +65,8 @@ async def test_stream_with_ranges(app: FastAPI, plex: FakePlex) -> None:
     assert missing.status_code == 404
 
 
-async def test_stream_only_what_the_user_can_see(app: FastAPI, plex: FakePlex) -> None:
-    plex.library.part_files = {305: b"secret", 304: b"shared"}
-    await owner_with_library(app, plex)
-    friend, _ = await sign_in(app, plex, "friend-token")
-    sid = await connect(friend)
-    await run_queued_syncs()
-    base = f"/api/servers/{sid}/player/tracks"
-    assert (await friend.get(f"{base}/304/stream", params={"player": PLAYER})).status_code == 200
-    # Hidden from this user in Plex: not streamed to them either.
-    assert (await friend.get(f"{base}/305/stream", params={"player": PLAYER})).status_code == 404
-
-
 async def test_queues(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/player/queues"
 
     resp = await owner.post(base, json={"kind": "album", "key": 200}, headers=HEAD)
@@ -92,12 +76,7 @@ async def test_queues(app: FastAPI, plex: FakePlex) -> None:
     assert q["selected_item_id"] == q["items"][0]["item_id"]
     first = q["items"][0]
     assert first["title"] == "Paranoid Android"
-    assert first["codec"] == "flac" and first["loudness"] == -9.5 and first["gain"] == -3.1
-    assert (first["album_gain"], first["album_peak"]) == (-4.2, 0.99)
-    assert first["start_ramp"][:2] == [[-51.0, 0.0], [-9.76, 0.4]]
-    assert first["end_ramp"][-1] == [6.35, 10.55]
-    # Plex was asked as this browser's own player.
-    assert any(p.endswith(f"-{PLAYER}") for p in plex.queues.players)
+    assert first["codec"] == "flac"
 
     songs = await owner.post(
         base,
@@ -108,7 +87,7 @@ async def test_queues(app: FastAPI, plex: FakePlex) -> None:
     assert [i["rating_key"] for i in s["items"]] == [304, 300, 303]
     assert s["selected_item_id"] == s["items"][1]["item_id"]
 
-    # (Plex's own radios and mixes aren't started any more.)
+    # (Plex's own radios and mixes are no kind of queue.)
     for gone in ({"kind": "station", "station": "/library/sections/3/stations/1"}, {"kind": "mix"}):
         assert (await owner.post(base, json=gone, headers=HEAD)).status_code == 422
     no_player = await owner.post(base, json={"kind": "album", "key": 200}, headers=CSRF)
@@ -118,18 +97,38 @@ async def test_queues(app: FastAPI, plex: FakePlex) -> None:
         f"{base}/{q['queue_id']}", params={"center": first["item_id"], "window": 5}, headers=HEAD
     )
     assert [i["rating_key"] for i in window.json()["items"]] == [300, 301]
-    assert (await owner.get(f"{base}/1", headers=HEAD)).status_code == 404
+    assert (await owner.get(f"{base}/999999", headers=HEAD)).status_code == 404
+
+
+async def test_a_plex_library_isnt_played(app: FastAPI, plex: FakePlex) -> None:
+    """A Plex library is only there to be brought over: nothing of it plays."""
+    owner, sid = await owner_with_library(app, plex)
+    base = f"/api/servers/{sid}/player"
+    queue = await owner.post(f"{base}/queues", json={"kind": "album", "key": 200}, headers=HEAD)
+    assert queue.status_code == 409, queue.text
+    assert "bring it over" in queue.json()["detail"]
+    stream = await owner.get(f"{base}/tracks/300/stream", params={"player": PLAYER})
+    assert stream.status_code == 409
+    assert (await owner.get(f"{base}/tracks/300/lyrics")).status_code == 409
+    assert (await owner.get(f"{base}/tracks/300/levels")).status_code == 409
+    assert plex.library.part_requests == 0
 
 
 async def _album_queue(owner: httpx.AsyncClient, base: str) -> dict[str, Any]:
     resp = await owner.post(base, json={"kind": "album", "key": 201}, headers=HEAD)
     assert resp.status_code == 200, resp.text
-    out: dict[str, Any] = resp.json()  # songs 302, 303
+    out: dict[str, Any] = resp.json()  # tracks 302, 303
     return out
 
 
+async def _order(owner: httpx.AsyncClient, base: str, qid: int) -> list[int]:
+    got = await owner.get(f"{base}/{qid}", params={"window": 50}, headers=HEAD)
+    assert got.status_code == 200, got.text
+    return [i["rating_key"] for i in got.json()["items"]]
+
+
 async def test_songs_go_in_in_order(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/player/queues"
     q = await _album_queue(owner, base)
     qid, first = q["queue_id"], q["items"][0]["item_id"]
@@ -141,103 +140,16 @@ async def test_songs_go_in_in_order(app: FastAPI, plex: FakePlex) -> None:
         headers=HEAD,
     )
     assert resp.status_code == 200, resp.text
-    assert plex.queues.order(qid) == [302, 304, 300, 301, 303]
-    assert "move" not in plex.queues.calls  # (nothing to put right)
+    assert await _order(owner, base, qid) == [302, 304, 300, 301, 303]
     assert [i["rating_key"] for i in resp.json()["items"]][:4] == [302, 304, 300, 301]
 
-    # At the end, also in order: at the very end, not after what was added before (as
-    # Plex's own "at the end" would put them, before 303).
+    # At the end, also in order: at the very end.
     await owner.post(f"{base}/{qid}/items", json={"rating_keys": [301, 300]}, headers=HEAD)
-    assert plex.queues.order(qid) == [302, 304, 300, 301, 303, 301, 300]
-
-
-async def test_plex_naming_an_older_item(app: FastAPI, plex: FakePlex) -> None:
-    """Plex sometimes names an older item as the one it added: the songs played before stay
-    where they are (not moved up as if they were the new one), and the new one is found."""
-    owner, sid = await owner_with_library(app, plex)
-    base = f"/api/servers/{sid}/player/queues"
-    q = await _album_queue(owner, base)
-    qid, first = q["queue_id"], q["items"][0]["item_id"]
-    plex.queues.stale_last_added = True
-    # Play next.
-    resp = await owner.post(
-        f"{base}/{qid}/items", json={"rating_keys": [304], "after_item_id": first}, headers=HEAD
-    )
-    assert resp.status_code == 200, resp.text
-    assert plex.queues.order(qid) == [302, 304, 303]
-    # At the end.
-    resp = await owner.post(f"{base}/{qid}/items", json={"rating_keys": [300]}, headers=HEAD)
-    assert resp.status_code == 200, resp.text
-    assert plex.queues.order(qid) == [302, 304, 303, 300]
-    assert "move" not in plex.queues.calls
-
-
-async def test_the_end_of_a_long_queue(
-    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The end is found in steps when the queue's longer than a window."""
-    from humpback.player import queues
-
-    monkeypatch.setattr(queues, "END_STEP", 1)
-    owner, sid = await owner_with_library(app, plex)
-    base = f"/api/servers/{sid}/player/queues"
-    q = await _album_queue(owner, base)
-    qid, first = q["queue_id"], q["items"][0]["item_id"]
-    await owner.post(
-        f"{base}/{qid}/items",
-        json={"rating_keys": [304, 300], "after_item_id": first},
-        headers=HEAD,
-    )
-    resp = await owner.post(f"{base}/{qid}/items", json={"rating_keys": [301]}, headers=HEAD)
-    assert resp.status_code == 200, resp.text
-    assert plex.queues.order(qid) == [302, 304, 300, 303, 301]
-
-
-async def test_songs_go_into_a_stations_queue(app: FastAPI, plex: FakePlex) -> None:
-    """A station's queue (Library Radio's): Plex adds the song but doesn't say which item
-    it is. It's found in the queue, so a DJ's tracks go in there too."""
-    owner, sid = await owner_with_library(app, plex)
-    base = f"/api/servers/{sid}/player/queues"
-    q = await _album_queue(owner, base)
-    qid, first = q["queue_id"], q["items"][0]["item_id"]
-    plex.queues.queues[qid]["station"] = True
-
-    resp = await owner.post(
-        f"{base}/{qid}/items",
-        json={"rating_keys": [304, 300], "after_item_id": first},
-        headers=HEAD,
-    )
-    assert resp.status_code == 200, resp.text
-    assert plex.queues.order(qid) == [302, 304, 300, 303]
-    # The same song again (it's in the queue already): the new one is the one placed.
-    again = await owner.post(
-        f"{base}/{qid}/items", json={"rating_keys": [304], "after_item_id": first}, headers=HEAD
-    )
-    assert again.status_code == 200, again.text
-    assert plex.queues.order(qid) == [302, 304, 304, 300, 303]
-
-
-async def test_misplaced_songs_are_put_right(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
-    base = f"/api/servers/{sid}/player/queues"
-    q = await _album_queue(owner, base)
-    qid, first = q["queue_id"], q["items"][0]["item_id"]
-
-    # Plex puts two of the three in the wrong place (as Plexamp's DJ inserts sometimes end up):
-    # they're moved back where they belong before anything else happens to the queue.
-    plex.queues.misplace = 2
-    resp = await owner.post(
-        f"{base}/{qid}/items",
-        json={"rating_keys": [304, 300, 301], "after_item_id": first},
-        headers=HEAD,
-    )
-    assert resp.status_code == 200, resp.text
-    assert plex.queues.order(qid) == [302, 304, 300, 301, 303]
-    assert "move" in plex.queues.calls
+    assert await _order(owner, base, qid) == [302, 304, 300, 301, 303, 301, 300]
 
 
 async def test_adds_at_once_dont_mix(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/player/queues"
     q = await _album_queue(owner, base)
     qid, first = q["queue_id"], q["items"][0]["item_id"]
@@ -257,102 +169,18 @@ async def test_adds_at_once_dont_mix(app: FastAPI, plex: FakePlex) -> None:
         ),
     )
     assert a.status_code == b.status_code == 200
-    order = plex.queues.order(qid)
+    order = await _order(owner, base, qid)
     assert order[0] == 302 and order[-1] == 303
     middle = order[1:-1]
     assert middle in ([304, 300, 301, 305], [301, 305, 304, 300])
 
 
-async def test_move_remove_and_timeline(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
-    base = f"/api/servers/{sid}/player"
-    q = await _album_queue(owner, f"{base}/queues")
-    qid = q["queue_id"]
-    one, two = (i["item_id"] for i in q["items"])
-
-    moved = await owner.post(
-        f"{base}/queues/{qid}/items/{two}/move", json={"after_item_id": None}, headers=HEAD
-    )
-    assert moved.status_code == 200
-    assert plex.queues.order(qid) == [303, 302]
-    gone = await owner.delete(f"{base}/queues/{qid}/items/{one}", headers=HEAD)
-    assert gone.status_code == 204
-    assert plex.queues.order(qid) == [303]
-
-    sent = await owner.post(
-        f"{base}/timeline",
-        json={
-            "queue_id": qid,
-            "item_id": two,
-            "rating_key": 303,
-            "queue_version": 3,
-            "state": "playing",
-            "time_ms": 15_000,
-            "duration_ms": 240_000,
-        },
-        headers=HEAD,
-    )
-    assert sent.status_code == 204, sent.text
-    assert plex.queues.timelines[-1] == {
-        "state": "playing",
-        "time": "15000",
-        "duration": "240000",
-        "ratingKey": "303",
-        "key": "/library/metadata/303",
-        "playQueueID": str(qid),
-        "playQueueItemID": str(two),
-        "playQueueVersion": "3",
-        "containerKey": f"/playQueues/{qid}",
-        "hasMDE": "1",
-    }
-
-    # History off (trying a staging build, or listening privately): Plex isn't told, so
-    # nothing played is recorded.
-    told = len(plex.queues.timelines)
-    off = await owner.put(
-        "/api/auth/me/preferences", json={"player": {"history": False}}, headers=CSRF
-    )
-    assert off.status_code == 200, off.text
-    quiet = await owner.post(
-        f"{base}/timeline",
-        json={
-            "queue_id": qid,
-            "item_id": two,
-            "rating_key": 303,
-            "queue_version": 3,
-            "state": "stopped",
-            "time_ms": 239_000,
-            "duration_ms": 240_000,
-        },
-        headers=HEAD,
-    )
-    assert quiet.status_code == 204
-    assert len(plex.queues.timelines) == told
-
-
-async def test_shuffle_whats_next(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
-    base = f"/api/servers/{sid}/player/queues"
-    q = (
-        await owner.post(
-            base, json={"kind": "songs", "rating_keys": [300, 301, 302, 303]}, headers=HEAD
-        )
-    ).json()
-    qid = q["queue_id"]
-    on = await owner.post(f"{base}/{qid}/shuffle", json={"shuffle": True}, headers=HEAD)
-    assert on.status_code == 200 and on.json()["shuffled"] is True
-    assert plex.queues.order(qid) == [300, 303, 302, 301]  # the playing song stays first
-    off = await owner.post(f"{base}/{qid}/shuffle", json={"shuffle": False}, headers=HEAD)
-    assert off.json()["shuffled"] is False
-    assert plex.queues.order(qid) == [300, 301, 302, 303]
-
-
 async def test_stream_tries_a_fresh_connection(app: FastAPI, plex: FakePlex) -> None:
-    """A kept connection Plex has closed fails at once: the stream is opened again."""
+    """A kept connection that has been closed fails at once: the stream is opened again."""
     data = b"abc" * 1000
     plex.library.part_files = {300: data}
-    owner, sid = await owner_with_library(app, plex)
-    real = plex.library.part_request
+    owner, sid = await owner_with_own_library(app)
+    real = plex.library.media_request
     fails = {"left": 1}
 
     def flaky(request: httpx.Request) -> httpx.Response:
@@ -362,7 +190,7 @@ async def test_stream_tries_a_fresh_connection(app: FastAPI, plex: FakePlex) -> 
         return real(request)
 
     for r in plex.router.routes:
-        if r.pattern and "library/parts" in str(r.pattern):
+        if r.pattern and "media:8081/file" in str(r.pattern):
             r.side_effect = flaky
     resp = await owner.get(
         f"/api/servers/{sid}/player/tracks/300/stream", params={"player": PLAYER}
@@ -403,84 +231,13 @@ async def test_queue_songs_carry_their_cover_colour(app: FastAPI, plex: FakePlex
     ]
 
 
-async def test_levels(app: FastAPI, plex: FakePlex) -> None:
-    """A song's loudness along it, from Plex's analysis of its audio stream (asked once);
-    none when it hasn't been analysed."""
-    owner, sid = await owner_with_library(app, plex)
-    track = plex.library.items[300]
-    part = track["Media"][0]["Part"][0]
-    plex.library.details[300] = {
-        "Media": [{"Part": [{**part, "Stream": [{"streamType": 2, "id": 7300, "codec": "flac"}]}]}]
-    }
-    asked: list[str] = []
-
-    def levels(request: httpx.Request) -> httpx.Response:
-        asked.append(f"{request.url.path}?{request.url.query.decode()}")
-        if not request.url.path.startswith("/library/streams/7300/"):
-            return httpx.Response(404)
-        values = [{"v": -40.5}, {"v": "-12.25"}, {"v": -6}]
-        return httpx.Response(200, json={"MediaContainer": {"size": 3, "Level": values}})
-
-    plex.router.get(url__regex=r".*/library/streams/\d+/levels").mock(side_effect=levels)
-    url = f"/api/servers/{sid}/player/tracks/300/levels"
-    resp = await owner.get(url)
-    assert resp.status_code == 200, resp.text
-    assert resp.json() == {"levels": [-40.5, -12.25, -6.0]}
-    assert asked == ["/library/streams/7300/levels?subsample=128"]
-    await owner.get(url)
-    assert len(asked) == 1  # (kept)
-    # No audio stream with an id (or nothing analysed): none.
-    none = await owner.get(f"/api/servers/{sid}/player/tracks/301/levels")
-    assert none.json() == {"levels": []}
-    assert (await owner.get(f"/api/servers/{sid}/player/tracks/999/levels")).status_code == 404
-
-
-async def test_lyrics(app: FastAPI, plex: FakePlex) -> None:
-    """A song's lyrics, from its lyrics stream on Plex; none when it has none."""
-    owner, sid = await owner_with_library(app, plex)
-    track = plex.library.items[300]
-    plex.library.details[300] = {
-        "Media": [
-            {
-                "Part": [
-                    {
-                        **track["Media"][0]["Part"][0],
-                        "Stream": [
-                            {"streamType": 4, "codec": "txt", "key": "/library/streams/8300"},
-                            {"streamType": 4, "codec": "lrc", "key": "/library/streams/9300"},
-                        ],
-                    }
-                ]
-            }
-        ]
-    }
-    files = {"9300": "[00:01.00]Rain down\n[00:04.00]On me", "8300": "Rain down\nOn me"}
-    plex.router.get(url__regex=r".*/library/streams/\d+$").mock(
-        side_effect=lambda r: httpx.Response(200, text=files[r.url.path.rsplit("/", 1)[1]])
-    )
-    resp = await owner.get(f"/api/servers/{sid}/player/tracks/300/lyrics")
-    assert resp.status_code == 200, resp.text
-    assert resp.json() == {
-        "kind": "synced",
-        "lines": [
-            {"time_ms": 1000, "text": "Rain down", "words": []},
-            {"time_ms": 4000, "text": "On me", "words": []},
-        ],
-    }
-    none = await owner.get(f"/api/servers/{sid}/player/tracks/301/lyrics")
-    assert none.json() == {"kind": "none", "lines": []}
-
-
 async def test_lyrics_from_the_files(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
-    """With the music folder mapped, a song's own lyrics first (a word-synced Lyricsfile, which
-    Plex doesn't read); Plex's only when the files have nothing timed."""
-    from sqlalchemy import update
+    """A track's lyrics are its own files': a word-synced Lyricsfile first, plain words when
+    that's all there is, and none when there's nothing beside it."""
+    from humpback import own_library
 
-    from humpback.db.models import MediaFile
-
-    owner, sid = await owner_with_library(app, plex)
-    (tmp_path / "a").mkdir()
-    (tmp_path / "a" / "01 Rain.lyricsfile.yaml").write_text(
+    owner, sid = await owner_with_own_library(app)
+    (tmp_path / "300.lyricsfile.yaml").write_text(
         "version: '1.0'\n"
         "lines:\n"
         "  - start_ms: 1000\n"
@@ -491,35 +248,10 @@ async def test_lyrics_from_the_files(app: FastAPI, plex: FakePlex, tmp_path: Pat
         "  - start_ms: 4000\n"
         "    text: On me\n"
     )
-    (tmp_path / "a" / "02 Plain.txt").write_text("Just words\n")
+    (tmp_path / "301.txt").write_text("Just words\n")
     async with get_sessionmaker()() as db:
-        server = await db.scalar(select(PlexServer))
-        assert server is not None
-        await db.execute(update(PlexServer).values(local_path_prefix=str(tmp_path)))
-        for key, name in ((300, "a/01 Rain.flac"), (301, "a/02 Plain.flac")):
-            db.add(
-                MediaFile(
-                    server_id=server.id, path=name, size=1, mtime=1.0, tags={}, rating_key=key
-                )
-            )
+        await own_library.ensure(db, str(tmp_path))  # (the folder its files are in)
         await db.commit()
-    asked = plex.router.get(url__regex=r".*/library/streams/\d+$").mock(
-        return_value=httpx.Response(200, text="[00:02.00]From Plex")
-    )
-    plex.library.details[301] = {
-        "Media": [
-            {
-                "Part": [
-                    {
-                        **plex.library.items[301]["Media"][0]["Part"][0],
-                        "Stream": [
-                            {"streamType": 4, "codec": "lrc", "key": "/library/streams/9301"}
-                        ],
-                    }
-                ]
-            }
-        ]
-    }
 
     resp = await owner.get(f"/api/servers/{sid}/player/tracks/300/lyrics")
     assert resp.json() == {
@@ -536,11 +268,12 @@ async def test_lyrics_from_the_files(app: FastAPI, plex: FakePlex, tmp_path: Pat
             {"time_ms": 4000, "text": "On me", "words": []},
         ],
     }
-    assert not asked.called
-    # Only plain words in the files: Plex's timed ones are better.
-    resp = await owner.get(f"/api/servers/{sid}/player/tracks/301/lyrics")
-    assert resp.json()["kind"] == "synced"
-    assert asked.called
+    plain = await owner.get(f"/api/servers/{sid}/player/tracks/301/lyrics")
+    assert plain.json()["kind"] == "plain"
+    assert [line["text"] for line in plain.json()["lines"]] == ["Just words"]
+    none = await owner.get(f"/api/servers/{sid}/player/tracks/302/lyrics")
+    assert none.json() == {"kind": "none", "lines": []}
+    assert (await owner.get(f"/api/servers/{sid}/player/tracks/999/lyrics")).status_code == 404
 
 
 async def test_a_cover_says_whose_song_it_is(app: FastAPI, plex: FakePlex) -> None:

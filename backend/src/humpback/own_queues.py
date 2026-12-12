@@ -209,6 +209,7 @@ async def add(
         queue.selected_item_id = new[0][0]
     out = await container(db, queue, user_id, center=new[-1][0], window=len(new) + 10)
     out["playQueueLastAddedItemID"] = new[-1][0]
+    out["playQueueAddedItemIDs"] = [item[0] for item in new]
     return out
 
 

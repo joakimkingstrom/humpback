@@ -27,9 +27,9 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from humpback.artwork import text
 from humpback.config import Settings
 from humpback.db.models import Track
+from humpback.own_client import OwnClient
 from humpback.player.transcode import TIMEOUT, TranscodeError, transcodes_dir
 from humpback.playlists.images import fonts_dir
-from humpback.plex.server import PlexServerClient
 from humpback.previews import Command, PreviewError, _run_downloaded, _run_piped, ffmpeg_exe
 
 log = logging.getLogger(__name__)
@@ -172,7 +172,7 @@ def _command(clip: Path, lossless: bool, seconds: float | None) -> Command:
 async def screen_video(
     settings: Settings,
     http: httpx.AsyncClient,
-    client: PlexServerClient,
+    client: OwnClient,
     track: Track,
     cover: bytes | None,
     title: str,

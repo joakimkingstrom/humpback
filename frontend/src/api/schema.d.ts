@@ -2515,9 +2515,8 @@ export interface paths {
         };
         /**
          * Levels
-         * @description A song's loudness along it: from Plex's analysis for a Plex library (none when it
-         *     hasn't been analysed), read from the file itself for Humpback's own (the first time it's
-         *     asked for, then kept).
+         * @description A track's loudness along it, read from the file itself (the first time it's asked
+         *     for, then kept).
          */
         get: operations["levels_api_servers__server_id__player_tracks__rating_key__levels_get"];
         put?: never;
@@ -2537,9 +2536,7 @@ export interface paths {
         };
         /**
          * Lyrics
-         * @description A song's lyrics, timed by the word or the line, or plain: from its own files when the
-         *     music folder is mapped (Plex doesn't read Lyricsfiles, and may not have the rest), else
-         *     from Plex.
+         * @description A track's lyrics, timed by the word or the line, or plain: from its own files.
          */
         get: operations["lyrics_api_servers__server_id__player_tracks__rating_key__lyrics_get"];
         put?: never;
@@ -2675,9 +2672,9 @@ export interface paths {
         put?: never;
         /**
          * Timeline
-         * @description What the player is doing, as Plexamp tells Plex (about every 15 s while playing). With
-         *     history off (the player's settings), Plex isn't told: nothing played is recorded (no play
-         *     in Plex's history, so none in Humpback's, and nothing scrobbled).
+         * @description What the player is doing (about every 15 s while playing): where plays are counted.
+         *     With history off (the player's settings) nothing is: no play in the history, and nothing
+         *     scrobbled.
          */
         post: operations["timeline_api_servers__server_id__player_timeline_post"];
         delete?: never;

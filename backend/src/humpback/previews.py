@@ -27,7 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from humpback import disk_cache
 from humpback.config import Settings
 from humpback.db.models import Track, TrackIntro
-from humpback.plex.server import PlexServerClient
+from humpback.own_client import OwnClient
 from humpback.plex.tv import PlexError
 
 log = logging.getLogger(__name__)
@@ -131,7 +131,7 @@ Command = Callable[[str, str, Path], list[str]]
 
 async def _run_piped(
     exe: str,
-    client: PlexServerClient,
+    client: OwnClient,
     part_key: str,
     target: Path,
     make: Command = _command,
@@ -183,7 +183,7 @@ async def _run_piped(
 
 async def _run_downloaded(
     exe: str,
-    client: PlexServerClient,
+    client: OwnClient,
     part_key: str,
     target: Path,
     make: Command = _command,
@@ -220,9 +220,7 @@ async def _run_downloaded(
         await asyncio.to_thread(Path(name).unlink, missing_ok=True)
 
 
-async def make_clip(
-    settings: Settings, client: PlexServerClient, part_key: str, target: Path
-) -> int:
+async def make_clip(settings: Settings, client: OwnClient, part_key: str, target: Path) -> int:
     """Cut the clip to `target`; returns the intro's leading silence in ms."""
     exe = ffmpeg_exe(settings)
     await asyncio.to_thread(target.parent.mkdir, parents=True, exist_ok=True)
@@ -244,7 +242,7 @@ async def make_clip(
 async def get_clip(
     db: AsyncSession,
     settings: Settings,
-    client: PlexServerClient,
+    client: OwnClient,
     track: Track,
 ) -> Clip:
     """The track's cached clip, made (and its intro measured) the first time."""

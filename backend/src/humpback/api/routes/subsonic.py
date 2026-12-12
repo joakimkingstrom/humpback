@@ -50,7 +50,7 @@ from humpback.db.models import (
 from humpback.db.models.base import utcnow
 from humpback.history.duplicates import mark_duplicates
 from humpback.library.queries import like_pattern
-from humpback.own_client import FULL
+from humpback.own_client import FULL, OwnClient
 from humpback.player import transcode
 from humpback.player.guest_dj import evenly
 from humpback.player.own_ears import KIND, OwnEars
@@ -945,7 +945,7 @@ def _target(c: Call, track: Track) -> transcode.Target | None:
 async def stream(c: Call) -> Response:
     _, key = parse(c.need("id"), "track")
     track = await visible_track(c.db, c.user, c.us, key)
-    client = client_for(c.settings, c.request.app.state.stream_http, c.us)
+    client = OwnClient(c.settings, c.request.app.state.stream_http, c.us.server_id, c.us.user_id)
     whole = c.request.url.path.removesuffix(".view").endswith("/download")
     target = None if whole else _target(c, track)
     if not track.part_key:

@@ -26,6 +26,7 @@ from humpback.api.schemas import (
 )
 from humpback.db.models import PlexServer, SyncRun, User, UserItemState, UserServer
 from humpback.federation import shared as shared_libraries
+from humpback.own_client import OwnClient
 from humpback.plex.server import PlexServerClient, choose_connection, client_for
 from humpback.plex.tv import PlexAuthError, PlexError
 from humpback.security.crypto import DecryptionError, TokenCipher
@@ -76,6 +77,20 @@ def server_client(
         return client_for(settings, http, us, cipher)
     except DecryptionError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, "Reconnect this server") from exc
+
+
+NOT_PLAYED = "A Plex library isn't played from here: bring it over to a music folder first"
+
+
+def playing_client(
+    us: UserServer, cipher: TokenCipher, settings: SettingsDep, http: httpx.AsyncClient
+) -> OwnClient:
+    """The client of a library that plays (its files, its queues, its plays): one of
+    Humpback's own. A Plex library is only there to be brought over."""
+    client = server_client(us, cipher, settings, http)
+    if not isinstance(client, OwnClient):
+        raise HTTPException(status.HTTP_409_CONFLICT, NOT_PLAYED)
+    return client
 
 
 @router.get("", response_model=list[ServerOut])

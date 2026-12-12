@@ -23,7 +23,7 @@ from humpback.api.deps import (
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.player import AUDIO_TYPES, serve_file, stream_file
 from humpback.api.routes.previews import visible_track
-from humpback.api.routes.servers import get_user_server, server_client
+from humpback.api.routes.servers import get_user_server, playing_client, server_client
 from humpback.config import Settings
 from humpback.db import release
 from humpback.db.models import Album, Artist, Track, User, UserServer
@@ -142,7 +142,7 @@ async def cast_stream(
     us, _, track = await _song(db, settings, token)
     await release(db)
     resp = await stream_file(
-        server_client(us, cipher, settings, http), track, request.headers.get("range"), None
+        playing_client(us, cipher, settings, http), track, request.headers.get("range"), None
     )
     resp.headers.update({"X-Robots-Tag": "noindex, nofollow", "Access-Control-Allow-Origin": "*"})
     return resp
@@ -231,7 +231,7 @@ async def airplay_screen(
         else None
     )
     await release(db)  # (the cover from Plex, then the video made: seconds, the first time)
-    client = server_client(us, cipher, settings, http)
+    client = playing_client(us, cipher, settings, http)
     cover: bytes | None = None
     if thumb := (album.thumb if album else None) or track.thumb:
         try:

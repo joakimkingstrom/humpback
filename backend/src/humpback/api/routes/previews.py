@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
-from humpback.api.routes.servers import get_user_server, server_client
+from humpback.api.routes.servers import get_user_server, playing_client
 from humpback.api.schemas import PreviewOut
 from humpback.db.models import Track, User, UserServer
 from humpback.library.queries import visible
@@ -56,7 +56,7 @@ async def load_clip(
     cipher: CipherDep,
 ) -> Clip:
     try:
-        return await get_clip(db, settings, server_client(us, cipher, settings, http), track)
+        return await get_clip(db, settings, playing_client(us, cipher, settings, http), track)
     except PreviewError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
 

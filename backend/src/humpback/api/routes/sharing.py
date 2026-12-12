@@ -32,7 +32,7 @@ from humpback.api.deps import (
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.player import stream_converted, stream_file
 from humpback.api.routes.previews import visible_track
-from humpback.api.routes.servers import get_user_server, server_client
+from humpback.api.routes.servers import get_user_server, playing_client, server_client
 from humpback.api.schemas import (
     ListenedIn,
     MixLook,
@@ -518,9 +518,8 @@ async def public_stream(
         await sharing.seen(db, settings, link.id, listener)
     await release(db)  # (converting, and Plex answering, can take a while)
 
-    # No Plex player: a stranger's listening isn't the maker's (no session, no play). Above
-    # the admin's cap, converted.
-    client = server_client(us, cipher, settings, http)
+    # A stranger's listening isn't the maker's (no play). Above the admin's cap, converted.
+    client = playing_client(us, cipher, settings, http)
     target = transcode.capped(tracks[n], limits.quality)
     if target is not None:
         resp = await stream_converted(settings, client, tracks[n], target, byte_range)

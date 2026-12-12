@@ -1,34 +1,23 @@
-"""Play queues for the player, kept by Plex (as Plexamp's are), and putting songs into them.
+"""Play queues for the player (kept in the database: humpback.own_queues), read in the
+shape they're answered in, and putting tracks into them.
 
-Songs put in together always land in the order given. Plexamp's DJ sometimes scrambles the
-songs it puts between two others (0 - 7 - 2 - 5 - 9 where 0 - 2 - 5 - 7 - 9 was meant),
-seemingly from adding them too fast. Here one writer at a time changes a queue (a lock per
-queue), each song goes in after the one before it, waited for, and the queue is then read
-back: anything out of place is moved, and checked again. Slower, but always right.
-
-The locks are this process's: the API runs as one process (the worker doesn't touch queues).
+Tracks put in together land in the order given, in one go. One writer at a time changes a
+queue (a lock per queue, across the web app's processes).
 """
 
 from __future__ import annotations
 
 import asyncio
-import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
 from humpback import shared
-from humpback.plex.server import PlexServerClient
+from humpback.own_client import OwnClient
 from humpback.plex.tv import PlexError
 
-log = logging.getLogger(__name__)
-
 LIBRARY = "com.plexapp.plugins.library"
-
-
-class QueueOrderError(PlexError):
-    """The songs couldn't be put in order (Plex kept moving them)."""
 
 
 def library_uri(machine_id: str, path: str) -> str:
@@ -176,38 +165,8 @@ async def queue_lock(server: str, queue_id: int) -> AsyncIterator[None]:
             yield
 
 
-def _in_order(ids: list[int], wanted: list[int]) -> bool:
-    """Whether `wanted` is in `ids` as one run, in that order."""
-    if not wanted or wanted[0] not in ids:
-        return False
-    start = ids.index(wanted[0])
-    return ids[start : start + len(wanted)] == wanted
-
-
-# Reading towards a queue's end: this many items a step, at most this many steps.
-END_STEP = 100
-END_STEPS = 100
-
-
-async def last_item(client: PlexServerClient, queue_id: int, *, player: str) -> int | None:
-    """The queue's last item (None: it's empty). Read in steps from the selected one: windows
-    centred on the last item seen, until nothing comes after it."""
-    container = await client.play_queue(queue_id, window=END_STEP, player=player)
-    last: int | None = None
-    for _ in range(END_STEPS):
-        ids = [int(i["playQueueItemID"]) for i in container.get("Metadata", [])]
-        if not ids:
-            return last
-        after = ids[ids.index(last) + 1 :] if last in ids else ids
-        if last is not None and not after:
-            return last
-        last = ids[-1]
-        container = await client.play_queue(queue_id, center=last, window=END_STEP, player=player)
-    return last
-
-
 async def insert_in_order(
-    client: PlexServerClient,
+    client: OwnClient,
     server: str,
     machine_id: str,
     queue_id: int,
@@ -216,92 +175,13 @@ async def insert_in_order(
     after: int | None,
     player: str,
 ) -> list[int]:
-    """Put songs into a queue, in the order given: after item `after` (with them following
-    each other, then whatever came after it), or at the end. Returns their item ids.
-
-    One at a time, each after the one put in before it, each waited for; then read back,
-    and anything out of place moved after the song it should follow, and read back again."""
+    """Put tracks into a queue, in the order given: after item `after` (with them following
+    each other, then whatever came after it), or at the end. Returns their item ids."""
     async with queue_lock(server, queue_id):
-        added: list[int] = []
-        if after is None:
-            # (Plex's own "at the end" puts them after whatever was added before, the songs
-            # after that still to come: the end is after the last item.)
-            after = await last_item(client, queue_id, player=player)
-        anchor = after
-        for key in rating_keys:
-            container = await client.play_queue_add(
-                queue_id, songs_uri(machine_id, [key]), after=anchor, player=player
-            )
-            new_id = _int(container.get("playQueueLastAddedItemID"))
-            if new_id is None or not _is(container, new_id, key):
-                # Plex's word for which item it added isn't always this song's: a station's
-                # queue (Library Radio's) doesn't say, and sometimes it names an older item (one
-                # played before, or another queue's), which mustn't be moved. It's the newest
-                # item of this song (item ids only grow), around where it went.
-                new_id = _newest(container, key)
-                if new_id is None and anchor is not None:
-                    around = await client.play_queue(
-                        queue_id, center=anchor, window=10, player=player
-                    )
-                    new_id = _newest(around, key)
-            if new_id is None:
-                raise PlexError("Plex didn't say which item it added")
-            added.append(new_id)
-            anchor = new_id
-        await _check_order(client, queue_id, after, added, player=player)
-        return added
-
-
-def _is(container: dict[str, Any], item_id: int, key: int) -> bool:
-    """Whether item `item_id` is song `key`, as far as what Plex sent shows (an item it
-    didn't send can't be told: not taken on trust)."""
-    return any(
-        _int(i.get("playQueueItemID")) == item_id and _int(i.get("ratingKey")) == key
-        for i in container.get("Metadata", [])
-    )
-
-
-def _newest(container: dict[str, Any], key: int) -> int | None:
-    """The queue item of song `key` added last (item ids only grow), in what Plex sent."""
-    ids = [
-        int(i["playQueueItemID"])
-        for i in container.get("Metadata", [])
-        if _int(i.get("ratingKey")) == key and _int(i.get("playQueueItemID")) is not None
-    ]
-    return max(ids, default=None)
-
-
-async def _check_order(
-    client: PlexServerClient,
-    queue_id: int,
-    after: int | None,
-    added: list[int],
-    *,
-    player: str,
-    tries: int = 3,
-) -> None:
-    wanted = ([after] if after is not None else []) + added
-    for attempt in range(tries):
-        window = len(added) + 8
-        container = await client.play_queue(
-            queue_id, center=wanted[0], window=window, player=player
+        container = await client.play_queue_add(
+            queue_id, songs_uri(machine_id, rating_keys), after=after, player=player
         )
-        ids = [int(i["playQueueItemID"]) for i in container.get("Metadata", [])]
-        if _in_order(ids, wanted):
-            return
-        log.warning(
-            "Play queue %s: songs out of order after adding (try %s), putting them right",
-            queue_id,
-            attempt + 1,
-        )
-        # Each song after the one it should follow, from the first on.
-        for i, item_id in enumerate(added):
-            follows = wanted[i] if after is not None else (added[i - 1] if i else None)
-            if follows is None:
-                continue
-            here = ids.index(item_id) if item_id in ids else -1
-            if here <= 0 or ids[here - 1] != follows:
-                await client.play_queue_move(queue_id, item_id, after=follows, player=player)
-                ids = [x for x in ids if x != item_id]
-                ids.insert(ids.index(follows) + 1 if follows in ids else len(ids), item_id)
-    raise QueueOrderError("the tracks couldn't be put in order")
+    added = [int(i) for i in container.get("playQueueAddedItemIDs") or []]
+    if not added:
+        raise PlexError("Nothing was added", 404)
+    return added

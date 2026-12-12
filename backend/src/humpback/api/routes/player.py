@@ -34,7 +34,7 @@ from humpback.api.deps import (
 from humpback.api.routes import shared_libraries
 from humpback.api.routes.library.parts import _cover_of, _originals, cover_rows
 from humpback.api.routes.previews import visible_track
-from humpback.api.routes.servers import get_user_server, server_client
+from humpback.api.routes.servers import get_user_server, playing_client
 from humpback.api.schemas import (
     PLAYER_ID,
     AlbumNeighbourOut,
@@ -68,21 +68,17 @@ from humpback.db.models import (
 from humpback.library.queries import visible
 from humpback.own_client import OwnClient
 from humpback.player import transcode
-from humpback.player.lyrics import RANK
 from humpback.player.lyrics import Kind as LyricsKind
 from humpback.player.lyrics import Line as LyricLine
 from humpback.player.lyrics import from_files as lyrics_from_files
-from humpback.player.lyrics import parse as parse_lyrics
 from humpback.player.queues import (
     Queue,
-    QueueOrderError,
     insert_in_order,
     library_uri,
     queue_lock,
     queue_of,
     songs_uri,
 )
-from humpback.plex.server import PlexServerClient
 from humpback.plex.tv import PlexError
 from humpback.security.crypto import TokenCipher
 
@@ -114,9 +110,9 @@ async def _client(
     settings: SettingsDep,
     http: HttpDep,
     cipher: TokenCipher,
-) -> tuple[UserServer, PlexServerClient]:
+) -> tuple[UserServer, OwnClient]:
     us = await get_user_server(db, user, server_id)
-    return us, server_client(us, cipher, settings, http)
+    return us, playing_client(us, cipher, settings, http)
 
 
 def _plex_failed(exc: PlexError) -> HTTPException:
@@ -218,7 +214,7 @@ async def stream(
 
 async def stream_converted(
     settings: Settings,
-    client: PlexServerClient,
+    client: OwnClient,
     track: Track,
     target: transcode.Target,
     byte_range: str | None,
@@ -274,7 +270,7 @@ async def serve_file(path: Path, media_type: str, byte_range: str | None) -> Str
 
 
 async def stream_file(
-    client: PlexServerClient, track: Track, byte_range: str | None, player: str | None
+    client: OwnClient, track: Track, byte_range: str | None, player: str | None
 ) -> StreamingResponse:
     """A song's file as it is, from Plex, with byte ranges for seeking."""
     rating_key = track.rating_key
@@ -444,9 +440,8 @@ async def levels(
     http: HttpDep,
     cipher: CipherDep,
 ) -> LevelsOut:
-    """A song's loudness along it: from Plex's analysis for a Plex library (none when it
-    hasn't been analysed), read from the file itself for Humpback's own (the first time it's
-    asked for, then kept)."""
+    """A track's loudness along it, read from the file itself (the first time it's asked
+    for, then kept)."""
     us, client = await _client(db, user, server_id, settings, http, cipher)
     await visible_track(db, user, us, rating_key)
     key = (us.server_id, rating_key)
@@ -458,9 +453,9 @@ async def levels(
         if len(_levels) > 2000:  # (the oldest go)
             for old in list(_levels)[:500]:
                 del _levels[old]
-        if not found and us.server.kind != "plex":
+        if not found:
             return LevelsOut(levels=[])  # (not remembered: the file may be readable next time)
-        _levels[key] = found or []
+        _levels[key] = found
     return LevelsOut(levels=_levels[key])
 
 
@@ -474,23 +469,10 @@ async def lyrics(
     http: HttpDep,
     cipher: CipherDep,
 ) -> LyricsOut:
-    """A song's lyrics, timed by the word or the line, or plain: from its own files when the
-    music folder is mapped (Plex doesn't read Lyricsfiles, and may not have the rest), else
-    from Plex."""
-    us, client = await _client(db, user, server_id, settings, http, cipher)
+    """A track's lyrics, timed by the word or the line, or plain: from its own files."""
+    us, _ = await _client(db, user, server_id, settings, http, cipher)
     await visible_track(db, user, us, rating_key)
     kind, lines = await _file_lyrics(db, us.server_id, rating_key)
-    if kind not in ("word", "synced"):
-        try:
-            text = await client.lyrics(rating_key)
-        except PlexError as exc:
-            if kind == "none":
-                raise _plex_failed(exc) from exc
-            text = None
-        if text is not None:
-            plex_kind, plex_lines = parse_lyrics(text)
-            if RANK.index(plex_kind) < RANK.index(kind):
-                kind, lines = plex_kind, plex_lines
     if kind == "none":
         return LyricsOut(kind="none", lines=[])
     return LyricsOut(
@@ -626,10 +608,6 @@ async def add_to_queue(
             queue_id, center=added[0], window=len(added) + 5, player=x_humpback_player
         )
         return await _queue_out(db, us, queue_of(container))
-    except QueueOrderError as exc:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, "The tracks couldn't be put in order"
-        ) from exc
     except PlexError as exc:
         raise _plex_failed(exc) from exc
 
@@ -702,7 +680,7 @@ async def remove_from_queue(
         raise _plex_failed(exc) from exc
 
 
-# --- telling Plex -----------------------------------------------------------------------
+# --- what's playing -----------------------------------------------------------------------
 
 
 @router.post("/timeline", status_code=status.HTTP_204_NO_CONTENT)
@@ -717,18 +695,16 @@ async def timeline(
     request: Request,
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> None:
-    """What the player is doing, as Plexamp tells Plex (about every 15 s while playing). With
-    history off (the player's settings), Plex isn't told: nothing played is recorded (no play
-    in Plex's history, so none in Humpback's, and nothing scrobbled)."""
+    """What the player is doing (about every 15 s while playing): where plays are counted.
+    With history off (the player's settings) nothing is: no play in the history, and nothing
+    scrobbled."""
     if not PlayerSettings.model_validate((user.preferences or {}).get("player") or {}).history:
         return
     _us, client = await _client(db, user, server_id, settings, http, cipher)
-    if isinstance(client, OwnClient):
-        # (Plex sees its players itself; for a library of our own, the play says where.)
-        client.where = own_plays.Where(
-            client=own_plays.player_of(request.headers.get("user-agent")),
-            address=request.client.host if request.client else None,
-        )
+    client.where = own_plays.Where(  # (kept with the play)
+        client=own_plays.player_of(request.headers.get("user-agent")),
+        address=request.client.host if request.client else None,
+    )
     params = {
         "state": body.state,
         "time": body.time_ms,

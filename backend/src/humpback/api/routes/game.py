@@ -17,7 +17,7 @@ from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.auth import load_preferences
 from humpback.api.routes.previews import preview_out, visible_track
-from humpback.api.routes.servers import get_user_server, server_client
+from humpback.api.routes.servers import get_user_server, playing_client, server_client
 from humpback.api.schemas import (
     GameCheckIn,
     GameCheckOut,
@@ -142,7 +142,7 @@ async def pick_song(
         random.shuffle(candidates)
     if not candidates:
         return GameRoundOut(playable=False, reason="no-file", preview=None)
-    client = server_client(us, cipher, settings, http)
+    client = playing_client(us, cipher, settings, http)
     reason = "no-file"
     fallback: GameRoundOut | None = None
     for track in candidates[:MAX_TRIES]:
