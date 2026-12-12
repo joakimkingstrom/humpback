@@ -38,7 +38,7 @@ export const TABS: Tab[] = [
                 slug: 'merges',
                 label: 'Merges',
                 who: 'admin',
-                keywords: 'merged folders merge artists albums listed twice duplicates same take back split',
+                keywords: 'merged merge artists albums listed twice duplicates same take back split',
               },
               {
                 slug: 'unknown',

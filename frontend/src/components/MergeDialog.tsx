@@ -185,7 +185,7 @@ export function MergedCard({ serverId }: { serverId: number }) {
   const back = useTakeBackMerge(serverId)
   const rows = merges.data?.merges ?? []
   return (
-    <Card title="Merged folders">
+    <Card title="Merged artists and albums">
       <p className="mb-2 text-sm text-muted">
         Artists and albums you said are the same (right click one in the library, then Merge with…). Taking one back makes them two again,
         as the files say.
@@ -198,7 +198,7 @@ export function MergedCard({ serverId }: { serverId: number }) {
         rows.length === 0 && <p className="text-sm text-muted">Nothing has been merged.</p>
       )}
       {back.isError && <Notice tone="error">{errorMessage(back.error)}</Notice>}
-      <ul className="divide-y divide-border text-sm" aria-label="Merged folders">
+      <ul className="divide-y divide-border text-sm" aria-label="Merged artists and albums">
         {rows.map((m) => (
           <li key={m.id} className="flex items-center gap-3 py-2">
             <span className="min-w-0 flex-1">
