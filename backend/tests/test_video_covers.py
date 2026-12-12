@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from sqlalchemy import select
 
 from humpback.db import get_sessionmaker
-from humpback.db.models import FolderVideo, Library, MediaFile, User, UserServer
+from humpback.db.models import FolderVideo, Library, LibraryConnection, MediaFile, User
 from humpback.tags.read import is_video_cover
 from humpback.tags.scan import scan_videos, video_folder, walk_all
 from tests.fakes import FakePlex
@@ -47,7 +47,7 @@ async def test_video_covers(
     (ok / "cover.mp4").write_bytes(b"0123456789" * 10)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
-        us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))
+        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
         assert us is not None
         server = await db.get(Library, us.library_id)
         assert server is not None

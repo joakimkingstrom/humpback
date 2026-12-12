@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from sqlalchemy import select
 
 from humpback.db import get_sessionmaker
-from humpback.db.models import Album, AlbumColour, User, UserServer
+from humpback.db.models import Album, AlbumColour, LibraryConnection, User
 from tests.fakes import CSRF, FakePlex
 from tests.own import owner_with_own_library
 
@@ -21,7 +21,7 @@ async def test_backgrounds(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
-        us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))
+        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
         assert us is not None
         thumbs = {a.rating_key: a.thumb for a in await db.scalars(select(Album))}
         # (album, brightness, hue, saturation, lightness)

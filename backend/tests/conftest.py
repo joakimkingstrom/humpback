@@ -103,7 +103,7 @@ def migrated_db() -> None:
     # A person's connection to a library never has the library's own number here, so code
     # that takes one for the other fails a test, not only on a server with several people.
     with psycopg.connect(get_settings().libpq_url, autocommit=True) as conn:
-        conn.execute("ALTER SEQUENCE user_servers_id_seq RESTART WITH 100000")
+        conn.execute("ALTER SEQUENCE library_connections_id_seq RESTART WITH 100000")
 
 
 @pytest.fixture
@@ -115,7 +115,7 @@ async def clean_db(migrated_db: None) -> AsyncIterator[None]:
     async with get_sessionmaker()() as db:
         await db.execute(
             text(
-                "TRUNCATE users, sessions, libraries, user_servers, instance_settings,"
+                "TRUNCATE users, sessions, libraries, library_connections, instance_settings,"
                 " procrastinate_jobs, release_groups, artist_release_checks, song_covers, peers,"
                 " peer_invites, open_servers, open_claims, agreed_claims, census_records,"
                 " map_records, gig_records, about_texts, album_ratings CASCADE"

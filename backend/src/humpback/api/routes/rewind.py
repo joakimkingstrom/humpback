@@ -11,7 +11,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.api.deps import DbDep, UserDep
-from humpback.api.routes.servers import get_user_server
+from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import (
     AppTimeIn,
     RewindGame,
@@ -121,7 +121,7 @@ async def get_rewind(
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "Pick up to ten years, start first."
         )
-    library = (await get_user_server(db, user, library_id)).library_id if library_id else None
+    library = (await get_connection(db, user, library_id)).library_id if library_id else None
     begin = dt.datetime.combine(start, dt.time(), zone)
     finish = min(
         dt.datetime.combine(end + dt.timedelta(days=1), dt.time(), zone), dt.datetime.now(dt.UTC)

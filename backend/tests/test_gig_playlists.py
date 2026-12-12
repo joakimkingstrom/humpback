@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from sqlalchemy import select, update
 
 from humpback.db import get_sessionmaker
-from humpback.db.models import Gig, GigPlaylist, LiveShow, Playlist, User, UserServer
+from humpback.db.models import Gig, GigPlaylist, LibraryConnection, LiveShow, Playlist, User
 from humpback.gigs import playlists as gig_playlists
 from humpback.gigs.playlists import (
     SetSong,
@@ -284,12 +284,12 @@ async def test_deleting_old_gig_playlists(
     now = dt.datetime.now(dt.UTC)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
-        us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))
+        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
         assert user_id is not None and us is not None
         ids = {}
         for name, days_ago in (("old", 20), ("recent", 5), ("mine", None)):
             playlist = Playlist(
-                user_server_id=us.id,
+                connection_id=us.id,
                 schedule="manual",
                 name=name,
                 definition=Definition(tracks=[300], order="listed", limit=None).model_dump(),

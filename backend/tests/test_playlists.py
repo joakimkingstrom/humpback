@@ -16,13 +16,13 @@ from humpback.db import get_sessionmaker
 from humpback.db.models import (
     Album,
     ItemTag,
+    LibraryConnection,
     MediaFile,
     Playlist,
     SongCover,
     Tag,
     TrackAnalysis,
     User,
-    UserServer,
 )
 from humpback.playlists.service import build
 from humpback.tags.read import LYRICS_READER
@@ -170,7 +170,7 @@ async def test_cover_and_lyrics_rules(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
-        us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))
+        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
         assert us is not None
         # Paranoid Android synced, Karma Police plain, Lucky word-synced (and a cover, say);
         # the remaster's file was read before lyrics were looked for.

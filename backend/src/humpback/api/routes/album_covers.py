@@ -40,7 +40,7 @@ from humpback.db.instance import (
     get_fanart_api_key,
     get_tidal_client,
 )
-from humpback.db.models import Album, AlbumCover, Artist, User, UserServer
+from humpback.db.models import Album, AlbumCover, Artist, LibraryConnection, User
 from humpback.library.queries import like_pattern, visible
 from humpback.plex.server import AnyClient
 from humpback.worker import enqueue_cover_sizes
@@ -99,7 +99,7 @@ def _shown(show: str, q: str | None, state: Any, kept: Any) -> list[Any]:
 
 
 async def _album(
-    db: DbDep, user: User, us: UserServer, rating_key: int
+    db: DbDep, user: User, us: LibraryConnection, rating_key: int
 ) -> tuple[Album, str | None]:
     state, cond, where = visible(Album, user.id, us)
     row = (

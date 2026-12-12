@@ -50,7 +50,7 @@ async def test_sonic_neighbours_count_too(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_library(app, plex)
     plex.library.nearest = {101: [102]}
     async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
-        library_id = await db.scalar(text("SELECT library_id FROM user_servers LIMIT 1"))
+        library_id = await db.scalar(text("SELECT library_id FROM library_connections LIMIT 1"))
         assert await sonic.scan(db, http, get_settings(), library_id) == 1
     url = f"/api/libraries/{sid}/library/artist-links"
     hubs = (await owner.get(url, params={"order": "hubs"})).json()

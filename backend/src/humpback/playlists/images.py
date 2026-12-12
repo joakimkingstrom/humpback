@@ -31,7 +31,7 @@ from humpback.artwork.fetch import USER_AGENT, FetchError, fetch
 from humpback.artwork.images import ImageError, hex_rgb, open_image, to_jpeg
 from humpback.config import Settings
 from humpback.db.instance import get_fanart_api_key
-from humpback.db.models import Artist, Playlist, PlaylistArtPreset, UserServer
+from humpback.db.models import Artist, LibraryConnection, Playlist, PlaylistArtPreset
 from humpback.playlists.artwork import ArtStyle, Fit, render
 
 if TYPE_CHECKING:
@@ -401,7 +401,7 @@ async def apply(
     http: httpx.AsyncClient,
     settings: Settings,
     client: AnyClient,
-    us: UserServer,
+    us: LibraryConnection,
     playlist: Playlist,
     songs: list[Song],
 ) -> None:

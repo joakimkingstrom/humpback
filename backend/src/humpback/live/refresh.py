@@ -44,13 +44,13 @@ from humpback.db.instance import (
 from humpback.db.models import (
     Artist,
     ArtistArtwork,
+    LibraryConnection,
     Listen,
     LiveFeed,
     LiveSeen,
     LiveSettings,
     LiveSharing,
     LiveShow,
-    UserServer,
 )
 from humpback.library.queries import plays_of, visible
 from humpback.live import datathistle, feeds, jambase, ticketmaster
@@ -117,7 +117,9 @@ async def listened_artists(
     """Every artist in the user's libraries they've played, most played first (merged across
     servers by MusicBrainz ID, else by name). All time counts Plex's plays or the listen
     history, whichever is higher; a period (`since`) counts the listens in it."""
-    servers = list(await db.scalars(select(UserServer).where(UserServer.user_id == user_id)))
+    servers = list(
+        await db.scalars(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
+    )
     recent = None
     if since is not None:
         recent = (

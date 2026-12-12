@@ -37,7 +37,13 @@ from humpback.db.instance import (
     get_ticketmaster_usage,
     get_tidal_client,
 )
-from humpback.db.models import ListenBrainzLink, LiveFeed, ScrobbleTarget, SyncRun, UserServer
+from humpback.db.models import (
+    LibraryConnection,
+    ListenBrainzLink,
+    LiveFeed,
+    ScrobbleTarget,
+    SyncRun,
+)
 from humpback.history.scrobblers import service_label
 
 router = APIRouter(prefix="/api/status", tags=["health"])
@@ -220,12 +226,14 @@ async def your_connections(db: DbDep, user_id: int) -> list[ConnectionStatus]:
         )
 
     servers = await db.scalars(
-        select(UserServer).where(UserServer.user_id == user_id).order_by(UserServer.id)
+        select(LibraryConnection)
+        .where(LibraryConnection.user_id == user_id)
+        .order_by(LibraryConnection.id)
     )
     for us in servers:
         last = await db.scalar(
             select(SyncRun)
-            .where(SyncRun.user_server_id == us.id, SyncRun.status.in_(("succeeded", "failed")))
+            .where(SyncRun.connection_id == us.id, SyncRun.status.in_(("succeeded", "failed")))
             .order_by(SyncRun.created_at.desc())
             .limit(1)
         )

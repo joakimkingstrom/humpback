@@ -11,7 +11,7 @@ from fastapi import FastAPI
 from sqlalchemy import func, select
 
 from humpback.db import get_sessionmaker
-from humpback.db.models import Listen, UserServer
+from humpback.db.models import LibraryConnection, Listen
 from humpback.worker import capture_connections, capture_plex_plays, schedule_play_capture
 from tests.fakes import CSRF, LASTFM_KEY, FakeLastFm, FakePlex, sign_in
 from tests.test_listens import run_queued_imports
@@ -28,7 +28,7 @@ async def capture() -> list[int]:
     async with get_sessionmaker()() as db:
         ids = [us.id for us in await capture_connections(db)]
     for us_id in ids:
-        await capture_plex_plays.func(user_server_id=us_id)
+        await capture_plex_plays.func(connection_id=us_id)
     return ids
 
 
@@ -62,7 +62,9 @@ async def test_owner_connection_captures_everyones_plays(app: FastAPI, plex: Fak
     owner, friend, sid = await owner_and_friend(app, plex)
 
     async with get_sessionmaker()() as db:
-        owner_us = await db.scalar(select(UserServer.id).where(UserServer.is_owner.is_(True)))
+        owner_us = await db.scalar(
+            select(LibraryConnection.id).where(LibraryConnection.is_owner.is_(True))
+        )
     assert await capture() == [owner_us]  # only the owner's connection is read
     assert await schedule_play_capture() == 1
 

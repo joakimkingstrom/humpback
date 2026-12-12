@@ -15,10 +15,10 @@ from humpback import musicbrainz, unsplash
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.artwork import owner_server
-from humpback.api.routes.servers import get_user_server, server_client
+from humpback.api.routes.servers import get_connection, server_client
 from humpback.artwork.images import ImageError, thumbnail
 from humpback.db.instance import get_fonts, get_unsplash_access_key
-from humpback.db.models import Album, Artist, PlaylistArtPreset, Track, UserServer
+from humpback.db.models import Album, Artist, LibraryConnection, PlaylistArtPreset, Track
 from humpback.playlists import images
 from humpback.playlists.artwork import ArtStyle
 from humpback.plex.server import AnyClient
@@ -86,7 +86,7 @@ async def _check_font(db: DbDep, style: ArtStyle) -> None:
         )
 
 
-async def _preset(db: DbDep, us: UserServer, preset_id: int) -> PlaylistArtPreset:
+async def _preset(db: DbDep, us: LibraryConnection, preset_id: int) -> PlaylistArtPreset:
     preset = await db.get(PlaylistArtPreset, preset_id)
     if preset is None or preset.library_id != us.library_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such preset")
@@ -96,7 +96,7 @@ async def _preset(db: DbDep, us: UserServer, preset_id: int) -> PlaylistArtPrese
 @router.get("/presets", response_model=list[PlaylistArtPresetOut])
 async def list_presets(library_id: int, db: DbDep, user: UserDep) -> list[PlaylistArtPresetOut]:
     """The server's looks for playlist images (a starter set until its owner changes them)."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     return [_out(p) for p in await images.presets(db, us.library_id)]
 
 
@@ -172,7 +172,9 @@ async def sample_covers(db: DbDep, client: AnyClient, library_id: int) -> list[b
     return await images.album_covers(client, [t for t in thumbs if t])
 
 
-async def covers_of(db: DbDep, client: AnyClient, us: UserServer, songs: list[int]) -> list[bytes]:
+async def covers_of(
+    db: DbDep, client: AnyClient, us: LibraryConnection, songs: list[int]
+) -> list[bytes]:
     """The covers of these tracks' albums (each once, in the tracks' order, up to nine)."""
     rows = (
         await db.execute(
@@ -223,7 +225,7 @@ async def preview(
     cipher: CipherDep,
 ) -> ArtPreviewOut:
     """An image in a style, for a name: what it looks like, and whether the name fits."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     covers: list[bytes] = []
     photo: bytes | None = None
     photos = 0
@@ -284,7 +286,7 @@ async def upload(
     library_id: int, request: Request, db: DbDep, user: UserDep, settings: SettingsDep
 ) -> ArtUploadOut:
     """Upload an image for a playlist (the raw bytes as the request body): cropped to a square."""
-    await get_user_server(db, user, library_id)
+    await get_connection(db, user, library_id)
     data = bytearray()
     async for chunk in request.stream():
         data.extend(chunk)
@@ -315,7 +317,7 @@ async def artist_photos(
     artist_key: Annotated[int, Query()],
 ) -> list[ArtistPhotoOut]:
     """An artist's photos on fanart.tv, to choose one for a playlist's image."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     mbid = await artist_mbid(db, us.library_id, artist_key)
     urls = await images.artist_photos(db, http, settings, mbid) if mbid else []
     return [
@@ -343,7 +345,7 @@ async def artist_photo(
     url: Annotated[str, Query(max_length=500)],
 ) -> Response:
     """A small version of a fanart.tv photo (fanart.tv's own preview), for choosing one."""
-    await get_user_server(db, user, library_id)
+    await get_connection(db, user, library_id)
     if not url.startswith(images.FANART_ASSETS):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not a fanart.tv photo")
     small = url.replace("/fanart/", "/preview/", 1)
@@ -393,7 +395,7 @@ async def search_unsplash(
     page: Annotated[int, Query(ge=1, le=50)] = 1,
 ) -> UnsplashSearchOut:
     """Photos on Unsplash for a playlist's image."""
-    await get_user_server(db, user, library_id)
+    await get_connection(db, user, library_id)
     key, _ = await get_unsplash_access_key(db, settings)
     if not key:
         return UnsplashSearchOut(configured=False, results=[], pages=0)
@@ -416,7 +418,7 @@ async def unsplash_chosen(
     http: HttpDep,
 ) -> Response:
     """Tell Unsplash a photo was chosen (it counts downloads), as its guidelines ask."""
-    await get_user_server(db, user, library_id)
+    await get_connection(db, user, library_id)
     key, _ = await get_unsplash_access_key(db, settings)
     if key:
         try:

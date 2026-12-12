@@ -34,11 +34,11 @@ from humpback.db.models import (
     ArtworkJob,
     FileScan,
     Library,
+    LibraryConnection,
     MediaFile,
     MusicFolder,
     Track,
     User,
-    UserServer,
 )
 from humpback.notifications import Problem, raise_problem
 
@@ -87,7 +87,7 @@ async def save(
 
 
 async def _new(
-    db: AsyncSession, model: Any, us: UserServer, since: dt.datetime, own: bool = False
+    db: AsyncSession, model: Any, us: LibraryConnection, since: dt.datetime, own: bool = False
 ) -> list[Any]:
     when = model.first_seen_at if own else model.added_at
     found = select(model).where(
@@ -134,9 +134,9 @@ async def act(
     if not (choices.logos or choices.covers or choices.lyrics) or choices.since is None:
         return {}
     us = await db.scalar(
-        select(UserServer)
-        .where(UserServer.library_id == library_id, UserServer.is_owner)
-        .order_by(UserServer.id)
+        select(LibraryConnection)
+        .where(LibraryConnection.library_id == library_id, LibraryConnection.is_owner)
+        .order_by(LibraryConnection.id)
         .limit(1)
     )
     server = await db.get(Library, library_id)
@@ -254,10 +254,10 @@ async def act(
     return done
 
 
-def _artwork(us: UserServer, kind: str, params: dict[str, Any]) -> ArtworkJob:
+def _artwork(us: LibraryConnection, kind: str, params: dict[str, Any]) -> ArtworkJob:
     return ArtworkJob(
         library_id=us.library_id,
-        user_server_id=us.id,
+        connection_id=us.id,
         kind=kind,
         status="queued",
         params=params,

@@ -42,6 +42,7 @@ from humpback.db.models import (
     Artist,
     ItemTag,
     Library,
+    LibraryConnection,
     LibrarySection,
     Peer,
     PeerLibrary,
@@ -51,7 +52,6 @@ from humpback.db.models import (
     TrackAnalysis,
     User,
     UserItemState,
-    UserServer,
 )
 from humpback.db.models.base import utcnow
 from humpback.federation import pairing, signing
@@ -247,7 +247,7 @@ async def leave(db: AsyncSession, share: PeerShare) -> None:
     await settle(db)
 
 
-def view(us: UserServer) -> str:
+def view(us: LibraryConnection) -> str:
     """What someone sees of the libraries shared with them: "all" (theirs and the shared
     ones, as one library), "mine" (only their own server's), or "none" (nothing's shared)."""
     if SECTION in us.music_section_keys:
@@ -255,7 +255,7 @@ def view(us: UserServer) -> str:
     return "mine" if us.without_shared else "none"
 
 
-async def show(db: AsyncSession, us: UserServer, on: bool) -> bool:
+async def show(db: AsyncSession, us: LibraryConnection, on: bool) -> bool:
     """Everything, or only one's own server's music: the shared libraries stay accepted
     either way. False when nothing is shared with them. The caller commits."""
     if view(us) == "none":
@@ -355,7 +355,9 @@ async def settle(db: AsyncSession) -> None:
     having = set(
         await db.scalars(select(PeerShare.user_id).where(PeerShare.accepted_at.is_not(None)))
     )
-    for us in await db.scalars(select(UserServer).where(UserServer.library_id == sid)):
+    for us in await db.scalars(
+        select(LibraryConnection).where(LibraryConnection.library_id == sid)
+    ):
         if us.user_id not in having:
             us.without_shared = False  # (nothing to leave out: the next one shared shows)
         keys = [key for key in us.music_section_keys if key != SECTION]

@@ -14,10 +14,10 @@ from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.models import (
     Library,
+    LibraryConnection,
     SonicImport,
     SonicNeighbour,
     SonicScan,
-    UserServer,
 )
 from tests.fakes import FakePlex
 from tests.test_sonic_file import _folder, _read, results_file
@@ -63,7 +63,7 @@ async def test_sounds_like_on_a_library_of_our_own(
         assert await sonic_artists.scan_due(db, data_dir) == {}
         # (Say it were a library of our own.)
         await db.execute(update(Library).values(kind="own"))
-        await db.execute(update(UserServer).values(connection_kind="own"))
+        await db.execute(update(LibraryConnection).values(connection_kind="own"))
         await db.commit()
         assert await sonic_artists.scan_due(db, data_dir) == {library_id: 6}
         links = await db.execute(

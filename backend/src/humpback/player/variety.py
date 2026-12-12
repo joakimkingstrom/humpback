@@ -19,7 +19,7 @@ from collections.abc import Callable, Sequence
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback.db.models import UserItemState, UserServer
+from humpback.db.models import LibraryConnection, UserItemState
 
 RECENT_DAYS = 14
 # How likely a track heard this long ago is, against one not heard lately.
@@ -28,7 +28,7 @@ CLOSEST = 5  # a "closest" pick is drawn from this many
 
 
 async def heard_lately(
-    db: AsyncSession, us: UserServer, user_id: int, now: dt.datetime | None = None
+    db: AsyncSession, us: LibraryConnection, user_id: int, now: dt.datetime | None = None
 ) -> dict[int, float]:
     """The tracks heard in the last fortnight, each with how likely it is to be picked again
     (against 1 for the rest)."""

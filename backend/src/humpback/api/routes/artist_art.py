@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from humpback import artist_art, discover_art
 from humpback.api.deps import DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.routes.artwork import MAX_UPLOAD, candidates_out, get_artist, owner_server
-from humpback.api.routes.servers import get_user_server
+from humpback.api.routes.servers import get_connection
 from humpback.api.schemas.artwork import CandidatesOut
 from humpback.db.instance import get_cover_sources_off
 
@@ -325,7 +325,7 @@ async def artist_fanart(
     """The artist's header picture or logo: the one the owner chose for it, else fanart.tv's
     the most liked (404: none, or fanart.tv isn't set up). Checked with the server each time
     it's shown, since the owner can change it."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     artist = await get_artist(db, user, us, rating_key)
     body = await artist_art.picture(db, http, settings, artist, kind)
     if body is None:

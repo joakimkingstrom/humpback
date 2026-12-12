@@ -455,7 +455,7 @@ async def test_plex_only_jobs_leave_it_alone(app: FastAPI, plex: FakePlex, folde
         assert own is not None
         assert all(us.library_id != own.id for us in await capture_connections(db))
     runs = await _rows(
-        "SELECT count(*) FROM sync_runs r JOIN user_servers us ON us.id = r.user_server_id"
+        "SELECT count(*) FROM sync_runs r JOIN library_connections us ON us.id = r.connection_id"
         " WHERE us.connection_kind = 'own'"
     )
     assert runs[0][0] == 0
@@ -523,7 +523,7 @@ async def test_ratings_and_plays_come_over_from_plex(
 
     async with get_sessionmaker()() as db:
         connection = await db.scalar(
-            text("SELECT id FROM user_servers WHERE library_id = :s"), {"s": theirs}
+            text("SELECT id FROM library_connections WHERE library_id = :s"), {"s": theirs}
         )
         left_out = [
             {"kind": "artist", "key": artist, "name": "Them"},
@@ -538,7 +538,7 @@ async def test_ratings_and_plays_come_over_from_plex(
         ):
             db.add(
                 RadioStation(
-                    user_server_id=connection,
+                    connection_id=connection,
                     name=name,
                     spec=spec(kind, ref, left_out if kind == "artist" else None),
                     rules={},
@@ -672,7 +672,7 @@ async def test_ratings_and_plays_come_over_from_plex(
     ) == [("Portishead", False), ("Somebody Else", False), ("Tricky", True)]
     came = await _rows(
         "SELECT r.name, r.spec, a.title, r.ready_made FROM radio_stations r"
-        " JOIN user_servers us ON us.id = r.user_server_id"
+        " JOIN library_connections us ON us.id = r.connection_id"
         " JOIN libraries s ON s.id = us.library_id AND s.kind = 'own'"
         " JOIN artists a ON a.library_id = us.library_id"
         " AND a.rating_key = (r.spec->'source'->>'ref')::bigint"

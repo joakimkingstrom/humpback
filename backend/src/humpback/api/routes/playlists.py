@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from humpback import tidal
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
-from humpback.api.routes.servers import get_user_server, writing_client
+from humpback.api.routes.servers import get_connection, writing_client
 from humpback.api.schemas import (
     PlaylistAddIn,
     PlaylistDetail,
@@ -39,7 +39,7 @@ from humpback.api.schemas import (
 )
 from humpback.config import Settings
 from humpback.db.instance import get_spotify_app, get_tidal_client
-from humpback.db.models import Album, Artist, Playlist, SonicNeighbour, Track, UserServer
+from humpback.db.models import Album, Artist, LibraryConnection, Playlist, SonicNeighbour, Track
 from humpback.errors import LibraryError
 from humpback.library.queries import visible
 from humpback.library_client import LibraryClient
@@ -87,7 +87,7 @@ def _track(r: Any) -> SeedTrack:
     )
 
 
-def _scope(us: UserServer) -> dict[str, Any]:
+def _scope(us: LibraryConnection) -> dict[str, Any]:
     return {
         "user_id": us.user_id,
         "library_id": us.library_id,
@@ -133,9 +133,9 @@ def _out(p: Playlist) -> PlaylistOut:
     )
 
 
-async def _get(db: DbDep, us: UserServer, playlist_id: int) -> Playlist:
+async def _get(db: DbDep, us: LibraryConnection, playlist_id: int) -> Playlist:
     playlist = await db.scalar(
-        select(Playlist).where(Playlist.id == playlist_id, Playlist.user_server_id == us.id)
+        select(Playlist).where(Playlist.id == playlist_id, Playlist.connection_id == us.id)
     )
     if playlist is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Playlist not found")
@@ -152,7 +152,7 @@ async def search(
     user: UserDep,
     q: Annotated[str, Query(min_length=1, max_length=100)],
 ) -> PlaylistSearchOut:
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     artists, tracks = await builder.search(db, q=q.strip(), **_scope(us))
     return PlaylistSearchOut(
         artists=[_artist(a) for a in artists], tracks=[_track(t) for t in tracks]
@@ -162,7 +162,7 @@ async def search(
 @router.get("/tag-artists", response_model=list[SeedArtist])
 async def tag_artists(library_id: int, tag_id: int, db: DbDep, user: UserDep) -> list[SeedArtist]:
     """A genre's or mood's top 10 artists, to start a playlist from."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     rows = await builder.top_artists_for_tag(db, tag_id=tag_id, **_scope(us))
     return [_artist(r) for r in rows]
 
@@ -179,7 +179,7 @@ async def suggestions(
     tracks: KeyList = [],  # noqa: B006
 ) -> PlaylistSuggestionsOut:
     """Artists similar to the chosen ones, and sonically similar artists and songs."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     scope = _scope(us)
     similar = await builder.similar_artists(db, artists=artists, **scope)
 
@@ -225,7 +225,7 @@ async def suggestions(
 async def preview(
     library_id: int, definition: Definition, db: DbDep, user: UserDep
 ) -> PlaylistPreviewOut:
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     songs, matched = await select_songs(db, us, definition, random.Random())  # noqa: S311
     summary = summarise(songs)
     return PlaylistPreviewOut(
@@ -255,9 +255,9 @@ async def preview(
 
 @router.get("", response_model=list[PlaylistOut])
 async def list_playlists(library_id: int, db: DbDep, user: UserDep) -> list[PlaylistOut]:
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     rows = await db.scalars(
-        select(Playlist).where(Playlist.user_server_id == us.id).order_by(Playlist.name)
+        select(Playlist).where(Playlist.connection_id == us.id).order_by(Playlist.name)
     )
     return [_out(p) for p in rows]
 
@@ -275,11 +275,11 @@ async def plex_playlists(
 ) -> list[PlexPlaylistOut]:
     """Your audio playlists in Plex that aren't Humpback's own (those are in the list
     above): made in Plex or Plexamp, or imported from a file or a link."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     ours = set(
         await db.scalars(
             select(Playlist.playlist_key).where(
-                Playlist.user_server_id == us.id, Playlist.playlist_key.is_not(None)
+                Playlist.connection_id == us.id, Playlist.playlist_key.is_not(None)
             )
         )
     )
@@ -314,9 +314,9 @@ async def adopt_plex_playlist(
 ) -> PlaylistOut:
     """Bring one of your regular Plex playlists into Humpback: the same playlist (nothing
     is copied or changed in Plex), its tracks kept in their order, to edit like any other."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     if await db.scalar(
-        select(Playlist.id).where(Playlist.user_server_id == us.id, Playlist.playlist_key == key)
+        select(Playlist.id).where(Playlist.connection_id == us.id, Playlist.playlist_key == key)
     ):
         raise HTTPException(status.HTTP_409_CONFLICT, "That playlist is in Humpback already.")
     try:
@@ -346,7 +346,7 @@ async def adopt_plex_playlist(
     definition = Definition(tracks=keys, order="listed", limit=None)
     songs, matched = await select_songs(db, us, definition, random.Random())  # noqa: S311
     playlist = Playlist(
-        user_server_id=us.id,
+        connection_id=us.id,
         name=str(found["title"])[:200],
         description=(found.get("summary") or "").strip() or None,
         definition=definition.model_dump(),
@@ -374,7 +374,7 @@ async def playlist_image(
     library_id: int, playlist_id: int, db: DbDep, user: UserDep, settings: SettingsDep
 ) -> Response:
     """The image last uploaded to Plex for the playlist (by Humpback)."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     playlist = await _get(db, us, playlist_id)
     try:
         body = await asyncio.to_thread(images.built_path(settings, playlist.id).read_bytes)
@@ -390,7 +390,7 @@ async def playlist_songs(
     library_id: int, playlist_id: int, db: DbDep, user: UserDep
 ) -> PlaylistSongsOut:
     """The songs of the last build, in the playlist's order (only those the person can see)."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     playlist = await _get(db, us, playlist_id)
     keys = [int(k) for k in playlist.song_keys or []]
     if not keys:
@@ -437,7 +437,7 @@ async def playlist_songs(
 async def get_playlist(
     library_id: int, playlist_id: int, db: DbDep, user: UserDep
 ) -> PlaylistDetail:
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     playlist = await _get(db, us, playlist_id)
     definition = playlist.definition or {}
     artist_keys = [int(k) for k in definition.get("artists", [])]
@@ -481,8 +481,8 @@ async def create_playlist(
     library_id: int, body: PlaylistIn, db: DbDep, user: UserDep
 ) -> PlaylistOut:
     """Save a playlist and build it in Plex (in the background)."""
-    us = await get_user_server(db, user, library_id)
-    playlist = Playlist(user_server_id=us.id)
+    us = await get_connection(db, user, library_id)
+    playlist = Playlist(connection_id=us.id)
     _apply(playlist, body)
     db.add(playlist)
     return await _save_and_build(db, playlist)
@@ -493,7 +493,7 @@ async def update_playlist(
     library_id: int, playlist_id: int, body: PlaylistIn, db: DbDep, user: UserDep
 ) -> PlaylistOut:
     """Change a playlist and rebuild it (its songs are replaced in place in Plex)."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     playlist = await _get(db, us, playlist_id)
     if playlist.status == "running":
         raise HTTPException(status.HTTP_409_CONFLICT, "This playlist is being built; try again.")
@@ -515,7 +515,7 @@ async def add_songs(
     """Add songs to a playlist (the menu's "Add to a playlist"): they go on the end of it in
     Plex now (nothing's rebuilt, so its order stays), and among the songs it always has, so
     a refresh keeps them. Songs it already has, or that you can't see, are left out."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     playlist = await _get(db, us, playlist_id)
     if playlist.status == "running":
         raise HTTPException(status.HTTP_409_CONFLICT, "This playlist is being built; try again.")
@@ -583,7 +583,7 @@ async def set_songs(
 ) -> PlaylistOut:
     """The tracks of a playlist made by hand, in their new order: how one is taken out or
     moved. (A playlist made from rules is changed by its rules.)"""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     playlist = await _get(db, us, playlist_id)
     if playlist.status in ACTIVE:
         raise HTTPException(status.HTTP_409_CONFLICT, "This playlist is being built; try again.")
@@ -612,7 +612,7 @@ async def set_songs(
 async def rebuild_playlist(
     library_id: int, playlist_id: int, db: DbDep, user: UserDep
 ) -> PlaylistOut:
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     playlist = await _get(db, us, playlist_id)
     if playlist.status in ACTIVE:
         return _out(playlist)
@@ -633,7 +633,7 @@ async def export_m3u(
 ) -> PlainTextResponse:
     """The songs of the last build as an M3U8 (UTF-8) file, for other players. Paths are as Plex
     sees them, or relative to the music library's root folder."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     playlist = await _get(db, us, playlist_id)
     if not playlist.song_keys:
         raise HTTPException(status.HTTP_409_CONFLICT, "Build the playlist first.")
@@ -657,7 +657,7 @@ async def delete_playlist(
     from_plex: bool = True,
 ) -> Response:
     """Delete the playlist here, and (by default) in Plex too."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     playlist = await _get(db, us, playlist_id)
     if from_plex:
         try:
@@ -691,7 +691,7 @@ async def preview_import(
 ) -> PlaylistImportPreviewOut:
     """Read a playlist file (CSV such as Exportify's, M3U, JSPF) and match its songs to the
     library on this server. Nothing is made until it's confirmed."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     body = await request.body()
     if len(body) > MAX_FILE:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Files can be up to 5 MB.")
@@ -703,7 +703,7 @@ async def preview_import(
 
 
 async def _preview(
-    db: DbDep, user_id: int, us: UserServer, name: str | None, entries: list[imports.Entry]
+    db: DbDep, user_id: int, us: LibraryConnection, name: str | None, entries: list[imports.Entry]
 ) -> PlaylistImportPreviewOut:
     matches = await imports.match(db, user_id, us, entries)
     songs = [
@@ -736,7 +736,7 @@ async def preview_spotify(
     http: HttpDep,
 ) -> PlaylistImportPreviewOut:
     """Read a public Spotify playlist (its link) and match its songs, like a file."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     app = await get_spotify_app(db, settings)
     if app is None:
         raise HTTPException(
@@ -768,7 +768,7 @@ async def preview_tidal(
     http: HttpDep,
 ) -> PlaylistImportPreviewOut:
     """Read a public Tidal playlist (its link) and match its songs, like a file."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     client = await get_tidal_client(db, settings)
     if client is None:
         raise HTTPException(
@@ -799,7 +799,7 @@ async def create_import(
     http: HttpDep,
 ) -> PlaylistImportOut:
     """Make the imported playlist in Plex (under the user's own account), songs in order."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     state, cond, where = visible(Track, user.id, us)
     allowed = set(
         await db.scalars(

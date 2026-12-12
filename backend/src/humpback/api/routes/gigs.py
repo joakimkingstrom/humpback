@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from humpback.api.deps import DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.live import _show
-from humpback.api.routes.servers import get_user_server
+from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import (
     GigArtistOut,
     GigFromLiveIn,
@@ -37,7 +37,7 @@ from humpback.api.schemas import (
     SetlistSearchOut,
 )
 from humpback.db.instance import get_setlistfm_api_key
-from humpback.db.models import Artist, Gig, GigPlaylist, LiveShow, Playlist, UserServer
+from humpback.db.models import Artist, Gig, GigPlaylist, LibraryConnection, LiveShow, Playlist
 from humpback.gigs import imports
 from humpback.gigs.places import PlaceError, search_places
 from humpback.gigs.service import (
@@ -356,9 +356,9 @@ async def gig_playlists(db: DbDep, user: UserDep, settings: SettingsDep) -> GigP
     key, _ = await get_setlistfm_api_key(db, settings)
     rows = (
         await db.execute(
-            select(GigPlaylist, Playlist, UserServer.library_id)
+            select(GigPlaylist, Playlist, LibraryConnection.library_id)
             .outerjoin(Playlist, Playlist.id == GigPlaylist.playlist_id)
-            .outerjoin(UserServer, UserServer.id == Playlist.user_server_id)
+            .outerjoin(LibraryConnection, LibraryConnection.id == Playlist.connection_id)
             .where(GigPlaylist.user_id == user.id)
             .order_by(GigPlaylist.gig_date.desc(), GigPlaylist.kind)
             .limit(20)
@@ -549,7 +549,7 @@ async def setlistfm_search(
 async def artist_gigs(library_id: int, rating_key: int, db: DbDep, user: UserDep) -> list[GigOut]:
     """The gigs you've been to where a library artist played, newest first (matched by the
     library link, or by name for gigs added before the artist was in the library)."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     artist = await db.get(Artist, (us.library_id, rating_key))
     if artist is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Artist not found")

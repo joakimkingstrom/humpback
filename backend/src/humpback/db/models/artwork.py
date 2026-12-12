@@ -65,7 +65,9 @@ class ArtworkJob(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     # The owner's connection the job uses (and who started it).
-    user_server_id: Mapped[int] = mapped_column(ForeignKey("user_servers.id", ondelete="CASCADE"))
+    connection_id: Mapped[int] = mapped_column(
+        ForeignKey("library_connections.id", ondelete="CASCADE")
+    )
     kind: Mapped[str] = mapped_column(String(16))  # fanart | export | import
     status: Mapped[str] = mapped_column(String(16), default="queued")
     params: Mapped[dict[str, Any]] = mapped_column(default=dict)

@@ -11,7 +11,7 @@ from typing import Any
 from sqlalchemy import Select, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback.db.models import Album, Artist, ItemTag, Tag, Track, UserItemState, UserServer
+from humpback.db.models import Album, Artist, ItemTag, LibraryConnection, Tag, Track, UserItemState
 from humpback.library.queries import visible
 from humpback.subsonic.respond import Failed
 
@@ -40,7 +40,7 @@ TYPES = {
 @dataclass(frozen=True)
 class Reader:
     db: AsyncSession
-    us: UserServer
+    us: LibraryConnection
     user_id: int
 
     @property

@@ -11,7 +11,7 @@ from fastapi import FastAPI
 from sqlalchemy import select, update
 
 from humpback.db import get_sessionmaker
-from humpback.db.models import User, UserItemState, UserServer
+from humpback.db.models import LibraryConnection, User, UserItemState
 from humpback.player.variety import along, closest, draw, heard_lately, popularity_weight
 from tests.fakes import FakePlex
 from tests.own import owner_with_own_library
@@ -51,7 +51,7 @@ async def test_heard_lately(app: FastAPI, plex: FakePlex) -> None:
     now = dt.datetime(2026, 12, 4, 12, tzinfo=dt.UTC)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
-        us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))
+        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
         assert us is not None and user_id is not None
         for key, days in ((300, 1), (301, 5), (302, 10), (303, 40)):
             await db.execute(

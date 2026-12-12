@@ -20,9 +20,9 @@ from humpback.db import get_sessionmaker
 from humpback.db.models import (
     AlbumCover,
     ArtworkJob,
+    LibraryConnection,
     ListenImport,
     TagChangeSet,
-    UserServer,
 )
 from humpback.history import lastfm_import
 from humpback.plex.server import client_for
@@ -237,13 +237,13 @@ async def test_cancelling_artwork_puts_the_old_pictures_back(app: FastAPI, plex:
     owner, sid = await owner_with_own_library(app)
     # OK Computer's cover: its files' own; then a job chooses a new one.
     async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
-        us = await db.scalar(select(UserServer).where(UserServer.library_id == sid))
+        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.library_id == sid))
         assert us is not None
         library_id = us.library_id
         db.add(AlbumCover(library_id=library_id, rating_key=200, source="plex"))
         job = ArtworkJob(
             library_id=library_id,
-            user_server_id=us.id,
+            connection_id=us.id,
             kind="covers",
             status="running",
             started_at=dt.datetime.now(dt.UTC),

@@ -21,11 +21,11 @@ from humpback.artwork import jobs as artwork_jobs
 from humpback.db.models import (
     ArtworkJob,
     FileScan,
+    LibraryConnection,
     ListenImport,
     TagChange,
     TagChangeSet,
     User,
-    UserServer,
 )
 from humpback.history.store import stopped_import
 from humpback.job_list import Job, jobs_for
@@ -47,10 +47,10 @@ MODELS: dict[str, Any] = {
 async def _owns_server(db: DbDep, user: User, library_id: int) -> bool:
     return (
         await db.scalar(
-            select(UserServer.id).where(
-                UserServer.user_id == user.id,
-                UserServer.library_id == library_id,
-                UserServer.is_owner.is_(True),
+            select(LibraryConnection.id).where(
+                LibraryConnection.user_id == user.id,
+                LibraryConnection.library_id == library_id,
+                LibraryConnection.is_owner.is_(True),
             )
         )
         is not None
@@ -163,7 +163,7 @@ async def _wind_up(
             forgotten = await forget_run(db, job)
             return f"Cancelled: what it found for {forgotten} files was forgotten."
         return "Stopped."
-    us = await db.get(UserServer, job.user_server_id)
+    us = await db.get(LibraryConnection, job.connection_id)
     return await artwork_jobs.wind_up(
         db, http, settings, job, us, JobStopped("cancel" if cancel else "stop")
     )

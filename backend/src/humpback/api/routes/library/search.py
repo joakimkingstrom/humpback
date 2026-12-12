@@ -11,7 +11,7 @@ from sqlalchemy.orm import aliased
 
 from humpback.api.deps import DbDep, UserDep
 from humpback.api.routes.library.base import router
-from humpback.api.routes.servers import get_user_server
+from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import LibrarySearchOut, SearchHit
 from humpback.db.models import Album, Artist, Track
 from humpback.library.queries import like_pattern, visible
@@ -28,7 +28,7 @@ async def search_library(
 ) -> LibrarySearchOut:
     """Artists, albums and songs whose names contain the text (names starting with it first,
     then the most popular), for the header's search."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     like = like_pattern(q.strip())
     starts = f"{like[1:]}"  # the text, then anything
 

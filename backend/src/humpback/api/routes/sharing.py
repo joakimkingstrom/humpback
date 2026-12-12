@@ -32,7 +32,7 @@ from humpback.api.deps import (
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.player import stream_converted, stream_file
 from humpback.api.routes.previews import visible_track
-from humpback.api.routes.servers import get_user_server, playing_client, server_client
+from humpback.api.routes.servers import get_connection, playing_client, server_client
 from humpback.api.schemas import (
     ListenedIn,
     MixLook,
@@ -52,12 +52,12 @@ from humpback.db.instance import get_fonts
 from humpback.db.models import (
     Album,
     Artist,
+    LibraryConnection,
     Playlist,
     ShareLink,
     ShareVisitor,
     Track,
     User,
-    UserServer,
 )
 from humpback.errors import LibraryError
 from humpback.library.queries import visible
@@ -153,7 +153,7 @@ async def make_share(
     """A public link to an album or a song of the user's."""
     if not _out(settings, await sharing.get_settings(db)).enabled:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Public links are off")
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     songs: list[int] | None = None
     picture: bytes | None = None
     if body.kind in ("tape", "cd"):
@@ -163,7 +163,7 @@ async def make_share(
             )
         if body.rating_key:  # (made from a playlist; 0: from scratch)
             playlist = await db.get(Playlist, body.rating_key)
-            if playlist is None or playlist.user_server_id != us.id:
+            if playlist is None or playlist.connection_id != us.id:
                 raise HTTPException(status.HTTP_404_NOT_FOUND, "Playlist not found")
         songs = await mix_songs(db, user, us, body.kind, body.songs, body.look.side_a)
         picture = await mix_picture(body.picture) if body.picture else None
@@ -185,7 +185,7 @@ async def make_share(
         token_hash=sharing.token_hash(token),
         token_enc=sharing.seal_token(cipher, token),
         user_id=user.id,
-        user_server_id=us.id,
+        connection_id=us.id,
         kind=body.kind,
         rating_key=body.rating_key,
         title=title,
@@ -203,7 +203,7 @@ async def make_share(
 async def mix_songs(
     db: AsyncSession,
     user: User,
-    us: UserServer,
+    us: LibraryConnection,
     kind: str,
     keys: list[int],
     side_a: int | None = None,
@@ -312,7 +312,9 @@ async def revoke_share(share_id: int, db: DbDep, user: UserDep) -> Response:
 # --- what a link's page uses (no login) -------------------------------------------------------
 
 
-async def _live(db: AsyncSession, settings: Settings, token: str) -> tuple[ShareLink, UserServer]:
+async def _live(
+    db: AsyncSession, settings: Settings, token: str
+) -> tuple[ShareLink, LibraryConnection]:
     """The link, if it still works (public links on, not revoked, not expired)."""
     gone = HTTPException(status.HTTP_404_NOT_FOUND, "This link doesn't work any more")
     if len(token) > 64 or not _out(settings, await sharing.get_settings(db)).enabled:
@@ -324,13 +326,13 @@ async def _live(db: AsyncSession, settings: Settings, token: str) -> tuple[Share
         raise gone
     if link.expires_at is not None and link.expires_at <= dt.datetime.now(dt.UTC):
         raise gone
-    us = await db.get(UserServer, link.user_server_id)
+    us = await db.get(LibraryConnection, link.connection_id)
     if us is None:
         raise gone
     return link, us
 
 
-async def _tracks(db: AsyncSession, link: ShareLink, us: UserServer) -> list[Track]:
+async def _tracks(db: AsyncSession, link: ShareLink, us: LibraryConnection) -> list[Track]:
     """Its songs, as its maker can see them (an album's in order, a mix's as it was made)."""
     state, cond, where = visible(Track, link.user_id, us)
     if link.songs is not None:

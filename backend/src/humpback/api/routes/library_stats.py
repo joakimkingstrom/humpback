@@ -18,7 +18,7 @@ from sqlalchemy import and_, case, extract, func, literal, or_, select, text
 
 from humpback.api.deps import DbDep, UserDep
 from humpback.api.routes.library.base import artist_summary
-from humpback.api.routes.servers import get_user_server
+from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import (
     AlbumColourOut,
     ArtistCountriesOut,
@@ -48,10 +48,10 @@ from humpback.db.models import (
     AlbumColour,
     Artist,
     Gig,
+    LibraryConnection,
     MediaFile,
     SongCover,
     Track,
-    UserServer,
 )
 from humpback.gigs.seen_live import seen_live
 from humpback.library.queries import album_count, plays_of, visible
@@ -80,7 +80,7 @@ def _months(first: str, last: str) -> list[str]:
 async def library_stats(library_id: int, db: DbDep, user: UserDep) -> LibraryStatsOut:
     """Totals, the library's growth (by when things were added to Plex, month by month)
     and albums per decade (by release year)."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     added: dict[str, dict[str, int]] = {}
     totals: dict[str, int] = {}
     for name, model in (("artists", Artist), ("albums", Album), ("tracks", Track)):
@@ -144,7 +144,7 @@ async def released(
 ) -> ReleasedOut:
     """A decade's albums by year, or a year's by month (albums with only a year count as
     "month unknown", month 0), with the year's albums listed."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     state, cond, where = visible(Album, user.id, us)
     if year is not None:
         month = func.coalesce(extract("month", Album.released), 0)
@@ -207,7 +207,7 @@ async def name_words(
     limit: int = Query(default=100, ge=10, le=300),
 ) -> list[WordCount]:
     """The most common words in artist, album or song names (in how many names each is)."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     model: type[Artist] | type[Album] | type[Track] = (
         Artist if kind == "artist" else Album if kind == "album" else Track
     )
@@ -228,7 +228,7 @@ async def name_words(
 
 
 async def _artist_countries(
-    db: DbDep, user_id: int, us: UserServer
+    db: DbDep, user_id: int, us: LibraryConnection
 ) -> tuple[dict[int, str], int, int]:
     """The visible artists' countries, how many have none (yet) and how many wait for a
     MusicBrainz lookup."""
@@ -247,7 +247,7 @@ async def _artist_countries(
 async def artist_countries(library_id: int, db: DbDep, user: UserDep) -> ArtistCountriesOut:
     """Artists per country: Plex's country for the artist, else MusicBrainz's (looked up a
     few hundred an hour by the worker)."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     found, unknown, pending = await _artist_countries(db, user.id, us)
     per: dict[str, int] = {}
     for code in found.values():
@@ -270,7 +270,7 @@ async def country_artists(
     code: str = Path(pattern=r"^[A-Za-z]{2}$"),
 ) -> list[ArtistSummary]:
     """A country's artists, most played first."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     found, _unknown, _pending = await _artist_countries(db, user.id, us)
     keys = [k for k, c in found.items() if c == code.upper()]
     if not keys:
@@ -290,7 +290,7 @@ ColourName = CoverFamily
 Coloured = tuple[str, float, float, str, int, str, str | None, str | None]
 
 
-async def _coloured(db: DbDep, user_id: int, us: UserServer) -> tuple[list[Coloured], int]:
+async def _coloured(db: DbDep, user_id: int, us: LibraryConnection) -> tuple[list[Coloured], int]:
     """Visible albums with a cover colour, as (family, hue, lightness, hex, album, artist),
     and how many covers are still to be looked at."""
     state, cond, where = visible(Album, user_id, us)
@@ -341,7 +341,7 @@ async def _coloured(db: DbDep, user_id: int, us: UserServer) -> tuple[list[Colou
 async def cover_colours(library_id: int, db: DbDep, user: UserDep) -> ColoursOut:
     """Covers' main colours by family (reds to pinks, then white, grey and black), and a
     strip of up to 360 of them in spectrum order."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     coloured, waiting = await _coloured(db, user.id, us)
     families: dict[str, list[str]] = {}
     for fam, _hue, _light, hex_, *_ in coloured:
@@ -368,7 +368,7 @@ async def colour_family(
     name: ColourName,
 ) -> list[AlbumColourOut]:
     """A colour family's covers, in spectrum order (up to 400)."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     coloured, _waiting = await _coloured(db, user.id, us)
     return [
         AlbumColourOut(rating_key=key, title=title, thumb=thumb, artist_title=artist, hex=hex_)
@@ -393,7 +393,7 @@ async def backgrounds(
 ) -> list[BackgroundCover]:
     """Covers to show behind the pages, in random order: light ones in light mode and dark
     ones in dark mode, or (colour) those of one colour family."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     if mode == "colour":
         coloured, _waiting = await _coloured(db, user.id, us)
         found = [(key, thumb) for fam, *_rest, key, _t, thumb, _a in coloured if fam == family]
@@ -462,7 +462,7 @@ SEEN_LIVE_ARTISTS = 10
 async def file_types(library_id: int, db: DbDep, user: UserDep) -> list[FileTypeCount]:
     """The library's songs by type of file (their extension, as Plex has the files), most
     first, with their size: Plex's (filled in by a full sync), else the scan's."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     state, cond, where = visible(Track, user.id, us)
     # (The stored type; one longer than eight characters isn't taken for a file type.)
     extension = func.coalesce(
@@ -496,7 +496,7 @@ async def seen_live_share(library_id: int, db: DbDep, user: UserDep) -> SeenLive
     setlists), how many of its artists (anyone on a gig's bill), and the artists with the
     highest share of their songs seen live. A song counts when its artist (the song's or
     the album's) played a song of that title at one of their gigs."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     state, cond, where = visible(Track, user.id, us)
     total = await db.scalar(select(func.count()).select_from(Track).join(state, cond).where(*where))
     per_artist = Counter[int]()
@@ -595,7 +595,7 @@ async def cover_stats(library_id: int, db: DbDep, user: UserDep) -> CoverStatsOu
     """Cover songs as the library has them: the artists with the most covers, the artists
     others cover most, and the songs with the most covers. Only as complete as the lookups
     (`checked` of `songs`)."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     state, cond, where = visible(Track, user.id, us)
     link = and_(SongCover.artist_key == Track.artist_key, SongCover.title_norm == Track.title_norm)
     named = (Track.artist_key.is_not(None), Track.artist_key.notin_(NOT_ARTISTS))

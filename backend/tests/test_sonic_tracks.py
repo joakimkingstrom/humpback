@@ -60,7 +60,7 @@ async def _library(app: FastAPI, plex: FakePlex) -> int:
         }
     await owner_with_library(app, plex)
     async with get_sessionmaker()() as db:
-        library_id = await db.scalar(text("SELECT library_id FROM user_servers LIMIT 1"))
+        library_id = await db.scalar(text("SELECT library_id FROM library_connections LIMIT 1"))
     assert isinstance(library_id, int)
     return library_id
 

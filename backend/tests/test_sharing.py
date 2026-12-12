@@ -17,7 +17,7 @@ from sqlalchemy import select, update
 
 from humpback import origins, sharing
 from humpback.db import get_sessionmaker
-from humpback.db.models import Playlist, ShareLink, ShareVisitor, User, UserServer
+from humpback.db.models import LibraryConnection, Playlist, ShareLink, ShareVisitor, User
 from tests.fakes import CSRF, FakePlex, client_for, sample_image
 from tests.own import connection, owner_with_own_library, signed_in
 from tests.test_sync import run_queued_syncs
@@ -184,9 +184,9 @@ async def test_mix_tapes(app: FastAPI, plex: FakePlex) -> None:
     await owner.put("/api/admin/sharing", json=on, headers=CSRF)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
-        us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))
+        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
         assert us is not None
-        playlist = Playlist(user_server_id=us.id, name="Drive", song_keys=[300, 304, 301])
+        playlist = Playlist(connection_id=us.id, name="Drive", song_keys=[300, 304, 301])
         db.add(playlist)
         await db.commit()
         playlist_id = playlist.id
@@ -274,9 +274,9 @@ async def test_a_mix_in_a_font_of_its_own(
     await owner.put("/api/admin/sharing", json=on, headers=CSRF)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
-        us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))
+        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
         assert us is not None
-        playlist = Playlist(user_server_id=us.id, name="Drive", song_keys=[300, 304])
+        playlist = Playlist(connection_id=us.id, name="Drive", song_keys=[300, 304])
         db.add(playlist)
         await db.commit()
         playlist_id = playlist.id

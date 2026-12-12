@@ -18,7 +18,7 @@ from humpback import today
 from humpback.api.routes import today as today_route
 from humpback.api.schemas import TodayWorldOut
 from humpback.db import get_sessionmaker
-from humpback.db.models import Artist, UserServer
+from humpback.db.models import Artist, LibraryConnection
 from tests.fakes import CSRF, FakePlex
 from tests.own import owner_with_own_library
 
@@ -271,7 +271,7 @@ async def test_number_ones_in_your_library(app: FastAPI, plex: FakePlex) -> None
     owner, _ = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         user_id = (await owner.get("/api/auth/me")).json()["id"]
-        us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))
+        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
         assert us is not None
         ones = [
             TodayWorldOut(

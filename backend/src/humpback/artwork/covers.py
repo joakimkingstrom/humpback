@@ -30,7 +30,7 @@ from humpback.artwork.fetch import USER_AGENT, FetchError, fetch, image_size
 from humpback.artwork.images import ImageError
 from humpback.artwork.sources import Candidate, SourceError
 from humpback.config import Settings
-from humpback.db.models import Album, AlbumCover, UserServer
+from humpback.db.models import Album, AlbumCover, LibraryConnection
 from humpback.errors import LibraryError
 from humpback.jobs import check_stop
 from humpback.plex.server import READ_ONLY, AnyClient, client_for
@@ -67,7 +67,7 @@ async def measure_covers(
 ) -> int:
     """Measure the covers not measured yet (or changed since), server by server with the
     owner's connection. Only the start of each image is read. How many were measured."""
-    owners = list(await db.scalars(select(UserServer).where(UserServer.is_owner)))
+    owners = list(await db.scalars(select(LibraryConnection).where(LibraryConnection.is_owner)))
     done = 0
     for us in owners:
         if done >= limit:
@@ -711,7 +711,7 @@ BEST_PACE = 3.5  # seconds an album at least, in a job: iTunes allows ~20 search
 
 
 async def run_best_covers(
-    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, job: Any, us: UserServer
+    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, job: Any, us: LibraryConnection
 ) -> None:
     """An artwork job: the best match for each of the albums listed, saved to Plex."""
     from humpback.artwork import undo

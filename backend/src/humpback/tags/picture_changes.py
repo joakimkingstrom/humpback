@@ -31,10 +31,10 @@ from humpback.config import Settings
 from humpback.db.models import (
     FolderImage,
     Library,
+    LibraryConnection,
     MediaFile,
     TagChange,
     TagChangeSet,
-    UserServer,
 )
 from humpback.errors import LibraryError
 from humpback.jobs import check_stop
@@ -75,7 +75,9 @@ async def _plex_picture(
     from humpback.plex.server import client_for
 
     owner = await db.scalar(
-        select(UserServer).where(UserServer.library_id == server.id, UserServer.is_owner.is_(True))
+        select(LibraryConnection).where(
+            LibraryConnection.library_id == server.id, LibraryConnection.is_owner.is_(True)
+        )
     )
     if owner is None:
         raise Skip("failed", "No owner account to fetch Plex's poster with.")

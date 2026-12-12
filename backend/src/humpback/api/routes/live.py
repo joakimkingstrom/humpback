@@ -20,7 +20,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
-from humpback.api.routes.servers import get_user_server
+from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import (
     GigSharingIn,
     GigSharingOut,
@@ -392,7 +392,7 @@ async def artist_gigs(
     library_id: int, rating_key: int, db: DbDep, user: UserDep
 ) -> list[LiveShowOut]:
     """One library artist's upcoming gigs (for their page)."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     match = LiveShow.artists.contains([{"library_id": us.library_id, "rating_key": rating_key}])
     return await _upcoming(db, user.id, None, None, match)
 
@@ -400,7 +400,7 @@ async def artist_gigs(
 @router.get("/artists/{library_id}", response_model=list[int])
 async def artists_with_gigs(library_id: int, db: DbDep, user: UserDep) -> list[int]:
     """The library artists (rating keys) with an upcoming gig, to mark their pictures."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     keys: set[int] = set()
     for show in await _upcoming(db, user.id):
         keys.update(

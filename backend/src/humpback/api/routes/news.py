@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException, Query, Response, status
 from sqlalchemy import or_, select
 
 from humpback.api.deps import AdminDep, DbDep, HttpDep, UserDep
-from humpback.api.routes.servers import get_user_server
+from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import (
     NewsAdminOut,
     NewsArtistOut,
@@ -82,7 +82,7 @@ async def stories(
     your library first and marked (`about=artists`: only those)."""
     if not await enabled(db):
         return NewsOut(enabled=False, stories=[])
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     preferences = Preferences.model_validate(user.preferences or {})
     left_out = preferences.news_left_out
     unwanted = {normalise_artist(name) for name in preferences.news_no_artists}

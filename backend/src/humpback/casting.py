@@ -74,10 +74,10 @@ def _key(settings: Settings) -> bytes:
     return settings.derive_key("cast-links")
 
 
-def sign(settings: Settings, user_server_id: int, rating_key: int, now: float | None = None) -> str:
+def sign(settings: Settings, connection_id: int, rating_key: int, now: float | None = None) -> str:
     """A link's token: whose library, which song, until when; signed."""
     until = int((now or time.time()) + LINK_FOR)
-    body = f"{user_server_id}.{rating_key}.{until}"
+    body = f"{connection_id}.{rating_key}.{until}"
     mac = hmac.new(_key(settings), body.encode(), hashlib.sha256).digest()[:18]
     return f"{body}.{base64.urlsafe_b64encode(mac).decode().rstrip('=')}"
 
@@ -97,14 +97,14 @@ def verify(settings: Settings, token: str, now: float | None = None) -> tuple[in
     return int(us), int(key)
 
 
-def sign_grant(settings: Settings, user_server_id: int, now: float | None = None) -> str:
+def sign_grant(settings: Settings, connection_id: int, now: float | None = None) -> str:
     """A key to the person's library for an Apple TV over AirPlay (it can't log in): any track
     they can see, as its now-playing screen, until it runs out. ("tv." keeps it apart from a
     track's link.)"""
     until = int((now or time.time()) + LINK_FOR)
-    body = f"tv.{user_server_id}.{until}"
+    body = f"tv.{connection_id}.{until}"
     mac = hmac.new(_key(settings), body.encode(), hashlib.sha256).digest()[:18]
-    return f"{user_server_id}.{until}.{base64.urlsafe_b64encode(mac).decode().rstrip('=')}"
+    return f"{connection_id}.{until}.{base64.urlsafe_b64encode(mac).decode().rstrip('=')}"
 
 
 def verify_grant(settings: Settings, grant: str, now: float | None = None) -> int | None:

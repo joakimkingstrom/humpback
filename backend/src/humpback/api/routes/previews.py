@@ -9,9 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
-from humpback.api.routes.servers import get_user_server, playing_client
+from humpback.api.routes.servers import get_connection, playing_client
 from humpback.api.schemas import PreviewOut
-from humpback.db.models import Track, User, UserServer
+from humpback.db.models import LibraryConnection, Track, User
 from humpback.library.queries import visible
 from humpback.previews import Clip, PreviewError, get_clip
 
@@ -21,7 +21,9 @@ router = APIRouter(prefix="/api/libraries/{library_id}/tracks", tags=["previews"
 LATEST_START_MS = 25_000
 
 
-async def visible_track(db: AsyncSession, user: User, us: UserServer, rating_key: int) -> Track:
+async def visible_track(
+    db: AsyncSession, user: User, us: LibraryConnection, rating_key: int
+) -> Track:
     state, cond, where = visible(Track, user.id, us)
     track = await db.scalar(
         select(Track).join(state, cond).where(*where, Track.rating_key == rating_key)
@@ -49,7 +51,7 @@ def preview_out(library_id: int, rating_key: int, clip: Clip) -> PreviewOut:
 async def load_clip(
     db: AsyncSession,
     user: User,
-    us: UserServer,
+    us: LibraryConnection,
     track: Track,
     settings: SettingsDep,
     http: HttpDep,
@@ -77,7 +79,7 @@ async def preview_info(
 ) -> PreviewOut:
     """Prepare a song's preview clip (the first time takes a few seconds) and say where to
     play it from: where the music starts, after any silence."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     track = await visible_track(db, user, us, rating_key)
     clip = await load_clip(db, user, us, track, settings, http, cipher)
     return preview_out(library_id, rating_key, clip)
@@ -98,7 +100,7 @@ async def preview_file(
     cipher: CipherDep,
 ) -> FileResponse:
     """The clip itself (AAC, 40 s), with byte ranges for the audio player."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     track = await visible_track(db, user, us, rating_key)
     clip = await load_clip(db, user, us, track, settings, http, cipher)
     return FileResponse(

@@ -15,10 +15,10 @@ from humpback.db import get_sessionmaker
 from humpback.db.models import (
     FileScan,
     Library,
+    LibraryConnection,
     SyncRun,
     TagChange,
     TagChangeSet,
-    UserServer,
 )
 from tests.fakes import FakePlex
 from tests.own import owner_with_own_library
@@ -55,7 +55,7 @@ async def test_old_task_records_go_but_the_latest_stay(app: FastAPI, plex: FakeP
         # One sync run, kept (the latest).
         db.add(
             SyncRun(
-                user_server_id=await db.scalar(select(UserServer.id)),
+                connection_id=await db.scalar(select(LibraryConnection.id)),
                 kind="full", trigger="setup", status="succeeded", finished_at=old, updated_at=old,
             )
         )  # fmt: skip

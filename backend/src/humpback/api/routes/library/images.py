@@ -9,7 +9,7 @@ from sqlalchemy import literal, select
 from humpback import plex_images
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.routes.library.base import IMAGE_PATH, IMAGE_SIZES, router
-from humpback.api.routes.servers import get_user_server, server_client
+from humpback.api.routes.servers import get_connection, server_client
 from humpback.db.models import UserItemState
 from humpback.errors import LibraryError
 
@@ -35,7 +35,7 @@ async def image(
     """
     if not IMAGE_PATH.match(path):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Not a Plex artwork path")
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     snapped = next((s for s in IMAGE_SIZES if s >= size), IMAGE_SIZES[-1])
     client = server_client(us, cipher, settings, http)
     # A copy kept on disk is served without asking Plex, so only for an item their own

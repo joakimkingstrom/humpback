@@ -34,7 +34,7 @@ from humpback.api.deps import (
 from humpback.api.routes import shared_libraries
 from humpback.api.routes.library.parts import _cover_of, _originals, cover_rows
 from humpback.api.routes.previews import visible_track
-from humpback.api.routes.servers import get_user_server, playing_client
+from humpback.api.routes.servers import get_connection, playing_client
 from humpback.api.schemas import (
     PLAYER_ID,
     AlbumNeighbourOut,
@@ -60,10 +60,10 @@ from humpback.db.models import (
     AlbumColour,
     Artist,
     Library,
+    LibraryConnection,
     Listen,
     MediaFile,
     Track,
-    UserServer,
 )
 from humpback.errors import LibraryError
 from humpback.library.queries import visible
@@ -110,8 +110,8 @@ async def _client(
     settings: SettingsDep,
     http: HttpDep,
     cipher: TokenCipher,
-) -> tuple[UserServer, LibraryClient]:
-    us = await get_user_server(db, user, library_id)
+) -> tuple[LibraryConnection, LibraryClient]:
+    us = await get_connection(db, user, library_id)
     return us, playing_client(us, cipher, settings, http)
 
 
@@ -121,7 +121,7 @@ def _plex_failed(exc: LibraryError) -> HTTPException:
     return HTTPException(status.HTTP_502_BAD_GATEWAY, "Plex couldn't do that")
 
 
-async def _queue_out(db: AsyncSession, us: UserServer, queue: Queue) -> QueueOut:
+async def _queue_out(db: AsyncSession, us: LibraryConnection, queue: Queue) -> QueueOut:
     """The queue, each song with its album's year, its album cover's main colour where it's been
     worked out (for the app's colours from what's playing), and whose song it is when it's a
     cover."""
@@ -345,7 +345,7 @@ async def album_neighbour(
     autoplay plays when an album ends. `wrap`: after the newest, the oldest (before the
     oldest, the newest), as long as it's another album. 404: none, or the album has no
     date."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     state, cond, where = visible(Album, user.id, us)
     album = await db.scalar(
         select(Album).join(state, cond).where(*where, Album.rating_key == rating_key)
@@ -389,7 +389,7 @@ async def recently_played(
 ) -> list[HubItemOut]:
     """The albums played lately, the latest first: from the listening history (every play
     Plex saw, from Plexamp, Humpback or anywhere, radios and all), each album once."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     since = dt.datetime.now(dt.UTC) - dt.timedelta(days=RECENT_DAYS)
     latest = (
         select(Track.album_rating_key.label("album"), func.max(Listen.listened_at).label("at"))
@@ -518,7 +518,7 @@ async def _file_lyrics(
 # --- play queues ------------------------------------------------------------------------
 
 
-def _source_uri(us: UserServer, body: QueueCreate) -> str:
+def _source_uri(us: LibraryConnection, body: QueueCreate) -> str:
     machine = us.server.machine_identifier
     if body.kind == "songs":
         if not body.rating_keys:

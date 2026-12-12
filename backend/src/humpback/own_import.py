@@ -70,6 +70,7 @@ from humpback.db.models import (
     BroughtReleaseType,
     ItemTag,
     Library,
+    LibraryConnection,
     OwnArtistPicture,
     OwnPlaylist,
     RadioStation,
@@ -77,7 +78,6 @@ from humpback.db.models import (
     Tag,
     Track,
     UserItemState,
-    UserServer,
 )
 from humpback.errors import LibraryError
 from humpback.library_client import thumb as thumb_of
@@ -274,10 +274,14 @@ async def playlists_from_plex(
 ) -> int:
     """Each person's Plex playlists, made here from the tracks that are here too (`tracks`:
     Plex's track → ours). Returns how many were made. The caller commits."""
-    here = set(await db.scalars(select(UserServer.user_id).where(UserServer.library_id == own.id)))
+    here = set(
+        await db.scalars(
+            select(LibraryConnection.user_id).where(LibraryConnection.library_id == own.id)
+        )
+    )
     theirs = await db.scalars(
-        select(UserServer).where(
-            UserServer.library_id == plex.id, UserServer.connection_kind != "own"
+        select(LibraryConnection).where(
+            LibraryConnection.library_id == plex.id, LibraryConnection.connection_kind != "own"
         )
     )
     made = 0
@@ -337,12 +341,14 @@ async def stations_from_plex(
     }
     mine = {
         us.user_id: us
-        for us in await db.scalars(select(UserServer).where(UserServer.library_id == own.id))
+        for us in await db.scalars(
+            select(LibraryConnection).where(LibraryConnection.library_id == own.id)
+        )
     }
     theirs = await db.execute(
-        select(RadioStation, UserServer.user_id)
-        .join(UserServer, UserServer.id == RadioStation.user_server_id)
-        .where(UserServer.library_id == plex.id, RadioStation.ready_made.is_(None))
+        select(RadioStation, LibraryConnection.user_id)
+        .join(LibraryConnection, LibraryConnection.id == RadioStation.connection_id)
+        .where(LibraryConnection.library_id == plex.id, RadioStation.ready_made.is_(None))
         .order_by(RadioStation.position, RadioStation.id)
     )
     have: dict[int, set[str]] = {}
@@ -356,7 +362,7 @@ async def stations_from_plex(
             rows = (
                 await db.execute(
                     select(RadioStation.name, RadioStation.position).where(
-                        RadioStation.user_server_id == us.id
+                        RadioStation.connection_id == us.id
                     )
                 )
             ).all()
@@ -384,7 +390,7 @@ async def stations_from_plex(
         last[user_id] += 1
         db.add(
             RadioStation(
-                user_server_id=us.id,
+                connection_id=us.id,
                 name=station.name,
                 picture=station.picture,
                 picture_colours=station.picture_colours,
@@ -780,8 +786,10 @@ async def pictures_from_plex(
     from humpback import own_library
 
     owner = await db.scalar(
-        select(UserServer).where(UserServer.library_id == plex.id, UserServer.is_owner.is_(True))
-    ) or await db.scalar(select(UserServer).where(UserServer.library_id == plex.id))
+        select(LibraryConnection).where(
+            LibraryConnection.library_id == plex.id, LibraryConnection.is_owner.is_(True)
+        )
+    ) or await db.scalar(select(LibraryConnection).where(LibraryConnection.library_id == plex.id))
     todo = await pictures_to_bring(db, own, plex)
     if owner is None or not todo:
         return 0

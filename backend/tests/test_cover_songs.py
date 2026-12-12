@@ -715,10 +715,10 @@ async def test_cover_songs_from_musicbrainz(
     plex.router.route(host="musicbrainz.org").mock(side_effect=mb)
     owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
-        from humpback.db.models import MediaFile, User, UserServer
+        from humpback.db.models import LibraryConnection, MediaFile, User
 
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
-        us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))
+        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
         assert us is not None
         for key, mbid in (
             (304, REC_GLORY),

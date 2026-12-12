@@ -22,7 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from humpback.db.models import Album, Artist, Track, UserServer
+from humpback.db.models import Album, Artist, LibraryConnection, Track
 from humpback.library.queries import visible
 from humpback.sync.parse import fold, normalise_artist, normalise_title
 
@@ -229,7 +229,7 @@ def parse(filename: str, text: str) -> tuple[str | None, list[Entry]]:
 
 
 async def match(
-    db: AsyncSession, user_id: int, us: UserServer, entries: list[Entry]
+    db: AsyncSession, user_id: int, us: LibraryConnection, entries: list[Entry]
 ) -> list[Match | None]:
     """Each entry's library song on this server (None if it isn't there)."""
     titles = {normalise_title(e.title) for e in entries}

@@ -13,17 +13,17 @@ from fastapi import APIRouter, Query
 from sqlalchemy import and_, func, select
 
 from humpback.api.deps import DbDep, UserDep
-from humpback.api.routes.servers import get_user_server
+from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import Preferences, TodayLibraryOut, TodayOut, TodayWorldOut
 from humpback.db.models import (
     Album,
     Artist,
     ArtistDay,
+    LibraryConnection,
     NumberOne,
     TodayCheck,
     TodayPage,
     Track,
-    UserServer,
 )
 from humpback.library.queries import visible
 from humpback.playlists.imports import Entry, match, split_artists
@@ -158,7 +158,7 @@ async def _number_ones(db: DbDep, charts: Sequence[str], on: dt.date) -> list[To
 
 
 async def _in_library(
-    db: DbDep, user_id: int, us: UserServer, number_ones: list[TodayWorldOut]
+    db: DbDep, user_id: int, us: LibraryConnection, number_ones: list[TodayWorldOut]
 ) -> None:
     """The number ones in your library: the album each is on, and their artist."""
     if not number_ones:
@@ -207,7 +207,7 @@ async def today(
     date: Annotated[dt.date | None, Query(description="The browser's day.")] = None,
 ) -> TodayOut:
     """What happened on this day (the browser's), in your library and in music."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     on = date or dt.date.today()
     day = month_day(on)
     prefs = Preferences.model_validate(user.preferences or {})

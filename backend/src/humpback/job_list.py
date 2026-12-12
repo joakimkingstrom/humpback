@@ -20,11 +20,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from humpback.db.models import (
     ArtworkJob,
     FileScan,
+    LibraryConnection,
     ListenImport,
     SyncRun,
     TagChange,
     TagChangeSet,
-    UserServer,
 )
 from humpback.jobs import NO_WORKER_AFTER
 from humpback.tags import apply
@@ -176,7 +176,9 @@ async def _edits(db: AsyncSession, sets: list[TagChangeSet]) -> list[Job]:
 async def jobs_for(db: AsyncSession, user_id: int) -> tuple[list[Job], list[Job]]:
     """The user's jobs (their own syncs and imports, and the jobs on servers they own):
     those running or waiting, and the latest finished."""
-    connections = list(await db.scalars(select(UserServer).where(UserServer.user_id == user_id)))
+    connections = list(
+        await db.scalars(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
+    )
     server_of = {us.id: us.library_id for us in connections}
     owned = [us.library_id for us in connections if us.is_owner]
 
@@ -196,9 +198,9 @@ async def jobs_for(db: AsyncSession, user_id: int) -> tuple[list[Job], list[Job]
 
     if server_of:
         for run in await latest(
-            SyncRun, SyncRun.user_server_id.in_(list(server_of)), order=SyncRun.id
+            SyncRun, SyncRun.connection_id.in_(list(server_of)), order=SyncRun.id
         ):
-            found.append(_sync(run, server_of.get(run.user_server_id)))
+            found.append(_sync(run, server_of.get(run.connection_id)))
     if owned:
         found += [
             _artwork(j)

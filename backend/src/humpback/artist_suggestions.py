@@ -14,7 +14,7 @@ from sqlalchemy import Text, any_, bindparam, func, select
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback.db.models import Artist, HiddenSuggestion, Listen, SimilarArtist, UserServer
+from humpback.db.models import Artist, HiddenSuggestion, LibraryConnection, Listen, SimilarArtist
 from humpback.library.queries import plays_of, visible
 from humpback.sync.parse import normalise_artist
 
@@ -42,7 +42,7 @@ class Suggestion:
 
 
 async def suggestions(
-    db: AsyncSession, user_id: int, us: UserServer, *, hidden: bool = False
+    db: AsyncSession, user_id: int, us: LibraryConnection, *, hidden: bool = False
 ) -> list[Suggestion]:
     """Artists not in the library, by how many library artists they're similar to (then by
     the person's listens to them). `hidden`: the ones the person has hidden instead."""

@@ -33,7 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from humpback import shared
 from humpback.config import Settings
 from humpback.db.instance import get_setlistfm_api_key
-from humpback.db.models import Artist, Gig, GigPlaylist, LiveShow, Playlist, User, UserServer
+from humpback.db.models import Artist, Gig, GigPlaylist, LibraryConnection, LiveShow, Playlist, User
 from humpback.gigs.imports import ImportError_, setlistfm_search
 from humpback.live.merge import merge
 from humpback.playlists.definition import Definition
@@ -248,7 +248,7 @@ _MATCH = text(
 
 
 async def _match(
-    db: AsyncSession, us: UserServer, artist: str, rating_key: int | None, titles: list[str]
+    db: AsyncSession, us: LibraryConnection, artist: str, rating_key: int | None, titles: list[str]
 ) -> dict[str, int]:
     if not titles:
         return {}
@@ -275,7 +275,7 @@ class Matched:
     wanted: int = 0  # different songs in the setlists
 
 
-async def library_songs(db: AsyncSession, us: UserServer, parts: list[Part]) -> Matched:
+async def library_songs(db: AsyncSession, us: LibraryConnection, parts: list[Part]) -> Matched:
     """The parts' songs in this server's library, in order (each once), and the ones it
     doesn't have."""
     out: list[int] = []
@@ -306,10 +306,10 @@ async def library_songs(db: AsyncSession, us: UserServer, parts: list[Part]) -> 
 
 
 async def _best_server(
-    db: AsyncSession, servers: list[UserServer], parts: list[Part]
-) -> tuple[UserServer | None, Matched]:
+    db: AsyncSession, servers: list[LibraryConnection], parts: list[Part]
+) -> tuple[LibraryConnection | None, Matched]:
     """The user's server whose library has the most of the songs."""
-    best: tuple[UserServer | None, Matched] = (None, Matched())
+    best: tuple[LibraryConnection | None, Matched] = (None, Matched())
     for us in servers:
         matched = await library_songs(db, us, parts)
         if best[0] is None or len(matched.keys) > len(best[1].keys):
@@ -330,7 +330,7 @@ async def _save(
     kind: str,
     ref: str,
     gig_date: dt.date,
-    us: UserServer | None,
+    us: LibraryConnection | None,
     matched: Matched,
     name: str,
     description: str,
@@ -354,7 +354,7 @@ async def _save(
     playlist = await db.get(Playlist, record.playlist_id) if record.playlist_id else None
     if playlist is None:
         art = PlaylistArt(kind="preset", gigs=True, artist_key=headliner)
-        playlist = Playlist(user_server_id=us.id, schedule="manual", art=art.model_dump())
+        playlist = Playlist(connection_id=us.id, schedule="manual", art=art.model_dump())
         db.add(playlist)
         result.made += 1
     else:
@@ -385,7 +385,9 @@ def _deleted(record: GigPlaylist | None) -> bool:
     return record is not None and record.playlist_id is None and record.songs > 0
 
 
-async def _mbids(db: AsyncSession, servers: list[UserServer], names: list[str]) -> dict[str, str]:
+async def _mbids(
+    db: AsyncSession, servers: list[LibraryConnection], names: list[str]
+) -> dict[str, str]:
     """MusicBrainz IDs of library artists by normalised name (to find their setlists)."""
     keys = [normalise_artist(n) for n in names]
     rows = await db.execute(
@@ -415,7 +417,9 @@ async def make_gig_playlists(
         return result
     servers = [
         us
-        for us in await db.scalars(select(UserServer).where(UserServer.user_id == user.id))
+        for us in await db.scalars(
+            select(LibraryConnection).where(LibraryConnection.user_id == user.id)
+        )
         if us.music_section_keys
     ]
     if not servers:
@@ -439,7 +443,7 @@ async def _before(
     settings: Settings,
     key: str,
     user: User,
-    servers: list[UserServer],
+    servers: list[LibraryConnection],
     today: dt.date,
     now: dt.datetime,
     result: Made,
@@ -483,7 +487,7 @@ async def _make_before(
     settings: Settings,
     key: str,
     user: User,
-    servers: list[UserServer],
+    servers: list[LibraryConnection],
     group: list[LiveShow],
     record: GigPlaylist | None,
     today: dt.date,
@@ -556,7 +560,9 @@ async def make_show_playlist(
         raise ShowPlaylistError("setlist.fm isn't set up: an admin can add its API key.")
     servers = [
         us
-        for us in await db.scalars(select(UserServer).where(UserServer.user_id == user.id))
+        for us in await db.scalars(
+            select(LibraryConnection).where(LibraryConnection.user_id == user.id)
+        )
         if us.music_section_keys
     ]
     if not servers:
@@ -603,7 +609,7 @@ async def _after(
     settings: Settings,
     key: str,
     user: User,
-    servers: list[UserServer],
+    servers: list[LibraryConnection],
     today: dt.date,
     now: dt.datetime,
     result: Made,

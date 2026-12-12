@@ -46,6 +46,7 @@ from humpback.db.models import (
     FolderImage,
     ItemTag,
     Library,
+    LibraryConnection,
     LibrarySection,
     MediaFile,
     MusicFolder,
@@ -55,7 +56,6 @@ from humpback.db.models import (
     Track,
     User,
     UserItemState,
-    UserServer,
 )
 from humpback.library_client import CONNECTION, part_key, thumb
 from humpback.music_folders import NotAFolder
@@ -936,17 +936,19 @@ async def keep_covers(db: AsyncSession, server: Library, data_dir: Path) -> int:
 
 async def connect(
     db: AsyncSession, server: Library, user: User, *, shown: bool = True
-) -> UserServer:
+) -> LibraryConnection:
     """The person's connection to the library, made if they have none (and, unless `shown`
     is off, the library shown to them). An admin's is the owner's: the folder is theirs to
     look after."""
-    us: UserServer | None = await db.scalar(
-        select(UserServer).where(UserServer.user_id == user.id, UserServer.library_id == server.id)
+    us: LibraryConnection | None = await db.scalar(
+        select(LibraryConnection).where(
+            LibraryConnection.user_id == user.id, LibraryConnection.library_id == server.id
+        )
     )
     if us is not None:
         us.is_owner = user.is_admin
         return us
-    us = UserServer(
+    us = LibraryConnection(
         user_id=user.id,
         library_id=server.id,
         access_token_enc="",  # (no Plex to have a token for)
@@ -967,8 +969,8 @@ async def connect(
 async def connected(db: AsyncSession, library_id: int, user_id: int) -> bool:
     return (
         await db.scalar(
-            select(UserServer.id).where(
-                UserServer.library_id == library_id, UserServer.user_id == user_id
+            select(LibraryConnection.id).where(
+                LibraryConnection.library_id == library_id, LibraryConnection.user_id == user_id
             )
         )
     ) is not None
@@ -988,7 +990,7 @@ async def show(db: AsyncSession, library_id: int, user_id: int | None = None) ->
                      skip_count, seen_at)
                 SELECT us.user_id, i.library_id, i.rating_key, :kind, i.section_key, 0, 0, now()
                 FROM {table} i
-                JOIN user_servers us ON us.library_id = i.library_id
+                JOIN library_connections us ON us.library_id = i.library_id
                 WHERE i.library_id = :sid
                   AND i.section_key = :section
                   AND (CAST(:uid AS integer) IS NULL OR us.user_id = :uid)

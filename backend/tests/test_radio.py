@@ -247,7 +247,7 @@ async def test_not_heard_in_ten_years(
     async with get_sessionmaker()() as db:
         await db.execute(text("DELETE FROM radio_stations WHERE ready_made = 'unheard'"))
         await db.execute(
-            text("UPDATE user_servers SET ready_made_given = NULL WHERE user_id = :u"),
+            text("UPDATE library_connections SET ready_made_given = NULL WHERE user_id = :u"),
             {"u": user_id},
         )
         await db.commit()

@@ -31,7 +31,7 @@ from humpback.api.routes.library.parts import (
     album_videos,
 )
 from humpback.api.routes.library.versions import _is_compilation, _song_sources
-from humpback.api.routes.servers import get_user_server
+from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import (
     AlbumDetail,
     AlbumIndexEntry,
@@ -40,7 +40,7 @@ from humpback.api.schemas import (
     RecentItem,
     TagAlbum,
 )
-from humpback.db.models import Album, Artist, Track, UserServer
+from humpback.db.models import Album, Artist, LibraryConnection, Track
 from humpback.history import stats
 from humpback.library.queries import album_has_tag, like_pattern, plays_of, visible
 from humpback.sync.parse import normalise_artist, normalise_title
@@ -68,7 +68,7 @@ def _album_order(state: Any, sort: AlbumSort) -> list[Any]:
 
 
 def _album_filters(
-    us: UserServer, where: list[ColumnElement[bool]], q: str | None, tag: int | None
+    us: LibraryConnection, where: list[ColumnElement[bool]], q: str | None, tag: int | None
 ) -> list[ColumnElement[bool]]:
     """The albums searched (by album or artist) and filtered by genre, style or mood."""
     filters: list[ColumnElement[bool]] = list(where)
@@ -96,7 +96,7 @@ async def list_albums(
 ) -> AlbumListPage:
     """Every album, with its artist: searched (by album or artist), filtered by genre, style,
     or mood (the album's or its artist's) and by release type, and sorted."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     state, cond, where = visible(Album, user.id, us)
     kind = Album.release_type
     filters = _album_filters(us, where, q, tag)
@@ -245,7 +245,7 @@ async def album_index(
     """Where each letter (by artist or by title) or decade (newest or oldest) starts in
     Library → Albums, for the same search, filters and sort: its position in the list, and how
     many albums are under it. Nothing for the other sorts (they have no such order)."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     if sort not in (*LETTER_SORTS, *DECADE_SORTS):
         return []
     state, cond, where = visible(Album, user.id, us)
@@ -284,7 +284,7 @@ async def recently_added(
     limit: int = Query(default=12, ge=1, le=60),
 ) -> list[RecentItem]:
     """Albums or artists most recently added to Plex (that you can see)."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     if kind == "artist":
         state, cond, where = visible(Artist, user.id, us)
         artists = await db.scalars(
@@ -333,7 +333,7 @@ async def recently_added(
 async def get_album(
     library_id: int, rating_key: int, db: DbDep, user: UserDep, tz: TzQuery = "UTC"
 ) -> AlbumDetail:
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     found = await _albums_with_lyrics(
         db, user, us.library_id, await _albums(db, user.id, us, Album.rating_key == rating_key)
     )
@@ -414,7 +414,7 @@ async def album_video(
     library_id: int, rating_key: int, db: DbDep, user: UserDep, settings: SettingsDep
 ) -> FileResponse:
     """The album's video cover (a copy the scan keeps), streamed with range requests."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     if not await _albums(db, user.id, us, Album.rating_key == rating_key):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Album not found")
     video = (await album_videos(db, us.library_id, [rating_key])).get(rating_key)

@@ -27,18 +27,18 @@ from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.orm import aliased
 
 from humpback.api.deps import DbDep, UserDep
-from humpback.api.routes.servers import get_user_server
+from humpback.api.routes.servers import get_connection
 from humpback.db import get_sessionmaker
 from humpback.db.models import (
     Album,
     Artist,
     ItemTag,
     Library,
+    LibraryConnection,
     SimilarArtist,
     Tag,
     Track,
     User,
-    UserServer,
 )
 from humpback.library.queries import visible
 
@@ -80,12 +80,12 @@ class Scope:
     server_name: str
     sections: tuple[str, ...]
 
-    def as_user_server(self) -> UserServer:
-        return UserServer(library_id=self.library_id, music_section_keys=list(self.sections))
+    def as_connection(self) -> LibraryConnection:
+        return LibraryConnection(library_id=self.library_id, music_section_keys=list(self.sections))
 
 
 async def _scope(db: DbDep, user: User, library_id: int) -> Scope:
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     server = await db.get(Library, us.library_id)
     return Scope(
         user_id=user.id,
@@ -122,7 +122,7 @@ def _album_tags(kind: str) -> Any:
 
 
 def _tracks_query(scope: Scope) -> Select[Any]:
-    us = scope.as_user_server()
+    us = scope.as_connection()
     state, cond, where = visible(Track, scope.user_id, us)
     album = aliased(Album)
     artist = aliased(Artist)
@@ -239,7 +239,7 @@ def _base(item: Artist | Album | Track) -> dict[str, Any]:
 
 
 async def _json_chunks(scope: Scope) -> AsyncIterator[str]:
-    us = scope.as_user_server()
+    us = scope.as_connection()
     header = {
         "format": "humpback-library",
         "version": 1,

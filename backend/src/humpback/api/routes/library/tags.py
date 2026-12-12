@@ -10,9 +10,9 @@ from sqlalchemy.orm import aliased
 
 from humpback.api.deps import DbDep, UserDep
 from humpback.api.routes.library.base import artist_summary, router
-from humpback.api.routes.servers import get_user_server
+from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import TagAlbum, TagDetail, TagOut
-from humpback.db.models import Album, Artist, ItemTag, Tag, UserItemState, UserServer
+from humpback.db.models import Album, Artist, ItemTag, LibraryConnection, Tag, UserItemState
 from humpback.library.queries import album_count, artist_has_tag, plays_of, visible
 
 TagKind = Literal["genre", "mood", "style", "country"]
@@ -29,7 +29,7 @@ async def list_tags(
 ) -> list[TagOut]:
     """Tags of the artists in your libraries (on the artist or one of their albums),
     counted by artist, most common first."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     state, cond, where = visible(Artist, user.id, us)
     # Each artist's own tags, plus their albums' tags, as (artist, tag) pairs.
     own = select(ItemTag.rating_key.label("artist_key"), ItemTag.tag_id).where(
@@ -71,7 +71,7 @@ async def get_tag(
 ) -> TagDetail:
     """A genre's, style's or mood's page: the artists and albums with it, and the tags
     most often found with it."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     tag = await db.get(Tag, tag_id)
     if tag is None or tag.library_id != us.library_id or tag.kind not in TAG_KINDS:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Tag not found")
@@ -163,7 +163,7 @@ async def get_tag(
 
 
 async def _related_tags(
-    db: DbDep, user_id: int, us: UserServer, tag_id: int, limit: int = 16
+    db: DbDep, user_id: int, us: LibraryConnection, tag_id: int, limit: int = 16
 ) -> list[TagOut]:
     """Genres, styles and moods most often on the same artists and albums as this tag
     (the ones you can see), with how many items share them."""

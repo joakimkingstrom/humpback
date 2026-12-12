@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback.db.models import Artist, Gig, LiveShow, UserServer
+from humpback.db.models import Artist, Gig, LibraryConnection, LiveShow
 from humpback.library.queries import visible
 from humpback.live.refresh import SKIP_NAMES, Followed, Matcher
 from humpback.sync.parse import fold, normalise_artist
@@ -18,7 +18,9 @@ MAX_ARTISTS = 50
 
 async def library_matcher(db: AsyncSession, user_id: int) -> Matcher:
     """Matches names to the library's artists the user can see (on any of their servers)."""
-    servers = list(await db.scalars(select(UserServer).where(UserServer.user_id == user_id)))
+    servers = list(
+        await db.scalars(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
+    )
     merged: dict[str, Followed] = {}
     for us in servers:
         state, cond, where = visible(Artist, user_id, us)

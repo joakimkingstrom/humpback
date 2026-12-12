@@ -28,7 +28,7 @@ from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import aliased
 
 from humpback.api.deps import DbDep, UserDep
-from humpback.api.routes.servers import get_user_server
+from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import TrackCover, TrackListPage, TrackRow
 from humpback.db.models import (
     Album,
@@ -221,7 +221,7 @@ async def list_tracks(
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Can't sort by {asked!r}")
         column, _, how = asked.partition(":")
         further.append((column, how == "desc"))
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     state, cond, where = visible(Track, user.id, us)
     plays = plays_of(state)
     last_played = func.greatest(state.last_viewed_at, state.last_listened_at)

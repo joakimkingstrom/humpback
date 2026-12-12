@@ -18,7 +18,7 @@ from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.config import Settings
-from humpback.db.models import Library, Listen, PlaySession, User, UserServer
+from humpback.db.models import Library, LibraryConnection, Listen, PlaySession, User
 from humpback.errors import LibraryError
 from humpback.history import stats
 from humpback.history.geo import GeoLookup, Place, geo_lookup
@@ -46,8 +46,8 @@ async def refresh_public_addresses(
     for server in servers:
         owner = await db.scalar(
             select(User)
-            .join(UserServer, UserServer.user_id == User.id)
-            .where(UserServer.library_id == server.id, UserServer.is_owner.is_(True))
+            .join(LibraryConnection, LibraryConnection.user_id == User.id)
+            .where(LibraryConnection.library_id == server.id, LibraryConnection.is_owner.is_(True))
             .limit(1)
         )
         if owner is None:

@@ -95,7 +95,7 @@ The tables as first planned; `db/models.py` has them all as they are now.
 - `users`: Plex account id, username, thumb, `is_instance_admin`
 - `sessions`: server-side sessions (id, user_id, expires_at, user agent)
 - `libraries`: machine identifier, name, owner account id
-- `user_servers`: user ↔ server, encrypted access token, `is_owner`, preferred connection URI, selected music section(s)
+- `library_connections`: user ↔ server, encrypted access token, `is_owner`, preferred connection URI, selected music section(s)
 - `server_settings`: library path mapping (Plex path → container path), capability flags
 - `artists`, `albums`, `tracks`: keyed by `(library_id, rating_key)`; title, sort title, parent keys, MBID/guid, year, duration, summary, popularity (tracks: Plex `ratingCount`; albums/artists: derived from their tracks), thumb path, `raw jsonb`
 - `tags` + `item_tags`: genres/moods/styles (normalised, per server)

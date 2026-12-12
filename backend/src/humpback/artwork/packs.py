@@ -26,7 +26,7 @@ from humpback.artwork import images
 from humpback.artwork import service as art
 from humpback.artwork.images import ImageError, Transform
 from humpback.config import Settings
-from humpback.db.models import Artist, ArtistArtwork, ArtworkJob, UserItemState, UserServer
+from humpback.db.models import Artist, ArtistArtwork, ArtworkJob, LibraryConnection, UserItemState
 from humpback.errors import LibraryError
 from humpback.jobs import check_stop
 from humpback.sync.parse import normalise_artist
@@ -62,7 +62,11 @@ def _slug(name: str) -> str:
 
 
 async def run_export(
-    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, job: ArtworkJob, us: UserServer
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    settings: Settings,
+    job: ArtworkJob,
+    us: LibraryConnection,
 ) -> None:
     """Zip the current Plex image of every artist marked done or custom."""
     from humpback.artwork.jobs import utcnow
@@ -200,7 +204,9 @@ class Match:
     status: str | None
 
 
-async def match_entries(db: AsyncSession, us: UserServer, entries: list[PackEntry]) -> list[Match]:
+async def match_entries(
+    db: AsyncSession, us: LibraryConnection, entries: list[PackEntry]
+) -> list[Match]:
     """Match pack entries to the user's visible artists: by MBID, then by normalised name."""
     rows = (
         await db.execute(
@@ -243,7 +249,11 @@ async def match_entries(db: AsyncSession, us: UserServer, entries: list[PackEntr
 
 
 async def run_import(
-    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, job: ArtworkJob, us: UserServer
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    settings: Settings,
+    job: ArtworkJob,
+    us: LibraryConnection,
 ) -> None:
     """Apply the chosen pack images to their artists."""
     from humpback.artwork import undo

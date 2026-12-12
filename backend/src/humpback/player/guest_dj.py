@@ -19,7 +19,7 @@ from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.api.schemas import GuestDj, RadioSong
-from humpback.db.models import Album, Track, UserItemState, UserServer
+from humpback.db.models import Album, LibraryConnection, Track, UserItemState
 from humpback.player.own_ears import OwnEars
 from humpback.player.variety import along, heard_lately
 from humpback.plex.server import AnyClient
@@ -57,7 +57,7 @@ async def sonic_path(start: int, end: int, own: OwnEars | None) -> list[int]:
     return (await own.path(start, end) or []) if own is not None else []
 
 
-def _seen(us: UserServer, user_id: int) -> Any:
+def _seen(us: LibraryConnection, user_id: int) -> Any:
     """The tracks the person can see: in their libraries, and their token can see them."""
     return and_(
         Track.library_id == us.library_id,
@@ -73,7 +73,7 @@ def _seen(us: UserServer, user_id: int) -> Any:
 
 
 async def _tracks(
-    db: AsyncSession, us: UserServer, user_id: int, keys: Sequence[int]
+    db: AsyncSession, us: LibraryConnection, user_id: int, keys: Sequence[int]
 ) -> dict[int, tuple[Track, int | None]]:
     """These tracks (those the person can see), each with its album's year."""
     if not keys:
@@ -109,7 +109,7 @@ SAME_ARTIST = 0.3
 async def guest_songs(
     db: AsyncSession,
     client: AnyClient,
-    us: UserServer,
+    us: LibraryConnection,
     user_id: int,
     dj: GuestDj,
     after: int,

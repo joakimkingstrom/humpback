@@ -49,9 +49,11 @@ class UserSectionSync(Base):
     """Per-user sync state for one music library (watermark for incremental syncs)."""
 
     __tablename__ = "user_section_syncs"
-    __table_args__ = (PrimaryKeyConstraint("user_server_id", "section_key"),)
+    __table_args__ = (PrimaryKeyConstraint("connection_id", "section_key"),)
 
-    user_server_id: Mapped[int] = mapped_column(ForeignKey("user_servers.id", ondelete="CASCADE"))
+    connection_id: Mapped[int] = mapped_column(
+        ForeignKey("library_connections.id", ondelete="CASCADE")
+    )
     section_key: Mapped[str] = mapped_column(String(16))
     last_full_sync_at: Mapped[dt.datetime | None]
     # Start time of the last successful sync of any kind; incremental syncs fetch what
@@ -442,10 +444,12 @@ class UserItemState(Base):
 
 class SyncRun(Base):
     __tablename__ = "sync_runs"
-    __table_args__ = (Index("ix_sync_runs_user_server", "user_server_id", "created_at"),)
+    __table_args__ = (Index("ix_sync_runs_connection", "connection_id", "created_at"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_server_id: Mapped[int] = mapped_column(ForeignKey("user_servers.id", ondelete="CASCADE"))
+    connection_id: Mapped[int] = mapped_column(
+        ForeignKey("library_connections.id", ondelete="CASCADE")
+    )
     kind: Mapped[str] = mapped_column(String(16))  # full | incremental
     trigger: Mapped[str] = mapped_column(String(16))  # manual | schedule | setup
     status: Mapped[str] = mapped_column(String(16), default="queued")

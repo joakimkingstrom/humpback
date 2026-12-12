@@ -39,7 +39,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import sonic_instruments
 from humpback.api.schemas import RadioSong, StationSpec
-from humpback.db.models import Playlist, UserServer
+from humpback.db.models import LibraryConnection, Playlist
 from humpback.player.guest_dj import (
     bridge_length,
     nearest,
@@ -72,7 +72,7 @@ def arc_energy(elapsed_s: float) -> int:
 
 
 async def _pool(
-    db: AsyncSession, us: UserServer, user_id: int, spec: StationSpec
+    db: AsyncSession, us: LibraryConnection, user_id: int, spec: StationSpec
 ) -> tuple[list[Song], dict[int, Mix]]:
     """The source's songs (with their energy), and the key and tempo of those that have been
     analysed, kept a few minutes."""
@@ -90,7 +90,7 @@ async def _pool(
         d = Definition(long_unheard=True)
     else:
         playlist = await db.scalar(
-            select(Playlist).where(Playlist.id == src.ref, Playlist.user_server_id == us.id)
+            select(Playlist).where(Playlist.id == src.ref, Playlist.connection_id == us.id)
         )
         if playlist is None:
             return [], {}
@@ -119,7 +119,7 @@ async def _having(db: AsyncSession, library_id: int, name: str) -> dict[int, flo
 
 
 async def _left_out(
-    db: AsyncSession, us: UserServer, spec: StationSpec
+    db: AsyncSession, us: LibraryConnection, spec: StationSpec
 ) -> tuple[set[int], set[int]]:
     """Artists left out, and the albums and artists carrying a left-out genre, style or mood."""
     artists = {x.key for x in spec.left_out if x.kind == "artist"}
@@ -162,7 +162,7 @@ def _choose(
 async def next_songs(
     db: AsyncSession,
     client: AnyClient,
-    us: UserServer,
+    us: LibraryConnection,
     user_id: int,
     spec: StationSpec,
     history: list[int],

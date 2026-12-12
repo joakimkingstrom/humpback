@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from humpback.api.deps import DbDep, UserDep
 from humpback.api.routes.library.base import router
-from humpback.api.routes.servers import get_user_server
+from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import HeardSoFarOut
 from humpback.history import heard
 
@@ -13,7 +13,7 @@ from humpback.history import heard
 async def heard_so_far(library_id: int, db: DbDep, user: UserDep) -> HeardSoFarOut:
     """Heard so far: the songs in the libraries you use that you've played (Plex's count or
     your history's, scrobbles included), each song once."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     sections = us.music_section_keys
     done, songs = await heard.heard_so_far(db, user.id, us.library_id, sections)
     artists_heard, artists = await heard.heard_items(db, user.id, us.library_id, sections, "artist")

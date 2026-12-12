@@ -13,7 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.config import Settings
-from humpback.db.models import Artist, Library, Playlist, Track, UserServer
+from humpback.db.models import Artist, Library, LibraryConnection, Playlist, Track
 from humpback.errors import LibraryError
 from humpback.playlists import images
 from humpback.playlists.builder import Song, matching_songs, pick
@@ -59,7 +59,7 @@ def summarise(songs: list[Song]) -> dict[str, Any]:
 
 
 async def select_songs(
-    db: AsyncSession, us: UserServer, definition: Definition, rng: random.Random
+    db: AsyncSession, us: LibraryConnection, definition: Definition, rng: random.Random
 ) -> tuple[list[Song], int]:
     """The songs a build would use, and how many matched before the limit."""
     songs = await matching_songs(
@@ -72,7 +72,7 @@ async def select_songs(
     return pick(songs, definition, rng), len(songs)
 
 
-def _client(settings: Settings, http: httpx.AsyncClient, us: UserServer) -> AnyClient:
+def _client(settings: Settings, http: httpx.AsyncClient, us: LibraryConnection) -> AnyClient:
     try:
         return client_for(settings, http, us)
     except DecryptionError as exc:
@@ -119,7 +119,7 @@ async def build(
     playlist = await db.get(Playlist, playlist_id)
     if playlist is None:
         return
-    us = await db.get(UserServer, playlist.user_server_id)
+    us = await db.get(LibraryConnection, playlist.connection_id)
     server = await db.get(Library, us.library_id) if us else None
     if us is None or server is None:
         return
@@ -173,7 +173,7 @@ async def remove_from_library(
     """Delete the Plex playlist too (best effort: it may already be gone)."""
     if playlist.playlist_key is None:
         return
-    us = await db.get(UserServer, playlist.user_server_id)
+    us = await db.get(LibraryConnection, playlist.connection_id)
     if us is None:
         return
     try:
@@ -205,7 +205,7 @@ def _library_root(first: str | None, last: str | None) -> str:
     return common[: cut + 1] if cut >= 0 else ""
 
 
-async def m3u(db: AsyncSession, us: UserServer, playlist: Playlist, relative: bool) -> str:
+async def m3u(db: AsyncSession, us: LibraryConnection, playlist: Playlist, relative: bool) -> str:
     """The last build as an extended M3U: file paths as Plex sees them, or relative to
     the music library's root folder (for a file saved there)."""
     keys = list(playlist.song_keys)

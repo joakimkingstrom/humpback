@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from sqlalchemy import select, text
 
 from humpback.db import get_sessionmaker
-from humpback.db.models import FileScan, TagChange, TagChangeSet, UserServer
+from humpback.db.models import FileScan, LibraryConnection, TagChange, TagChangeSet
 from tests.fakes import FakePlex
 from tests.own import owner_with_own_library, signed_in
 
@@ -18,7 +18,9 @@ async def test_jobs_and_what_they_wait_for(app: FastAPI, plex: FakePlex) -> None
 
     owner, _ = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
-        library_id = await db.scalar(select(UserServer.library_id).where(UserServer.is_owner))
+        library_id = await db.scalar(
+            select(LibraryConnection.library_id).where(LibraryConnection.is_owner)
+        )
         dupes = FileScan(library_id=library_id, kind="dupes", status="running", params={})
         scan = FileScan(library_id=library_id, kind="scan", status="queued", params={})
         db.add_all([dupes, scan])
@@ -87,7 +89,9 @@ async def test_jobs_a_stopped_worker_left_running_are_closed(app: FastAPI, plex:
     await owner_with_own_library(app)
     long_ago = dt.datetime.now(dt.UTC) - dt.timedelta(minutes=20)
     async with get_sessionmaker()() as db:
-        library_id = await db.scalar(select(UserServer.library_id).where(UserServer.is_owner))
+        library_id = await db.scalar(
+            select(LibraryConnection.library_id).where(LibraryConnection.is_owner)
+        )
         cut_off = TagChangeSet(
             library_id=library_id, description="Identified by sound: 2 files", status="running",
             stop_requested="stop", updated_at=long_ago,

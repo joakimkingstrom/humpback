@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 
 from humpback import acoustid, cover_songs, musicbrainz, tidal, unsplash
 from humpback.api.deps import AdminDep, DbDep, HttpDep, SettingsDep
-from humpback.api.routes.servers import get_user_server
+from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import (
     AboutSourcesSettings,
     AcoustIdKeyIn,
@@ -107,7 +107,7 @@ from humpback.db.instance import (
     set_tidal_client,
     set_unsplash_access_key,
 )
-from humpback.db.models import Invite, Library, User, UserServer
+from humpback.db.models import Invite, Library, LibraryConnection, User
 from humpback.history import scrobblers
 from humpback.history.lastfm import (
     INVALID_API_KEY,
@@ -127,8 +127,8 @@ router = APIRouter(prefix="/api/admin", tags=["admin"])
 @router.get("/libraries", response_model=list[AdminServerOut])
 async def list_all_servers(db: DbDep, _: AdminDep) -> list[AdminServerOut]:
     rows = await db.execute(
-        select(Library, func.count(UserServer.id))
-        .outerjoin(UserServer)
+        select(Library, func.count(LibraryConnection.id))
+        .outerjoin(LibraryConnection)
         .group_by(Library.id)
         .order_by(Library.name)
     )
@@ -154,7 +154,7 @@ async def update_server(
     server.approved = body.approved
     await db.commit()
     count = await db.scalar(
-        select(func.count(UserServer.id)).where(UserServer.library_id == server.id)
+        select(func.count(LibraryConnection.id)).where(LibraryConnection.library_id == server.id)
     )
     return AdminServerOut(
         id=server.id,
@@ -183,8 +183,8 @@ def _admin_user_out(u: User, server_count: int) -> AdminUserOut:
 @router.get("/users", response_model=list[AdminUserOut])
 async def list_users(db: DbDep, _: AdminDep) -> list[AdminUserOut]:
     rows = await db.execute(
-        select(User, func.count(UserServer.id))
-        .outerjoin(UserServer)
+        select(User, func.count(LibraryConnection.id))
+        .outerjoin(LibraryConnection)
         .group_by(User.id)
         .order_by(User.created_at)
     )
@@ -200,7 +200,9 @@ async def update_user(user_id: int, body: AdminUserIn, db: DbDep, admin: AdminDe
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
     user.is_admin = body.is_admin
     await db.commit()
-    count = await db.scalar(select(func.count(UserServer.id)).where(UserServer.user_id == user.id))
+    count = await db.scalar(
+        select(func.count(LibraryConnection.id)).where(LibraryConnection.user_id == user.id)
+    )
     return _admin_user_out(user, count or 0)
 
 
@@ -300,7 +302,7 @@ async def preview_popularity(
     limit: int = Query(default=20, ge=1, le=50),
 ) -> list[PopularityPreviewItem]:
     """Your top artists if artist popularity used `artist_top_n`, with their current rank."""
-    us = await get_user_server(db, admin, library_id)
+    us = await get_connection(db, admin, library_id)
     rows = await preview_artist_ranking(
         db,
         user_id=admin.id,

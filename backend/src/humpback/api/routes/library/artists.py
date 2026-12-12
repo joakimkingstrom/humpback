@@ -33,7 +33,7 @@ from humpback.api.routes.library.parts import (
     _zone,
     about_for,
 )
-from humpback.api.routes.servers import get_user_server
+from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import (
     AlbumIndexEntry,
     AppearsOnAlbum,
@@ -62,11 +62,11 @@ from humpback.db.models import (
     Artist,
     ArtistArtwork,
     BandMembers,
+    LibraryConnection,
     SimilarArtist,
     SongCover,
     SonicNeighbour,
     Track,
-    UserServer,
 )
 from humpback.history import stats
 from humpback.library.queries import album_count, artist_has_tag, like_pattern, plays_of, visible
@@ -85,7 +85,7 @@ async def list_artists(
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=60, ge=1, le=200),
 ) -> ArtistPage:
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     state, cond, where = visible(Artist, user.id, us)
     filters: list[ColumnElement[bool]] = list(where)
     if q:
@@ -127,7 +127,7 @@ async def list_artists(
 async def _artists_by_country(
     db: DbDep,
     user_id: int,
-    us: UserServer,
+    us: LibraryConnection,
     filters: list[ColumnElement[bool]],
     offset: int,
     limit: int,
@@ -182,7 +182,7 @@ async def artist_index(
     """Where each letter starts in Library → Artists by name, for the same search and
     filter: its position in the list, and how many artists are under it. Nothing for the
     other sorts (they have no such order)."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     if sort != "title":
         return []
     state, cond, where = visible(Artist, user.id, us)
@@ -204,7 +204,7 @@ async def artist_neighbours(
 ) -> ArtistNeighboursOut:
     """The artists just before and after this one, by name as the library lists them (to
     step through artist pages)."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     state, cond, where = visible(Artist, user.id, us)
     name = func.lower(func.coalesce(Artist.title_sort, Artist.title))
     here = (
@@ -241,7 +241,7 @@ async def get_artist_appears_on(
 ) -> AppearsOnOut:
     """Others' albums the artist is on: compilations of several artists, and songs that credit
     them as a guest (in the track artist, or in the title: "Song (feat. Them)")."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     a_state, a_cond, a_where = visible(Artist, user.id, us)
     artist = await db.scalar(
         select(Artist).join(a_state, a_cond).where(*a_where, Artist.rating_key == rating_key)
@@ -333,7 +333,7 @@ async def get_artist_covers(
 ) -> ArtistCoversOut:
     """The artist's covers of other people's songs, and their songs others covered, as Cover
     songs found them in the library."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     a_state, a_cond, a_where = visible(Artist, user.id, us)
     artist = await db.scalar(
         select(Artist).join(a_state, a_cond).where(*a_where, Artist.rating_key == rating_key)
@@ -514,7 +514,7 @@ async def get_artist_members(
 ) -> BandMembersOut:
     """A band's members, current ones first, with a short Wikipedia summary and photo each.
     Looked up by the worker the first time (and once a month): "looking" until then."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     a_state, a_cond, a_where = visible(Artist, user.id, us)
     artist = await db.scalar(
         select(Artist).join(a_state, a_cond).where(*a_where, Artist.rating_key == rating_key)
@@ -593,7 +593,7 @@ async def get_artist(
     settings: SettingsDep,
     tz: TzQuery = "UTC",
 ) -> ArtistDetail:
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     state, cond, where = visible(Artist, user.id, us)
     row = (
         await db.execute(
@@ -751,7 +751,7 @@ async def artist_links(
 ) -> list[ArtistLinksOut]:
     """Islands: the artists with the fewest similar artists in the library (the ones played
     most first); hubs: the most. For Play's home."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     rows = list(
         (
             await db.execute(
@@ -786,7 +786,7 @@ async def sounds_like(
     """Artists in the library that sound like this one, closest first, by our own analysis
     (humpback.sonic_artists); none while there's none. (Similar artists, by listeners, are
     the artist's own.)"""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     state, cond, where = visible(Artist, user.id, us)
     near = await db.execute(
         select(Artist.rating_key, Artist.title)

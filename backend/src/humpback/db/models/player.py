@@ -75,7 +75,9 @@ class SavedSession(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    user_server_id: Mapped[int] = mapped_column(ForeignKey("user_servers.id", ondelete="CASCADE"))
+    connection_id: Mapped[int] = mapped_column(
+        ForeignKey("library_connections.id", ondelete="CASCADE")
+    )
     label: Mapped[str | None] = mapped_column(String(500))
     # What was started (QueueCreate), to say what it was ("Library radio").
     source: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
@@ -95,10 +97,12 @@ class RadioStation(Base):
     come ready-made (ready_made says which); humpback.player.radio plays them."""
 
     __tablename__ = "radio_stations"
-    __table_args__ = (Index("ix_radio_stations_user_server", "user_server_id"),)
+    __table_args__ = (Index("ix_radio_stations_connection", "connection_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_server_id: Mapped[int] = mapped_column(ForeignKey("user_servers.id", ondelete="CASCADE"))
+    connection_id: Mapped[int] = mapped_column(
+        ForeignKey("library_connections.id", ondelete="CASCADE")
+    )
     name: Mapped[str] = mapped_column(String(60))
     # Its picture: a playlist image look (a preset; None: the server's default), and a seed;
     # in colours of its own (the look's three, changed), or None: the look's.

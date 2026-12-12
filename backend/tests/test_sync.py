@@ -303,7 +303,7 @@ async def test_servers_answering_single_keys_still_get_details(
 async def test_failed_sync_is_reported(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_library(app, plex)
     async with get_sessionmaker()() as db:
-        await db.execute(text("UPDATE user_servers SET access_token_enc = 'v1.garbage'"))
+        await db.execute(text("UPDATE library_connections SET access_token_enc = 'v1.garbage'"))
         await db.commit()
     await owner.post(f"/api/libraries/{sid}/sync", json={"kind": "incremental"}, headers=CSRF)
     runs = await run_queued_syncs()

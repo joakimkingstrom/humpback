@@ -9,10 +9,12 @@ from typing import Any
 from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.orm import aliased
 
-from humpback.db.models import Album, Artist, ItemTag, Track, UserItemState, UserServer
+from humpback.db.models import Album, Artist, ItemTag, LibraryConnection, Track, UserItemState
 
 
-def visible(model: type[Artist] | type[Album] | type[Track], user_id: int, us: UserServer) -> Any:
+def visible(
+    model: type[Artist] | type[Album] | type[Track], user_id: int, us: LibraryConnection
+) -> Any:
     """Join condition: the item is in the user's libraries and their token can see it."""
     state = aliased(UserItemState)
     condition = and_(
@@ -36,7 +38,7 @@ def like_pattern(q: str) -> str:
     return f"%{escaped}%"
 
 
-def album_count(user_id: int, us: UserServer) -> Any:
+def album_count(user_id: int, us: LibraryConnection) -> Any:
     state, cond, where = visible(Album, user_id, us)
     return (
         select(func.count())

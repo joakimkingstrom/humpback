@@ -1656,12 +1656,12 @@ async def test_unknown_files_by_folder(app: FastAPI, plex: FakePlex) -> None:
     from sqlalchemy import select
 
     from humpback.db import get_sessionmaker
-    from humpback.db.models import MediaFile, User, UserServer
+    from humpback.db.models import LibraryConnection, MediaFile, User
 
     owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
-        us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))
+        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
         assert us is not None
         for path in ("A/one.mp3", "A/two.mp3", "A/B/three.mp3", "loose.mp3"):
             db.add(MediaFile(library_id=us.library_id, path=path, size=1, mtime=1.0, tags={}))
@@ -1691,12 +1691,12 @@ async def test_unknown_files_by_music_folder(app: FastAPI, plex: FakePlex) -> No
     from sqlalchemy import select
 
     from humpback.db import get_sessionmaker
-    from humpback.db.models import MediaFile, MusicFolder, User, UserServer
+    from humpback.db.models import LibraryConnection, MediaFile, MusicFolder, User
 
     owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
-        us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))
+        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
         assert us is not None
         first = MusicFolder(library_id=us.library_id, path="/music", name="Music", position=0)
         more = MusicFolder(library_id=us.library_id, path="/more", name="More", position=1)

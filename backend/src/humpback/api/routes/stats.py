@@ -11,7 +11,7 @@ from sqlalchemy import and_, func, select
 
 from humpback.api.deps import DbDep, UserDep
 from humpback.api.routes.auth import load_preferences
-from humpback.api.routes.servers import get_user_server
+from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import (
     ActivityPoint,
     CityListensOut,
@@ -32,10 +32,10 @@ from humpback.api.schemas import (
 )
 from humpback.db.models import (
     Artist,
+    LibraryConnection,
     Listen,
     ScrobbledArtistChoice,
     UserItemState,
-    UserServer,
 )
 from humpback.history import places, stats
 from humpback.history.geo import ATTRIBUTION
@@ -89,7 +89,7 @@ async def overview(
     ] = "listens",
 ) -> StatsOverviewOut:
     period, zone = _period(range, tz)
-    library = await get_user_server(db, user, library_id) if library_id is not None else None
+    library = await get_connection(db, user, library_id) if library_id is not None else None
 
     totals = await stats.totals(db, user.id, period.start, period.end)
     previous = (
@@ -142,7 +142,7 @@ async def missing_artists(
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
 ) -> list[ScrobbledArtistOut]:
     """The artists you've listened to most (scrobbles included) who aren't in the library."""
-    library = await get_user_server(db, user, library_id)
+    library = await get_connection(db, user, library_id)
     found = await stats.missing_artists(db, user.id, library.library_id, limit)
     return [
         ScrobbledArtistOut(
@@ -169,7 +169,11 @@ async def scrobbled_choices(db: DbDep, user: UserDep) -> list[ScrobbledChoiceOut
         .order_by(ScrobbledArtistChoice.chosen_at.desc())
     )
     # (Only a library the person is connected to.)
-    mine = set(await db.scalars(select(UserServer.library_id).where(UserServer.user_id == user.id)))
+    mine = set(
+        await db.scalars(
+            select(LibraryConnection.library_id).where(LibraryConnection.user_id == user.id)
+        )
+    )
     out: list[ScrobbledChoiceOut] = []
     for c, title in rows.all():
         out.append(
@@ -198,7 +202,7 @@ async def choose_scrobbled(body: ScrobbledChoiceIn, db: DbDep, user: UserDep) ->
         if body.choice == "link":
             if body.library_id is None or body.rating_key is None:
                 raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which artist?")
-            us = await get_user_server(db, user, body.library_id)
+            us = await get_connection(db, user, body.library_id)
             artist = await db.scalar(
                 select(Artist)
                 .join(
@@ -257,7 +261,7 @@ async def skips(
 ) -> SkipsOut:
     """Most skipped tracks or artists (from the plays noted as they played)."""
     period, _ = _period(range, tz)
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     threshold = load_preferences(user).skip_threshold
     found = await stats.skipped(
         db, user.id, us.library_id, kind, period.start, period.end, threshold
@@ -283,7 +287,7 @@ async def skip_rate(
     """The share of Plex plays skipped, and the artists skipped most often relative to how
     much they're played (only artists with a few plays, so one skip isn't 100%)."""
     period, _ = _period(range, tz)
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     threshold = load_preferences(user).skip_threshold
     skips, plays = await stats.skip_totals(
         db, user.id, us.library_id, period.start, period.end, threshold
@@ -350,7 +354,7 @@ async def place_detail(
     """Listens, top artists and songs (and, for a country, its cities) for an area: the
     whole world, a continent or a country."""
     period, _ = _period(range, tz)
-    library = await get_user_server(db, user, library_id) if library_id is not None else None
+    library = await get_connection(db, user, library_id) if library_id is not None else None
     found = await places.area_detail(
         db, user.id, period.start, period.end, continent=continent, country=country
     )

@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from humpback.config import Settings
-from humpback.db.models import Album, Artist, HistoryCursor, Listen, Track, User, UserServer
+from humpback.db.models import Album, Artist, HistoryCursor, LibraryConnection, Listen, Track, User
 from humpback.errors import LibraryError
 from humpback.history.duplicates import mark_duplicates
 from humpback.plex.server import client_for, plex_only
@@ -43,7 +43,7 @@ class CaptureResult:
     errors: dict[str, str] = field(default_factory=dict)
 
 
-async def account_map(db: AsyncSession, us: UserServer) -> dict[int, int]:
+async def account_map(db: AsyncSession, us: LibraryConnection) -> dict[int, int]:
     """Plex account ID on this server → Humpback user, for plays this connection may store.
 
     Only people who connected the server in Humpback get their plays stored. A shared
@@ -54,8 +54,8 @@ async def account_map(db: AsyncSession, us: UserServer) -> dict[int, int]:
         return {} if plex_id is None else {int(plex_id): us.user_id}
     rows = await db.execute(
         select(User.id, User.plex_account_id)
-        .join(UserServer, UserServer.user_id == User.id)
-        .where(UserServer.library_id == us.library_id, UserServer.id != us.id)
+        .join(LibraryConnection, LibraryConnection.user_id == User.id)
+        .where(LibraryConnection.library_id == us.library_id, LibraryConnection.id != us.id)
     )
     accounts = {int(plex_id): user_id for user_id, plex_id in rows.all() if plex_id is not None}
     accounts[OWNER_ACCOUNT_ID] = us.user_id
@@ -159,7 +159,7 @@ async def insert_plex_listens(
 
 
 async def capture_plays(
-    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, us: UserServer
+    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, us: LibraryConnection
 ) -> CaptureResult:
     """Read new plays for one server connection, all its music libraries."""
     result = CaptureResult()
@@ -171,7 +171,7 @@ async def capture_plays(
     for section in sections:
         cursor = await db.get(HistoryCursor, (us_id, section))
         if cursor is None:
-            cursor = HistoryCursor(user_server_id=us_id, section_key=section)
+            cursor = HistoryCursor(connection_id=us_id, section_key=section)
             db.add(cursor)
         since = cursor.viewed_through - OVERLAP if cursor.viewed_through else None
         start = 0
@@ -203,7 +203,7 @@ async def capture_plays(
             await db.rollback()
             cursor = await db.get(HistoryCursor, (us_id, section), populate_existing=True)
             if cursor is None:
-                cursor = HistoryCursor(user_server_id=us_id, section_key=section)
+                cursor = HistoryCursor(connection_id=us_id, section_key=section)
                 db.add(cursor)
             message = describe(exc)
             cursor.last_run_at = utcnow()

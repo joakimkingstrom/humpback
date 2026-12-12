@@ -50,7 +50,7 @@ class User(TimestampMixin, Base):
     sessions: Mapped[list[Session]] = relationship(
         back_populates="user", cascade="all, delete-orphan", passive_deletes=True
     )
-    servers: Mapped[list[UserServer]] = relationship(
+    servers: Mapped[list[LibraryConnection]] = relationship(
         back_populates="user", cascade="all, delete-orphan", passive_deletes=True
     )
 
@@ -131,13 +131,13 @@ class Library(TimestampMixin, Base):
     # placed here on the listens map.
     public_address: Mapped[str | None] = mapped_column(String(64))
 
-    users: Mapped[list[UserServer]] = relationship(back_populates="server")
+    users: Mapped[list[LibraryConnection]] = relationship(back_populates="server")
 
 
-class UserServer(TimestampMixin, Base):
+class LibraryConnection(TimestampMixin, Base):
     """A user's connection to a Plex server, using that user's own server access token."""
 
-    __tablename__ = "user_servers"
+    __tablename__ = "library_connections"
     __table_args__ = (UniqueConstraint("user_id", "library_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)

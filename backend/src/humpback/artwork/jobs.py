@@ -19,14 +19,14 @@ from humpback.artwork.images import Transform
 from humpback.artwork.text import TextLogo
 from humpback.config import Settings
 from humpback.db.instance import get_fanart_api_key
-from humpback.db.models import Artist, ArtistArtwork, ArtworkJob, UserItemState, UserServer
+from humpback.db.models import Artist, ArtistArtwork, ArtworkJob, LibraryConnection, UserItemState
 from humpback.jobs import JobStopped, check_stop
 from humpback.plex.server import client_for
 
 log = logging.getLogger(__name__)
 
 Runner = Callable[
-    [AsyncSession, httpx.AsyncClient, Settings, ArtworkJob, UserServer], Awaitable[None]
+    [AsyncSession, httpx.AsyncClient, Settings, ArtworkJob, LibraryConnection], Awaitable[None]
 ]
 
 
@@ -34,7 +34,7 @@ def utcnow() -> dt.datetime:
     return dt.datetime.now(dt.UTC)
 
 
-async def job_artists(db: AsyncSession, job: ArtworkJob, us: UserServer) -> list[int]:
+async def job_artists(db: AsyncSession, job: ArtworkJob, us: LibraryConnection) -> list[int]:
     """The artists a job covers: the given keys, or every artist with the given status
     ("all": any) whose name contains `q`, as the Artwork page lists them."""
     keys = job.params.get("rating_keys")
@@ -71,7 +71,11 @@ async def job_artists(db: AsyncSession, job: ArtworkJob, us: UserServer) -> list
 
 
 async def run_fanart(
-    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, job: ArtworkJob, us: UserServer
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    settings: Settings,
+    job: ArtworkJob,
+    us: LibraryConnection,
 ) -> None:
     """Apply each artist's most-liked fanart.tv logo with the job's transform."""
     api_key, _ = await get_fanart_api_key(db, settings)
@@ -122,7 +126,11 @@ async def run_fanart(
 
 
 async def run_text(
-    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, job: ArtworkJob, us: UserServer
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    settings: Settings,
+    job: ArtworkJob,
+    us: LibraryConnection,
 ) -> None:
     """Give each artist a text logo of their name: in the job's one font and colour, or one
     picked at random from its fonts and colours (the same pick if the job is run again)."""
@@ -174,7 +182,7 @@ async def wind_up(
     http: httpx.AsyncClient,
     settings: Settings,
     job: ArtworkJob,
-    us: UserServer | None,
+    us: LibraryConnection | None,
     stopped: JobStopped,
 ) -> str:
     """Wind a stopped job up (the worker's, or the API's when no worker has it); what to
@@ -213,7 +221,7 @@ async def run_job(
     job = await db.get(ArtworkJob, job_id)
     if job is None or job.status != "queued":
         return
-    us = await db.get(UserServer, job.user_server_id)
+    us = await db.get(LibraryConnection, job.connection_id)
     if us is None:
         return
     now = utcnow()
@@ -229,7 +237,7 @@ async def run_job(
         await db.rollback()
         job = await db.get(ArtworkJob, job_id, populate_existing=True) or job
         job.status = "failed"
-        owner = await db.get(UserServer, job.user_server_id, populate_existing=True)
+        owner = await db.get(LibraryConnection, job.connection_id, populate_existing=True)
         job.error = await wind_up(db, http, settings, job, owner, stopped)
     except Exception as exc:
         if not isinstance(exc, art.ArtworkError):

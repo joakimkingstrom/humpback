@@ -36,7 +36,9 @@ class ShareLink(Base):
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     token_enc: Mapped[str] = mapped_column(Text)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    user_server_id: Mapped[int] = mapped_column(ForeignKey("user_servers.id", ondelete="CASCADE"))
+    connection_id: Mapped[int] = mapped_column(
+        ForeignKey("library_connections.id", ondelete="CASCADE")
+    )
     kind: Mapped[str] = mapped_column(String(8))  # album | song
     rating_key: Mapped[int] = mapped_column(BigInteger)
     title: Mapped[str] = mapped_column(Text)
@@ -97,10 +99,12 @@ class Mix(Base):
     playlist it was made from (none: made from scratch)."""
 
     __tablename__ = "mixes"
-    __table_args__ = (Index("ix_mixes_user_server", "user_server_id"),)
+    __table_args__ = (Index("ix_mixes_connection", "connection_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_server_id: Mapped[int] = mapped_column(ForeignKey("user_servers.id", ondelete="CASCADE"))
+    connection_id: Mapped[int] = mapped_column(
+        ForeignKey("library_connections.id", ondelete="CASCADE")
+    )
     kind: Mapped[str] = mapped_column(String(8))  # tape | cd
     title: Mapped[str] = mapped_column(Text)
     look: Mapped[dict[str, Any]] = mapped_column(JSONB)

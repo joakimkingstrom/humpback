@@ -33,12 +33,12 @@ from humpback.db.models import (
     Artist,
     FolderVideo,
     ItemTag,
+    LibraryConnection,
     MediaFile,
     SongCover,
     Tag,
     Track,
     User,
-    UserServer,
 )
 from humpback.gigs.seen_live import seen_live, times_seen
 from humpback.history import stats
@@ -110,7 +110,9 @@ async def album_videos(db: DbDep, library_id: int, album_keys: list[int]) -> dic
     return found
 
 
-async def play_ranks(db: DbDep, user_id: int, us: UserServer, keys: list[int]) -> dict[int, float]:
+async def play_ranks(
+    db: DbDep, user_id: int, us: LibraryConnection, keys: list[int]
+) -> dict[int, float]:
     """Where each of these albums stands among the albums the person has played: 0 for the
     least played to 1 for the most (the same plays share a rank, so the many albums played
     once all come first). Albums with no plays aren't ranked."""
@@ -131,7 +133,9 @@ async def play_ranks(db: DbDep, user_id: int, us: UserServer, keys: list[int]) -
     return {key: float(rank) for key, rank in rows.all()}
 
 
-async def _albums(db: DbDep, user_id: int, us: UserServer, *filters: Any) -> list[AlbumSummary]:
+async def _albums(
+    db: DbDep, user_id: int, us: LibraryConnection, *filters: Any
+) -> list[AlbumSummary]:
     state, cond, where = visible(Album, user_id, us)
     rows = await db.execute(
         select(Album, state.user_rating, plays_of(state))
@@ -263,7 +267,7 @@ def _track_out(track: Track, rating: float | None, plays: int, album: Album | No
 
 
 async def _top_tracks(
-    db: DbDep, user_id: int, us: UserServer, artist_key: int, limit: int = 10
+    db: DbDep, user_id: int, us: LibraryConnection, artist_key: int, limit: int = 10
 ) -> list[TrackOut]:
     """Most popular songs, with releases of the same song (remasters...) listed once."""
     state, cond, where = visible(Track, user_id, us)
@@ -338,7 +342,7 @@ class _Original:
 
 
 async def _originals(
-    db: DbDep, user_id: int, us: UserServer, wanted: set[tuple[str, str | None]]
+    db: DbDep, user_id: int, us: LibraryConnection, wanted: set[tuple[str, str | None]]
 ) -> dict[tuple[str, str | None], _Original]:
     """For (original artist, original title) pairs: the artist in the library (by normalised
     name), and the song by them there (by the title without "(Remastered)"-style suffixes,
@@ -428,7 +432,9 @@ def _cover_of(by: str | None, cover: SongCover | None, original: _Original | Non
     )
 
 
-async def _with_covers(db: DbDep, user_id: int, us: UserServer, tracks: list[TrackOut]) -> None:
+async def _with_covers(
+    db: DbDep, user_id: int, us: LibraryConnection, tracks: list[TrackOut]
+) -> None:
     """Marks the songs that are covers (SecondHandSongs or MusicBrainz: looked up by the
     worker when an admin turned it on), with whose song they are and where that is in the
     library."""

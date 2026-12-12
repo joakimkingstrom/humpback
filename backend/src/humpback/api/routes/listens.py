@@ -31,11 +31,11 @@ from humpback.db import get_sessionmaker
 from humpback.db.instance import get_lastfm_api_key
 from humpback.db.models import (
     HistoryCursor,
+    LibraryConnection,
     Listen,
     ListenBrainzLink,
     ListenImport,
     User,
-    UserServer,
 )
 from humpback.history.lastfm import LastFmClient, LastFmError
 from humpback.history.lastfm_import import next_window_start
@@ -234,7 +234,9 @@ async def plex_capture_status(db: DbDep, user: UserDep) -> list[PlexCaptureOut]:
     """How Plex play history is read for each of the user's servers."""
     own = list(
         await db.scalars(
-            select(UserServer).where(UserServer.user_id == user.id).order_by(UserServer.id)
+            select(LibraryConnection)
+            .where(LibraryConnection.user_id == user.id)
+            .order_by(LibraryConnection.id)
         )
     )
     counts = dict(
@@ -252,14 +254,15 @@ async def plex_capture_status(db: DbDep, user: UserDep) -> list[PlexCaptureOut]:
             us
             if us.is_owner
             else await db.scalar(
-                select(UserServer).where(
-                    UserServer.library_id == us.library_id, UserServer.is_owner.is_(True)
+                select(LibraryConnection).where(
+                    LibraryConnection.library_id == us.library_id,
+                    LibraryConnection.is_owner.is_(True),
                 )
             )
         )
         reader = owner or us
         cursors = list(
-            await db.scalars(select(HistoryCursor).where(HistoryCursor.user_server_id == reader.id))
+            await db.scalars(select(HistoryCursor).where(HistoryCursor.connection_id == reader.id))
         )
         sections = set(reader.music_section_keys)
         current = [c for c in cursors if c.section_key in sections]

@@ -27,7 +27,7 @@ from humpback.artwork.images import ImageError
 from humpback.artwork.sources import SourceError, musicbrainz_artist_id
 from humpback.config import Settings
 from humpback.db.instance import get_fanart_api_key
-from humpback.db.models import DiscoverArt, UserServer
+from humpback.db.models import DiscoverArt, LibraryConnection
 
 log = logging.getLogger(__name__)
 
@@ -60,7 +60,7 @@ def media_type(body: bytes) -> str:
 async def wanted(db: AsyncSession) -> dict[str, str]:
     """The top suggestions of everyone's libraries: artist key → name."""
     found: dict[str, str] = {}
-    connections = await db.scalars(select(UserServer))
+    connections = await db.scalars(select(LibraryConnection))
     for us in connections:
         if not us.music_section_keys:
             continue

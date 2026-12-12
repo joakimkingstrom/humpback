@@ -122,9 +122,11 @@ class HistoryCursor(Base):
     """How far Plex's play history has been read, per server connection and music library."""
 
     __tablename__ = "history_cursors"
-    __table_args__ = (PrimaryKeyConstraint("user_server_id", "section_key"),)
+    __table_args__ = (PrimaryKeyConstraint("connection_id", "section_key"),)
 
-    user_server_id: Mapped[int] = mapped_column(ForeignKey("user_servers.id", ondelete="CASCADE"))
+    connection_id: Mapped[int] = mapped_column(
+        ForeignKey("library_connections.id", ondelete="CASCADE")
+    )
     section_key: Mapped[str] = mapped_column(String(16))
     # Newest `viewedAt` read so far; the next read starts a little before it.
     viewed_through: Mapped[dt.datetime | None]

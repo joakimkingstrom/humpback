@@ -15,7 +15,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.config import Settings
-from humpback.db.models import Artist, SonicNeighbour, SonicScan, UserServer
+from humpback.db.models import Artist, LibraryConnection, SonicNeighbour, SonicScan
 from humpback.errors import LibraryError
 from humpback.plex.server import client_for, plex_only
 
@@ -28,9 +28,13 @@ NEIGHBOURS = 40
 GIVE_UP_AFTER = 10
 
 
-async def _connection(db: AsyncSession, library_id: int) -> UserServer | None:
+async def _connection(db: AsyncSession, library_id: int) -> LibraryConnection | None:
     """Whose connection to ask with: the owner's (who sees everything), else anyone's."""
-    found = list(await db.scalars(select(UserServer).where(UserServer.library_id == library_id)))
+    found = list(
+        await db.scalars(
+            select(LibraryConnection).where(LibraryConnection.library_id == library_id)
+        )
+    )
     found = [us for us in found if us.music_section_keys]
     found.sort(key=lambda us: not us.is_owner)
     return found[0] if found else None

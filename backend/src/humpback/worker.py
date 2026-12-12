@@ -28,6 +28,7 @@ from humpback.db.models import (
     ArtworkJob,
     FileScan,
     Library,
+    LibraryConnection,
     ListenBrainzLink,
     ListenImport,
     LiveSettings,
@@ -36,7 +37,6 @@ from humpback.db.models import (
     SyncRun,
     TagChangeSet,
     UserSectionSync,
-    UserServer,
 )
 from humpback.history.geo import update_database as update_geoip_database
 from humpback.history.lastfm_import import run_lastfm_import
@@ -85,7 +85,7 @@ async def sync_library(run_id: int) -> None:
     ):
         await run_sync(db, http, get_settings(), run_id)
         run = await db.get(SyncRun, run_id, populate_existing=True)
-        us = await db.get(UserServer, run.user_server_id) if run else None
+        us = await db.get(LibraryConnection, run.connection_id) if run else None
     if run is not None and run.status == "succeeded" and us is not None:
         await enqueue_listen_counts([us.user_id])  # new or changed items to match
         await enqueue_new_music(us.library_id)  # logos, covers and lyrics for what's new
@@ -597,7 +597,7 @@ async def enqueue_new_music(library_id: int) -> None:
         pass
 
 
-async def enqueue_sync(db: AsyncSession, us: UserServer, kind: str, trigger: str) -> SyncRun:
+async def enqueue_sync(db: AsyncSession, us: LibraryConnection, kind: str, trigger: str) -> SyncRun:
     """Queue a sync for one user's server connection, unless one is already pending.
 
     A pending incremental sync is upgraded when a full one is asked for. Syncs for the
@@ -605,7 +605,7 @@ async def enqueue_sync(db: AsyncSession, us: UserServer, kind: str, trigger: str
     """
     existing = await db.scalar(
         select(SyncRun)
-        .where(SyncRun.user_server_id == us.id, SyncRun.status.in_(ACTIVE))
+        .where(SyncRun.connection_id == us.id, SyncRun.status.in_(ACTIVE))
         .order_by(SyncRun.id.desc())
         .limit(1)
     )
@@ -615,7 +615,7 @@ async def enqueue_sync(db: AsyncSession, us: UserServer, kind: str, trigger: str
             await db.commit()
         return existing
 
-    run = SyncRun(user_server_id=us.id, kind=kind, trigger=trigger, status="queued")
+    run = SyncRun(connection_id=us.id, kind=kind, trigger=trigger, status="queued")
     db.add(run)
     await db.commit()
     try:
@@ -699,7 +699,7 @@ async def enqueue_listen_import(db: AsyncSession, job: ListenImport) -> None:
         pass  # already waiting to run
 
 
-async def capture_connections(db: AsyncSession) -> list[UserServer]:
+async def capture_connections(db: AsyncSession) -> list[LibraryConnection]:
     """Connections to read Plex play history through (after each sync of a Plex server, so
     its plays are here when the library is brought over).
 
@@ -709,15 +709,15 @@ async def capture_connections(db: AsyncSession) -> list[UserServer]:
     """
     connections = [
         us
-        for us in await db.scalars(select(UserServer))
+        for us in await db.scalars(select(LibraryConnection))
         if us.music_section_keys and us.connection_kind != OWN
     ]
     synced: dict[int, set[str]] = {}
     for row in await db.scalars(
         select(UserSectionSync).where(UserSectionSync.last_full_sync_at.is_not(None))
     ):
-        synced.setdefault(row.user_server_id, set()).add(row.section_key)
-    by_server: dict[int, list[UserServer]] = {}
+        synced.setdefault(row.connection_id, set()).add(row.section_key)
+    by_server: dict[int, list[LibraryConnection]] = {}
     for us in connections:
         by_server.setdefault(us.library_id, []).append(us)
     chosen = []
@@ -730,22 +730,22 @@ async def capture_connections(db: AsyncSession) -> list[UserServer]:
 
 
 @app.task(queue="history")
-async def capture_plex_plays(user_server_id: int) -> None:
+async def capture_plex_plays(connection_id: int) -> None:
     async with (
         httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
         get_sessionmaker()() as db,
     ):
-        us = await db.get(UserServer, user_server_id)
+        us = await db.get(LibraryConnection, connection_id)
         if us is None or not us.music_section_keys:
             return
         result = await capture_plays(db, http, get_settings(), us)
         await db.commit()
     if result.added:
-        log.info("captured %d Plex plays via connection %s", result.added, user_server_id)
+        log.info("captured %d Plex plays via connection %s", result.added, connection_id)
         await enqueue_listenbrainz(list(result.earliest))
         await enqueue_listen_counts(list(result.earliest))
     for section, error in result.errors.items():
-        log.warning("play history of section %s via %s: %s", section, user_server_id, error)
+        log.warning("play history of section %s via %s: %s", section, connection_id, error)
 
 
 @app.task(queue="history")
@@ -775,7 +775,7 @@ async def schedule_play_capture() -> int:
         try:
             await capture_plex_plays.configure(
                 lock=f"capture-server-{us.library_id}", queueing_lock=f"capture-us-{us.id}"
-            ).defer_async(user_server_id=us.id)
+            ).defer_async(connection_id=us.id)
             queued += 1
         except AlreadyEnqueued:
             pass
@@ -899,7 +899,7 @@ async def enqueue_playlist_build(playlist: Playlist) -> None:
     """Queue a rebuild. One build per user's server at a time, so Plex isn't flooded."""
     try:
         await build_playlist.configure(
-            lock=f"playlists-us-{playlist.user_server_id}",
+            lock=f"playlists-us-{playlist.connection_id}",
             queueing_lock=f"playlist-{playlist.id}",
         ).defer_async(playlist_id=playlist.id)
     except AlreadyEnqueued:

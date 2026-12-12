@@ -13,7 +13,7 @@ from sqlalchemy.dialects.postgresql import insert
 from humpback import discover_art, musicbrainz
 from humpback.api.deps import DbDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
-from humpback.api.routes.servers import get_user_server
+from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import (
     ArtistSuggestionOut,
     ArtistSuggestionsOut,
@@ -40,7 +40,7 @@ async def artists_to_add(
 ) -> ArtistSuggestionsOut:
     """Artists not in the library that Plex names as similar to the most library artists
     (then by your listens to them). `hidden`: the ones you've hidden instead."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     found = await suggestions(db, user.id, us, hidden=hidden)
     hidden_count = await db.scalar(select(func.count()).where(HiddenSuggestion.user_id == user.id))
     # The top ones get artwork (the big cards and the banner rows): look up any not yet.
@@ -106,7 +106,7 @@ async def discover_artwork(
 @router.post("/hidden", status_code=status.HTTP_204_NO_CONTENT)
 async def hide(library_id: int, body: HideSuggestionIn, db: DbDep, user: UserDep) -> Response:
     """Stop suggesting an artist (for you, on every server)."""
-    await get_user_server(db, user, library_id)
+    await get_connection(db, user, library_id)
     await db.execute(
         insert(HiddenSuggestion)
         .values(user_id=user.id, artist_key=body.key, name=body.name)
@@ -119,7 +119,7 @@ async def hide(library_id: int, body: HideSuggestionIn, db: DbDep, user: UserDep
 @router.delete("/hidden/{key}", status_code=status.HTTP_204_NO_CONTENT)
 async def unhide(library_id: int, key: str, db: DbDep, user: UserDep) -> Response:
     """Suggest an artist again."""
-    await get_user_server(db, user, library_id)
+    await get_connection(db, user, library_id)
     await db.execute(
         delete(HiddenSuggestion).where(
             HiddenSuggestion.user_id == user.id, HiddenSuggestion.artist_key == key

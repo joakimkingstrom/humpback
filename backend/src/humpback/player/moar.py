@@ -18,7 +18,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback.db.models import MoarAdded, Track, UserServer
+from humpback.db.models import LibraryConnection, MoarAdded, Track
 from humpback.library.queries import visible
 from humpback.player.own_ears import OwnEars
 from humpback.plex.server import AnyClient
@@ -86,7 +86,7 @@ def nearest_the_spot(songs: list[tuple[int, int | None, float | None]], at: floa
 async def pick(
     db: AsyncSession,
     client: AnyClient,
-    us: UserServer,
+    us: LibraryConnection,
     user_id: int,
     playing: int,
     mode: Literal["artist", "alike"],
@@ -117,7 +117,7 @@ async def pick(
 
 async def _by_artist(
     db: AsyncSession,
-    us: UserServer,
+    us: LibraryConnection,
     user_id: int,
     song: Track,
     left_out: set[int],

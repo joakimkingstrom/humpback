@@ -15,7 +15,7 @@ from humpback import musicbrainz, release_covers, releases
 from humpback.api.deps import DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.auth import load_preferences
-from humpback.api.routes.servers import get_user_server
+from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import (
     MissingArtistOut,
     MissingReleasesOut,
@@ -58,7 +58,7 @@ async def new_releases(
 ) -> NewReleasesOut:
     """The last 90 days' releases, and those coming up, by artists you follow (by default
     rated 4 stars or more, or among your 50 most played: see your release settings)."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     settings = load_preferences(user).releases
     sections = list(us.music_section_keys)
     today = dt.datetime.now(dt.UTC).date()
@@ -96,7 +96,7 @@ async def missing_releases(
 ) -> MissingReleasesOut:
     """Released albums (or other kinds) of your library's artists that it doesn't have, by
     artist, most played first."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     sections = list(us.music_section_keys)
     artists, total = await releases.missing_releases(
         db,
@@ -137,7 +137,7 @@ def _check_mbid(mbid: str) -> str:
 @router.put("/hidden/{mbid}", status_code=status.HTTP_204_NO_CONTENT)
 async def hide_release(library_id: int, mbid: str, db: DbDep, user: UserDep) -> None:
     """Don't show this release (on any server)."""
-    await get_user_server(db, user, library_id)
+    await get_connection(db, user, library_id)
     stmt = insert(HiddenRelease).values(user_id=user.id, mbid=_check_mbid(mbid))
     await db.execute(stmt.on_conflict_do_nothing())
     await db.commit()
@@ -145,7 +145,7 @@ async def hide_release(library_id: int, mbid: str, db: DbDep, user: UserDep) -> 
 
 @router.delete("/hidden/{mbid}", status_code=status.HTTP_204_NO_CONTENT)
 async def show_release(library_id: int, mbid: str, db: DbDep, user: UserDep) -> None:
-    await get_user_server(db, user, library_id)
+    await get_connection(db, user, library_id)
     await db.execute(
         delete(HiddenRelease).where(
             HiddenRelease.user_id == user.id, HiddenRelease.mbid == _check_mbid(mbid)

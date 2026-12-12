@@ -43,12 +43,14 @@ class Playlist(Base):
 
     __tablename__ = "playlists"
     __table_args__ = (
-        Index("ix_playlists_user_server", "user_server_id"),
+        Index("ix_playlists_connection", "connection_id"),
         Index("ix_playlists_next_run", "next_run_at"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_server_id: Mapped[int] = mapped_column(ForeignKey("user_servers.id", ondelete="CASCADE"))
+    connection_id: Mapped[int] = mapped_column(
+        ForeignKey("library_connections.id", ondelete="CASCADE")
+    )
     name: Mapped[str] = mapped_column(String(200))
     description: Mapped[str | None] = mapped_column(Text)
     definition: Mapped[dict[str, Any]] = mapped_column(default=dict)

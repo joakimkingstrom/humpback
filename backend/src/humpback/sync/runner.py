@@ -32,6 +32,7 @@ from humpback.db.models import (
     Album,
     Artist,
     ItemTag,
+    LibraryConnection,
     LibrarySection,
     SimilarArtist,
     SyncRun,
@@ -39,7 +40,6 @@ from humpback.db.models import (
     Track,
     UserItemState,
     UserSectionSync,
-    UserServer,
 )
 from humpback.errors import LibraryError
 from humpback.plex.server import PlexClient, client_for, plex_only
@@ -136,7 +136,7 @@ class Sync:
     db: AsyncSession
     client: PlexClient
     run: SyncRun
-    us: UserServer
+    us: LibraryConnection
     started: dt.datetime
     full_requested: bool
     # A full sync of the owner's this recent has the artists' and albums' details (tags,
@@ -168,7 +168,7 @@ class Sync:
     async def _user_section(self, section: str) -> UserSectionSync:
         row = await self.db.get(UserSectionSync, (self.us.id, section))
         if row is None:
-            row = UserSectionSync(user_server_id=self.us.id, section_key=section)
+            row = UserSectionSync(connection_id=self.us.id, section_key=section)
             self.db.add(row)
         return row
 
@@ -477,7 +477,7 @@ async def run_sync(
     if run is None or run.status != "queued":
         log.info("sync run %s is not queued; skipping", run_id)
         return
-    us = await db.get(UserServer, run.user_server_id)
+    us = await db.get(LibraryConnection, run.connection_id)
     if us is None:
         return  # cascade-deleted with the server connection
 

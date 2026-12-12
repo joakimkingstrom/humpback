@@ -18,7 +18,7 @@ from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.auth import load_preferences
 from humpback.api.routes.previews import preview_out, visible_track
 from humpback.api.routes.servers import (
-    get_user_server,
+    get_connection,
     playing_client,
     server_client,
     writing_client,
@@ -41,9 +41,9 @@ from humpback.db.models import (
     GameRound,
     GameStats,
     Library,
+    LibraryConnection,
     Track,
     User,
-    UserServer,
 )
 from humpback.errors import LibraryError
 from humpback.library.queries import like_pattern, visible
@@ -89,7 +89,7 @@ def title_ok(title: str) -> bool:
 async def _top_tracks(
     db: DbDep,
     user_id: int,
-    us: UserServer,
+    us: LibraryConnection,
     column: Any,
     key: int,
     limit: int,
@@ -120,7 +120,7 @@ async def _top_tracks(
 async def pick_song(
     db: DbDep,
     user: Any,
-    us: UserServer,
+    us: LibraryConnection,
     settings: SettingsDep,
     http: HttpDep,
     cipher: CipherDep,
@@ -186,7 +186,7 @@ async def game_round(
     cipher: CipherDep,
 ) -> GameRoundOut:
     """The song to play for a game round (not played: very short titles, silent intros)."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     popularity = load_preferences(user).game.popularity
     return await pick_song(
         db, user, us, settings, http, cipher, mode, rating_key, for_game=True, popularity=popularity
@@ -210,7 +210,7 @@ async def rate_sample(
 ) -> GameRoundOut:
     """A song to listen to while rating a card: the song itself (from where the music
     starts), or one of an album's or artist's most popular songs without a silent intro."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     return await pick_song(db, user, us, settings, http, cipher, mode, rating_key, for_game=False)
 
 
@@ -226,7 +226,7 @@ async def game_search(
     """Guess suggestions from the library: artists, albums or songs whose name contains
     `q` (artists and albums: starts with it, for one or two letters: "U2"). With `artist`,
     that artist's songs (their most popular ones when `q` is empty)."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     q = q.strip()
     if kind != "track" and len(q) < 1:
         return []
@@ -377,7 +377,7 @@ async def game_check(library_id: int, body: GameCheckIn, db: DbDep, user: UserDe
     """Whether a guess is right: the same song on any release, the same album (or a release
     of it with the same title), or the same artist. In song and album modes, also whether
     the guess (or the artist picked) is by the right artist."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     guess_kind = body.guess_kind or body.mode
     target = await db.get(MODELS[body.mode], (us.library_id, body.target))
     guess = await db.get(MODELS[guess_kind], (us.library_id, body.guess))
@@ -417,7 +417,7 @@ async def game_playlists(
     cipher: CipherDep,
 ) -> list[str]:
     """Names of your regular audio playlists in Plex (for the game's settings)."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     try:
         found = await server_client(us, cipher, settings, http).audio_playlists()
     except (LibraryError, httpx.HTTPError) as exc:
@@ -437,7 +437,7 @@ async def add_to_game_playlist(
 ) -> GamePlaylistOut:
     """Add the card's artist's five most popular songs to your game playlist in Plex (made
     when it doesn't exist yet). Songs already in it are left out."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     target = await db.get(MODELS[body.mode], (us.library_id, body.target))
     artist = await _artist_of(db, us.library_id, target) if target is not None else None
     if artist is None:

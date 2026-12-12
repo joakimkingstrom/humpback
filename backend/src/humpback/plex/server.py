@@ -17,7 +17,7 @@ from humpback.plex.tv import Connection, PlexAuthError, PlexError, Resource, ple
 from humpback.security.crypto import TokenCipher, token_cipher
 
 if TYPE_CHECKING:
-    from humpback.db.models import UserServer
+    from humpback.db.models import LibraryConnection
     from humpback.library_client import LibraryClient
 
 log = logging.getLogger(__name__)
@@ -352,7 +352,7 @@ def writable(client: AnyClient) -> LibraryClient:
 def client_for(
     settings: Settings,
     http: httpx.AsyncClient,
-    us: UserServer,
+    us: LibraryConnection,
     cipher: TokenCipher | None = None,
 ) -> AnyClient:
     """A client for a person's connection to a library: Humpback's own (humpback.library_client),

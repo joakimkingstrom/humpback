@@ -46,10 +46,10 @@ from humpback.auth.sessions import (
 )
 from humpback.db.models import (
     Gig,
+    LibraryConnection,
     Listen,
     Session,
     User,
-    UserServer,
 )
 from humpback.errors import LibraryError
 from humpback.plex.tv import PlexAccount
@@ -389,7 +389,9 @@ async def me(user: UserDep) -> UserOut:
 async def profile(db: DbDep, user: UserDep) -> ProfileOut:
     """The profile page: who you are here, and a few numbers."""
     servers = await db.scalars(
-        select(UserServer).where(UserServer.user_id == user.id).order_by(UserServer.id)
+        select(LibraryConnection)
+        .where(LibraryConnection.user_id == user.id)
+        .order_by(LibraryConnection.id)
     )
     listens = (
         await db.execute(

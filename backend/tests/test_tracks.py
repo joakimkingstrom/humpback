@@ -12,7 +12,7 @@ from sqlalchemy import select
 
 from humpback import take_in
 from humpback.db import get_sessionmaker
-from humpback.db.models import MediaFile, User, UserServer
+from humpback.db.models import LibraryConnection, MediaFile, User
 from humpback.tags.read import LYRICS_READER
 from tests.fakes import FakePlex
 from tests.own import connection, owner_with_own_library, signed_in
@@ -117,7 +117,7 @@ async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
     # Lyrics, from the files read for them.
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
-        us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))
+        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
         assert us is not None
         for key, kind in ((304, "synced"), (300, None), (301, "word"), (303, "instrumental")):
             db.add(

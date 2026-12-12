@@ -18,7 +18,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.config import Settings
-from humpback.db.models import Album, AlbumColour, UserServer
+from humpback.db.models import Album, AlbumColour, LibraryConnection
 from humpback.errors import LibraryError
 from humpback.plex.server import AnyClient, client_for
 
@@ -174,7 +174,7 @@ async def colour_covers(
 ) -> int:
     """Work out the colours of covers not looked at yet (or changed), server by server with
     the owner's connection. Returns how many were looked at."""
-    owners = list(await db.scalars(select(UserServer).where(UserServer.is_owner)))
+    owners = list(await db.scalars(select(LibraryConnection).where(LibraryConnection.is_owner)))
     done = 0
     for us in owners:
         if done >= limit:

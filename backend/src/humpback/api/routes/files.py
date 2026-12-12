@@ -41,6 +41,7 @@ from humpback.db.models import (
     FileScan,
     ItemTag,
     Library,
+    LibraryConnection,
     MediaFile,
     NfoFile,
     Tag,
@@ -48,7 +49,6 @@ from humpback.db.models import (
     TagChangeSet,
     Track,
     User,
-    UserServer,
 )
 from humpback.tags.cover_tags import plan as plan_cover_tags
 from humpback.tags.lyrics import FIELDS as LYRICS_FIELDS
@@ -271,7 +271,7 @@ async def files_settings(
     return await files_summary(library_id, db, user)
 
 
-async def _editable(db: DbDep, user: User, library_id: int) -> tuple[UserServer, Library]:
+async def _editable(db: DbDep, user: User, library_id: int) -> tuple[LibraryConnection, Library]:
     us = await owner_server(db, user, library_id)
     server = await db.get(Library, us.library_id)
     assert server is not None
@@ -610,7 +610,7 @@ def _preview(planned: list[Planned]) -> PlexSyncPreviewOut:
     )
 
 
-async def _plan(db: DbDep, us: UserServer, body: PlexSyncIn) -> list[Planned]:
+async def _plan(db: DbDep, us: LibraryConnection, body: PlexSyncIn) -> list[Planned]:
     if body.scope != "library" and body.key is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which artist or album?")
     return await plan_sync(db, us.library_id, body.scope, body.key, set(body.fields), us.user_id)

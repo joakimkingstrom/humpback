@@ -39,13 +39,13 @@ from humpback.db.models import (
     Artist,
     FileScan,
     ItemTag,
+    LibraryConnection,
     OwnPlaylist,
     Tag,
     Track,
     TrackAnalysis,
     User,
     UserItemState,
-    UserServer,
 )
 from humpback.db.models.base import utcnow
 from humpback.errors import LibraryError
@@ -85,7 +85,7 @@ class Call:
     http: httpx.AsyncClient
     params: dict[str, list[str]]
     user: User
-    us: UserServer
+    us: LibraryConnection
 
     @property
     def reader(self) -> Reader:
@@ -178,13 +178,15 @@ async def _who(
     return user
 
 
-async def _connection(db: AsyncSession, user: User) -> UserServer:
+async def _connection(db: AsyncSession, user: User) -> LibraryConnection:
     """The person's connection to the library of Humpback's own: what other apps see."""
     own = await own_library.find(db)
     if own is None:
         raise Failed(0, "Humpback has no music folder set up yet: there's nothing to play.")
-    us: UserServer | None = await db.scalar(
-        select(UserServer).where(UserServer.user_id == user.id, UserServer.library_id == own.id)
+    us: LibraryConnection | None = await db.scalar(
+        select(LibraryConnection).where(
+            LibraryConnection.user_id == user.id, LibraryConnection.library_id == own.id
+        )
     )
     if us is None:  # (someone who came after its last scan)
         us = await own_library.connect(db, own, user)

@@ -22,7 +22,7 @@ from humpback import (
 )
 from humpback.api.deps import AdminDep, DbDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
-from humpback.api.routes.servers import get_user_server
+from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import (
     SonicAnalyserIn,
     SonicAnalyserOut,
@@ -62,6 +62,7 @@ from humpback.api.schemas import (
 from humpback.db.models import (
     Album,
     Artist,
+    LibraryConnection,
     SonicFollowRound,
     SonicHearRound,
     SonicHeavierRound,
@@ -70,7 +71,6 @@ from humpback.db.models import (
     Track,
     TrackAnalysis,
     User,
-    UserServer,
 )
 from humpback.library.queries import visible
 
@@ -161,7 +161,7 @@ async def choose_analyser_settings(
 
 @router.get("", response_model=SonicStatusOut)
 async def sonic_status(library_id: int, db: DbDep, user: UserDep) -> SonicStatusOut:
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     found = await db.get(SonicImport, us.library_id)
     if found is None:
         return SonicStatusOut(available=False)
@@ -184,7 +184,7 @@ async def sonic_status(library_id: int, db: DbDep, user: UserDep) -> SonicStatus
 
 @router.get("/tracks/{rating_key}", response_model=TrackSoundOut)
 async def track_sound(library_id: int, rating_key: int, db: DbDep, user: UserDep) -> TrackSoundOut:
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     state, cond, where = visible(Track, user.id, us)
     found = await db.scalar(
         select(TrackAnalysis)
@@ -229,7 +229,7 @@ async def sounds_like(
     """The library's tracks that sound most like this one, by our own analysis, the nearest
     first; none when the track isn't analysed. `by` picks which of the analysis's sets of
     numbers to compare with."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     state, cond, where = visible(Track, user.id, us)
     if (
         await db.scalar(
@@ -292,7 +292,7 @@ async def compare_with_plex(
 ) -> SonicCompareOut:
     """How many of Plex's few nearest tracks are also ours (humpback.sonic_compare),
     overall and by genre, and how much every two of them agree: for the server's owner."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     if not us.is_owner:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the server's owner")
     found = await sonic_compare.compare(
@@ -313,8 +313,8 @@ async def compare_with_plex(
 # --- the listening tests (humpback.sonic_rounds): for the server's owner ---------------
 
 
-async def _owner(db: AsyncSession, user: User, library_id: int) -> UserServer:
-    us = await get_user_server(db, user, library_id)
+async def _owner(db: AsyncSession, user: User, library_id: int) -> LibraryConnection:
+    us = await get_connection(db, user, library_id)
     if not us.is_owner:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the server's owner")
     return us
@@ -633,7 +633,7 @@ async def heavier_results(
 async def instruments(library_id: int, db: DbDep, user: UserDep) -> list[SonicInstrumentOut]:
     """The instruments the analysis listens for, and how many tracks it hears each in (for
     anyone on the server: the instrument rule in playlists and instrument radios)."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     return [
         SonicInstrumentOut(name=name, tracks=tracks)
         for name, tracks in await sonic_instruments.instruments(db, us.library_id)

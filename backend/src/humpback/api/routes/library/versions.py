@@ -12,7 +12,7 @@ from sqlalchemy import and_, select, true
 from humpback import take_in
 from humpback.api.deps import AdminDep, DbDep, UserDep
 from humpback.api.routes.library.base import router
-from humpback.api.routes.servers import get_user_server
+from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import (
     AlbumTracklist,
     CoverOriginalIn,
@@ -26,7 +26,7 @@ from humpback.api.schemas import (
     TracklistTrack,
 )
 from humpback.cover_songs import MANUAL
-from humpback.db.models import Album, Artist, SongCover, Track, User, UserServer
+from humpback.db.models import Album, Artist, LibraryConnection, SongCover, Track, User
 from humpback.library.queries import VARIOUS, like_pattern, plays_of, visible
 from humpback.sync.parse import core_title, normalise_artist, without_suffixes
 
@@ -43,7 +43,7 @@ def _is_compilation(release_type: str | None, artist: Artist | None) -> bool:
 async def _song_sources(
     db: DbDep,
     user_id: int,
-    us: UserServer,
+    us: LibraryConnection,
     album: Album,
     tracks: list[Track],
     *,
@@ -147,7 +147,7 @@ async def tracklists(
     labels, in album order:
     the backs of the sleeves in Library → Albums' and the artist page's crate (a song on a
     flipped album's back plays)."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     state, cond, where = visible(Track, user.id, us)
     rows = await db.execute(
         select(
@@ -190,7 +190,7 @@ async def tracklists(
 
 
 async def _cover_and_originals(
-    db: DbDep, user: User, us: UserServer, rating_key: int, *, any_track: bool = False
+    db: DbDep, user: User, us: LibraryConnection, rating_key: int, *, any_track: bool = False
 ) -> tuple[Track, SongCover | None, str, list[tuple[Track, Album | None, str | None]]]:
     """A cover in the library (`any_track`: or any track, for an admin to mark as one), what
     Cover songs have on it, its song's title, and the library's songs of that title by other
@@ -292,7 +292,7 @@ async def cover_originals(
     """For a cover: the library's songs with its song's title by other artists, any of which
     an admin can choose as its original (MusicBrainz covers don't name one). Admins get them
     for any track, to mark it as a cover."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     _track, cover, title, songs = await _cover_and_originals(
         db, user, us, rating_key, any_track=user.is_admin
     )
@@ -306,7 +306,7 @@ async def choose_cover_original(
     """Choose a cover's original among the library's songs of its title (admins), or none:
     for everyone, as Cover songs' answers are. Any track can be marked as a cover this way,
     or as not one (`cover`: false); Cover songs leave what's marked by hand."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     track, cover, title, songs = await _cover_and_originals(
         db, user, us, rating_key, any_track=True
     )
@@ -348,7 +348,7 @@ async def forget_cover_mark(
     library_id: int, rating_key: int, db: DbDep, user: AdminDep
 ) -> CoverOriginalsOut:
     """Forget a track's cover marked by hand (admins): Cover songs look it up again."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     _track, cover, title, songs = await _cover_and_originals(
         db, user, us, rating_key, any_track=True
     )
@@ -366,7 +366,7 @@ async def song_versions(
 ) -> SongVersionsOut:
     """Every release of the song by the same artist: remasters, live, demo and other
     versions (the same title without its bracketed or dashed suffix), oldest first."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     state, cond, where = visible(Track, user.id, us)
     track = await db.scalar(
         select(Track).join(state, cond).where(*where, Track.rating_key == rating_key)

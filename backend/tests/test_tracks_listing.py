@@ -23,13 +23,13 @@ from humpback.db.models import (
     Album,
     Artist,
     ItemTag,
+    LibraryConnection,
     MediaFile,
     SongCover,
     Tag,
     Track,
     User,
     UserItemState,
-    UserServer,
 )
 from humpback.library.queries import VARIOUS, like_pattern, plays_of, visible
 from humpback.sync.parse import core_title, normalise_artist
@@ -69,7 +69,7 @@ def _old_release_type() -> Any:
 async def reference(
     db: AsyncSession,
     user_id: int,
-    us: UserServer,
+    us: LibraryConnection,
     *,
     q: str | None = None,
     tag: tuple[int, ...] = (),
@@ -270,7 +270,7 @@ async def reference(
     return [(k, 1) for k in keys], total
 
 
-async def reference_formats(db: AsyncSession, user_id: int, us: UserServer) -> list[str]:
+async def reference_formats(db: AsyncSession, user_id: int, us: LibraryConnection) -> list[str]:
     state, cond, where = visible(Track, user_id, us)
     rows = await db.execute(
         select(OLD_FORMAT)
@@ -341,7 +341,7 @@ SUFFIXES = ["", "", "", " (Live)", " - Live at Vega", " [live]", " (Remastered)"
 FILES = [".flac", ".flac", ".mp3", ".M4A", ".ogg", "", None, ".weird.name.opus"]
 
 
-async def build_library(db: AsyncSession, user_id: int, us: UserServer) -> dict[str, Any]:
+async def build_library(db: AsyncSession, user_id: int, us: LibraryConnection) -> dict[str, Any]:
     """Some 400 tracks in the person's library (and a few they can't see), by the dice."""
     dice, sid = Dice(), us.library_id
     seen = {"last_seen_at": NOW}
@@ -588,7 +588,7 @@ async def test_the_page_lists_what_the_earlier_query_did(app: FastAPI, plex: Fak
     owner, sid = await owner_with_library(app, plex)
     async with get_sessionmaker()() as db:
         user = (await db.scalars(select(User))).one()
-        us = (await db.scalars(select(UserServer))).one()
+        us = (await db.scalars(select(LibraryConnection))).one()
         made = await build_library(db, user.id, us)
 
         every = await reference(db, user.id, us, versions="all", limit=1000)

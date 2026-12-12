@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
-from humpback.api.routes.servers import get_user_server, server_client
+from humpback.api.routes.servers import get_connection, server_client
 from humpback.api.schemas import (
     ArtworkArtistOut,
     ArtworkArtistPage,
@@ -62,9 +62,9 @@ from humpback.db.models import (
     ArtistArtwork,
     ArtworkJob,
     Library,
+    LibraryConnection,
     Track,
     User,
-    UserServer,
 )
 from humpback.library.queries import like_pattern, visible
 from humpback.worker import (
@@ -82,14 +82,16 @@ MAX_UPLOAD = 15 * 1024 * 1024
 THUMB_SIZES = (160, 320, 600)
 
 
-async def owner_server(db: AsyncSession, user: User, library_id: int) -> UserServer:
-    us = await get_user_server(db, user, library_id)
+async def owner_server(db: AsyncSession, user: User, library_id: int) -> LibraryConnection:
+    us = await get_connection(db, user, library_id)
     if not us.is_owner:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the server's owner can do this.")
     return us
 
 
-async def get_artist(db: AsyncSession, user: User, us: UserServer, rating_key: int) -> Artist:
+async def get_artist(
+    db: AsyncSession, user: User, us: LibraryConnection, rating_key: int
+) -> Artist:
     state, cond, where = visible(Artist, user.id, us)
     artist = await db.scalar(
         select(Artist).join(state, cond).where(*where, Artist.rating_key == rating_key)
@@ -554,7 +556,7 @@ async def list_jobs(library_id: int, db: DbDep, user: UserDep) -> list[ArtworkJo
 
 
 async def start_job(
-    db: AsyncSession, us: UserServer, kind: str, params: dict[str, object]
+    db: AsyncSession, us: LibraryConnection, kind: str, params: dict[str, object]
 ) -> ArtworkJob:
     busy = await db.scalar(
         select(ArtworkJob.id).where(
@@ -565,7 +567,7 @@ async def start_job(
         raise HTTPException(status.HTTP_409_CONFLICT, "Another artwork job is running.")
     job = ArtworkJob(
         library_id=us.library_id,
-        user_server_id=us.id,
+        connection_id=us.id,
         kind=kind,
         status="queued",
         params=params,
@@ -617,7 +619,7 @@ async def start_text_job(
 # --- saving to artist folders --------------------------------------------------------------
 
 
-async def folder_settings(db: AsyncSession, user: User, us: UserServer) -> FolderSettingsOut:
+async def folder_settings(db: AsyncSession, user: User, us: LibraryConnection) -> FolderSettingsOut:
     """The mapping, and the worker's latest check of it (only the worker sees the music)."""
     server = await db.get(Library, us.library_id)
     assert server is not None

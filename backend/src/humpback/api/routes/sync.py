@@ -7,14 +7,14 @@ from sqlalchemy import func, select
 
 from humpback.api.deps import DbDep, UserDep
 from humpback.api.ratelimit import rate_limit
-from humpback.api.routes.servers import get_user_server
+from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import LibraryCounts, SyncIn, SyncRunOut, SyncStatusOut
 from humpback.db.models import (
+    LibraryConnection,
     LibrarySection,
     SyncRun,
     UserItemState,
     UserSectionSync,
-    UserServer,
 )
 from humpback.library_client import CONNECTION as OWN
 from humpback.worker import ACTIVE, enqueue_sync
@@ -28,7 +28,7 @@ def run_out(run: SyncRun | None) -> SyncRunOut | None:
     return SyncRunOut.model_validate(run, from_attributes=True)
 
 
-async def library_counts(db: DbDep, user_id: int, us: UserServer) -> LibraryCounts:
+async def library_counts(db: DbDep, user_id: int, us: LibraryConnection) -> LibraryCounts:
     s = UserItemState
     visible = (
         s.user_id == user_id,
@@ -61,11 +61,11 @@ async def library_counts(db: DbDep, user_id: int, us: UserServer) -> LibraryCoun
 
 @router.get("", response_model=SyncStatusOut)
 async def sync_status(library_id: int, db: DbDep, user: UserDep) -> SyncStatusOut:
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     recent = list(
         await db.scalars(
             select(SyncRun)
-            .where(SyncRun.user_server_id == us.id)
+            .where(SyncRun.connection_id == us.id)
             .order_by(SyncRun.id.desc())
             .limit(5)
         )
@@ -78,7 +78,7 @@ async def sync_status(library_id: int, db: DbDep, user: UserDep) -> SyncStatusOu
                 func.min(UserSectionSync.last_full_sync_at),
                 func.min(UserSectionSync.last_sync_started_at),
             ).where(
-                UserSectionSync.user_server_id == us.id,
+                UserSectionSync.connection_id == us.id,
                 UserSectionSync.section_key.in_(us.music_section_keys),
             )
         )
@@ -109,7 +109,7 @@ async def sync_status(library_id: int, db: DbDep, user: UserDep) -> SyncStatusOu
     dependencies=[rate_limit("sync", 10, 60)],
 )
 async def start_sync(library_id: int, body: SyncIn, db: DbDep, user: UserDep) -> SyncRunOut:
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     if not us.music_section_keys:
         raise HTTPException(status.HTTP_409_CONFLICT, "Pick a music library first")
     if us.connection_kind == OWN:

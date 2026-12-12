@@ -21,7 +21,7 @@ from humpback.api.schemas import (
     OwnScheduleIn,
 )
 from humpback.api.schemas.library import IMPORT_PARTS, OwnImportMineIn, OwnImportMineOut
-from humpback.db.models import FileScan, Library, MediaFile, UserServer
+from humpback.db.models import FileScan, Library, LibraryConnection, MediaFile
 
 router = APIRouter(prefix="/api/own-library", tags=["own library"])
 ACTIVE = ("queued", "running")
@@ -278,7 +278,9 @@ async def import_from_plex(
         await own_import.popularity_from_plex(db, own, plex, tracks) if "about" in parts else 0
     )
     people = list(
-        await db.scalars(select(UserServer.user_id).where(UserServer.library_id == own.id))
+        await db.scalars(
+            select(LibraryConnection.user_id).where(LibraryConnection.library_id == own.id)
+        )
     )
     pictures = len(await own_import.pictures_to_bring(db, own, plex)) if "pictures" in parts else 0
     came = OwnImportOut(
@@ -317,8 +319,8 @@ async def import_mine_from_plex(
     if own is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no music folder here yet")
     connected = plex is not None and await db.scalar(
-        select(UserServer.id).where(
-            UserServer.user_id == user.id, UserServer.library_id == library_id
+        select(LibraryConnection.id).where(
+            LibraryConnection.user_id == user.id, LibraryConnection.library_id == library_id
         )
     )
     if plex is None or plex.kind != "plex" or not connected:

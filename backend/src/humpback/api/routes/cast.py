@@ -23,10 +23,10 @@ from humpback.api.deps import (
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.player import AUDIO_TYPES, serve_file, stream_file
 from humpback.api.routes.previews import visible_track
-from humpback.api.routes.servers import get_user_server, playing_client, server_client
+from humpback.api.routes.servers import get_connection, playing_client, server_client
 from humpback.config import Settings
 from humpback.db import release
-from humpback.db.models import Album, Artist, Track, User, UserServer
+from humpback.db.models import Album, Artist, LibraryConnection, Track, User
 from humpback.errors import LibraryError
 from humpback.player import screen
 from humpback.player.transcode import TranscodeError
@@ -100,7 +100,7 @@ async def cast_media(
 ) -> CastMediaOut:
     """A song's links for a Chromecast, at the address the app was opened at (the Chromecast
     fetches them itself, so that address has to be one it can reach)."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     track = await visible_track(db, user, us, body.rating_key)
     token = casting.sign(settings, us.id, track.rating_key)
     base = str(request.base_url).rstrip("/")
@@ -117,12 +117,14 @@ async def cast_media(
     )
 
 
-async def _song(db: DbDep, settings: SettingsDep, token: str) -> tuple[UserServer, User, Track]:
+async def _song(
+    db: DbDep, settings: SettingsDep, token: str
+) -> tuple[LibraryConnection, User, Track]:
     found = casting.verify(settings, token)
     gone = HTTPException(status.HTTP_404_NOT_FOUND, "This link doesn't work any more")
     if found is None:
         raise gone
-    us = await db.get(UserServer, found[0])
+    us = await db.get(LibraryConnection, found[0])
     user = await db.get(User, us.user_id) if us else None
     if us is None or user is None:
         raise gone
@@ -197,7 +199,7 @@ async def airplay_grant(
     library_id: int, request: Request, db: DbDep, user: UserDep, settings: SettingsDep
 ) -> AirPlayOut:
     """A key for the Apple TV to fetch the person's tracks as now-playing screens with."""
-    us = await get_user_server(db, user, library_id)
+    us = await get_connection(db, user, library_id)
     base = str(request.base_url).rstrip("/")
     return AirPlayOut(base=f"{base}/api/cast/tv/{casting.sign_grant(settings, us.id)}")
 
@@ -215,7 +217,7 @@ async def airplay_screen(
 ) -> StreamingResponse:
     """A track as a still now-playing video, for an Apple TV, in ranges."""
     found = casting.verify_grant(settings, grant)
-    us = await db.get(UserServer, found) if found is not None else None
+    us = await db.get(LibraryConnection, found) if found is not None else None
     user = await db.get(User, us.user_id) if us else None
     if us is None or user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This link doesn't work any more")

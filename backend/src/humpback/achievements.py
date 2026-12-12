@@ -28,6 +28,7 @@ from humpback.db.models import (
     GameRound,
     Gig,
     Library,
+    LibraryConnection,
     Listen,
     ListenBrainzLink,
     OpenServer,
@@ -36,7 +37,6 @@ from humpback.db.models import (
     ScrobbleTarget,
     UserAchievement,
     UserItemState,
-    UserServer,
 )
 from humpback.federation import totals
 from humpback.history import heard, stats
@@ -203,9 +203,9 @@ async def counted(db: AsyncSession, user_id: int) -> Any:
     only that one: what came over from Plex is there too, and counting both libraries
     counts every rating twice (it showed 17,000 ratings for 9,400 rated tracks)."""
     own = await db.scalar(
-        select(UserServer.library_id)
-        .join(Library, Library.id == UserServer.library_id)
-        .where(UserServer.user_id == user_id, Library.kind == "own")
+        select(LibraryConnection.library_id)
+        .join(Library, Library.id == LibraryConnection.library_id)
+        .where(LibraryConnection.user_id == user_id, Library.kind == "own")
         .limit(1)
     )
     mine = UserItemState.user_id == user_id
