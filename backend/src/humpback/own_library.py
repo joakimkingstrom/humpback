@@ -135,6 +135,11 @@ def _mbid(value: Any) -> str | None:
     return found.group(0).lower() if found else None
 
 
+def _whole(identity: str) -> str | None:
+    """The MusicBrainz id an identity is ("mb:<id>"), None for one made of names."""
+    return identity[3:] if _MBID.fullmatch(identity[3:]) else None
+
+
 def _year(tags: dict[str, Any]) -> int | None:
     for name in ("originaldate", "date"):
         found = re.match(r"\d{4}", str(tags.get(name) or ""))
@@ -215,6 +220,118 @@ class Pictures:
     artists: dict[str, str] = field(default_factory=dict)
 
 
+@dataclass
+class _Said:
+    """Who and what a file's tags say it is: the album artist's and the album's identity
+    (a MusicBrainz id, else the names), and what joining goes by."""
+
+    album_artist: str
+    artist: str
+    artist_mbid: str | None
+    title: str
+    year: int | None
+    album: str
+    release: str | None
+    group: str | None
+    place: tuple[Any, ...]  # where on the album: disc and number, else the title
+
+
+def _said(tags: dict[str, Any]) -> _Said:
+    album_artist = str(tags.get("albumartist") or tags.get("artist") or UNKNOWN_ARTIST)
+    artist_mbid = _mbid(tags.get("musicbrainz_albumartistid")) or (
+        None if tags.get("albumartist") else _mbid(tags.get("musicbrainz_artistid"))
+    )
+    artist = f"mb:{artist_mbid}" if artist_mbid else f"name:{normalise_artist(album_artist)}"
+    title = str(tags.get("album") or UNKNOWN_ALBUM)
+    year = _year(tags)
+    release = _mbid(tags.get("musicbrainz_albumid"))
+    disc, number = tags.get("disc"), tags.get("track")
+    return _Said(
+        album_artist,
+        artist,
+        artist_mbid,
+        title,
+        year,
+        f"mb:{release}" if release else f"{artist}|{normalise_title(title)}|{year or ''}",
+        release,
+        _mbid(tags.get("musicbrainz_releasegroupid")),
+        (disc or 1, number) if number else ("title", normalise_title(str(tags.get("title") or ""))),
+    )
+
+
+@dataclass
+class _Part:
+    """The files in one folder that say they're the same album."""
+
+    album: str
+    release: str | None
+    group: str | None
+    year: int | None
+    places: set[tuple[Any, ...]] = field(default_factory=set)
+    clash: bool = False  # two of its own files in one place: not something to join onto
+
+    def goes_with(self, other: _Part) -> bool:
+        """Whether the two are halves of one album: nothing in the same place, the same
+        release group when both are tagged from MusicBrainz, and no two different years."""
+        if self.clash or other.clash or self.places & other.places:
+            return False
+        if self.release and other.release and (not self.group or self.group != other.group):
+            return False
+        if self.group and other.group and self.group != other.group:
+            return False
+        return not (self.year and other.year and self.year != other.year)
+
+
+def _joined(
+    files: list[tuple[int, str, int, float, int | None, dict[str, Any]]],
+) -> tuple[dict[str, str], dict[tuple[str, str], str]]:
+    """What half-tagged files split that is one thing. Two rules:
+
+    An artist with no MusicBrainz id is the artist of the same name that has one, when only
+    one artist of that name has: one untagged album doesn't make a second artist.
+
+    Files in one folder with the same album title by the same artist are one album when they
+    fit together (see _Part.goes_with), though their release ids differ or some have none:
+    an album tagged in two goes from two different releases, or half tagged.
+
+    Returns the artist each joined artist identity is, and the album each joined album
+    identity is in a folder. Albums and tracks keep the identity the file gave them where
+    they can (the first part's, one with a release id before one without), so their keys
+    stay."""
+    named: dict[str, set[str]] = {}
+    for _, _, _, _, _, tags in files:
+        said = _said(tags)
+        if said.artist_mbid:
+            named.setdefault(normalise_artist(said.album_artist), set()).add(said.artist)
+    artist_of = {f"name:{name}": next(iter(ids)) for name, ids in named.items() if len(ids) == 1}
+
+    folders: dict[tuple[str, str, str], dict[str, _Part]] = {}
+    for _, path, _, _, _, tags in files:
+        said = _said(tags)
+        folder = str(PurePosixPath(path).parent)
+        parts = folders.setdefault(
+            (folder, artist_of.get(said.artist, said.artist), normalise_title(said.title)), {}
+        )
+        part = parts.setdefault(said.album, _Part(said.album, said.release, said.group, said.year))
+        part.clash = part.clash or said.place in part.places
+        part.places.add(said.place)
+    album_of: dict[tuple[str, str], str] = {}
+    for (folder, _, _), parts in folders.items():
+        if len(parts) < 2:
+            continue
+        kept: list[_Part] = []
+        for part in sorted(parts.values(), key=lambda p: p.release is None):
+            onto = next((k for k in kept if k.goes_with(part)), None)
+            if onto is None:
+                kept.append(part)
+                continue
+            album_of[(folder, part.album)] = onto.album
+            onto.places |= part.places
+            onto.group = onto.group or part.group
+            onto.year = onto.year or part.year
+    return artist_of, album_of
+
+
 def read(
     files: list[tuple[int, str, int, float, int | None, dict[str, Any]]],
     root: str,
@@ -232,33 +349,34 @@ def read(
     an artist.jpg beside the file or one folder up (Artist/Album/track, or Artist/track)."""
     out = Read()
     pictures = pictures or Pictures()
-    for file_id, path, size, mtime, duration_ms, tags in (
-        files if in_order else sorted(files, key=lambda f: f[1])
-    ):
-        album_artist = str(tags.get("albumartist") or tags.get("artist") or UNKNOWN_ARTIST)
+    files = files if in_order else sorted(files, key=lambda f: f[1])
+    artist_of, album_of = _joined(files)
+    for file_id, path, size, mtime, duration_ms, tags in files:
+        said = _said(tags)
+        album_artist = said.album_artist
         track_artist = str(tags.get("artist") or album_artist)
-        artist_mbid = _mbid(tags.get("musicbrainz_albumartistid")) or (
-            None if tags.get("albumartist") else _mbid(tags.get("musicbrainz_artistid"))
-        )
-        artist_id = f"mb:{artist_mbid}" if artist_mbid else f"name:{normalise_artist(album_artist)}"
+        artist_id = artist_of.get(said.artist, said.artist)
         artist = out.artists.setdefault(
-            artist_id, _Artist(artist_id, album_artist, artist_mbid, added=mtime)
+            artist_id,
+            _Artist(
+                artist_id,
+                album_artist,
+                _whole(artist_id),
+                added=mtime,
+            ),
         )
         artist.added = min(artist.added, mtime)
 
-        title = str(tags.get("album") or UNKNOWN_ALBUM)
-        year = _year(tags)
-        release = _mbid(tags.get("musicbrainz_albumid"))
-        album_id = (
-            f"mb:{release}" if release else f"{artist_id}|{normalise_title(title)}|{year or ''}"
-        )
+        folder = PurePosixPath(path).parent
+        title, year = said.title, said.year
+        album_id = album_of.get((str(folder), said.album), said.album)
         album = out.albums.setdefault(
             album_id,
             _Album(
                 album_id,
                 title,
                 artist_id,
-                release,
+                _whole(album_id),
                 year,
                 _released(tags),
                 str(tags["label"]) if tags.get("label") else None,
@@ -266,7 +384,6 @@ def read(
             ),
         )
         album.added = min(album.added, mtime)
-        folder = PurePosixPath(path).parent
         own_cover = pictures.embedded.get(file_id)
         cover = own_cover or pictures.covers.get(str(folder))
         if album.thumb is None and cover:
@@ -284,7 +401,7 @@ def read(
         track_id = (
             f"mb:{on_release}"
             if on_release
-            else f"{album_id}|{disc or 1}|{number or 0}|{normalise_title(name)}"
+            else f"{said.album}|{disc or 1}|{number or 0}|{normalise_title(name)}"
         )
         if track_id in out.tracks:
             out.doubles += 1

@@ -262,6 +262,67 @@ def test_reading_identities() -> None:
     )
 
 
+def test_half_tagged_files_are_joined() -> None:
+    """One untagged album doesn't make a second artist, and an album tagged from two
+    releases (or half tagged) in one folder is one album."""
+    budgie, other = "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"
+    one, two = "33333333-3333-4333-8333-333333333333", "44444444-4444-4444-8444-444444444444"
+    group, apart = "55555555-5555-4555-8555-555555555555", "66666666-6666-4666-8666-666666666666"
+
+    def file(n: int, path: str, **tags: Any) -> tuple[int, str, int, float, int, dict[str, Any]]:
+        return (n, path, 1, 100.0 + n, 1000, tags)
+
+    def stage(n: int, release: str, group: str, folder: str = "Stage") -> Any:
+        return file(
+            n,
+            f"{folder}/{n:02}.flac",
+            artist="Budgie",
+            album="The Stage",
+            title=f"Song {n}",
+            track=n % 10,
+            musicbrainz_artistid=budgie,
+            musicbrainz_albumid=release,
+            musicbrainz_releasegroupid=group,
+        )
+
+    found = own_library.read(
+        [
+            stage(1, one, group),
+            stage(2, one, group),
+            stage(3, two, group),
+            # Half tagged: this one has no ids at all.
+            file(4, "Stage/04.flac", artist="budgie", album="The Stage", title="Song 4", track=4),
+            # In another folder it stays the release its tags say, and its artist joins.
+            file(5, "Loose/05.flac", artist="Budgie", album="Bandolier", title="Napoleon"),
+        ],
+        "/music",
+    )
+    assert [(a.title, a.mbid) for a in found.artists.values()] == [("Budgie", budgie)]
+    assert sorted((a.title, a.mbid, a.tracks) for a in found.albums.values()) == [
+        ("Bandolier", None, 1),
+        ("The Stage", one, 4),
+    ]
+
+    # Not joined: another release group, the same place twice, or a name two artists have.
+    found = own_library.read(
+        [
+            stage(1, one, group),
+            stage(2, two, apart),
+            stage(11, one, group, "Again"),
+            stage(1, two, group, "Twice"),
+            stage(21, one, group, "Twice"),
+            file(8, "x.flac", artist="Budgie", album="X", musicbrainz_artistid=other),
+            file(9, "y.flac", artist="Budgie", album="Y"),
+        ],
+        "/music",
+    )
+    assert sorted((a.mbid or "", a.tracks) for a in found.albums.values() if a.mbid) == [
+        (one, 3),
+        (two, 2),
+    ]
+    assert len(found.artists) == 3
+
+
 @pytest.mark.db
 async def test_everyone_sees_it_with_the_covers_from_the_files(
     app: FastAPI, plex: FakePlex, folder: Path
