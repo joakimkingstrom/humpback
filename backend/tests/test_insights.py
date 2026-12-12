@@ -15,8 +15,8 @@ from humpback.history.lastfm import Scrobble
 from humpback.history.listen_counts import refresh_listen_counts
 from humpback.history.store import insert_listens, scrobble_row
 from tests.fakes import CSRF, FakePlex
+from tests.own import owner_with_own_library
 from tests.test_playlists import keys, preview
-from tests.test_sync import owner_with_library
 
 pytestmark = pytest.mark.db
 
@@ -69,7 +69,7 @@ def not_a_leap_day() -> None:
 
 
 async def test_on_this_day_and_taste(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     user_id = (await owner.get("/api/auth/me")).json()["id"]
     await add(
         user_id,
@@ -138,7 +138,7 @@ async def test_on_this_day_and_taste(app: FastAPI, plex: FakePlex) -> None:
 
 
 async def test_rediscover_and_forgotten_playlist(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     user_id = (await owner.get("/api/auth/me")).json()["id"]
     # Glory Box: loved, last played two years ago (imported plays).
     await add(
@@ -212,7 +212,7 @@ async def test_gigs_on_this_day(app: FastAPI, plex: FakePlex) -> None:
     from humpback.db.models import Gig, User
     from humpback.history.insights import gigs_on_this_day
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     user_id = (await owner.get("/api/auth/me")).json()["id"]
     today = dt.datetime.now(dt.UTC).date()
 

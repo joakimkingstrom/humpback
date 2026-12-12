@@ -14,7 +14,7 @@ from humpback.db.models import FolderVideo, MediaFile, PlexServer, User, UserSer
 from humpback.tags.read import is_video_cover
 from humpback.tags.scan import scan_videos, video_folder, walk_all
 from tests.fakes import FakePlex
-from tests.test_sync import owner_with_library
+from tests.own import owner_with_own_library
 
 
 def test_video_covers_by_name(tmp_path: Path) -> None:
@@ -40,7 +40,7 @@ async def test_video_covers(
     from humpback.config import get_settings
 
     monkeypatch.setattr(get_settings(), "data_dir", tmp_path / "data")
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     root = tmp_path / "music"
     ok = root / "Radiohead" / "OK Computer"
     (ok / "CD1").mkdir(parents=True)

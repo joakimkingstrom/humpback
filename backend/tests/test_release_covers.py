@@ -16,7 +16,7 @@ from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.models import ReleaseGroup
 from tests.fakes import FakePlex
-from tests.test_sync import owner_with_library
+from tests.own import owner_with_own_library
 
 RECENT = "00000011-0000-4000-8000-000000000000"  # out 10 days ago
 COMING = "00000012-0000-4000-8000-000000000000"  # out next month
@@ -53,7 +53,7 @@ async def test_release_covers_kept_on_disk(
     app: FastAPI, plex: FakePlex, archive: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(release_covers, "PAUSE", 0)
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     today = dt.date.today()
     async with get_sessionmaker()() as db:
         for mbid, days in ((RECENT, -10), (COMING, 30), (OLD, -200), (BARE, -7)):

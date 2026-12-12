@@ -19,7 +19,7 @@ from humpback.db.instance import set_tailscale_url
 from humpback.db.models import ShareLink
 from humpback.player.queues import queue_lock
 from tests.fakes import CSRF, FakePlex
-from tests.test_sync import owner_with_library
+from tests.own import owner_with_own_library
 
 pytestmark = pytest.mark.db
 
@@ -95,7 +95,7 @@ async def test_one_process_does_the_start_up_chores(migrated_db: None) -> None:
 
 
 async def test_a_share_links_counts_are_the_databases(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     origins.add("https://music.example.org")
     try:
         on = {"enabled": True, "expiry": "never", "bandwidth_mb": 2000}

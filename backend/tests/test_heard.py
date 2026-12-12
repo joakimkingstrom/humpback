@@ -9,7 +9,7 @@ from humpback.db import get_sessionmaker
 from humpback.history import heard
 from humpback.history.heard import share
 from tests.fakes import FakePlex
-from tests.test_sync import owner_with_library
+from tests.own import owner_with_own_library
 
 
 def test_the_share() -> None:
@@ -20,7 +20,7 @@ def test_the_share() -> None:
 
 
 async def test_heard_so_far(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     url = f"/api/servers/{sid}/library/heard"
     before = (await owner.get(url)).json()
     # Six tracks, but Karma Police twice (an original and a remaster): five songs.

@@ -17,7 +17,7 @@ from humpback.player.radio import _choose
 from humpback.playlists.builder import Song
 from humpback.playlists.definition import Dials
 from tests.fakes import FakePlex
-from tests.test_sync import owner_with_library
+from tests.own import owner_with_own_library
 
 
 def test_keys_that_go_together() -> None:
@@ -87,7 +87,7 @@ def test_the_radio_leans_towards_what_follows_well() -> None:
 
 @pytest.mark.db
 async def test_reads_the_tracks_keys_and_tempos(app: FastAPI, plex: FakePlex) -> None:
-    _, sid = await owner_with_library(app, plex)
+    _, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         server_id = await db.scalar(select(UserServer.server_id).where(UserServer.id == sid))
         assert server_id is not None

@@ -9,12 +9,12 @@ from sqlalchemy import update
 from humpback.db import get_sessionmaker
 from humpback.db.models import Album
 from tests.fakes import FakePlex
-from tests.test_sync import owner_with_library
+from tests.own import owner_with_own_library
 
 
 @pytest.mark.db
 async def test_the_artists_next_album(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
 
     async def neighbour(key: int, direction: str = "next", wrap: bool = False) -> int | None:
         r = await owner.get(

@@ -13,7 +13,7 @@ from sqlalchemy import update
 from humpback.db import get_sessionmaker
 from humpback.db.models import SavedSession
 from tests.fakes import CSRF, FakePlex
-from tests.test_sync import owner_with_library
+from tests.own import owner_with_own_library
 
 pytestmark = pytest.mark.db
 
@@ -33,7 +33,7 @@ def _session(n: int) -> dict[str, Any]:
 
 
 async def test_sessions(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/player/sessions"
     assert (await owner.get(base)).json() == []
 
@@ -75,7 +75,7 @@ async def test_sessions(app: FastAPI, plex: FakePlex) -> None:
 
 
 async def test_only_the_newest_are_kept(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/player/sessions"
     for n in range(22):
         assert (await owner.post(base, json=_session(n), headers=CSRF)).status_code == 201
@@ -86,14 +86,14 @@ async def test_only_the_newest_are_kept(app: FastAPI, plex: FakePlex) -> None:
 
 
 async def test_a_session_needs_its_song(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     body = {**_session(1), "songs": []}
     resp = await owner.post(f"/api/servers/{sid}/player/sessions", json=body, headers=CSRF)
     assert resp.status_code == 422
 
 
 async def test_a_session_keeps_its_station(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/player/sessions"
     station = {
         "id": None,

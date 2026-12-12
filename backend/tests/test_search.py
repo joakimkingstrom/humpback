@@ -6,13 +6,13 @@ import pytest
 from fastapi import FastAPI
 
 from tests.fakes import FakePlex
-from tests.test_sync import owner_with_library
+from tests.own import owner_with_own_library
 
 
 @pytest.mark.db
 async def test_library_search(app: FastAPI, plex: FakePlex) -> None:
     """The header's search: artists, albums and songs, each once."""
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
 
     async def search(q: str) -> dict[str, list[tuple[int, str | None]]]:
         resp = await owner.get(f"/api/servers/{sid}/library/search", params={"q": q})

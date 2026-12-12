@@ -11,14 +11,14 @@ from sqlalchemy import delete, select
 from humpback.db import get_sessionmaker
 from humpback.db.models import AlbumColour, PlexServer, Tag, User
 from tests.fakes import CSRF, FakePlex
+from tests.own import owner_with_own_library
 from tests.test_stats import add_listens
-from tests.test_sync import owner_with_library
 
 pytestmark = pytest.mark.db
 
 
 async def test_rewind(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     user_id = (await owner.get("/api/auth/me")).json()["id"]
     # Listed newest first within a day (each a minute before the one above).
     await add_listens(

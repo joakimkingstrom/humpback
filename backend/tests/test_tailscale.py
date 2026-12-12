@@ -14,7 +14,7 @@ from fastapi import FastAPI
 from humpback import origins, tailscale
 from humpback.config import get_settings
 from tests.fakes import CSRF, FakePlex
-from tests.test_sync import owner_with_library
+from tests.own import owner_with_own_library
 
 RUNNING: dict[str, Any] = {
     "BackendState": "Running",
@@ -111,7 +111,7 @@ async def test_the_settings_page(
     app: FastAPI, plex: FakePlex, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     settings = get_settings()
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     origins.forget()
 
     # Without the container: how to add it.
@@ -216,7 +216,7 @@ async def test_the_settings_page_disconnects_and_connects(
     app: FastAPI, plex: FakePlex, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     settings = get_settings()
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     origins.forget()
     state = {"running": True}
 

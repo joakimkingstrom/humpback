@@ -12,13 +12,13 @@ from sqlalchemy import text
 from humpback.db import get_sessionmaker
 from humpback.db.models import ArtistArea
 from tests.fakes import FakePlex
-from tests.test_sync import owner_with_library
+from tests.own import owner_with_own_library
 
 pytestmark = pytest.mark.db
 
 
 async def test_artists_by_country(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/library/artists"
     async with get_sessionmaker()() as db:
         # Portishead: MusicBrainz says Sweden (for the test). Radiohead has Plex's "United

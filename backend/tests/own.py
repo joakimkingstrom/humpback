@@ -1,0 +1,211 @@
+"""A library of Humpback's own for the tests, and accounts of Humpback's own to use it.
+
+The same small library `FakePlex` has, under the same keys (artists 100-102, albums 200-203,
+tracks 300-305), so a test reads the same either way: made as a scan would make it, from
+files' tags (`own_library.build`), with no files behind it. What a scan doesn't give (how
+popular something is, a release's kind, moods and styles) is put on afterwards, as it was
+when the library came from Plex. Accounts are made by the setup code and by invite links.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Any
+
+import httpx
+from fastapi import FastAPI
+from sqlalchemy import text
+
+from humpback import own_library
+from humpback.db import get_sessionmaker
+from humpback.db.models import MediaFile, OwnItem
+from tests.fakes import CSRF, NOW, SETUP_CODE, client_for
+
+PASSWORD = "correct horse battery"
+FOLDER = "/m"
+RADIOHEAD = "a74b1b7f-71a5-4011-9441-d0b5e4122711"
+
+ARTISTS = {100: "Radiohead", 101: "Portishead", 102: "Secret Band"}
+# key: (title, artist, date, genres)
+ALBUMS: dict[int, tuple[str, int, str, list[str]]] = {
+    200: ("OK Computer", 100, "1997-05-21", ["Rock"]),
+    201: ("OK Computer OKNOTOK", 100, "2017", ["Alternative"]),
+    202: ("Dummy", 101, "1994", ["Trip Hop"]),
+    203: ("Secret Album", 102, "2020", ["Rock"]),
+}
+# key: (title, album, number, popularity)
+TRACKS: dict[int, tuple[str, int, int, int]] = {
+    300: ("Paranoid Android", 200, 2, 1000),
+    301: ("Karma Police", 200, 6, 2000),
+    302: ("Karma Police (Remastered)", 201, 6, 2000),
+    303: ("Lucky", 201, 11, 500),
+    304: ("Glory Box", 202, 11, 800),
+    305: ("Secret Song", 203, 1, 10),
+}
+# What isn't in the tags: put on the rows once they're made.
+EXTRAS = """
+UPDATE tracks SET mbid = 'track-' || rating_key WHERE server_id = :sid;
+UPDATE albums SET release_type = 'Compilation' WHERE server_id = :sid AND rating_key = 201;
+UPDATE albums SET release_type = 'EP' WHERE server_id = :sid AND rating_key = 202;
+UPDATE albums SET critic_rating = 9.0 WHERE server_id = :sid AND rating_key = 200;
+UPDATE artists SET added_at = to_timestamp(:then + rating_key) WHERE server_id = :sid;
+UPDATE albums SET added_at = to_timestamp(:then + rating_key) WHERE server_id = :sid;
+UPDATE tracks SET added_at = to_timestamp(:then + rating_key) WHERE server_id = :sid;
+"""
+POPULARITY = {100: 3500, 101: 800, 102: 10, 200: 3000, 201: 2500, 202: 800, 203: 10}
+# (Genres are in the tags: an album's and an artist's are their tracks'.)
+TAGS = {
+    100: [("mood", "Melancholy"), ("style", "Art Rock"), ("country", "United Kingdom")],
+    200: [("mood", "Paranoid"), ("format", "Album")],
+    201: [("format", "Album"), ("subformat", "Compilation")],
+    202: [("format", "EP")],
+}
+
+
+def tags_of(key: int) -> dict[str, Any]:
+    """The tags the file of track `key` would have."""
+    title, album, number, _ = TRACKS[key]
+    album_title, artist, date, genres = ALBUMS[album]
+    return {
+        "title": title,
+        "artist": ARTISTS[artist],
+        "albumartist": ARTISTS[artist],
+        "album": album_title,
+        "date": date,
+        "track": number,
+        "disc": 1,
+        "genre": genres,
+    } | ({"musicbrainz_albumartistid": RADIOHEAD} if artist == 100 else {})
+
+
+async def signed_in(
+    app: FastAPI, name: str = "owner", *, admin: httpx.AsyncClient | None = None
+) -> httpx.AsyncClient:
+    """Someone signed in with an account of Humpback's own: the first by the setup code (an
+    admin), anyone after by an invite link the `admin` makes."""
+    client = client_for(app)
+    account = {"username": name, "password": PASSWORD}
+    if admin is None:
+        made = await client.post(
+            "/api/auth/setup/account", json={**account, "setup_code": SETUP_CODE}, headers=CSRF
+        )
+    else:
+        invite = await admin.post("/api/admin/invites", json={"note": name}, headers=CSRF)
+        assert invite.status_code == 200, invite.text
+        made = await client.post(
+            f"/api/auth/invite/{invite.json()['token']}/account", json=account, headers=CSRF
+        )
+    assert made.status_code == 200, made.text
+    return client
+
+
+async def make_library() -> int:
+    """The library, for everyone with an account: its rows from the tags, under the keys
+    above. Returns the library's id."""
+    async with get_sessionmaker()() as db:
+        server = await own_library.ensure(db, FOLDER)
+        sid = server.id
+        folder = await db.scalar(
+            text("SELECT id FROM music_folders WHERE server_id = :sid"), {"sid": sid}
+        )
+        assert folder is not None
+        files = [
+            (key, f"{key}.flac", key * 1000, float(NOW - 10_000 + key), 240_000, tags_of(key))
+            for key in TRACKS
+        ]
+        # The keys: each identity given the number the tests know it by.
+        found = own_library.read(files, FOLDER)
+        wanted: list[tuple[str, str, int]] = []
+        for identity, artist in found.artists.items():
+            key = next(k for k, title in ARTISTS.items() if title == artist.title)
+            wanted.append(("artist", identity, key))
+        for identity, album in found.albums.items():
+            key = next(k for k, a in ALBUMS.items() if a[0] == album.title)
+            wanted.append(("album", identity, key))
+        for identity, track in found.tracks.items():
+            wanted.append(("track", identity, track.file_id))
+        db.add_all(
+            OwnItem(id=key, server_id=sid, kind=kind, identity=identity)
+            for kind, identity, key in wanted
+        )
+        await db.execute(text("SELECT setval(pg_get_serial_sequence('own_items', 'id'), 1000)"))
+        db.add_all(
+            MediaFile(
+                server_id=sid,
+                folder_id=folder,
+                path=path,
+                size=size,
+                mtime=mtime,
+                format="flac",
+                duration_ms=duration,
+                tags=tags,
+            )
+            for _, path, size, mtime, duration, tags in files
+        )
+        await db.flush()
+        await own_library.build(db, server)
+        for statement in EXTRAS.strip().rstrip(";").split(";\n"):
+            values = {"sid": sid, "then": NOW - 10_000}
+            await db.execute(
+                text(statement), {k: v for k, v in values.items() if f":{k}" in statement}
+            )
+        popular = POPULARITY | {key: track[3] for key, track in TRACKS.items()}
+        for table in ("artists", "albums", "tracks"):
+            for key, popularity in popular.items():
+                await db.execute(
+                    text(
+                        f"UPDATE {table} SET popularity = :p"  # noqa: S608
+                        " WHERE server_id = :sid AND rating_key = :k"
+                    ),
+                    {"p": popularity, "sid": sid, "k": key},
+                )
+        for key, tags in TAGS.items():
+            for kind, name in tags:
+                tag = await db.scalar(
+                    text(
+                        "INSERT INTO tags (server_id, kind, name) VALUES (:sid, :kind, :name)"
+                        " ON CONFLICT (server_id, kind, name) DO UPDATE SET name = EXCLUDED.name"
+                        " RETURNING id"
+                    ),
+                    {"sid": sid, "kind": kind, "name": name},
+                )
+                await db.execute(
+                    text(
+                        "INSERT INTO item_tags (server_id, rating_key, tag_id)"
+                        " VALUES (:sid, :key, :tag)"
+                    ),
+                    {"sid": sid, "key": key, "tag": tag},
+                )
+        await db.commit()
+        return sid
+
+
+async def owner_with_own_library(app: FastAPI) -> tuple[httpx.AsyncClient, int]:
+    """The first account (an admin, "owner") with the library, and what `FakePlex`'s owner
+    had on it: Radiohead rated 8, Paranoid Android rated 10 and played five times."""
+    owner = await signed_in(app)
+    sid = await make_library()
+    when = dt.datetime.fromtimestamp(NOW - 500, dt.UTC)
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            text(
+                "UPDATE user_item_state SET user_rating = 8, last_rated_at = :at"
+                " WHERE server_id = :sid AND rating_key = 100"
+            ),
+            {"sid": sid, "at": when},
+        )
+        await db.execute(
+            text(
+                "UPDATE user_item_state SET user_rating = 10, last_rated_at = :at,"
+                " view_count = 5, last_viewed_at = :at"
+                " WHERE server_id = :sid AND rating_key = 300"
+            ),
+            {"sid": sid, "at": when},
+        )
+        # (What the API calls a server's id is the person's connection to it.)
+        connection = await db.scalar(
+            text("SELECT id FROM user_servers WHERE server_id = :sid"), {"sid": sid}
+        )
+        await db.commit()
+    assert connection is not None
+    return owner, connection

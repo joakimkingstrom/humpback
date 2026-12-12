@@ -8,13 +8,13 @@ import pytest
 from fastapi import FastAPI
 
 from tests.fakes import FakePlex
-from tests.test_sync import owner_with_library
+from tests.own import owner_with_own_library
 
 pytestmark = pytest.mark.db
 
 
 async def test_library_albums(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/library/albums"
 
     async def albums(**params: Any) -> dict[str, Any]:
@@ -67,7 +67,7 @@ async def test_library_albums(app: FastAPI, plex: FakePlex) -> None:
 async def test_track_lists_for_the_crate(app: FastAPI, plex: FakePlex) -> None:
     """Albums' track lists, in the order asked, each in album order; albums someone can't
     see (or that don't exist) are left out."""
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     every = (await owner.get(f"/api/servers/{sid}/library/albums")).json()["items"]
     keys = {a["title"]: a["rating_key"] for a in every}
     asked = [keys["OK Computer"], keys["Dummy"], 999_999]
@@ -92,7 +92,7 @@ async def test_track_lists_for_the_crate(app: FastAPI, plex: FakePlex) -> None:
 async def test_where_each_letter_starts(app: FastAPI, plex: FakePlex) -> None:
     """The album index: where each letter (by artist or title) or decade starts, for the same
     filters and sort as the list."""
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
 
     async def index(**params: Any) -> list[tuple[str, int, int]]:
         resp = await owner.get(f"/api/servers/{sid}/library/albums/index", params=params)
@@ -119,7 +119,7 @@ async def test_where_albums_stand_among_those_played(app: FastAPI, plex: FakePle
     from humpback.db import get_sessionmaker
     from humpback.db.models import UserItemState
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/library/albums"
     async with get_sessionmaker()() as db:
         for key, plays in ((200, 10), (201, 3), (202, 1)):  # the fourth, Secret Album, isn't played

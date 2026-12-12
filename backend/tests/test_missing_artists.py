@@ -9,14 +9,14 @@ import pytest
 from fastapi import FastAPI
 
 from tests.fakes import FakePlex
+from tests.own import owner_with_own_library
 from tests.test_insights import add
-from tests.test_sync import owner_with_library
 
 pytestmark = pytest.mark.db
 
 
 async def test_scrobbled_not_in_the_library(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     user_id = (await owner.get("/api/auth/me")).json()["id"]
     when = dt.datetime(2024, 5, 1, 12, tzinfo=dt.UTC)
     plays = [
@@ -47,7 +47,7 @@ async def test_hide_link_and_clear(app: FastAPI, plex: FakePlex) -> None:
     from humpback.history.listen_counts import refresh_listen_counts
     from tests.fakes import CSRF
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     user_id = (await owner.get("/api/auth/me")).json()["id"]
     when = dt.datetime(2024, 5, 1, 12, tzinfo=dt.UTC)
     await add(

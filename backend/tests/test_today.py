@@ -20,7 +20,7 @@ from humpback.api.schemas import TodayWorldOut
 from humpback.db import get_sessionmaker
 from humpback.db.models import Artist, UserServer
 from tests.fakes import CSRF, FakePlex
-from tests.test_sync import owner_with_library
+from tests.own import owner_with_own_library
 
 pytestmark = pytest.mark.db
 
@@ -126,7 +126,7 @@ async def test_today_in_music(
     plex.router.get(url__regex=r"/feed/onthisday/events/05/21").mock(
         return_value=httpx.Response(200, json=EVENTS)
     )
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         await db.execute(update(Artist).where(Artist.title == "Radiohead").values(mbid=RADIOHEAD))
         await db.commit()
@@ -268,7 +268,7 @@ def test_one_wikidata_item_an_artist() -> None:
 
 async def test_number_ones_in_your_library(app: FastAPI, plex: FakePlex) -> None:
     """A number one that's in your library links to its album, and its artist to theirs."""
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         user_id = (await owner.get("/api/auth/me")).json()["id"]
         us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))

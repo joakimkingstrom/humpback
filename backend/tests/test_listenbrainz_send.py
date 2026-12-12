@@ -15,8 +15,8 @@ from humpback.history.lastfm import Scrobble
 from humpback.history.listenbrainz_send import run_listenbrainz_send
 from humpback.history.store import insert_listens, scrobble_row
 from tests.fakes import CSRF, FakeListenBrainz, FakePlex
+from tests.own import owner_with_own_library
 from tests.test_listenbrainz import connect_listenbrainz
-from tests.test_sync import owner_with_library
 
 pytestmark = pytest.mark.db
 
@@ -62,7 +62,7 @@ async def test_send_history(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(listenbrainz_send, "BATCH", 2)  # several batches, and the cursor
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     user_id = (await owner.get("/api/auth/me")).json()["id"]
 
     resp = await owner.post("/api/listens/listenbrainz/send", headers=CSRF)
@@ -129,7 +129,7 @@ async def test_send_history(
 async def test_send_stops_on_a_rejected_token_and_resumes(
     app: FastAPI, plex: FakePlex, listenbrainz: FakeListenBrainz
 ) -> None:
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     user_id = (await owner.get("/api/auth/me")).json()["id"]
     await connect_listenbrainz(owner)
     await add(user_id, "plex", [(T, "Radiohead", "Lucky")])
