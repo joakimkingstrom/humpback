@@ -18,8 +18,9 @@ from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.models import Listen, ScrobbleTarget, User
 from humpback.history import scrobblers
-from tests.fakes import CSRF, LASTFM_KEY, LASTFM_URL, FakeLastFm, FakePlex, sign_in
-from tests.test_sync import connect, owner_with_library, run_queued_syncs
+from tests.fakes import CSRF, LASTFM_KEY, LASTFM_URL, FakeLastFm, FakePlex
+from tests.own import connection, owner_with_own_library, signed_in
+from tests.test_sync import run_queued_syncs
 
 MALOJA = "https://maloja.example/apis/listenbrainz"
 KOITO = "https://koito.example/apis/listenbrainz"
@@ -128,7 +129,7 @@ async def send(user_id: int) -> dict:
 @pytest.mark.db
 async def test_scrobble_services(app: FastAPI, plex: FakePlex) -> None:
     servers = FakeServers(plex)
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
         assert user_id
@@ -218,8 +219,8 @@ async def test_scrobble_services(app: FastAPI, plex: FakePlex) -> None:
     ] == 3
 
     # Someone else's are their own.
-    friend, _ = await sign_in(app, plex, "friend-token")
-    await connect(friend)
+    friend = await signed_in(app, "friend", admin=owner)
+    await connection(friend)
     await run_queued_syncs()
     assert (await friend.get("/api/scrobblers")).json() == []
     assert (
@@ -272,7 +273,7 @@ def _location(resp: httpx.Response) -> str:
 @pytest.mark.db
 async def test_lastfm_scrobbling(app: FastAPI, plex: FakePlex, lastfm: FakeLastFm) -> None:
     fake = FakeLastFmWrite(plex)
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
         assert user_id
@@ -307,7 +308,7 @@ async def test_lastfm_scrobbling(app: FastAPI, plex: FakePlex, lastfm: FakeLastF
     assert callback.path == "/api/scrobblers/lastfm/callback"
     state = parse_qs(callback.query)["state"][0]
     # Someone else's sign-in (or a made-up one) isn't taken.
-    friend, _ = await sign_in(app, plex, "friend-token")
+    friend = await signed_in(app, "friend", admin=owner)
     stolen = await friend.get(
         "/api/scrobblers/lastfm/callback", params={"state": state, "token": "approved"}
     )
@@ -363,7 +364,7 @@ async def test_lastfm_scrobbling(app: FastAPI, plex: FakePlex, lastfm: FakeLastF
 
 @pytest.mark.db
 async def test_scrobble_servers_cant_be_this_machine(app: FastAPI, plex: FakePlex) -> None:
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     # Not this machine, cloud metadata or Humpback's own services (home servers are fine).
     for url in (
         "http://localhost:42010/apis/listenbrainz",
@@ -386,7 +387,7 @@ async def test_a_scrobble_server_that_later_points_here_isnt_reached(
 ) -> None:
     """Checked when added, and again on every request (connecting to the address checked):
     a name that later resolves to this machine (DNS rebinding) gets nothing."""
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     user_id = (await owner.get("/api/auth/me")).json()["id"]
     servers = FakeServers(plex)
     added = await owner.post(
@@ -411,7 +412,7 @@ async def test_a_key_without_last_fm_pro_still_scrobbles(
     but scrobbles for any: such a key is kept when its shared secret works, saying so."""
     FakeLastFmWrite(plex)
     lastfm.valid_keys.clear()  # reads refused: the key's owner hasn't got Pro
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
 
     alone = await owner.put("/api/admin/lastfm", json={"api_key": LASTFM_KEY}, headers=CSRF)
     assert alone.status_code == 400

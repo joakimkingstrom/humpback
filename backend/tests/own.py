@@ -14,11 +14,11 @@ from typing import Any
 
 import httpx
 from fastapi import FastAPI
-from sqlalchemy import text
+from sqlalchemy import select, text
 
 from humpback import own_library
 from humpback.db import get_sessionmaker
-from humpback.db.models import MediaFile, OwnItem
+from humpback.db.models import MediaFile, OwnItem, User
 from tests.fakes import CSRF, NOW, SETUP_CODE, client_for
 
 PASSWORD = "correct horse battery"
@@ -96,7 +96,37 @@ async def signed_in(
             f"/api/auth/invite/{invite.json()['token']}/account", json=account, headers=CSRF
         )
     assert made.status_code == 200, made.text
+    if admin is not None:
+        await _joined(name)
     return client
+
+
+async def _joined(name: str) -> None:
+    """Someone new is connected to the library, if there is one. "friend" has what
+    `FakePlex`'s friend had on it: Glory Box rated 6 and played once."""
+    async with get_sessionmaker()() as db:
+        server = await own_library.find(db)
+        user = await db.scalar(select(User).where(User.username == name))
+        if server is None or user is None:
+            return
+        await own_library.connect(db, server, user)
+        if name == "friend":
+            await db.execute(
+                text(
+                    "UPDATE user_item_state SET user_rating = 6, view_count = 1"
+                    " WHERE user_id = :uid AND server_id = :sid AND rating_key = 304"
+                ),
+                {"uid": user.id, "sid": server.id},
+            )
+        await db.commit()
+
+
+async def connection(client: httpx.AsyncClient) -> int:
+    """The id of the person's connection to the library (what the API calls the server)."""
+    servers = (await client.get("/api/servers")).json()
+    assert len(servers) == 1, servers
+    found: int = servers[0]["id"]
+    return found
 
 
 async def make_library() -> int:
@@ -203,9 +233,5 @@ async def owner_with_own_library(app: FastAPI) -> tuple[httpx.AsyncClient, int]:
             {"sid": sid, "at": when},
         )
         # (What the API calls a server's id is the person's connection to it.)
-        connection = await db.scalar(
-            text("SELECT id FROM user_servers WHERE server_id = :sid"), {"sid": sid}
-        )
         await db.commit()
-    assert connection is not None
-    return owner, connection
+    return owner, await connection(owner)

@@ -8,8 +8,9 @@ from sqlalchemy import delete, select, update
 
 from humpback.db import get_sessionmaker
 from humpback.db.models import PlexServer, Track, TrackAnalysis
-from tests.fakes import FakePlex, sign_in
-from tests.test_sync import connect, owner_with_library, run_queued_syncs
+from tests.fakes import FakePlex
+from tests.own import connection, owner_with_own_library, signed_in
+from tests.test_sync import run_queued_syncs
 
 pytestmark = pytest.mark.db
 
@@ -35,7 +36,7 @@ async def _measured(tracks: dict[int, tuple[int, str, float, float]]) -> None:
 
 
 async def test_albums_by_their_sound(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     url = f"/api/servers/{sid}/files/sound-quality"
     assert (await owner.get(url)).json() == {"tracks": 0, "lossy": [], "clipped": []}
 
@@ -78,8 +79,8 @@ async def test_albums_by_their_sound(app: FastAPI, plex: FakePlex) -> None:
         assert (await owner.get(url)).json()["lossy"] == []
 
     # Only for the server's owner.
-    friend, _ = await sign_in(app, plex, "friend-token")
-    friend_sid = await connect(friend)
+    friend = await signed_in(app, "friend", admin=owner)
+    friend_sid = await connection(friend)
     await run_queued_syncs()
     got = await friend.get(f"/api/servers/{friend_sid}/files/sound-quality")
     assert got.status_code == 403

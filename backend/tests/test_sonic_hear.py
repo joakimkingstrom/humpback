@@ -12,7 +12,8 @@ from humpback import sonic_hear
 from humpback.db import get_sessionmaker
 from humpback.db.models import PlexServer, Track, TrackAnalysis, TrackInstrument
 from tests.fakes import CSRF, FakePlex
-from tests.test_sync import connect, owner_with_library, run_queued_syncs, sign_in
+from tests.own import connection, owner_with_own_library, signed_in
+from tests.test_sync import run_queued_syncs
 
 pytestmark = pytest.mark.db
 
@@ -62,7 +63,7 @@ def test_the_stretches_of_a_kind() -> None:
 
 
 async def test_stretches_are_drawn_as_contrasts(app: FastAPI, plex: FakePlex) -> None:
-    await owner_with_library(app, plex)
+    await owner_with_own_library(app)
     server_id = await analysed()
     rng = random.Random(1)  # noqa: S311 (a draw, not a secret)
     async with get_sessionmaker()() as db:
@@ -86,9 +87,9 @@ async def test_stretches_are_drawn_as_contrasts(app: FastAPI, plex: FakePlex) ->
 
 
 async def test_answering_and_the_tally(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
-    friend, _ = await sign_in(app, plex, "friend-token")
-    friend_sid = await connect(friend)
+    owner, sid = await owner_with_own_library(app)
+    friend = await signed_in(app, "friend", admin=owner)
+    friend_sid = await connection(friend)
     await run_queued_syncs()
     await analysed()
     url = f"/api/servers/{sid}/sonic/instruments/{HAMMOND}/rounds"

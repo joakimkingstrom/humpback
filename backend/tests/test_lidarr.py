@@ -10,8 +10,8 @@ import pytest
 import respx
 from fastapi import FastAPI
 
-from tests.fakes import CSRF, FakePlex, sign_in
-from tests.test_sync import owner_with_library
+from tests.fakes import CSRF, FakePlex
+from tests.own import owner_with_own_library, signed_in
 
 LIDARR = "http://lidarr.test:8686"
 API_KEY = "0123456789abcdef0123456789abcdef"
@@ -165,8 +165,8 @@ SETUP = {
 
 @pytest.mark.db
 async def test_connecting_lidarr(app: FastAPI, plex: FakePlex, fake_lidarr: FakeLidarr) -> None:
-    owner, _ = await owner_with_library(app, plex)
-    friend, _ = await sign_in(app, plex, "friend-token")
+    owner, _ = await owner_with_own_library(app)
+    friend = await signed_in(app, "friend", admin=owner)
     assert (await owner.get("/api/admin/lidarr")).json() == {
         "configured": False, "url": None, "root_folder": None, "quality_profile_id": None,
         "metadata_profile_id": None, "access": "admins",
@@ -217,10 +217,10 @@ async def test_connecting_lidarr(app: FastAPI, plex: FakePlex, fake_lidarr: Fake
 
 
 async def connected(app: FastAPI, plex: FakePlex, access: str = "admins") -> tuple[Any, Any]:
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     resp = await owner.put("/api/admin/lidarr", json={**SETUP, "access": access}, headers=CSRF)
     assert resp.status_code == 200, resp.text
-    friend, _ = await sign_in(app, plex, "friend-token")
+    friend = await signed_in(app, "friend", admin=owner)
     return owner, friend
 
 

@@ -11,14 +11,15 @@ from humpback.db import get_sessionmaker
 from humpback.db.models import GameRound, OpenServer, Peer, UserAchievement
 from humpback.db.models.base import utcnow
 from humpback.federation import totals
-from tests.fakes import CSRF, FakePlex, sign_in
-from tests.test_sync import connect, owner_with_library, run_queued_syncs
+from tests.fakes import CSRF, FakePlex
+from tests.own import connection, owner_with_own_library, signed_in
+from tests.test_sync import run_queued_syncs
 
 pytestmark = pytest.mark.db
 
 
 async def test_achievements(app: FastAPI, plex: FakePlex) -> None:
-    owner, _sid = await owner_with_library(app, plex)
+    owner, _sid = await owner_with_own_library(app)
     me = (await owner.get("/api/auth/me")).json()
 
     found = (await owner.get("/api/achievements")).json()
@@ -68,8 +69,8 @@ async def test_achievements(app: FastAPI, plex: FakePlex) -> None:
     assert (await owner.get("/api/achievements")).json() == {"enabled": False, "items": []}
     prefs["achievements"] = True
     await owner.put("/api/auth/me/preferences", json=prefs, headers=CSRF)
-    friend, _ = await sign_in(app, plex, "friend-token")
-    await connect(friend)
+    friend = await signed_in(app, "friend", admin=owner)
+    await connection(friend)
     await run_queued_syncs()
     assert (
         await friend.put("/api/admin/achievements", json={"enabled": False}, headers=CSRF)
@@ -82,9 +83,9 @@ async def test_achievements(app: FastAPI, plex: FakePlex) -> None:
 
 
 async def test_the_servers_own_achievements_are_everyones(app: FastAPI, plex: FakePlex) -> None:
-    owner, _sid = await owner_with_library(app, plex)
-    friend, _ = await sign_in(app, plex, "friend-token")
-    await connect(friend)
+    owner, _sid = await owner_with_own_library(app)
+    friend = await signed_in(app, "friend", admin=owner)
+    await connection(friend)
     await run_queued_syncs()
 
     by_id = {a["id"]: a for a in (await owner.get("/api/achievements")).json()["items"]}

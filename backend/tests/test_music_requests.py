@@ -10,10 +10,10 @@ import pytest
 from fastapi import FastAPI
 
 from humpback import music_requests as mr
-from tests.fakes import CSRF, FakePlex, sign_in
+from tests.fakes import CSRF, FakePlex
+from tests.own import owner_with_own_library, signed_in
 from tests.test_lidarr import METADATA, MUSE, NEW_ALBUM, OK_COMPUTER, FakeLidarr, connected
 from tests.test_lidarr import fake_lidarr as fake_lidarr
-from tests.test_sync import owner_with_library
 
 pytestmark = pytest.mark.db
 
@@ -176,8 +176,8 @@ async def test_adding_within_limits(
 
 
 async def test_without_lidarr_admins_mark_them_done(app: FastAPI, plex: FakePlex) -> None:
-    owner, _ = await owner_with_library(app, plex)
-    friend, _ = await sign_in(app, plex, "friend-token")
+    owner, _ = await owner_with_own_library(app)
+    friend = await signed_in(app, "friend", admin=owner)
     asked = (
         await friend.post("/api/requests", json=album(OK_COMPUTER, "OK Computer"), headers=CSRF)
     ).json()
@@ -211,7 +211,7 @@ async def test_searching_musicbrainz_without_lidarr(
         }]})  # fmt: skip
 
     plex.router.get(url__startswith="https://musicbrainz.org/ws/2/").mock(side_effect=mb)
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     found = (await owner.get("/api/requests/search", params={"q": "ok computer"})).json()
     assert [(r["kind"], r["title"], r["artist"], r["year"], r["release_kind"]) for r in found] == [
         ("artist", "Muse", None, None, None),

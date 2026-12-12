@@ -18,7 +18,7 @@ from humpback.artwork import fetch as fetch_mod
 from humpback.db import get_sessionmaker
 from humpback.db.models import Album, Artist, ArtistReleaseCheck
 from tests.fakes import CSRF, FakePlex
-from tests.test_sync import owner_with_library
+from tests.own import owner_with_own_library, signed_in
 
 RADIOHEAD = "a74b1b7f-71a5-4011-9441-d0b5e4122711"
 PORTISHEAD = "8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11"
@@ -122,7 +122,7 @@ def web(plex: FakePlex, monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
 
 @pytest.mark.db
 async def test_releases(app: FastAPI, plex: FakePlex, web: dict[str, int]) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         await db.execute(update(Artist).where(Artist.rating_key == 100).values(mbid=RADIOHEAD))
         await db.execute(update(Artist).where(Artist.rating_key == 101).values(mbid=PORTISHEAD))
@@ -295,7 +295,7 @@ async def test_a_huge_discography_and_a_failing_artist_dont_stop_the_rest(
         )
 
     plex.router.get("https://musicbrainz.org/ws/2/release-group").mock(side_effect=browse)
-    await owner_with_library(app, plex)
+    await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         await db.execute(update(Artist).where(Artist.rating_key == 100).values(mbid=RADIOHEAD))
         await db.execute(update(Artist).where(Artist.rating_key == 101).values(mbid=PORTISHEAD))
@@ -369,9 +369,8 @@ async def test_the_musicbrainz_contact_is_set_on_the_settings_page(
     app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from humpback.config import get_settings
-    from tests.fakes import sign_in
 
-    owner, _ = await owner_with_library(app, plex)  # the first account: an admin
+    owner, _ = await owner_with_own_library(app)  # the first account: an admin
     monkeypatch.setattr(get_settings(), "musicbrainz_contact", "env@example.org")
     assert (await owner.get("/api/admin/musicbrainz")).json() == {
         "contact": "env@example.org",
@@ -395,6 +394,6 @@ async def test_the_musicbrainz_contact_is_set_on_the_settings_page(
 
     cleared = await owner.put("/api/admin/musicbrainz", json={"contact": None}, headers=CSRF)
     assert cleared.json()["source"] == "environment"
-    friend, _ = await sign_in(app, plex, "friend-token")
+    friend = await signed_in(app, "friend", admin=owner)
     assert (await friend.get("/api/admin/musicbrainz")).status_code == 403
     musicbrainz.forget_contact()

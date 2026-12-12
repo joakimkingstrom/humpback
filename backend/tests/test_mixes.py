@@ -10,8 +10,9 @@ import pytest
 from fastapi import FastAPI
 
 from humpback import origins
-from tests.fakes import CSRF, FakePlex, sample_image, sign_in
-from tests.test_sync import connect, owner_with_library, run_queued_syncs
+from tests.fakes import CSRF, FakePlex, sample_image
+from tests.own import connection, owner_with_own_library, signed_in
+from tests.test_sync import run_queued_syncs
 
 pytestmark = pytest.mark.db
 
@@ -23,7 +24,7 @@ def _fresh() -> Iterator[None]:
 
 
 async def test_mixes_kept_and_found(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     base = f"/api/servers/{sid}/mixes"
 
     # Songs to put on one: by title, or by their artist, with their lengths.
@@ -66,8 +67,8 @@ async def test_mixes_kept_and_found(app: FastAPI, plex: FakePlex) -> None:
     )
     assert twice.status_code == 422
     # Someone else can't see or change it.
-    friend, _ = await sign_in(app, plex, "friend-token")
-    await connect(friend)
+    friend = await signed_in(app, "friend", admin=owner)
+    await connection(friend)
     await run_queued_syncs()
     friend_sid = (await friend.get("/api/servers")).json()[0]["id"]
     assert (await friend.get(f"/api/servers/{friend_sid}/mixes/{mix['id']}")).status_code == 404
@@ -77,7 +78,7 @@ async def test_mixes_kept_and_found(app: FastAPI, plex: FakePlex) -> None:
 
 
 async def test_a_link_to_a_mix_made_from_scratch(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     origins.add("https://music.example.org")
     on = {"enabled": True, "expiry": "never", "bandwidth_mb": None}
     await owner.put("/api/admin/sharing", json=on, headers=CSRF)

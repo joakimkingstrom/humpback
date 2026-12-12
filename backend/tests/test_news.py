@@ -14,8 +14,8 @@ from PIL import Image
 from humpback import news
 from humpback.artwork import fetch as fetch_mod
 from humpback.db import get_sessionmaker
-from tests.fakes import CSRF, FakePlex, sign_in
-from tests.test_sync import owner_with_library
+from tests.fakes import CSRF, FakePlex
+from tests.own import owner_with_own_library, signed_in
 
 pytestmark = pytest.mark.db
 
@@ -76,7 +76,7 @@ async def test_news(app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatc
         )
     )
 
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     # Off to begin with: nothing fetched, nothing shown.
     assert (await owner.get("/api/news", params={"server_id": sid})).json() == {
         "enabled": False,
@@ -137,7 +137,7 @@ async def test_news(app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatc
     ]
     assert "Portishead live" in titles
     assert [f["url"] for f in (await owner.get("/api/news/mine")).json()["feeds"]] == [MINE]
-    friend, _ = await sign_in(app, plex, "friend-token")
+    friend = await signed_in(app, "friend", admin=owner)
     refused = await friend.post(
         "/api/news/feeds", json={"url": MINE, "everyone": True}, headers=CSRF
     )

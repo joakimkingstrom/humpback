@@ -14,8 +14,9 @@ from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.models import ScrobbleTarget, User
 from humpback.notifications import check
-from tests.fakes import CSRF, FakePlex, sign_in
-from tests.test_sync import connect, owner_with_library, run_queued_syncs
+from tests.fakes import CSRF, FakePlex
+from tests.own import connection, owner_with_own_library, signed_in
+from tests.test_sync import run_queued_syncs
 
 pytestmark = pytest.mark.db
 
@@ -29,9 +30,9 @@ async def test_notifications(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
     monkeypatch.setattr(get_settings(), "searxng_url", "http://searxng:8080")
     monkeypatch.setattr(statuses, "_searxng", None)
     searxng = plex.router.get("http://searxng:8080/healthz").mock(return_value=httpx.Response(500))
-    owner, _ = await owner_with_library(app, plex)  # the first user: an admin
-    friend, _ = await sign_in(app, plex, "friend-token")
-    await connect(friend)
+    owner, _ = await owner_with_own_library(app)  # the first user: an admin
+    friend = await signed_in(app, "friend", admin=owner)
+    await connection(friend)
     await run_queued_syncs()
     async with get_sessionmaker()() as db:
         owner_id = await db.scalar(select(User.id).where(User.username == "owner"))

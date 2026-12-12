@@ -12,8 +12,9 @@ from sqlalchemy import select, text
 from humpback.db import get_sessionmaker
 from humpback.db.models import LiveShow, Notification, User
 from humpback.notifications import ask_did_you_go
-from tests.fakes import CSRF, FakePlex, sign_in
-from tests.test_sync import connect, owner_with_library, run_queued_syncs
+from tests.fakes import CSRF, FakePlex
+from tests.own import connection, owner_with_own_library, signed_in
+from tests.test_sync import run_queued_syncs
 
 
 def today() -> dt.date:
@@ -24,7 +25,7 @@ def today() -> dt.date:
 
 @pytest.mark.db
 async def test_gigs_by_hand(app: FastAPI, plex: FakePlex) -> None:
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     added = await owner.post(
         "/api/gigs",
         json={
@@ -85,8 +86,8 @@ async def test_gigs_by_hand(app: FastAPI, plex: FakePlex) -> None:
         headers=CSRF,
     )
     assert edited.status_code == 200 and edited.json()["notes"] == "Paranoid Android!"
-    friend, _ = await sign_in(app, plex, "friend-token")
-    await connect(friend)
+    friend = await signed_in(app, "friend", admin=owner)
+    await connection(friend)
     await run_queued_syncs()
     assert (await friend.get("/api/gigs")).json()["gigs"] == []
     assert (await friend.delete(f"/api/gigs/{gig['id']}", headers=CSRF)).status_code == 404
@@ -96,7 +97,7 @@ async def test_gigs_by_hand(app: FastAPI, plex: FakePlex) -> None:
 
 @pytest.mark.db
 async def test_gigs_from_live(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
         now = dt.datetime.now(dt.UTC)
@@ -188,7 +189,7 @@ async def test_gig_places(app: FastAPI, plex: FakePlex, monkeypatch: pytest.Monk
         return httpx.Response(200, json=[])
 
     plex.router.get("https://nominatim.openstreetmap.org/search").mock(side_effect=nominatim)
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     for body in (
         {
             "date": "2019-10-02",
@@ -356,7 +357,7 @@ async def test_town_only_places_are_looked_up_again(
         return httpx.Response(200, json=[])
 
     plex.router.get("https://nominatim.openstreetmap.org/search").mock(side_effect=nominatim)
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     gig = await owner.post(
         "/api/gigs",
         json={"date": "2003-04-20", "artists": ["Randy"], "venue": "Debaser Slussen",
@@ -437,7 +438,7 @@ async def test_gig_imports_and_exports(app: FastAPI, plex: FakePlex) -> None:
         return httpx.Response(404, json={"code": 404, "message": "not found"})
 
     plex.router.route(host="api.setlist.fm").mock(side_effect=setlistfm)
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
 
     # setlist.fm: needs the admin's key; two artists' setlists of one night are one gig.
     missing = await owner.post(
@@ -601,7 +602,7 @@ async def test_gig_from_a_setlist_link(
         return httpx.Response(404, json={"code": 404})
 
     plex.router.route(host="api.setlist.fm").mock(side_effect=setlistfm)
-    owner, sid = await owner_with_library(app, plex)
+    owner, sid = await owner_with_own_library(app)
     await owner.put("/api/admin/setlistfm", json={"api_key": "k" * 36}, headers=CSRF)
 
     bad = await owner.post(
@@ -689,7 +690,7 @@ async def test_gig_filters_and_biggest_artists_first(app: FastAPI, plex: FakePle
     from humpback.db import get_sessionmaker
     from humpback.db.models import Artist, Gig
 
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         await db.execute(update(Artist).where(Artist.rating_key == 100).values(popularity=5000))
         await db.execute(update(Artist).where(Artist.rating_key == 101).values(popularity=3000))

@@ -26,8 +26,9 @@ from humpback.live.refresh import (
     match,
     refresh_user,
 )
-from tests.fakes import CSRF, FakePlex, sign_in
-from tests.test_sync import connect, owner_with_library, run_queued_syncs
+from tests.fakes import CSRF, FakePlex
+from tests.own import connection, owner_with_own_library, signed_in
+from tests.test_sync import run_queued_syncs
 
 API = "https://api.data.jambase.com/v3"
 KEY = "jbd_test_0123456789abcdef"
@@ -195,7 +196,7 @@ class FakeJamBase:
 
 async def owner_listening(app: FastAPI, plex: FakePlex) -> tuple[httpx.AsyncClient, int]:
     """The owner, who has played Radiohead (with a MusicBrainz ID) and Portishead."""
-    owner, _ = await owner_with_library(app, plex)
+    owner, _ = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
         assert user_id
@@ -324,8 +325,8 @@ async def test_live_shows_flow(app: FastAPI, plex: FakePlex) -> None:
     assert retried.status_code == 200 and retried.json()["refresh_status"] == "queued"
 
     # Someone else sees only their own (no place yet, nothing listed).
-    friend, _ = await sign_in(app, plex, "friend-token")
-    await connect(friend)
+    friend = await signed_in(app, "friend", admin=owner)
+    await connection(friend)
     await run_queued_syncs()
     assert (await friend.get("/api/live/shows")).json()["shows"] == []
     assert (await friend.get("/api/admin/jambase")).status_code == 403
