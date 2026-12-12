@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import pytest
 from fastapi import FastAPI
+from sqlalchemy import delete, select
 
-from humpback import kept
+from humpback import achievements, kept
 from humpback.db import get_sessionmaker
-from humpback.db.models import GameRound
+from humpback.db.models import GameRound, OpenServer, Peer, UserAchievement
+from humpback.db.models.base import utcnow
+from humpback.federation import totals
 from tests.fakes import CSRF, FakePlex, sign_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
@@ -76,3 +79,49 @@ async def test_achievements(app: FastAPI, plex: FakePlex) -> None:
     ).json() == {"enabled": False}
     assert (await friend.get("/api/achievements")).json()["enabled"] is False
     assert (await owner.get("/api/admin/achievements")).json() == {"enabled": False}
+
+
+async def test_the_servers_own_achievements_are_everyones(app: FastAPI, plex: FakePlex) -> None:
+    owner, _sid = await owner_with_library(app, plex)
+    friend, _ = await sign_in(app, plex, "friend-token")
+    await connect(friend)
+    await run_queued_syncs()
+
+    by_id = {a["id"]: a for a in (await owner.get("/api/achievements")).json()["items"]}
+    assert by_id["duet"]["group"] == "network"
+    assert (by_id["duet"]["unlocked_at"], by_id["duet"]["progress"]) == (None, 0)
+
+    # The server pairs with another, meets a server of the open network, and has given a
+    # thousand answers.
+    async with get_sessionmaker()() as db:
+        db.add(Peer(name="Other", address="https://other.example", key_id="a" * 32, public_key=""))
+        db.add(OpenServer(key_id="b" * 32, public_key="", address="https://b.example", name="B"))
+        await totals.add(db, totals.GIVEN, 1000)
+        await db.commit()
+    kept.forget_all()
+    mine = {a["id"]: a for a in (await owner.get("/api/achievements")).json()["items"]}
+    assert all(mine[i]["unlocked_at"] for i in ("duet", "first-contact", "liner-notes"))
+    assert (mine["supergroup"]["unlocked_at"], mine["supergroup"]["progress"]) == (None, 1)
+    # Everyone on the server has them, from the day the server got there, and celebrates.
+    theirs = (await friend.get("/api/achievements", params={"new": True})).json()["items"]
+    got = {a["id"]: a for a in theirs}
+    assert {"duet", "first-contact", "liner-notes"} <= set(got)
+    assert got["duet"]["unlocked_at"] == mine["duet"]["unlocked_at"]
+
+    # The pairing ends: what was reached stays reached, the number is as it is now.
+    async with get_sessionmaker()() as db:
+        for peer in await db.scalars(select(Peer)):
+            await db.delete(peer)
+        # (And someone who comes to the server long after isn't told old news.)
+        await db.execute(delete(UserAchievement).where(UserAchievement.achievement == "duet"))
+        kept_ = await achievements.get_instance_value(db, achievements.SERVER_KEY)
+        assert isinstance(kept_, dict)
+        long_ago = (utcnow() - achievements.NEWS_FOR * 3).isoformat()
+        await achievements.put_instance_value(
+            db, achievements.SERVER_KEY, {**kept_, "duet": long_ago}
+        )
+        await db.commit()
+    kept.forget_all()
+    later = {a["id"]: a for a in (await friend.get("/api/achievements")).json()["items"]}
+    assert later["duet"]["unlocked_at"] is not None and later["duet"]["progress"] == 0
+    assert later["duet"]["seen"] is True

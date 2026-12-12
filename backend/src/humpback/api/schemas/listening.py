@@ -396,7 +396,7 @@ class AppTimeIn(BaseModel):
 class AchievementOut(BaseModel):
     id: str
     name: str
-    group: Literal["library", "rating", "game", "gigs", "connections", "listening"]
+    group: Literal["library", "rating", "game", "gigs", "connections", "listening", "network"]
     message: str
     hint: str
     goal: int

@@ -12,6 +12,8 @@ const GROUP: Record<Achievement['group'], { label: string; colour: string }> = {
   gigs: { label: 'Gigs', colour: '#e5505e' },
   connections: { label: 'Connections', colour: '#25a99d' },
   listening: { label: 'Listening', colour: '#34b77f' },
+  // (The server's own, for everyone on it: what it has done with other servers.)
+  network: { label: 'Humpback network', colour: '#ff7a5c' },
 }
 
 /** One achievement as a trading card: name, artwork (a record in the set's colour), its

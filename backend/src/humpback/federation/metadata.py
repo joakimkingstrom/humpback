@@ -81,7 +81,7 @@ from humpback.db.models import (
     PeerMetadata,
     Track,
 )
-from humpback.federation import pairing, signing
+from humpback.federation import pairing, signing, totals
 from humpback.federation.keys import OurKey
 from humpback.federation.pairing import PairingError
 
@@ -373,6 +373,7 @@ async def pack(
         sort_keys=True,
         separators=(",", ":"),
     )
+    await totals.add(db, totals.GIVEN, len(own))  # (for the server's achievements)
     out: dict[str, Any] = {
         "pack": body,
         "signature": signing.b64(me.private.sign(SIGNS + body.encode())),

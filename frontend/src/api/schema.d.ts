@@ -9089,7 +9089,7 @@ export interface components {
              * Group
              * @enum {string}
              */
-            group: "library" | "rating" | "game" | "gigs" | "connections" | "listening";
+            group: "library" | "rating" | "game" | "gigs" | "connections" | "listening" | "network";
             /** Message */
             message: string;
             /** Hint */

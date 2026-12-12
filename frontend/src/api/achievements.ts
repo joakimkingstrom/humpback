@@ -52,4 +52,5 @@ export const GROUP_SYMBOL: Record<Achievement['group'], string> = {
   gigs: '✦',
   connections: '⌁',
   listening: '◉',
+  network: '≋',
 }

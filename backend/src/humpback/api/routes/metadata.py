@@ -77,7 +77,9 @@ async def pack(who: FromDep, db: DbDep) -> dict[str, Any]:
         asked = _Keys.model_validate_json(who.body)
     except ValidationError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Not a list of keys") from exc
-    return await metadata.pack(db, who.me, asked.keys, who.peer, asked.held)
+    out = await metadata.pack(db, who.me, asked.keys, who.peer, asked.held)
+    await db.commit()  # (how many answers were given, counted)
+    return out
 
 
 # --- the admin's side -------------------------------------------------------------------

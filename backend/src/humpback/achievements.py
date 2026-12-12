@@ -3,6 +3,11 @@
 Each one is a threshold on one of the person's own numbers (library ones count what their
 Plex account can see). They're worked out when asked for (the app asks every few minutes),
 unlocked once, and kept with the date; the app celebrates the ones not seen yet.
+
+The ones about the Humpback network (group `network`) are **the server's**, not a
+person's: what it has done with other servers. They're reached once, for everyone on the
+server, on the day the server got there (`SERVER_KEY`); each person still gets the
+celebration, unless they came to it more than a day later.
 """
 
 from __future__ import annotations
@@ -12,22 +17,28 @@ from dataclasses import dataclass
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import and_, extract, func, select
+from sqlalchemy import and_, extract, func, select, union
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback.db.instance import _get, _put
+from humpback.db.instance import _get, _put, get_instance_value, put_instance_value
 from humpback.db.models import (
+    AgreedClaim,
+    Claim,
     GameRound,
     Gig,
     Listen,
     ListenBrainzLink,
+    OpenServer,
+    Peer,
+    PeerGrant,
     PlexServer,
     ScrobbleTarget,
     UserAchievement,
     UserItemState,
     UserServer,
 )
+from humpback.federation import totals
 from humpback.history import heard, stats
 from humpback.kept import Kept
 
@@ -38,7 +49,7 @@ SETTING_KEY = "achievements"
 class Achievement:
     id: str
     name: str
-    group: str  # library | rating | game | gigs | connections | listening
+    group: str  # library | rating | game | gigs | connections | listening | network
     metric: str
     goal: int
     message: str
@@ -110,6 +121,38 @@ CATALOGUE: tuple[Achievement, ...] = (
       "Plugged in. Every play counted.", "A scrobble service connected"),
     A("daisy-chain", "Daisy Chain", "connections", "scrobble_services", 3,
       "Three services, one cable. What could go wrong?", "3 scrobble services connected"),
+    # The Humpback network: the server's own, for everyone on it (`server_metrics`).
+    A("first-contact", "First Contact", "network", "network_servers", 1,
+      "Somebody's out there. They like music too.", "A server of the open network met"),
+    A("support-slot", "Support Slot", "network", "network_servers", 10,
+      "Ten servers know your name. Second on the bill.", "10 servers of the open network met"),
+    A("festival-bill", "Festival Bill", "network", "network_servers", 100,
+      "A hundred servers. Your name's in the small print, but it's on the poster.",
+      "100 servers of the open network met"),
+    A("liner-notes", "Liner Notes", "network", "network_given", 1_000,
+      "A thousand answers passed along. Somebody read the small print.",
+      "1,000 answers from the sources given to other servers"),
+    A("the-archivist", "The Archivist", "network", "network_given", 100_000,
+      "A hundred thousand answers given. The library of Alexandria, with better drummers.",
+      "100,000 answers from the sources given to other servers"),
+    A("borrowed-chords", "Borrowed Chords", "network", "network_saved", 100,
+      "A hundred things you didn't have to look up. Somebody else knew the song.",
+      "100 answers had from other servers, with no source asked"),
+    A("standing-on-shoulders", "Standing on Shoulders", "network", "network_saved", 10_000,
+      "Ten thousand lookups a source never had to answer. It says thanks.",
+      "10,000 answers had from other servers, with no source asked"),
+    A("duet", "Duet", "network", "paired_servers", 1,
+      "Two servers, one song. Don't fight over the harmony.", "Paired with another server"),
+    A("supergroup", "Supergroup", "network", "paired_servers", 5,
+      "Five servers in one band. Somebody's going to want a solo album.", "Paired with 5 servers"),
+    A("big-band", "Big Band", "network", "paired_servers", 10,
+      "Ten servers. You'll need a bigger stage, and a conductor.", "Paired with 10 servers"),
+    A("mixtape-for-a-friend", "Mixtape for a Friend", "network", "network_sent_mb", 1_000,
+      "A gigabyte of music played from your library by friends. Side B is the good one.",
+      "1 GB of music played from this library by people at paired servers"),
+    A("pirate-radio", "Pirate Radio", "network", "network_sent_mb", 100_000,
+      "A hundred gigabytes on air for your friends. No licence, no adverts, no playlist meetings.",
+      "100 GB of music played from this library by people at paired servers"),
     # Listening.
     A("heavy-rotation", "Heavy Rotation", "listening", "scrobbles", 10_000,
       "Ten thousand plays. The needle's worn a groove.", "10,000 scrobbles"),
@@ -257,6 +300,62 @@ async def metrics(db: AsyncSession, user_id: int, tz: ZoneInfo | None = None) ->
     return out
 
 
+SERVER_KEY = "achievements.server"  # {achievement: when the server reached it}
+NEWS_FOR = dt.timedelta(days=1)  # how long a server's achievement is celebrated by its people
+
+
+async def server_metrics(db: AsyncSession) -> dict[str, int]:
+    """The server's own numbers: what it has done with other servers. The same for
+    everyone on it. Paired servers are those paired now; what was reached stays reached."""
+    held_elsewhere = union(
+        select(Claim.key).where(Claim.peer_id.is_not(None)), select(AgreedClaim.key)
+    ).subquery()
+    own = select(Claim.id).where(Claim.peer_id.is_(None), Claim.key == held_elsewhere.c.key)
+    return {
+        "network_servers": int(await db.scalar(select(func.count()).select_from(OpenServer)) or 0),
+        "network_given": (await totals.get(db)).get(totals.GIVEN, 0),
+        # Answers on hand that came from other servers, for things no source was asked about.
+        "network_saved": int(
+            await db.scalar(select(func.count()).select_from(held_elsewhere).where(~own.exists()))
+            or 0
+        ),
+        "paired_servers": int(await db.scalar(select(func.count()).select_from(Peer)) or 0),
+        "network_sent_mb": int(
+            (await db.scalar(select(func.coalesce(func.sum(PeerGrant.bytes_sent), 0))) or 0)
+            // 1_000_000
+        ),
+    }
+
+
+_SERVERS = frozenset(a.id for a in CATALOGUE if a.group == "network")
+
+
+async def _server_reached(
+    db: AsyncSession, numbers: dict[str, int], now: dt.datetime
+) -> dict[str, dt.datetime]:
+    """When the server reached each of its achievements; ones just reached are kept, with
+    now. The caller commits."""
+    kept = await get_instance_value(db, SERVER_KEY)
+    reached: dict[str, dt.datetime] = {}
+    if isinstance(kept, dict):
+        for name, when in kept.items():
+            try:
+                reached[str(name)] = dt.datetime.fromisoformat(str(when))
+            except ValueError:
+                continue
+    new = [
+        a.id
+        for a in CATALOGUE
+        if a.id in _SERVERS and a.id not in reached and numbers.get(a.metric, 0) >= a.goal
+    ]
+    if new:
+        reached.update(dict.fromkeys(new, now))
+        await put_instance_value(
+            db, SERVER_KEY, {name: when.isoformat() for name, when in reached.items()}
+        )
+    return reached
+
+
 @dataclass
 class Progress:
     achievement: Achievement
@@ -271,16 +370,35 @@ async def evaluate(db: AsyncSession, user_id: int, tz: ZoneInfo | None = None) -
     (see `_numbers`); what's unlocked and what's been celebrated is always as it is now."""
     key = (user_id, str(tz) if tz else "UTC")
     known = _numbers.get(key)
-    numbers = known if known is not None else _numbers.put(key, await metrics(db, user_id, tz))
+    if known is not None:
+        numbers = known
+    else:
+        numbers = _numbers.put(key, await metrics(db, user_id, tz) | await server_metrics(db))
     now = dt.datetime.now(dt.UTC)
     # (Numbers from before unlocked what they reach when they were worked out.)
-    reached = [a.id for a in CATALOGUE if numbers.get(a.metric, 0) >= a.goal]
-    if reached and known is None:
-        await db.execute(
-            insert(UserAchievement)
-            .values([{"user_id": user_id, "achievement": i, "unlocked_at": now} for i in reached])
-            .on_conflict_do_nothing(index_elements=["user_id", "achievement"])
-        )
+    if known is None:
+        servers = await _server_reached(db, numbers, now)
+        reached = [
+            a.id for a in CATALOGUE if a.id not in _SERVERS and numbers.get(a.metric, 0) >= a.goal
+        ]
+        rows = [
+            {"user_id": user_id, "achievement": i, "unlocked_at": now, "seen_at": None}
+            for i in reached
+        ]
+        # The server's: on the day it got there. Old news isn't celebrated by someone who
+        # comes to it later.
+        rows += [
+            {"user_id": user_id, "achievement": i, "unlocked_at": when,
+             "seen_at": now if now - when > NEWS_FOR else None}
+            for i, when in servers.items()
+            if i in _SERVERS
+        ]  # fmt: skip
+        if rows:
+            await db.execute(
+                insert(UserAchievement)
+                .values(rows)
+                .on_conflict_do_nothing(index_elements=["user_id", "achievement"])
+            )
         await db.commit()
     unlocked = {
         a.achievement: a
