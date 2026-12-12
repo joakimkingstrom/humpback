@@ -124,6 +124,12 @@ describe('Profile', () => {
     // And where artist pictures start.
     fireEvent.click(within(screen.getByRole('group', { name: 'Artist pictures' })).getByRole('button', { name: 'Whole' }))
     await vi.waitFor(() => expect(saved).toMatchObject({ player: { artist_hero: 'whole' } }))
+    // ...how big the logo on them is, and whether the round picture is left off: a card of their own.
+    const header = screen.getByText('Artist header').closest('section, div')!
+    expect(header).toBeTruthy()
+    fireEvent.click(within(screen.getByRole('group', { name: 'The logo’s size' })).getByRole('button', { name: 'Large' }))
+    await vi.waitFor(() => expect(saved).toMatchObject({ player: { artist_logo: 'large' } }))
+    expect(screen.getByRole('switch', { name: 'Only the header, when it has a logo' })).toBeInTheDocument()
     fireEvent.click(screen.getByLabelText(/A preview button on every track/))
     await vi.waitFor(() => expect(saved).toMatchObject({ track_previews: true }))
   })

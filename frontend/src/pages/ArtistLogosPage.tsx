@@ -3,7 +3,7 @@ import { useHeaderChoices, useHeaderSearch, useSetHeaderPicture, useSetHeaderSpo
 import { errorMessage } from '../api/client'
 import { usePlayerSettings } from '../api/hooks'
 import { useActiveServer, useArtists } from '../api/library'
-import { HERO_WIDE, heroBase, heroPosition, heroStart, heroSteps, type HeroSize } from '../components/heroSize'
+import { HERO_LOGO, HERO_WIDE, heroBase, heroPosition, heroStart, heroSteps, type HeroSize } from '../components/heroSize'
 import { FilePicker, Slider } from '../components/controls'
 import { Dialog } from '../components/Dialog'
 import { Segmented } from '../components/Segmented'
@@ -99,8 +99,7 @@ function Choices({ serverId, artist, kind }: { serverId: number; artist: number;
   )
 }
 
-/** In the real header (px): the logo's greatest height, and the room around what's in it. */
-const LOGO_HEIGHT = 96
+/** In the real header (px): the room around what's in it. */
 const INSET = 20
 
 /**
@@ -124,7 +123,8 @@ function HeaderPreview({
   const background = useHeaderChoices(serverId, artist, 'background')
   const logo = useHeaderChoices(serverId, artist, 'logo')
   const setSpot = useSetHeaderSpot(serverId, artist)
-  const [size, setSize] = useState<HeroSize>(usePlayerSettings().artist_hero)
+  const player = usePlayerSettings()
+  const [size, setSize] = useState<HeroSize>(player.artist_hero)
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null)
   // (A picture that didn't load, by when it was asked for: asked again after a change.)
   const [gone, setGone] = useState<Partial<Record<HeaderPicture, number>>>({})
@@ -185,7 +185,7 @@ function HeaderPreview({
               alt={`${title}’s logo`}
               onError={() => setGone((g) => ({ ...g, logo: logo.dataUpdatedAt }))}
               className="min-w-0 max-w-[60%] object-contain object-left drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]"
-              style={{ maxHeight: scaled(LOGO_HEIGHT) }}
+              style={{ maxHeight: scaled(HERO_LOGO[player.artist_logo ?? 'standard']) }}
             />
           ) : (
             <span className="min-w-0 truncate font-display font-bold text-white" style={{ fontSize: scaled(36) }}>

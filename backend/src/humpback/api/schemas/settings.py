@@ -168,6 +168,10 @@ class PlayerSettings(BaseModel):
         description="Play mode: how much of an artist's picture their page shows at first "
         "(the nearest size the picture allows).",
     )
+    artist_logo: Literal["small", "standard", "large"] = Field(
+        default="standard",
+        description="Play mode: how big an artist's logo is in the header of their page.",
+    )
     hide_artist_picture: bool = Field(
         default=False,
         description="Play mode: leave the artist's round picture off their page when its "

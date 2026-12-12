@@ -16398,6 +16398,13 @@ export interface components {
              */
             artist_hero: "standard" | "large" | "whole";
             /**
+             * Artist Logo
+             * @description Play mode: how big an artist's logo is in the header of their page.
+             * @default standard
+             * @enum {string}
+             */
+            artist_logo: "small" | "standard" | "large";
+            /**
              * Hide Artist Picture
              * @description Play mode: leave the artist's round picture off their page when its header has a picture and the artist's logo.
              * @default false

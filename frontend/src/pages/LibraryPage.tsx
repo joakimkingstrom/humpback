@@ -1,7 +1,7 @@
 import { useArtistPastGigs } from '../api/gigs'
 import { MoreButton, OutsideArtist } from '../components/QuickMenu'
 import { menuProps, openQuickMenu, type MenuTarget } from '../player/quickMenu'
-import { heroBase, heroPosition, heroSizeOf, heroStart, heroSteps } from '../components/heroSize'
+import { HERO_LOGO, heroBase, heroPosition, heroSizeOf, heroStart, heroSteps } from '../components/heroSize'
 import { start as startPlaying, usePlayer } from '../player/engine'
 import { usePlayMode } from '../player/mode'
 import { useArtistGigs, useArtistsWithGigs } from '../api/live'
@@ -1144,7 +1144,9 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
             src={`${fanart}/logo${stamp}`}
             alt={a.title}
             onError={() => setLogo(false)}
-            className="max-h-24 min-w-0 max-w-[60%] object-contain object-left drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]"
+            className="min-w-0 max-w-[60%] object-contain object-left drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]"
+            // (As big as the person set in Settings → Play → Layout.)
+            style={{ maxHeight: HERO_LOGO[playerSettings.artist_logo ?? 'standard'] }}
           />
         ) : (
           <span className="min-w-0 truncate font-display text-4xl font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]">

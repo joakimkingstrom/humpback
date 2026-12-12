@@ -36,6 +36,10 @@ export function heroPosition(pictureHeight: number, shownHeight: number, spot: n
   return (Math.min(Math.max(spot * pictureHeight - shownHeight / 2, 0), slack) / slack) * 100
 }
 
+/** How tall an artist's logo may be in the header (px, at the header's full width), by the
+ * size chosen in Settings. */
+export const HERO_LOGO = { small: 64, standard: 96, large: 144 } as const
+
 /** A header's picture is never taller for its width than this (as the library's own are). */
 export const HERO_WIDE = 16 / 9
 

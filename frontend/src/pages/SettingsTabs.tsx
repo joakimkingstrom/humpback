@@ -577,7 +577,9 @@ export function PlayLayout() {
                 </span>
               </span>
             </label>
-            <div className="mt-4">
+          </Card>
+          <Card title="Artist header">
+            <div className="space-y-4">
               {row(
                 'Artist pictures',
                 'How much of the picture an artist’s page shows at first: the usual height, half as tall again, or the whole picture. The button on the picture changes it, and it’s remembered.',
@@ -592,17 +594,29 @@ export function PlayLayout() {
                   onChange={(artist_hero) => put({ artist_hero })}
                 />,
               )}
-              <div className="mt-4">
-                {row(
-                  'Only the header, when it has a logo',
-                  'Leaves the round picture of the artist off their page when the header at the top has a picture and their logo.',
-                  <Switch
-                    on={settings.hide_artist_picture ?? false}
-                    onChange={(hide_artist_picture) => put({ hide_artist_picture })}
-                    label="Only the header, when it has a logo"
-                  />,
-                )}
-              </div>
+              {row(
+                'The logo',
+                'How big the artist’s logo is on the picture.',
+                <Segmented
+                  label="The logo’s size"
+                  value={settings.artist_logo ?? 'standard'}
+                  options={[
+                    ['small', 'Small'],
+                    ['standard', 'Standard'],
+                    ['large', 'Large'],
+                  ]}
+                  onChange={(artist_logo) => put({ artist_logo })}
+                />,
+              )}
+              {row(
+                'Only the header, when it has a logo',
+                'Leaves the round picture of the artist off their page when the header at the top has a picture and their logo.',
+                <Switch
+                  on={settings.hide_artist_picture ?? false}
+                  onChange={(hide_artist_picture) => put({ hide_artist_picture })}
+                  label="Only the header, when it has a logo"
+                />,
+              )}
             </div>
           </Card>
           <Card title="Now playing">
