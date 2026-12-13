@@ -71,14 +71,42 @@ const JOBS = [{ value: 0, label: 'Automatic' }, ...Array.from({ length: MOST_JOB
  * gets the quick level first, how many tracks at once; and how many tracks are at each level.
  * The worker writes the choices beside the analyser's results, where it looks before each
  * round, with the most played tracks to do first. */
+/** Get started's last question (admins): whether to start the analysis now. */
+export function AnalysisStart() {
+  const found = useAnalyser(true)
+  const choose = useChooseAnalyser()
+  const now = found.data
+  if (!now) return null
+  return (
+    <Card title="Start the analysis?">
+      <div className="space-y-3 text-sm">
+        <p className="text-muted">
+          {now.on
+            ? 'It’s switched on: it starts with what you play most.'
+            : 'The analyser listens to every track, for the DJs, the radios and what sounds alike. It keeps the disks and the processor busy for a while, so it waits till you say.'}
+        </p>
+        {!now.on && (
+          <Button
+            variant="primary"
+            busy={choose.isPending}
+            onClick={() => choose.mutate({ level: now.level, quick_first: now.quick_first, jobs: now.jobs, on: true })}
+          >
+            Start it
+          </Button>
+        )}
+      </div>
+    </Card>
+  )
+}
+
 export function Analyser() {
   const found = useAnalyser(true)
   const choose = useChooseAnalyser()
   if (found.isPending) return null
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
   const now = found.data
-  const set = (patch: Partial<Pick<typeof now, 'level' | 'quick_first' | 'jobs'>>) =>
-    choose.mutate({ level: now.level, quick_first: now.quick_first, jobs: now.jobs, ...patch })
+  const set = (patch: Partial<Pick<typeof now, 'level' | 'quick_first' | 'jobs' | 'on'>>) =>
+    choose.mutate({ level: now.level, quick_first: now.quick_first, jobs: now.jobs, on: now.on, ...patch })
   const levels = now.levels ?? {}
   // The analyser's own timings, once it has them: real times for this library.
   const timed = now.benchmark
@@ -93,6 +121,16 @@ export function Analyser() {
             <code>:ro</code> in the worker (as <code>compose.yaml</code> has it now).
           </Notice>
         )}
+        <div className="flex items-start justify-between gap-4">
+          <span>
+            <span id="sonic-on" className="block font-medium">
+              <Help text="Off, the analyser reads nothing: it waits till it’s switched on, and what it has analysed stays. It reads every track in full, so it keeps the disks and the processor busy for days on a big library.">
+                Analysing
+              </Help>
+            </span>
+          </span>
+          <Switch on={now.on === true} onChange={(on) => set({ on })} labelledBy="sonic-on" />
+        </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span>
             <span className="block font-medium">How much of each track it hears</span>

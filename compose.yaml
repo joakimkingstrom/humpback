@@ -209,6 +209,9 @@ services:
       # whether everything gets the quick level first. See analyser/README.md.
       HUMPBACK_SONIC_LEVEL: ${SONIC_LEVEL:-}
       HUMPBACK_SONIC_QUICK_FIRST: ${SONIC_QUICK_FIRST:-}
+      # It waits to be switched on, in Humpback (asked at the end of Get started, and in
+      # Settings → Sonic analysis).
+      HUMPBACK_SONIC_WAIT: "1"
     read_only: true
     tmpfs:
       - /tmp

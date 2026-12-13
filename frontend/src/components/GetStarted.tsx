@@ -37,6 +37,7 @@ const LATER = 'humpback-get-started-later'
 // (Loaded when their step is opened: they're parts of Settings pages.)
 const ScrobbleImports = lazy(() => import('./ScrobbleImports').then((m) => ({ default: m.ScrobbleImports })))
 const Analyser = lazy(() => import('../pages/SonicPage').then((m) => ({ default: m.Analyser })))
+const AnalysisStart = lazy(() => import('../pages/SonicPage').then((m) => ({ default: m.AnalysisStart })))
 
 type Step = { id: string; name: string; about: string; body: ReactNode }
 type Own = { id?: number; failed: boolean; server?: Schemas['LibraryOut'] }
@@ -130,6 +131,7 @@ function steps(admin: boolean, own: Own): Step[] {
       about: 'That’s the setting up. All of it is in Settings too, whenever you want to change it.',
       body: (
         <div className={cardGrid}>
+          {admin && <AnalysisStart />}
           <Card title="Where things are">
             <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
               <li>Your music folder: Settings → Library → Folders.</li>

@@ -824,6 +824,11 @@ class SonicAnalyserIn(BaseModel):
     level: Literal["quick", "good", "thorough"] | None = None
     quick_first: bool | None = None
     jobs: int | None = Field(default=None, ge=1, le=64)
+    on: bool | None = Field(
+        default=None,
+        description="Switched on (analysing) or off. None: not chosen yet, and the analyser "
+        "as compose.yaml starts it waits to be switched on.",
+    )
 
 
 class SonicBenchmarkOut(BaseModel):

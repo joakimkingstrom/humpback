@@ -12,6 +12,7 @@ let me: unknown
 let own: Record<string, unknown>
 let put: unknown[]
 let scans: number
+let analyser: Record<string, unknown>
 
 beforeEach(() => {
   sessionStorage.clear()
@@ -20,6 +21,7 @@ beforeEach(() => {
   own = { folder: null, cover_px: 1000, tracks: 0, folders: [] }
   put = []
   scans = 0
+  analyser = { level: null, quick_first: null, jobs: null, on: null, levels: {}, first: 0 }
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request) => {
@@ -33,6 +35,10 @@ beforeEach(() => {
       if (url.pathname === '/api/libraries') return json(servers)
       if (url.pathname === '/api/auth/me') return json(me)
       if (url.pathname === '/api/own-library') return json(own)
+      if (url.pathname === '/api/sonic/analyser') {
+        if (input.method === 'PUT') analyser = { ...analyser, ...(await input.json()) }
+        return json(analyser)
+      }
       if (url.pathname === '/api/own-library/scan') {
         scans += 1
         return json({ ...own, scan_status: 'queued', tags_only: true })
@@ -106,9 +112,13 @@ it('is a run of steps, each one skippable: an admin has them all', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Back' }))
   expect(screen.getByRole('button', { name: '1. Your music' }).getAttribute('aria-current')).toBe('step')
 
-  // Straight to the end, where Done closes it.
+  // Straight to the end, which asks whether to start the analysis (it waits till then);
+  // Done closes it.
   fireEvent.click(screen.getByRole('button', { name: '6. Off you go' }))
-  expect(screen.getByText('Where things are')).toBeTruthy()
+  expect(await screen.findByText('Where things are')).toBeTruthy()
+  fireEvent.click(await screen.findByRole('button', { name: 'Start it' }))
+  await waitFor(() => expect(analyser.on).toBe(true))
+  expect(await screen.findByText(/It’s switched on/)).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
   expect(scans).toBe(0)
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))

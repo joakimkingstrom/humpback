@@ -58,6 +58,8 @@ def _free_memory() -> int | None:
 # Beside the results file: what whoever runs the analyser as a service wants of it, read at
 # every look, so it can be changed while it runs (by hand, or by a program such as
 # Humpback). `{"jobs": 4, "level": "thorough", "quick_first": true}`, each one optional.
+# `"on": false` pauses watching (`true` starts it, when it was started to wait for that:
+# `watch --wait-to-start`, or HUMPBACK_SONIC_WAIT=1).
 # `"folders": ["/music2"]`: more music folders to analyse after the one it was started with,
 # into the same results (each as this program sees it).
 SETTINGS_FILE = "settings.json"
@@ -135,11 +137,23 @@ def _jobs(args: argparse.Namespace) -> int:
         or (chosen if isinstance(chosen, int) and not isinstance(chosen, bool) else 0)
         or int(os.environ.get("HUMPBACK_SONIC_JOBS") or 0)
     )
-    if asked > 0:
-        return asked
-    jobs = max(1, (os.cpu_count() or 2) // 2)
+    jobs = asked if asked > 0 else max(1, (os.cpu_count() or 2) // 2)
+    # (Never more than there's memory for, even when asked: a worker the machine stops for
+    # want of memory stops the look. Settings made on a bigger machine, say.)
     free = _free_memory()
     return jobs if free is None else max(1, min(jobs, free // WORKER_MEMORY))
+
+
+def _on(args: argparse.Namespace) -> bool:
+    """Whether watching analyses now: unless the settings file says `"on": false`; and, when
+    started to wait, only once it says `"on": true` (Humpback asks first)."""
+    on = _settings(args).get("on")
+    if isinstance(on, bool):
+        return on
+    wait = getattr(args, "wait_to_start", False) or (
+        os.environ.get("HUMPBACK_SONIC_WAIT") or ""
+    ).lower() in ("1", "true", "yes")
+    return not wait
 
 
 def _level(args: argparse.Namespace) -> str:
@@ -324,6 +338,10 @@ def _timed(args: argparse.Namespace) -> bool:
     return True
 
 
+# Seconds between looks at the settings while switched off.
+WAIT_LOOK = 10
+
+
 def _stop(_signal: int, _frame: object) -> None:
     raise KeyboardInterrupt
 
@@ -334,8 +352,19 @@ def _watch(args: argparse.Namespace) -> int:
     signal.signal(signal.SIGTERM, _stop)
     args.limit, args.retry_failed, args.only_news, runs = None, False, False, 0
     args.rounds, args.more = True, False
+    waiting = False
     try:
         while True:
+            # Paused, or not started yet: nothing is read till it's switched on.
+            if not _on(args):
+                if not waiting:
+                    print("Waiting to be switched on (in Humpback: Settings → Sonic analysis).")
+                    waiting = True
+                time.sleep(WAIT_LOOK)
+                continue
+            if waiting:
+                print("Switched on.", flush=True)
+                waiting = False
             # Files that couldn't be read get another try once a day or so, not every time.
             args.retry_failed = runs > 0 and runs % max(1, round(24 * 60 / args.every)) == 0
             # The instruments' words, before the look: a first look can take days, and what's
@@ -470,6 +499,11 @@ def main(argv: list[str] | None = None) -> int:
         "--no-benchmark",
         action="store_true",
         help="don't time the levels on a few tracks first (a few minutes, once)",
+    )
+    c.add_argument(
+        "--wait-to-start",
+        action="store_true",
+        help='analyse only once the settings file says "on": true (also HUMPBACK_SONIC_WAIT=1)',
     )
     c.add_argument("--quiet", action="store_true", help="only the summaries")
     c.set_defaults(run=_watch)

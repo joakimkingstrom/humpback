@@ -52,6 +52,7 @@ async def test_the_choices_reach_the_analyser(app: FastAPI, plex: FakePlex, tmp_
         "level": None,
         "quick_first": None,
         "jobs": None,
+        "on": None,
         "looked_at": None,
         "levels": {},
         "first": 0,
@@ -77,6 +78,16 @@ async def test_the_choices_reach_the_analyser(app: FastAPI, plex: FakePlex, tmp_
         "level": "quick",
         "quick_first": True,
     }
+    # Switched on (the analyser waits for that, as compose.yaml starts it), and off again.
+    put = await owner.put(
+        URL, json={"level": "quick", "quick_first": True, "on": True}, headers=CSRF
+    )
+    assert put.json()["on"] is True
+    await _write(path)
+    assert json.loads((tmp_path / "settings.json").read_text())["on"] is True
+    await owner.put(URL, json={"level": "quick", "quick_first": True, "on": False}, headers=CSRF)
+    await _write(path)
+    assert json.loads((tmp_path / "settings.json").read_text())["on"] is False
     assert (await owner.put(URL, json={"level": "best"}, headers=CSRF)).status_code == 422
     assert (await owner.put(URL, json={"jobs": 0}, headers=CSRF)).status_code == 422
 

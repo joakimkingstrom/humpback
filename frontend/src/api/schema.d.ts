@@ -20836,6 +20836,11 @@ export interface components {
             quick_first?: boolean | null;
             /** Jobs */
             jobs?: number | null;
+            /**
+             * On
+             * @description Switched on (analysing) or off. None: not chosen yet, and the analyser as compose.yaml starts it waits to be switched on.
+             */
+            on?: boolean | null;
         };
         /**
          * SonicAnalyserOut
@@ -20849,6 +20854,11 @@ export interface components {
             quick_first?: boolean | null;
             /** Jobs */
             jobs?: number | null;
+            /**
+             * On
+             * @description Switched on (analysing) or off. None: not chosen yet, and the analyser as compose.yaml starts it waits to be switched on.
+             */
+            on?: boolean | null;
             /** Looked At */
             looked_at?: string | null;
             /**

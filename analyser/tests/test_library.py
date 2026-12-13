@@ -673,3 +673,35 @@ def test_more_folders_named_in_the_settings_are_analysed_too(
     assert not s.audio_id_of(str(more / "Other" / "01 G.wav"))
     assert s.audio_id_of(str(more / "Other" / "02 B.wav"))
     s.close()
+
+
+def test_never_more_tracks_at_once_than_there_is_memory_for(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import argparse
+
+    args = argparse.Namespace(jobs=None)
+    # Asked for 8 (settings made on a bigger machine), with memory for 2: 2.
+    monkeypatch.setattr(cli, "_settings", lambda _args: {"jobs": 8})
+    monkeypatch.setattr(cli, "_free_memory", lambda: 2 * cli.WORKER_MEMORY + 1)
+    assert cli._jobs(args) == 2
+    monkeypatch.setattr(cli, "_free_memory", lambda: 16 * cli.WORKER_MEMORY)
+    assert cli._jobs(args) == 8
+
+
+def test_watching_can_wait_to_be_switched_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    import argparse
+
+    monkeypatch.delenv("HUMPBACK_SONIC_WAIT", raising=False)
+    settings: dict[str, object] = {}
+    monkeypatch.setattr(cli, "_settings", lambda _args: settings)
+    plain, waiting = argparse.Namespace(), argparse.Namespace(wait_to_start=True)
+    # Started by hand: on, unless the settings say off. Started to wait: off till they say on.
+    assert cli._on(plain) and not cli._on(waiting)
+    monkeypatch.setenv("HUMPBACK_SONIC_WAIT", "1")
+    assert not cli._on(plain)
+    settings["on"] = True
+    assert cli._on(plain) and cli._on(waiting)
+    settings["on"] = False
+    monkeypatch.delenv("HUMPBACK_SONIC_WAIT")
+    assert not cli._on(plain)

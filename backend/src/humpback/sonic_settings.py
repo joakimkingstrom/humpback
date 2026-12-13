@@ -41,9 +41,11 @@ async def chosen(db: AsyncSession) -> dict[str, Any]:
     level = kept.get("level")
     jobs = kept.get("jobs")
     quick_first = kept.get("quick_first")
+    on = kept.get("on")
     return {
         "level": level if level in LEVELS else None,
         "quick_first": quick_first if isinstance(quick_first, bool) else None,
+        "on": on if isinstance(on, bool) else None,
         "jobs": jobs if isinstance(jobs, int) and not isinstance(jobs, bool) and jobs > 0 else None,
     }
 
