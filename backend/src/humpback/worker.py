@@ -542,18 +542,26 @@ async def take_from_friends(timestamp: int | None = None) -> None:
     paired servers it's taken from: the sound analysis of the library's recordings nothing
     has analysed yet (humpback.federation.friends_analysis), their word on similar
     artists, styles, moods and popularity where the library has none
-    (humpback.federation.friends_words), filled in where it's wanted, and the texts and
-    albums' ratings the library has none of (humpback.federation.friends_texts), a few of
-    the texts then held up against the source."""
+    (humpback.federation.friends_words), filled in where it's wanted, the texts and albums'
+    ratings the library has none of (humpback.federation.friends_texts), a few of the texts
+    then held up against the source, and once a day what their listeners taught the dials
+    (humpback.federation.friends_dials)."""
     from humpback.db.models import Peer
-    from humpback.federation import friends, friends_analysis, friends_texts, friends_words, keys
+    from humpback.federation import (
+        friends,
+        friends_analysis,
+        friends_dials,
+        friends_texts,
+        friends_words,
+        keys,
+    )
     from humpback.federation import popularity as popularity_
     from humpback.federation import said as said_
     from humpback.federation import texts as texts_
     from humpback.security.crypto import token_cipher
 
     settings = get_settings()
-    taken = said = written = 0
+    taken = said = written = dials = 0
     async with (
         get_sessionmaker()() as db,
         httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
@@ -577,8 +585,14 @@ async def take_from_friends(timestamp: int | None = None) -> None:
             if peer is not None:
                 written += await friends_texts.take(db, http, me, peer)
         judged, stopped = await texts_.check(db, http, paired=True)
+        for peer_id in await friends.taking(db, friends.DIALS):
+            peer = await db.get(Peer, peer_id)
+            if peer is not None:
+                dials += await friends_dials.take(db, http, settings.data_dir, me, peer)
     if taken:
         log.info("Analysis from paired servers: %d tracks", taken)
+    if dials:
+        log.info("Dials from paired servers: %d directions", dials)
     if written or judged or stopped:
         log.info(
             "Texts and ratings from paired servers: %d put in, %d held up against the source, "

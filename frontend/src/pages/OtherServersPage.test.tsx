@@ -262,6 +262,15 @@ it('takes a paired server’s biographies, reviews and ratings, held up against 
   expect(calls.some((c) => c.call === 'PUT /api/federation/pairings/7/exchange/said')).toBe(false)
 })
 
+it('takes what a paired server’s listeners taught the dials', async () => {
+  const calls = serve(true, true, { ...away, exchange: [analysis, { ...analysis, kind: 'dials' }] })
+  const take = await screen.findByRole('switch', { name: 'Take what Away’s listeners taught the dials' })
+  expect(screen.getByRole('switch', { name: 'Give it what your listeners taught the dials' })).toHaveAttribute('aria-checked', 'true')
+  fireEvent.click(take)
+  await waitFor(() => expect(calls.some((c) => c.call === 'PUT /api/federation/pairings/7/exchange/dials')).toBe(true))
+  expect(calls.find((c) => c.call === 'PUT /api/federation/pairings/7/exchange/dials')?.body).toEqual({ take: true, give: null })
+})
+
 it('says when a paired server’s analysis was stopped', async () => {
   serve(true, true, {
     ...away,

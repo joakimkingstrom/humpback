@@ -58,6 +58,7 @@ from humpback.federation import (
     census,
     friends,
     friends_analysis,
+    friends_dials,
     friends_texts,
     friends_words,
     gigs,
@@ -360,6 +361,16 @@ async def texts_pack(who: FromDep, db: DbDep) -> dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Not a list of keys") from exc
     except friends_texts.NotGiven as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not given") from exc
+
+
+@peers.get("/dials")
+async def dials_pack(who: FromDep, db: DbDep) -> dict[str, Any]:
+    """A signed pack of what this server's own listeners taught the dials, as directions in
+    the analysis' numbers (humpback.federation.friends_dials)."""
+    try:
+        return await friends_dials.pack(db, who.me, who.peer)
+    except friends_dials.NotGiven as exc:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not given") from exc
 
 

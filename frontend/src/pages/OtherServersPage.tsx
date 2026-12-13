@@ -357,6 +357,21 @@ const EXCHANGED: Record<
       body: `What it gave (${formatCount(n)}) is taken out, until the sources are asked here or another server gives ${n === 1 ? 'it' : 'them'}.`,
     }),
   },
+  dials: {
+    take: (name) => `Take what ${name}’s listeners taught the dials`,
+    takeHelp:
+      'Which way soft to heavy and calm to energetic go, as its listeners taught them: a start for your dials while they have few answers of their own, and one more way to try once they have more, used only while nothing taught here does better. Used before what humpback.network agrees on. Asking tells it nothing about your library.',
+    give: 'Give it what your listeners taught the dials',
+    giveHelp:
+      'It may ask which way each dial goes as your listeners taught it, once the dial agrees well enough with answers it wasn’t taught with. Never the answers themselves.',
+    held: (n) => `${n === 1 ? '1 dial' : `${n} dials`} from it`,
+    offered: (n) => `it has ${n === 1 ? '1 dial' : `${n} dials`} to give`,
+    checked: 'checked',
+    out: (name) => ({
+      title: `Stop taking what ${name}’s listeners taught the dials?`,
+      body: 'Your dials go by your own answers again, or by what humpback.network agrees on, from their next update.',
+    }),
+  },
 }
 
 /** One kind between this server and a paired one: whether each gives the other its own, and

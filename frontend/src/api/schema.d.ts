@@ -16965,10 +16965,10 @@ export interface components {
         PeerExchangeOut: {
             /**
              * Kind
-             * @description analysis: the sound analysis; said: similar artists, styles, moods and popularity; texts: biographies, reviews and albums' ratings.
+             * @description analysis: the sound analysis; said: similar artists, styles, moods and popularity; texts: biographies, reviews and albums' ratings; dials: what listeners taught the dials.
              * @enum {string}
              */
-            kind: "analysis" | "said" | "texts";
+            kind: "analysis" | "said" | "texts" | "dials";
             /**
              * Take
              * @description This server takes it from that one (off until turned on).

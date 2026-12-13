@@ -15,6 +15,7 @@ by it as a first guess (before the words at its ends), and one with answers trie
 more way, scored by those answers, used only while nothing taught here does better.
 
 It goes by the same two switches as the sound analysis (humpback.federation.open_analysis).
+What a paired server gives comes first (humpback.federation.friends_dials).
 """
 
 from __future__ import annotations
@@ -309,9 +310,17 @@ async def agreed(db: AsyncSession) -> dict[str, Any]:
 
 
 async def direction(db: AsyncSession, data_dir: Path, dial: str) -> Any | None:
-    """The direction for a dial that the network agrees on, in this server's model; None
-    when there's none (or taking is off)."""
-    if dial not in sonic_rounds.DIALS or not (await open_analysis.switches(db))["take"]:
+    """The direction from elsewhere a dial may go by, in this server's model: what paired
+    servers it's taken from give (humpback.federation.friends_dials), else what the network
+    agrees on (when taking from it is on). None when there's none."""
+    if dial not in sonic_rounds.DIALS:
+        return None
+    from humpback.federation import friends_dials
+
+    paired = await friends_dials.direction(db, data_dir, dial)
+    if paired is not None:
+        return paired
+    if not (await open_analysis.switches(db))["take"]:
         return None
     found = (await agreed(db)).get(dial)
     if not isinstance(found, dict) or found.get("model") != model(data_dir):
