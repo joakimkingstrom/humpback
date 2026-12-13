@@ -45,12 +45,20 @@ LINE_GAP = 50
 SHADOW_OFFSET = 14
 SHADOW_BLUR = 12
 SHADOW_ALPHA = 0.8
+# The outline, and the line under underlined text (at FONT_SIZE).
+OUTLINE_WIDTH = 14
+UNDERLINE_GAP = 40
+UNDERLINE_WIDTH = 26
 
 _locks: dict[str, asyncio.Lock] = {}
 
 
 class FontError(RuntimeError):
     pass
+
+
+class NoStyle(FontError):
+    """The family has no such weight or style."""
 
 
 class TextLogo(BaseModel):
@@ -60,6 +68,12 @@ class TextLogo(BaseModel):
     color: str = "#ffffff"
     case: Literal["none", "upper", "lower"] = "none"
     shadow: bool = False
+    align: Literal["left", "center", "right"] = "center"
+    bold: bool = False
+    italic: bool = False
+    underline: bool = False
+    outline: bool = False
+    outline_color: str = "#000000"
 
     @field_validator("font")
     @classmethod
@@ -69,15 +83,18 @@ class TextLogo(BaseModel):
             raise ValueError(f"invalid font name {value!r}")
         return value
 
-    @field_validator("color")
+    @field_validator("color", "outline_color")
     @classmethod
     def _colour(cls, value: str) -> str:
         hex_rgb(value)
         return value
 
 
-def _file_name(font: str) -> str:
-    return re.sub(r"[^A-Za-z0-9]", "", font) + ".ttf"
+def _file_name(font: str, weight: int = 400, italic: bool = False) -> str:
+    stem = re.sub(r"[^A-Za-z0-9]", "", font)
+    if weight == 400 and not italic:
+        return stem + ".ttf"
+    return f"{stem}-{weight}{'i' if italic else ''}.ttf"
 
 
 def _store(path: Path, data: bytes) -> None:
@@ -87,16 +104,26 @@ def _store(path: Path, data: bytes) -> None:
     tmp.replace(path)
 
 
-async def _font_url(http: httpx.AsyncClient, font: str, weight: int = 400) -> str:
-    """The URL of the font's TTF (regular, or `weight` for families without one), from the
-    Google Fonts CSS API."""
-    family = font if weight == 400 else f"{font}:wght@{weight}"
+async def _font_url(
+    http: httpx.AsyncClient, font: str, weight: int = 400, italic: bool = False
+) -> str:
+    """The URL of the font's TTF (regular, or `weight` / italic), from the Google Fonts CSS
+    API."""
+    family = (
+        f"{font}:ital,wght@1,{weight}"
+        if italic
+        else font
+        if weight == 400
+        else f"{font}:wght@{weight}"
+    )
     try:
         # Without a browser User-Agent, Google serves TrueType (which FreeType reads).
         css = await http.get(GOOGLE_CSS, params={"family": family}, timeout=20)
     except httpx.HTTPError as exc:
         raise FontError("Google Fonts couldn't be reached; try again.") from exc
     if css.status_code == 400:
+        if weight != 400 or italic:
+            raise NoStyle(f"{font!r} has no such weight or style.")
         raise FontError(f"Google Fonts has no font called {font!r}.")
     if css.is_error:
         raise FontError(f"Google Fonts is unavailable (HTTP {css.status_code}).")
@@ -113,18 +140,27 @@ async def check_font(http: httpx.AsyncClient, font: str) -> None:
     await _font_url(http, font)
 
 
-async def font_path(http: httpx.AsyncClient, fonts_dir: Path, font: str, weight: int = 400) -> Path:
-    """The font's TTF, downloaded from Google Fonts the first time it's used."""
+async def font_path(
+    http: httpx.AsyncClient, fonts_dir: Path, font: str, weight: int = 400, italic: bool = False
+) -> Path:
+    """The font's TTF, downloaded from Google Fonts the first time it's used. NoStyle when the
+    family hasn't this weight or style (remembered, so it isn't asked again)."""
     if not FONT_NAME.match(font):
         raise FontError(f"invalid font name {font!r}")
-    path = fonts_dir / _file_name(font)
+    path = fonts_dir / _file_name(font, weight, italic)
+    lacking = path.with_suffix(".none")
     if await asyncio.to_thread(path.exists):
         return path
-    async with _locks.setdefault(font, asyncio.Lock()):
+    if await asyncio.to_thread(lacking.exists):
+        raise NoStyle(f"{font!r} has no such weight or style.")
+    async with _locks.setdefault(path.name, asyncio.Lock()):
         if await asyncio.to_thread(path.exists):
             return path
         try:
-            url = await _font_url(http, font, weight)
+            url = await _font_url(http, font, weight, italic)
+        except NoStyle:
+            await asyncio.to_thread(_store, lacking, b"")
+            raise
         except FontError:
             # A few families have no regular weight: the catalogue says which they have.
             from humpback.artwork.catalogue import find
@@ -143,8 +179,28 @@ async def font_path(http: httpx.AsyncClient, fonts_dir: Path, font: str, weight:
         return path
 
 
+async def styled_font(http: httpx.AsyncClient, fonts_dir: Path, spec: TextLogo) -> Path:
+    """The font for the logo: the family's own bold or italic when asked for. NoStyle when it
+    hasn't them (the editor offers only what a font has)."""
+    regular = await font_path(http, fonts_dir, spec.font)
+    if not (spec.bold or spec.italic):
+        return regular
+    try:
+        return await font_path(http, fonts_dir, spec.font, 700 if spec.bold else 400, spec.italic)
+    except NoStyle:
+        style = " ".join(w for w, on in (("bold", spec.bold), ("italic", spec.italic)) if on)
+        raise NoStyle(f"The font {spec.font} has no {style}.") from None
+
+
+async def draw(http: httpx.AsyncClient, fonts_dir: Path, spec: TextLogo) -> Image.Image:
+    """The logo, its font downloaded first if need be. FontError when it can't be had."""
+    path = await styled_font(http, fonts_dir, spec)
+    return await asyncio.to_thread(render_text, spec, path)
+
+
 def render_text(spec: TextLogo, font_file: Path) -> Image.Image:
-    """The text on a transparent background, in up to `rows` centred lines."""
+    """The text on a transparent background, in up to `rows` lines, aligned as asked (bold and
+    italic are the font file's own: see styled_font)."""
     text = spec.text.upper() if spec.case == "upper" else spec.text
     text = text.lower() if spec.case == "lower" else text
     words = text.split() or [text]
@@ -157,20 +213,41 @@ def render_text(spec: TextLogo, font_file: Path) -> Image.Image:
     except OSError as exc:
         raise FontError(f"The font {spec.font!r} couldn't be read.") from exc
 
-    colour = hex_rgb(spec.color)
+    colour = (*hex_rgb(spec.color), 255)
+    edge = (*hex_rgb(spec.outline_color), 255)
+    outline = OUTLINE_WIDTH if spec.outline else 0
+    ascent = font.getmetrics()[0] if isinstance(font, ImageFont.FreeTypeFont) else FONT_SIZE
     probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
     rendered = []
     for line in lines:
-        left, top, right, bottom = probe.textbbox((0, 0), line, font=font)
-        img = Image.new("RGBA", (max(1, int(right - left)), max(1, int(bottom - top))))
-        ImageDraw.Draw(img).text((-left, -top), line, font=font, fill=(*colour, 255))
+        left, top, right, bottom = probe.textbbox((0, 0), line, font=font, stroke_width=outline)
+        width, height = max(1, int(right - left)), max(1, int(bottom - top))
+        # (The line under it: a little below the baseline, through any descenders.)
+        under = -top + ascent + UNDERLINE_GAP
+        if spec.underline:
+            height = max(height, int(under + UNDERLINE_WIDTH + outline))
+        img = Image.new("RGBA", (width, height))
+        pen = ImageDraw.Draw(img)
+        at = (-left, -top)
+        if outline:
+            pen.text(at, line, font=font, fill=edge, stroke_width=outline, stroke_fill=edge)
+            if spec.underline:
+                box = (0, under - outline, width - 1, under + UNDERLINE_WIDTH + outline)
+                pen.rectangle(box, fill=edge)
+        pen.text(at, line, font=font, fill=colour)
+        if spec.underline:
+            pen.rectangle(
+                (outline, under, width - 1 - outline, under + UNDERLINE_WIDTH), fill=colour
+            )
         rendered.append(img)
     width = max(i.width for i in rendered)
     height = sum(i.height for i in rendered) + LINE_GAP * (len(rendered) - 1)
     combined = Image.new("RGBA", (width, height))
     y = 0
     for img in rendered:
-        combined.alpha_composite(img, ((width - img.width) // 2, y))
+        room = width - img.width
+        x = 0 if spec.align == "left" else room if spec.align == "right" else room // 2
+        combined.alpha_composite(img, (x, y))
         y += img.height + LINE_GAP
     return _shadowed(combined) if spec.shadow else combined
 

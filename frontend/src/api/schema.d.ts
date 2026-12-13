@@ -8171,7 +8171,7 @@ export interface paths {
         };
         /**
          * Fonts
-         * @description The fonts the text logo offers (an admin setting).
+         * @description The fonts the text logo offers (an admin setting), with the styles each has.
          */
         get: operations["fonts_api_artwork_fonts_get"];
         put?: never;
@@ -12843,6 +12843,13 @@ export interface components {
             name: string;
             /** Fonts */
             fonts: string[];
+            /**
+             * Styles
+             * @default {}
+             */
+            styles: {
+                [key: string]: components["schemas"]["FontStyles"];
+            };
         };
         /** FontIn */
         FontIn: {
@@ -12856,6 +12863,18 @@ export interface components {
              * @description Only needed when the Google Fonts catalogue can't be reached (otherwise it comes from the catalogue).
              */
             group?: ("Sans serif" | "Serif" | "Display" | "Handwriting" | "Monospace") | null;
+        };
+        /**
+         * FontStyles
+         * @description Which of bold, italic and bold italic a font has of its own.
+         */
+        FontStyles: {
+            /** Bold */
+            bold: boolean;
+            /** Italic */
+            italic: boolean;
+            /** Bold Italic */
+            bold_italic: boolean;
         };
         /** GameCheckIn */
         GameCheckIn: {
@@ -22089,6 +22108,37 @@ export interface components {
              * @default false
              */
             shadow: boolean;
+            /**
+             * Align
+             * @default center
+             * @enum {string}
+             */
+            align: "left" | "center" | "right";
+            /**
+             * Bold
+             * @default false
+             */
+            bold: boolean;
+            /**
+             * Italic
+             * @default false
+             */
+            italic: boolean;
+            /**
+             * Underline
+             * @default false
+             */
+            underline: boolean;
+            /**
+             * Outline
+             * @default false
+             */
+            outline: boolean;
+            /**
+             * Outline Color
+             * @default #000000
+             */
+            outline_color: string;
         };
         /**
          * ThemeDefinition

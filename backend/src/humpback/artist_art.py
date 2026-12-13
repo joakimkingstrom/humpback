@@ -857,8 +857,7 @@ async def text_logo(
     if spec.font not in offered:
         raise NoChoice(f"The font {spec.font!r} isn't offered here.")
     try:
-        font = await texts.font_path(http, settings.data_dir / "fonts", spec.font)
-        img = await asyncio.to_thread(texts.render_text, spec, font)
+        img = await texts.draw(http, settings.data_dir / "fonts", spec)
     except texts.FontError as exc:
         raise NoChoice(str(exc)) from exc
     img = await asyncio.to_thread(fit_logo, img)

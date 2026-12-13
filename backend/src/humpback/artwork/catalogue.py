@@ -42,6 +42,10 @@ class Family:
     group: str
     popularity: int  # rank: 1 is the most used
     weight: int  # the regular weight, or the nearest the family has
+    # Its own bold (700), italic (of the regular weight) and bold italic.
+    bold: bool = False
+    italic: bool = False
+    bold_italic: bool = False
 
 
 def _parse(raw: str) -> list[Family]:
@@ -57,8 +61,17 @@ def _parse(raw: str) -> list[Family]:
             int(w) for w in (item.get("fonts") or {}) if w.isdigit()
         )  # "400", "700" (not italics)
         weight = 400 if 400 in weights or not weights else min(weights, key=lambda w: abs(w - 400))
+        styles = set(item.get("fonts") or {})
         families.append(
-            Family(name, GROUPS[category], int(item.get("popularity") or 99_999), weight)
+            Family(
+                name,
+                GROUPS[category],
+                int(item.get("popularity") or 99_999),
+                weight,
+                bold="700" in styles,
+                italic=f"{weight}i" in styles,
+                bold_italic="700i" in styles,
+            )
         )
     families.sort(key=lambda f: f.popularity)
     return families

@@ -4,11 +4,33 @@ import type { Schemas } from '../api/client'
 import { ColorPicker } from './controls'
 import { FontPicker } from './FontPicker'
 import { fieldClass } from './looks'
+import { Segmented, Toggles } from './Segmented'
 import { Select } from './Select'
 import { Switch } from './Switch'
 
-/** A text logo: the words, how many lines, the case, the colour, a shadow and a font this server
- * offers. It's passed on as it starts (once the fonts are known), then at each change (not
+type Style = 'bold' | 'italic' | 'underline'
+type Align = Schemas['TextLogo']['align']
+
+// Lines of text, set to one side or the middle.
+const ALIGN_ICONS: Record<Align, string> = {
+  left: 'M4 6h16M4 12h10M4 18h14',
+  center: 'M4 6h16M7 12h10M5 18h14',
+  right: 'M4 6h16M10 12h10M6 18h14',
+}
+const ALIGN_NAMES: Record<Align, string> = { left: 'Left', center: 'Centre', right: 'Right' }
+const STYLE_NAMES: Record<Style, string> = { bold: 'Bold', italic: 'Italic', underline: 'Underline' }
+
+function AlignIcon({ d }: { d: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+      <path d={d} />
+    </svg>
+  )
+}
+
+/** A text logo: the words, how many lines and how they line up, the case, bold, italic and
+ * underline, the colour, an outline, a shadow and a font this server offers (bold and italic only
+ * where the font has its own). It's passed on as it starts (once the fonts are known), then at each change (not
  * while the text is empty). */
 export function TextLogoForm({ title, onChange }: { title: string; onChange: (text: Schemas['TextLogo']) => void }) {
   const fonts = useFonts()
@@ -19,16 +41,43 @@ export function TextLogoForm({ title, onChange }: { title: string; onChange: (te
     rows: 1,
     color: '#ffffff',
     case: 'none',
-    shadow: false,
+    shadow: true,
+    align: 'center',
+    bold: false,
+    italic: false,
+    underline: false,
+    outline: false,
+    outline_color: '#000000',
   })
   // Admins choose the fonts: fall back to the first one if the default isn't offered.
   const offered = (fonts.data ?? []).flatMap((g) => g.fonts)
   const font = offered.length === 0 || offered.includes(spec.font) ? spec.font : offered[0]
+  // Which of bold and italic the font has (not known: both offered).
+  const stylesOf = (name: string) => fonts.data?.find((g) => g.fonts.includes(name))?.styles?.[name]
+  const has = stylesOf(font)
+  const lacking = (style: 'bold' | 'italic', bold: boolean, italic: boolean): string | null => {
+    if (!has) return null
+    if (style === 'bold' ? !has.bold : !has.italic) return `${font} has no ${style} style.`
+    return bold && italic && !has.bold_italic ? `${font} has no bold italic style.` : null
+  }
   const update = (p: Partial<Schemas['TextLogo']>) => {
     const next = { ...spec, font, ...p }
+    // (Another font: what it hasn't of bold and italic is let go.)
+    const s = p.font ? stylesOf(p.font) : undefined
+    if (s) {
+      if (next.bold && next.italic && !s.bold_italic) next.italic = false
+      if (next.bold && !s.bold) next.bold = false
+      if (next.italic && !s.italic) next.italic = false
+    }
     setSpec(next)
     if (next.text.trim()) onChange(next)
   }
+  const styleTips = Object.fromEntries(
+    (['bold', 'italic', 'underline'] as const).map((k) => [
+      k,
+      (k !== 'underline' && lacking(k, k === 'bold' || spec.bold, k === 'italic' || spec.italic)) || STYLE_NAMES[k],
+    ]),
+  ) as Record<Style, string>
   // (Shown at once, as it starts: there's no button to preview it.)
   const started = useRef(false)
   useEffect(() => {
@@ -81,7 +130,61 @@ export function TextLogoForm({ title, onChange }: { title: string; onChange: (te
           <span id={`${ids}-shadow`} className="mb-1 block text-sm font-medium">
             Shadow
           </span>
-          <Switch labelledBy={`${ids}-shadow`} on={spec.shadow ?? false} onChange={(shadow) => update({ shadow })} />
+          <Switch labelledBy={`${ids}-shadow`} on={spec.shadow ?? true} onChange={(shadow) => update({ shadow })} />
+        </div>
+        <div>
+          <span className="mb-1 block text-sm font-medium">Alignment</span>
+          <Segmented
+            label="Alignment"
+            value={spec.align ?? 'center'}
+            onChange={(align) => update({ align })}
+            options={(['left', 'center', 'right'] as const).map((a) => [a, <AlignIcon key={a} d={ALIGN_ICONS[a]} />])}
+            tips={ALIGN_NAMES}
+          />
+        </div>
+        <div>
+          <span className="mb-1 block text-sm font-medium">Style</span>
+          <Toggles
+            label="Style"
+            on={(['bold', 'italic', 'underline'] as const).filter((k) => spec[k])}
+            onToggle={(k, on) => update({ [k]: on })}
+            options={[
+              [
+                'bold',
+                <span key="b" className="font-bold">
+                  B
+                </span>,
+              ],
+              [
+                'italic',
+                <span key="i" className="font-serif italic">
+                  I
+                </span>,
+              ],
+              [
+                'underline',
+                <span key="u" className="underline">
+                  U
+                </span>,
+              ],
+            ]}
+            tips={styleTips}
+            disabled={{
+              bold: !spec.bold && !!lacking('bold', true, spec.italic),
+              italic: !spec.italic && !!lacking('italic', spec.bold, true),
+            }}
+          />
+        </div>
+        <div>
+          <span id={`${ids}-outline`} className="mb-1 block text-sm font-medium">
+            Outline
+          </span>
+          <div className="flex items-center gap-2">
+            <Switch labelledBy={`${ids}-outline`} on={spec.outline ?? false} onChange={(outline) => update({ outline })} />
+            {spec.outline && (
+              <ColorPicker label="Outline colour" value={spec.outline_color ?? '#000000'} onChange={(c) => update({ outline_color: c })} />
+            )}
+          </div>
         </div>
       </div>
       <div>

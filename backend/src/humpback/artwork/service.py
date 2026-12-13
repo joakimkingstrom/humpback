@@ -206,8 +206,7 @@ async def load_source(
     if spec.kind == "text":
         assert spec.text is not None
         try:
-            path = await text.font_path(http, settings.data_dir / "fonts", spec.text.font)
-            return text.render_text(spec.text, path)
+            return await text.draw(http, settings.data_dir / "fonts", spec.text)
         except text.FontError as exc:
             raise ArtworkError(str(exc)) from exc
     if spec.kind == "upload":

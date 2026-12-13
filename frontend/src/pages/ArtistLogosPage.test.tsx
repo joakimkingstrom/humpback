@@ -34,6 +34,17 @@ function serve(owner = true, search = true, pick = 'popular') {
             music_section_keys: ['3'],
           },
         ])
+      if (call === 'GET /api/artwork/fonts')
+        return json([
+          {
+            name: 'Sans serif',
+            fonts: ['Anton', 'Raleway'],
+            styles: {
+              Anton: { bold: false, italic: false, bold_italic: false },
+              Raleway: { bold: true, italic: true, bold_italic: true },
+            },
+          },
+        ])
       if (url.pathname === '/api/libraries/1/library/artists')
         return json({ items: url.searchParams.get('q') === 'port' ? [{ item_key: 99, title: 'Portishead' }] : [], total: 1 })
       if (call === 'GET /api/libraries/1/library/artists/99/fanart/logo/choices')
@@ -275,9 +286,22 @@ it('writes a text logo', async () => {
   await waitFor(() =>
     expect(calls.find((c) => c.call.endsWith('/fanart/text-logo'))?.body).toMatchObject({ text: 'PORTISHEAD', rows: 1 }),
   )
-  // With a shadow under it.
-  fireEvent.click(screen.getByRole('switch', { name: 'Shadow' }))
-  await waitFor(() => expect(calls.findLast((c) => c.call.endsWith('/fanart/text-logo'))?.body).toMatchObject({ shadow: true }))
+  // A shadow under it from the start; an outline, in a colour of its own.
+  const last = () => calls.findLast((c) => c.call.endsWith('/fanart/text-logo'))?.body
+  expect(last()).toMatchObject({ shadow: true, align: 'center', bold: false })
+  fireEvent.click(screen.getByRole('switch', { name: 'Outline' }))
+  await waitFor(() => expect(last()).toMatchObject({ outline: true, outline_color: '#000000' }))
+  expect(screen.getByRole('button', { name: 'Outline colour: #000000' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Right' }))
+  await waitFor(() => expect(last()).toMatchObject({ align: 'right' }))
+  // Anton has no bold of its own: no bold, and the tooltip says why. Raleway has.
+  const bold = screen.getByRole('button', { name: 'Anton has no bold style.' })
+  expect(bold).toBeDisabled()
+  fireEvent.mouseEnter(bold.parentElement!)
+  expect(await screen.findByRole('tooltip')).toHaveTextContent('Anton has no bold style.')
+  fireEvent.click(screen.getByRole('button', { name: 'Raleway' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Bold' }))
+  await waitFor(() => expect(last()).toMatchObject({ font: 'Raleway', bold: true }))
   expect(changes(calls).filter((c) => !c.call.endsWith('/text-logo'))).toEqual([])
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() =>

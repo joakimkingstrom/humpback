@@ -104,9 +104,19 @@ class UploadOut(BaseModel):
     upload_id: str
 
 
+class FontStyles(BaseModel):
+    """Which of bold, italic and bold italic a font has of its own."""
+
+    bold: bool
+    italic: bool
+    bold_italic: bool
+
+
 class FontGroup(BaseModel):
     name: str
     fonts: list[str]
+    # (By font; one missing: not known, as when Google Fonts' catalogue can't be had.)
+    styles: dict[str, FontStyles] = {}
 
 
 FontGroupName = Literal["Sans serif", "Serif", "Display", "Handwriting", "Monospace"]

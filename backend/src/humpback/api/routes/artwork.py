@@ -42,6 +42,7 @@ from humpback.api.schemas import (
     FolderSettingsIn,
     FolderSettingsOut,
     FontGroup,
+    FontStyles,
     ImportApplyIn,
     ImportEntryOut,
     ImportMatchOut,
@@ -53,7 +54,7 @@ from humpback.api.schemas import (
 )
 from humpback.artwork import images, packs
 from humpback.artwork import service as art
-from humpback.artwork.catalogue import find
+from humpback.artwork.catalogue import catalogue, find
 from humpback.artwork.images import ImageError, Transform
 from humpback.artwork.sources import Candidate
 from humpback.artwork.text import FontError, render_preview
@@ -111,9 +112,21 @@ def artwork_error(exc: art.ArtworkError) -> HTTPException:
 
 
 @fonts_router.get("/fonts", response_model=list[FontGroup])
-async def fonts(db: DbDep, _: UserDep) -> list[FontGroup]:
-    """The fonts the text logo offers (an admin setting)."""
-    return [FontGroup(name=name, fonts=names) for name, names in (await get_fonts(db)).items()]
+async def fonts(db: DbDep, http: HttpDep, settings: SettingsDep, _: UserDep) -> list[FontGroup]:
+    """The fonts the text logo offers (an admin setting), with the styles each has."""
+    known = {f.name: f for f in await catalogue(http, settings.data_dir / "fonts")}
+    return [
+        FontGroup(
+            name=name,
+            fonts=names,
+            styles={
+                n: FontStyles(bold=f.bold, italic=f.italic, bold_italic=f.bold_italic)
+                for n in names
+                if (f := known.get(n)) is not None
+            },
+        )
+        for name, names in (await get_fonts(db)).items()
+    ]
 
 
 @fonts_router.get(

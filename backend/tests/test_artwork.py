@@ -97,6 +97,75 @@ def test_text_logo_with_a_shadow(monkeypatch: pytest.MonkeyPatch, tmp_path: Any)
     assert dark
 
 
+def _bundled(monkeypatch: pytest.MonkeyPatch) -> None:
+    bundled = ImageFont.load_default(400)
+    monkeypatch.setattr(text.ImageFont, "truetype", lambda *_a, **_k: bundled)
+
+
+def test_a_logo_with_an_outline_in_its_own_colour(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    _bundled(monkeypatch)
+    spec = text.TextLogo(text="Air", font="Anton", outline=True, outline_color="#ff0000")
+    img = text.render_text(spec, tmp_path / "x.ttf")
+    plain = text.render_text(text.TextLogo(text="Air", font="Anton"), tmp_path / "x.ttf")
+    assert img.width > plain.width
+    assert any(p[3] > 200 and p[0] > 200 and p[1] < 40 for p in img.getdata())
+
+
+def test_an_underlined_logo(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+    _bundled(monkeypatch)
+    plain = text.render_text(text.TextLogo(text="Air", font="Anton"), tmp_path / "x.ttf")
+    under = text.render_text(
+        text.TextLogo(text="Air", font="Anton", underline=True), tmp_path / "x.ttf"
+    )
+    assert under.height > plain.height
+
+
+@pytest.mark.parametrize("align", ["left", "center", "right"])
+def test_lines_are_aligned_as_asked(
+    align: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    _bundled(monkeypatch)
+    spec = text.TextLogo(text="Godspeed You Black I", font="Anton", rows=2, align=align)  # type: ignore[arg-type]
+    img = text.render_text(spec, tmp_path / "x.ttf")
+    # The short second line ("Black I"): where its ink starts and ends.
+    row = img.crop((0, img.height - 20, img.width, img.height)).getchannel("A").getbbox()
+    assert row is not None
+    left, right = row[0], img.width - row[2]
+    if align == "left":
+        assert left < right / 4
+    elif align == "right":
+        assert right < left / 4
+    else:
+        assert abs(left - right) < 50
+
+
+async def test_bold_and_italic_are_the_familys_own(tmp_path: Any) -> None:
+    asked: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        family = request.url.params.get("family", "")
+        if request.url.host == "fonts.googleapis.com":
+            asked.append(family)
+            if ":" in family and "700" in family:
+                return httpx.Response(400)
+            return httpx.Response(200, text="src: url(https://fonts.gstatic.com/x.ttf)")
+        return httpx.Response(200, content=b"font")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as http:
+        italic = text.TextLogo(text="Air", font="Raleway", italic=True)
+        assert (await text.styled_font(http, tmp_path, italic)).name == "Raleway-400i.ttf"
+        bold = text.TextLogo(text="Air", font="Raleway", bold=True, italic=True)
+        with pytest.raises(text.NoStyle, match="no bold italic"):
+            await text.styled_font(http, tmp_path, bold)
+        before = len(asked)
+        with pytest.raises(text.NoStyle):
+            await text.styled_font(http, tmp_path, bold)
+        assert len(asked) == before  # (what it lacks is remembered)
+    assert (tmp_path / "Raleway.ttf").exists() and (tmp_path / "Raleway-700i.none").exists()
+
+
 # --- safe fetcher ---------------------------------------------------------------------------
 
 
@@ -591,6 +660,7 @@ async def test_text_logo_preview(
         )
 
     web.get("https://fonts.googleapis.com/css2").mock(side_effect=google_css)
+    web.get("https://fonts.google.com/metadata/fonts").mock(return_value=httpx.Response(503))
     font_file = web.get("https://fonts.gstatic.com/s/anton/v1/a.ttf").mock(
         return_value=httpx.Response(200, content=b"ttf-bytes")
     )
@@ -635,7 +705,7 @@ async def test_text_logo_preview(
             + json.dumps(
                 {
                     "familyMetadataList": [
-                        family("Roboto", "Sans Serif", 1),
+                        family("Roboto", "Sans Serif", 1, ("400", "400i", "700")),
                         family("Bungee Shade", "Display", 300),
                         family("Buda", "Display", 900, ("300",)),
                         family("Anton", "Sans Serif", 40),
@@ -645,6 +715,7 @@ async def test_text_logo_preview(
             ),
         )
     )
+    catalogue_route.calls.clear()  # (the 503 above is the same route)
     resp = await owner.post("/api/admin/fonts", json={"name": "Not A Real Font"}, headers=CSRF)
     assert resp.status_code == 400
     assert "no font called" in resp.json()["detail"]
@@ -655,6 +726,11 @@ async def test_text_logo_preview(
     assert "Bungee Shade" in group(resp.json(), "Display")
     again = await owner.post("/api/admin/fonts", json={"name": "Bungee Shade"}, headers=CSRF)
     assert again.status_code == 409
+    # Each offered font's own styles, for the text logo's bold and italic.
+    offered = (await owner.get("/api/artwork/fonts")).json()
+    styles = next(g for g in offered if g["name"] == "Sans serif")["styles"]
+    assert styles["Roboto"] == {"bold": True, "italic": True, "bold_italic": False}
+    assert styles["Anton"] == {"bold": False, "italic": False, "bold_italic": False}
 
     # Browsing: most used first, Latin fonts only, what's offered marked.
     page = (await owner.get("/api/admin/fonts/catalogue")).json()
@@ -791,6 +867,7 @@ async def test_bulk_text_logos(
         )
 
     web.get("https://fonts.googleapis.com/css2").mock(side_effect=google_css)
+    web.get("https://fonts.google.com/metadata/fonts").mock(return_value=httpx.Response(503))
     web.get(url__regex=r"https://fonts\.gstatic\.com/.*").mock(
         return_value=httpx.Response(200, content=b"ttf-bytes")
     )

@@ -27,7 +27,8 @@ export function Segmented<T extends string>({
   tips,
 }: {
   value: T
-  options: [T, string][]
+  /** Each one's key and what's on it: words, or an icon (its tooltip is then its name too). */
+  options: [T, ReactNode][]
   /** What each one means, as its tooltip. */
   tips?: Partial<Record<T, string>>
   onChange: (value: T) => void
@@ -57,6 +58,7 @@ export function Segmented<T extends string>({
           <button
             type="button"
             aria-pressed={key === value}
+            aria-label={typeof text === 'string' ? undefined : tips?.[key]}
             onClick={() => onChange(key)}
             className={`flex-1 whitespace-nowrap rounded-md font-medium ${size === 'sm' ? 'px-2 py-1 text-xs' : 'px-3 py-1.5 text-sm'} ${
               key === value ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'
@@ -80,12 +82,15 @@ export function Toggles<T extends string>({
   onToggle,
   label,
   tips,
+  disabled,
 }: {
   on: T[]
-  options: [T, string][]
+  options: [T, ReactNode][]
   onToggle: (value: T, on: boolean) => void
   label: string
   tips?: Partial<Record<T, string>>
+  /** Ones that can't be had just now (their tooltip says why). */
+  disabled?: Partial<Record<T, boolean>>
 }) {
   return (
     <div
@@ -100,8 +105,10 @@ export function Toggles<T extends string>({
             <button
               type="button"
               aria-pressed={pressed}
+              aria-label={typeof text === 'string' ? undefined : tips?.[key]}
+              disabled={disabled?.[key]}
               onClick={() => onToggle(key, !pressed)}
-              className={`whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium ${pressed ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'}`}
+              className={`whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium disabled:pointer-events-none disabled:opacity-35 ${pressed ? 'bg-surface text-text shadow-sm' : 'text-muted enabled:hover:text-text'}`}
             >
               {text}
             </button>
