@@ -113,11 +113,11 @@ it('tells everyone else it’s there, with nothing to set up', async () => {
 it('keeps the covers at the size an admin picks, made again as the folder is read', async () => {
   library = { ...library, folder: '/music', name: 'Your music', tracks: 5, scan_status: 'succeeded' }
   show()
-  fireEvent.click(await screen.findByRole('button', { name: /Album covers kept at/ }))
+  fireEvent.click(await screen.findByRole('button', { name: /Album artwork max size/ }))
   fireEvent.click(await screen.findByRole('option', { name: 'As large as they are' }))
   await waitFor(() => expect(asked).toEqual([{ method: 'PUT', path: '/api/own-library', body: { folder: '/music', cover_px: 0 } }]))
   // (While it reads, the size is shown, dimmed, and not changed.)
-  await waitFor(() => expect(screen.getByRole('button', { name: /Album covers kept at.*As large as they are/ })).toBeDisabled())
+  await waitFor(() => expect(screen.getByRole('button', { name: /Album artwork max size.*As large as they are/ })).toBeDisabled())
 })
 
 it('offers the import from Plex as a window of its own, and says when it was last done', async () => {

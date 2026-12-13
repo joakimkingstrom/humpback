@@ -36,7 +36,7 @@ export function AboutPage() {
             <h2 className="font-display text-2xl font-bold tracking-tight">Humpback</h2>
             <p className="text-muted">
               A self-hosted music server and player for your music library: explore it (your history, stats, gigs, tags, lyrics and
-              artwork), and play it, with radios and DJs, sweet fades, karaoke, casting, and mix tapes to give away.
+              artwork), and play it, with radios and DJs, smooth fades, karaoke, casting, and mix tapes to give away.
             </p>
           </div>
         </div>

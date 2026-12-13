@@ -54,7 +54,17 @@ export function Playing({ part }: { part: PlayingPart }) {
       </div>
     )
   if (part === 'autoplay')
-    return <Columns left={<Autoplay settings={settings} put={put} />} right={<History settings={settings} put={put} />} />
+    return (
+      <Columns
+        left={
+          <>
+            <Autoplay settings={settings} put={put} />
+            <History settings={settings} put={put} />
+          </>
+        }
+        right={null}
+      />
+    )
   return (
     <div className="space-y-4">
       <Card help="A right click opens the quick menu either way." title="Tapping a cover">
@@ -371,73 +381,74 @@ export function Fades() {
   return (
     <Columns
       left={
-        <Card title="Between tracks">
-          <div className="space-y-4 text-sm">
-            <label className="flex items-start gap-3">
-              <input type="checkbox" checked={settings.fades} onChange={(e) => put({ fades: e.target.checked })} className="mt-0.5" />
-              <span>
-                <span className="font-medium">
-                  <Help text="Each track fades into the next, overlapping its quiet ending with the next one's quiet intro (from the loudness analysis), so the music hardly dips and nothing loud is cut off. Without that analysis it's a plain crossfade. Tracks that follow each other on an album stay gapless.">
-                    Sweet fades
-                  </Help>
-                </span>
-              </span>
-            </label>
-            <div className={`flex flex-wrap items-center gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
-              <span className="font-medium">At most</span>
-              <FadeLength
-                value={settings.fade_seconds}
-                min={5}
-                max={30}
-                label="The longest a fade is"
-                disabled={!settings.fades}
-                onSave={(fade_seconds) => put({ fade_seconds })}
-              />
-            </div>
-          </div>
-        </Card>
-      }
-      right={
-        <Card title="When you skip">
-          <div className="space-y-4 text-sm">
-            {(
-              [
-                ['A click on Next', 'Previous, and picking a track in the queue, do the same.', 'skip_fade'],
-                ['Holding Next down', 'A long press on Next, in the bar or in now playing.', 'hold_fade'],
-              ] as const
-            ).map(([name, about, key]) => (
-              <div key={key} className="flex flex-wrap items-center justify-between gap-3">
+        <>
+          <Card title="Between tracks">
+            <div className="space-y-4 text-sm">
+              <label className="flex items-start gap-3">
+                <input type="checkbox" checked={settings.fades} onChange={(e) => put({ fades: e.target.checked })} className="mt-0.5" />
                 <span>
-                  <span className="block font-medium">
-                    <Help text={about}>{name}</Help>
+                  <span className="font-medium">
+                    <Help text="Each track fades into the next, overlapping its quiet ending with the next one's quiet intro (from the loudness analysis), so the music hardly dips and nothing loud is cut off. Without that analysis it's a plain crossfade. Tracks that follow each other on an album stay gapless.">
+                      Smooth fades
+                    </Help>
                   </span>
                 </span>
-                <Segmented
-                  label={name}
-                  value={settings[key] ? 'fade' : 'skip'}
-                  options={ways}
-                  onChange={(v) => put({ [key]: v === 'fade' })}
+              </label>
+              <div className={`flex flex-wrap items-center gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
+                <span className="font-medium">At most</span>
+                <FadeLength
+                  value={settings.fade_seconds}
+                  min={5}
+                  max={30}
+                  label="The longest a fade is"
+                  disabled={!settings.fades}
+                  onSave={(fade_seconds) => put({ fade_seconds })}
                 />
               </div>
-            ))}
-            <div className={`flex flex-wrap items-center gap-3 ${settings.skip_fade || settings.hold_fade ? '' : 'opacity-50'}`}>
-              <span className="font-medium">
-                <Help text="The track playing fades out over this long, and the next one comes in as a sweet fade brings it in.">
-                  Its fade takes
-                </Help>
-              </span>
-              <FadeLength
-                value={settings.skip_fade_seconds}
-                min={1}
-                max={10}
-                label="How long a fade when you skip takes"
-                disabled={!settings.skip_fade && !settings.hold_fade}
-                onSave={(skip_fade_seconds) => put({ skip_fade_seconds })}
-              />
             </div>
-          </div>
-        </Card>
+          </Card>
+          <Card title="When you skip">
+            <div className="space-y-4 text-sm">
+              {(
+                [
+                  ['A click on Next', 'Previous, and picking a track in the queue, do the same.', 'skip_fade'],
+                  ['Holding Next down', 'A long press on Next, in the bar or in now playing.', 'hold_fade'],
+                ] as const
+              ).map(([name, about, key]) => (
+                <div key={key} className="flex flex-wrap items-center justify-between gap-3">
+                  <span>
+                    <span className="block font-medium">
+                      <Help text={about}>{name}</Help>
+                    </span>
+                  </span>
+                  <Segmented
+                    label={name}
+                    value={settings[key] ? 'fade' : 'skip'}
+                    options={ways}
+                    onChange={(v) => put({ [key]: v === 'fade' })}
+                  />
+                </div>
+              ))}
+              <div className={`flex flex-wrap items-center gap-3 ${settings.skip_fade || settings.hold_fade ? '' : 'opacity-50'}`}>
+                <span className="font-medium">
+                  <Help text="The track playing fades out over this long, and the next one comes in as a smooth fade brings it in.">
+                    Its fade takes
+                  </Help>
+                </span>
+                <FadeLength
+                  value={settings.skip_fade_seconds}
+                  min={1}
+                  max={10}
+                  label="How long a fade when you skip takes"
+                  disabled={!settings.skip_fade && !settings.hold_fade}
+                  onSave={(skip_fade_seconds) => put({ skip_fade_seconds })}
+                />
+              </div>
+            </div>
+          </Card>
+        </>
       }
+      right={null}
     />
   )
 }
@@ -454,7 +465,7 @@ export function Radios() {
               <span>
                 <span className="block font-medium">
                   <Help text="The fewest for two a little apart, the most for two far apart, on what's playing and on stations. Two that already sound alike get none: the queue says they’re already close enough.">
-                    Tracks it puts between two of yours
+                    Number of tracks the DJ inserts
                   </Help>
                 </span>
               </span>
@@ -487,7 +498,6 @@ export function Radios() {
         <Card
           help="One more track, next: one like what's playing (also chosen from its own menu, in the bar). It's extra, so a station or DJ carries on as it was: the DJ doesn't play off it."
           title="MOAR!"
-          className="lg:col-start-2"
         >
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <Segmented

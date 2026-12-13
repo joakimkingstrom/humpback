@@ -381,7 +381,7 @@ function Paired({ peer, canShare, full }: { peer: Peer; canShare: boolean; full:
 /** The network's own logo (three whales nose to tail), as its brand licence has it: unchanged. */
 function NetworkLogo() {
   return (
-    <div className="flex justify-center">
+    <div className="grid w-full place-items-center">
       <Tooltip content="Humpback servers working together. There’s no central service, and everything one server asks of another is signed.">
         <span tabIndex={0}>
           <img src={networkLogoDark} alt="Humpback network" className="logo-on-dark h-16 w-auto" />
@@ -410,9 +410,9 @@ export function OtherServersPage() {
         <NetworkFiguresCard className="lg:col-span-2" />
         <NetworkMapCard />
         <OpenAnalysisCard />
+        <SharedGigsCard />
         <OpenSaidCard />
         <OpenTextsCard />
-        <SharedGigsCard />
       </div>
     </div>
   )

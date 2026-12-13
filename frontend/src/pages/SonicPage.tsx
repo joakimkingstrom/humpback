@@ -65,10 +65,7 @@ const LEVEL_TIPS: Record<Level, string> = {
 }
 /** As many tracks at once as can be asked for here (a core and about a gigabyte each). */
 const MOST_JOBS = 16
-const JOBS = [
-  { value: 0, label: 'As many as fit' },
-  ...Array.from({ length: MOST_JOBS }, (_, i) => ({ value: i + 1, label: String(i + 1) })),
-]
+const JOBS = [{ value: 0, label: 'Automatic' }, ...Array.from({ length: MOST_JOBS }, (_, i) => ({ value: i + 1, label: String(i + 1) }))]
 
 /** What's asked of the analyser (admins): how much of each track it hears, whether everything
  * gets the quick level first, how many tracks at once; and how many tracks are at each level.
@@ -133,7 +130,7 @@ export function Analyser() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span>
             <span id="sonic-jobs" className="block font-medium">
-              <Help text="A core and about a gigabyte of memory each.">Tracks at once</Help>
+              <Help text="Each track needs about 1 GB of RAM and uses one CPU core.">Tracks at once</Help>
             </span>
           </span>
           <Select value={now.jobs ?? 0} options={JOBS} onChange={(jobs) => set({ jobs: jobs || null })} labelledBy="sonic-jobs" size="sm" />
@@ -450,7 +447,7 @@ function Heavier({
   title: string
   /** More for the card's corner (taking one of the server's own dials away). */
   extra?: ReactNode
-  /** Closed until opened (Model training's cards), remembered under this name. */
+  /** Closed until opened (Dials presets' cards), remembered under this name. */
   collapsible?: string
 }) {
   const qc = useQueryClient()

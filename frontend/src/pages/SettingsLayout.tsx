@@ -62,7 +62,6 @@ import {
   PlexPlaysCard,
   SkipsCard,
 } from './ListeningSettingsPage'
-import { ArtistLogosPage } from './ArtistLogosPage'
 import { MetadataSettingsPage } from './MetadataSettingsPage'
 import { NewMusicCard } from './NewMusicSettingsPage'
 import { OtherServersPage, SharingPage } from './OtherServersPage'
@@ -338,7 +337,6 @@ const VIEWS: Record<string, () => ReactNode> = {
   'play/player/fades': () => <Fades />,
   'play/player/autoplay': () => <Playing part="autoplay" />,
   'play/layout': () => <PlayLayout />,
-  'play/logos': () => <ArtistLogosPage />,
   'play/casting': () => <CastSettings />,
   'play/links': () => <SharingSettings />,
   'play/shortcuts': () => <ShortcutSettings />,

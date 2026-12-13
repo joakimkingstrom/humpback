@@ -356,7 +356,9 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span id="own-cover-size">
             <span className="block font-medium">
-              <Help text="For where a cover is shown large. Another size makes them all again.">Album covers kept at</Help>
+              <Help text="Picking a smaller size will lead to Humpback decreasing the size of album covers larger than the chosen size.">
+                Album artwork max size
+              </Help>
             </span>
           </span>
           {/* (Changed once the folder's been read: the scan under way makes them.) */}

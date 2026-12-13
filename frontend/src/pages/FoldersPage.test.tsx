@@ -202,7 +202,7 @@ it('waits while a folder is being read', async () => {
 
 it('saves chosen pictures as artist.jpg, and writes the current ones', async () => {
   show('pictures')
-  expect(await screen.findByText('Album covers kept at')).toBeTruthy()
+  expect(await screen.findByText('Album artwork max size')).toBeTruthy()
   const save = await screen.findByRole('switch', { name: /Save chosen pictures as artist.jpg/ })
   await vi.waitFor(() => expect(save).not.toBeDisabled())
   fireEvent.click(save)

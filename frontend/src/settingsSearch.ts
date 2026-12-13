@@ -76,7 +76,7 @@ export const TABS: Tab[] = [
               { slug: 'dials', label: 'Custom dials', keywords: 'dials of your own how much they agree Plex compare' },
               {
                 slug: 'training',
-                label: 'Model training',
+                label: 'Dials presets',
                 keywords: 'which sounds more like it follows better which is heavier more energetic dial survey',
               },
               { slug: 'instruments', label: 'Instruments', keywords: 'instruments is it there which instruments does it hear test' },
@@ -254,7 +254,7 @@ export const TABS: Tab[] = [
               {
                 slug: 'fades',
                 label: 'Fades and skipping',
-                keywords: 'sweet fades crossfade fade length skip next long press hold',
+                keywords: 'smooth fades sweet fades crossfade fade length skip next long press hold',
               },
               {
                 slug: 'autoplay',
@@ -268,12 +268,6 @@ export const TABS: Tab[] = [
             slug: 'layout',
             label: 'Layout',
             keywords: 'sidebar mini player size cover side track list flip play mode now playing lyrics icons track previews play button',
-          },
-          {
-            slug: 'logos',
-            label: 'Artists’ headers',
-            who: 'owner',
-            keywords: 'artist logo header picture fanart.tv upload see-through transparent choose',
           },
           { slug: 'casting', label: 'Casting', keywords: 'cast chromecast airplay tv receiver' },
           { slug: 'links', label: 'Public links', keywords: 'share sharing public links bandwidth expiry mix tape cd' },

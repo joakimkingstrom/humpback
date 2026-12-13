@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { ArtistLogosPage } from './ArtistLogosPage'
+import { ArtistHeaderChooser } from './ArtistLogosPage'
 
 const json = (body: unknown, status = 200) =>
   new Response(body === null ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
@@ -75,7 +75,7 @@ function serve(owner = true, search = true) {
   )
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <ArtistLogosPage />
+      <ArtistHeaderChooser libraryId={1} artist={99} title="Portishead" />
     </QueryClientProvider>,
   )
   return calls
@@ -89,16 +89,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const open = async () => {
-  fireEvent.change(await screen.findByPlaceholderText('Search your artists'), { target: { value: 'port' } })
-  fireEvent.click(await screen.findByRole('button', { name: 'Portishead' }))
-}
 const changes = (calls: { call: string; body: unknown }[]) =>
   calls.filter((c) => !c.call.startsWith('GET')).map(({ call, body }) => ({ call, body }))
 
-it('finds an artist, picks a logo, and nothing changes until it’s saved', async () => {
+it('picks a logo, and nothing changes until it’s saved', async () => {
   const calls = serve()
-  await open()
   // It opens on the logo. The header picture: nothing on fanart.tv for it here, so an upload is offered.
   expect(await screen.findByText(/The most liked one on fanart.tv, chosen by itself/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Header picture' }))
@@ -156,14 +151,8 @@ it('finds an artist, picks a logo, and nothing changes until it’s saved', asyn
   expect(changes(calls).at(-1)?.call).toBe('DELETE /api/libraries/1/library/artists/99/fanart/logo')
 })
 
-it('is the owner’s to choose', async () => {
-  serve(false)
-  expect(await screen.findByText('Only the server’s owner chooses the artists’ headers.')).toBeInTheDocument()
-})
-
 it('searches the web for a header picture, zooms in and chooses the part that shows, then saves', async () => {
   const calls = serve()
-  await open()
   fireEvent.click(await screen.findByRole('button', { name: 'Header picture' }))
   // Searching is asked for, not done by itself: with the words typed, or for the artist.
   const box = await screen.findByLabelText('Search the web for pictures')
@@ -223,7 +212,6 @@ it('searches the web for a header picture, zooms in and chooses the part that sh
 
 it('says when the web can’t be searched', async () => {
   serve(true, false)
-  await open()
   fireEvent.click(await screen.findByRole('button', { name: 'Header picture' }))
   expect(await screen.findByText(/needs the image search \(SearXNG\)/)).toBeInTheDocument()
   expect(screen.queryByLabelText('Search the web for pictures')).toBeNull()

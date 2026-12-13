@@ -9,14 +9,13 @@ import {
 } from '../api/artistLogos'
 import { errorMessage } from '../api/client'
 import { usePlayerSettings } from '../api/hooks'
-import { useActiveServer, useArtists } from '../api/library'
 import { HERO_LOGO, heroBase, heroMostZoom, heroPosition, heroStart, heroSteps, heroWindow, type HeroSize } from '../components/heroSize'
 import { FilePicker } from '../components/controls'
 import { Dialog } from '../components/Dialog'
 import { Segmented } from '../components/Segmented'
 import { Tooltip } from '../components/Tooltip'
 import { fieldClass } from '../components/looks'
-import { Button, Card, Notice, Spinner } from '../components/ui'
+import { Button, Notice, Spinner } from '../components/ui'
 import { formatCount } from '../format'
 
 /** A picture on the dark tile it's seen against in an artist's header. */
@@ -565,62 +564,5 @@ export function ArtistHeaderButton({
         </Dialog>
       )}
     </>
-  )
-}
-
-/**
- * Settings → Play → Artists' headers (the server's owner): the picture and the logo in an
- * artist's header. Each is fanart.tv's most liked unless another is chosen: any of
- * fanart.tv's, or an upload (a logo: with a see-through background).
- */
-export function ArtistLogosPage() {
-  const { active } = useActiveServer()
-  const [q, setQ] = useState('')
-  const [artist, setArtist] = useState<{ key: number; title: string } | null>(null)
-  const libraryId = active?.id ?? 0
-  const artists = useArtists(libraryId, q.trim(), 'title', null)
-  if (!active) return <Spinner />
-  if (!active.is_owner) return <Notice>Only the server’s owner chooses the artists’ headers.</Notice>
-  const matches = q.trim().length >= 2 ? (artists.data?.pages[0]?.items ?? []).slice(0, 8) : []
-  return (
-    <Card
-      help="The picture and the logo at the top of an artist’s page in Play. Each is the most liked one on fanart.tv (the picture: after the library’s own) unless you choose another, here or with the pencil on the artist’s page: any of fanart.tv’s, or an upload. A logo needs a see-through background. The choice is for everyone on this server."
-      title="Artists’ headers"
-    >
-      <div className="space-y-4 text-sm">
-        <label className="block">
-          <span className="mb-1 block font-medium">Artist</span>
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value)
-              setArtist(null)
-            }}
-            placeholder="Search your artists"
-            className={`${fieldClass} w-full max-w-sm`}
-          />
-        </label>
-        {!artist && matches.length > 0 && (
-          <ul className="max-w-sm divide-y divide-border rounded-lg border border-border">
-            {matches.map((a) => (
-              <li key={a.item_key}>
-                <button
-                  type="button"
-                  onClick={() => setArtist({ key: a.item_key, title: a.title })}
-                  className="block w-full truncate px-3 py-2 text-left hover:bg-surface-2"
-                >
-                  {a.title}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {!artist && q.trim().length >= 2 && !artists.isPending && matches.length === 0 && (
-          <p className="text-muted">No artist by that name.</p>
-        )}
-        {artist && <ArtistHeaderChooser key={artist.key} libraryId={libraryId} artist={artist.key} title={artist.title} />}
-      </div>
-    </Card>
   )
 }
