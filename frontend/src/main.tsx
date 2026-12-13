@@ -16,6 +16,7 @@ import { HomePage, NotFoundPage } from './pages/HomePage'
 import { PlayHomePage } from './pages/PlayHome'
 import { RatePage } from './pages/RatePage'
 import { LoginCallbackPage, LoginPage } from './pages/LoginPage'
+import { PairLinkPage } from './pages/PairLinkPage'
 import { InvitePage } from './pages/InvitePage'
 import { GigsLayout, LibraryLayout, PlaylistRedirect } from './pages/Sections'
 import { TitleTips } from './components/Tooltip'
@@ -84,6 +85,8 @@ const router = createBrowserRouter([
   { path: '/login/callback', element: <LoginCallbackPage /> },
   // An invite or reset link: a new account, or a new password.
   { path: '/invite/:token', element: <InvitePage /> },
+  // A pairing link opened in a browser: it's for a server, so this says what to do with it.
+  { path: '/pair/:token', element: <PairLinkPage /> },
   // The TV window: what the player in another window plays, big, for a TV.
   { path: '/tv', element: <TvPage /> },
   {
