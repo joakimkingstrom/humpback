@@ -286,7 +286,7 @@ async def decide_server(
 
 
 NETWORK_PEER = -1  # in place of a paired server's id: what the open network agrees on
-NETWORK_NAME = "The open network"
+NETWORK_NAME = "humpback.network"
 
 
 def _by(names: dict[int, str], peer_id: int | None, network: bool) -> str | None:

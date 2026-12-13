@@ -166,7 +166,7 @@ def good_address(value: str) -> str:
     otherwise."""
     where = pairing.address(value)
     if urlsplit(where).scheme != "https" and not trial():
-        raise PairingError("A server of the open network has an https:// address.")
+        raise PairingError("A server of humpback.network has an https:// address.")
     return where
 
 
@@ -217,7 +217,7 @@ async def find(http: httpx.AsyncClient, address: str) -> tuple[str, str, bytes]:
         raise PairingError(f"{host} didn't answer as a Humpback server.") from exc
     supports = said.get("supports")
     if not isinstance(supports, list) or OPEN not in supports:
-        raise PairingError(f"{name} doesn't take part in the open network.")
+        raise PairingError(f"{name} doesn't take part in humpback.network.")
     return name, where, public
 
 

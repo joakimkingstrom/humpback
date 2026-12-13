@@ -7,7 +7,7 @@ import { Card, Notice, Spinner } from './ui'
 /**
  * Gigs between servers, for the admin: how many this server gives out for its people, how many
  * it holds from servers with standing here, and the switch over everybody's own choices.
- * Shown while this server takes part in the open network.
+ * Shown while this server takes part in humpback.network.
  */
 export function SharedGigsCard({ className = '' }: { className?: string }) {
   const open = useOpenNetwork()

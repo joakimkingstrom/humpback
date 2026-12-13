@@ -5,7 +5,7 @@ import { SwitchRow } from './Switch'
 import { Card, Notice, Spinner } from './ui'
 
 /**
- * What's written about artists and albums, over the open network. A text is taken only where
+ * What's written about artists and albums, over humpback.network. A text is taken only where
  * several servers with standing here give the very same one, and a few are then held up against
  * the source. How many, and whether this server gives its own and takes others'. Shown while
  * this server takes part.

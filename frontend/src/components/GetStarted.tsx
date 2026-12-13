@@ -14,7 +14,7 @@ import { Button, Card, Notice, Spinner } from './ui'
  * Get started: a short run of steps for a new Humpback, each one skippable and all of them
  * in Settings afterwards. Where your music is; what to bring with you from Plex; your
  * listening history from Last.fm or ListenBrainz; how the sound is analysed; whether to take
- * part in the open network (asked, never assumed); and where to go from there. The order matters: the analysis starts with what's played most, so the history
+ * part in humpback.network (asked, never assumed); and where to go from there. The order matters: the analysis starts with what's played most, so the history
  * comes before it.
  *
  * It opens by itself, once a visit, until there's a library (Later puts it off till the next

@@ -206,7 +206,7 @@ async def open_meet(
     """A server of the open network comparing notes with this one: signed with its own key,
     which it sends. Answered only while this server takes part."""
     if not await open_network.is_on(db):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in the open network")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
     body = await _body(request)
     me = await keys.ours(db, cipher)
     try:
@@ -331,7 +331,7 @@ async def open_records(request: Request, db: DbDep, cipher: CipherDep) -> dict[s
     those it passes on), or for some of them: signed with its own key, which it sends.
     Answered only while this server takes part (humpback.federation.records)."""
     if not await open_network.is_on(db):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in the open network")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
     body = await _body(request)
     me = await keys.ours(db, cipher)
     try:
@@ -366,7 +366,7 @@ async def open_claims(request: Request, db: DbDep, cipher: CipherDep) -> dict[st
     source itself: signed with its own key, which it sends. Answered with a signed pack,
     only while this server takes part (humpback.federation.standing)."""
     if not await open_network.is_on(db):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in the open network")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
     body = await _body(request)
     me = await keys.ours(db, cipher)
     try:
@@ -404,7 +404,7 @@ async def open_analysis_give(
     only while this server takes part and gives its analysis
     (humpback.federation.open_analysis)."""
     if not await open_network.is_on(db):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in the open network")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
     body = await _body(request)
     me = await keys.ours(db, cipher)
     try:
@@ -442,7 +442,7 @@ async def open_said_give(request: Request, db: DbDep, cipher: CipherDep) -> dict
     artists and albums (similar artists, styles, moods): signed with its own key, which it
     sends (humpback.federation.said)."""
     if not await open_network.is_on(db):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in the open network")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
     body = await _body(request)
     me = await keys.ours(db, cipher)
     try:
@@ -479,7 +479,7 @@ async def open_popularity_give(request: Request, db: DbDep, cipher: CipherDep) -
     are, by recording: signed with its own key, which it sends
     (humpback.federation.popularity)."""
     if not await open_network.is_on(db):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in the open network")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
     body = await _body(request)
     me = await keys.ours(db, cipher)
     try:
@@ -515,7 +515,7 @@ async def open_texts_give(request: Request, db: DbDep, cipher: CipherDep) -> dic
     """A server of the open network asking for a bucket of the texts this one lists, or
     for texts by key: signed with its own key, which it sends (humpback.federation.texts)."""
     if not await open_network.is_on(db):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in the open network")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
     body = await _body(request)
     me = await keys.ours(db, cipher)
     try:
@@ -744,7 +744,7 @@ async def open_forget(db: DbDep, settings: SettingsDep, _: AdminDep) -> OpenNetw
     """Forget every server of the open network this one learnt of. Only while it's off:
     a server taking part can't do without its neighbours."""
     if await open_network.is_on(db):
-        raise HTTPException(status.HTTP_409_CONFLICT, "Turn the open network off first.")
+        raise HTTPException(status.HTTP_409_CONFLICT, "Turn humpback.network off first.")
     await open_network.forget(db)
     await db.commit()
     return await _open_out(db, settings)
@@ -756,7 +756,7 @@ async def open_add(
 ) -> OpenNetworkOut:
     """A way in: the address of a server that takes part."""
     if not await open_network.is_on(db):
-        raise HTTPException(status.HTTP_409_CONFLICT, "Turn the open network on first.")
+        raise HTTPException(status.HTTP_409_CONFLICT, "Turn humpback.network on first.")
     me = await keys.ours(db, cipher)
     try:
         async with open_network.client() as guarded:

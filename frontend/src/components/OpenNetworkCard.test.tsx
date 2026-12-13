@@ -60,7 +60,7 @@ function serve(start: { on: boolean; can: boolean }) {
         state.known = 0
       }
       if (call === 'POST /api/federation/open/servers') {
-        if (!body.address.startsWith('https://')) return json({ detail: 'A server of the open network has an https:// address.' }, 400)
+        if (!body.address.startsWith('https://')) return json({ detail: 'A server of humpback.network has an https:// address.' }, 400)
         state.servers = [other, liar]
         state.known = 3
         state.agreed = 40
@@ -84,9 +84,9 @@ afterEach(() => {
 
 it('is off until it’s turned on, and says what taking part makes known', async () => {
   const calls = serve({ on: false, can: true })
-  const part = await screen.findByRole('switch', { name: 'Take part in the open network' })
+  const part = await screen.findByRole('switch', { name: 'Take part in humpback.network' })
   expect(part).toHaveAttribute('aria-checked', 'false')
-  expect(await helpOf('Take part in the open network')).toMatch(/makes this server’s address and name known/)
+  expect(await helpOf('Take part in humpback.network')).toMatch(/makes this server’s address and name known/)
   expect(screen.queryByText('A server that takes part')).not.toBeInTheDocument()
   fireEvent.click(part)
   await waitFor(() => expect(part).toHaveAttribute('aria-checked', 'true'))
@@ -105,7 +105,7 @@ it('is off until it’s turned on, and says what taking part makes known', async
   expect(screen.getByText(/40 answers agreed on by three servers with standing, 12 of them established/)).toBeInTheDocument()
   // The day's budget for these servers.
   expect(screen.getByText(/3 so far today/)).toBeInTheDocument()
-  expect(screen.getByLabelText('Megabytes a day given to the open network')).toBeInTheDocument()
+  expect(screen.getByLabelText('Megabytes a day given to humpback.network')).toBeInTheDocument()
   // How each one's answers have checked out, and one that was stopped for them.
   expect(
     screen.getByText('12 of its answers checked against the source: none wrong · 2 slightly off (a spelling, an accent)'),
@@ -129,6 +129,6 @@ it('is off until it’s turned on, and says what taking part makes known', async
 
 it('can’t be turned on without an https address of the server’s own', async () => {
   serve({ on: false, can: false })
-  expect(await screen.findByRole('switch', { name: 'Take part in the open network' })).toBeDisabled()
+  expect(await screen.findByRole('switch', { name: 'Take part in humpback.network' })).toBeDisabled()
   expect(screen.getByText(/needs an https address for this server/)).toBeInTheDocument()
 })

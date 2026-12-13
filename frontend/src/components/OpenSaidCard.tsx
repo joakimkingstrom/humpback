@@ -5,7 +5,7 @@ import { SwitchRow } from './Switch'
 import { Card, Notice, Spinner } from './ui'
 
 /**
- * Similar artists, styles, and moods over the open network. No source can be asked about these,
+ * Similar artists, styles, and moods over humpback.network. No source can be asked about these,
  * so a name is used only where several servers with standing here say it. What was filled in
  * from that, and whether this server says what it has and takes what others say. Shown while
  * this server takes part.

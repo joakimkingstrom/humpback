@@ -13,7 +13,7 @@ const models = (of: Record<string, string>) =>
     .join(' · ')
 
 /**
- * Sound analysis over the open network: analysing a library takes days, so servers that have
+ * Sound analysis over humpback.network: analysing a library takes days, so servers that have
  * done it give what they worked out to servers holding the same recordings. Which ways of
  * analysing are on offer among the servers with standing here, how much this server has taken,
  * and whether it gives and takes. Shown while this server takes part.
@@ -74,7 +74,7 @@ export function OpenAnalysisCard({ className = '' }: { className?: string }) {
         />
         <SwitchRow
           label="Give this server’s analysis"
-          help="Servers of the open network may ask for what your analyser worked out about a recording: measurements, styles and the numbers tracks are compared by. Never the music, and only what was analysed here."
+          help="Servers of humpback.network may ask for what your analyser worked out about a recording: measurements, styles and the numbers tracks are compared by. Never the music, and only what was analysed here."
           on={now.give}
           onChange={(on) => set.mutate({ give: on })}
           disabled={set.isPending}

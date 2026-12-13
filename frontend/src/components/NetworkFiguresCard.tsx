@@ -16,7 +16,7 @@ function Figure({ label, value, note }: { label: string; value: number; note?: s
 }
 
 /**
- * The open network's figures as this server can add them up: from its own record and the
+ * humpback.network's figures as this server can add them up: from its own record and the
  * records of servers with standing here. There's no centre that counts, so another server may show
  * somewhat different totals. Shown while this server takes part.
  */

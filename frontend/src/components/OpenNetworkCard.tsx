@@ -29,7 +29,7 @@ const STATUS: Record<
 }
 
 /**
- * Taking part in the open network: Humpback servers that find each other without their
+ * Taking part in humpback.network: Humpback servers that find each other without their
  * admins pairing them. Off until an admin turns it on (here, or when Get started asks). So
  * far it's only who is there: nothing is shared with these servers and nothing they say is
  * believed. Turning it off keeps the servers it learnt of, for turning it on again;
@@ -47,10 +47,10 @@ export function OpenNetworkCard({ className = '' }: { className?: string }) {
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
   const now = found.data
   return (
-    <Card title="The open network" className={className}>
+    <Card title="humpback.network" className={className}>
       <div className="space-y-3 text-sm">
         <SwitchRow
-          label="Take part in the open network"
+          label="Take part in humpback.network"
           help="Humpback servers that find each other without being paired, so that what one has looked up the others needn’t. Your library is never shared this way, and nothing these servers say is believed without being checked. Taking part makes this server’s address and name known to servers nobody here has paired with. Turning it off keeps the servers it learnt of, for when it’s turned on again."
           on={now.on}
           onChange={(on) => set.mutate(on)}
@@ -96,11 +96,11 @@ export function OpenNetworkCard({ className = '' }: { className?: string }) {
               </Help>
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <Help text="What this server sends to servers of the open network in a day. Past it they’re asked to try later.">
+              <Help text="What this server sends to servers of humpback.network in a day. Past it they’re asked to try later.">
                 Give these servers at most
               </Help>
               <Stepper
-                label="Megabytes a day given to the open network"
+                label="Megabytes a day given to humpback.network"
                 value={now.mb_a_day}
                 min={0}
                 max={100000}

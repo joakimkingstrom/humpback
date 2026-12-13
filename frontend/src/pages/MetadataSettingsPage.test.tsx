@@ -271,10 +271,10 @@ it('shows each field’s rule by source, and changes one', async () => {
   await waitFor(() => expect(screen.getByRole('button', { name: /^Starting point/ })).toHaveTextContent('My own choices'))
   expect(calls.find((c) => c.call === 'PUT /api/metadata/rules')?.body).toEqual({ friends: { labels: 'fill' } })
 
-  // The open network: only what an album's tags hold, and never "replace".
-  expect(screen.queryByRole('button', { name: 'Titles: the open network' })).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Countries: the open network' })).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Labels: the open network' }))
+  // humpback.network: only what an album's tags hold, and never "replace".
+  expect(screen.queryByRole('button', { name: 'Titles: humpback.network' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Countries: humpback.network' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Labels: humpback.network' }))
   const lists = screen.getAllByRole('listbox').map((list) => within(list).getAllByRole('option'))
   const mine = lists.find((options) => options.length === 3)!
   expect(mine.map((o) => o.textContent?.replace('✓', ''))).toEqual(['Never', 'Suggest', 'Fill blanks'])

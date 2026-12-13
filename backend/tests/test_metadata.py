@@ -1400,11 +1400,11 @@ async def test_what_the_open_network_agrees_on_goes_by_its_own_rules(
     assert await _album(sid) == before
     groups = (await owner.get(f"{API}/suggestions/groups")).json()
     assert {(g["field"], g["peer"], g["by"]) for g in groups} >= {
-        ("labels", -1, "The open network")
+        ("labels", -1, "humpback.network")
     }
     assert all(g["peer"] == -1 for g in groups) and "identity" not in {g["field"] for g in groups}
     mine = await owner.get(f"{API}/suggestions", params={"peer": -1, "field": "labels"})
-    assert mine.json()["total"] == 1 and mine.json()["items"][0]["by"] == "The open network"
+    assert mine.json()["total"] == 1 and mine.json()["items"][0]["by"] == "humpback.network"
     assert (await owner.get(f"{API}/suggestions", params={"peer": 0})).json()["total"] == 0
 
     # "Fill" puts in only what's established: what's merely agreed is still only offered.

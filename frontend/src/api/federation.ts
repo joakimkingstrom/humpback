@@ -105,7 +105,7 @@ export const useSayHello = () =>
 /** A new key for this server; the paired servers are told. */
 export const useChangeKey = () => useChange(() => unwrap(api.POST('/api/federation/key')))
 
-/** The open network: servers finding each other without being paired (off until turned on). */
+/** humpback.network: servers finding each other without being paired (off until turned on). */
 const openKey = ['federation', 'open'] as const
 
 export function useOpenNetwork() {
@@ -136,18 +136,18 @@ export const useSetNetworkMap = () => useChange((on: boolean) => unwrap(api.PUT(
 
 const analysisKey = ['federation', 'analysis'] as const
 
-/** The sound analysis over the open network: the switches, what was taken, what's on offer. */
+/** The sound analysis over humpback.network: the switches, what was taken, what's on offer. */
 export function useOpenAnalysis(enabled: boolean) {
   return useQuery({ queryKey: analysisKey, queryFn: () => unwrap(api.GET('/api/federation/analysis')), enabled })
 }
 
-/** Give this server's analysis to the open network's servers, or take theirs, or not. */
+/** Give this server's analysis to humpback.network's servers, or take theirs, or not. */
 export const useSetOpenAnalysis = () =>
   useChange((body: { give?: boolean; take?: boolean }) => unwrap(api.PUT('/api/federation/analysis', { body })))
 
 const saidKey = ['federation', 'said'] as const
 
-/** Similar artists, styles and moods over the open network: the switches and what was filled. */
+/** Similar artists, styles and moods over humpback.network: the switches and what was filled. */
 export function useOpenSaid(enabled: boolean) {
   return useQuery({ queryKey: saidKey, queryFn: () => unwrap(api.GET('/api/federation/said')), enabled })
 }
@@ -157,7 +157,7 @@ export const useSetOpenSaid = () =>
 
 const textsKey = ['federation', 'texts'] as const
 
-/** What's written about artists and albums over the open network: the switches and the counts. */
+/** What's written about artists and albums over humpback.network: the switches and the counts. */
 export function useOpenTexts(enabled: boolean) {
   return useQuery({ queryKey: textsKey, queryFn: () => unwrap(api.GET('/api/federation/texts')), enabled })
 }
@@ -165,11 +165,11 @@ export function useOpenTexts(enabled: boolean) {
 export const useSetOpenTexts = () =>
   useChange((body: { give?: boolean; take?: boolean }) => unwrap(api.PUT('/api/federation/texts', { body })))
 
-/** How many megabytes a day this server gives servers of the open network. */
+/** How many megabytes a day this server gives servers of humpback.network. */
 export const useSetOpenBudget = () =>
   useChange((megabytes: number) => unwrap(api.PUT('/api/federation/open/budget', { body: { mb_a_day: megabytes } })))
 
-/** Forget the servers of the open network this one learnt of (only while it's off). */
+/** Forget the servers of humpback.network this one learnt of (only while it's off). */
 export const useForgetOpenServers = () => useChange(() => unwrap(api.DELETE('/api/federation/open/servers')))
 
 export const useAddOpenServer = () =>

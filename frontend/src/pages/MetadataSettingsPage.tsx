@@ -62,7 +62,7 @@ function Rules({ now }: { now: Metadata }) {
   const set = useSetMetadataRules()
   const startLabel = useId()
   const starts = STARTS.filter((s) => s.value !== 'custom' || now.start === 'custom')
-  const WHOSE = { own: 'this server’s lookups', friends: 'paired servers', network: 'the open network' }
+  const WHOSE = { own: 'this server’s lookups', friends: 'paired servers', network: 'humpback.network' }
   const pick = (source: 'own' | 'friends' | 'network', field: string, label: string) => {
     const choices = now.choices[source]?.[field] ?? []
     // (A source that has no say about a field: nothing to choose.)
@@ -101,7 +101,7 @@ function Rules({ now }: { now: Metadata }) {
                 <th className="py-1 pr-3 font-normal">Field</th>
                 <th className="py-1 pr-3 font-normal">This server’s lookups</th>
                 <th className="py-1 pr-3 font-normal">Paired servers</th>
-                <th className="py-1 pr-3 font-normal">The open network</th>
+                <th className="py-1 pr-3 font-normal">humpback.network</th>
                 <th className="py-1 font-normal">Ingested</th>
               </tr>
             </thead>
@@ -133,7 +133,7 @@ function Rules({ now }: { now: Metadata }) {
             tag. A cover you mark by hand always counts.
           </li>
           <li>
-            <b className="font-medium text-text">The open network</b> is what three servers with standing, on unrelated networks, say alike
+            <b className="font-medium text-text">humpback.network</b> is what three servers with standing, on unrelated networks, say alike
             (when this server takes part: General). Fill blanks puts in only what’s established (five servers, each for a month); the rest
             is suggested. It’s only for what an album’s tags hold, never replaces what’s there, and gives way to this server’s own lookup as
             soon as there is one.
