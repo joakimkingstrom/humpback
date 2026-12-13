@@ -50,9 +50,7 @@ function ThisServer({ name, address, keyId, reachable }: { name: string; address
         >
           <label className="min-w-0 flex-1">
             <span className="mb-1 block font-medium">
-              <Help text="The name other servers show for this one. Its address and key are how they know it.">
-                What other servers call it
-              </Help>
+              <Help text="This server’s display name on the humpback.network.">Display name</Help>
             </span>
             <input value={shown} onChange={(e) => setTyped(e.target.value)} maxLength={120} className={`w-full ${fieldClass}`} />
           </label>
