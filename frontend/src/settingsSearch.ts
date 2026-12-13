@@ -33,7 +33,7 @@ export const TABS: Tab[] = [
                 slug: 'folders',
                 label: 'Folders',
                 keywords:
-                  'music folder path mount read again scan artist.jpg pictures album covers kept at artists pictures music library tracks albums allow changing files tag editing rename read only new music albums added automatic actions on import playlist',
+                  'music folder path mount read again scan artist.jpg pictures album covers cover.jpg kept at artists pictures music library tracks albums allow changing files tag editing rename read only new music albums added automatic actions on import playlist',
               },
               {
                 slug: 'merges',

@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import artist_jpg, music_folders, own_import, own_library, take_in
+from humpback import artist_jpg, cover_jpg, music_folders, own_import, own_library, take_in
 from humpback.api.deps import AdminDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.schemas import (
     MusicFolderIn,
@@ -75,6 +75,7 @@ async def _out(db: AsyncSession, server: Library | None) -> OwnLibraryOut:
         cover_px=await own_library.cover_px(db),
         artist_pictures="plex" if await own_library.plex_pictures_first(db) else "folder",
         artist_jpg=await artist_jpg.last(db),
+        cover_jpg=await cover_jpg.last(db),
         scan_status=scan.status if scan else None,
         scan_error=scan.error if scan else None,
         scanned_at=scan.finished_at if scan else None,
@@ -157,6 +158,20 @@ async def write_artist_pictures(db: DbDep, _: AdminDep) -> OwnLibraryOut:
     await artist_jpg.asked(db)
     await db.commit()
     await enqueue_artist_pictures(server.id)
+    return await _out(db, server)
+
+
+@router.post("/album-covers", response_model=OwnLibraryOut, status_code=status.HTTP_202_ACCEPTED)
+async def write_album_covers(db: DbDep, _: AdminDep) -> OwnLibraryOut:
+    """Write every cover chosen here as cover.jpg in its album's folder (the worker does it;
+    albums whose cover.jpg is that picture already are left alone, and so are albums whose
+    files aren't in one folder)."""
+    from humpback.worker import enqueue_album_covers
+
+    server = await _library(db)
+    await cover_jpg.asked(db)
+    await db.commit()
+    await enqueue_album_covers(server.id)
     return await _out(db, server)
 
 

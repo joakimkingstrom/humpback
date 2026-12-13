@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useFolderSettings, useSetFolderSettings } from '../api/artwork'
 import { errorMessage, type Schemas } from '../api/client'
 import { useFilesSummary } from '../api/files'
-import { useMusicFolder, useOwnLibrary, useReadOwnLibrary, useWriteArtistPictures } from '../api/hooks'
+import { useMusicFolder, useOwnLibrary, useReadOwnLibrary, useWriteAlbumCovers, useWriteArtistPictures } from '../api/hooks'
 import { useConfirm } from '../components/Confirm'
 import { Dialog } from '../components/Dialog'
 import { CountTiles } from '../components/library'
@@ -344,12 +344,15 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
   const saving = useFolderSettings(libraryId)
   const setSaving = useSetFolderSettings(libraryId)
   const write = useWriteArtistPictures()
+  const writeCovers = useWriteAlbumCovers()
   const now = library.data
   const folder = now?.folder
   if (!folder) return null
   const busy = now.scan_status === 'queued' || now.scan_status === 'running'
   const last = (now.artist_jpg ?? {}) as { at?: string; requested_at?: string; written?: number; same?: number; skipped?: number }
   const writing = Boolean(last.requested_at && !last.at)
+  const lastCovers = (now.cover_jpg ?? {}) as typeof last
+  const writingCovers = Boolean(lastCovers.requested_at && !lastCovers.at)
   return (
     <Card title="Pictures">
       <div className="space-y-4 text-sm">
@@ -434,7 +437,32 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
             Write now
           </Button>
         </div>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium">
+              <Help text="Writes each cover you’ve picked for an album into the album’s folder as cover.jpg, so the folder and other players have it too. A cover.jpg that’s there already is replaced. Albums whose files aren’t in one folder, and read-only folders, are left alone.">
+                Write chosen covers as cover.jpg
+              </Help>
+            </span>
+            {writingCovers ? (
+              <span className="mt-1 flex items-center gap-2 text-muted" role="status">
+                <Spinner small /> Writing…
+              </span>
+            ) : (
+              lastCovers.at && (
+                <span className="mt-1 block text-muted">
+                  Last time, {formatRelative(lastCovers.at)}: {formatCount(lastCovers.written ?? 0)} written,{' '}
+                  {formatCount(lastCovers.same ?? 0)} already there, {formatCount(lastCovers.skipped ?? 0)} skipped.
+                </span>
+              )
+            )}
+          </span>
+          <Button busy={writeCovers.isPending} disabled={writingCovers} aria-label="Write covers now" onClick={() => writeCovers.mutate()}>
+            Write now
+          </Button>
+        </div>
         {read.isError && <Notice tone="error">{errorMessage(read.error)}</Notice>}
+        {writeCovers.isError && <Notice tone="error">{errorMessage(writeCovers.error)}</Notice>}
         {setSaving.isError && <Notice tone="error">{errorMessage(setSaving.error)}</Notice>}
         {write.isError && <Notice tone="error">{errorMessage(write.error)}</Notice>}
       </div>

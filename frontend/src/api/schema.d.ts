@@ -5893,6 +5893,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/own-library/album-covers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write Album Covers
+         * @description Write every cover chosen here as cover.jpg in its album's folder (the worker does it;
+         *     albums whose cover.jpg is that picture already are left alone, and so are albums whose
+         *     files aren't in one folder).
+         */
+        post: operations["write_album_covers_api_own_library_album_covers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/own-library/folders": {
         parameters: {
             query?: never;
@@ -16514,6 +16536,13 @@ export interface components {
              * @description The last writing of artists' current pictures as artist.jpg: at, written, same, skipped; requested_at alone while one waits or runs.
              */
             artist_jpg?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Cover Jpg
+             * @description The last writing of the covers chosen here as cover.jpg: at, written, same, skipped; requested_at alone while one waits or runs.
+             */
+            cover_jpg?: {
                 [key: string]: unknown;
             };
             /**
@@ -32530,6 +32559,26 @@ export interface operations {
         };
     };
     write_artist_pictures_api_own_library_artist_pictures_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnLibraryOut"];
+                };
+            };
+        };
+    };
+    write_album_covers_api_own_library_album_covers_post: {
         parameters: {
             query?: never;
             header?: never;

@@ -47,9 +47,12 @@ async def asked(db: AsyncSession) -> None:
     await _note(db, {"requested_at": dt.datetime.now(dt.UTC).isoformat()})
 
 
-def _is(target: Path, digest: str) -> bool:
+def _is(target: Path, digest: str, kept: Path) -> bool:
+    """Whether the file is that picture already: the picture itself, or the copy of it
+    Humpback keeps (which is what gets written)."""
     try:
-        return sha1(target.read_bytes()) == digest
+        there = target.read_bytes()
+        return sha1(there) == digest or there == kept.read_bytes()
     except OSError:
         return False
 
@@ -71,7 +74,7 @@ async def write_all(db: AsyncSession, server: Library, data_dir: Path) -> dict[s
             continue
         try:
             folder = await artist_folder(db, server, artist)
-            if await asyncio.to_thread(_is, folder / FILE_NAME, found[1]):
+            if await asyncio.to_thread(_is, folder / FILE_NAME, found[1], kept):
                 counts["same"] += 1
                 continue
             await save_to_folder(db, server, artist, await asyncio.to_thread(kept.read_bytes))

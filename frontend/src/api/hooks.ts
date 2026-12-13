@@ -67,7 +67,8 @@ export function useShowShared(libraryId: number) {
   })
 }
 
-const writing = (d?: Schemas['OwnLibraryOut']) => Boolean(d?.artist_jpg?.requested_at && !d.artist_jpg.at)
+const writing = (d?: Schemas['OwnLibraryOut']) =>
+  Boolean((d?.artist_jpg?.requested_at && !d.artist_jpg.at) || (d?.cover_jpg?.requested_at && !d.cover_jpg.at))
 const reading = (data: Schemas['OwnLibraryOut'] | undefined) => data?.scan_status === 'queued' || data?.scan_status === 'running'
 
 /** The library of Humpback's own (admins): its folder, how much it holds, how its last
@@ -95,6 +96,15 @@ export function useWriteArtistPictures() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: () => unwrap(api.POST('/api/own-library/artist-pictures')),
+    onSuccess: (data) => qc.setQueryData(keys.ownLibrary, data),
+  })
+}
+
+/** Write every cover chosen here as cover.jpg in its album's folder (the worker does it). */
+export function useWriteAlbumCovers() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => unwrap(api.POST('/api/own-library/album-covers')),
     onSuccess: (data) => qc.setQueryData(keys.ownLibrary, data),
   })
 }

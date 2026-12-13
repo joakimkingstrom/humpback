@@ -8,6 +8,7 @@ let folders: { id: number; name: string; path: string; files: number; tag_editin
 let status: string
 let asked: string[]
 let artistJpg: Record<string, unknown>
+let coverJpg: Record<string, unknown>
 let saving: boolean
 let every: number
 
@@ -20,6 +21,7 @@ const library = () => ({
   tracks: folders.length ? 6 : 0,
   cover_px: 1000,
   artist_jpg: artistJpg,
+  cover_jpg: coverJpg,
   scan_status: status,
   scan_every: every,
 })
@@ -30,6 +32,7 @@ beforeEach(() => {
   status = 'succeeded'
   asked = []
   artistJpg = {}
+  coverJpg = {}
   saving = false
   every = 24
   vi.stubGlobal(
@@ -48,6 +51,10 @@ beforeEach(() => {
       if (url.pathname.endsWith('/artwork/folder')) {
         saving = ((await input.json()) as { enabled: boolean }).enabled
         return json(folder())
+      }
+      if (url.pathname === '/api/own-library/album-covers') {
+        coverJpg = { at: new Date().toISOString(), written: 2, same: 0, skipped: 5 }
+        return json(library(), 202)
       }
       if (url.pathname === '/api/own-library/artist-pictures') {
         artistJpg = { at: new Date().toISOString(), written: 3, same: 4, skipped: 1 }
@@ -209,5 +216,11 @@ it('saves chosen pictures as artist.jpg, and writes the current ones', async () 
   await vi.waitFor(() => expect(save).toHaveAttribute('aria-checked', 'true'))
   fireEvent.click(screen.getByRole('button', { name: 'Write now' }))
   expect(await screen.findByText(/3 written, 4 already there, 1 skipped/)).toBeTruthy()
-  expect(asked).toEqual(['PUT /api/libraries/7/artwork/folder', 'POST /api/own-library/artist-pictures'])
+  fireEvent.click(screen.getByRole('button', { name: 'Write covers now' }))
+  expect(await screen.findByText(/2 written, 0 already there, 5 skipped/)).toBeTruthy()
+  expect(asked).toEqual([
+    'PUT /api/libraries/7/artwork/folder',
+    'POST /api/own-library/artist-pictures',
+    'POST /api/own-library/album-covers',
+  ])
 })

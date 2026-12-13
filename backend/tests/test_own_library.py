@@ -1580,3 +1580,57 @@ async def test_two_artists_and_two_albums_are_merged_by_hand(
     await retake_metadata.func()
     assert dict(await _rows(artists_now)) == artists
     assert dict(await _rows(albums_now)) == albums
+
+
+def _named(folder: Path, name: str) -> list[Path]:
+    return sorted(folder.rglob(name))
+
+
+@pytest.mark.db
+async def test_chosen_covers_are_written_as_cover_jpg(
+    app: FastAPI, plex: FakePlex, folder: Path
+) -> None:
+    """A cover chosen here goes into its album's folder as cover.jpg when asked for: not
+    into a read-only music folder, and not twice."""
+    from humpback.worker import write_album_covers
+    from tests.test_files import picture_bytes
+
+    owner, _ = await owner_with_library(app, plex)
+    await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
+    await _scanned(owner)
+    sid = next(s["id"] for s in (await owner.get("/api/libraries")).json() if s["kind"] == "own")
+    albums = (await owner.get(f"/api/libraries/{sid}/library/albums")).json()["items"]
+    album = next(a for a in albums if a["title"] == "OK Computer")
+    upload = await owner.post(
+        f"/api/libraries/{sid}/artwork/uploads",
+        content=picture_bytes(800, 800),
+        headers={**CSRF, "content-type": "application/octet-stream"},
+    )
+    chosen = await owner.post(
+        f"/api/libraries/{sid}/artwork/albums/{album['item_key']}/apply",
+        json={"source": {"kind": "upload", "upload_id": upload.json()["upload_id"]}},
+        headers=CSRF,
+    )
+    assert chosen.status_code == 200, chosen.text
+    assert (await owner.get(URL)).json()["cover_jpg"] == {}
+    first = (await _rows("SELECT id FROM music_folders"))[0][0]
+    targets = _named(folder, "cover.jpg")
+
+    asked = await owner.post(f"{URL}/album-covers", headers=CSRF)
+    assert asked.status_code == 202 and "requested_at" in asked.json()["cover_jpg"]
+    await write_album_covers.func(library_id=sid)
+    # (The folder is read only: nothing is written.)
+    assert _named(folder, "cover.jpg") == targets
+    last = (await owner.get(URL)).json()["cover_jpg"]
+    assert (last["written"], last["same"], last["skipped"]) == (0, 0, 1)
+
+    await owner.put(f"{URL}/folders/{first}", json={"tag_editing": True}, headers=CSRF)
+    await write_album_covers.func(library_id=sid)
+    new = [p for p in _named(folder, "cover.jpg") if p not in targets]
+    assert len(new) == 1 and new[0].read_bytes()[:2] == b"\xff\xd8"
+    last = (await owner.get(URL)).json()["cover_jpg"]
+    assert (last["written"], last["same"], last["skipped"]) == (1, 0, 0)
+    # Again: it's that picture already.
+    await write_album_covers.func(library_id=sid)
+    last = (await owner.get(URL)).json()["cover_jpg"]
+    assert (last["written"], last["same"], last["skipped"]) == (0, 1, 0)

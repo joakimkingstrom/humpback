@@ -962,6 +962,26 @@ async def enqueue_artist_pictures(library_id: int) -> None:
         pass
 
 
+@app.task(queue="artwork", queueing_lock="cover-jpg")
+async def write_album_covers(library_id: int) -> None:
+    """Every cover chosen here as cover.jpg in its album's folder (humpback.cover_jpg)."""
+    from humpback import cover_jpg
+
+    async with get_sessionmaker()() as db:
+        server = await db.get(Library, library_id)
+        if server is not None:
+            await cover_jpg.write_all(db, server, get_settings().data_dir)
+
+
+async def enqueue_album_covers(library_id: int) -> None:
+    try:
+        await write_album_covers.configure(lock=f"folders-{library_id}").defer_async(
+            library_id=library_id
+        )
+    except AlreadyEnqueued:
+        pass
+
+
 async def enqueue_folder_save(library_id: int, item_key: int) -> None:
     """Write a queued image as artist.jpg (a newer image for the same artist replaces it)."""
     try:
