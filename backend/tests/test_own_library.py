@@ -232,7 +232,9 @@ def test_reading_identities() -> None:
                 artist="Beatles",
                 artistsort="Beatles, The",
                 album="Help!",
+                albumsort="Help",
                 title="Yesterday",
+                titlesort="Yesterday (Help)",
                 date="1965",
             ),
             # (The same title another year is another album: two called "Weezer".)
@@ -259,6 +261,15 @@ def test_reading_identities() -> None:
         "The Beatles": "Beatles, The",
         "Various Artists": None,
     }
+    # (So are albums and tracks.)
+    assert sorted((a.title, a.year, a.sort) for a in found.albums.values()) == [
+        ("Help!", 1965, "Help"),
+        ("Help!", 1987, None),
+        ("Hits", None, None),
+    ]
+    assert [t.row["title_sort"] for t in found.tracks.values() if t.row["title_sort"]] == [
+        "Yesterday (Help)"
+    ]
     assert sorted((a.title, a.year, a.tracks) for a in found.albums.values()) == [
         ("Help!", 1965, 2),
         ("Help!", 1987, 1),

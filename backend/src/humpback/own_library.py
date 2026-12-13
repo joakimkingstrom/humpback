@@ -166,6 +166,7 @@ class _Album:
     year: int | None
     released: dt.date | None
     label: str | None
+    sort: str | None = None  # what its files say it's sorted by ("Wall, The")
     genres: set[str] = field(default_factory=set)
     tracks: int = 0
     added: float = 0.0
@@ -414,6 +415,8 @@ def read(
             album.title, album.artist, album.year = title, artist_id, year
             album.released = _released(tags)
             album.label = str(tags["label"]) if tags.get("label") else None
+        if said.album == album_id and not album.sort:
+            album.sort = _one(tags.get("albumsort"))
         album.added = min(album.added, mtime)
         own_cover = pictures.embedded.get(file_id)
         cover = own_cover or pictures.covers.get(str(folder))
@@ -448,6 +451,7 @@ def read(
             {
                 "mbid": _mbid(tags.get("musicbrainz_trackid")),
                 "title": name,
+                "title_sort": _one(tags.get("titlesort")),
                 "added_at": dt.datetime.fromtimestamp(mtime, dt.UTC),
                 "disc": disc if isinstance(disc, int) else None,
                 "number": number if isinstance(number, int) else None,
@@ -730,6 +734,7 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
             "studio": a.label,
             "track_count": a.tracks,
             "title_norm": normalise_title(a.title),
+            "title_sort": a.sort,
             "thumb": chosen_albums.get(album_keys[a.identity]) or a.thumb,
         }
         for a in found.albums.values()
