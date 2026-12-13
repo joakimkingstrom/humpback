@@ -245,7 +245,7 @@ async def test_texts_from_more_sources(
 ) -> None:
     """Discogs (no revision), CritiqueBrainz (the review's own licence) and Last.fm (taken
     even without a key here, since then the network is the only way to have it)."""
-    owner, _mine, sid = await _library(app, plex, folder)
+    owner, _mine, _sid = await _library(app, plex, folder)
     await _on()
     me = await _me()
     async with get_sessionmaker()() as db:

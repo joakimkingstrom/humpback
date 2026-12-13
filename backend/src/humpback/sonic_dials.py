@@ -71,18 +71,24 @@ async def place(db: AsyncSession, data_dir: Path, library_id: int) -> dict[str, 
             .order_by(TrackAnalysis.audio_id)
         )
     )
+    from humpback.federation import open_dials  # (built on this)
+
     done: dict[str, int] = {}
     state = dict(found.dials or {})
+    model = open_dials.model(data_dir)
     for dial in sonic_rounds.DIALS:
         answers = await _answers(db, library_id, dial)
         before = state.get(dial) or {}
         # (The words at its ends, once the analyser has worked them out: a first guess.)
         words = sonic_words.start(data_dir, dial) is not None
-        if (before.get("answers"), before.get("tracks"), bool(before.get("words"))) == (
-            answers,
-            len(audio_ids),
-            words,
-        ):
+        # (...and the direction humpback.network agrees on, when it changes.)
+        network = open_dials.digest(await open_dials.direction(db, data_dir, dial))
+        if (
+            before.get("answers"),
+            before.get("tracks"),
+            bool(before.get("words")),
+            before.get("network", "?"),
+        ) == (answers, len(audio_ids), words, network):
             continue
         known = await sonic_rounds.taught(db, data_dir, None, library_id, dial)
         agreement = dict(known.sets).get(known.best or "", 0.0)
@@ -120,6 +126,9 @@ async def place(db: AsyncSession, data_dir: Path, library_id: int) -> dict[str, 
             "set": known.best,
             "guess": known.guess,
             "words": words,
+            "network": network,
+            # What this server's own listeners taught it, as it's given to the network.
+            "given": open_dials.own_word(known, model),
         }
         done[dial] = placed
     if done:

@@ -63,3 +63,15 @@ it('turns taking and giving off, each by itself', async () => {
   fireEvent.click(await screen.findByRole('switch', { name: 'Give this server’s analysis' }))
   await waitFor(() => expect(calls.filter((c) => c.call === 'PUT /api/federation/analysis').at(-1)?.body).toEqual({ give: false }))
 })
+
+it('says what listeners taught the dials, given and agreed on', async () => {
+  serve({ dials_given: ['heavy'], dials_said: { heavy: 3, energy: 1 }, dials_agreed: { heavy: 3 } })
+  expect(await screen.findByText(/servers agree on what their listeners taught soft to heavy\./)).toBeTruthy()
+  expect(screen.getByText(/This server gives what its listeners taught soft to heavy\./)).toBeTruthy()
+})
+
+it('says nothing of the dials when no server has said anything', async () => {
+  serve()
+  await screen.findByText(/1,200 tracks here/)
+  expect(screen.queryByText('The dials')).toBeNull()
+})

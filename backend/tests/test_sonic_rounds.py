@@ -402,6 +402,22 @@ def test_the_dial_learns_from_answers() -> None:
     # Words that point the wrong way are never what's used.
     wrong = sonic_rounds.teach(pairs, measures, vectors, None, -start)
     assert dict(wrong.sets)["words"] < 0.3 and wrong.best != "words"
+    # What humpback.network's listeners taught it comes before the words as a first guess
+    # (it was taught by people), and with answers it's tried as well; neither is ever part
+    # of the dial as taught here (`clap`, what this server gives).
+    taught_there = direction + rng.normal(0, 0.2, size=32)
+    netted = sonic_rounds.teach([], measures, vectors, None, start, taught_there)
+    assert (netted.guess, netted.guess_from, netted.best) == (True, "network", "network")
+    both_ways = sonic_rounds.teach(pairs, measures, vectors, None, start, taught_there)
+    assert [name for name, _ in both_ways.sets][-2:] == ["words", "network"]
+    assert dict(both_ways.sets)["network"] > 0.7
+    alone = sonic_rounds.teach(pairs, measures, vectors, None, start)
+    assert both_ways.clap is not None and alone.clap is not None
+    assert np.allclose(both_ways.clap[1], alone.clap[1])
+    # Numbers of another size (another model's) aren't tried.
+    other = sonic_rounds.teach(pairs, measures, vectors, None, None, np.ones(8))
+    assert "network" not in dict(other.sets)
+    assert sonic_rounds.teach([], measures, vectors, None, None, np.ones(8)).guess_from is None
     # While nothing taught does better, the words are.
     poor = {"clap": vectors["clap"], "effnet_track": vectors["effnet_track"]}
     only = sonic_rounds.teach(pairs[:30], {}, poor, None, direction)

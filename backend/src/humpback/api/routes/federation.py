@@ -57,6 +57,7 @@ from humpback.federation import (
     gigs,
     keys,
     open_analysis,
+    open_dials,
     open_network,
     pairing,
     popularity,
@@ -554,6 +555,40 @@ async def open_ratings_give(request: Request, db: DbDep, cipher: CipherDep) -> d
         ) from exc
 
 
+@peers.post("/open/dials")
+async def open_dials_give(request: Request, db: DbDep, cipher: CipherDep) -> dict[str, Any]:
+    """A server of the open network asking what this one's listeners taught the dials:
+    signed with its own key, which it sends (humpback.federation.open_dials)."""
+    if not await open_network.is_on(db):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
+    body = await _body(request)
+    me = await keys.ours(db, cipher)
+    try:
+        out = await open_dials.give(
+            db,
+            me,
+            method="POST",
+            path=request.url.path,
+            query=request.url.query,
+            body=body,
+            headers=_headers(request),
+        )
+        await db.commit()  # (what was given, against the day's budget)
+        return out
+    except BadSignature as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed as it should be") from exc
+    except standing.Stopped as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not answered") from exc
+    except open_analysis.NotGiven as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Nothing is given here") from exc
+    except open_network.Busy as exc:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Busy this round",
+            headers={"Retry-After": str(max(1, math.ceil(exc.again_in)))},
+        ) from exc
+
+
 @peers.post("/open/texts")
 async def open_texts_give(request: Request, db: DbDep, cipher: CipherDep) -> dict[str, Any]:
     """A server of the open network asking for a bucket of the texts this one lists, or
@@ -700,7 +735,9 @@ async def open_texts_change(body: OpenAnalysisIn, db: DbDep, _: AdminDep) -> Ope
 async def open_analysis_overview(db: DbDep, settings: SettingsDep, _: AdminDep) -> OpenAnalysisOut:
     """The sound analysis over the open network: whether this server gives and takes it,
     what it has been given, and which ways of analysing are on offer."""
-    return OpenAnalysisOut(**await open_analysis.overview(db, settings.data_dir))
+    return OpenAnalysisOut(
+        **await open_analysis.overview(db, settings.data_dir), **await open_dials.overview(db)
+    )
 
 
 @router.put("/analysis", response_model=OpenAnalysisOut)
@@ -711,7 +748,9 @@ async def open_analysis_change(
     not. Turning taking off keeps what was given already."""
     await open_analysis.set_switches(db, body.give, body.take)
     await db.commit()
-    return OpenAnalysisOut(**await open_analysis.overview(db, settings.data_dir))
+    return OpenAnalysisOut(
+        **await open_analysis.overview(db, settings.data_dir), **await open_dials.overview(db)
+    )
 
 
 @router.get("/census", response_model=CensusOut)

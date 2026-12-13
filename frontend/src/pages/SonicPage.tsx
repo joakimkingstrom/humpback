@@ -207,6 +207,7 @@ const SETS: Record<string, string> = {
   effnet: 'EffNet, by track',
   all: 'All of them together',
   words: 'Not taught: the words at its two ends',
+  network: 'Taught elsewhere: what listeners on humpback.network taught it',
 }
 /** The dials taught by rounds, in words. */
 type DialWords = { question: string; about: string; name: string; more: string; top: string; bottom: string }
@@ -587,7 +588,12 @@ function Heavier({
         ) : dial?.guess ? (
           <>
             <p className="text-muted">
-              A first guess, from {dial.guess_from === 'words' ? 'the words at its two ends' : 'the artists you gave it'}
+              A first guess, from{' '}
+              {dial.guess_from === 'words'
+                ? 'the words at its two ends'
+                : dial.guess_from === 'network'
+                  ? 'what listeners on other servers of humpback.network taught it'
+                  : 'the artists you gave it'}
               {dial.placed > 0
                 ? `: ${formatCount(dial.placed)} tracks have their place on it.`
                 : ': the tracks get their places on it within the hour.'}{' '}

@@ -710,6 +710,7 @@ async def round_(
         census,
         gigs,
         open_analysis,
+        open_dials,
         popularity,
         records,
         said,
@@ -735,6 +736,8 @@ async def round_(
         out["taken"] += await standing.take(db, http, settings, me, by_id[key_id], want, rng)
         # The sound analysis of recordings this server holds and hasn't analysed.
         out["analysis"] += await open_analysis.take(db, http, settings, me, by_id[key_id], rng)
+        # ...and what its listeners taught the dials, once a week.
+        out["analysis"] += await open_dials.take(db, http, settings, me, by_id[key_id])
         # What it says that no source can be asked about: similar artists, styles, moods.
         out["said"] += await said.take(db, http, settings, me, by_id[key_id], rng)
         # ...and how popular tracks are, which goes by the same switches.

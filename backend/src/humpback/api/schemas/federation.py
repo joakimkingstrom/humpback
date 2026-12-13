@@ -234,6 +234,18 @@ class OpenAnalysisOut(BaseModel):
     taken: int = Field(description="Tracks here that go by an analysis another server gave.")
     wanted: int = Field(description="Recordings here that nothing has analysed yet.")
     offers: list[AnalysisOfferOut]
+    dials_given: list[str] = Field(
+        default_factory=list,
+        description="The dials this server's listeners taught well enough to give.",
+    )
+    dials_said: dict[str, int] = Field(
+        default_factory=dict,
+        description="Dial → servers that said what their listeners taught it.",
+    )
+    dials_agreed: dict[str, int] = Field(
+        default_factory=dict,
+        description="Dial → unrelated networks that agree on its direction.",
+    )
 
 
 class OpenSaidOut(BaseModel):

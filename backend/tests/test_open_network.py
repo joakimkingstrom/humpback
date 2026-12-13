@@ -23,6 +23,7 @@ from humpback.federation import (
     album_ratings,
     keys,
     open_analysis,
+    open_dials,
     open_network,
     popularity,
     records,
@@ -76,6 +77,10 @@ class Other:
         # says nothing), and the buckets asked for (humpback.federation.album_ratings).
         self.rates: list[list[Any]] | None = None
         self.rates_asked: list[int] = []
+        # What it says its listeners taught the dials ([dial, model, answers, agreement,
+        # base64 float32s]; None: it says nothing), and how often it was asked.
+        self.dials: list[list[Any]] | None = None
+        self.dials_asked = 0
 
     @property
     def id(self) -> str:
@@ -106,6 +111,7 @@ class Other:
             texts.PATH,
             popularity.PATH,
             album_ratings.PATH,
+            open_dials.PATH,
         )
         said_ = json.loads(request.content)
         signed = signing.read(
@@ -122,6 +128,11 @@ class Other:
                 return httpx.Response(404)
             self.said_asked.append(said_["bucket"])
             return httpx.Response(200, json={"items": [[k, v] for k, v in self.says.items()]})
+        if request.url.path == open_dials.PATH:
+            if self.dials is None:
+                return httpx.Response(404)
+            self.dials_asked += 1
+            return httpx.Response(200, json={"items": self.dials})
         if request.url.path == album_ratings.PATH:
             if self.rates is None:
                 return httpx.Response(404)

@@ -496,6 +496,13 @@ async def take_metadata(timestamp: int | None = None) -> None:
             await db.commit()
             if rated:
                 log.info("open network: album ratings agreed for %d albums", rated)
+            # ...and what listeners taught the dials, where servers point the same way.
+            from humpback.federation import open_dials
+
+            directions = await open_dials.apply(db, get_settings().data_dir)
+            await db.commit()
+            if directions:
+                log.info("open network: dial directions agreed for %d dials", directions)
             # Texts taken from the network: a few held up against the source itself.
             from humpback.federation import texts
 

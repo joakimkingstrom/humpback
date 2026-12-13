@@ -29,6 +29,7 @@ __all__ = [
     "NetworkAlbumRating",
     "NetworkAnalysis",
     "NetworkAnalysisOffer",
+    "NetworkDial",
     "NetworkFilled",
     "NetworkPopularity",
     "NetworkText",
@@ -324,6 +325,25 @@ class NetworkAlbumRating(Base):
     rating: Mapped[float] = mapped_column(Float)
     votes: Mapped[int]
     url: Mapped[str | None] = mapped_column(Text)
+    got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class NetworkDial(Base):
+    """The direction a server of the open network with standing here says its listeners
+    taught one of the dials everyone has, in one model's numbers (CLAP's): a unit vector
+    (humpback.federation.open_dials). Used only where several such servers point about the
+    same way."""
+
+    __tablename__ = "network_dials"
+
+    dial: Mapped[str] = mapped_column(String(16), primary_key=True)
+    model: Mapped[str] = mapped_column(String(200), primary_key=True)
+    server: Mapped[str] = mapped_column(
+        ForeignKey("open_servers.key_id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    answers: Mapped[int]
+    agreement: Mapped[float] = mapped_column(Float)
+    direction: Mapped[list[float]] = mapped_column(JSONB)
     got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 

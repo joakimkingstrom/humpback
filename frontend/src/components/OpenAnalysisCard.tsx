@@ -12,6 +12,30 @@ const models = (of: Record<string, string>) =>
     .map(([kind, model]) => `${model} (${KINDS[kind] ?? kind})`)
     .join(' · ')
 
+const DIAL_NAMES: Record<string, string> = { heavy: 'soft to heavy', energy: 'calm to energetic' }
+
+/** What listeners taught the dials, over the network: which this server gives, and which go by
+ * what other servers agree on. */
+function Dials({ now }: { now: { dials_given?: string[]; dials_said?: Record<string, number>; dials_agreed?: Record<string, number> } }) {
+  const said = Object.entries(now.dials_said ?? {})
+  const agreed = Object.keys(now.dials_agreed ?? {})
+  const given = now.dials_given ?? []
+  if (said.length === 0 && given.length === 0) return null
+  const named = (dials: string[]) => dials.map((d) => DIAL_NAMES[d] ?? d).join(' and ')
+  return (
+    <p>
+      <Help text="What listeners taught a dial (which of two tracks is heavier, or more energetic) travels as the dial's direction in CLAP's numbers, never the answers or the tracks. A dial here goes by it only where servers on several unrelated networks point the same way, and only until your own answers teach it better.">
+        The dials
+      </Help>
+      {': '}
+      {agreed.length > 0
+        ? `servers agree on what their listeners taught ${named(agreed)}.`
+        : `${said.map(([d, n]) => `${formatCount(n)} ${n === 1 ? 'server says' : 'servers say'} what they taught ${DIAL_NAMES[d] ?? d}`).join(', ')}; not enough agree yet.`}{' '}
+      {given.length > 0 && `This server gives what its listeners taught ${named(given)}.`}
+    </p>
+  )
+}
+
 /**
  * Sound analysis over humpback.network: analysing a library takes days, so servers that have
  * done it give what they worked out to servers holding the same recordings. Which ways of
@@ -40,6 +64,7 @@ export function OpenAnalysisCard({ className = '' }: { className?: string }) {
           {now.wanted > 0 && `${formatCount(now.wanted)} recordings here haven’t been analysed yet.`}
         </p>
         {now.version > 0 && <p className="text-muted">{`This server goes by ${models(now.models)}.`}</p>}
+        <Dials now={now} />
         <div>
           <p className="font-medium">
             <Help text="The ways of analysing that servers with standing here have to give. A server’s word counts once it has earned standing.">

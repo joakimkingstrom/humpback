@@ -16041,6 +16041,25 @@ export interface components {
             wanted: number;
             /** Offers */
             offers: components["schemas"]["AnalysisOfferOut"][];
+            /**
+             * Dials Given
+             * @description The dials this server's listeners taught well enough to give.
+             */
+            dials_given?: string[];
+            /**
+             * Dials Said
+             * @description Dial → servers that said what their listeners taught it.
+             */
+            dials_said?: {
+                [key: string]: number;
+            };
+            /**
+             * Dials Agreed
+             * @description Dial → unrelated networks that agree on its direction.
+             */
+            dials_agreed?: {
+                [key: string]: number;
+            };
         };
         /** OpenBudgetIn */
         OpenBudgetIn: {
@@ -20171,7 +20190,7 @@ export interface components {
              */
             guess: boolean;
             /** Guess From */
-            guess_from?: ("artists" | "words") | null;
+            guess_from?: ("artists" | "words" | "network") | null;
             /** Placed */
             placed: number;
             /** Answers */

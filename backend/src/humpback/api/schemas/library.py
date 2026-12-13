@@ -867,7 +867,7 @@ class SonicHeavierResultOut(BaseModel):
     # are a first guess, with nothing yet to say how good it is.
     guess: bool = False
     # What a first guess is from: the artists given for its ends, or the words at its ends.
-    guess_from: Literal["artists", "words"] | None = None
+    guess_from: Literal["artists", "words", "network"] | None = None
     # The library's tracks that have their place on the dial (worked out hourly from
     # everyone's answers, once the dial is good enough); 0 when it isn't in use.
     placed: int

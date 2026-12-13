@@ -307,8 +307,11 @@ SETS: dict[str, tuple[str, ...]] = {
     "effnet": ("effnet_track",),
     "all": ("measures", "clap", "effnet_track"),
 }
-# ...and one that isn't taught: the dial's direction from the words at its ends.
+# ...and two that aren't taught here: the dial's direction from the words at its ends, and
+# the one servers of humpback.network agree their listeners taught it
+# (humpback.federation.open_dials).
 WORDS = "words"
+NETWORK = "network"
 # How strongly the weights are held back from fitting the answers too closely; the best of
 # these is used.
 HOLDS = (0.03, 0.3, 3.0)
@@ -435,8 +438,9 @@ class Dial:
     # The dial by CLAP's numbers alone (its agreement, and a weight for each of its numbers):
     # those are kept for every ten seconds of a track, so this one can be read along it.
     clap: tuple[float, Any] | None = None
-    # Taught from its examples alone so far, or going by the words at its ends, with too few
-    # answers to say how good it is: a first guess, and what it's from (artists | words).
+    # Taught from its examples alone so far, or going by the words at its ends or by what the
+    # network taught it, with too few answers to say how good it is: a first guess, and what
+    # it's from (artists | words | network).
     guess: bool = False
     guess_from: str | None = None
 
@@ -457,6 +461,7 @@ def teach(
     vectors: dict[str, dict[str, Any]],
     given: list[tuple[str, str, str]] | None = None,
     start: Any = None,
+    network: Any = None,
 ) -> Dial:
     """The dial from these answers: (one track, the other, which was heavier: a, b or same),
     with the tracks' measurements and numbers.
@@ -468,16 +473,23 @@ def teach(
     `start`: the dial's direction from the words at its ends (CLAP's numbers;
     humpback.sonic_words). With too few answers and no examples, that is the first guess.
     With answers it's one more thing tried ("words"), scored by all of them (it was taught
-    with none), and used while nothing taught does better."""
+    with none), and used while nothing taught does better.
+
+    `network`: likewise, the direction servers of humpback.network agree on (CLAP's numbers
+    as well). With too few answers it comes before the words as the first guess: it was
+    taught by listeners. Neither is ever part of `clap`, the dial as taught here alone."""
     real = len(pairs)
     every = [*pairs, *(given or [])]
     wanted = np.array([{"a": 1.0, "b": -1.0}.get(choice, 0.0) for _, _, choice in every])
     dial = Dial(answers=real, decided=int(np.sum(wanted[:real] != 0)))
     if dial.decided < LEAST:
         if not given:
-            if start is not None:
-                dial.guess, dial.guess_from, dial.best = True, "words", WORDS
-                dial.shape, dial.weights = Shape(("clap",)), np.asarray(start, np.float64)
+            dims = next((len(v) for v in (vectors.get("clap") or {}).values()), None)
+            for name, found in ((NETWORK, network), (WORDS, start)):
+                if found is not None and dims in (None, len(found)):
+                    dial.guess, dial.guess_from, dial.best = True, name, name
+                    dial.shape, dial.weights = Shape(("clap",)), np.asarray(found, np.float64)
+                    break
             return dial
         dial.guess, dial.guess_from = True, "artists"
     ids = sorted({a for a, _, _ in every} | {b for _, b, _ in every})
@@ -508,16 +520,20 @@ def teach(
         if best is None or agreement > best[0]:
             best = (agreement, shape, apart.T @ _fit(kernel, wanted, hold))
             dial.best = name
-    if start is not None and not dial.guess and vectors.get("clap"):
+    for name, found in ((WORDS, start), (NETWORK, network)):
+        if found is None or dial.guess or not vectors.get("clap"):
+            continue
         shape = Shape(("clap",))
         tracks = _features(shape, measures, vectors, ids)
-        said = (tracks[first[:real]] - tracks[second[:real]]) @ np.asarray(start, np.float64)
+        if tracks.shape[1] != len(found):
+            continue  # (numbers of another size: not the same model)
+        said = (tracks[first[:real]] - tracks[second[:real]]) @ np.asarray(found, np.float64)
         decided = wanted[:real] != 0
         agreement = float(np.mean(np.sign(said[decided]) == wanted[:real][decided]))
-        dial.sets.append((WORDS, round(agreement, 4)))
+        dial.sets.append((name, round(agreement, 4)))
         if best is None or agreement > best[0]:
-            best = (agreement, shape, np.asarray(start, np.float64))
-            dial.best = WORDS
+            best = (agreement, shape, np.asarray(found, np.float64))
+            dial.best = name
     if best is not None:
         _, dial.shape, dial.weights = best
     return dial
@@ -544,7 +560,10 @@ async def taught(
     ids = sorted({x for a, b, _ in [*pairs, *given] for x in (a, b)})
     measures, vectors = await numbers(db, data_dir, library_id, ids)
     start = await asyncio.to_thread(sonic_words.start, data_dir, dial)
-    return await asyncio.to_thread(teach, pairs, measures, vectors, given, start)
+    from humpback.federation import open_dials  # (built on this)
+
+    network = await open_dials.direction(db, data_dir, dial)
+    return await asyncio.to_thread(teach, pairs, measures, vectors, given, start, network)
 
 
 async def examples(db: AsyncSession, library_id: int, dial: str) -> list[tuple[str, str, str]]:
