@@ -4,6 +4,11 @@ Ed25519, made the first time it's asked for. The private half is in the database
 with the cipher every stored secret uses (purpose "server_key"); the public half is given to
 anyone who asks. When the key is changed, the old one signs the new (`proof`), and that's kept
 with it, so a server that knows the old key can tell the new one is ours.
+
+**The network key** is a second Ed25519 key, for humpback.network and echoes only, so that
+nothing links the server there to the one its paired servers know. With it comes an X25519
+key that others seal messages to through an echo, signed by the network key (spec page 13).
+Kept like the server's own key (purpose "network_key"), made the first time it's asked for.
 """
 
 from __future__ import annotations
@@ -14,6 +19,7 @@ from urllib.parse import urlsplit
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,6 +34,9 @@ SETTING = "server_key"
 NAME = "server_name"
 PURPOSE = "server_key"
 PROVES = b"humpback-key:"  # what the old key signs, before the new public key
+NETWORK = "network_key"
+NETWORK_PURPOSE = "network_key"  # (never renamed: it opens what's stored)
+BOX_SIGNED = b"humpback-echo-box:"  # what the network key signs, before its box key
 
 
 @dataclass(frozen=True)
@@ -76,6 +85,76 @@ async def ours(db: AsyncSession, cipher: TokenCipher) -> OurKey:
         kept = await db.scalar(select(InstanceSetting.value).where(InstanceSetting.key == SETTING))
         assert kept is not None
     return _read(cipher, kept)
+
+
+@dataclass(frozen=True)
+class NetworkKey(OurKey):
+    """The network key, and the X25519 key others seal messages to (`box`), signed by it."""
+
+    box: X25519PrivateKey | None = None
+    box_public: bytes = b""
+    box_signature: bytes = b""
+
+
+def _box_raw(box: X25519PrivateKey) -> tuple[bytes, bytes]:
+    secret = box.private_bytes(
+        serialization.Encoding.Raw,
+        serialization.PrivateFormat.Raw,
+        serialization.NoEncryption(),
+    )
+    public = box.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    return secret, public
+
+
+def _made_network(cipher: TokenCipher) -> dict[str, Any]:
+    private, box = Ed25519PrivateKey.generate(), X25519PrivateKey.generate()
+    secret, public = _raw(private)
+    box_secret, box_public = _box_raw(box)
+    return {
+        "private_enc": cipher.encrypt(b64(secret), purpose=NETWORK_PURPOSE),
+        "public": b64(public),
+        "box_enc": cipher.encrypt(b64(box_secret), purpose=NETWORK_PURPOSE),
+        "box_public": b64(box_public),
+        "box_signature": b64(private.sign(BOX_SIGNED + box_public)),
+    }
+
+
+async def network(db: AsyncSession, cipher: TokenCipher) -> NetworkKey:
+    """The network key, made now if there is none (as `ours`). The caller commits."""
+    kept = await _get(db, NETWORK)
+    if kept is None:
+        await db.execute(
+            insert(InstanceSetting)
+            .values(key=NETWORK, value=_made_network(cipher))
+            .on_conflict_do_nothing()
+        )
+        kept = await db.scalar(select(InstanceSetting.value).where(InstanceSetting.key == NETWORK))
+        assert kept is not None
+    private = Ed25519PrivateKey.from_private_bytes(
+        unb64(cipher.decrypt(kept["private_enc"], purpose=NETWORK_PURPOSE))
+    )
+    box = X25519PrivateKey.from_private_bytes(
+        unb64(cipher.decrypt(kept["box_enc"], purpose=NETWORK_PURPOSE))
+    )
+    return NetworkKey(
+        private,
+        _raw(private)[1],
+        None,
+        box=box,
+        box_public=_box_raw(box)[1],
+        box_signature=unb64(kept["box_signature"]),
+    )
+
+
+def box_signed(public: bytes, box_public: bytes, signature: bytes) -> bool:
+    """Whether a box key was signed by the network key it comes with."""
+    try:
+        Ed25519PublicKey.from_public_bytes(public).verify(signature, BOX_SIGNED + box_public)
+    except Exception:  # a wrong signature, or bytes that aren't a key
+        return False
+    return len(box_public) == 32
 
 
 async def change(db: AsyncSession, cipher: TokenCipher) -> tuple[OurKey, OurKey]:
