@@ -80,7 +80,7 @@ function useCardOpen(key: string | undefined): [boolean, () => void] {
 
 /**
  * Something with an explanation: the explanation shows in a tooltip on hovering it (or on
- * reaching it by keyboard or a tap), and a dotted line under it says there is one. For help
+ * reaching it by keyboard or a tap), and the help cursor says there is one. For help
  * texts, which never take room on the page or cover what's clickable.
  */
 export function Help({ text, children, className = '' }: { text: ReactNode; children: ReactNode; className?: string }) {
@@ -88,7 +88,7 @@ export function Help({ text, children, className = '' }: { text: ReactNode; chil
     <Tooltip content={text}>
       <span
         tabIndex={0}
-        className={`cursor-help rounded-sm underline decoration-muted/60 decoration-dotted underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${className}`}
+        className={`cursor-help rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${className}`}
       >
         {children}
       </span>
