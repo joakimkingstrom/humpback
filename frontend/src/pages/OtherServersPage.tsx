@@ -25,7 +25,7 @@ import { OpenTextsCard } from '../components/OpenTextsCard'
 import { SharedGigsCard } from '../components/SharedGigsCard'
 import { OpenNetworkCard } from '../components/OpenNetworkCard'
 import { ToCopy } from '../components/ToCopy'
-import { Badge, Button, Card, Help, Notice, Spinner } from '../components/ui'
+import { Badge, Button, Card, Columns, Help, Notice, Spinner } from '../components/ui'
 import { formatBytes, formatCount, formatRelative, formatTime } from '../format'
 
 /** A key's id in fours, to read out or compare by eye. */
@@ -390,12 +390,22 @@ export function OtherServersPage() {
         <ThisServer name={now.name} address={now.address} keyId={now.key_id} reachable={now.reachable} />
         <OpenNetworkCard className="lg:col-span-2" />
         <NetworkFiguresCard className="lg:col-span-2" />
-        <NetworkMapCard />
-        <OpenAnalysisCard />
-        <SharedGigsCard />
-        <OpenSaidCard />
-        <OpenTextsCard />
       </div>
+      <Columns
+        left={
+          <>
+            <NetworkMapCard />
+            <SharedGigsCard />
+            <OpenTextsCard />
+          </>
+        }
+        right={
+          <>
+            <OpenAnalysisCard />
+            <OpenSaidCard />
+          </>
+        }
+      />
     </div>
   )
 }
