@@ -160,6 +160,11 @@ class GigSharingOut(BaseModel):
 
     server_on: bool = Field(description="This server gives shared gigs out (the admin's).")
     network_on: bool = Field(description="This server takes part in the open network.")
+    friends_on: bool = Field(
+        default=False,
+        description="Gigs go to a paired server, or come from one (humpback.federation."
+        "friends_gigs).",
+    )
     from_network: bool = Field(description="The user is shown gigs other servers shared.")
     sources: list[GigSourceOut]
 

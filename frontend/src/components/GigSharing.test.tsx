@@ -50,6 +50,7 @@ const gig: LiveShow = {
 const sharing = () => ({
   server_on: true,
   network_on: true,
+  friends_on: false,
   from_network: true,
   sources: [
     { source: 'own', may_share: true, caution: false, why: 'Gigs you added yourself.', shared: false, gigs: 2 },
@@ -138,6 +139,14 @@ it('lets each person choose which sources’ gigs they share, whatever found the
 it('says when the admin has turned sharing off', async () => {
   serve(<GigSharingCard />, { ...sharing(), server_on: false })
   expect(await screen.findByText(/admin has turned sharing gigs off/)).toBeTruthy()
+})
+
+it('says where gigs go when the server is only paired', async () => {
+  serve(<GigSharingCard />, { ...sharing(), network_on: false, friends_on: true })
+  expect(await screen.findByText(/only between it and the servers it’s paired with/)).toBeTruthy()
+  cleanup()
+  serve(<GigSharingCard />, { ...sharing(), network_on: false, friends_on: false })
+  expect(await screen.findByText(/nothing goes out or comes in yet/)).toBeTruthy()
 })
 
 it('adds a gig: who, when, where, and whether it’s shared', async () => {

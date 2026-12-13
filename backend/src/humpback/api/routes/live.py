@@ -62,8 +62,8 @@ from humpback.db.models import (
     Playlist,
     User,
 )
+from humpback.federation import friends_gigs, open_network
 from humpback.federation import gigs as shared_gigs
-from humpback.federation import open_network
 from humpback.gigs.playlists import ShowPlaylistError, make_show_playlist, show_refs
 from humpback.live import feeds, geocode, ical, sharing
 from humpback.live.merge import merge
@@ -564,6 +564,7 @@ async def _sharing_out(db: DbDep, user_id: int) -> GigSharingOut:
     return GigSharingOut(
         server_on=await shared_gigs.is_on(db),
         network_on=await open_network.is_on(db),
+        friends_on=await friends_gigs.exchanged(db),
         from_network=chosen.from_network,
         sources=[
             GigSourceOut(

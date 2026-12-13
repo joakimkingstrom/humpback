@@ -17,7 +17,8 @@ wherever it had got to.
 
 **What's believed.** A gig somebody typed in can't be checked against a source, so it is
 only ever a server's word. Gigs are shown from servers that have earned standing here
-(humpback.federation.standing), marked as shared by another server, and each person
+(humpback.federation.standing), and from paired servers an admin chose to take them from
+(humpback.federation.friends_gigs), marked as shared by another server, and each person
 chooses whether to see them at all. Which gigs are near a person, and by artists they
 listen to, is worked out here: nothing about that is asked of anyone.
 """
@@ -304,8 +305,8 @@ async def take(db: AsyncSession, server: OpenServer, given: Any) -> bool:
 
 
 async def _held(db: AsyncSession, now: dt.datetime) -> tuple[list[tuple[str, _Record]], int]:
-    """The records to show from (servers with standing here, lately), and how many more
-    are held of servers without it."""
+    """The records to show from (paired servers they're taken from, and servers with
+    standing here, lately), and how many more are held of servers without it."""
     servers = list(await db.scalars(select(OpenServer)))
     trusted = {s.key_id for s in servers if standing.has_standing(s, now)}
     records, waiting = [], 0
@@ -318,7 +319,11 @@ async def _held(db: AsyncSession, now: dt.datetime) -> tuple[list[tuple[str, _Re
             records.append((row.key_id, found[0]))
         else:
             waiting += 1
-    return records, waiting
+    from humpback.federation import friends_gigs  # (built on this)
+
+    paired = await friends_gigs.records(db, now)
+    asked = {key_id for key_id, _ in paired}
+    return [*paired, *((key, record) for key, record in records if key not in asked)], waiting
 
 
 async def events(db: AsyncSession, now: dt.datetime | None = None) -> list[Event]:

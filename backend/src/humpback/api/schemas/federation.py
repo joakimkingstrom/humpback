@@ -11,10 +11,10 @@ from pydantic import BaseModel, Field
 class PeerExchangeOut(BaseModel):
     """One kind a paired server and this one give each other (humpback.federation.friends)."""
 
-    kind: Literal["analysis", "said", "texts", "dials"] = Field(
+    kind: Literal["analysis", "said", "texts", "dials", "gigs"] = Field(
         description="analysis: the sound analysis; said: similar artists, styles, moods and "
         "popularity; texts: biographies, reviews and albums' ratings; dials: what listeners "
-        "taught the dials."
+        "taught the dials; gigs: the gigs people share."
     )
     take: bool = Field(description="This server takes it from that one (off until turned on).")
     give: bool = Field(description="This server gives it to that one (on until turned off).")

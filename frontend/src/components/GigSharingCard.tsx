@@ -74,7 +74,9 @@ export function GigSharingCard() {
               {!now.server_on && <Notice tone="warn">This server’s admin has turned sharing gigs off: nothing goes out for now.</Notice>}
               {now.server_on && !now.network_on && (
                 <p className="text-xs text-muted">
-                  This server isn’t taking part in humpback.network, so nothing goes out or comes in yet.
+                  {now.friends_on
+                    ? 'This server isn’t taking part in humpback.network: gigs go out and come in only between it and the servers it’s paired with.'
+                    : 'This server isn’t taking part in humpback.network, so nothing goes out or comes in yet.'}
                 </p>
               )}
               <div className="flex items-start gap-3 border-t border-border pt-3">

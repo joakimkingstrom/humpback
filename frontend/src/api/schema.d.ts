@@ -12883,6 +12883,12 @@ export interface components {
              */
             network_on: boolean;
             /**
+             * Friends On
+             * @description Gigs go to a paired server, or come from one (humpback.federation.friends_gigs).
+             * @default false
+             */
+            friends_on: boolean;
+            /**
              * From Network
              * @description The user is shown gigs other servers shared.
              */
@@ -16965,10 +16971,10 @@ export interface components {
         PeerExchangeOut: {
             /**
              * Kind
-             * @description analysis: the sound analysis; said: similar artists, styles, moods and popularity; texts: biographies, reviews and albums' ratings; dials: what listeners taught the dials.
+             * @description analysis: the sound analysis; said: similar artists, styles, moods and popularity; texts: biographies, reviews and albums' ratings; dials: what listeners taught the dials; gigs: the gigs people share.
              * @enum {string}
              */
-            kind: "analysis" | "said" | "texts" | "dials";
+            kind: "analysis" | "said" | "texts" | "dials" | "gigs";
             /**
              * Take
              * @description This server takes it from that one (off until turned on).

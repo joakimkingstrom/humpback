@@ -372,6 +372,21 @@ const EXCHANGED: Record<
       body: 'Your dials go by your own answers again, or by what humpback.network agrees on, from their next update.',
     }),
   },
+  gigs: {
+    take: (name) => `Take the gigs ${name}’s people share`,
+    takeHelp:
+      'Gigs the people of that server chose to share with other servers: who plays, when and where, nothing about them. Shown to the people here who choose to see gigs other servers shared, by artists they listen to and near them, which is worked out here. Asking tells it nothing about your library or your people.',
+    give: 'Give it the gigs your people share',
+    giveHelp:
+      'The gigs your people chose to share with other servers, as one list this server signs: who plays, when and where, nothing about who shared them.',
+    held: (n) => `${n === 1 ? '1 upcoming gig' : `${formatCount(n)} upcoming gigs`} from it`,
+    offered: (n) => `it shares ${n === 1 ? '1 gig' : `${formatCount(n)} gigs`}`,
+    checked: 'checked',
+    out: (name) => ({
+      title: `Stop taking the gigs ${name}’s people share?`,
+      body: 'Its gigs aren’t shown here any more, from the next time people’s gigs are looked for.',
+    }),
+  },
 }
 
 /** One kind between this server and a paired one: whether each gives the other its own, and

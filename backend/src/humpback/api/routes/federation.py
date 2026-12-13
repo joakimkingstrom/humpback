@@ -59,6 +59,7 @@ from humpback.federation import (
     friends,
     friends_analysis,
     friends_dials,
+    friends_gigs,
     friends_texts,
     friends_words,
     gigs,
@@ -372,6 +373,18 @@ async def dials_pack(who: FromDep, db: DbDep) -> dict[str, Any]:
         return await friends_dials.pack(db, who.me, who.peer)
     except friends_dials.NotGiven as exc:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not given") from exc
+
+
+@peers.get("/gigs")
+async def gigs_record(who: FromDep, db: DbDep) -> dict[str, str]:
+    """This server's record of the gigs its people share, signed as for the open network
+    (humpback.federation.friends_gigs)."""
+    try:
+        record = await friends_gigs.give(db, who.me, who.peer)
+    except friends_gigs.NotGiven as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not given") from exc
+    await db.commit()
+    return record
 
 
 # --- the admin's side -------------------------------------------------------------------
