@@ -111,7 +111,7 @@ async def give(
     own = await own_library.find(db)
     if own is None or not (await said.switches(db))["give"]:
         raise said.NotGiven
-    room, until = await open_network.left_today(db)
+    room, until = await open_network.left_for(db, row)
     if not room:
         raise open_network.Busy(until)
     at = now if now is not None else utcnow().timestamp()

@@ -660,6 +660,36 @@ async def test_what_this_server_asks_counts_against_the_days_budget(
         assert other.met == met
 
 
+async def test_strangers_leave_a_share_of_the_days_budget(app: FastAPI) -> None:
+    """Servers without standing may spend only part of the day's budget: the rest is kept
+    for this server's own asking and for servers with standing."""
+    now = utcnow()
+    earned = OpenServer(
+        key_id="a" * 32, public_key="k", address="https://a.example", name="A",
+        ok_since=now - dt.timedelta(days=30), checked=60, mismatches=0, near=0,
+    )  # fmt: skip
+    stranger = OpenServer(
+        key_id="b" * 32, public_key="k", address="https://b.example", name="B",
+        checked=0, mismatches=0, near=0,
+    )  # fmt: skip
+    async with get_sessionmaker()() as db:
+        await open_network.set_budget(db, requests=100)
+        await open_network.spend(db, 0, now, requests=open_network.STRANGERS_SHARE - 1)
+        assert (await open_network.left_for(db, stranger, now))[0]
+        await open_network.spend(db, 0, now, requests=1)
+        # The strangers' share spent: one not met yet, and one without standing, are told
+        # to try later; one with standing is answered, and this server still asks.
+        assert not (await open_network.left_for(db, None, now))[0]
+        assert not (await open_network.left_for(db, stranger, now))[0]
+        assert (await open_network.left_for(db, earned, now))[0]
+        assert (await open_network.left_today(db, now))[0]
+        # The megabytes too.
+        await open_network.set_budget(db, megabytes=1, requests=1000)
+        await open_network.spend(db, 800_000, now, requests=0)
+        assert not (await open_network.left_for(db, stranger, now))[0]
+        assert (await open_network.left_for(db, earned, now))[0]
+
+
 async def test_a_server_takes_part_with_its_network_key(app: FastAPI, plex: FakePlex) -> None:
     await _paired(app, plex)
     await _on()

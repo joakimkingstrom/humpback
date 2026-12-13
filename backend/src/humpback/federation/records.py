@@ -135,7 +135,7 @@ async def give(
     row = await db.get(OpenServer, signer)
     if row is not None and row.stopped_at is not None:
         raise standing.Stopped
-    room, until = await open_network.left_today(db)
+    room, until = await open_network.left_for(db, row)
     if not room:
         raise open_network.Busy(until)
     at = now if now is not None else utcnow().timestamp()

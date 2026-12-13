@@ -39,7 +39,9 @@ choice, so it can be unblocked. A server can be blocked by its address before it
 
 **One budget.** Everything this server does with the open network, asking and answering,
 counts against one budget a day: megabytes both ways together, and requests. With the
-day's spent it asks nobody and answers "busy, try later" until the next day (UTC).
+day's spent it asks nobody and answers "busy, try later" until the next day (UTC). Servers
+without standing may spend only part of it (`STRANGERS_SHARE`): the rest is kept for this
+server's own asking and for servers with standing, so strangers can't spend it all.
 
 **What they may give each other** is answers from the source, believed only as far as the
 giving server has earned: humpback.federation.standing.
@@ -101,6 +103,9 @@ MB_A_DAY = 1000  # megabytes a day, given and taken together, unless changed
 MOST_MB = 100_000
 REQUESTS_A_DAY = 50_000  # requests a day, asked and answered together, unless changed
 MOST_REQUESTS = 1_000_000
+# Of the day's budget, the share (percent) answers to servers without standing may spend:
+# the rest is kept for this server's own asking and for servers with standing.
+STRANGERS_SHARE = 75
 STARTING_KEY = "open_network.starting_list"
 # Where the starting list is read from unless the admin gives another: nobody publishes one
 # yet, so none.
@@ -236,14 +241,30 @@ async def spend(
     )
 
 
-async def left_today(db: AsyncSession, now: dt.datetime | None = None) -> tuple[bool, float]:
-    """Whether there's budget left today (both halves), and the seconds until tomorrow's."""
+async def left_today(
+    db: AsyncSession, now: dt.datetime | None = None, *, share: int = 100
+) -> tuple[bool, float]:
+    """Whether there's budget left today (both halves), and the seconds until tomorrow's.
+    With `share`, whether what's been spent is still under that percent of it."""
     now = now or utcnow()
     tomorrow = dt.datetime.combine(now.date() + dt.timedelta(days=1), dt.time(), now.tzinfo)
     mb, asks = await budget(db)
     used = await _used(db, now)
-    room = used["given"] + used["taken"] < mb * 1_000_000 and used["requests"] < asks
+    room = (used["given"] + used["taken"]) * 100 < mb * 1_000_000 * share and used[
+        "requests"
+    ] * 100 < asks * share
     return room, (tomorrow - now).total_seconds()
+
+
+async def left_for(
+    db: AsyncSession, row: OpenServer | None, now: dt.datetime | None = None
+) -> tuple[bool, float]:
+    """Whether there's budget left today for answering a server (`row`; None: one not met
+    yet): all of it for one with standing, `STRANGERS_SHARE` of it for any other."""
+    from humpback.federation import standing  # (built on this)
+
+    stranger = row is None or not standing.has_standing(row, now)
+    return await left_today(db, now, share=STRANGERS_SHARE if stranger else 100)
 
 
 # What this server's own requests to the open network's servers took, since last counted
@@ -697,7 +718,7 @@ async def meet(
     row = await db.get(OpenServer, signer)
     if row is not None and row.stopped_at is not None:
         raise standing.Stopped
-    room, until = await left_today(db)
+    room, until = await left_for(db, row)
     if not room:
         raise Busy(until)
     mine = await _neighbours(db)

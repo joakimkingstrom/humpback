@@ -212,7 +212,7 @@ async def give(
         raise Stopped
     # The day's budget for the open network is spent: tomorrow (the asker waits less long
     # than that at a time, and asks someone else meanwhile).
-    room, until = await open_network.left_today(db)
+    room, until = await open_network.left_for(db, row)
     if not room:
         raise open_network.Busy(until)
     at = now if now is not None else utcnow().timestamp()

@@ -101,7 +101,7 @@ async def give(
         raise standing.Stopped
     if not (await texts.switches(db))["give"]:
         raise texts.NotGiven
-    room, until = await open_network.left_today(db)
+    room, until = await open_network.left_for(db, row)
     if not room:
         raise open_network.Busy(until)
     at = now if now is not None else utcnow().timestamp()
