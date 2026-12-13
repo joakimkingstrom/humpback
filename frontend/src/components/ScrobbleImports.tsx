@@ -25,10 +25,10 @@ const SERVICES: { id: Service; name: string; about: string }[] = [
 /**
  * Importing scrobbles: first where from, then that one's import, with whatever it needs set
  * up beside it (Last.fm's API key, for an admin, when there's none). One import runs at a
- * time; each can be done again later for what's new. `step`: Get started's step it's on,
- * held while an import runs.
+ * time; each can be done again later for what's new. An import
+ * carries on by itself: nothing waits for it.
  */
-export function ScrobbleImports({ step }: { step?: string }) {
+export function ScrobbleImports() {
   const [chosen, setChosen] = useState<Service | null>(null)
   const admin = Boolean(useMe().data?.is_admin)
   const lastfm = useLastFmStatus()
@@ -52,13 +52,13 @@ export function ScrobbleImports({ step }: { step?: string }) {
       {chosen === 'lastfm' && (
         <div className="space-y-4">
           {admin && lastfm.data && !lastfm.data.available && <LastFmKeyCard />}
-          <LastFmImportCard isAdmin={admin} step={step} />
+          <LastFmImportCard isAdmin={admin} />
         </div>
       )}
-      {chosen === 'listenbrainz' && <ListenBrainzImportCard step={step} />}
-      {chosen === 'librefm' && <LibreFmImportCard step={step} />}
-      {chosen === 'maloja' && <MalojaImportCard step={step} />}
-      {(chosen === 'spotify' || chosen === 'applemusic') && <FileImportCard key={chosen} source={chosen} step={step} />}
+      {chosen === 'listenbrainz' && <ListenBrainzImportCard />}
+      {chosen === 'librefm' && <LibreFmImportCard />}
+      {chosen === 'maloja' && <MalojaImportCard />}
+      {(chosen === 'spotify' || chosen === 'applemusic') && <FileImportCard key={chosen} source={chosen} />}
     </div>
   )
 }

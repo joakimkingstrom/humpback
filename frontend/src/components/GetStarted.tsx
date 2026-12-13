@@ -28,7 +28,8 @@ import { Button, Card, Notice, Spinner } from './ui'
  * bring their ratings and plays over from, and their history.
  *
  * A step that has to finish first holds Next (and the steps after it) and says why: the
- * music folder till it's been read; an import while it runs (`useHoldStep`).
+ * music folder till it's been read; the Plex import while it syncs or brings things over
+ * (`useHoldStep`). Importing scrobbles holds nothing: it carries on by itself.
  */
 
 const LATER = 'humpback-get-started-later'
@@ -106,8 +107,8 @@ function steps(admin: boolean, own: Own): Step[] {
       id: 'history',
       name: 'Import scrobbles',
       about:
-        'What you’ve played before, wherever it was scrobbled: for your stats, and for the analysis to start with what you play most. Pick where it is. Nothing to bring: skip this.',
-      body: <ScrobbleImports step="history" />,
+        'What you’ve played before, wherever it was scrobbled: for your stats, and for the analysis to start with what you play most. Pick where it is; once it’s importing, go on whenever you like. Nothing to bring: skip this.',
+      body: <ScrobbleImports />,
     },
     admin && {
       id: 'analysis',

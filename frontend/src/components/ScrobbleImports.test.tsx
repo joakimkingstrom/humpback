@@ -37,7 +37,7 @@ beforeEach(() => {
       if (url.pathname === '/api/admin/services') return json([])
       if (url.pathname === '/api/listens/imports/maloja') return json({ available: true, username: null, last: null, ...maloja })
       if (url.pathname.startsWith('/api/listens/imports/') && url.pathname.endsWith('/file')) {
-        uploads.push(`${url.pathname}?${url.searchParams.get('name')}:${(init?.body as File).name}`)
+        uploads.push(`${url.pathname}?${url.searchParams.get('name')}:${(init?.body as File | undefined)?.name}`)
         return json(job({}), 201)
       }
       if (url.pathname.startsWith('/api/listens/imports/')) return json({ available: true, username: null, active: null, last: null })
@@ -58,7 +58,7 @@ const show = () =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <ScrobbleImports step="history" />
+        <ScrobbleImports />
         <Holds />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -89,9 +89,10 @@ it('reads a data export’s file', async () => {
   await waitFor(() => expect(uploads).toEqual(['/api/listens/imports/spotify/file?my_spotify_data.zip:my_spotify_data.zip']))
 })
 
-it('holds Get started’s step while an import runs', async () => {
+it('holds nothing while an import runs: it carries on by itself', async () => {
   maloja = { active: job({ source: 'maloja', status: 'running', username: 'http://maloja.local:42010' }) }
   show()
   fireEvent.click(screen.getByRole('radio', { name: /Maloja/ }))
-  await waitFor(() => expect(screen.getByLabelText('holds').textContent).toMatch(/Wait till the import/))
+  expect(await screen.findByText(/Importing http:\/\/maloja\.local:42010/)).toBeTruthy()
+  expect(screen.getByLabelText('holds').textContent).toBe('')
 })

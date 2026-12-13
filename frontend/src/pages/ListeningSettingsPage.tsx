@@ -23,7 +23,6 @@ import {
   type ListenSource,
 } from '../api/listens'
 import { FilePicker, Stepper } from '../components/controls'
-import { useHoldStep } from '../getStarted'
 import { JobStop } from '../components/JobStop'
 import { Button, Card, Help, Notice, Spinner } from '../components/ui'
 import { fieldClass } from '../components/looks'
@@ -42,7 +41,6 @@ const NOUN: Partial<Record<string, string>> = {
   spotify: 'plays',
   applemusic: 'plays',
 }
-const BUSY = 'Wait till the import’s done (or stop it).'
 
 export function PlexPlaysCard() {
   const capture = usePlexCapture()
@@ -161,12 +159,10 @@ function LastImport({ job }: { job: Schemas['ListenImportOut'] }) {
   )
 }
 
-/** `step`: Get started's step this is on, held while an import runs. */
-export function LastFmImportCard({ isAdmin, step }: { isAdmin: boolean; step?: string }) {
+export function LastFmImportCard({ isAdmin }: { isAdmin: boolean }) {
   const status = useLastFmStatus()
   const start = useStartLastFmImport()
   const [username, setUsername] = useState<string | null>(null)
-  useHoldStep(step ?? '', step && status.data?.active ? BUSY : null)
 
   if (status.isPending)
     return (
@@ -248,11 +244,10 @@ export function LastFmImportCard({ isAdmin, step }: { isAdmin: boolean; step?: s
   )
 }
 
-export function ListenBrainzImportCard({ step }: { step?: string }) {
+export function ListenBrainzImportCard() {
   const status = useListenBrainzImport()
   const start = useStartListenBrainzImport()
   const [username, setUsername] = useState<string | null>(null)
-  useHoldStep(step ?? '', step && status.data?.active ? BUSY : null)
 
   if (status.isPending)
     return (
@@ -312,11 +307,10 @@ export function ListenBrainzImportCard({ step }: { step?: string }) {
   )
 }
 
-export function LibreFmImportCard({ step }: { step?: string }) {
+export function LibreFmImportCard() {
   const status = useOtherImport('librefm')
   const start = useStartLibreFmImport()
   const [username, setUsername] = useState<string | null>(null)
-  useHoldStep(step ?? '', step && status.data?.active ? BUSY : null)
   const name = username ?? status.data?.username ?? ''
   const valid = /^[^/?#\s][^/?#]{0,63}$/.test(name.trim())
   const last = status.data?.last
@@ -355,12 +349,11 @@ export function LibreFmImportCard({ step }: { step?: string }) {
   )
 }
 
-export function MalojaImportCard({ step }: { step?: string }) {
+export function MalojaImportCard() {
   const status = useOtherImport('maloja')
   const start = useStartMalojaImport()
   const [address, setAddress] = useState<string | null>(null)
   const [key, setKey] = useState('')
-  useHoldStep(step ?? '', step && status.data?.active ? BUSY : null)
   const where = address ?? status.data?.username ?? ''
   const valid = where.trim().length >= 3
   return (
@@ -429,11 +422,10 @@ const FILES: Record<FileImport, { title: string; how: string; help: string; acce
   },
 }
 
-export function FileImportCard({ source, step }: { source: FileImport; step?: string }) {
+export function FileImportCard({ source }: { source: FileImport }) {
   const status = useOtherImport(source)
   const send = useImportFile(source)
   const about = FILES[source]
-  useHoldStep(step ?? '', step && send.isPending ? 'Wait till the file’s been read.' : null)
   const last = status.data?.last
   const noArtist = Number(send.data?.stats.no_artist ?? 0)
   return (
