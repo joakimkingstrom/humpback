@@ -24,7 +24,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 from humpback.db.models.base import Base
 
 __all__ = [
+    "CensusHeard",
     "CensusRecord",
+    "CensusVouch",
     "FriendPicture",
     "FriendWord",
     "GigRecord",
@@ -470,6 +472,33 @@ class CensusRecord(Base):
     signature: Mapped[str] = mapped_column(Text)
     made_at: Mapped[dt.datetime]
     received_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class CensusHeard(Base):
+    """The record of a server this one has never met, passed on by a neighbour with standing
+    here: signed with the key it carries (humpback.federation.census). It's counted once
+    enough servers with standing here vouch for it (`CensusVouch`)."""
+
+    __tablename__ = "census_heard"
+
+    key_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    body: Mapped[str] = mapped_column(Text)
+    signature: Mapped[str] = mapped_column(Text)
+    made_at: Mapped[dt.datetime]
+    received_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class CensusVouch(Base):
+    """A server with standing here passed on a server's census record: it says that server
+    has standing with it. Kept for when it was last seen doing so."""
+
+    __tablename__ = "census_vouches"
+
+    key_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    by: Mapped[str] = mapped_column(
+        ForeignKey("open_servers.key_id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    seen_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 
 class GigRecord(Base):

@@ -254,11 +254,19 @@ class CensusOut(BaseModel):
 
     counted: bool = Field(description="This server gives its own record to servers it meets.")
     servers: int = Field(
-        description="Servers counted: this one, those with standing here, and the paired "
-        "servers figures are taken from."
+        description="Servers counted: this one, those with standing here, those vouched for, "
+        "and the paired servers figures are taken from."
     )
     paired: int = Field(default=0, description="Of those, paired servers.")
-    waiting: int = Field(description="Records held of servers without standing yet: not counted.")
+    vouched: int = Field(
+        default=0,
+        description="Of those, servers without standing here whose records three servers with "
+        "standing here, on unrelated networks, passed on.",
+    )
+    waiting: int = Field(
+        description="Records held of servers without standing yet, and not vouched for: not "
+        "counted."
+    )
     known: int = Field(description="Servers known of, this one among them.")
     versions: dict[str, int] = Field(description="How many run each version.")
     different: dict[str, int] = Field(

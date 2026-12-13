@@ -48,7 +48,7 @@ export function NetworkFiguresCard({ className = '', paired = false }: { classNa
           <Figure
             label={now.servers === 1 ? 'server counted' : 'servers counted'}
             value={now.servers}
-            note={`of ${formatCount(now.known)} known${now.paired > 0 ? `, ${formatCount(now.paired)} paired` : ''}`}
+            note={`of ${formatCount(now.known)} known${now.paired > 0 ? `, ${formatCount(now.paired)} paired` : ''}${(now.vouched ?? 0) > 0 ? `, ${formatCount(now.vouched ?? 0)} vouched for` : ''}`}
           />
           {/* (One server's counts are its own, exactly; between several they're estimates.) */}
           <Figure
@@ -61,7 +61,7 @@ export function NetworkFiguresCard({ className = '', paired = false }: { classNa
         </div>
         {now.waiting > 0 && (
           <p className="text-muted">
-            {`${formatCount(now.waiting)} more ${now.waiting === 1 ? 'server has' : 'servers have'} said what they hold, and ${now.waiting === 1 ? 'isn’t' : 'aren’t'} counted until ${now.waiting === 1 ? 'it has' : 'they have'} earned standing here: weeks of answers that checked out.`}
+            {`${formatCount(now.waiting)} more ${now.waiting === 1 ? 'server has' : 'servers have'} said what they hold, and ${now.waiting === 1 ? 'isn’t' : 'aren’t'} counted until ${now.waiting === 1 ? 'it has' : 'they have'} earned standing here (weeks of answers that checked out), or three servers with standing here vouch for ${now.waiting === 1 ? 'it' : 'them'}.`}
           </p>
         )}
         <p className="text-muted">

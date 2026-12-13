@@ -17,10 +17,12 @@ neighbour or another.
 standing with it (humpback.federation.standing): what it would itself count or show. A
 server it only knows of is never vouched for this way.
 
-**What's taken.** Only records of servers this one knows, signed with the key it knows
-them by: a server passing a record on can't change it, and can't make one up. Taking a
-record is not believing it: it's counted or shown only once its server has standing here,
-as before.
+**What's taken.** Records of servers this one knows, signed with the key it knows them
+by: a server passing a record on can't change it, and can't make one up. Taking a record
+is not believing it: it's counted or shown only once its server has standing here, as
+before. Census records also carry their server's key, so a neighbour with standing here
+can pass on one of a server never met: listing it vouches for it, and the figures count
+it once enough servers with standing here do (humpback.federation.census).
 
 **Letting go.** A neighbour that no longer lists a record of its own has stopped giving
 it: what was held of it goes. A record that reached this server by way of others is held
@@ -41,7 +43,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.config import Settings
-from humpback.db.models import CensusRecord, GigRecord, MapRecord, OpenServer
+from humpback.db.models import CensusHeard, CensusRecord, GigRecord, MapRecord, OpenServer
 from humpback.db.models.base import utcnow
 from humpback.federation import census, gigs, open_network, signing, standing, world_map
 from humpback.federation.keys import OurKey
@@ -235,9 +237,14 @@ async def exchange(
     except ValidationError:
         return 0
     now = utcnow()
-    known = {
-        s.key_id: s for s in await db.scalars(select(OpenServer)) if s.stopped_at is None
-    }  # fmt: skip
+    every = {s.key_id: s for s in await db.scalars(select(OpenServer))}
+    known = {key_id: s for key_id, s in every.items() if s.stopped_at is None}
+    # A neighbour with standing here vouches for the census records it lists, and may pass
+    # on those of servers this one has never met (never one known and stopped here).
+    vouches = standing.has_standing(server, now)
+    if vouches:
+        census_listed = [k for k, _ in theirs.get("census", [])[:LISTED] if k != me.id]
+        await census.vouch(db, server, census_listed, now)
     # (how much it matters, kind, whose)
     wanted: list[tuple[float, str, str]] = []
     for kind, (module, model) in KINDS.items():
@@ -246,12 +253,16 @@ async def exchange(
             row.key_id: row.made_at
             for row in await db.scalars(select(model))
         }  # fmt: skip
+        if kind == "census":
+            for row in await db.scalars(select(CensusHeard)):
+                have.setdefault(row.key_id, row.made_at)
         if server.key_id not in {key_id for key_id, _ in entries}:
             # It no longer gives a record of its own: what was held of it goes.
             if (gone := await db.get(model, server.key_id)) is not None:
                 await db.delete(gone)
         for key_id, said in entries:
-            if key_id == me.id or key_id not in known:
+            heard = kind == "census" and vouches and key_id not in every
+            if key_id == me.id or (key_id not in known and not heard):
                 continue
             try:
                 made = dt.datetime.fromisoformat(said)
@@ -286,10 +297,14 @@ async def exchange(
             continue  # (not what was asked for)
         asked.discard((one.kind, one.signer))
         module = KINDS[one.kind][0]
+        given_one = {"record": one.record, "signature": one.signature}
+        if one.signer not in known:
+            # (A server never met: checked against the key its record carries.)
+            if one.kind == "census" and await census.take_heard(db, one.signer, given_one):
+                kept += 1
+            continue
         # (Checked there against the key this server knows that server by.)
-        if await module.take(
-            db, known[one.signer], {"record": one.record, "signature": one.signature}
-        ):
+        if await module.take(db, known[one.signer], given_one):
             kept += 1
     await db.flush()
     return kept

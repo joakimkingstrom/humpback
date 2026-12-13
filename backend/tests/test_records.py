@@ -13,13 +13,13 @@ from sqlalchemy import select
 
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
-from humpback.db.models import CensusRecord, GigRecord, OpenServer
+from humpback.db.models import CensusHeard, CensusRecord, CensusVouch, GigRecord, OpenServer
 from humpback.db.models.base import utcnow
 from humpback.federation import open_network, records, signing, standing
 from tests.fakes import FakePlex
 from tests.test_census import _ids
 from tests.test_census import _record as _figures
-from tests.test_federation import _paired, _public
+from tests.test_federation import URL, _paired, _public
 from tests.test_gig_sharing import _gig
 from tests.test_gig_sharing import _record as _gigs
 from tests.test_open_network import Other, _me, _net, _on
@@ -40,6 +40,11 @@ async def _round(http: Any, me: Any) -> dict[str, int]:
 async def _held(model: Any) -> dict[str, dt.datetime]:
     async with get_sessionmaker()() as db:
         return {row.key_id: row.made_at for row in await db.scalars(select(model))}
+
+
+async def _vouchers(key_id: str) -> set[str]:
+    async with get_sessionmaker()() as db:
+        return set(await db.scalars(select(CensusVouch.by).where(CensusVouch.key_id == key_id)))
 
 
 async def test_a_record_reaches_this_server_by_way_of_another(app: FastAPI, plex: FakePlex) -> None:
@@ -164,3 +169,73 @@ async def test_this_server_passes_on_what_it_would_show(app: FastAPI, plex: Fake
     body, headers = ask()
     headers["signature"] = headers["signature"][:-6] + "AAAA=:"
     assert (await owner.post(records.PATH, content=body, headers=headers)).status_code == 401
+
+
+async def test_a_server_never_met_is_counted_once_three_vouch_for_it(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Census records carry their server's key, so neighbours with standing here can pass on
+    one of a server never met: it's counted once three of them, on unrelated networks, have."""
+    owner, _, _ = await _paired(app, plex)
+    await _on()
+    me = await _me()
+    one, two, three = Other("One"), Other("Two"), Other("Three")
+    far, ghost = Other("Far"), Other("Ghost")
+    key = signing.b64(_public(far.private))
+    for other in (one, two, three):
+        other.passes = [
+            ("census", _figures(far, _ids(1, 100), key=key)),
+            # (Ghost's record with somebody else's key on it: never kept.)
+            ("census", _figures(ghost, _ids(1, 900), key=signing.b64(_public(one.private)))),
+        ]
+    # One and Two on one network: two vouchers, not three.
+    nets = {one.address: "10.1.0.0/16", two.address: "10.1.0.0/16", three.address: "10.3.0.0/16"}
+
+    async def network_of(address: str) -> str | None:
+        return nets.get(address)
+
+    monkeypatch.setattr(standing, "network_of", network_of)
+    async with get_sessionmaker()() as db, _net(one, two, three) as http:
+        for other in (one, two, three):
+            await open_network.add(db, http, me, other.address)
+        await db.commit()
+
+    async def exchange_all() -> None:
+        async with get_sessionmaker()() as db, _net(one, two, three) as http:
+            for other in (one, two, three):
+                row = await db.get(OpenServer, other.id)
+                assert row is not None
+                await records.exchange(db, http, get_settings(), me, row)
+                open_network.places = open_network.rounds.Places()
+            await db.commit()
+
+    # Nobody has standing here: a server never met isn't taken from them.
+    await exchange_all()
+    assert await _held(CensusHeard) == {}
+    assert await _vouchers(far.id) == set()
+    async with get_sessionmaker()() as db:
+        for row in await db.scalars(select(OpenServer)):
+            row.checked = standing.EARN
+            row.ok_since = utcnow() - dt.timedelta(days=standing.EARN_DAYS + 1)
+        await db.commit()
+    await exchange_all()
+    assert set(await _held(CensusHeard)) == {far.id}
+    assert await _vouchers(far.id) == {one.id, two.id, three.id}
+    async with get_sessionmaker()() as db:
+        # Far isn't one this server asks anything.
+        assert await db.get(OpenServer, far.id) is None
+    seen = (await owner.get(f"{URL}/census")).json()
+    assert (seen["vouched"], seen["waiting"], seen["added_up"]["tracks"]) == (0, 1, 6)
+    # On three networks: counted, as vouched for.
+    nets[two.address] = "10.2.0.0/16"
+    seen = (await owner.get(f"{URL}/census")).json()
+    assert (seen["vouched"], seen["waiting"]) == (1, 0)
+    assert seen["added_up"]["tracks"] == 106
+    # One that's stopped here isn't, whoever vouches for it; nor are vouches by one stopped.
+    async with get_sessionmaker()() as db:
+        stopped = await db.get(OpenServer, three.id)
+        assert stopped is not None
+        stopped.stopped_at = utcnow()
+        await db.commit()
+    seen = (await owner.get(f"{URL}/census")).json()
+    assert seen["vouched"] == 0

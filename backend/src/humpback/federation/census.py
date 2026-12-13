@@ -17,7 +17,14 @@ earned standing with it (humpback.federation.standing): weeks of answers that ch
 and those of paired servers its admin chose to take them from
 (humpback.federation.friends_figures).
 A record is only a server's word about itself, so a burst of new servers, or one with a
-sketch made up to look like a million tracks, counts for nothing until then. Two servers
+sketch made up to look like a million tracks, counts for nothing until then.
+
+**Vouched for.** Records are passed on (humpback.federation.records), and a server passes
+on only its own and those of servers with standing with it: passing one on vouches for
+it. A record of a server this one hasn't checked itself, one it knows or one it has never
+met (the record carries its key), counts once `VOUCHES` servers with standing here, on
+unrelated networks (standing.unrelated), have passed it on within `FRESH`. A server never
+met is only counted that way: it isn't asked anything. Two servers
 may show somewhat different totals, and a server that has just joined sees only itself
 and how many records are waiting.
 
@@ -49,7 +56,9 @@ from humpback.db.models import (
     Album,
     Artist,
     ArtistArea,
+    CensusHeard,
     CensusRecord,
+    CensusVouch,
     Claim,
     OpenServer,
     Track,
@@ -68,6 +77,8 @@ REGISTERS = 1 << BITS
 EVERY = dt.timedelta(hours=1)  # how often a server makes its record again
 FRESH = dt.timedelta(days=30)  # a record older than this isn't counted
 KINDS = ("tracks", "albums", "artists")
+VOUCHES = standing.AGREE  # servers with standing here, on unrelated networks, vouching
+MOST_HEARD = 5_000  # records of servers never met, kept
 
 
 # --- sketches ------------------------------------------------------------------------------
@@ -184,6 +195,7 @@ async def make(db: AsyncSession, me: OurKey, now: dt.datetime | None = None) -> 
     body = json.dumps(
         {
             "from": me.id,
+            "key": signing.b64(me.public),
             "made": now.isoformat(),
             "version": __version__,
             "counts": counts | {"answers": answers},
@@ -247,6 +259,7 @@ class _Counts(BaseModel):
 class _Record(BaseModel):
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
     signer: str = Field(alias="from", pattern=r"^[0-9a-f]{32}$")
+    key: str | None = Field(default=None, max_length=64)  # (before 13 Dec 2026, none)
     made: str = Field(max_length=40)
     version: str = Field(max_length=40)
     counts: _Counts
@@ -268,26 +281,38 @@ def read(body: str) -> tuple[_Record, dict[str, bytes], dt.datetime] | None:
     return record, sketches, made
 
 
+def _checked(
+    public_key: str, key_id: str, given: Any
+) -> tuple[str, str, tuple[_Record, dict[str, bytes], dt.datetime]] | None:
+    """A record given as `{"record", "signature"}`, when it's signed with this key, reads as
+    one, is the record of `key_id` and wasn't made in the future: its text, signature and
+    what it says."""
+    if not isinstance(given, dict):
+        return None
+    body, signature = given.get("record"), given.get("signature")
+    if not isinstance(body, str) or not isinstance(signature, str) or len(body) > 20_000:
+        return None
+    try:
+        public = Ed25519PublicKey.from_public_bytes(signing.unb64(public_key))
+        public.verify(signing.unb64(signature), SIGNS + body.encode())
+    except InvalidSignature, ValueError, binascii.Error:
+        return None
+    found = read(body)
+    if found is None or found[0].signer != key_id:
+        return None
+    if found[2] > utcnow() + dt.timedelta(minutes=5):
+        return None
+    return body, signature, found
+
+
 async def take(db: AsyncSession, server: OpenServer, given: Any) -> bool:
     """Keep the record a server gave of itself at a meeting, when it's signed with its key
     and reads as one. The caller commits."""
-    if not isinstance(given, dict):
+    checked = _checked(server.public_key, server.key_id, given)
+    if checked is None:
         return False
-    body, signature = given.get("record"), given.get("signature")
-    if not isinstance(body, str) or not isinstance(signature, str) or len(body) > 20_000:
-        return False
-    try:
-        public = Ed25519PublicKey.from_public_bytes(signing.unb64(server.public_key))
-        public.verify(signing.unb64(signature), SIGNS + body.encode())
-    except InvalidSignature, ValueError, binascii.Error:
-        return False
-    found = read(body)
+    body, signature, (_, _, made) = checked
     now = utcnow()
-    if found is None or found[0].signer != server.key_id:
-        return False
-    made = found[2]
-    if made > now + dt.timedelta(minutes=5):
-        return False
     row = await db.get(CensusRecord, server.key_id)
     if row is None:
         db.add(
@@ -299,6 +324,78 @@ async def take(db: AsyncSession, server: OpenServer, given: Any) -> bool:
     elif made > row.made_at:
         row.body, row.signature, row.made_at, row.received_at = body, signature, made, now
     return True
+
+
+async def take_heard(db: AsyncSession, key_id: str, given: Any) -> bool:
+    """Keep the record of a server never met, passed on by a neighbour: signed with the key
+    it carries, which must be the one its key id is made from. The caller commits."""
+    if not isinstance(given, dict) or not isinstance(given.get("record"), str):
+        return False
+    try:
+        key = json.loads(given["record"]).get("key")
+        if not isinstance(key, str) or signing.key_id(signing.unb64(key)) != key_id:
+            return False
+    except ValueError, AttributeError, binascii.Error:
+        return False
+    checked = _checked(key, key_id, given)
+    if checked is None:
+        return False
+    body, signature, (_, _, made) = checked
+    now = utcnow()
+    row = await db.get(CensusHeard, key_id)
+    if row is None:
+        held = await db.scalar(select(func.count()).select_from(CensusHeard)) or 0
+        if held >= MOST_HEARD:
+            # (Full: the stalest goes, unless this one is staler still.)
+            stalest = await db.scalar(select(CensusHeard).order_by(CensusHeard.made_at).limit(1))
+            if stalest is None or stalest.made_at >= made:
+                return False
+            await db.delete(stalest)
+        db.add(
+            CensusHeard(
+                key_id=key_id, body=body, signature=signature, made_at=made, received_at=now
+            )
+        )
+    elif made > row.made_at:
+        row.body, row.signature, row.made_at, row.received_at = body, signature, made, now
+    return True
+
+
+async def vouch(
+    db: AsyncSession, by: OpenServer, key_ids: Iterable[str], now: dt.datetime | None = None
+) -> None:
+    """A server with standing here listed these servers' census records: it vouches for
+    them. The caller commits."""
+    from sqlalchemy.dialects.postgresql import insert
+
+    now = now or utcnow()
+    rows = [{"key_id": k, "by": by.key_id, "seen_at": now} for k in set(key_ids) if k != by.key_id]
+    if not rows:
+        return
+    stmt = insert(CensusVouch).values(rows)
+    await db.execute(
+        stmt.on_conflict_do_update(
+            index_elements=["key_id", "by"], set_={"seen_at": stmt.excluded.seen_at}
+        )
+    )
+
+
+async def vouched(db: AsyncSession, servers: list[OpenServer], now: dt.datetime) -> set[str]:
+    """The servers whose records `VOUCHES` servers with standing here, on unrelated
+    networks, have passed on within `FRESH`."""
+    trusted = [s for s in servers if standing.has_standing(s, now)]
+    if len(trusted) < VOUCHES:
+        return set()
+    group = await standing.unrelated(trusted)
+    by: dict[str, set[str]] = {}
+    for vouch_row in await db.scalars(
+        select(CensusVouch).where(
+            CensusVouch.by.in_(list(group)), CensusVouch.seen_at >= now - FRESH
+        )
+    ):
+        if (g := group.get(vouch_row.by)) is not None:
+            by.setdefault(vouch_row.key_id, set()).add(g)
+    return {key_id for key_id, groups in by.items() if len(groups) >= VOUCHES}
 
 
 # --- adding it up ------------------------------------------------------------------------------
@@ -318,7 +415,10 @@ async def overview(db: AsyncSession, me: OurKey) -> dict[str, Any]:
     records = [mine, *(found for _, found in paired)]
     servers = list(await db.scalars(select(OpenServer)))
     trusted = {s.key_id for s in servers if standing.has_standing(s, now)}
-    waiting = 0
+    stopped = {s.key_id for s in servers if s.stopped_at is not None}
+    known = {s.key_id for s in servers}
+    vouched_for = await vouched(db, servers, now) - stopped - {me.id}
+    waiting = through_others = 0
     for row in await db.scalars(
         select(CensusRecord)
         .where(CensusRecord.made_at >= now - FRESH)
@@ -328,8 +428,22 @@ async def overview(db: AsyncSession, me: OurKey) -> dict[str, Any]:
             continue
         if row.key_id in trusted:
             records.append(found)
+        elif row.key_id in vouched_for:
+            records.append(found)
+            through_others += 1
         else:
             waiting += 1  # (its word about itself counts once it has standing here)
+    # Servers never met: only once vouched for (a record of one since met is above).
+    for heard in await db.scalars(
+        select(CensusHeard).where(CensusHeard.made_at >= now - FRESH).order_by(CensusHeard.key_id)
+    ):
+        if heard.key_id in known or heard.key_id in asked or (found := read(heard.body)) is None:
+            continue
+        if heard.key_id in vouched_for:
+            records.append(found)
+            through_others += 1
+        else:
+            waiting += 1
     versions: dict[str, int] = {}
     for record, _, _ in records:
         versions[record.version] = versions.get(record.version, 0) + 1
@@ -346,6 +460,7 @@ async def overview(db: AsyncSession, me: OurKey) -> dict[str, Any]:
         "servers": len(records),
         "paired": len(paired),
         "waiting": waiting,
+        "vouched": through_others,
         "known": len(servers) + 1 + len(asked - {s.key_id for s in servers}),
         "versions": dict(sorted(versions.items(), key=lambda v: (-v[1], v[0]))),
         "different": {

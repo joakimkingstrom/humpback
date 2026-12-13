@@ -11502,7 +11502,7 @@ export interface components {
             counted: boolean;
             /**
              * Servers
-             * @description Servers counted: this one, those with standing here, and the paired servers figures are taken from.
+             * @description Servers counted: this one, those with standing here, those vouched for, and the paired servers figures are taken from.
              */
             servers: number;
             /**
@@ -11512,8 +11512,14 @@ export interface components {
              */
             paired: number;
             /**
+             * Vouched
+             * @description Of those, servers without standing here whose records three servers with standing here, on unrelated networks, passed on.
+             * @default 0
+             */
+            vouched: number;
+            /**
              * Waiting
-             * @description Records held of servers without standing yet: not counted.
+             * @description Records held of servers without standing yet, and not vouched for: not counted.
              */
             waiting: number;
             /**
