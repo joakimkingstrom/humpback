@@ -178,6 +178,7 @@ class _Artist:
     identity: str
     title: str
     mbid: str | None
+    sort: str | None = None  # what its files say it's sorted by ("Beatles, The")
     genres: set[str] = field(default_factory=set)
     added: float = 0.0
     thumb: str | None = None
@@ -233,6 +234,7 @@ class _Said:
     album_artist: str
     artist: str
     artist_mbid: str | None
+    artist_sort: str | None  # the album artist's sort name, when the tags have one
     title: str
     year: int | None
     album: str
@@ -247,6 +249,11 @@ def _said(tags: dict[str, Any]) -> _Said:
         None if tags.get("albumartist") else _mbid(tags.get("musicbrainz_artistid"))
     )
     artist = f"mb:{artist_mbid}" if artist_mbid else f"name:{normalise_artist(album_artist)}"
+    # (The track artist's sort name only when the track artist is the album's.)
+    by_track = not tags.get("albumartist") or tags.get("albumartist") == tags.get("artist")
+    artist_sort = _one(tags.get("albumartistsort")) or (
+        _one(tags.get("artistsort")) if by_track else None
+    )
     title = str(tags.get("album") or UNKNOWN_ALBUM)
     year = _year(tags)
     release = _mbid(tags.get("musicbrainz_albumid"))
@@ -255,6 +262,7 @@ def _said(tags: dict[str, Any]) -> _Said:
         album_artist,
         artist,
         artist_mbid,
+        artist_sort,
         title,
         year,
         f"mb:{release}" if release else f"{artist}|{normalise_title(title)}|{year or ''}",
@@ -385,6 +393,8 @@ def read(
             out.artist_parts.setdefault(artist_id, set()).add(said.artist)
         if said.artist == artist_id and not artist.own:
             artist.title, artist.own = album_artist, True
+        if said.artist == artist_id and said.artist_sort and not artist.sort:
+            artist.sort = said.artist_sort
         artist.added = min(artist.added, mtime)
 
         if album is None:
@@ -701,6 +711,7 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
         common(key, a.title, a.mbid, a.added)
         | {
             "name_key": normalise_artist(a.title),
+            "title_sort": a.sort,
             "thumb": chosen_artists.get(key)
             or (plex_first and brought.get(key, (None, None))[0])
             or a.thumb

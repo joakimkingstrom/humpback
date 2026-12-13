@@ -226,7 +226,15 @@ def test_reading_identities() -> None:
     found = own_library.read(
         [
             file(1, "a.flac", artist="The Beatles", album="Help!", title="Help!", date="1965"),
-            file(2, "b.flac", artist="Beatles", album="Help!", title="Yesterday", date="1965"),
+            file(
+                2,
+                "b.flac",
+                artist="Beatles",
+                artistsort="Beatles, The",
+                album="Help!",
+                title="Yesterday",
+                date="1965",
+            ),
             # (The same title another year is another album: two called "Weezer".)
             file(3, "c.flac", artist="Beatles", album="Help!", title="Help!", date="1987"),
             # A compilation: one album, by its album artist, each track's own artist kept.
@@ -238,6 +246,7 @@ def test_reading_identities() -> None:
                 "e.flac",
                 albumartist="Various Artists",
                 artist="Blur",
+                artistsort="Blur",  # (the track's artist, not the album's: not the album's sort)
                 album="Hits",
                 title="Tender",
             ),
@@ -245,6 +254,11 @@ def test_reading_identities() -> None:
         "/music",
     )
     assert sorted(a.title for a in found.artists.values()) == ["The Beatles", "Various Artists"]
+    # An artist is sorted by what its files say it's sorted by, when they say.
+    assert {a.title: a.sort for a in found.artists.values()} == {
+        "The Beatles": "Beatles, The",
+        "Various Artists": None,
+    }
     assert sorted((a.title, a.year, a.tracks) for a in found.albums.values()) == [
         ("Help!", 1965, 2),
         ("Help!", 1987, 1),
