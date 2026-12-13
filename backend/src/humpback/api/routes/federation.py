@@ -879,6 +879,8 @@ async def _open_out(db: DbDep, settings: SettingsDep) -> OpenNetworkOut:
                 stopped_at=row.stopped_at,
                 blocked_at=row.blocked_at,
                 problem=row.problem,
+                sees_us=row.sees_us if row.sees_us in (*open_network.SEEN_AS, "stopped") else None,
+                sees_us_at=row.sees_us_at,
             )
             for row in rows
         ],

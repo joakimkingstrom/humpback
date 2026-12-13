@@ -22,6 +22,8 @@ const other = {
   stopped_at: null as string | null,
   blocked_at: null as string | null,
   problem: null as string | null,
+  sees_us: 'standing' as string | null,
+  sees_us_at: '2026-12-13T09:00:00Z' as string | null,
 }
 const liar = {
   ...other,
@@ -34,6 +36,8 @@ const liar = {
   status: 'stopped',
   stopped_at: '2026-12-11T10:00:00Z',
   problem: '3 of the 9 answers checked weren’t what the source says.',
+  sees_us: null,
+  sees_us_at: null,
 }
 
 function serve(start: { on: boolean; can: boolean; through_echo?: boolean }) {
@@ -133,6 +137,8 @@ it('is off until it’s turned on, and says what taking part makes known', async
     screen.getByText('12 of its answers checked against the source: none wrong · 2 slightly off (a spelling, an accent)'),
   ).toBeInTheDocument()
   expect(screen.getByText('3 of its 9 answers checked against the source didn’t match')).toBeInTheDocument()
+  // How the other sees this server, as it said when last met.
+  expect(screen.getByText(/^It gives this server standing \(said /)).toBeInTheDocument()
   // Each with its status: how far this server trusts it.
   expect(screen.getByText('Being checked')).toBeInTheDocument()
   expect(screen.getByText('Stopped')).toBeInTheDocument()
@@ -186,10 +192,7 @@ it('is reached through the echo by its network key alone, if the admin likes', a
   // Reached at its address instead.
   fireEvent.click(screen.getByRole('switch', { name: 'Reached through the echo' }))
   await waitFor(() => expect(screen.queryByText(/This server’s echo address/)).not.toBeInTheDocument())
-  expect(calls.filter((c) => c.call === 'PUT /api/federation/open').map((c) => c.body)).toEqual([
-    { on: true },
-    { through_echo: false },
-  ])
+  expect(calls.filter((c) => c.call === 'PUT /api/federation/open').map((c) => c.body)).toEqual([{ on: true }, { through_echo: false }])
 })
 
 it('says what taking part through the echo needs', async () => {

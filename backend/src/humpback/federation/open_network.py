@@ -43,6 +43,12 @@ day's spent it asks nobody and answers "busy, try later" until the next day (UTC
 without standing may spend only part of it (`STRANGERS_SHARE`): the rest is kept for this
 server's own asking and for servers with standing, so strangers can't spend it all.
 
+**How others see it.** The answer to a meeting says, in a word, how the answering server
+sees the asker (`you`: new, checking, standing, long-standing or doubted; a server stopped
+there is answered 403). It's kept, so the admin can see where this server stands. Counts
+aren't told: a server that knew how many of its answers were found wrong could stay just
+short of being stopped.
+
 **What they may give each other** is answers from the source, believed only as far as the
 giving server has earned: humpback.federation.standing.
 
@@ -113,6 +119,8 @@ STARTING_LIST: str | None = None
 STARTING_MOST = 200  # servers read from a starting list
 STARTING_BYTES = 200_000
 BLOCKED = "Blocked by this server's admin."
+# What a server may say of how it sees the one asking (a stopped one is answered 403).
+SEEN_AS = ("new", "checking", "standing", "long_standing", "doubted")
 
 
 def trial() -> bool:
@@ -737,6 +745,8 @@ async def meet(
         ],
         # Answers this server's own checks found wrong lately: for the asker to check too.
         "doubts": await standing.doubts_to_tell(db),
+        # How this server sees the asker, in a word.
+        "you": standing.status(row) if row is not None else "new",
     }
 
 
@@ -754,6 +764,7 @@ class _Met(BaseModel):
     key_id: str = Field(pattern=KEY_ID.pattern)
     servers: list[_Told] = Field(default_factory=list, max_length=rounds.PASSED_ON)
     doubts: list[Any] = Field(default_factory=list)  # (read one by one: standing.doubted)
+    you: str | None = Field(default=None, max_length=20)
 
 
 async def _ask(
@@ -785,6 +796,8 @@ async def _ask(
         wait = rounds.wait(min(max(asked, 1.0), pairing.MOST_WAIT), rng)
         server.busy_until = now + dt.timedelta(seconds=wait)
         return None
+    if got is not None and got.status_code == 403:
+        server.sees_us, server.sees_us_at = "stopped", now  # (it answers this server nothing)
     met: _Met | None = None
     if got is not None and got.status_code == 200 and len(got.content) <= 20_000:
         try:
@@ -798,6 +811,8 @@ async def _ask(
             server.neighbour = False
         return None
     server.silent, server.busy_until, server.last_reached_at = 0, None, now
+    if met.you in SEEN_AS:
+        server.sees_us, server.sees_us_at = met.you, now
     return met
 
 

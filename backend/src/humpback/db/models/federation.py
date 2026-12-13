@@ -264,6 +264,10 @@ class OpenServer(Base):
     # Set when too many didn't match: no neighbour, asked nothing, answered nothing.
     stopped_at: Mapped[dt.datetime | None]
     problem: Mapped[str | None] = mapped_column(Text)
+    # How it sees this server, as it last said when met (`you`; "stopped" when it answered
+    # 403): humpback.federation.open_network.
+    sees_us: Mapped[str | None] = mapped_column(String(20))
+    sees_us_at: Mapped[dt.datetime | None]
     # Set when this server's admin blocked it: stopped as above, but by choice, so it can
     # be unblocked (humpback.federation.open_network.block).
     blocked_at: Mapped[dt.datetime | None]

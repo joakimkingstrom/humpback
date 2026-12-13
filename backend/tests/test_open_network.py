@@ -57,6 +57,7 @@ class Other:
         self.tells: list[dict[str, str]] = []
         self.answer = 200
         self.met = 0
+        self.sees: str | None = None  # how it says it sees the server asking (`you`)
         self.doubts: list[dict[str, str]] = []
         self.census: dict[str, str] | None = None
         self.map: dict[str, str] | None = None
@@ -201,6 +202,7 @@ class Other:
                 "key_id": self.id,
                 "servers": self.tells,
                 "doubts": self.doubts,
+                **({"you": self.sees} if self.sees else {}),
             },
         )
 
@@ -389,6 +391,7 @@ async def test_a_server_never_met_is_answered_by_its_key_alone(
     assert got.status_code == 200, got.text
     # Only neighbours it has itself reached are named; nothing of the asker is kept.
     assert got.json()["key_id"] == me.id and got.json()["servers"] == [reached.told()]
+    assert got.json()["you"] == "new"  # (how this server sees the asker)
     assert set(await _known()) == {"Reached", "Unreached"}
     # Once a round each.
     body, headers = _ask(asker, me.id)
@@ -457,6 +460,36 @@ async def test_a_round_takes_up_only_servers_found_where_they_were_said_to_be(
 
 def me_address(settings: Any) -> str:
     return str(settings.app_url)
+
+
+async def test_this_server_learns_how_others_see_it(app: FastAPI, plex: FakePlex) -> None:
+    """The answer to a meeting says how the answering server sees the asker; a server that
+    stopped this one answers 403. Kept, and shown in the list."""
+    owner, _, _ = await _paired(app, plex)
+    await _on()
+    me = await _me()
+    fond, wary, quiet = Other("Fond"), Other("Wary"), Other("Quiet")
+    fond.sees = "long_standing"
+    wary.answer = 403
+    quiet.sees = "the best"  # (not a word it may say: not kept)
+    async with get_sessionmaker()() as db, _net(fond, wary, quiet) as http:
+        for other in (fond, wary, quiet):
+            await open_network.add(db, http, me, other.address)
+        await db.commit()
+        # (A round meets some of them: rounds until each has been met.)
+        for seed in range(10):
+            await open_network.round_(db, http, get_settings(), me, random.Random(seed))  # noqa: S311
+            for row in await db.scalars(select(OpenServer)):
+                row.busy_until = None
+            await db.commit()
+            open_network.places = rounds.Places()
+            if fond.met and wary.met and quiet.met:
+                break
+    assert fond.met and wary.met and quiet.met
+    listed = {s["name"]: s for s in (await owner.get(f"{URL}/open")).json()["servers"]}
+    assert listed["Fond"]["sees_us"] == "long_standing" and listed["Fond"]["sees_us_at"]
+    assert listed["Wary"]["sees_us"] == "stopped"
+    assert listed["Quiet"]["sees_us"] is None
 
 
 async def test_a_busy_server_is_left_and_a_silent_one_let_go(app: FastAPI, plex: FakePlex) -> None:

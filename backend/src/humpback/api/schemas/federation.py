@@ -194,6 +194,14 @@ class OpenServerOut(BaseModel):
         default=None, description="This server's admin blocked it (stopped by choice)."
     )
     problem: str | None
+    sees_us: (
+        Literal["new", "checking", "standing", "long_standing", "doubted", "stopped"] | None
+    ) = Field(
+        default=None,
+        description="How it sees this server, as it said when last met (stopped: it answers "
+        "this server nothing). None: not said yet.",
+    )
+    sees_us_at: dt.datetime | None = None
 
 
 class StartingListOut(BaseModel):

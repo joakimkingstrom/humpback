@@ -16950,6 +16950,13 @@ export interface components {
             blocked_at?: string | null;
             /** Problem */
             problem: string | null;
+            /**
+             * Sees Us
+             * @description How it sees this server, as it said when last met (stopped: it answers this server nothing). None: not said yet.
+             */
+            sees_us?: ("new" | "checking" | "standing" | "long_standing" | "doubted" | "stopped") | null;
+            /** Sees Us At */
+            sees_us_at?: string | null;
         };
         /**
          * OpenTextsOut

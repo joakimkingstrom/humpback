@@ -38,6 +38,16 @@ const STATUS: Record<
   blocked: { name: 'Blocked', tone: 'danger', why: 'You blocked it. Nothing is asked of it or answered to it, and what it gave is gone.' },
 }
 
+/** How another server says it sees this one, as it said when last met. */
+const SEES_US: Record<NonNullable<Schemas['OpenServerOut']['sees_us']>, string> = {
+  new: 'hasn’t checked this server yet',
+  checking: 'is checking this server’s answers',
+  standing: 'gives this server standing',
+  long_standing: 'has given this server standing for three months or more',
+  doubted: 'doubts this server: an answer of its didn’t match lately',
+  stopped: 'has stopped this server and answers it nothing',
+}
+
 /** A circle with a line through it: block (or, crossed out again, unblock). */
 function BlockIcon() {
   return (
@@ -251,6 +261,12 @@ export function OpenNetworkCard({ className = '' }: { className?: string }) {
                       {s.last_reached_at ? ` · reached ${formatRelative(s.last_reached_at)}` : ' · not reached yet'}
                       {s.silent > 0 ? ` · hasn’t answered ${formatCount(s.silent)} ${s.silent === 1 ? 'time' : 'times'}` : ''}
                     </span>
+                    {s.sees_us && (
+                      <span className={`block text-xs ${s.sees_us === 'stopped' || s.sees_us === 'doubted' ? 'text-warn' : 'text-muted'}`}>
+                        {`It ${SEES_US[s.sees_us]}`}
+                        {s.sees_us_at ? ` (said ${formatRelative(s.sees_us_at)})` : ''}
+                      </span>
+                    )}
                     {s.checked > 0 && (
                       <span className="block text-xs text-muted">
                         {s.mismatches === 0
@@ -303,9 +319,7 @@ export function OpenNetworkCard({ className = '' }: { className?: string }) {
             </form>
             {add.isError && <Notice tone="error">{errorMessage(add.error)}</Notice>}
             {(now.waiting?.addresses?.length ?? 0) > 0 && (
-              <p className="text-muted">
-                {`Looked up through the echo at the next round: ${now.waiting?.addresses?.join(', ')}`}
-              </p>
+              <p className="text-muted">{`Looked up through the echo at the next round: ${now.waiting?.addresses?.join(', ')}`}</p>
             )}
             {now.waiting?.problem && <Notice tone="warn">{now.waiting.problem}</Notice>}
             {blockAddress.isError && <Notice tone="error">{errorMessage(blockAddress.error)}</Notice>}
