@@ -20,3 +20,23 @@ services:
 networks:
   proxy:
     external: true
+
+# The network container (the `network` profile) with an address of its own on the home
+# network, so its traffic is easy to pick out on the router. Merge into the above, with
+# your own interface, subnet and a free address:
+#
+# services:
+#   network:
+#     networks:
+#       db: {}
+#       home:
+#         ipv4_address: 192.168.1.250
+# networks:
+#   home:
+#     driver: macvlan
+#     driver_opts:
+#       parent: eth0
+#     ipam:
+#       config:
+#         - subnet: 192.168.1.0/24
+#           gateway: 192.168.1.1

@@ -226,6 +226,39 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  # Optional: the network container, `docker compose --profile network up -d` (or add
+  # `network` to COMPOSE_PROFILES). Everything for humpback.network leaves from here, so it's
+  # easy to see and pick out on the home network. It connects out to an echo (ECHO_URL,
+  # echo.humpback.network unless set) with a key of its own for the network, and answers
+  # what comes through it: no port is opened. On a network of its own, not the media one,
+  # so no music can go out through it. For an address of its own on the home network, see
+  # compose.override.example.yaml.
+  network:
+    build: .
+    image: humpback
+    profiles: ["network"]
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      TZ: ${TZ:-UTC}
+    command: ["humpback", "network"]
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - db
+      - network
+    volumes:
+      - data:/data:ro
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
   # Optional image search for artist logos: `docker compose --profile search up -d`, or
   # COMPOSE_PROFILES=search in .env (with any other profiles, comma-separated).
   # Not published on any port; only Humpback can reach it.
@@ -349,6 +382,8 @@ networks:
   # The web app and the media service only; no internet access.
   media:
     internal: true
+  # The network container's way out (the `network` profile), apart from everything else's.
+  network:
   default:
 
 volumes:

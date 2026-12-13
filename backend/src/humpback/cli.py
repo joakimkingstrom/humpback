@@ -1,4 +1,4 @@
-"""Command-line entry point: `humpback web|worker|media|migrate|healthcheck|openapi`, and
+"""Command-line entry point: `humpback web|worker|media|network|migrate|healthcheck|openapi`, and
 `humpback import-plekstender` (a one-off: humpback.plekstender_import)."""
 
 from __future__ import annotations
@@ -69,6 +69,13 @@ def cmd_media(_: argparse.Namespace) -> int:
         log_config=None,
         server_header=False,
     )
+    return 0
+
+
+def cmd_network(_: argparse.Namespace) -> int:
+    from humpback.network import run
+
+    asyncio.run(run(get_settings()))
     return 0
 
 
@@ -165,6 +172,9 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser(
         "media", help="Run the media service (music files, for the web app)"
     ).set_defaults(func=cmd_media)
+    sub.add_parser(
+        "network", help="Run the network container (echoes, humpback.network)"
+    ).set_defaults(func=cmd_network)
     sub.add_parser("migrate", help="Apply database migrations").set_defaults(func=cmd_migrate)
     hc = sub.add_parser("healthcheck", help="Exit 0 if the given service is healthy")
     hc.add_argument("target", choices=["web", "worker", "media"])

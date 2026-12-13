@@ -11,8 +11,9 @@ import httpx
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 
+from humpback import __version__
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.federation import echo, keys, signing
@@ -212,3 +213,58 @@ async def test_the_network_key_is_apart_from_the_servers_own(app: FastAPI) -> No
     assert network.box_public == again.box_public
     assert keys.box_signed(network.public, network.box_public, network.box_signature)
     assert not keys.box_signed(own.public, network.box_public, network.box_signature)
+
+
+async def test_the_network_container_shows_only_the_network_key_and_hands_on_only_its_paths() -> (
+    None
+):
+    from humpback import network
+
+    inner = FastAPI()
+
+    @inner.api_route("/federation/{rest:path}", methods=["GET", "POST"])
+    async def federation(request: Request) -> dict[str, object]:
+        return {
+            "from": request.client.host if request.client else None,
+            "cookie": request.headers.get("cookie"),
+            "forwarded": request.headers.get("x-forwarded-for"),
+            "signed": request.headers.get("signature"),
+            "query": request.url.query,
+            "body": (await request.body()).decode(),
+        }
+
+    @inner.get("/api/me")
+    async def account() -> dict[str, str]:
+        return {"name": "the admin"}
+
+    def asked(path: str, query: str = "") -> echo.Asked:
+        headers = {"cookie": "session=1", "x-forwarded-for": "10.0.0.2", "signature": "hb=:x:"}
+        return echo.Asked("a" * 32, "POST", path, query, headers, b"hi")
+
+    me = made()
+    async with network.app_client(inner) as http:
+        # Through an echo the server is its network key alone.
+        well_known = echo.Asked("a" * 32, "GET", "/.well-known/humpback", "", {}, b"")
+        itself = await network.serving(http, me)(well_known)
+        assert json.loads(itself.body) == {
+            "humpback": __version__,
+            "key": signing.b64(me.public),
+            "key_id": me.id,
+            "supports": ["echo"],
+        }
+        # The app's routes answer as the server's own key, so none are handed on yet.
+        assert (await network.serving(http, me)(asked("/federation/open/meet"))).status == 404
+        serve = network.serving(http, me, routes=("/federation/",))
+        got = await serve(asked("/federation/open/meet", "x=1"))
+        assert got.status == 200
+        assert json.loads(got.body) == {
+            "from": "echo",
+            "cookie": None,
+            "forwarded": None,
+            "signed": "hb=:x:",
+            "query": "x=1",
+            "body": "hi",
+        }
+        assert (await serve(asked("/api/me"))).status == 404
+        assert (await serve(asked("/federation/play/abc"))).status == 404
+        assert (await serve(asked("/federation/../api/me"))).status == 404

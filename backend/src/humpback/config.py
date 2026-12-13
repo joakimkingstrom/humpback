@@ -154,6 +154,10 @@ class Settings(BaseSettings):
     # of the network's life fit in a minute.
     open_network_trial_round: int | None = Field(default=None, ge=1, le=300)
 
+    # The echo the network container connects to (`humpback network`, the `network` compose
+    # profile): how other servers reach this one on humpback.network without its address.
+    echo_url: str | None = "wss://echo.humpback.network/connect"
+
     tailscale_config_dir: Path = Path("/tailscale-config")
     tailscale_proxy: str = "http://frontend:8080"
 
