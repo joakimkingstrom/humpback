@@ -127,7 +127,7 @@ export function useReadOwnLibrary() {
 export function useSetPicturePick() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (pick: Schemas['PicturePickIn']['pick']) => unwrap(api.PUT('/api/own-library/picture-pick', { body: { pick } })),
+    mutationFn: (body: Partial<Schemas['PicturePickIn']>) => unwrap(api.PUT('/api/own-library/picture-pick', { body: { again: false, ...body } })),
     onSuccess: (data) => {
       qc.setQueryData(keys.ownLibrary, data)
       // (Headers open in the editor say how they're picked.)

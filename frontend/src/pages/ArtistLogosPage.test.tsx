@@ -6,7 +6,7 @@ import { ArtistHeaderChooser } from './ArtistLogosPage'
 const json = (body: unknown, status = 200) =>
   new Response(body === null ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
-function serve(owner = true, search = true) {
+function serve(owner = true, search = true, pick = 'popular') {
   const calls: { call: string; body: unknown; query?: string }[] = []
   let chosen: string | null = null
   let header: string | null = null
@@ -44,7 +44,9 @@ function serve(owner = true, search = true) {
           ],
           chosen,
           note: null,
+          pick,
         })
+      if (call === 'POST /api/libraries/1/library/artists/99/fanart/pick-again') return json(null, 204)
       if (call === 'PUT /api/libraries/1/library/artists/99/fanart/logo') {
         chosen = JSON.parse(text).id
         versions.unshift({ id: versions.length + 1, source: 'fanart', ref: chosen, by: 'joakim', at: '2026-12-13T10:00:00Z', view: null, kept: true })
@@ -230,6 +232,13 @@ it('searches the web for a header picture, zooms in and chooses the part that sh
   fireEvent.click(await screen.findByRole('button', { name: 'As it is by itself' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(changes(calls).at(-1)?.body).toEqual({ spot: null, zoom: 1, across: 0.5 }))
+})
+
+it('picks another at random, under random popular', async () => {
+  const calls = serve(true, true, 'random')
+  expect(await screen.findByText(/One of the five most popular on fanart.tv, picked at random and kept until it’s picked again/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Pick another' }))
+  await waitFor(() => expect(changes(calls)).toEqual([{ call: 'POST /api/libraries/1/library/artists/99/fanart/pick-again', body: '' }]))
 })
 
 it('says when the web can’t be searched', async () => {

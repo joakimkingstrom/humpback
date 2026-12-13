@@ -337,7 +337,15 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
 }
 
 /** How an artist's header picture and logo are picked where nobody here chose them. */
-const PICTURE_PICKS: { value: Schemas['PicturePickIn']['pick']; label: string }[] = [
+const PICK_AGAIN = 'M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5'
+const SHUFFLE_EVERY: { value: NonNullable<Schemas['PicturePickIn']['every']>; label: string }[] = [
+  { value: 'visit', label: 'Each visit' },
+  { value: 'hour', label: 'Hourly' },
+  { value: 'day', label: 'Daily' },
+  { value: 'week', label: 'Weekly' },
+  { value: 'month', label: 'Monthly' },
+]
+const PICTURE_PICKS: { value: NonNullable<Schemas['PicturePickIn']['pick']>; label: string }[] = [
   { value: 'popular', label: 'Most popular' },
   { value: 'random', label: 'Random popular' },
   { value: 'shuffle', label: 'Shuffle' },
@@ -353,6 +361,7 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
   const setSaving = useSetFolderSettings(libraryId)
   const setPick = useSetPicturePick()
   const now = library.data
+  const pick = now?.picture_pick ?? 'popular'
   const folder = now?.folder
   if (!folder) return null
   const busy = now.scan_status === 'queued' || now.scan_status === 'running'
@@ -397,19 +406,44 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span id="own-picture-pick">
             <span className="block font-medium">
-              <Help text="For artists nobody here chose a header picture or logo for. Most popular: the one chosen on most other servers, else fanart.tv’s most liked. Random popular: one of the five most popular, a different one each time the page opens. Shuffle: any of fanart.tv’s, a different one each time. An artist with no round picture of its own, in the files or made here, gets one made the way most other servers made it: the most popular, or with random popular and shuffle one of the five most popular, kept for a month.">
+              <Help text="For artists nobody here chose a header picture, logo or round picture for (a round picture only for artists with none of their own, in the files or made here). Most popular: the one chosen on most other servers, else (a header) fanart.tv’s most liked. Random popular: one of the five most popular, picked at random and kept until it’s picked again, here or in the artist’s editor. Shuffle: any of them, picked again as often as you choose (a round picture at most hourly).">
                 Pictures not chosen here
               </Help>
             </span>
           </span>
-          <Select
-            value={now.picture_pick ?? 'popular'}
-            options={PICTURE_PICKS}
-            onChange={(pick) => setPick.mutate(pick)}
-            labelledBy="own-picture-pick"
-            size="sm"
-            disabled={setPick.isPending}
-          />
+          <div className="flex items-center gap-2">
+            {pick !== 'popular' && (
+              <Tooltip content="Pick again now, for every artist nobody here chose for">
+                <button
+                  type="button"
+                  aria-label="Pick every picture again"
+                  disabled={setPick.isPending}
+                  onClick={() => setPick.mutate({ again: true })}
+                  className={iconButton}
+                >
+                  <Icon d={PICK_AGAIN} />
+                </button>
+              </Tooltip>
+            )}
+            {pick === 'shuffle' && (
+              <Select
+                value={now.shuffle_every ?? 'day'}
+                options={SHUFFLE_EVERY}
+                onChange={(every) => setPick.mutate({ every })}
+                label="How often shuffle picks again"
+                size="sm"
+                disabled={setPick.isPending}
+              />
+            )}
+            <Select
+              value={pick}
+              options={PICTURE_PICKS}
+              onChange={(chosen) => setPick.mutate({ pick: chosen })}
+              labelledBy="own-picture-pick"
+              size="sm"
+              disabled={setPick.isPending}
+            />
+          </div>
         </div>
         <div className="flex items-start justify-between gap-4">
           <span id="own-artist-jpg">

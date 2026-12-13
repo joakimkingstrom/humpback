@@ -749,9 +749,12 @@ class OwnLibraryOut(BaseModel):
     )
     picture_pick: Literal["popular", "random", "shuffle"] = Field(
         default="popular",
-        description="How an artist's header picture and logo are picked where nobody here "
-        "chose them: the most popular; one of the five most popular, or any of fanart.tv's, "
-        "each time the page opens.",
+        description="How an artist's pictures are picked where nobody here chose them: the "
+        "most popular; one of the five most popular, kept until it's picked again; or any of "
+        "them, picked again as often as shuffle_every says.",
+    )
+    shuffle_every: Literal["visit", "hour", "day", "week", "month"] = Field(
+        default="day", description="How often shuffle picks again (visit: every time)."
     )
     artist_jpg: dict[str, Any] = Field(
         default_factory=dict,

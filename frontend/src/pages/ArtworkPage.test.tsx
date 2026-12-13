@@ -46,7 +46,11 @@ beforeEach(() => {
           counts: { artists: 1, albums: 1, tracks: 2, rated_tracks: 0, plays: 0 },
         })
       case '/api/libraries/1/artwork/artists':
-        return json({ items: [{ ...radiohead, locked }, portishead, sigur], total: 3, counts: { none: 3 } })
+        return json({ items: [{ ...radiohead, locked, picked: !locked }, portishead, sigur], total: 3, counts: { none: 3 } })
+      case '/api/own-library':
+        return json({ picture_pick: 'random' })
+      case '/api/libraries/1/artwork/artists/100/pick-again':
+        return json({ ...radiohead, picked: true })
       case '/api/libraries/1/artwork/artists/100/chosen':
         locked = false
         return json({ ...radiohead, locked: false })
@@ -202,7 +206,12 @@ describe('ArtworkPage', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Unlock the picture' }))
-    expect(await screen.findByText(/Not locked/)).toBeInTheDocument()
+    expect(await screen.findByText(/Not locked: picked by itself/)).toBeInTheDocument()
+    // Random popular: another, at random.
+    fireEvent.click(await screen.findByRole('button', { name: 'Pick another' }))
+    await vi.waitFor(() =>
+      expect(fetchMock.mock.calls.some(([input]) => String(typeof input === 'string' ? input : input.url).endsWith('/artists/100/pick-again'))).toBe(true),
+    )
   })
 
   it('exports the library and history, and previews a logo pack and applies the matched artists (Export / import)', async () => {

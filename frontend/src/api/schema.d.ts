@@ -4841,6 +4841,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/library/artists/{item_key}/fanart/pick-again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pick Artist Fanart Again
+         * @description Pick the artist's header picture and logo again at random, where nobody here chose
+         *     them (random popular and shuffle). The server's owner only.
+         */
+        post: operations["pick_artist_fanart_again_api_libraries__library_id__library_artists__item_key__fanart_pick_again_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/library/artists/{item_key}/fanart/{kind}/choices": {
         parameters: {
             query?: never;
@@ -5262,6 +5283,27 @@ export interface paths {
          *     the files' own from the next read of the music folder). It stays in the versions.
          */
         delete: operations["unlock_api_libraries__library_id__artwork_artists__item_key__chosen_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/artwork/artists/{item_key}/pick-again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pick Again
+         * @description Pick the artist's round picture again now, when it's picked by itself (random
+         *     popular and shuffle).
+         */
+        post: operations["pick_again_api_libraries__library_id__artwork_artists__item_key__pick_again_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6156,8 +6198,9 @@ export interface paths {
         get?: never;
         /**
          * Set Picture Pick
-         * @description How an artist's header picture and logo are picked where nobody here chose them. Takes
-         *     effect from the next time a page opens; nothing is scanned.
+         * @description How an artist's pictures are picked where nobody here chose them, how often shuffle
+         *     picks again, or pick again now. Headers follow the next time a page opens, round
+         *     pictures within the hour; nothing is scanned.
          */
         put: operations["set_picture_pick_api_own_library_picture_pick_put"];
         post?: never;
@@ -17275,11 +17318,18 @@ export interface components {
             artist_pictures: "folder" | "plex";
             /**
              * Picture Pick
-             * @description How an artist's header picture and logo are picked where nobody here chose them: the most popular; one of the five most popular, or any of fanart.tv's, each time the page opens.
+             * @description How an artist's pictures are picked where nobody here chose them: the most popular; one of the five most popular, kept until it's picked again; or any of them, picked again as often as shuffle_every says.
              * @default popular
              * @enum {string}
              */
             picture_pick: "popular" | "random" | "shuffle";
+            /**
+             * Shuffle Every
+             * @description How often shuffle picks again (visit: every time).
+             * @default day
+             * @enum {string}
+             */
+            shuffle_every: "visit" | "hour" | "day" | "week" | "month";
             /**
              * Artist Jpg
              * @description The last writing of artists' current pictures as artist.jpg: at, written, same, skipped; requested_at alone while one waits or runs.
@@ -17577,11 +17627,19 @@ export interface components {
         };
         /** PicturePickIn */
         PicturePickIn: {
+            /** Pick */
+            pick?: ("popular" | "random" | "shuffle") | null;
             /**
-             * Pick
-             * @enum {string}
+             * Every
+             * @description How often shuffle picks again.
              */
-            pick: "popular" | "random" | "shuffle";
+            every?: ("visit" | "hour" | "day" | "week" | "month") | null;
+            /**
+             * Again
+             * @description Pick again now, for every artist nobody here chose for.
+             * @default false
+             */
+            again: boolean;
         };
         /**
          * Pin
@@ -31688,6 +31746,36 @@ export interface operations {
             };
         };
     };
+    pick_artist_fanart_again_api_libraries__library_id__library_artists__item_key__fanart_pick_again_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     artist_fanart_choices_api_libraries__library_id__library_artists__item_key__fanart__kind__choices_get: {
         parameters: {
             query?: never;
@@ -32480,6 +32568,38 @@ export interface operations {
         };
     };
     unlock_api_libraries__library_id__artwork_artists__item_key__chosen_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtworkArtistOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pick_again_api_libraries__library_id__artwork_artists__item_key__pick_again_post: {
         parameters: {
             query?: never;
             header?: never;

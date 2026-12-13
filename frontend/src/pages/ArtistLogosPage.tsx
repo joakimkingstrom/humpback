@@ -3,6 +3,7 @@ import {
   useHeaderChoices,
   useHeaderSearch,
   useHeaderVersions,
+  usePickHeaderAgain,
   useSaveHeader,
   type HeaderChoice,
   type HeaderPicture,
@@ -25,8 +26,8 @@ const tile = 'flex h-24 items-center justify-center overflow-hidden rounded-lg b
 /** How a picture nobody here chose is picked, as the library's setting says. */
 const PICKED: Record<string, string> = {
   popular: 'the most popular one on fanart.tv',
-  random: 'one of the five most popular on fanart.tv, a different one each time the page opens',
-  shuffle: 'any of fanart.tv’s, a different one each time the page opens',
+  random: 'one of the five most popular on fanart.tv, picked at random and kept until it’s picked again',
+  shuffle: 'any of fanart.tv’s, picked again as often as the library’s setting says',
 }
 
 /** What the header has where nobody here chose, as the library's setting picks it. */
@@ -66,6 +67,15 @@ export function LockIcon({ open = false, className = 'size-4' }: { open?: boolea
   )
 }
 
+/** Pick again at random (crossing arrows, as shuffle). */
+export function PickAgainIcon({ className = 'size-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+    </svg>
+  )
+}
+
 /** Whether the picture is locked (chosen here) or picked by itself, and the lock to open:
  * as it is, or as it will be once saved. */
 function LockLine({
@@ -75,6 +85,7 @@ function LockLine({
   source,
   pick,
   onUnlock,
+  onPickAgain,
 }: {
   kind: HeaderPicture
   locked: boolean
@@ -82,6 +93,7 @@ function LockLine({
   source: string | null
   pick: string | undefined
   onUnlock: () => void
+  onPickAgain?: () => void
 }) {
   const what = kind === 'logo' ? 'logo' : 'picture'
   const own = pickedByItself(kind, pick)
@@ -104,6 +116,18 @@ function LockLine({
       <p className="flex items-center gap-2 text-muted">
         <LockIcon open />
         {own}
+        {onPickAgain && pick && pick !== 'popular' && (
+          <Tooltip content="Pick another at random">
+            <button
+              type="button"
+              aria-label="Pick another"
+              onClick={onPickAgain}
+              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-2 text-text hover:bg-accent hover:text-on-accent"
+            >
+              <PickAgainIcon />
+            </button>
+          </Tooltip>
+        )}
       </p>
     )
   return (
@@ -199,6 +223,7 @@ function Choices({
   onPick: (choice: HeaderChoice) => void
 }) {
   const found = useHeaderChoices(libraryId, artist, kind)
+  const again = usePickHeaderAgain(libraryId, artist)
   const base = `/api/libraries/${libraryId}/library/artists/${artist}/fanart/${kind}`
   const words = WORDS[kind]
   const fit = kind === 'logo' ? 'max-h-full max-w-full object-contain p-3' : 'size-full object-cover'
@@ -216,6 +241,7 @@ function Choices({
         source={now.chosen ?? null}
         pick={now.pick}
         onUnlock={() => onPick(null)}
+        onPickAgain={() => again.mutate()}
       />
       {now.note && <Notice>{now.note}</Notice>}
       {[

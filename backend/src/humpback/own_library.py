@@ -891,22 +891,52 @@ async def set_artist_pictures(db: AsyncSession, first: str) -> None:
 
 
 PICTURE_PICKS = ("popular", "random", "shuffle")
+# How often `shuffle` picks again: at every look, or once the time has passed.
+SHUFFLES: dict[str, dt.timedelta | None] = {
+    "visit": None,
+    "hour": dt.timedelta(hours=1),
+    "day": dt.timedelta(days=1),
+    "week": dt.timedelta(weeks=1),
+    "month": dt.timedelta(days=30),
+}
 
 
 async def picture_pick(db: AsyncSession) -> str:
-    """How an artist's header picture and logo are picked where nobody here chose them:
-    `popular`, the one most chosen on other servers (then fanart.tv's most liked); `random`,
-    one of the five most popular, each time the page opens; `shuffle`, any of fanart.tv's,
-    each time the page opens."""
+    """How an artist's pictures are picked where nobody here chose them: `popular`, the one
+    most chosen on other servers (then fanart.tv's most liked); `random`, one of the five
+    most popular, kept until it's picked again (`picked_again`); `shuffle`, any of them,
+    picked again as often as `shuffle_every` says."""
     pick = (await get_instance_value(db, SETTINGS) or {}).get("picture_pick")
     return pick if pick in PICTURE_PICKS else "popular"
 
 
-async def set_picture_pick(db: AsyncSession, pick: str) -> None:
-    assert pick in PICTURE_PICKS
-    await put_instance_value(
-        db, SETTINGS, (await get_instance_value(db, SETTINGS) or {}) | {"picture_pick": pick}
-    )
+async def shuffle_every(db: AsyncSession) -> str:
+    every = (await get_instance_value(db, SETTINGS) or {}).get("shuffle_every")
+    return every if every in SHUFFLES else "day"
+
+
+async def picked_again(db: AsyncSession) -> dt.datetime | None:
+    """When an admin last had every picture picked by itself picked again (None: never)."""
+    at = (await get_instance_value(db, SETTINGS) or {}).get("picked_again_at")
+    try:
+        return dt.datetime.fromisoformat(at) if isinstance(at, str) else None
+    except ValueError:
+        return None
+
+
+async def set_picture_pick(
+    db: AsyncSession, pick: str | None = None, every: str | None = None, again: bool = False
+) -> None:
+    assert pick is None or pick in PICTURE_PICKS
+    assert every is None or every in SHUFFLES
+    now = await get_instance_value(db, SETTINGS) or {}
+    if pick is not None:
+        now = now | {"picture_pick": pick}
+    if every is not None:
+        now = now | {"shuffle_every": every}
+    if again:
+        now = now | {"picked_again_at": dt.datetime.now(dt.UTC).isoformat()}
+    await put_instance_value(db, SETTINGS, now)
 
 
 async def set_cover_px(db: AsyncSession, px: int) -> None:

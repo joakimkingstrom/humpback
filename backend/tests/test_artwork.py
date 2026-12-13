@@ -464,6 +464,18 @@ async def test_an_artist_with_no_picture_gets_the_popular_one(
     assert await fill() == 1
     assert (await radiohead_now())["picked"] is True
 
+    # Random popular: kept, until it's picked again for the artist.
+    await owner.put("/api/own-library/picture-pick", json={"pick": "random"}, headers=CSRF)
+    await fill()
+    assert await fill() == 0
+    ids = set()
+    for _ in range(20):
+        again = await owner.post(f"{base}/artists/100/pick-again", headers=CSRF)
+        assert again.status_code == 200 and again.json()["picked"], again.text
+        ids.add(json.loads(round_art._note(settings, mbid).read_text())["id"])
+    assert ids == {"501", "502"}
+    assert await fill() == 0
+
 
 def test_which_recipe_is_picked() -> None:
     from humpback import round_art
@@ -480,17 +492,23 @@ def test_which_recipe_is_picked() -> None:
         "2",
         {"a": 1},
     )
-    # At random: kept a month, while it's still among the most popular.
-    kept = {"id": "3", "transform": None, "at": now - dt.timedelta(days=3)}
-    assert round_art._wanted(counts, "random", kept, now) is None
-    assert round_art._wanted(counts, "shuffle", kept, now) is None
-    old = kept | {"at": now - dt.timedelta(days=40)}
-    assert round_art._wanted(counts, "random", old, now) in [
-        ("1", None),
-        ("2", {"a": 1}),
-        ("3", None),
-    ]
-    assert round_art._wanted(counts, "random", None, now) is not None
+    wanted = round_art._wanted
+    day = dt.timedelta(days=1)
+    # Random popular: kept until it's picked again, for the artist (no note) or the library.
+    kept = {"id": "9", "transform": None, "pick": "random", "at": now - dt.timedelta(days=400)}
+    assert wanted(counts, "random", kept, now) is None  # (even no longer among the five)
+    assert wanted(counts, "random", kept, now, again=now - day) in counts_picked(counts)
+    assert wanted(counts, "random", None, now) in counts_picked(counts)
+    assert wanted(counts, "random", kept | {"pick": "shuffle"}, now) is not None
+    # Shuffle: kept as long as it says (visit: picked again at every look, here hourly).
+    shuffled = kept | {"pick": "shuffle", "at": now - dt.timedelta(hours=3)}
+    assert wanted(counts, "shuffle", shuffled, now, every=day) is None
+    assert wanted(counts, "shuffle", shuffled, now, every=dt.timedelta(hours=1)) is not None
+    assert wanted(counts, "shuffle", shuffled, now, every=None) is not None
+
+
+def counts_picked(counts: list[tuple[str, int, Any]]) -> list[tuple[str, Any]]:
+    return [(pid, made) for pid, _, made in counts]
 
 
 @pytest.mark.db

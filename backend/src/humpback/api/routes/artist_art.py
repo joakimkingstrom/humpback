@@ -87,6 +87,22 @@ class VersionsOut(BaseModel):
     )
 
 
+@router.post("/{item_key}/fanart/pick-again", status_code=status.HTTP_204_NO_CONTENT)
+async def pick_artist_fanart_again(
+    library_id: int,
+    item_key: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+) -> None:
+    """Pick the artist's header picture and logo again at random, where nobody here chose
+    them (random popular and shuffle). The server's owner only."""
+    conn = await owner_connection(db, user, library_id)
+    artist = await get_artist(db, user, conn, item_key)
+    await artist_art.pick_again(db, http, settings, artist)
+
+
 @router.get("/{item_key}/fanart/{kind}/choices", response_model=ChoicesOut)
 async def artist_fanart_choices(
     library_id: int,

@@ -200,6 +200,7 @@ def version(settings: Settings, mbid: str | None) -> int:
     files = [_focus(settings, mbid)]
     for kind in FANART:
         files += [path(settings, mbid, kind), _chosen(settings, mbid, kind)]
+        files.append(_picked(settings, mbid, kind))  # (one picked at random)
     for file in files:
         try:
             latest = max(latest, file.stat().st_mtime)
@@ -249,6 +250,8 @@ async def picture(
     real = bool(api_key) and mbid != stand_in(artist)
     counts = {k: await counted(db, mbid, k) for k in FANART} if real else {}
     pick = await own_library.picture_pick(db) if real else "popular"
+    every = own_library.SHUFFLES[await own_library.shuffle_every(db)]
+    again = await own_library.picked_again(db)
     # Nothing of the database is held from here on: fanart.tv can take ten seconds to answer,
     # and artists stepped through one after another would otherwise use up every connection
     # (and everything else on the page would wait for one).
@@ -258,7 +261,7 @@ async def picture(
             if not _fresh(_checked(settings, mbid)):
                 await _look_up(http, settings, api_key, mbid, counts)
         if pick != "popular" and not chosen(settings, mbid, kind):
-            body = await _at_random(http, settings, mbid, kind, pick)
+            body = await _at_random(http, settings, mbid, kind, pick, every, again)
             if body is not None:
                 return body
     try:
@@ -306,23 +309,75 @@ async def _look_up(
     await asyncio.to_thread(discover_art.save, _checked(settings, mbid), b"")
 
 
+def _picked(settings: Settings, mbid: str, kind: Kind) -> Path:
+    """Which picture was picked at random for the artist, and how (`{"id", "pick"}`); when
+    it was is the file's time."""
+    return folder(settings) / f"{mbid}-{kind}.picked"
+
+
+def _still(
+    settings: Settings,
+    mbid: str,
+    kind: Kind,
+    pick: str,
+    every: dt.timedelta | None,
+    again: dt.datetime | None,
+) -> str | None:
+    """The picture picked at random before, while it's still to be kept: under random
+    popular until it's picked again, under shuffle until its time is up."""
+    file = _picked(settings, mbid, kind)
+    try:
+        said = json.loads(file.read_text())
+        at = dt.datetime.fromtimestamp(file.stat().st_mtime, dt.UTC)
+    except OSError, ValueError:
+        return None
+    if not isinstance(said, dict) or said.get("pick") != pick:
+        return None
+    if again is not None and at < again:
+        return None
+    if pick == "shuffle" and (every is None or dt.datetime.now(dt.UTC) - at >= every):
+        return None
+    pid = str(said.get("id"))
+    return pid if PICTURE_ID.fullmatch(pid) else None
+
+
+async def pick_again(
+    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, artist: Artist
+) -> None:
+    """The artist's header picture and logo picked at random are picked again the next time
+    they show."""
+    mbid = await _mbid(db, http, settings, artist)
+    for kind in FANART:
+        await asyncio.to_thread(_picked(settings, mbid, kind).unlink, missing_ok=True)
+
+
 async def _at_random(
-    http: httpx.AsyncClient, settings: Settings, mbid: str, kind: Kind, pick: str
+    http: httpx.AsyncClient,
+    settings: Settings,
+    mbid: str,
+    kind: Kind,
+    pick: str,
+    every: dt.timedelta | None = None,
+    again: dt.datetime | None = None,
 ) -> bytes | None:
-    """A picture picked at random: of the most popular (`random`), or of all fanart.tv's
-    (`shuffle`). None: none to pick from (the most popular is shown)."""
+    """A picture picked at random: of the most popular (`random`), kept until it's picked
+    again; or of all fanart.tv's (`shuffle`), kept as long as `every` says (None: picked
+    again each time). None: none to pick from (the most popular is shown)."""
     try:
         listed = json.loads(await asyncio.to_thread(_list(settings, mbid, kind).read_text))
     except OSError, ValueError:
         return None
     pool = [i for i in listed if isinstance(i, dict) and PICTURE_ID.fullmatch(str(i.get("id")))]
+    kept = _still(settings, mbid, kind, pick, every, again)
+    # (The one kept, while fanart.tv still has it, whether or not it's still among the five.)
+    before = [i for i in pool if str(i["id"]) == kept]
     if pick == "random":
         pool = pool[:POPULAR]
     random.shuffle(pool)
-    for one in pool[:3]:
-        kept = _pick(settings, mbid, kind, str(one["id"]))
+    for n, one in enumerate([*before, *pool[:3]]):
+        file = _pick(settings, mbid, kind, str(one["id"]))
         try:
-            body = await asyncio.to_thread(kept.read_bytes)
+            body = await asyncio.to_thread(file.read_bytes)
         except OSError:
             try:
                 raw, _ = await fetch(http, str(one["url"]), max_bytes=MAX_BYTES)
@@ -331,8 +386,11 @@ async def _at_random(
             except FetchError, ImageError:
                 continue
             # (An empty file: no good as a logo.)
-            await asyncio.to_thread(discover_art.save, kept, body)
+            await asyncio.to_thread(discover_art.save, file, body)
         if body:
+            if n >= len(before):  # (a new pick: from now)
+                note = json.dumps({"id": str(one["id"]), "pick": pick}).encode()
+                await asyncio.to_thread(discover_art.save, _picked(settings, mbid, kind), note)
             return body
     return None
 

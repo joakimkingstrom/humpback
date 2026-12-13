@@ -655,6 +655,28 @@ async def enqueue_take_from_friends() -> None:
         pass
 
 
+@app.task(queue="maintenance", queueing_lock="round-pictures")
+async def round_pictures() -> None:
+    """Round pictures picked by the library's setting, now: after an admin had them all
+    picked again (otherwise hourly, with take_from_friends)."""
+    from humpback import round_art
+
+    async with (
+        get_sessionmaker()() as db,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
+    ):
+        given = await round_art.fill(db, http, get_settings())
+    if given:
+        log.info("Round pictures picked by the library's setting: %d artists", given)
+
+
+async def enqueue_round_pictures() -> None:
+    try:
+        await round_pictures.defer_async()
+    except AlreadyEnqueued:
+        pass
+
+
 # How many of a server's answers one run checks (about ten minutes) before the next takes over.
 CHECK_RUN = 500
 

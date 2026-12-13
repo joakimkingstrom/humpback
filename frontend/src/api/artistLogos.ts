@@ -104,3 +104,20 @@ export function useSaveHeader(libraryId: number, artist: number) {
     },
   })
 }
+
+/** Pick the artist's header picture and logo again at random, where nobody here chose them. */
+export function usePickHeaderAgain(libraryId: number, artist: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      unwrap(
+        api.POST('/api/libraries/{library_id}/library/artists/{item_key}/fanart/pick-again', {
+          params: { path: { library_id: libraryId, item_key: artist } },
+        }),
+      ),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['artist-header', libraryId, artist] })
+      void qc.invalidateQueries({ queryKey: libraryKeys.library(libraryId) })
+    },
+  })
+}

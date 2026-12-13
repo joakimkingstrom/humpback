@@ -375,3 +375,20 @@ export function useUnlockArtist(libraryId: number) {
     },
   })
 }
+
+/** Pick an artist's round picture again, when it was picked by itself. */
+export function usePickRoundAgain(libraryId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (key: number) =>
+      unwrap(
+        api.POST('/api/libraries/{library_id}/artwork/artists/{item_key}/pick-again', {
+          params: { path: { library_id: libraryId, item_key: key } },
+        }),
+      ),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: artworkKeys.all(libraryId) })
+      void qc.invalidateQueries({ queryKey: libraryKeys.library(libraryId) })
+    },
+  })
+}

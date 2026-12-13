@@ -25,13 +25,18 @@ const library = () => ({
   scan_status: status,
   scan_every: every,
   picture_pick: pick,
+  shuffle_every: shuffleEvery,
 })
 const folder = () => ({ enabled: saving, plex_prefix: '/music', local_prefix: '/music', checking: false })
 
 let pick = 'popular'
+let shuffleEvery = 'day'
+let pickedAgain = 0
 
 beforeEach(() => {
   pick = 'popular'
+  shuffleEvery = 'day'
+  pickedAgain = 0
   folders = [{ id: 1, name: 'music', path: '/music', files: 6, tag_editing: false }]
   status = 'succeeded'
   asked = []
@@ -81,7 +86,12 @@ beforeEach(() => {
         folders = folders.map((f) => (`${f.id}` === last ? { ...f, ...given } : f))
         if (first) folders = [...folders.filter((f) => `${f.id}` === last), ...folders.filter((f) => `${f.id}` !== last)]
       }
-      if (url.pathname === '/api/own-library/picture-pick') pick = ((await input.json()) as { pick: string }).pick
+      if (url.pathname === '/api/own-library/picture-pick') {
+        const said = (await input.json()) as { pick?: string; every?: string; again: boolean }
+        pick = said.pick ?? pick
+        shuffleEvery = said.every ?? shuffleEvery
+        if (said.again) pickedAgain += 1
+      }
       if (url.pathname === '/api/own-library/schedule') every = ((await input.json()) as { scan_every: number }).scan_every
       if (input.method === 'DELETE') folders = folders.filter((f) => `${f.id}` !== last)
       return json(library())
@@ -226,6 +236,12 @@ it('saves chosen pictures as artist.jpg', async () => {
   fireEvent.click(await screen.findByRole('option', { name: 'Shuffle' }))
   await vi.waitFor(() => expect(screen.getByRole('button', { name: /Pictures not chosen here.*Shuffle/ })).toBeTruthy())
   expect(asked).toEqual(['PUT /api/libraries/7/artwork/folder', 'PUT /api/own-library/picture-pick'])
+  // Shuffle: how often, and pick again now.
+  fireEvent.click(screen.getByRole('button', { name: /How often shuffle picks again/ }))
+  fireEvent.click(await screen.findByRole('option', { name: 'Weekly' }))
+  await vi.waitFor(() => expect(shuffleEvery).toBe('week'))
+  fireEvent.click(screen.getByRole('button', { name: 'Pick every picture again' }))
+  await vi.waitFor(() => expect(pickedAgain).toBe(1))
 })
 
 it('writes the current pictures to disk', async () => {

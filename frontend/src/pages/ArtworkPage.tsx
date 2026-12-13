@@ -19,6 +19,7 @@ import {
   useFonts,
   usePreview,
   useRoundVersions,
+  usePickRoundAgain,
   useUnlockArtist,
   useUseRoundVersion,
   useSetArtworkStatus,
@@ -33,7 +34,7 @@ import {
 } from '../api/artwork'
 import { useCoverSources } from '../api/albumCovers'
 import { errorMessage, type Schemas } from '../api/client'
-import { useMe } from '../api/hooks'
+import { useMe, useOwnLibrary } from '../api/hooks'
 import { Artwork } from '../components/library'
 import { ArtworkJobStop } from '../components/ArtworkJobStatus'
 import { Button, Card, Chip, Notice, Spinner } from '../components/ui'
@@ -42,7 +43,7 @@ import { useLibrary } from '../components/useLibrary'
 import { AlbumCovers } from './AlbumCoversPage'
 import { useFillHeight } from '../fillHeight'
 import { formatCount, formatDate, formatRelative } from '../format'
-import { LockIcon } from './ArtistLogosPage'
+import { LockIcon, PickAgainIcon } from './ArtistLogosPage'
 import { useRangeSelection } from '../selection'
 import { Segmented } from '../components/Segmented'
 
@@ -482,14 +483,32 @@ export function ArtistEditor({
  * the lock to open. */
 function LockLine({ libraryId, artist }: { libraryId: number; artist: Artist }) {
   const unlock = useUnlockArtist(libraryId)
+  const again = usePickRoundAgain(libraryId)
+  const pick = useOwnLibrary(true).data?.picture_pick ?? 'popular'
   if (!artist.locked)
     return (
-      <p className="mt-3 flex items-center gap-2 text-sm text-muted">
-        <LockIcon open />
-        {artist.picked
-          ? 'Not locked: picked by itself, made the way most other servers made it, as the library’s setting says.'
-          : 'Not locked: the library’s own picture.'}
-      </p>
+      <div className="mt-3 text-sm text-muted">
+        <p className="flex items-center gap-2">
+          <LockIcon open />
+          {artist.picked
+            ? 'Not locked: picked by itself, made the way most other servers made it, as the library’s setting says.'
+            : 'Not locked: the library’s own picture.'}
+          {artist.picked && pick !== 'popular' && (
+            <Tooltip content="Pick another at random">
+              <button
+                type="button"
+                aria-label="Pick another"
+                disabled={again.isPending}
+                onClick={() => again.mutate(artist.item_key)}
+                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-2 text-text hover:bg-accent hover:text-on-accent"
+              >
+                <PickAgainIcon />
+              </button>
+            </Tooltip>
+          )}
+        </p>
+        {again.isError && <Notice tone="error">{errorMessage(again.error)}</Notice>}
+      </div>
     )
   return (
     <div className="mt-3 text-sm text-muted">

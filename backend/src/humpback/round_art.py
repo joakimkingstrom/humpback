@@ -110,7 +110,6 @@ async def own_choices(db: AsyncSession, library_id: int) -> dict[str, dict[str, 
 # its recipe, to be used again.
 
 PICKED = "picked"  # (own_chosen_pictures.kind: one the library's setting picked, not locked)
-LOOK_AGAIN = dt.timedelta(days=30)  # a picture picked at random is picked again after this
 FILL_AT_MOST = 50  # artists given a picture an hour (fanart.tv is asked for each)
 
 
@@ -386,10 +385,10 @@ async def unlock(db: AsyncSession, artist: Artist) -> None:
 # An artist of the library with no picture of its own (none made here, none in the files,
 # none brought over from Plex) gets a round picture made by the recipe other servers made
 # most (`artist_picture_counts`, kind `round`), as the library's setting says
-# (humpback.own_library.picture_pick): the most popular, or one of the five most popular
-# picked at random (both "random popular" and "shuffle": a picture shown in every list
-# can't change at every look), picked again a month on. What was picked is noted in
-# `artist-art/<mbid>-round.pick`.
+# (humpback.own_library.picture_pick): the most popular; one of the five most popular
+# picked at random, kept until it's picked again (for the artist, or for the whole library);
+# or any of the recipes counted, picked again as often as shuffle says (at most hourly: the
+# worker's step). What was picked is noted in `artist-art/<mbid>-round.pick`.
 
 
 def _note(settings: Settings, mbid: str) -> Path:
@@ -413,6 +412,8 @@ def _wanted(
     pick: str,
     noted: dict[str, Any] | None,
     now: dt.datetime,
+    every: dt.timedelta | None = None,
+    again: dt.datetime | None = None,
 ) -> tuple[str, dict[str, Any] | None] | None:
     """Which recipe the artist should have (None: the one it has, as noted)."""
     ranked = sorted(counts, key=lambda c: (-c[1], c[0]))
@@ -421,11 +422,17 @@ def _wanted(
         if noted is None or (noted.get("id"), noted.get("transform")) != (top[0], top[2]):
             return top[0], top[2]
         return None
-    pool = ranked[:POPULAR_PICKS]
-    known = {c[0]: c[2] for c in pool}
-    if noted is not None and noted.get("id") in known and now - noted["at"] < LOOK_AGAIN:
-        if noted.get("transform") == known[noted["id"]]:
+    kept = (
+        noted is not None and noted.get("pick") == pick and (again is None or noted["at"] >= again)
+    )
+    if pick == "random":
+        if kept:
+            return None  # (until it's picked again, even when no longer among the five)
+        pool = ranked[:POPULAR_PICKS]
+    else:
+        if kept and noted is not None and every is not None and now - noted["at"] < every:
             return None
+        pool = ranked
     one = random.choice(pool)  # noqa: S311 (nothing secret)
     return one[0], one[2]
 
@@ -433,10 +440,13 @@ def _wanted(
 POPULAR_PICKS = 5
 
 
-async def fill(db: AsyncSession, http: httpx.AsyncClient, settings: Settings) -> int:
+async def fill(
+    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, only: int | None = None
+) -> int:
     """Give the library's artists with no picture of their own the popular one, as its
-    setting says; let go of what was picked for one that has its own now. Returns how many
-    were given one. Commits as it goes (fanart.tv is asked for each)."""
+    setting says; let go of what was picked for one that has its own now (`only`: one
+    artist, by its key). Returns how many were given one. Commits as it goes (fanart.tv is
+    asked for each)."""
     from humpback import own_library, own_pictures
     from humpback.artist_art import NoChoice
 
@@ -445,6 +455,8 @@ async def fill(db: AsyncSession, http: httpx.AsyncClient, settings: Settings) ->
     if own is None or not api_key:
         return 0
     pick = await own_library.picture_pick(db)
+    every = own_library.SHUFFLES[await own_library.shuffle_every(db)]
+    again = await own_library.picked_again(db)
     picked = await own_pictures.chosen(db, own.id, own_pictures.PICKED)
     locks = await locked_keys(db, own.id)
     counted = await db.execute(
@@ -457,7 +469,11 @@ async def fill(db: AsyncSession, http: httpx.AsyncClient, settings: Settings) ->
         counts.setdefault(str(mbid), []).append((str(pid), int(servers), view))
     artists = list(
         await db.scalars(
-            select(Artist).where(Artist.library_id == own.id, Artist.mbid.is_not(None))
+            select(Artist).where(
+                Artist.library_id == own.id,
+                Artist.mbid.is_not(None),
+                *([Artist.item_key == only] if only is not None else []),
+            )
         )
     )
     now = dt.datetime.now(dt.UTC)
@@ -472,7 +488,7 @@ async def fill(db: AsyncSession, http: httpx.AsyncClient, settings: Settings) ->
                 await db.commit()
             continue
         noted = _noted(settings, mbid) if mine is not None else None
-        wanted = _wanted(counts[mbid], pick, noted, now)
+        wanted = _wanted(counts[mbid], pick, noted, now, every, again)
         if wanted is None:
             continue
         if given >= FILL_AT_MOST:
@@ -486,7 +502,16 @@ async def fill(db: AsyncSession, http: httpx.AsyncClient, settings: Settings) ->
             continue
         await own_pictures.pick(db, settings.data_dir, artist, jpeg)
         await db.commit()
-        note = json.dumps({"id": pid, "transform": transform.model_dump()}).encode()
-        await asyncio.to_thread(discover_art.save, _note(settings, mbid), note)
+        note = json.dumps({"id": pid, "transform": transform.model_dump(), "pick": pick})
+        await asyncio.to_thread(discover_art.save, _note(settings, mbid), note.encode())
         given += 1
     return given
+
+
+async def pick_again(
+    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, artist: Artist
+) -> None:
+    """Pick the artist's round picture again now, when it was picked by itself."""
+    if artist.mbid and musicbrainz.MBID.fullmatch(artist.mbid):
+        await asyncio.to_thread(_note(settings, artist.mbid).unlink, missing_ok=True)
+    await fill(db, http, settings, only=artist.item_key)

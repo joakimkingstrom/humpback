@@ -491,8 +491,8 @@ async def test_picked_by_itself_as_the_library_says(
     app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Where nobody here chose: the most popular (the most chosen on other servers, then
-    fanart.tv's most liked), with the part they showed; or one at random, of the most
-    popular or of them all, each time the page opens."""
+    fanart.tv's most liked), with the part they showed; one of the five most popular at
+    random, kept until it's picked again; or any of them, as often as shuffle says."""
     from humpback.artwork import fetch as fetch_mod
 
     async def resolve(host: str) -> list[str]:
@@ -546,17 +546,39 @@ async def test_picked_by_itself_as_the_library_says(
     }
     assert small(popular) == previews["6"]
 
-    # Random popular: one of the five most popular, each time.
+    async def shown() -> bytes:
+        return small((await owner.get(f"{url}/logo")).content)
+
+    # Random popular: one of the five most popular, kept until it's picked again.
     put = await owner.put("/api/own-library/picture-pick", json={"pick": "random"}, headers=CSRF)
     assert put.status_code == 200 and put.json()["picture_pick"] == "random"
     assert (await owner.get(f"{url}/logo/choices")).json()["pick"] == "random"
-    seen = {small((await owner.get(f"{url}/logo")).content) for _ in range(30)}
+    first = await shown()
+    assert first in previews.values() and {await shown() for _ in range(10)} == {first}
+    seen = {first}
+    for _ in range(30):  # (picked again for this artist)
+        again = await owner.post(f"{url}/pick-again", headers=CSRF)
+        assert again.status_code == 204
+        seen.add(await shown())
+        assert await shown() == await shown()
     assert len(seen) > 1 and seen <= set(previews.values())
+    seen = set()
+    for _ in range(30):  # (and for the whole library)
+        put = await owner.put("/api/own-library/picture-pick", json={"again": True}, headers=CSRF)
+        assert put.status_code == 200 and put.json()["picture_pick"] == "random"
+        seen.add(await shown())
+    assert len(seen) > 1
 
-    # Shuffle: any of them.
-    await owner.put("/api/own-library/picture-pick", json={"pick": "shuffle"}, headers=CSRF)
-    shuffled = {small((await owner.get(f"{url}/logo")).content) for _ in range(40)}
+    # Shuffle: any of them, picked again as often as it says: every time the page opens ...
+    put = await owner.put(
+        "/api/own-library/picture-pick", json={"pick": "shuffle", "every": "visit"}, headers=CSRF
+    )
+    assert put.json()["shuffle_every"] == "visit"
+    shuffled = {await shown() for _ in range(40)}
     assert len(shuffled - set(previews.values())) > 0
+    # ... or once a day.
+    await owner.put("/api/own-library/picture-pick", json={"every": "day"}, headers=CSRF)
+    assert len({await shown() for _ in range(10)}) == 1
 
     # A logo chosen here stays, whatever the setting.
     assert (await owner.put(f"{url}/logo", json={"id": "8"}, headers=CSRF)).status_code == 204

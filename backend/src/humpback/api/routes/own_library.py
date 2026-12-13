@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -76,6 +76,7 @@ async def _out(db: AsyncSession, server: Library | None) -> OwnLibraryOut:
         cover_px=await own_library.cover_px(db),
         artist_pictures="plex" if await own_library.plex_pictures_first(db) else "folder",
         picture_pick=await own_library.picture_pick(db),
+        shuffle_every=await own_library.shuffle_every(db),
         artist_jpg=await artist_jpg.last(db),
         cover_jpg=await cover_jpg.last(db),
         scan_status=scan.status if scan else None,
@@ -134,15 +135,26 @@ async def set_up(body: OwnLibraryIn, db: DbDep, _: AdminDep) -> OwnLibraryOut:
 
 
 class PicturePickIn(BaseModel):
-    pick: Literal["popular", "random", "shuffle"]
+    pick: Literal["popular", "random", "shuffle"] | None = None
+    every: Literal["visit", "hour", "day", "week", "month"] | None = Field(
+        default=None, description="How often shuffle picks again."
+    )
+    again: bool = Field(
+        default=False, description="Pick again now, for every artist nobody here chose for."
+    )
 
 
 @router.put("/picture-pick", response_model=OwnLibraryOut)
 async def set_picture_pick(body: PicturePickIn, db: DbDep, _: AdminDep) -> OwnLibraryOut:
-    """How an artist's header picture and logo are picked where nobody here chose them. Takes
-    effect from the next time a page opens; nothing is scanned."""
-    await own_library.set_picture_pick(db, body.pick)
+    """How an artist's pictures are picked where nobody here chose them, how often shuffle
+    picks again, or pick again now. Headers follow the next time a page opens, round
+    pictures within the hour; nothing is scanned."""
+    await own_library.set_picture_pick(db, body.pick, body.every, body.again)
     await db.commit()
+    if body.pick is not None or body.again:
+        from humpback.worker import enqueue_round_pictures
+
+        await enqueue_round_pictures()
     return await _out(db, await own_library.find(db))
 
 

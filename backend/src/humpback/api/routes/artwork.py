@@ -583,6 +583,26 @@ async def unlock(library_id: int, item_key: int, db: DbDep, user: UserDep) -> Ar
     return artist_out(artist, work, False, picks.get(item_key))
 
 
+@router.post("/artists/{item_key}/pick-again", response_model=ArtworkArtistOut)
+async def pick_again(
+    library_id: int,
+    item_key: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+) -> ArtworkArtistOut:
+    """Pick the artist's round picture again now, when it's picked by itself (random
+    popular and shuffle)."""
+    conn = await owner_connection(db, user, library_id)
+    artist = await get_artist(db, user, conn, item_key)
+    await round_art.pick_again(db, http, settings, artist)
+    artist = await get_artist(db, user, conn, item_key)
+    work = await db.get(ArtistArtwork, (artist.library_id, artist.item_key))
+    picks = await own_pictures.chosen(db, artist.library_id, own_pictures.PICKED)
+    return artist_out(artist, work, await round_art.locked(db, artist), picks.get(item_key))
+
+
 @router.get("/artists/{item_key}/versions", response_model=RoundVersionsOut)
 async def round_versions(
     library_id: int, item_key: int, db: DbDep, user: UserDep, settings: SettingsDep
