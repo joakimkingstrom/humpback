@@ -12,9 +12,11 @@ from pydantic import BaseModel, Field
 
 from humpback import artist_art, discover_art, own_library
 from humpback.api.deps import DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.artwork import MAX_UPLOAD, candidates_out, get_artist, owner_connection
 from humpback.api.routes.libraries import get_connection
 from humpback.api.schemas.artwork import CandidatesOut
+from humpback.artwork.text import TextLogo
 from humpback.db.instance import get_cover_sources_off
 
 router = APIRouter(prefix="/api/libraries/{library_id}/library/artists", tags=["library"])
@@ -47,7 +49,12 @@ class ChoicesOut(BaseModel):
     pick: str = Field(
         default="popular",
         description="How it's picked where nobody chose: popular, random (of the most popular, "
-        "each time the page opens) or shuffle (any of fanart.tv's, each time).",
+        "kept until picked again) or shuffle (any of fanart.tv's, as often as set).",
+    )
+    round_shown: bool = Field(
+        default=False,
+        description="The round picture stays on the page even for those who leave it off "
+        "under a header with a logo.",
     )
     zoom: float = Field(default=1.0, description="A header picture: how far it's zoomed in.")
     across: float = Field(
@@ -56,10 +63,16 @@ class ChoicesOut(BaseModel):
 
 
 class ChoiceIn(BaseModel):
-    """One of fanart.tv's (`id`), or one the image search found (`token`)."""
+    """One of fanart.tv's (`id`), one the image search found (`token`, a header picture), or
+    a text logo made here (`text`, a logo)."""
 
     id: str | None = Field(default=None, pattern=artist_art.PICTURE_ID.pattern)
     token: str | None = Field(default=None, max_length=4096)
+    text: TextLogo | None = None
+
+
+class RoundShownIn(BaseModel):
+    shown: bool
 
 
 class SpotIn(BaseModel):
@@ -85,6 +98,48 @@ class VersionsOut(BaseModel):
     current: int | None = Field(
         description="The version the artist has now (null: none chosen, it's picked by itself)."
     )
+
+
+@router.post(
+    "/{item_key}/fanart/text-logo",
+    response_class=RawResponse,
+    responses={200: {"content": {"image/png": {}}}},
+    dependencies=[rate_limit("text-logo", limit=300, window=60)],
+)
+async def preview_text_logo(
+    library_id: int,
+    item_key: int,
+    body: TextLogo,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+) -> RawResponse:
+    """A text logo as it would be, before it's chosen. The server's owner only."""
+    conn = await owner_connection(db, user, library_id)
+    await get_artist(db, user, conn, item_key)
+    try:
+        png = await artist_art.text_logo(db, http, settings, body)
+    except artist_art.NoChoice as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    return RawResponse(png, media_type="image/png", headers={"Cache-Control": "no-store"})
+
+
+@router.put("/{item_key}/fanart/round-shown", status_code=status.HTTP_204_NO_CONTENT)
+async def show_artist_round(
+    library_id: int,
+    item_key: int,
+    body: RoundShownIn,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+) -> None:
+    """Keep the artist's round picture on its page even for those who leave it off under a
+    header with a logo, or not. The server's owner only."""
+    conn = await owner_connection(db, user, library_id)
+    artist = await get_artist(db, user, conn, item_key)
+    await artist_art.show_round(db, http, settings, artist, body.shown)
 
 
 @router.post("/{item_key}/fanart/pick-again", status_code=status.HTTP_204_NO_CONTENT)
@@ -124,10 +179,13 @@ async def artist_fanart_choices(
         and "search" not in await get_cover_sources_off(db)
     )
     pick = await own_library.picture_pick(db)
+    shown = await artist_art.round_shown_for(db, http, settings, artist)
     try:
         found, chosen = await artist_art.choices(db, http, settings, artist, kind)
     except artist_art.NoChoice as exc:
-        return ChoicesOut(choices=[], chosen=None, note=str(exc), search=search, pick=pick)
+        return ChoicesOut(
+            choices=[], chosen=None, note=str(exc), search=search, pick=pick, round_shown=shown
+        )
     mbid = artist.mbid if kind == "background" else None
     if kind == "background" and not mbid:
         try:
@@ -139,6 +197,7 @@ async def artist_fanart_choices(
         choices=[ChoiceOut(**one) for one in found],
         chosen=chosen,
         pick=pick,
+        round_shown=shown,
         spot=view[0],
         search=search,
         zoom=view[1],
@@ -297,8 +356,12 @@ async def choose_artist_fanart(
             await artist_art.choose(db, http, settings, artist, kind, body.id, user.id)
         elif body.token is not None and kind == "background":
             await artist_art.choose_found(db, http, settings, artist, body.token, user.id)
+        elif body.text is not None and kind == "logo":
+            await artist_art.choose_text(db, http, settings, artist, body.text, user.id)
         else:
-            raise artist_art.NoChoice("Say which picture: one of fanart.tv's, or one found.")
+            raise artist_art.NoChoice(
+                "Say which picture: one of fanart.tv's, one found, or (a logo) a text."
+            )
     except artist_art.NoChoice as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
 

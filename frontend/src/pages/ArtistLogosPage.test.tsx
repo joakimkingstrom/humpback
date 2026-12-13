@@ -45,10 +45,13 @@ function serve(owner = true, search = true, pick = 'popular') {
           chosen,
           note: null,
           pick,
+          round_shown: false,
         })
       if (call === 'POST /api/libraries/1/library/artists/99/fanart/pick-again') return json(null, 204)
+      if (call === 'POST /api/libraries/1/library/artists/99/fanart/text-logo') return new Response(new Blob(['png']), { status: 200 })
+      if (call === 'PUT /api/libraries/1/library/artists/99/fanart/round-shown') return json(null, 204)
       if (call === 'PUT /api/libraries/1/library/artists/99/fanart/logo') {
-        chosen = JSON.parse(text).id
+        chosen = JSON.parse(text).id ?? 'text'
         versions.unshift({ id: versions.length + 1, source: 'fanart', ref: chosen, by: 'joakim', at: '2026-12-13T10:00:00Z', view: null, kept: true })
         return json(null, 204)
       }
@@ -246,4 +249,25 @@ it('says when the web can’t be searched', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Header picture' }))
   expect(await screen.findByText(/needs the image search \(SearXNG\)/)).toBeInTheDocument()
   expect(screen.queryByLabelText('Search the web for pictures')).toBeNull()
+})
+
+it('writes a text logo and keeps the round picture on the page', async () => {
+  const calls = serve()
+  fireEvent.click(await screen.findByRole('switch', { name: 'Keep the round picture on this page' }))
+  // The artist's name, previewed in a font this server offers, then saved with the switch.
+  fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'PORTISHEAD' } })
+  await waitFor(() =>
+    expect(calls.find((c) => c.call.endsWith('/fanart/text-logo'))?.body).toMatchObject({ text: 'PORTISHEAD', rows: 1 }),
+  )
+  expect(changes(calls).filter((c) => !c.call.endsWith('/text-logo'))).toEqual([])
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() =>
+    expect(changes(calls).filter((c) => !c.call.endsWith('/text-logo'))).toEqual([
+      { call: 'PUT /api/libraries/1/library/artists/99/fanart/round-shown', body: { shown: true } },
+      {
+        call: 'PUT /api/libraries/1/library/artists/99/fanart/logo',
+        body: { text: expect.objectContaining({ text: 'PORTISHEAD' }) },
+      },
+    ]),
+  )
 })

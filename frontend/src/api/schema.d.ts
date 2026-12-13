@@ -4841,6 +4841,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/library/artists/{item_key}/fanart/text-logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Text Logo
+         * @description A text logo as it would be, before it's chosen. The server's owner only.
+         */
+        post: operations["preview_text_logo_api_libraries__library_id__library_artists__item_key__fanart_text_logo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/library/artists/{item_key}/fanart/round-shown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Show Artist Round
+         * @description Keep the artist's round picture on its page even for those who leave it off under a
+         *     header with a logo, or not. The server's owner only.
+         */
+        put: operations["show_artist_round_api_libraries__library_id__library_artists__item_key__fanart_round_shown_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/library/artists/{item_key}/fanart/pick-again": {
         parameters: {
             query?: never;
@@ -10852,6 +10893,12 @@ export interface components {
              */
             logo_chosen: boolean;
             /**
+             * Round Shown
+             * @description The round picture stays on the page even for those who leave it off under a header with a logo.
+             * @default false
+             */
+            round_shown: boolean;
+            /**
              * Version
              * @description Changes when the header picture or the logo does: for their addresses.
              * @default 0
@@ -11510,13 +11557,15 @@ export interface components {
         };
         /**
          * ChoiceIn
-         * @description One of fanart.tv's (`id`), or one the image search found (`token`).
+         * @description One of fanart.tv's (`id`), one the image search found (`token`, a header picture), or
+         *     a text logo made here (`text`, a logo).
          */
         ChoiceIn: {
             /** Id */
             id?: string | null;
             /** Token */
             token?: string | null;
+            text?: components["schemas"]["TextLogo"] | null;
         };
         /** ChoiceOut */
         ChoiceOut: {
@@ -11565,10 +11614,16 @@ export interface components {
             search: boolean;
             /**
              * Pick
-             * @description How it's picked where nobody chose: popular, random (of the most popular, each time the page opens) or shuffle (any of fanart.tv's, each time).
+             * @description How it's picked where nobody chose: popular, random (of the most popular, kept until picked again) or shuffle (any of fanart.tv's, as often as set).
              * @default popular
              */
             pick: string;
+            /**
+             * Round Shown
+             * @description The round picture stays on the page even for those who leave it off under a header with a logo.
+             * @default false
+             */
+            round_shown: boolean;
             /**
              * Zoom
              * @description A header picture: how far it's zoomed in.
@@ -19670,6 +19725,11 @@ export interface components {
              * @description The fewest times in a row (of those runs).
              */
             shortest: number;
+        };
+        /** RoundShownIn */
+        RoundShownIn: {
+            /** Shown */
+            shown: boolean;
         };
         /**
          * RoundVersionOut
@@ -31725,6 +31785,76 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AlbumCoverKeepIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_text_logo_api_libraries__library_id__library_artists__item_key__fanart_text_logo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TextLogo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    show_artist_round_api_libraries__library_id__library_artists__item_key__fanart_round_shown_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoundShownIn"];
             };
         };
         responses: {

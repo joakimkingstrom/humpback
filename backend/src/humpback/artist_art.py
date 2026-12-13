@@ -43,6 +43,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import hashlib
+import io
 import json
 import logging
 import random
@@ -62,6 +63,7 @@ from humpback.artwork import service as artwork
 from humpback.artwork.fetch import FetchError, fetch
 from humpback.artwork.images import ImageError
 from humpback.artwork.sources import Candidate, SourceError
+from humpback.artwork.text import TextLogo
 from humpback.config import Settings
 from humpback.db.instance import get_fanart_api_key
 from humpback.db.models import Artist, ArtistPictureCount, ArtistPictureVersion, User
@@ -89,6 +91,7 @@ FOUND = "search"  # (in the marker: one found by the image search)
 CHOICES = 24  # of an artist's pictures of one kind looked at, the most liked first
 PREVIEW = 400
 UPLOADED = "upload"
+TEXT = "text"  # (in the marker: a text logo made here)
 PICTURE_ID = re.compile(r"^\d{1,12}$")
 VERSIONS_KEPT = 10  # an artist's last versions of each kind that keep their whole picture
 VERSIONS_DAYS = 90  # and those younger than this
@@ -805,6 +808,67 @@ async def upload(
     await record(db, settings, mbid, kind, user_id)
 
 
+async def text_logo(
+    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, spec: TextLogo
+) -> bytes:
+    """A text logo, as a picture with a see-through background. NoChoice when the font
+    isn't offered here or can't be had."""
+    from humpback.artwork import text as texts
+    from humpback.db.instance import get_fonts
+
+    offered = {name for names in (await get_fonts(db)).values() for name in names}
+    if spec.font not in offered:
+        raise NoChoice(f"The font {spec.font!r} isn't offered here.")
+    try:
+        font = await texts.font_path(http, settings.data_dir / "fonts", spec.font)
+        img = await asyncio.to_thread(texts.render_text, spec, font)
+    except texts.FontError as exc:
+        raise NoChoice(str(exc)) from exc
+    out = io.BytesIO()
+    await asyncio.to_thread(img.save, out, "PNG")
+    return out.getvalue()
+
+
+async def choose_text(
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    settings: Settings,
+    artist: Artist,
+    spec: TextLogo,
+    user_id: int | None = None,
+) -> None:
+    """Make a text logo the artist's logo (locked). It stays here: only fanart.tv's are told."""
+    mbid = await _mbid(db, http, settings, artist)
+    await _keep(settings, mbid, "logo", await text_logo(db, http, settings, spec), TEXT)
+    await record(db, settings, mbid, "logo", user_id)
+
+
+def _round_shown(settings: Settings, mbid: str) -> Path:
+    return folder(settings) / f"{mbid}.round"
+
+
+def round_shown(settings: Settings, mbid: str | None) -> bool:
+    """The artist's round picture stays on its page even for those who leave it off under a
+    header with a logo (some logos read badly on some pictures)."""
+    return bool(mbid) and _round_shown(settings, str(mbid)).is_file()
+
+
+async def round_shown_for(
+    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, artist: Artist
+) -> bool:
+    return round_shown(settings, await _mbid(db, http, settings, artist))
+
+
+async def show_round(
+    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, artist: Artist, shown: bool
+) -> None:
+    mbid = await _mbid(db, http, settings, artist)
+    if shown:
+        await asyncio.to_thread(discover_art.save, _round_shown(settings, mbid), b"")
+    else:
+        await asyncio.to_thread(_round_shown(settings, mbid).unlink, missing_ok=True)
+
+
 async def unchoose(
     db: AsyncSession, http: httpx.AsyncClient, settings: Settings, artist: Artist, kind: Kind
 ) -> None:
@@ -848,7 +912,7 @@ def _source(marker: str) -> tuple[str, str | None]:
     """(source, fanart.tv's id) from what the marker says."""
     if PICTURE_ID.fullmatch(marker):
         return "fanart", marker
-    return (marker if marker in (FOUND, UPLOADED, ADOPTED) else UPLOADED), None
+    return (marker if marker in (FOUND, UPLOADED, ADOPTED, TEXT) else UPLOADED), None
 
 
 async def record(

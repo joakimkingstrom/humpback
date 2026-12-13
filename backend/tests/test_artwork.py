@@ -512,6 +512,58 @@ def counts_picked(counts: list[tuple[str, int, Any]]) -> list[tuple[str, Any]]:
 
 
 @pytest.mark.db
+async def test_a_text_logo_in_the_header_and_the_round_picture_kept(
+    app: FastAPI,
+    plex: FakePlex,
+    web: respx.MockRouter,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Any,
+) -> None:
+    monkeypatch.setattr(get_settings(), "data_dir", tmp_path)
+    bundled = ImageFont.load_default(200)
+    monkeypatch.setattr(text.ImageFont, "truetype", lambda *_a, **_k: bundled)
+    web.get("https://fonts.googleapis.com/css2").mock(
+        return_value=httpx.Response(
+            200, text="@font-face { src: url(https://fonts.gstatic.com/s/anton/v1/a.ttf); }"
+        )
+    )
+    web.get("https://fonts.gstatic.com/s/anton/v1/a.ttf").mock(
+        return_value=httpx.Response(200, content=b"ttf-bytes")
+    )
+    owner, sid = await setup(app, plex)
+    url = f"/api/libraries/{sid}/library/artists/100"
+    logo = {"text": "Radiohead", "font": "Anton", "color": "#ff0000"}
+
+    # Seen before it's chosen: on a see-through background.
+    seen = await owner.post(f"{url}/fanart/text-logo", json=logo, headers=CSRF)
+    assert seen.status_code == 200 and seen.headers["content-type"] == "image/png"
+    from humpback import artist_art
+
+    assert artist_art.see_through(seen.content)
+    unknown = await owner.post(
+        f"{url}/fanart/text-logo", json=logo | {"font": "Nope"}, headers=CSRF
+    )
+    assert unknown.status_code == 422
+
+    # Chosen: the logo, locked, kept as a version; not told to other servers.
+    got = await owner.put(f"{url}/fanart/logo", json={"text": logo}, headers=CSRF)
+    assert got.status_code == 204, got.text
+    artist = (await owner.get(url)).json()
+    assert artist["fanart"]["logo"] and artist["fanart"]["logo_chosen"]
+    versions = (await owner.get(f"{url}/fanart/logo/versions")).json()
+    assert [v["source"] for v in versions["versions"]] == ["text"]
+    assert artist_art.own_choices(get_settings()) == {}
+
+    # The round picture kept on the page, whatever each person's layout says.
+    assert artist["fanart"]["round_shown"] is False
+    put = await owner.put(f"{url}/fanart/round-shown", json={"shown": True}, headers=CSRF)
+    assert put.status_code == 204
+    assert (await owner.get(url)).json()["fanart"]["round_shown"] is True
+    await owner.put(f"{url}/fanart/round-shown", json={"shown": False}, headers=CSRF)
+    assert (await owner.get(url)).json()["fanart"]["round_shown"] is False
+
+
+@pytest.mark.db
 async def test_text_logo_preview(
     app: FastAPI,
     plex: FakePlex,

@@ -1639,7 +1639,7 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
     <div className={`flex flex-col gap-6 sm:flex-row ${play ? '' : 'mb-8'}`}>
       {/* (Play, when asked for in Settings: no round picture under a header that has the
           artist's picture and logo already.) */}
-      {!(play && hidePicture && heroPicture(a) && a.fanart?.logo) && (
+      {!(play && hidePicture && heroPicture(a) && a.fanart?.logo && !a.fanart.round_shown) && (
         <div className="relative w-40 shrink-0 self-center sm:self-start">
           <ArtistPictureView libraryId={libraryId} artist={a} className="w-full">
             <Artwork libraryId={libraryId} path={a.thumb} title={a.title} size={400} round className="w-full" />

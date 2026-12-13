@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { api, postRaw, unwrap, type Schemas } from './client'
 import { libraryKeys } from './library'
 
@@ -55,7 +56,8 @@ export type HeaderView = { spot: number | null; zoom: number; across: number }
 /** A header picture or logo to be: one listed (an id), one the search found (its token,
  * with the small copy to show), an upload, one chosen before (a version, with the part of it
  * that showed), or null: unlocked, picked by itself. */
-export type HeaderChoice = string | File | { token: string; thumb: string } | { version: number; view: HeaderView | null } | null
+export type HeaderChoice =
+  string | File | { token: string; thumb: string } | { version: number; view: HeaderView | null } | { text: Schemas['TextLogo'] } | null
 
 /** Everything chosen in the editor, kept in one go: the logo, the picture, then which part
  * of the picture shows. What's undefined stays as it is. */
@@ -70,6 +72,13 @@ export function useSaveHeader(libraryId: number, artist: number) {
         picture,
         picture.type || 'application/octet-stream',
       )
+    else if (typeof picture === 'object' && 'text' in picture && !(picture instanceof File))
+      await unwrap(
+        api.PUT('/api/libraries/{library_id}/library/artists/{item_key}/fanart/{kind}', {
+          ...path(libraryId, artist, kind),
+          body: { text: picture.text },
+        }),
+      )
     else if (typeof picture === 'object' && 'version' in picture)
       await unwrap(
         api.POST('/api/libraries/{library_id}/library/artists/{item_key}/fanart/{kind}/versions/{version_id}/use', {
@@ -80,12 +89,19 @@ export function useSaveHeader(libraryId: number, artist: number) {
       await unwrap(
         api.PUT('/api/libraries/{library_id}/library/artists/{item_key}/fanart/{kind}', {
           ...path(libraryId, artist, kind),
-          body: typeof picture === 'string' ? { id: picture } : { token: picture.token },
+          body: typeof picture === 'string' ? { id: picture } : { token: (picture as { token: string }).token },
         }),
       )
   }
   return useMutation({
-    mutationFn: async (to: { logo?: HeaderChoice; background?: HeaderChoice; view?: HeaderView }) => {
+    mutationFn: async (to: { logo?: HeaderChoice; background?: HeaderChoice; view?: HeaderView; round?: boolean }) => {
+      if (to.round !== undefined)
+        await unwrap(
+          api.PUT('/api/libraries/{library_id}/library/artists/{item_key}/fanart/round-shown', {
+            params: { path: { library_id: libraryId, item_key: artist } },
+            body: { shown: to.round },
+          }),
+        )
       if (to.logo !== undefined) await put('logo', to.logo)
       if (to.background !== undefined) await put('background', to.background)
       if (to.view !== undefined)
@@ -120,4 +136,32 @@ export function usePickHeaderAgain(libraryId: number, artist: number) {
       void qc.invalidateQueries({ queryKey: libraryKeys.library(libraryId) })
     },
   })
+}
+
+/** A text logo as it would be, as an address to show it from (null: none yet). Asked for a
+ * moment after the last change. */
+export function useTextLogoUrl(libraryId: number, artist: number, spec: Schemas['TextLogo'] | null) {
+  const [url, setUrl] = useState<string | null>(null)
+  const wanted = spec ? JSON.stringify(spec) : null
+  useEffect(() => {
+    if (!wanted) return
+    let gone = false
+    let made: string | null = null
+    const timer = window.setTimeout(async () => {
+      const got = await fetch(`/api/libraries/${libraryId}/library/artists/${artist}/fanart/text-logo`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'X-Humpback': '1' },
+        body: wanted,
+      })
+      if (gone || !got.ok || typeof URL.createObjectURL !== 'function') return
+      made = URL.createObjectURL(await got.blob())
+      setUrl(made)
+    }, 300)
+    return () => {
+      gone = true
+      window.clearTimeout(timer)
+      if (made) URL.revokeObjectURL(made)
+    }
+  }, [libraryId, artist, wanted])
+  return wanted ? url : null
 }

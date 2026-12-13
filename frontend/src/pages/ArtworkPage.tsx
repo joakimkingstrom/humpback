@@ -1,9 +1,8 @@
-import { useDeferredValue, useId, useState, type ReactNode } from 'react'
+import { useDeferredValue, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { imageUrl } from '../api/library'
 import { Lightbox, Zoomable } from '../components/Lightbox'
 import { ColorPicker, FilePicker, Slider } from '../components/controls'
-import { FontPicker } from '../components/FontPicker'
 import { Select } from '../components/Select'
 import { ResultStrip } from '../components/ResultStrip'
 import { Tooltip } from '../components/Tooltip'
@@ -44,6 +43,7 @@ import { AlbumCovers } from './AlbumCoversPage'
 import { useFillHeight } from '../fillHeight'
 import { formatCount, formatDate, formatRelative } from '../format'
 import { LockIcon, PickAgainIcon } from './ArtistLogosPage'
+import { TextLogoForm } from '../components/TextLogoForm'
 import { useRangeSelection } from '../selection'
 import { Segmented } from '../components/Segmented'
 
@@ -456,7 +456,7 @@ export function ArtistEditor({
           {tab === 'upload' ? (
             <UploadTab libraryId={libraryId} onUploaded={(id) => choose({ kind: 'upload', upload_id: id })} />
           ) : tab === 'text' ? (
-            <TextTab artist={artist} onChange={(text) => choose({ kind: 'text', text })} />
+            <TextLogoForm title={artist.title} onChange={(text) => choose({ kind: 'text', text })} />
           ) : tab === 'before' ? (
             <RoundVersions libraryId={libraryId} artist={artist} onUsed={() => setNotice('Saved.')} />
           ) : (
@@ -679,82 +679,6 @@ function UploadTab({ libraryId, onUploaded }: { libraryId: number; onUploaded: (
       {upload.isPending && <Spinner small />}
       {upload.isError && <Notice tone="error">{errorMessage(upload.error)}</Notice>}
       {upload.isSuccess && <p className="text-sm text-ok">Uploaded. Adjust it on the right.</p>}
-    </div>
-  )
-}
-
-function TextTab({ artist, onChange }: { artist: Artist; onChange: (text: Schemas['TextLogo']) => void }) {
-  const fonts = useFonts()
-  const ids = useId()
-  const [spec, setSpec] = useState<Schemas['TextLogo']>({
-    text: artist.title,
-    font: 'Anton',
-    rows: 1,
-    color: '#ffffff',
-    case: 'none',
-  })
-  // Admins choose the fonts: fall back to the first one if the default isn't offered.
-  const offered = (fonts.data ?? []).flatMap((g) => g.fonts)
-  const font = offered.length === 0 || offered.includes(spec.font) ? spec.font : offered[0]
-  const update = (p: Partial<Schemas['TextLogo']>) => {
-    const next = { ...spec, font, ...p }
-    setSpec(next)
-    if (next.text.trim()) onChange(next)
-  }
-  const field = `w-full ${fieldClass}`
-  // (The settings beside the fonts on a wide window, so the row needn't scroll.)
-  return (
-    <div className="grid gap-x-5 gap-y-3 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
-      <div className="grid content-start gap-3 sm:grid-cols-3">
-        <label className="sm:col-span-3">
-          <span className="mb-1 block text-sm font-medium">Text</span>
-          <input value={spec.text} maxLength={120} onChange={(e) => update({ text: e.target.value })} className={field} />
-        </label>
-        <div>
-          <span id={`${ids}-rows`} className="mb-1 block text-sm font-medium">
-            Lines
-          </span>
-          <Select
-            labelledBy={`${ids}-rows`}
-            className="w-full"
-            value={spec.rows ?? 1}
-            onChange={(rows) => update({ rows })}
-            options={[1, 2, 3, 4].map((n) => ({ value: n, label: String(n) }))}
-          />
-        </div>
-        <div>
-          <span id={`${ids}-case`} className="mb-1 block text-sm font-medium">
-            Case
-          </span>
-          <Select
-            labelledBy={`${ids}-case`}
-            className="w-full"
-            value={spec.case ?? 'none'}
-            onChange={(c) => update({ case: c })}
-            options={[
-              { value: 'none' as const, label: 'As written' },
-              { value: 'upper' as const, label: 'UPPER CASE' },
-              { value: 'lower' as const, label: 'lower case' },
-            ]}
-          />
-        </div>
-        <div>
-          <span className="mb-1 block text-sm font-medium">Colour</span>
-          <ColorPicker label="Text colour" value={spec.color ?? '#ffffff'} onChange={(color) => update({ color })} />
-        </div>
-        <div className="sm:col-span-3">
-          <button type="button" className="text-sm text-accent" onClick={() => update({})}>
-            Preview this text
-          </button>
-          <p className="mt-1 text-xs text-muted">Fonts are downloaded from Google Fonts the first time they're used.</p>
-        </div>
-      </div>
-      <div>
-        <span id={`${ids}-font`} className="mb-1 block text-sm font-medium">
-          Font
-        </span>
-        <FontPicker value={font} onChange={(f) => update({ font: f })} height="max-h-44" />
-      </div>
     </div>
   )
 }

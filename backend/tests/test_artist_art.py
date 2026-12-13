@@ -70,6 +70,7 @@ async def test_artist_fanart(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
         "logo_chosen": False,
         "version": 0,
         "spot": None,
+        "round_shown": False,
     }
 
     async with get_sessionmaker()() as db:
@@ -94,7 +95,7 @@ async def test_artist_fanart(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
     assert seen.pop("version") > 0
     assert seen == {
         "background": True, "logo": True, "background_chosen": False, "logo_chosen": False,
-        "spot": None,
+        "spot": None, "round_shown": False,
     }  # fmt: skip
     assert (await owner.get(f"{url}/poster")).status_code == 422
     assert (
@@ -160,6 +161,7 @@ async def test_the_owner_chooses_an_artists_logo(
         "choices": [{"id": "11", "likes": 9, "servers": 0}, {"id": "12", "likes": 2, "servers": 0}],
         "chosen": None,
         "pick": "popular",
+        "round_shown": False,
         "note": None,
         "spot": None,
         "search": False,
@@ -209,6 +211,7 @@ async def test_the_owner_chooses_an_artists_logo(
         "choices": [{"id": "21", "likes": 3, "servers": 0}],
         "chosen": None,
         "pick": "popular",
+        "round_shown": False,
         "note": None,
         "spot": None,
         "search": False,
@@ -370,6 +373,7 @@ async def test_an_artist_without_a_musicbrainz_id_keeps_uploads(
         "logo_chosen": False,
         "version": 0,
         "spot": None,
+        "round_shown": False,
     }
 
     done = await owner.post(f"{url}/background", content=picture("JPEG", (1920, 1080)), headers=raw)

@@ -5,6 +5,7 @@ import {
   useHeaderVersions,
   usePickHeaderAgain,
   useSaveHeader,
+  useTextLogoUrl,
   type HeaderChoice,
   type HeaderPicture,
   type HeaderView,
@@ -15,6 +16,8 @@ import { HERO_LOGO, heroBase, heroMostZoom, heroPosition, heroStart, heroSteps, 
 import { FilePicker } from '../components/controls'
 import { Dialog } from '../components/Dialog'
 import { Segmented } from '../components/Segmented'
+import { SwitchRow } from '../components/Switch'
+import { TextLogoForm } from '../components/TextLogoForm'
 import { Tooltip } from '../components/Tooltip'
 import { fieldClass } from '../components/looks'
 import { Button, Help, Notice, Spinner } from '../components/ui'
@@ -297,6 +300,16 @@ function Choices({
               Searching the web for pictures needs the image search (SearXNG), which isn’t set up on this server or is switched off.
             </p>
           )}
+        </div>
+      )}
+      {kind === 'logo' && (
+        <div className="space-y-2">
+          <p className="font-medium">
+            <Help text="A logo of the artist’s name in one of this server’s fonts. It stays on this server: only fanart.tv’s are counted on others.">
+              Write one
+            </Help>
+          </p>
+          <TextLogoForm title={title} onChange={(text) => onPick({ text })} />
         </div>
       )}
       <FilePicker accept={words.accept} label={words.upload} hint={words.hint} onFile={onPick} />
@@ -589,6 +602,9 @@ export function ArtistHeaderChooser({
   const fanart = `/api/libraries/${libraryId}/library/artists/${artist}/fanart`
   const pictureFile = useFileUrl(picture instanceof File ? picture : null)
   const logoFile = useFileUrl(logo instanceof File ? logo : null)
+  const logoText = useTextLogoUrl(libraryId, artist, logo && typeof logo === 'object' && !(logo instanceof File) && 'text' in logo ? logo.text : null)
+  // Whether the round picture stays on the page under this header (undefined: as it is).
+  const [round, setRound] = useState<boolean | undefined>(undefined)
   // The picture the header has, whole: one chosen for it, else the library's own, else
   // fanart.tv's. One picked here comes first. (Back to the most liked: seen once saved.)
   const own = libraryPicture && !background.data?.chosen ? libraryPicture : null
@@ -613,6 +629,8 @@ export function ArtistHeaderChooser({
         ? `${fanart}/logo/choices/${logo}`
         : logoVersion !== null
           ? `${fanart}/logo/versions/${logoVersion}`
+        : logo && typeof logo === 'object' && !(logo instanceof File) && 'text' in logo
+          ? logoText
         : logo === null
           ? null
           : logos.dataUpdatedAt > 0
@@ -623,7 +641,7 @@ export function ArtistHeaderChooser({
     picture !== undefined || !background.data
       ? AS_IT_IS
       : { spot: background.data.spot ?? null, zoom: background.data.zoom ?? 1, across: background.data.across ?? 0.5 }
-  const changed = logo !== undefined || picture !== undefined || view !== undefined
+  const changed = logo !== undefined || picture !== undefined || view !== undefined || round !== undefined
   // (In a dialog the buttons stay under what scrolls; on a page they stick to its foot.)
   return (
     <div className={onDone ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4'}>
@@ -638,6 +656,14 @@ export function ArtistHeaderChooser({
           ]}
           onChange={setKind}
         />
+        {kind === 'logo' && (
+          <SwitchRow
+            label="Keep the round picture on this page"
+            help="For everyone, even those who leave it off under a header with a logo (Settings → Play → Layout): some logos read badly on some pictures."
+            on={round ?? logos.data?.round_shown ?? false}
+            onChange={setRound}
+          />
+        )}
         <Choices
           key={kind}
           libraryId={libraryId}
@@ -666,6 +692,7 @@ export function ArtistHeaderChooser({
               setLogo(undefined)
               setPicture(undefined)
               setView(undefined)
+              setRound(undefined)
               onDone?.()
             }}
           >
@@ -678,12 +705,13 @@ export function ArtistHeaderChooser({
           onClick={() =>
             save.mutate(
               // (A picture's part is kept after the picture: a new picture starts with none.)
-              { logo, background: picture, view },
+              { logo, background: picture, view, round },
               {
                 onSuccess: () => {
                   setLogo(undefined)
                   setPicture(undefined)
                   setView(undefined)
+                  setRound(undefined)
                   onDone?.()
                 },
               },
