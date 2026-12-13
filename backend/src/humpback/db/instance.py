@@ -18,7 +18,13 @@ WORKER_HEARTBEAT_KEY = "worker_heartbeat"
 
 
 async def _get(db: AsyncSession, key: str) -> dict[str, Any] | None:
-    row = await db.scalar(select(InstanceSetting).where(InstanceSetting.key == key))
+    # (Read afresh: a value put in this session is written past the ORM, so the copy it may
+    # hold from before would be stale.)
+    row = await db.scalar(
+        select(InstanceSetting)
+        .where(InstanceSetting.key == key)
+        .execution_options(populate_existing=True)
+    )
     return row.value if row else None
 
 
