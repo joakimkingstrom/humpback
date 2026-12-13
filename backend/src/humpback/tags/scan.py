@@ -666,18 +666,24 @@ async def run_scan(db: AsyncSession, scan_id: int) -> None:
         stats = _summed([await _scan(db, scan, server, place, scope) for place in todo])
         if server.kind == own_library.KIND and (scope is None or stats.get("changed")):
             took = _Took()
-            # A library of our own: the files just read are the library.
-            stats |= {f"library_{k}": v for k, v in (await own_library.build(db, server)).items()}
-            took.step("library")
-            # (What's taken in from lookups and paired servers lies on top of the tags.)
             from humpback import take_in
 
-            await take_in.settle(db, server)
-            took.step("metadata")
-            stats["covers_kept"] = await own_library.keep_covers(
-                db, server, get_settings().data_dir
-            )
-            took.step("covers")
+            # (Settings changed while this ran are applied again, once.)
+            for _ in range(2):
+                settings = await own_library.applied(db)
+                # A library of our own: the files just read are the library.
+                built = await own_library.build(db, server)
+                stats |= {f"library_{k}": v for k, v in built.items()}
+                took.step("library")
+                # (What's taken in from lookups and paired servers lies on top of the tags.)
+                await take_in.settle(db, server)
+                took.step("metadata")
+                stats["covers_kept"] = await own_library.keep_covers(
+                    db, server, get_settings().data_dir
+                )
+                took.step("covers")
+                if await own_library.applied(db) == settings:
+                    break
             stats |= took.steps
             if stats.get("library_removed"):
                 # A track that's gone from the folder may be one a paired server shares:

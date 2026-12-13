@@ -995,9 +995,20 @@ async def keep_covers(db: AsyncSession, server: Library, data_dir: Path) -> int:
     await db.commit()  # (the connection goes back while the pictures are read)
     # (Whole paths, so under no folder in particular.)
     made = await asyncio.to_thread(_keep, Path("/"), data_dir, list(todo.values()), px, again)
-    await put_instance_value(db, SETTINGS, settings | {"cover_px": px, "covers_at": px})
+    # (Only what was made: the size may have been changed meanwhile, and then they're made
+    # again: `applied`.)
+    latest = await get_instance_value(db, SETTINGS) or {}
+    await put_instance_value(
+        db, SETTINGS, latest | {"cover_px": latest.get("cover_px", px), "covers_at": px}
+    )
     await db.commit()
     return made
+
+
+async def applied(db: AsyncSession) -> tuple[bool, int]:
+    """The settings the end of a scan applies (which artist's picture comes first, and the
+    covers' size): when they're changed while it runs, it applies them again."""
+    return await plex_pictures_first(db), await cover_px(db)
 
 
 async def connect(

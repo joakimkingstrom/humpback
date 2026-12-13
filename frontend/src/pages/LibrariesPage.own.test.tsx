@@ -115,9 +115,13 @@ it('keeps the covers at the size an admin picks, made again as the folder is rea
   show()
   fireEvent.click(await screen.findByRole('button', { name: /Album artwork max size/ }))
   fireEvent.click(await screen.findByRole('option', { name: 'Original size' }))
-  await waitFor(() => expect(asked).toEqual([{ method: 'PUT', path: '/api/own-library', body: { folder: '/music', cover_px: 0 } }]))
-  // (While it reads, the size is shown, dimmed, and not changed.)
-  await waitFor(() => expect(screen.getByRole('button', { name: /Album artwork max size.*Original size/ })).toBeDisabled())
+  await waitFor(() => expect(asked).toEqual([{ method: 'PUT', path: '/api/own-library/settings', body: { cover_px: 0 } }]))
+  // While it reads, the size can still be changed: the scan applies it once the files are read.
+  const size = await screen.findByRole('button', { name: /Album artwork max size.*Original size/ })
+  await waitFor(() => expect(size).toBeEnabled())
+  fireEvent.click(size)
+  fireEvent.click(await screen.findByRole('option', { name: '1500 pixels' }))
+  await waitFor(() => expect(asked.at(-1)).toEqual({ method: 'PUT', path: '/api/own-library/settings', body: { cover_px: 1500 } }))
 })
 
 it('offers the import from Plex as a window of its own, and says when it was last done', async () => {

@@ -29,6 +29,7 @@ from humpback.api.schemas.library import (
     OwnImportMineOut,
     OwnImportUnpairedOut,
     OwnImportUnpairedTrack,
+    OwnSettingsIn,
 )
 from humpback.db.models import FileScan, Library, LibraryConnection, MediaFile
 
@@ -131,6 +132,27 @@ async def set_up(body: OwnLibraryIn, db: DbDep, _: AdminDep) -> OwnLibraryOut:
         await own_library.set_artist_pictures(db, body.artist_pictures)
     await db.commit()
     await _scan(db, server)
+    return await _out(db, server)
+
+
+@router.put("/settings", response_model=OwnLibraryOut)
+async def set_settings(body: OwnSettingsIn, db: DbDep, _: AdminDep) -> OwnLibraryOut:
+    """The size covers are kept at, and which artist's picture comes first. Both are applied
+    at the end of a scan, after the files are read: one under way picks them up; otherwise
+    one is started (it reads only new and changed files)."""
+    server = await _library(db)
+    changed = False
+    if body.cover_px is not None and body.cover_px != await own_library.cover_px(db):
+        await own_library.set_cover_px(db, body.cover_px)
+        changed = True
+    if body.artist_pictures is not None:
+        first = "plex" if await own_library.plex_pictures_first(db) else "folder"
+        if body.artist_pictures != first:
+            await own_library.set_artist_pictures(db, body.artist_pictures)
+            changed = True
+    await db.commit()
+    if changed:
+        await _scan(db, server)  # (nothing while one is under way: that one applies them)
     return await _out(db, server)
 
 

@@ -14,6 +14,7 @@ import {
   useMe,
   useOwnLibrary,
   useReadOwnLibrary,
+  useSetOwnSettings,
   useSections,
   useSelectSections,
   useLibraries,
@@ -263,11 +264,11 @@ export function OwnFolderCard({ server, title }: { server?: Schemas['LibraryOut'
 export function OwnLibraryCard({ children }: { children?: ReactNode }) {
   const admin = Boolean(useMe().data?.is_admin)
   const library = useOwnLibrary(admin)
-  const read = useReadOwnLibrary()
+  const set = useSetOwnSettings()
   const now = library.data
   const folder = now?.folder
   if (!admin || !folder) return null
-  const busy = now?.scan_status === 'queued' || now?.scan_status === 'running'
+  // (Changeable while the folder's read: the scan applies them once the files are read.)
   return (
     <Card title="Folder settings">
       <div className="space-y-4">
@@ -280,14 +281,13 @@ export function OwnLibraryCard({ children }: { children?: ReactNode }) {
                 </Help>
               </span>
             </span>
-            {/* (Changed once the folder's been read: the scan under way makes them.) */}
             <Select
               value={(now?.cover_px ?? 1000) as CoverPx}
               options={COVER_SIZES}
-              onChange={(cover_px) => read.mutate({ folder: folder, cover_px })}
+              onChange={(cover_px) => set.mutate({ cover_px })}
               labelledBy="own-cover-size"
               size="sm"
-              disabled={busy}
+              disabled={set.isPending}
             />
           </div>
         }
@@ -303,14 +303,14 @@ export function OwnLibraryCard({ children }: { children?: ReactNode }) {
             <Select
               value={now?.artist_pictures ?? 'folder'}
               options={ARTIST_PICTURES}
-              onChange={(artist_pictures) => read.mutate({ folder: folder, artist_pictures })}
+              onChange={(artist_pictures) => set.mutate({ artist_pictures })}
               labelledBy="own-artist-pictures"
               size="sm"
-              disabled={busy}
+              disabled={set.isPending}
             />
           </div>
         }
-        {read.isError && <Notice tone="error">{errorMessage(read.error)}</Notice>}
+        {set.isError && <Notice tone="error">{errorMessage(set.error)}</Notice>}
         {children}
       </div>
     </Card>

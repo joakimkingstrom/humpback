@@ -6229,6 +6229,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/own-library/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Settings
+         * @description The size covers are kept at, and which artist's picture comes first. Both are applied
+         *     at the end of a scan, after the files are read: one under way picks them up; otherwise
+         *     one is started (it reads only new and changed files).
+         */
+        put: operations["set_settings_api_own_library_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/own-library/picture-pick": {
         parameters: {
             query?: never;
@@ -17441,6 +17463,22 @@ export interface components {
              * @enum {integer}
              */
             scan_every: 1 | 6 | 24;
+        };
+        /**
+         * OwnSettingsIn
+         * @description The library's own settings, changed without pointing it anywhere.
+         */
+        OwnSettingsIn: {
+            /**
+             * Cover Px
+             * @description The size covers are kept at for showing large, in pixels on the longest side; 0: as large as the pictures are. None: as it is.
+             */
+            cover_px?: (0 | 600 | 1000 | 1500 | 2000 | 3000) | null;
+            /**
+             * Artist Pictures
+             * @description Which comes first, an artist.jpg in the folder or a picture brought over from Plex. None: as it is.
+             */
+            artist_pictures?: ("folder" | "plex") | null;
         };
         /** PairIn */
         PairIn: {
@@ -34302,6 +34340,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OwnLibraryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnLibraryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_settings_api_own_library_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnSettingsIn"];
             };
         };
         responses: {

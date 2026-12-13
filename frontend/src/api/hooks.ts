@@ -123,6 +123,16 @@ export function useReadOwnLibrary() {
   })
 }
 
+/** The library's own settings (the covers' size, which artist's picture comes first),
+ * changed without pointing it anywhere: a scan under way applies them, else one starts. */
+export function useSetOwnSettings() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Schemas['OwnSettingsIn']) => unwrap(api.PUT('/api/own-library/settings', { body })),
+    onSuccess: (data) => qc.setQueryData(keys.ownLibrary, data),
+  })
+}
+
 /** How an artist's header picture and logo are picked where nobody here chose them. */
 export function useSetPicturePick() {
   const qc = useQueryClient()

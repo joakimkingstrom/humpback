@@ -12,7 +12,7 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import delete, select, text, update
+from sqlalchemy import delete, func, select, text, update
 
 from humpback import own_import, own_library, take_in
 from humpback.config import get_settings
@@ -166,6 +166,33 @@ async def test_the_folders_files_become_a_library(
         " WHERE s.kind = 'plex'"
     )
     assert plex_tracks[0][0] == 6
+
+
+@pytest.mark.db
+async def test_a_setting_changed_while_the_scan_ends_is_applied_by_it(
+    app: FastAPI, plex: FakePlex, folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The cover size changed after the scan began making covers: it makes them again, at the
+    new size, before it's done."""
+    from humpback import own_library
+
+    owner, _ = await owner_with_library(app, plex)
+    await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
+    sizes: list[int] = []
+    keep = own_library.keep_covers
+
+    async def keep_covers(db: Any, server: Any, data_dir: Path) -> int:
+        sizes.append(await own_library.cover_px(db))
+        made = await keep(db, server, data_dir)
+        if len(sizes) == 1:
+            await own_library.set_cover_px(db, 600)  # (as an admin would, meanwhile)
+            await db.commit()
+        return made
+
+    monkeypatch.setattr(own_library, "keep_covers", keep_covers)
+    found = await _scanned(owner)
+    assert found["scan_status"] == "succeeded"
+    assert sizes == [1000, 600] and found["cover_px"] == 600
 
 
 @pytest.mark.db
@@ -430,11 +457,21 @@ async def test_everyone_sees_it_with_the_covers_from_the_files(
             assert Image.open(BytesIO(got.content)).size == (side, side)
     # Kept as large as they are, when the admin says so: made again by the scan that starts.
     assert (await owner.get(URL)).json()["cover_px"] == 1000
-    bad = await owner.put(URL, json={"folder": str(folder), "cover_px": 1234}, headers=CSRF)
+    bad = await owner.put(f"{URL}/settings", json={"cover_px": 1234}, headers=CSRF)
     assert bad.status_code == 422
-    put = await owner.put(URL, json={"folder": str(folder), "cover_px": 0}, headers=CSRF)
+    # (Changed by itself, without pointing the library anywhere: a scan starts that applies it,
+    # and changing it again while that one waits starts no other.)
+    put = await owner.put(f"{URL}/settings", json={"cover_px": 600}, headers=CSRF)
+    assert put.json()["cover_px"] == 600 and put.json()["scan_status"] == "queued"
+    put = await owner.put(f"{URL}/settings", json={"cover_px": 0}, headers=CSRF)
     assert put.json()["cover_px"] == 0
+    async with get_sessionmaker()() as db:
+        waiting = await db.scalar(
+            select(func.count()).select_from(FileScan).where(FileScan.status == "queued")
+        )
+    assert waiting == 1
     await _scanned(owner)
+    assert (await owner.get(URL)).json()["cover_px"] == 0  # (not put back by the scan)
     full = await friend.get(image, params={"path": albums["OK Computer"]["thumb"], "size": 1000})
     assert Image.open(BytesIO(full.content)).size == (1600, 1600)
     for size, side in ((128, 300), (600, 600)):  # (smaller where less is asked for)
@@ -813,9 +850,7 @@ async def test_ratings_and_plays_come_over_from_plex(
     assert (await _scanned(owner))["artist_pictures"] == "folder"
     from_plex = {thumb for thumb, _ in shown}
     assert not from_plex & {thumb for thumb, _ in await _rows(pictures.format(ours))}
-    chosen = await owner.put(
-        URL, json={"folder": str(folder), "artist_pictures": "plex"}, headers=CSRF
-    )
+    chosen = await owner.put(f"{URL}/settings", json={"artist_pictures": "plex"}, headers=CSRF)
     assert chosen.status_code == 200, chosen.text
     assert (await _scanned(owner))["artist_pictures"] == "plex"
     assert {thumb for thumb, _ in await _rows(pictures.format(ours))} == from_plex

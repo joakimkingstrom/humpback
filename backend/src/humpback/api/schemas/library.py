@@ -586,6 +586,21 @@ class SonicDialSetOut(BaseModel):
 SonicDialName = Literal["heavy", "energy"]
 
 
+class OwnSettingsIn(BaseModel):
+    """The library's own settings, changed without pointing it anywhere."""
+
+    cover_px: Literal[0, 600, 1000, 1500, 2000, 3000] | None = Field(
+        default=None,
+        description="The size covers are kept at for showing large, in pixels on the longest "
+        "side; 0: as large as the pictures are. None: as it is.",
+    )
+    artist_pictures: Literal["folder", "plex"] | None = Field(
+        default=None,
+        description="Which comes first, an artist.jpg in the folder or a picture brought "
+        "over from Plex. None: as it is.",
+    )
+
+
 class OwnLibraryIn(BaseModel):
     folder: str = Field(
         min_length=2, max_length=1024, description="The music folder, as the worker sees it."

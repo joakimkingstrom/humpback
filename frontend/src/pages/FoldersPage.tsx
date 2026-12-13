@@ -6,6 +6,7 @@ import {
   useMusicFolder,
   useOwnLibrary,
   useReadOwnLibrary,
+  useSetOwnSettings,
   useSetPicturePick,
   useWriteAlbumCovers,
   useWriteArtistPictures,
@@ -151,6 +152,8 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
   const read = useReadOwnLibrary()
   const change = useMusicFolder()
   const [path, setPath] = useState('')
+  // (Another folder: its field shows once "Add new folder" is pressed.)
+  const [adding, setAdding] = useState(false)
   const [open, setOpen] = useState<number | null>(null)
   const [ask, confirm] = useConfirm()
   const folders = now?.folders ?? []
@@ -161,6 +164,13 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
     <Card
       help="The library is read straight from the music folders, by the files’ tags. Everyone here sees it, plays from it, and has their own ratings and plays on it. Several folders make one library: an artist with albums in two is one artist, and when two have the same track of the same release, the earlier folder’s file is the one played."
       title="Folders"
+      action={
+        folders.length > 0 && (
+          <Button size="sm" aria-expanded={adding} onClick={() => setAdding((on) => !on)} disabled={busy && !adding}>
+            Add new folder
+          </Button>
+        )
+      }
     >
       <div className="space-y-4 text-sm">
         {library.isPending ? (
@@ -226,42 +236,71 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
                 ))}
               </ul>
             )}
-            <form
-              className="flex flex-wrap items-end gap-2"
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (!fits) return
-                if (folders.length === 0) read.mutate({ folder: typed }, { onSuccess: () => setPath('') })
-                else change.mutate({ path: typed }, { onSuccess: () => setPath('') })
-              }}
-            >
-              <label className="min-w-0 flex-1">
-                <span className="mb-1 block font-medium">
-                  {folders.length === 0 ? 'The music folder, as the worker sees it' : 'Another folder, as the worker sees it'}
-                </span>
-                <Tooltip content={MOUNT} className="w-full">
-                  <input
-                    type="text"
-                    value={path}
-                    placeholder={folders.length === 0 ? '/music' : '/music2'}
-                    spellCheck={false}
-                    autoComplete="off"
-                    onChange={(e) => setPath(e.target.value)}
-                    className={`w-full font-mono ${fieldClass}`}
-                  />
+            {folders.length === 0 ? (
+              <form
+                className="flex flex-wrap items-end gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  if (fits) read.mutate({ folder: typed }, { onSuccess: () => setPath('') })
+                }}
+              >
+                <label className="min-w-0 flex-1">
+                  <span className="mb-1 block font-medium">The music folder, as the worker sees it</span>
+                  <Tooltip content={MOUNT} className="w-full">
+                    <input
+                      type="text"
+                      value={path}
+                      placeholder="/music"
+                      spellCheck={false}
+                      autoComplete="off"
+                      onChange={(e) => setPath(e.target.value)}
+                      className={`w-full font-mono ${fieldClass}`}
+                    />
+                  </Tooltip>
+                </label>
+                <Tooltip content={MOUNT}>
+                  <Button type="submit" variant="primary" disabled={!fits || busy} busy={read.isPending}>
+                    Read the folder
+                  </Button>
                 </Tooltip>
-              </label>
-              <Tooltip content={MOUNT}>
-                <Button
-                  type="submit"
-                  variant={folders.length === 0 ? 'primary' : undefined}
-                  disabled={!fits || busy}
-                  busy={change.isPending || (folders.length === 0 && read.isPending)}
+              </form>
+            ) : (
+              adding && (
+                <form
+                  className="flex flex-wrap items-center gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    if (fits)
+                      change.mutate(
+                        { path: typed },
+                        {
+                          onSuccess: () => {
+                            setPath('')
+                            setAdding(false)
+                          },
+                        },
+                      )
+                  }}
                 >
-                  {folders.length === 0 ? 'Read the folder' : 'Add folder'}
-                </Button>
-              </Tooltip>
-            </form>
+                  <Tooltip content={MOUNT} className="min-w-0 flex-1">
+                    <input
+                      type="text"
+                      value={path}
+                      aria-label="The new folder, as the worker sees it"
+                      placeholder="/music2"
+                      spellCheck={false}
+                      autoComplete="off"
+                      autoFocus
+                      onChange={(e) => setPath(e.target.value)}
+                      className={`w-full font-mono ${fieldClass}`}
+                    />
+                  </Tooltip>
+                  <Button type="submit" variant="primary" disabled={!fits || busy} busy={change.isPending}>
+                    Add
+                  </Button>
+                </form>
+              )
+            )}
             {busy ? (
               <ScanProgress active={summary?.active} status={now?.scan_status} progress={now?.scan_progress} />
             ) : (
@@ -291,12 +330,14 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
             {folders.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span id="own-scan-every">
-                  <span className="block font-medium">Scan automatically</span>
-                  <span className="block text-muted">
-                    {folders.some((f) => f.scan_auto)
-                      ? 'How often the folders scanned automatically are read again.'
-                      : 'No folder is scanned automatically: turn it on in a folder’s settings.'}
+                  <span className="block font-medium">
+                    <Help text="Every file is looked at, and the new and changed ones are read. Files added, taken out or renamed are picked up within a minute anyway, from the folders’ dates: this finds what that can’t, such as tags changed by another program. Only folders set to be scanned automatically.">
+                      How often folders are re-scanned
+                    </Help>
                   </span>
+                  {!folders.some((f) => f.scan_auto) && (
+                    <span className="block text-muted">No folder is scanned automatically: turn it on in a folder’s settings.</span>
+                  )}
                 </span>
                 <Select
                   value={(now?.scan_every ?? 24) as 1 | 6 | 24}
@@ -356,7 +397,7 @@ const PICTURE_PICKS: { value: NonNullable<Schemas['PicturePickIn']['pick']>; lab
  * artist.jpg in the artist's folder. */
 export function PicturesCard({ libraryId }: { libraryId: number }) {
   const library = useOwnLibrary(true)
-  const read = useReadOwnLibrary()
+  const set = useSetOwnSettings()
   const saving = useFolderSettings(libraryId)
   const setSaving = useSetFolderSettings(libraryId)
   const setPick = useSetPicturePick()
@@ -364,7 +405,6 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
   const pick = now?.picture_pick ?? 'popular'
   const folder = now?.folder
   if (!folder) return null
-  const busy = now.scan_status === 'queued' || now.scan_status === 'running'
   return (
     <Card title="Pictures">
       <div className="space-y-4 text-sm">
@@ -376,14 +416,14 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
               </Help>
             </span>
           </span>
-          {/* (Changed once the folder's been read: the scan under way makes them.) */}
+          {/* (Changeable while the folder's read: the scan applies it once the files are read.) */}
           <Select
             value={(now.cover_px ?? 1000) as CoverPx}
             options={COVER_SIZES}
-            onChange={(cover_px) => read.mutate({ folder, cover_px })}
+            onChange={(cover_px) => set.mutate({ cover_px })}
             labelledBy="own-cover-size"
             size="sm"
-            disabled={busy}
+            disabled={set.isPending}
           />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -397,10 +437,10 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
           <Select
             value={now.artist_pictures ?? 'folder'}
             options={ARTIST_PICTURES}
-            onChange={(artist_pictures) => read.mutate({ folder, artist_pictures })}
+            onChange={(artist_pictures) => set.mutate({ artist_pictures })}
             labelledBy="own-artist-pictures"
             size="sm"
-            disabled={busy}
+            disabled={set.isPending}
           />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -467,7 +507,7 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
             }
           />
         </div>
-        {read.isError && <Notice tone="error">{errorMessage(read.error)}</Notice>}
+        {set.isError && <Notice tone="error">{errorMessage(set.error)}</Notice>}
         {setSaving.isError && <Notice tone="error">{errorMessage(setSaving.error)}</Notice>}
         {setPick.isError && <Notice tone="error">{errorMessage(setPick.error)}</Notice>}
       </div>
