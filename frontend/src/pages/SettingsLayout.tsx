@@ -1,3 +1,4 @@
+import { ScrobbleImports } from '../components/ScrobbleImports'
 import { MergedCard } from '../components/MergeDialog'
 import { useState, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router'
@@ -54,14 +55,7 @@ import { AchievementsCard, ServersCard, UsersCard } from './AdminPage'
 import { HistoryExportCard, LibraryExportCard } from './ExportPage'
 import { GameSettingsPage } from './GameSettingsPage'
 import { JobsPage } from './JobsPage'
-import {
-  DeleteHistoryCard,
-  LastFmImportCard,
-  ListenBrainzCard,
-  ListenBrainzImportCard,
-  PlexPlaysCard,
-  SkipsCard,
-} from './ListeningSettingsPage'
+import { DeleteHistoryCard, ListenBrainzCard, PlexPlaysCard, SkipsCard } from './ListeningSettingsPage'
 import { MetadataSettingsPage } from './MetadataSettingsPage'
 import { NewMusicCard } from './NewMusicSettingsPage'
 import { NetworkLogo } from '../components/NetworkLogo'
@@ -236,14 +230,17 @@ function Scrobbling() {
 
 function Scrobbles() {
   const plex = usePlexConnected()
-  const admin = Boolean(useMe().data?.is_admin)
   return (
     <Columns
       left={
         <>
           {plex && <PlexPlaysCard />}
-          <ListenBrainzImportCard />
-          <LastFmImportCard isAdmin={admin} />
+          <Card
+            title="Import scrobbles"
+            help="Your listening history from another service, into your history here. Nothing is changed there, and each can be done again later for what’s new."
+          >
+            <ScrobbleImports />
+          </Card>
         </>
       }
       right={

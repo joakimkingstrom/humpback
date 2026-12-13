@@ -63,3 +63,11 @@ export const statTile = 'pop-outline rounded-xl bg-surface-2/60'
 /** A page of settings cards, two across on a wide window: each card as tall as what's in it,
  * never stretched to the height of the one beside it. */
 export const cardGrid = 'grid items-start gap-4 lg:grid-cols-2'
+
+/** One of a few choices shown side by side, a name over a line about it (where your scrobbles
+ * come from): picked, it's in the accent colour. */
+export function choiceTile(picked: boolean): string {
+  return `pop-outline rounded-xl border p-3 text-left text-sm transition-colors ${
+    picked ? 'border-accent bg-accent/10' : 'border-border hover:bg-surface-2'
+  }`
+}

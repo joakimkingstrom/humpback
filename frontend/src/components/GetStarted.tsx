@@ -34,8 +34,7 @@ import { Button, Card, Notice, Spinner } from './ui'
 const LATER = 'humpback-get-started-later'
 
 // (Loaded when their step is opened: they're parts of Settings pages.)
-const LastFmImportCard = lazy(() => import('../pages/ListeningSettingsPage').then((m) => ({ default: m.LastFmImportCard })))
-const ListenBrainzImportCard = lazy(() => import('../pages/ListeningSettingsPage').then((m) => ({ default: m.ListenBrainzImportCard })))
+const ScrobbleImports = lazy(() => import('./ScrobbleImports').then((m) => ({ default: m.ScrobbleImports })))
 const Analyser = lazy(() => import('../pages/SonicPage').then((m) => ({ default: m.Analyser })))
 
 type Step = { id: string; name: string; about: string; body: ReactNode }
@@ -58,8 +57,8 @@ function Music({ admin, own }: { admin: boolean; own: Own }) {
       </div>
       {own.failed && (
         <Notice tone="warn">
-          Once the folder&rsquo;s mounted, start Humpback again (docker compose up -d) and read it here: Get started picks up where it
-          left off.
+          Once the folder&rsquo;s mounted, start Humpback again (docker compose up -d) and read it here: Get started picks up where it left
+          off.
         </Notice>
       )}
     </div>
@@ -107,13 +106,8 @@ function steps(admin: boolean, own: Own): Step[] {
       id: 'history',
       name: 'Import scrobbles',
       about:
-        'What you’ve played before, from Last.fm or ListenBrainz: for your stats, and for the analysis to start with what you play most.',
-      body: (
-        <div className={cardGrid}>
-          <LastFmImportCard isAdmin={admin} />
-          <ListenBrainzImportCard />
-        </div>
-      ),
+        'What you’ve played before, wherever it was scrobbled: for your stats, and for the analysis to start with what you play most. Pick where it is. Nothing to bring: skip this.',
+      body: <ScrobbleImports step="history" />,
     },
     admin && {
       id: 'analysis',
@@ -187,8 +181,7 @@ export function GetStarted() {
   const held = (id: string) => (id === 'music' ? musicHeld(admin, library.data) : null) ?? holds[id] ?? null
   const holding = all.findIndex((s) => held(s.id))
   const reach = holding === -1 ? all.length - 1 : holding
-  const wanted =
-    asked || (servers.isSuccess && me.isSuccess && !finished && pathname !== '/settings/common/library/folders' && !later)
+  const wanted = asked || (servers.isSuccess && me.isSuccess && !finished && pathname !== '/settings/common/library/folders' && !later)
   if (wanted && !open) {
     setOpen(true)
     // Where it was left, as far as can be gone now.
