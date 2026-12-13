@@ -769,6 +769,7 @@ async def _open_out(db: DbDep, settings: SettingsDep) -> OpenNetworkOut:
         on=await open_network.is_on(db),
         can=open_network.can(settings),
         trial=settings.open_network_trial,
+        container=await open_network.container_running(db),
         mb_a_day=mb,
         used_mb=round(await open_network.used_today(db) / 1_000_000, 1),
         requests_a_day=asks,

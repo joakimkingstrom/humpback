@@ -95,6 +95,12 @@ export function OpenNetworkCard({ className = '' }: { className?: string }) {
             server.
           </Notice>
         )}
+        {now.on && !now.container && (
+          <Notice tone="warn">
+            The network container isn’t running, so no other server is asked anything. Start it with{' '}
+            <code>docker compose up -d network</code>.
+          </Notice>
+        )}
         {!now.can && !now.on && <Notice>Taking part needs an https address for this server (APP_URL).</Notice>}
         {set.isError && <Notice tone="error">{errorMessage(set.error)}</Notice>}
         {!now.on && now.known > 0 && (

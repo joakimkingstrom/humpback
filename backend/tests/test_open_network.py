@@ -292,7 +292,7 @@ async def test_its_off_until_an_admin_turns_it_on(app: FastAPI, plex: FakePlex) 
     now = (await owner.get(f"{URL}/open")).json()
     assert now == {
         "on": False, "can": False, "known": 0, "servers": [], "agreed": 0, "established": 0,
-        "trial": False, "mb_a_day": open_network.MB_A_DAY, "used_mb": 0.0,
+        "trial": False, "container": False, "mb_a_day": open_network.MB_A_DAY, "used_mb": 0.0,
         "requests_a_day": open_network.REQUESTS_A_DAY, "used_requests": 0,
         "starting_list": {"url": None, "read_at": None, "servers": 0, "problem": None},
     }  # fmt: skip

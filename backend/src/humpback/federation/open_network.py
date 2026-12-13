@@ -48,6 +48,10 @@ giving server has earned: humpback.federation.standing.
 other server's own (its figures, its library's shape, the gigs its people share) and those
 it holds of servers with standing: humpback.federation.records.
 
+**Where it runs.** The rounds are the network container's (`humpback network`): everything
+this server asks of servers of the network leaves from there. It says every minute that it's
+running, so the admin can be told when it isn't.
+
 **Stopping.** Turning it off keeps the servers learnt of, for when it's turned on again
 (they're tried afresh then); nothing is asked of them and nothing answered meanwhile.
 Forgetting them is the admin's own choice (`forget`).
@@ -262,6 +266,27 @@ async def count_asked(db: AsyncSession, now: dt.datetime | None = None) -> None:
     _asked["bytes"] = _asked["requests"] = 0
     if took or asks:
         await spend(db, 0, now, taken=took, requests=asks)
+
+
+CONTAINER_KEY = "network_container"
+CONTAINER_GONE = dt.timedelta(minutes=3)  # no word from the network container this long
+
+
+async def container_seen(db: AsyncSession, now: dt.datetime | None = None) -> None:
+    """The network container (humpback.network) is running: it says so every minute. The
+    caller commits."""
+    await put_instance_value(db, CONTAINER_KEY, {"at": (now or utcnow()).isoformat()})
+
+
+async def container_running(db: AsyncSession, now: dt.datetime | None = None) -> bool:
+    """Whether the network container, which runs the rounds, has said lately it's running:
+    without it, taking part does nothing."""
+    kept = await get_instance_value(db, CONTAINER_KEY)
+    try:
+        seen = dt.datetime.fromisoformat(str((kept or {}).get("at")))
+    except ValueError:
+        return False
+    return (now or utcnow()) - seen < CONTAINER_GONE
 
 
 async def is_on(db: AsyncSession) -> bool:

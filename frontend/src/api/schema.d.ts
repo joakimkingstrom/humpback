@@ -9059,7 +9059,8 @@ export interface paths {
         /**
          * Describe
          * @description What this server says of itself to another: its name, where it is, and its public key
-         *     (with the key before it, vouching for this one, when it's been changed).
+         *     (with the key before it, vouching for this one, when it's been changed). While it takes
+         *     part in humpback.network, also the key it's known by there.
          */
         get: operations["describe__well_known_humpback_get"];
         put?: never;
@@ -16322,6 +16323,12 @@ export interface components {
              * @description OPEN_NETWORK_TRIAL is set: private addresses take part.
              */
             trial: boolean;
+            /**
+             * Container
+             * @description The network container, which runs the rounds, has said lately it's running.
+             * @default false
+             */
+            container: boolean;
             /**
              * Mb A Day
              * @description Megabytes a day, given and taken together.

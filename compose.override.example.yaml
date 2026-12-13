@@ -21,7 +21,7 @@ networks:
   proxy:
     external: true
 
-# The network container (the `network` profile) with an address of its own on the home
+# The network container with an address of its own on the home
 # network, so its traffic is easy to pick out on the router. Merge into the above, with
 # your own interface, subnet and a free address:
 #

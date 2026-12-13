@@ -44,11 +44,12 @@ SHUTDOWN_GRACE_SECONDS = 5
 
 
 def cmd_worker(args: argparse.Namespace) -> int:
-    from humpback.worker import app
+    from humpback.worker import app, queues
 
     async def run() -> None:
         async with app.open_async():
             await app.run_worker_async(
+                queues=queues(network=False),  # (humpback.network's: the network container)
                 concurrency=args.concurrency,
                 install_signal_handlers=True,
                 shutdown_graceful_timeout=SHUTDOWN_GRACE_SECONDS,
@@ -83,6 +84,9 @@ def cmd_migrate(_: argparse.Namespace) -> int:
     from humpback.migrate import migrate
 
     migrate()
+    # The one folder the network container writes to (the analysis taken from the network),
+    # mounted on its own there, so it has to be there before the container starts.
+    (get_settings().data_dir / "sonic").mkdir(parents=True, exist_ok=True)
     return 0
 
 

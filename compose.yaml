@@ -226,17 +226,17 @@ services:
     security_opt:
       - no-new-privileges:true
 
-  # Optional: the network container, `docker compose --profile network up -d` (or add
-  # `network` to COMPOSE_PROFILES). Everything for humpback.network leaves from here, so it's
-  # easy to see and pick out on the home network. It connects out to an echo (ECHO_URL,
-  # echo.humpback.network unless set) with a key of its own for the network, and answers
-  # what comes through it: no port is opened. On a network of its own, not the media one,
-  # so no music can go out through it. For an address of its own on the home network, see
-  # compose.override.example.yaml.
+  # The network container: everything for humpback.network leaves from here, so it's easy
+  # to see and pick out on the home network. It does nothing until the admin turns taking
+  # part on; then it runs the rounds (asking servers of the network), and connects out to an
+  # echo (ECHO_URL, echo.humpback.network unless set) with a key of its own for the network,
+  # answering what comes through it: no port is opened. On a network of its own, not the
+  # media one, so no music can go out through it. It writes only to the data folder's
+  # sonic/ (the analysis taken from the network). For an address of its own on the home
+  # network, see compose.override.example.yaml.
   network:
     build: .
     image: humpback
-    profiles: ["network"]
     restart: unless-stopped
     env_file: .env
     environment:
@@ -255,6 +255,11 @@ services:
       - network
     volumes:
       - data:/data:ro
+      - type: volume
+        source: data
+        target: /data/sonic
+        volume:
+          subpath: sonic
     depends_on:
       db-init:
         condition: service_completed_successfully

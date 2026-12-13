@@ -215,6 +215,10 @@ class OpenNetworkOut(BaseModel):
     agreed: int = Field(description="Answers three servers with standing agree on.")
     established: int = Field(description="Of those, held widely and long enough to fill blanks.")
     trial: bool = Field(description="OPEN_NETWORK_TRIAL is set: private addresses take part.")
+    container: bool = Field(
+        default=False,
+        description="The network container, which runs the rounds, has said lately it's running.",
+    )
     mb_a_day: int = Field(description="Megabytes a day, given and taken together.")
     used_mb: float = Field(description="Of those, used so far today (UTC).")
     requests_a_day: int = Field(

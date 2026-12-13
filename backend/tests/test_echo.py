@@ -5,6 +5,7 @@ can't read them."""
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import json
 
 import httpx
@@ -272,3 +273,48 @@ async def test_the_network_container_shows_only_the_network_key_and_hands_on_onl
         assert (await serve(asked("/federation/open/../../api/me"))).status == 404
         everything = network.serving(http, me, routes=("/federation/",))
         assert (await everything(asked("/federation/play/abc"))).status == 404
+
+
+def test_the_rounds_are_the_network_containers_alone() -> None:
+    from humpback import worker
+
+    assert worker.open_network_round.queue == worker.NETWORK
+    assert worker.queues(network=True) == [worker.NETWORK]
+    others = worker.queues(network=False)
+    assert worker.NETWORK not in others and "maintenance" in others
+
+
+async def test_the_echo_is_connected_to_only_while_the_server_takes_part() -> None:
+    from humpback import network
+
+    stop, taking_part, looked = asyncio.Event(), [False, True, True, False, True], 0
+    connected: list[int] = []
+
+    async def on() -> bool:
+        nonlocal looked
+        looked += 1
+        if looked > len(taking_part):
+            stop.set()
+            return False
+        return taking_part[looked - 1]
+
+    async def linked(off: asyncio.Event) -> None:
+        connected.append(looked)
+        await off.wait()
+
+    await asyncio.wait_for(network.while_on(stop, on, linked, every=0.01), 5)
+    # Off, then on for two looks (one connection), off, on again (another), then stopped.
+    assert connected == [2, 5]
+
+
+async def test_the_admin_is_told_when_the_network_container_isnt_running(app: FastAPI) -> None:
+    from humpback.db.models.base import utcnow
+    from humpback.federation import open_network
+
+    now = utcnow()
+    async with get_sessionmaker()() as db:
+        assert not await open_network.container_running(db, now)
+        await open_network.container_seen(db, now - dt.timedelta(minutes=1))
+        assert await open_network.container_running(db, now)
+        assert not await open_network.container_running(db, now + open_network.CONTAINER_GONE)
+        await db.rollback()
