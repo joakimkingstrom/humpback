@@ -476,7 +476,7 @@ function Heavier({
   title: string
   /** More for the card's corner (taking one of the server's own dials away). */
   extra?: ReactNode
-  /** Closed until opened (Dials presets' cards), remembered under this name. */
+  /** Closed until opened (Dial presets' cards), remembered under this name. */
   collapsible?: string
 }) {
   const qc = useQueryClient()
@@ -756,7 +756,7 @@ function OwnDials({ libraryId }: { libraryId: number }) {
   return (
     <>
       <Card
-        help="Make up a dial: name its two ends, and give each a few artists that sound like it if you like. With artists at both ends it has a first guess straight away; without, it gets one from the two names within a couple of hours. Your answers then teach it properly, as with the ones on Dials presets."
+        help="Make up a dial: name its two ends, and give each a few artists that sound like it if you like. With artists at both ends it has a first guess straight away; without, it gets one from the two names within a couple of hours. Your answers then teach it properly, as with the ones on Dial presets."
         title="Dials of your own"
       >
         {dials.isError && <Notice tone="error">{errorMessage(dials.error)}</Notice>}

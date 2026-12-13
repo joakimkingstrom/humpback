@@ -76,7 +76,7 @@ export const TABS: Tab[] = [
               { slug: 'dials', label: 'Custom dials', keywords: 'dials of your own how much they agree Plex compare' },
               {
                 slug: 'training',
-                label: 'Dials presets',
+                label: 'Dial presets',
                 keywords: 'which sounds more like it follows better which is heavier more energetic dial survey',
               },
               { slug: 'instruments', label: 'Instruments', keywords: 'instruments is it there which instruments does it hear test' },
