@@ -1239,7 +1239,7 @@ async def test_folders_are_scanned_on_a_schedule(
     owner, _ = await owner_with_library(app, plex)
     await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
     first = await _scanned(owner)
-    assert first["scan_every"] == 24
+    assert first["scan_every"] == 168  # (weekly)
     assert [(f["scan_auto"], f["scanned_at"] is not None) for f in first["folders"]] == [
         (True, True)
     ]
@@ -1257,20 +1257,21 @@ async def test_folders_are_scanned_on_a_schedule(
 
     before = await scans()
     now = dt.datetime.now(dt.UTC)
-    # Nothing is due yet; a day on, every folder is: one scan of them all.
-    assert await schedule_due_folder_scans(now + dt.timedelta(hours=23)) is None
-    assert await schedule_due_folder_scans(now + dt.timedelta(hours=25)) is not None
+    # Nothing is due yet; a week on, every folder is: one scan of them all.
+    assert await schedule_due_folder_scans(now + dt.timedelta(hours=167)) is None
+    assert await schedule_due_folder_scans(now + dt.timedelta(hours=169)) is not None
     assert (await scans())[len(before) :] == [(None, "schedule")]
     # (None is queued beside one that's waiting.)
-    assert await schedule_due_folder_scans(now + dt.timedelta(hours=25)) is None
+    assert await schedule_due_folder_scans(now + dt.timedelta(hours=169)) is None
     await _scanned(owner)
 
-    # Every six hours, with the first folder left out: only the second is read.
-    often = await owner.put(f"{URL}/schedule", json={"scan_every": 6}, headers=CSRF)
-    assert often.status_code == 200 and often.json()["scan_every"] == 6
-    assert (
-        await owner.put(f"{URL}/schedule", json={"scan_every": 5}, headers=CSRF)
-    ).status_code == 422
+    # Daily, with the first folder left out: only the second is read. (Never more often.)
+    often = await owner.put(f"{URL}/schedule", json={"scan_every": 24}, headers=CSRF)
+    assert often.status_code == 200 and often.json()["scan_every"] == 24
+    for hours in (1, 6, 5):
+        assert (
+            await owner.put(f"{URL}/schedule", json={"scan_every": hours}, headers=CSRF)
+        ).status_code == 422
     off = await owner.put(f"{URL}/folders/{one}", json={"scan_auto": False}, headers=CSRF)
     assert [(f["scan_auto"], f["tag_editing"]) for f in off.json()["folders"]] == [
         (False, first["folders"][0]["tag_editing"]),
@@ -1280,8 +1281,8 @@ async def test_folders_are_scanned_on_a_schedule(
     tag_flac(more / "Portishead" / "Third" / "02 Hunter.flac", title="Hunter", **DUMMY)
     make_audio(folder / "Radiohead" / "OK Computer" / "01 Airbag.flac")
     tag_flac(folder / "Radiohead" / "OK Computer" / "01 Airbag.flac", title="Airbag", **OK_COMPUTER)
-    assert await schedule_due_folder_scans(now + dt.timedelta(hours=5)) is None
-    assert await schedule_due_folder_scans(now + dt.timedelta(hours=7)) is not None
+    assert await schedule_due_folder_scans(now + dt.timedelta(hours=23)) is None
+    assert await schedule_due_folder_scans(now + dt.timedelta(hours=25)) is not None
     assert (await scans())[-1] == (two, "schedule")
     assert (await _scanned(owner))["tracks"] == 7  # (Hunter, not Airbag)
     # With none scanned automatically, nothing ever is.

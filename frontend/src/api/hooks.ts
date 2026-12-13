@@ -162,7 +162,7 @@ export function useMusicFolder() {
         | { actions: number; on: boolean }
         | { rename: number; name: string }
         | { first: number }
-        | { every: 1 | 6 | 24 },
+        | { every: 24 | 168 | 720 },
     ) =>
       unwrap(
         'path' in to

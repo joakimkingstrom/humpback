@@ -861,11 +861,14 @@ async def cover_px(db: AsyncSession) -> int:
     return found if found in COVER_SIZES else kept.COVER_PX
 
 
-SCAN_EVERY = (1, 6, 24)  # hours between the scheduled scans of a folder
-SCAN_EVERY_DEFAULT = 24
+# Hours between the scheduled re-scans (every file looked at): daily, weekly, monthly. (A
+# re-scan of a big library takes hours, and wears disks: never more often than daily. An
+# older setting, hourly or every six hours, is taken as the default.)
+SCAN_EVERY = (24, 168, 720)
+SCAN_EVERY_DEFAULT = 168
 
-# A first read is quick: the tags alone. The rest (covers, lyrics, pictures) is read once
-# Get started is closed, else by the scheduled scan this long after.
+# A first scan is quick: the tags alone. The rest (covers, lyrics, pictures) is read once
+# Get started is closed, else by the scheduled re-scan this long after.
 QUICK_WAIT = dt.timedelta(minutes=30)
 
 

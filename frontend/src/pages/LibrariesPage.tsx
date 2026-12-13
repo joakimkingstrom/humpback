@@ -232,7 +232,7 @@ export function OwnFolderCard({ server, title }: { server?: Schemas['LibraryOut'
                 />
               </label>
               <Button type="submit" variant="primary" disabled={!typed.startsWith('/') || typed.length < 2} busy={read.isPending || busy}>
-                {!now?.folder ? 'Read the folder' : typed === now.folder ? 'Read it again' : 'Use this folder'}
+                {!now?.folder ? 'Read the folder' : typed === now.folder ? 'Re-scan' : 'Use this folder'}
               </Button>
             </form>
             {busy ? (

@@ -203,8 +203,8 @@ it('needs something chosen', async () => {
 it('says when the folder was read, and shows how far a new read has got', async () => {
   openImportWizard()
   show()
-  expect(await screen.findByText(/6 tracks, read just now\. No need to read it again/)).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Read it again' }))
+  expect(await screen.findByText(/6 tracks, read just now\. No need to re-scan/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Re-scan' }))
   const bar = await screen.findByRole('progressbar', { name: 'Reading the music folder' })
   expect(bar).toHaveAttribute('aria-valuenow', '2')
   expect(screen.getByText('Music files: 2 of 6')).toBeTruthy()

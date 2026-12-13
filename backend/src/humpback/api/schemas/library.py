@@ -658,8 +658,9 @@ class MusicFolderSettingsIn(BaseModel):
 
 
 class OwnScheduleIn(BaseModel):
-    scan_every: Literal[1, 6, 24] = Field(
-        description="Hours between the scheduled scans of the folders scanned automatically."
+    scan_every: Literal[24, 168, 720] = Field(
+        description="Hours between the scheduled re-scans of the folders scanned by "
+        "themselves: daily, weekly or monthly."
     )
 
 
@@ -748,7 +749,9 @@ class OwnLibraryOut(BaseModel):
     """A library of Humpback's own (from the music folder's files, by their tags)."""
 
     folder: str | None = Field(default=None, description="The first folder. None: not set up.")
-    scan_every: int = Field(default=24, description="Hours between the scheduled scans.")
+    scan_every: int = Field(
+        default=168, description="Hours between the scheduled re-scans (24, 168 or 720)."
+    )
     folders: list[MusicFolderOut] = Field(
         default_factory=list,
         description="Every music folder, the first first: they make one library, and the "

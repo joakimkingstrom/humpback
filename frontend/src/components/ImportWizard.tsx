@@ -393,11 +393,11 @@ function FolderRead({ own, reading }: { own: Schemas['OwnLibraryOut']; reading: 
         <span className="block text-muted">
           {own.scan_status === 'failed'
             ? `Reading it failed${own.scan_error ? `: ${own.scan_error}` : '.'}`
-            : `${count(own.tracks, 'track')}${own.scanned_at ? `, read ${formatRelative(own.scanned_at)}` : ''}. No need to read it again unless files have changed since.`}
+            : `${count(own.tracks, 'track')}${own.scanned_at ? `, read ${formatRelative(own.scanned_at)}` : ''}. No need to re-scan unless files have changed since.`}
         </span>
       </span>
       <Button size="sm" busy={read.isPending} onClick={() => read.mutate(null)}>
-        Read it again
+        Re-scan
       </Button>
     </div>
   )

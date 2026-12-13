@@ -98,7 +98,7 @@ it('shows how much it holds, and reads the same folder again', async () => {
   expect(await screen.findByText('567')).toBeTruthy()
   // (It's not one of the Plex servers: nothing to reconnect or disconnect.)
   expect(screen.queryByRole('button', { name: 'Disconnect' })).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Read it again' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Re-scan' }))
   await waitFor(() => expect(asked).toEqual([{ method: 'POST', path: '/api/own-library/scan', body: null }]))
 })
 

@@ -46,10 +46,10 @@ const SETTINGS = 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 
 const MOUNT =
   'The folder has to be mounted in the worker (and in the media service, to play from it) at this path. In Docker, set MUSIC_MOUNT_2 or MUSIC_MOUNT_3 in .env: they’re mounted at /music2 and /music3.'
 
-const EVERY: { value: 1 | 6 | 24; label: string }[] = [
-  { value: 1, label: 'Every hour' },
-  { value: 6, label: 'Every 6 hours' },
-  { value: 24, label: 'Every day' },
+const EVERY: { value: 24 | 168 | 720; label: string }[] = [
+  { value: 24, label: 'Daily' },
+  { value: 168, label: 'Weekly' },
+  { value: 720, label: 'Monthly' },
 ]
 
 /** One folder's own settings, in a dialog: whether it's scanned automatically, whether the
@@ -79,8 +79,8 @@ function FolderDialog({ folder, isFirst, busy, onClose }: { folder: Folder; isFi
         <div className="flex items-start justify-between gap-4">
           <span id="folder-scan-auto">
             <span className="block font-medium">
-              <Help text="Humpback reads this folder again by itself, as often as is set for the library, so new and changed files turn up without asking. Off, it’s only read when you ask.">
-                Scan automatically
+              <Help text="Quick scans: every minute, Humpback looks at which folders in here have changed (not at the files), and reads what’s in those. Re-scans: as often as is set for the library, every file is looked at, which finds what a quick scan can’t, such as tags changed by another program. Off, this folder is only read when you press Re-scan.">
+                Quick scans and re-scans
               </Help>
             </span>
           </span>
@@ -191,7 +191,7 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
                         {formatCount(f.files)} {f.files === 1 ? 'file' : 'files'}
                         {i === 0 && folders.length > 1 ? ' · the first' : ''}
                         {f.tag_editing ? ' · files can be changed' : ' · read only'}
-                        {f.scan_auto ? ' · scanned automatically' : ''}
+                        {f.scan_auto ? ' · quick scans and re-scans' : ''}
                         {folders.length > 1 && f.scanned_at ? ` · read ${formatRelative(f.scanned_at)}` : ''}
                       </span>
                     </span>
@@ -200,7 +200,7 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
                         <Icon d={SETTINGS} />
                       </button>
                     </Tooltip>
-                    <Tooltip content="Read this folder again">
+                    <Tooltip content="Re-scan this folder">
                       <button
                         type="button"
                         aria-label={`Read ${f.path} again`}
@@ -310,11 +310,11 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
                     {now?.scan_status === 'failed' ? (
                       <span className="text-danger">The last reading stopped: {now.scan_error ?? 'unknown error'}</span>
                     ) : now?.scanned_at && now.tags_only ? (
-                      <Help text="The first reading is quick: the tracks’ tags, which the library is made from. Their covers, lyrics and the folders’ pictures are read next, once Get started is closed.">
-                        {`Tags read ${formatRelative(now.scanned_at)}.`}
+                      <Help text="The first scan is a quick one: just the tracks’ tags, which the library is made from. Their covers, lyrics and the folders’ pictures are read by a re-scan, which starts once Get started is closed.">
+                        {`Quick scan ${formatRelative(now.scanned_at)}.`}
                       </Help>
                     ) : now?.scanned_at ? (
-                      `Read ${formatRelative(now.scanned_at)}.`
+                      `Scanned ${formatRelative(now.scanned_at)}.`
                     ) : (
                       'Not read yet.'
                     )}
@@ -326,7 +326,7 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
                     )}
                   </span>
                   <Button variant="primary" busy={read.isPending} onClick={() => read.mutate(null)}>
-                    {folders.length > 1 ? 'Read them all again' : 'Read it again'}
+                    {folders.length > 1 ? 'Re-scan all' : 'Re-scan'}
                   </Button>
                 </div>
               )
@@ -335,16 +335,18 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span id="own-scan-every">
                   <span className="block font-medium">
-                    <Help text="Every file is looked at, and the new and changed ones are read. Files added, taken out or renamed are picked up within a minute anyway, from the folders’ dates: this finds what that can’t, such as tags changed by another program. Only folders set to be scanned automatically.">
+                    <Help text="A re-scan looks at every file, and reads the new and changed ones. Files added, taken out or renamed are picked up within a minute anyway, by the quick scans: a re-scan finds what they can’t, such as tags changed by another program. On a big library it takes hours, and keeps the disks busy: weekly is plenty for most. Only folders with quick scans and re-scans on.">
                       How often folders are re-scanned
                     </Help>
                   </span>
                   {!folders.some((f) => f.scan_auto) && (
-                    <span className="block text-muted">No folder is scanned automatically: turn it on in a folder’s settings.</span>
+                    <span className="block text-muted">
+                      No folder has quick scans and re-scans on: turn them on in a folder’s settings.
+                    </span>
                   )}
                 </span>
                 <Select
-                  value={(now?.scan_every ?? 24) as 1 | 6 | 24}
+                  value={(now?.scan_every ?? 168) as 24 | 168 | 720}
                   options={EVERY}
                   onChange={(every) => change.mutate({ every })}
                   labelledBy="own-scan-every"

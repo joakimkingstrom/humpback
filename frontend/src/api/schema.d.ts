@@ -17339,8 +17339,8 @@ export interface components {
             folder?: string | null;
             /**
              * Scan Every
-             * @description Hours between the scheduled scans.
-             * @default 24
+             * @description Hours between the scheduled re-scans (24, 168 or 720).
+             * @default 168
              */
             scan_every: number;
             /**
@@ -17437,10 +17437,10 @@ export interface components {
         OwnScheduleIn: {
             /**
              * Scan Every
-             * @description Hours between the scheduled scans of the folders scanned automatically.
+             * @description Hours between the scheduled re-scans of the folders scanned by themselves: daily, weekly or monthly.
              * @enum {integer}
              */
-            scan_every: 1 | 6 | 24;
+            scan_every: 24 | 168 | 720;
         };
         /**
          * OwnSettingsIn

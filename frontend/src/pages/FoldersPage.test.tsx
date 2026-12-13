@@ -43,7 +43,7 @@ beforeEach(() => {
   artistJpg = {}
   coverJpg = {}
   saving = false
-  every = 24
+  every = 168
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request) => {
@@ -135,7 +135,7 @@ it('lists the folders, adds one, reads one again and takes one out', async () =>
   expect(screen.queryByLabelText('The new folder, as the worker sees it')).toBeNull()
 
   fireEvent.click(screen.getByRole('button', { name: 'Read /more again' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Read them all again' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Re-scan all' }))
   fireEvent.click(screen.getByRole('button', { name: 'Take /more out of the library' }))
   const sure = await screen.findByRole('dialog', { name: 'Take /more out of the library?' })
   fireEvent.click(within(sure).getByRole('button', { name: 'Take it out' }))
@@ -166,18 +166,18 @@ it('allows changing a folder’s files from its settings', async () => {
 it('scans a folder automatically once that’s on, as often as is chosen', async () => {
   show()
   // (With no folder scanned automatically there's nothing to choose.)
-  expect(await screen.findByText(/No folder is scanned automatically/)).toBeTruthy()
+  expect(await screen.findByText(/No folder has quick scans and re-scans on/)).toBeTruthy()
   expect(screen.getByRole('button', { name: /^How often folders are re-scanned/ })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Settings for /music' }))
   const settings = await screen.findByRole('dialog', { name: 'Settings for /music' })
-  fireEvent.click(within(settings).getByRole('switch', { name: /Scan automatically/ }))
-  expect(await screen.findByText('6 files · read only · scanned automatically')).toBeTruthy()
+  fireEvent.click(within(settings).getByRole('switch', { name: /Quick scans and re-scans/ }))
+  expect(await screen.findByText('6 files · read only · quick scans and re-scans')).toBeTruthy()
   fireEvent.keyDown(settings, { key: 'Escape' })
   const how = screen.getByRole('button', { name: /^How often folders are re-scanned/ })
-  expect(how).toHaveTextContent('Every day')
+  expect(how).toHaveTextContent('Weekly')
   fireEvent.click(how)
-  fireEvent.click(screen.getByRole('option', { name: 'Every 6 hours' }))
-  await vi.waitFor(() => expect(screen.getByRole('button', { name: /^How often folders are re-scanned/ })).toHaveTextContent('Every 6 hours'))
+  fireEvent.click(screen.getByRole('option', { name: 'Monthly' }))
+  await vi.waitFor(() => expect(screen.getByRole('button', { name: /^How often folders are re-scanned/ })).toHaveTextContent('Monthly'))
   expect(asked).toEqual(['PUT /api/own-library/folders/1', 'PUT /api/own-library/schedule'])
 })
 
