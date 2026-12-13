@@ -23,7 +23,7 @@ from humpback import sonic_file
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.models import Peer, PeerGrant, TrackAnalysis
-from humpback.federation import analysis, serving, shared, signing
+from humpback.federation import analysis, serving, shared, signing, totals
 from humpback.federation.signing import key_id
 from humpback.player.own_ears import OwnEars
 from tests.fakes import CSRF, FakePlex, client_for
@@ -386,6 +386,9 @@ async def test_a_friends_library_becomes_part_of_ones_own(
     # (Asked again straight away, as a player does when it seeks: the same link.)
     await owner.get(stream.format(keys["Airbag"]), params={"player": PLAYER})
     assert len(library.links) == 1
+    # (And one track played from a friend's library, for the server's achievements.)
+    async with get_sessionmaker()() as db:
+        assert (await totals.get(db)).get(totals.PLAYED) == 1
     lower = await owner.get(stream.format(keys["Airbag"]), params={"player": PLAYER, "t": "aac128"})
     assert lower.status_code == 307
     assert library.links[-1] == ("owner", {"track": 31, "target": "aac128"})

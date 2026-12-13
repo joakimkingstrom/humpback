@@ -98,10 +98,13 @@ async def test_the_servers_own_achievements_are_everyones(app: FastAPI, plex: Fa
         db.add(Peer(name="Other", address="https://other.example", key_id="a" * 32, public_key=""))
         db.add(OpenServer(key_id="b" * 32, public_key="", address="https://b.example", name="B"))
         await totals.add(db, totals.GIVEN, 1000)
+        await totals.add(db, totals.PLAYED, 100)
         await db.commit()
     kept.forget_all()
     mine = {a["id"]: a for a in (await owner.get("/api/achievements")).json()["items"]}
     assert all(mine[i]["unlocked_at"] for i in ("duet", "first-contact", "liner-notes"))
+    assert mine["borrowed-records"]["unlocked_at"]
+    assert (mine["house-guest"]["unlocked_at"], mine["house-guest"]["progress"]) == (None, 100)
     assert (mine["supergroup"]["unlocked_at"], mine["supergroup"]["progress"]) == (None, 1)
     # Everyone on the server has them, from the day the server got there, and celebrates.
     theirs = (await friend.get("/api/achievements", params={"new": True})).json()["items"]

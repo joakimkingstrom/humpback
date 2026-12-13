@@ -12,6 +12,7 @@ from humpback.db.instance import get_instance_value, put_instance_value
 
 KEY = "network.totals"
 GIVEN = "given"  # answers from the source given to other servers, paired or of the open network
+PLAYED = "played"  # tracks people here played from libraries paired servers share with them
 
 
 async def get(db: AsyncSession) -> dict[str, int]:

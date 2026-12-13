@@ -153,6 +153,12 @@ CATALOGUE: tuple[Achievement, ...] = (
     A("pirate-radio", "Pirate Radio", "network", "network_sent_mb", 100_000,
       "A hundred gigabytes on air for your friends. No licence, no adverts, no playlist meetings.",
       "100 GB of music played from this library by people at paired servers"),
+    A("borrowed-records", "Borrowed Records", "network", "network_played", 100,
+      "A hundred tracks played from friends' libraries. Do give them back.",
+      "100 tracks played from libraries paired servers share with people here"),
+    A("house-guest", "House Guest", "network", "network_played", 5_000,
+      "Five thousand tracks from friends' shelves. You know where they keep the good stuff.",
+      "5,000 tracks played from libraries paired servers share with people here"),
     # Listening.
     A("heavy-rotation", "Heavy Rotation", "listening", "scrobbles", 10_000,
       "Ten thousand plays. The needle's worn a groove.", "10,000 scrobbles"),
@@ -311,9 +317,11 @@ async def server_metrics(db: AsyncSession) -> dict[str, int]:
         select(Claim.key).where(Claim.peer_id.is_not(None)), select(AgreedClaim.key)
     ).subquery()
     own = select(Claim.id).where(Claim.peer_id.is_(None), Claim.key == held_elsewhere.c.key)
+    kept = await totals.get(db)
     return {
         "network_servers": int(await db.scalar(select(func.count()).select_from(OpenServer)) or 0),
-        "network_given": (await totals.get(db)).get(totals.GIVEN, 0),
+        "network_given": kept.get(totals.GIVEN, 0),
+        "network_played": kept.get(totals.PLAYED, 0),
         # Answers on hand that came from other servers, for things no source was asked about.
         "network_saved": int(
             await db.scalar(select(func.count()).select_from(held_elsewhere).where(~own.exists()))

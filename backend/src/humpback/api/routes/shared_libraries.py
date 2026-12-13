@@ -29,7 +29,7 @@ from humpback.api.routes.federation import FromDep, LightDep
 from humpback.api.schemas import SharedLibrariesOut, SharedLibraryOut
 from humpback.db import get_sessionmaker, release
 from humpback.db.models import Peer, PeerGrant, PeerLibrary, PeerShare, Track, User
-from humpback.federation import analysis, keys, pairing, serving, shared
+from humpback.federation import analysis, keys, pairing, serving, shared, totals
 from humpback.federation.pairing import PairingError
 from humpback.library_client import FULL, LibraryClient
 from humpback.player import transcode
@@ -276,9 +276,12 @@ async def redirect(
     me = await keys.ours(db, cipher)
     await db.commit()
     try:
-        address = await shared.link(http, me, peer, user.username, item.remote_key, target)
+        address, new = await shared.link(http, me, peer, user.username, item.remote_key, target)
     except PairingError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+    if new:
+        await totals.add(db, totals.PLAYED, 1)
+        await db.commit()
     return RedirectResponse(
         address,
         status_code=status.HTTP_307_TEMPORARY_REDIRECT,

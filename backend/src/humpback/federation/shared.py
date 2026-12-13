@@ -685,15 +685,16 @@ async def link(
     person: str,
     remote_key: int,
     target: str | None,
-) -> str:
+) -> tuple[str, bool]:
     """The address `person` plays the track from, on the paired server (PairingError: why
-    not)."""
+    not), and whether it was asked for just now (a player asks for a track many times over:
+    the first is the play)."""
     known = (peer.id, person.lower(), remote_key, target)
     now = time.monotonic()
     for key in [k for k, (_, until) in _links.items() if until < now]:
         del _links[key]
     if known in _links:
-        return _links[known][0]
+        return _links[known][0], False
     try:
         got = await pairing.ask(
             http,
@@ -716,7 +717,7 @@ async def link(
         raise PairingError(_said(got) or f"{peer.name} answered {got.status_code}.")
     address = f"{peer.address}/federation/play/{token}"
     _links[known] = (address, now + _LINK_KEPT)
-    return address
+    return address, True
 
 
 def forget_links(peer_id: int | None = None) -> None:
