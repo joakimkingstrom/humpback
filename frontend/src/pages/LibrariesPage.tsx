@@ -180,8 +180,8 @@ export const COVER_SIZES: { value: CoverPx; label: string }[] = [
 ]
 
 export const ARTIST_PICTURES: { value: NonNullable<Schemas['OwnLibraryIn']['artist_pictures']>; label: string }[] = [
-  { value: 'folder', label: 'The folder\u2019s first' },
-  { value: 'plex', label: 'Plex\u2019s first' },
+  { value: 'folder', label: 'The music folder\u2019s' },
+  { value: 'plex', label: 'Plex\u2019s' },
 ]
 
 /** Humpback's own library: the music folder's files, by their tags, with no Plex in
@@ -286,25 +286,6 @@ export function OwnLibraryCard({ children }: { children?: ReactNode }) {
               options={COVER_SIZES}
               onChange={(cover_px) => set.mutate({ cover_px })}
               labelledBy="own-cover-size"
-              size="sm"
-              disabled={set.isPending}
-            />
-          </div>
-        }
-        {
-          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-            <span id="own-artist-pictures">
-              <span className="block font-medium">
-                <Help text="Which comes first when an artist has both an artist.jpg in the folder and a picture brought over from Plex.">
-                  Artists&rsquo; pictures
-                </Help>
-              </span>
-            </span>
-            <Select
-              value={now?.artist_pictures ?? 'folder'}
-              options={ARTIST_PICTURES}
-              onChange={(artist_pictures) => set.mutate({ artist_pictures })}
-              labelledBy="own-artist-pictures"
               size="sm"
               disabled={set.isPending}
             />

@@ -9,6 +9,7 @@ import {
   useMe,
   useOwnLibrary,
   useReadOwnLibrary,
+  useSetOwnSettings,
   useLibraries,
   type ImportPart,
 } from '../api/hooks'
@@ -158,9 +159,10 @@ function usePlexImport(onBrought?: () => void) {
             </fieldset>
             {parts.has('pictures') && (
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <span id="import-artist-pictures" className="text-muted">
-                  Which picture comes first when an artist has both an artist.jpg in the music folder and one from Plex. (Changing it reads
-                  the folder again.)
+                <span id="import-artist-pictures" className="font-medium">
+                  <Help text="For an artist with both a picture in the music folder (artist.jpg and the like) and one from Plex: which is shown. Either way, an artist with only one has that one. You can change it later in Settings → Library → Folders.">
+                    Artists’ pictures to use
+                  </Help>
                 </span>
                 <PicturesFirst own={own} disabled={reading} />
               </div>
@@ -422,15 +424,15 @@ function PlexTags({ libraryId }: { libraryId: number }) {
 }
 
 function PicturesFirst({ own, disabled }: { own: Schemas['OwnLibraryOut']; disabled: boolean }) {
-  const read = useReadOwnLibrary()
+  const set = useSetOwnSettings()
   return (
     <Select
       value={own.artist_pictures ?? 'folder'}
       options={ARTIST_PICTURES}
-      onChange={(artist_pictures) => read.mutate({ folder: own.folder!, artist_pictures })}
+      onChange={(artist_pictures) => set.mutate({ artist_pictures })}
       labelledBy="import-artist-pictures"
       size="sm"
-      disabled={disabled || read.isPending}
+      disabled={disabled || set.isPending}
     />
   )
 }
