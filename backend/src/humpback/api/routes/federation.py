@@ -15,7 +15,7 @@ import math
 from typing import Annotated, Any
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import func, select
 
 from humpback import own_library
@@ -40,6 +40,8 @@ from humpback.api.schemas import (
     OpenTextsOut,
     PairIn,
     PeerChange,
+    PeerExchangeIn,
+    PeerExchangeOut,
     PeerGrantIn,
     PeerGrantOut,
     PeerInviteIn,
@@ -54,6 +56,8 @@ from humpback.db.models import AgreedClaim, OpenServer, Peer, PeerGrant, PeerInv
 from humpback.federation import album_ratings as network_ratings
 from humpback.federation import (
     census,
+    friends,
+    friends_analysis,
     gigs,
     keys,
     open_analysis,
@@ -268,10 +272,11 @@ async def key_changed(who: FromDep, db: DbDep) -> None:
 
 
 @peers.delete("/pairing", status_code=status.HTTP_204_NO_CONTENT)
-async def ended(who: FromDep, db: DbDep) -> None:
-    """The paired server has ended the pairing: it's ended here too."""
+async def ended(who: FromDep, db: DbDep, settings: SettingsDep) -> None:
+    """The paired server has ended the pairing: it's ended here too, and what it gave goes."""
     peer = await db.get(Peer, who.peer.id)
     if peer is not None:
+        await friends.forget_all(db, settings.data_dir, peer.id)
         await db.delete(peer)
         await db.flush()
         await shared.settle(db)  # (what it shared with people here goes with it)
@@ -282,13 +287,43 @@ async def ended(who: FromDep, db: DbDep) -> None:
         await enqueue_retake_metadata()
 
 
+@peers.get("/analysis/summary")
+async def analysis_summary(
+    who: FromDep,
+    db: DbDep,
+    settings: SettingsDep,
+    known: Annotated[str | None, Query(pattern=r"^[0-9a-f]{64}$")] = None,
+) -> dict[str, Any]:
+    """The recordings this server's own analyser has heard, as a summary a paired server
+    looks in before asking, with the version and models of the analysis (humpback.
+    federation.friends_analysis). Empty when this server doesn't give it its analysis."""
+    return await friends_analysis.summary(db, settings.data_dir, who.peer, known)
+
+
+@peers.post("/analysis/recordings")
+async def analysis_recordings(who: FromDep, db: DbDep, settings: SettingsDep) -> dict[str, Any]:
+    """A signed pack of this server's own analysis of the recordings asked for (those it
+    has), with the numbers of the models the asker goes by."""
+    try:
+        return await friends_analysis.pack(db, who.me, settings.data_dir, who.peer, who.body)
+    except ValueError as exc:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Not a list of recordings"
+        ) from exc
+    except friends_analysis.NotGiven as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not given") from exc
+
+
 # --- the admin's side -------------------------------------------------------------------
 
 
-def _peer_out(peer: Peer) -> PeerOut:
+async def _peer_out(db: DbDep, peer: Peer) -> PeerOut:
     out = PeerOut.model_validate(peer, from_attributes=True)
     if not pairing.waiting(peer):
         out.busy_until = None
+    out.exchange = [
+        PeerExchangeOut.model_validate(kind) for kind in await friends.overview(db, peer.id)
+    ]
     return out
 
 
@@ -323,7 +358,7 @@ async def overview(
         address=settings.app_url,
         key_id=key.id,
         reachable=settings.app_url.startswith("https://"),
-        peers=[_peer_out(peer) for peer in known],
+        peers=[await _peer_out(db, peer) for peer in known],
         invites=[_invite_out(row) for row in waiting],
         shared_with=await serving.people(db),
         most_people=serving.MOST_PEOPLE,
@@ -959,7 +994,7 @@ async def pair_with(
         raise _failed(exc) from exc
     await db.commit()
     await db.refresh(peer)
-    return _peer_out(peer)
+    return await _peer_out(db, peer)
 
 
 @router.patch("/pairings/{peer_id}", response_model=PeerOut)
@@ -973,16 +1008,36 @@ async def change_pairing(peer_id: int, body: PeerChange, db: DbDep, _: AdminDep)
         peer.stream_mb_per_day = body.stream_mb_per_day
     await db.commit()
     await db.refresh(peer)
-    return _peer_out(peer)
+    return await _peer_out(db, peer)
+
+
+@router.put("/pairings/{peer_id}/exchange/{kind}", response_model=PeerOut)
+async def change_exchange(
+    peer_id: int, kind: str, body: PeerExchangeIn, db: DbDep, settings: SettingsDep, _: AdminDep
+) -> PeerOut:
+    """Take a kind (the sound analysis) from a paired server, or not: turned off, what it
+    gave is taken out; turned on again after it was stopped, a fresh start. And give it to
+    that server, or not."""
+    if kind not in friends.KINDS:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Nothing of that kind is given")
+    peer = await _peer(db, peer_id)
+    await friends.set_switches(db, settings.data_dir, peer_id, kind, take=body.take, give=body.give)
+    await db.commit()
+    if body.take:
+        from humpback.worker import enqueue_take_from_friends
+
+        await enqueue_take_from_friends()
+    return await _peer_out(db, peer)
 
 
 @router.delete("/pairings/{peer_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def end_pairing(
-    peer_id: int, db: DbDep, http: HttpDep, cipher: CipherDep, _: AdminDep
+    peer_id: int, db: DbDep, http: HttpDep, cipher: CipherDep, settings: SettingsDep, _: AdminDep
 ) -> None:
-    """End a pairing: from now on nothing that server signs is believed here. It's told, if
-    it can be reached."""
+    """End a pairing: from now on nothing that server signs is believed here, and what it
+    gave goes. It's told, if it can be reached."""
     peer = await _peer(db, peer_id)
+    await friends.forget_all(db, settings.data_dir, peer_id)
     await pairing.forget(db, http, await keys.ours(db, cipher), peer)
     await db.flush()
     await shared.settle(db)  # (what it shared with people here goes with it)

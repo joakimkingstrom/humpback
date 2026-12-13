@@ -116,9 +116,9 @@ export const TABS: Tab[] = [
                 slug: 'sharing',
                 label: 'Sharing',
                 about:
-                  'Servers whose admins know each other: two servers are paired by their admins, one making a link and the other using it. Pairing by itself shares nothing.',
+                  'Servers whose admins know each other: two servers are paired by their admins, one making a link and the other using it. Pairing by itself shares no music; paired servers can give each other their sound analysis.',
                 keywords:
-                  'pair pairing paired humpbacks invite link friends another Humpback server revoke end pairing limit share library shared sharing people',
+                  'pair pairing paired humpbacks invite link friends another Humpback server revoke end pairing limit share library shared sharing people sound analysis analyser give take sounds like',
               },
             ],
           },

@@ -8923,8 +8923,8 @@ export interface paths {
         post?: never;
         /**
          * End Pairing
-         * @description End a pairing: from now on nothing that server signs is believed here. It's told, if
-         *     it can be reached.
+         * @description End a pairing: from now on nothing that server signs is believed here, and what it
+         *     gave goes. It's told, if it can be reached.
          */
         delete: operations["end_pairing_api_federation_pairings__peer_id__delete"];
         options?: never;
@@ -8935,6 +8935,28 @@ export interface paths {
          *     its people may be sent in a day.
          */
         patch: operations["change_pairing_api_federation_pairings__peer_id__patch"];
+        trace?: never;
+    };
+    "/api/federation/pairings/{peer_id}/exchange/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Exchange
+         * @description Take a kind (the sound analysis) from a paired server, or not: turned off, what it
+         *     gave is taken out; turned on again after it was stopped, a fresh start. And give it to
+         *     that server, or not.
+         */
+        put: operations["change_exchange_api_federation_pairings__peer_id__exchange__kind__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/federation/pairings/{peer_id}/hello": {
@@ -16924,6 +16946,60 @@ export interface components {
              */
             stream_mb_per_day?: number | null;
         };
+        /** PeerExchangeIn */
+        PeerExchangeIn: {
+            /** Take */
+            take?: boolean | null;
+            /** Give */
+            give?: boolean | null;
+        };
+        /**
+         * PeerExchangeOut
+         * @description One kind a paired server and this one give each other (humpback.federation.friends).
+         */
+        PeerExchangeOut: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "analysis";
+            /**
+             * Take
+             * @description This server takes it from that one (off until turned on).
+             */
+            take: boolean;
+            /**
+             * Give
+             * @description This server gives it to that one (on until turned off).
+             */
+            give: boolean;
+            /**
+             * Offered
+             * @description How much that server's summary says it has to give.
+             */
+            offered: number;
+            /**
+             * Held
+             * @description How much of what it gave is in use here now.
+             */
+            held: number;
+            /** Taken At */
+            taken_at: string | null;
+            /**
+             * Checked
+             * @description What it gave, held up against what this server found.
+             */
+            checked: number;
+            /** Mismatches */
+            mismatches: number;
+            /**
+             * Stopped At
+             * @description Too much of what it gave was wrong: it was taken out, and nothing more is taken until an admin turns it on again.
+             */
+            stopped_at: string | null;
+            /** Problem */
+            problem: string | null;
+        };
         /** PeerGrantIn */
         PeerGrantIn: {
             /**
@@ -17039,6 +17115,11 @@ export interface components {
              * @description It said it was busy: this server leaves it alone until then, but for what someone is waiting for (playing a track, saying hello).
              */
             busy_until?: string | null;
+            /**
+             * Exchange
+             * @description What the two servers give each other, kind by kind.
+             */
+            exchange?: components["schemas"]["PeerExchangeOut"][];
         };
         /** PersonPermissionOut */
         PersonPermissionOut: {
@@ -38473,6 +38554,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PeerChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_exchange_api_federation_pairings__peer_id__exchange__kind__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                peer_id: number;
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeerExchangeIn"];
             };
         };
         responses: {

@@ -10,6 +10,7 @@ import {
   useRemovePeerInvite,
   useRenameServer,
   useSayHello,
+  useSetExchange,
   useSharedWith,
   useShareWith,
   useStopSharing,
@@ -24,6 +25,7 @@ import { OpenSaidCard } from '../components/OpenSaidCard'
 import { OpenTextsCard } from '../components/OpenTextsCard'
 import { SharedGigsCard } from '../components/SharedGigsCard'
 import { OpenNetworkCard } from '../components/OpenNetworkCard'
+import { SwitchRow } from '../components/Switch'
 import { ToCopy } from '../components/ToCopy'
 import { Badge, Button, Card, Columns, Help, Notice, Spinner } from '../components/ui'
 import { formatBytes, formatCount, formatRelative, formatTime } from '../format'
@@ -294,6 +296,58 @@ function Sharing({ peer, full }: { peer: Peer; full: boolean }) {
   )
 }
 
+/** The sound analysis between this server and a paired one: whether each gives the other what its
+ * analyser worked out, and how what the other gave has checked out here. */
+function Analysis({ peer }: { peer: Peer }) {
+  const set = useSetExchange()
+  const [ask, asking] = useConfirm()
+  const now = peer.exchange?.find((kind) => kind.kind === 'analysis')
+  if (!now) return null
+  const stopped = Boolean(now.stopped_at)
+  const change = (body: { take?: boolean; give?: boolean }) => set.mutate({ id: peer.id, kind: 'analysis', ...body })
+  const take = (on: boolean) => {
+    if (on || now.held === 0) change({ take: on })
+    else
+      ask({
+        title: `Stop taking ${peer.name}’s analysis?`,
+        body: `${formatCount(now.held)} ${now.held === 1 ? 'track has' : 'tracks have'} no analysis again until your own analyser, or another server, gets to ${now.held === 1 ? 'it' : 'them'}.`,
+        yes: 'Stop taking it',
+        danger: true,
+        then: () => change({ take: false }),
+      })
+  }
+  let note: string | null = null
+  if (stopped) note = `Stopped ${formatRelative(now.stopped_at!)}: nothing more is taken from it.`
+  else if (now.take) {
+    const parts = [`${formatCount(now.held)} ${now.held === 1 ? 'track goes' : 'tracks go'} by its analysis`]
+    if (now.offered > 0) parts.push(`it has analysed ${formatCount(now.offered)} recordings`)
+    if (now.checked > 0) parts.push(`${formatCount(now.checked)} checked against yours, ${formatCount(now.mismatches)} not right`)
+    note = parts.join(' · ')
+  }
+  return (
+    <div className="space-y-2 rounded-lg border border-border bg-surface-2/40 p-3">
+      <SwitchRow
+        label={`Take ${peer.name}’s analysis`}
+        help="For recordings your library has that nothing has analysed yet: sounds like, radios, the dials and levelling work before your own analyser gets there, or with none at all. The other server learns which recordings those are. Your own analyser’s results take its place as it gets to the tracks, and what it gave is checked against them: when too much isn’t right, it’s all taken out."
+        note={note}
+        on={now.take && !stopped}
+        onChange={take}
+        disabled={set.isPending}
+      />
+      <SwitchRow
+        label="Give it yours"
+        help="It may ask what your analyser worked out about recordings it has too: measurements, styles and the numbers tracks are compared by. Never the music, and only what was analysed here."
+        on={now.give}
+        onChange={(on) => change({ give: on })}
+        disabled={set.isPending}
+      />
+      {now.problem && <Notice tone={stopped ? 'error' : 'warn'}>{now.problem}</Notice>}
+      {set.isError && <Notice tone="error">{errorMessage(set.error)}</Notice>}
+      {asking}
+    </div>
+  )
+}
+
 function Paired({ peer, canShare, full }: { peer: Peer; canShare: boolean; full: boolean }) {
   const hello = useSayHello()
   const end = useEndPairing()
@@ -363,6 +417,7 @@ function Paired({ peer, canShare, full }: { peer: Peer; canShare: boolean; full:
           </Button>
         )}
       </form>
+      {canShare && <Analysis peer={peer} />}
       {canShare && <Sharing peer={peer} full={full} />}
       {hello.data && <Notice tone={hello.data.ok ? undefined : 'warn'}>{hello.data.detail}</Notice>}
       {(hello.isError || end.isError || limit.isError) && (

@@ -11,6 +11,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Index,
+    LargeBinary,
     PrimaryKeyConstraint,
     String,
     Text,
@@ -36,6 +37,7 @@ __all__ = [
     "OpenClaim",
     "OpenServer",
     "Peer",
+    "PeerExchange",
     "PeerGrant",
     "PeerInvite",
     "PeerLibrary",
@@ -70,6 +72,41 @@ class Peer(Base):
     # It said it was busy (or its limit for us was reached): not asked again before this,
     # but for what someone here is waiting for.
     busy_until: Mapped[dt.datetime | None]
+
+
+class PeerExchange(Base):
+    """What a paired server and this one give each other beyond metadata, kind by kind
+    (humpback.federation.friends): whether this server takes it from that one (off until
+    an admin turns it on) and gives it to that one (on until an admin turns it off), what
+    that server's summary of it says, and how what it gave has checked out here."""
+
+    __tablename__ = "peer_exchanges"
+
+    peer_id: Mapped[int] = mapped_column(
+        ForeignKey("peers.id", ondelete="CASCADE"), primary_key=True
+    )
+    kind: Mapped[str] = mapped_column(String(20), primary_key=True)  # humpback.federation.friends
+    take: Mapped[bool] = mapped_column(default=False, server_default="false")
+    give: Mapped[bool] = mapped_column(default=True, server_default="true")
+    # Its summary (a Bloom filter over what it has to give), as last fetched, and what else
+    # the summary said (for the analysis: its version and models, and how many recordings).
+    summary_version: Mapped[str | None] = mapped_column(String(64))
+    summary: Mapped[bytes | None] = mapped_column(LargeBinary)
+    summary_hashes: Mapped[int] = mapped_column(default=0, server_default="0")
+    said: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+    # {bucket: when all it had of it was last asked for}.
+    asked: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+    taken: Mapped[int] = mapped_column(default=0, server_default="0")
+    taken_at: Mapped[dt.datetime | None]
+    # What it gave, held up against what this server found itself (for the analysis: once
+    # its own analyser heard the track): `checked` judged, `mismatches` found wrong.
+    checked: Mapped[int] = mapped_column(default=0, server_default="0")
+    mismatches: Mapped[int] = mapped_column(default=0, server_default="0")
+    evidence: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list, server_default="[]")
+    # Set when too much it gave was wrong: nothing more is taken until an admin turns it on
+    # again, and what it gave is taken out.
+    stopped_at: Mapped[dt.datetime | None]
+    problem: Mapped[str | None] = mapped_column(Text)
 
 
 class PeerInvite(Base):

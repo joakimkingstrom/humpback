@@ -20,6 +20,19 @@ const away = {
   last_reached_at: null,
 }
 
+const analysis = {
+  kind: 'analysis' as const,
+  take: false,
+  give: true,
+  offered: 0,
+  held: 0,
+  taken_at: null,
+  checked: 0,
+  mismatches: 0,
+  stopped_at: null as string | null,
+  problem: null as string | null,
+}
+
 const anna = {
   id: 4,
   person: 'anna',
@@ -31,8 +44,8 @@ const anna = {
   last_used_at: new Date().toISOString(),
 }
 
-function serve(reachable = true, hasLibrary = false) {
-  const state = { peers: [away], invites: [] as unknown[] }
+function serve(reachable = true, hasLibrary = false, peer: object = away) {
+  const state = { peers: [peer], invites: [] as unknown[] }
   let people = [anna]
   const calls: { call: string; body?: unknown }[] = []
   vi.stubGlobal(
@@ -50,6 +63,14 @@ function serve(reachable = true, hasLibrary = false) {
         return json({ detail: 'The server that answered has another key than the link names.' }, 422)
       if (call === 'POST /api/federation/pairings/7/hello') return json({ ok: true, detail: 'Away knows this server as Home.' })
       if (call === 'PATCH /api/federation/pairings/7') return json({ ...away, requests_per_hour: body.requests_per_hour })
+      if (call === 'PUT /api/federation/pairings/7/exchange/analysis') {
+        const [was] = (state.peers[0] as { exchange: (typeof analysis)[] }).exchange
+        const now = { ...was, ...(body.take == null ? {} : { take: body.take }), ...(body.give == null ? {} : { give: body.give }) }
+        if (body.take === true) Object.assign(now, { held: 1200, offered: 5000, checked: 40, mismatches: 1 })
+        if (body.take === false) Object.assign(now, { held: 0 })
+        state.peers = [{ ...peer, exchange: [now] }]
+        return json(state.peers[0])
+      }
       if (call === 'GET /api/federation/pairings/7/grants') return json(people)
       if (call === 'POST /api/federation/pairings/7/grants') {
         if (body.person === 'toomany') return json({ detail: 'The library is already shared with 10 people, the most.' }, 409)
@@ -178,8 +199,55 @@ it('shares the library with a named person at a paired server, and stops', async
   await waitFor(() => expect(screen.queryByText('anna')).not.toBeInTheDocument())
 })
 
+it('takes a paired server’s analysis, gives it ours, and asks before taking it out', async () => {
+  const calls = serve(true, true, { ...away, exchange: [analysis] })
+  const take = await screen.findByRole('switch', { name: 'Take Away’s analysis' })
+  const give = screen.getByRole('switch', { name: 'Give it yours' })
+  expect(take).toHaveAttribute('aria-checked', 'false')
+  expect(give).toHaveAttribute('aria-checked', 'true')
+
+  fireEvent.click(take)
+  expect(await screen.findByText(/1,200 tracks go by its analysis · it has analysed 5,000 recordings · 40 checked/)).toBeInTheDocument()
+  expect(calls.find((c) => c.call === 'PUT /api/federation/pairings/7/exchange/analysis')?.body).toEqual({ take: true, give: null })
+
+  // Taking it out asks first.
+  fireEvent.click(screen.getByRole('switch', { name: 'Take Away’s analysis' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Stop taking Away’s analysis?' })
+  expect(within(dialog).getByText(/1,200 tracks have no analysis again/)).toBeInTheDocument()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Stop taking it' }))
+  await waitFor(() => expect(screen.getByRole('switch', { name: 'Take Away’s analysis' })).toHaveAttribute('aria-checked', 'false'))
+
+  fireEvent.click(screen.getByRole('switch', { name: 'Give it yours' }))
+  await waitFor(() => expect(screen.getByRole('switch', { name: 'Give it yours' })).toHaveAttribute('aria-checked', 'false'))
+  const puts = calls.filter((c) => c.call === 'PUT /api/federation/pairings/7/exchange/analysis').map((c) => c.body)
+  expect(puts).toEqual([
+    { take: true, give: null },
+    { take: false, give: null },
+    { take: null, give: false },
+  ])
+})
+
+it('says when a paired server’s analysis was stopped', async () => {
+  serve(true, true, {
+    ...away,
+    exchange: [
+      {
+        ...analysis,
+        take: true,
+        stopped_at: new Date().toISOString(),
+        problem: '3 of the 9 tracks checked weren’t what it said they sound like.',
+      },
+    ],
+  })
+  const take = await screen.findByRole('switch', { name: 'Take Away’s analysis' })
+  expect(take).toHaveAttribute('aria-checked', 'false')
+  expect(screen.getByText(/Stopped .*: nothing more is taken from it/)).toBeInTheDocument()
+  expect(screen.getByText(/3 of the 9 tracks checked/)).toBeInTheDocument()
+})
+
 it('offers no sharing where there’s no library of this server’s own', async () => {
-  serve()
+  serve(true, false, { ...away, exchange: [analysis] })
   expect(await screen.findByText('Away')).toBeInTheDocument()
   expect(screen.queryByText(/Share your library/)).not.toBeInTheDocument()
+  expect(screen.queryByRole('switch', { name: 'Take Away’s analysis' })).not.toBeInTheDocument()
 })

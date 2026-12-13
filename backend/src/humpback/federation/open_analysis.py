@@ -59,12 +59,13 @@ from humpback.db.models import (
     NetworkAnalysisOffer,
     OpenServer,
     Peer,
+    PeerExchange,
     SonicImport,
     Track,
     TrackAnalysis,
 )
 from humpback.db.models.base import utcnow
-from humpback.federation import analysis, keys, open_network, signing, standing
+from humpback.federation import analysis, friends, keys, open_network, signing, standing
 from humpback.federation.keys import OurKey
 
 log = logging.getLogger(__name__)
@@ -244,6 +245,24 @@ async def give(
         await open_network.spend(db, len(json.dumps(out)))
         return out
     wanted = [mbid for mbid in asks.want or [] if isinstance(mbid, str)][:PAGE]
+    out["items"] = await analysis_of(db, data_dir, own, offer["models"], wanted, asks.models)
+    await open_network.spend(db, len(json.dumps(out)))
+    return out
+
+
+async def analysis_of(
+    db: AsyncSession,
+    data_dir: Path,
+    own: Library,
+    models: dict[str, str],
+    wanted: list[str],
+    going_by: dict[str, str],
+) -> list[dict[str, Any]]:
+    """Our own analyser's analysis of the recordings wanted (those it has heard), as it's
+    given: with the numbers of the kinds whose model (of `models`, ours) is the one the
+    asker goes by, or of every kind when it names none. Also for paired servers
+    (humpback.federation.friends_analysis)."""
+    analysed = _own_analysed(own).subquery()
     found_rows = (
         await db.execute(
             select(analysed.c.mbid, Track.duration_ms, TrackAnalysis)
@@ -252,21 +271,19 @@ async def give(
                 TrackAnalysis,
                 (TrackAnalysis.library_id == own.id) & (TrackAnalysis.item_key == analysed.c.key),
             )
-            .where(analysed.c.mbid.in_(wanted))
+            .where(analysed.c.mbid.in_(wanted[:PAGE]))
         )
     ).all()
-    # Only the kinds whose model is the one the asker goes by (or it names none).
     kinds = [
         kind
         for kind in KINDS
-        if kind in offer["models"]
-        and asks.models.get(kind, offer["models"][kind]) == offer["models"][kind]
+        if kind in models and going_by.get(kind, models[kind]) == models[kind]
     ]
     audio_ids = [found.audio_id for _, _, found in found_rows]
     numbers = {
         kind: await asyncio.to_thread(sonic_file.raw, data_dir, kind, audio_ids) for kind in kinds
     }
-    out["items"] = [
+    return [
         {
             "id": mbid,
             "audio_id": found.audio_id,
@@ -281,8 +298,6 @@ async def give(
         }
         for mbid, ms, found in found_rows
     ]
-    await open_network.spend(db, len(json.dumps(out)))
-    return out
 
 
 # --- asking -----------------------------------------------------------------------------------
@@ -388,7 +403,7 @@ async def take(
     if not (await switches(db))["take"]:
         return 0
     if await db.scalar(select(Peer.id).where(Peer.key_id == server.key_id)) is not None:
-        return 0  # (a paired server shares its analysis with its library)
+        return 0  # (a paired server gives it as one: humpback.federation.friends_analysis)
     own = await own_library.find(db)
     record = await db.get(CensusRecord, server.key_id)
     offered = _offered(record.body if record is not None else None)
@@ -465,7 +480,7 @@ async def take(
             break
         if given.version != there.version or given.models != there.models:
             break
-        await _keep(db, settings.data_dir, own, server, given, set(part), want, going_by)
+        await _keep(db, settings.data_dir, own, server.key_id, given, set(part), want, going_by)
         kept += await agree(db, settings.data_dir, own)
         done = start + len(part)
         if not version:
@@ -483,7 +498,7 @@ async def _keep(
     db: AsyncSession,
     data_dir: Path,
     own: Library,
-    server: OpenServer,
+    given_by: str,
     given: _Given,
     asked: set[str],
     want: dict[str, tuple[list[int], float | None]],
@@ -505,14 +520,14 @@ async def _keep(
         ]
         if KINDS[0] not in {kind for kind, _ in mine}:
             continue  # (nothing to tell what sounds alike by: not worth a row)
-        held_as = _held_as(server.key_id, item.audio_id)
+        held_as = _held_as(given_by, item.audio_id)
         numbers.extend((held_as, kind, given.models[kind], data) for kind, data in mine)
         for key in keys_here:
             rows.append(
                 {
                     "library_id": own.id,
                     "item_key": key,
-                    "key_id": server.key_id,
+                    "key_id": given_by,
                     "audio_id": item.audio_id,
                     "measures": analysis._measures(item.measures),
                     "styles": [[style[:200], round(score, 4)] for style, score in item.styles][
@@ -530,7 +545,8 @@ async def _keep(
 
 def _held_as(key_id: str, audio_id: str) -> str:
     """What a giver's numbers are kept under until they're believed: the giver's own key
-    with the audio id, so no server's numbers can take the place of another's."""
+    (a paired server's: humpback.federation.friends.giver) with the audio id, so no
+    server's numbers can take the place of another's."""
     return f"{key_id}|{audio_id}"
 
 
@@ -548,10 +564,12 @@ def _cosine(a: Any, b: Any) -> float:
 
 
 async def agree(db: AsyncSession, data_dir: Path, own: Library) -> int:
-    """Believe what's held where it can be: with an analysis of our own, any one giver
-    with standing (it's checked once our analyser has the track); with none, the numbers
-    most like the others' where givers with standing on `standing.AGREE` unrelated networks
-    gave numbers alike. Returns how many tracks got an analysis. The caller commits."""
+    """Believe what's held where it can be: what a paired server this server takes the
+    analysis from gave (an admin chose to trust it, and it's checked once our analyser has
+    the track, where there is one); else with an analysis of our own, any one giver with
+    standing (checked the same way); with none, the numbers most like the others' where
+    givers with standing on `standing.AGREE` unrelated networks gave numbers alike. Returns
+    how many tracks got an analysis. The caller commits."""
     offers = list(
         await db.scalars(
             select(NetworkAnalysisOffer)
@@ -569,11 +587,12 @@ async def agree(db: AsyncSession, data_dir: Path, own: Library) -> int:
         )
         if standing.has_standing(s, now)
     }
+    paired = await friends.trusted(db, friends.ANALYSIS, {o.key_id for o in offers})
     need = 1 if await has_own(db, own) else NETWORKS
     nets = await standing.unrelated(givers.values()) if need > 1 else {}
     by_track: dict[int, list[NetworkAnalysisOffer]] = {}
     for offer in offers:
-        if offer.key_id in givers:
+        if offer.key_id in givers or offer.key_id in paired:
             by_track.setdefault(offer.item_key, []).append(offer)
     file = sonic_file.network_file(data_dir)
     numbers: dict[str, tuple[str, Any]] = {}
@@ -583,7 +602,9 @@ async def agree(db: AsyncSession, data_dir: Path, own: Library) -> int:
     done = 0
     for item_key, held in by_track.items():
         chosen: NetworkAnalysisOffer | None = None
-        if need == 1:
+        if friendly := [one for one in held if one.key_id in paired]:
+            chosen = friendly[0]
+        elif need == 1:
             chosen = held[0]
         elif len({nets.get(o.key_id) for o in held} - {None}) >= need:
             best = 0.0
@@ -671,9 +692,10 @@ def _judge(mine: Any, given: Any, others: Any) -> bool | None:
 
 async def check(db: AsyncSession, data_dir: Path, library_id: int, analysed: dict[int, str]) -> int:
     """Tracks our own analyser has now heard (key → their audio here) that a server of the
-    open network gave an analysis for: the given numbers are held up against ours, counted
-    for or against the server, and let go. Returns how many were mismatches. Called by the
-    hourly look, after the numbers are copied out; the caller commits."""
+    open network or a paired server gave an analysis for: the given numbers are held up
+    against ours, counted for or against the server, and let go. Returns how many were
+    mismatches. Called by the hourly look, after the numbers are copied out; the caller
+    commits."""
     given = [
         row
         for row in await db.scalars(
@@ -697,15 +719,28 @@ async def check(db: AsyncSession, data_dir: Path, library_id: int, analysed: dic
     now = utcnow()
     wrong = 0
     servers: dict[str, OpenServer | None] = {}
+    pairings: dict[str, PeerExchange | None] = {}
+    stopped: set[str] = set()
     for row in given:
         own_audio = analysed[row.item_key]
         await db.delete(row)
-        if row.key_id not in servers:
-            servers[row.key_id] = await db.get(OpenServer, row.key_id)
-        server = servers[row.key_id]
+        server: OpenServer | None = None
+        pairing: PeerExchange | None = None
+        if (peer_id := friends.peer_of(row.key_id)) is not None:
+            if row.key_id not in pairings:
+                pairings[row.key_id] = await db.get(PeerExchange, (peer_id, friends.ANALYSIS))
+            pairing = pairings[row.key_id]
+            if pairing is None or pairing.stopped_at is not None:
+                continue
+        else:
+            if row.key_id not in servers:
+                servers[row.key_id] = await db.get(OpenServer, row.key_id)
+            server = servers[row.key_id]
+            if server is None or server.stopped_at is not None:
+                continue
         had = theirs.get(row.audio_id)
         mine = numbers.get(own_audio)
-        if server is None or server.stopped_at is not None or had is None or mine is None:
+        if had is None or mine is None:
             continue
         if had[0] != model:
             continue  # (by another model than the one gone by: nothing to hold it against)
@@ -713,6 +748,17 @@ async def check(db: AsyncSession, data_dir: Path, library_id: int, analysed: dic
         right = _judge(mine, had[1], np.stack(others) if others else np.zeros((0, len(mine))))
         if right is None:
             continue
+        if pairing is not None:
+            pairing.checked += 1
+            if right:
+                continue
+            wrong += 1
+            # (Taken out once the rest has been looked at: the rows are still being let go.)
+            evidence = {"track": row.item_key, "audio_id": row.audio_id}
+            if friends.found_wrong(pairing, evidence, now):
+                stopped.add(row.key_id)
+            continue
+        assert server is not None
         server.checked += 1
         if right:
             if server.ok_since is None:
@@ -727,6 +773,9 @@ async def check(db: AsyncSession, data_dir: Path, library_id: int, analysed: dic
             now,
         )
     await db.flush()
+    for given_by in sorted(stopped):
+        log.warning("Analysis from paired server %s stopped: too much of it was wrong", given_by)
+        await forget(db, data_dir, given_by)
     await _tidy_numbers(db, data_dir, library_id)
     return wrong
 
@@ -755,14 +804,21 @@ async def _tidy_numbers(db: AsyncSession, data_dir: Path, library_id: int) -> No
 
 
 async def forget(db: AsyncSession, data_dir: Path, key_id: str | None = None) -> int:
-    """Take out what a server gave (it was stopped), or with no server what all of them
-    gave: the tracks are as if never analysed, until our own analyser or another server
-    has them. The caller commits."""
+    """Take out what a server gave (it was stopped, or a paired server's is no longer
+    taken), or with no server what all of the open network's servers gave: the tracks are
+    as if never analysed, until our own analyser or another server has them. The caller
+    commits."""
     held = delete(NetworkAnalysisOffer)
-    await db.execute(held.where(NetworkAnalysisOffer.key_id == key_id) if key_id else held)
+    await db.execute(
+        held.where(NetworkAnalysisOffer.key_id == key_id)
+        if key_id
+        else held.where(~NetworkAnalysisOffer.key_id.startswith(friends.GIVER))
+    )
     which = select(NetworkAnalysis.library_id, NetworkAnalysis.item_key)
     if key_id is not None:
         which = which.where(NetworkAnalysis.key_id == key_id)
+    else:
+        which = which.where(~NetworkAnalysis.key_id.startswith(friends.GIVER))
     rows = (await db.execute(which)).all()
     by_server: dict[int, list[int]] = {}
     for library_id, key in rows:
@@ -856,7 +912,14 @@ async def overview(db: AsyncSession, data_dir: Path) -> dict[str, Any]:
         )
         offer["servers"] += 1
         offer["tracks"] += max(0, min(tracks, 100_000_000))
-    taken = await db.scalar(select(func.count()).select_from(NetworkAnalysis)) or 0
+    taken = (
+        await db.scalar(
+            select(func.count())
+            .select_from(NetworkAnalysis)
+            .where(~NetworkAnalysis.key_id.startswith(friends.GIVER))
+        )
+        or 0
+    )
     wanting = len(await wanted(db, own)) if own is not None else 0
     return {
         **await switches(db),

@@ -8,6 +8,29 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 
+class PeerExchangeOut(BaseModel):
+    """One kind a paired server and this one give each other (humpback.federation.friends)."""
+
+    kind: Literal["analysis"]
+    take: bool = Field(description="This server takes it from that one (off until turned on).")
+    give: bool = Field(description="This server gives it to that one (on until turned off).")
+    offered: int = Field(description="How much that server's summary says it has to give.")
+    held: int = Field(description="How much of what it gave is in use here now.")
+    taken_at: dt.datetime | None
+    checked: int = Field(description="What it gave, held up against what this server found.")
+    mismatches: int
+    stopped_at: dt.datetime | None = Field(
+        description="Too much of what it gave was wrong: it was taken out, and nothing more "
+        "is taken until an admin turns it on again."
+    )
+    problem: str | None
+
+
+class PeerExchangeIn(BaseModel):
+    take: bool | None = None
+    give: bool | None = None
+
+
 class PeerOut(BaseModel):
     id: int
     name: str
@@ -30,6 +53,9 @@ class PeerOut(BaseModel):
         default=None,
         description="It said it was busy: this server leaves it alone until then, but for "
         "what someone is waiting for (playing a track, saying hello).",
+    )
+    exchange: list[PeerExchangeOut] = Field(
+        default_factory=list, description="What the two servers give each other, kind by kind."
     )
 
 
