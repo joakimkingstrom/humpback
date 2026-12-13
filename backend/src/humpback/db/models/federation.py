@@ -37,6 +37,7 @@ __all__ = [
     "NetworkPopularity",
     "NetworkText",
     "OpenClaim",
+    "OpenPicture",
     "OpenServer",
     "Peer",
     "PeerExchange",
@@ -437,6 +438,21 @@ class FriendPicture(Base):
         ForeignKey("peers.id", ondelete="CASCADE"), primary_key=True
     )
     mbid: Mapped[str] = mapped_column(String(36), primary_key=True, index=True)
+    value: Mapped[Any] = mapped_column(JSONB)
+    got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class OpenPicture(Base):
+    """Which of fanart.tv's pictures the people of a server of the open network, with
+    standing here, chose for an artist (humpback.federation.open_pictures): counted with
+    the others for what's popular (`artist_picture_counts`)."""
+
+    __tablename__ = "open_pictures"
+
+    mbid: Mapped[str] = mapped_column(String(36), primary_key=True)
+    server: Mapped[str] = mapped_column(
+        ForeignKey("open_servers.key_id", ondelete="CASCADE"), primary_key=True, index=True
+    )
     value: Mapped[Any] = mapped_column(JSONB)
     got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 

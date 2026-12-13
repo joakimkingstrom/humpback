@@ -8750,6 +8750,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/federation/pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open Pictures Overview
+         * @description Artists' pictures over the open network: whether this server gives what its people
+         *     chose and counts what others' chose, and how many.
+         */
+        get: operations["open_pictures_overview_api_federation_pictures_get"];
+        /**
+         * Open Pictures Change
+         * @description Give what this server's people chose to the open network's servers, or not; count
+         *     what theirs chose, or not (counted again within the hour).
+         */
+        put: operations["open_pictures_change_api_federation_pictures_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/federation/texts": {
         parameters: {
             query?: never;
@@ -16590,6 +16616,31 @@ export interface components {
              */
             used_requests: number;
             starting_list?: components["schemas"]["StartingListOut"] | null;
+        };
+        /**
+         * OpenPicturesOut
+         * @description Artists' pictures over the open network, as the admin sees it.
+         */
+        OpenPicturesOut: {
+            /** Give */
+            give: boolean;
+            /** Take */
+            take: boolean;
+            /**
+             * Given
+             * @description Artists this server's people chose a picture for.
+             */
+            given: number;
+            /**
+             * Artists
+             * @description Artists other servers' choices are counted for.
+             */
+            artists: number;
+            /**
+             * Servers
+             * @description Servers of the open network whose choices are held.
+             */
+            servers: number;
         };
         /**
          * OpenSaidOut
@@ -38524,6 +38575,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpenSaidOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_pictures_overview_api_federation_pictures_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenPicturesOut"];
+                };
+            };
+        };
+    };
+    open_pictures_change_api_federation_pictures_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenAnalysisIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenPicturesOut"];
                 };
             };
             /** @description Validation Error */

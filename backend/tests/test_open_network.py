@@ -22,10 +22,12 @@ from humpback.db.models.base import utcnow
 from humpback.federation import (
     album_ratings,
     census,
+    friends_pictures,
     keys,
     open_analysis,
     open_dials,
     open_network,
+    open_pictures,
     popularity,
     records,
     rounds,
@@ -85,6 +87,10 @@ class Other:
         # base64 float32s]; None: it says nothing), and how often it was asked.
         self.dials: list[list[Any]] | None = None
         self.dials_asked = 0
+        # Which of fanart.tv's pictures its people chose ({"pictures/<mbid>": choice}; None:
+        # it gives none), and the buckets asked for (humpback.federation.open_pictures).
+        self.chose: dict[str, Any] | None = None
+        self.chose_asked: list[int] = []
 
     @property
     def id(self) -> str:
@@ -121,6 +127,7 @@ class Other:
             popularity.PATH,
             album_ratings.PATH,
             open_dials.PATH,
+            open_pictures.PATH,
         )
         said_ = json.loads(request.content)
         signed = signing.read(
@@ -137,6 +144,16 @@ class Other:
                 return httpx.Response(404)
             self.said_asked.append(said_["bucket"])
             return httpx.Response(200, json={"items": [[k, v] for k, v in self.says.items()]})
+        if request.url.path == open_pictures.PATH:
+            if self.chose is None:
+                return httpx.Response(404)
+            self.chose_asked.append(said_["bucket"])
+            given = [
+                [k, v]
+                for k, v in self.chose.items()
+                if friends_pictures.bucket(k) == said_["bucket"]
+            ]
+            return httpx.Response(200, json={"items": given})
         if request.url.path == open_dials.PATH:
             if self.dials is None:
                 return httpx.Response(404)

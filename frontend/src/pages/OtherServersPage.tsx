@@ -21,6 +21,7 @@ import { fieldClass, cardGrid } from '../components/looks'
 import { NetworkFiguresCard } from '../components/NetworkFiguresCard'
 import { NetworkMapCard } from '../components/NetworkMapCard'
 import { OpenAnalysisCard } from '../components/OpenAnalysisCard'
+import { OpenPicturesCard } from '../components/OpenPicturesCard'
 import { OpenSaidCard } from '../components/OpenSaidCard'
 import { OpenTextsCard } from '../components/OpenTextsCard'
 import { SharedGigsCard } from '../components/SharedGigsCard'
@@ -582,6 +583,7 @@ export function OtherServersPage() {
           <>
             <OpenAnalysisCard />
             <OpenSaidCard />
+            <OpenPicturesCard />
           </>
         }
       />

@@ -35,6 +35,7 @@ from humpback.api.schemas import (
     OpenBudgetIn,
     OpenNetworkIn,
     OpenNetworkOut,
+    OpenPicturesOut,
     OpenSaidOut,
     OpenServerIn,
     OpenServerOut,
@@ -72,6 +73,7 @@ from humpback.federation import (
     open_analysis,
     open_dials,
     open_network,
+    open_pictures,
     pairing,
     popularity,
     records,
@@ -601,6 +603,46 @@ async def open_analysis_give(
         ) from exc
 
 
+@peers.post("/open/pictures")
+async def open_pictures_give(
+    request: Request, db: DbDep, cipher: CipherDep, settings: SettingsDep
+) -> dict[str, Any]:
+    """A server of the open network asking for a bucket of which of fanart.tv's pictures
+    this server's people chose for artists: signed with its own key, which it sends
+    (humpback.federation.open_pictures)."""
+    if not await open_network.is_on(db):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
+    body = await _body(request)
+    me = await keys.network(db, cipher)
+    try:
+        out = await open_pictures.give(
+            db,
+            settings,
+            me,
+            method="POST",
+            path=request.url.path,
+            query=request.url.query,
+            body=body,
+            headers=_headers(request),
+        )
+        await db.commit()  # (what was given, against the day's budget)
+        return out
+    except BadSignature as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed as it should be") from exc
+    except standing.Stopped as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not answered") from exc
+    except open_pictures.NotGiven as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Nothing is given here") from exc
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Not a bucket") from exc
+    except open_network.Busy as exc:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Busy this round",
+            headers={"Retry-After": str(max(1, math.ceil(exc.again_in)))},
+        ) from exc
+
+
 @peers.post("/open/said")
 async def open_said_give(request: Request, db: DbDep, cipher: CipherDep) -> dict[str, Any]:
     """A server of the open network asking for a bucket of what this one says about its
@@ -892,6 +934,24 @@ async def open_said_change(body: OpenAnalysisIn, db: DbDep, _: AdminDep) -> Open
     await said.set_switches(db, body.give, body.take)
     await db.commit()
     return OpenSaidOut(**await said.overview(db))
+
+
+@router.get("/pictures", response_model=OpenPicturesOut)
+async def open_pictures_overview(db: DbDep, settings: SettingsDep, _: AdminDep) -> OpenPicturesOut:
+    """Artists' pictures over the open network: whether this server gives what its people
+    chose and counts what others' chose, and how many."""
+    return OpenPicturesOut(**await open_pictures.overview(db, settings))
+
+
+@router.put("/pictures", response_model=OpenPicturesOut)
+async def open_pictures_change(
+    body: OpenAnalysisIn, db: DbDep, settings: SettingsDep, _: AdminDep
+) -> OpenPicturesOut:
+    """Give what this server's people chose to the open network's servers, or not; count
+    what theirs chose, or not (counted again within the hour)."""
+    await open_pictures.set_switches(db, body.give, body.take)
+    await db.commit()
+    return OpenPicturesOut(**await open_pictures.overview(db, settings))
 
 
 @router.get("/texts", response_model=OpenTextsOut)

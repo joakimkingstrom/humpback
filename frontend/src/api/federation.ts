@@ -180,6 +180,17 @@ export function useOpenTexts(enabled: boolean) {
 export const useSetOpenTexts = () =>
   useChange((body: { give?: boolean; take?: boolean }) => unwrap(api.PUT('/api/federation/texts', { body })))
 
+const picturesKey = ['federation', 'pictures'] as const
+
+/** Which of fanart.tv's pictures people chose for artists, over humpback.network: counted for
+ * what's popular here, never agreed on. */
+export function useOpenPictures(enabled: boolean) {
+  return useQuery({ queryKey: picturesKey, queryFn: () => unwrap(api.GET('/api/federation/pictures')), enabled })
+}
+
+export const useSetOpenPictures = () =>
+  useChange((body: { give?: boolean; take?: boolean }) => unwrap(api.PUT('/api/federation/pictures', { body })))
+
 /** The day's budget for everything this server does with humpback.network: megabytes (given
  * and taken together) and requests (asked and answered together). */
 export const useSetOpenBudget = () =>

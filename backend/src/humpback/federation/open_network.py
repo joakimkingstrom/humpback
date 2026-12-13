@@ -895,6 +895,7 @@ async def round_(
         gigs,
         open_analysis,
         open_dials,
+        open_pictures,
         popularity,
         records,
         said,
@@ -926,6 +927,8 @@ async def round_(
         out["said"] += await said.take(db, http, settings, me, by_id[key_id], rng)
         # ...and how popular tracks are, which goes by the same switches.
         out["said"] += await popularity.take(db, http, settings, me, by_id[key_id], rng)
+        # Which of fanart.tv's pictures its people chose for artists: counted, not agreed.
+        out["said"] += await open_pictures.take(db, http, settings, me, by_id[key_id], rng)
         # What's written about artists and albums, where servers give the very same text.
         out["texts"] += await texts.take(db, http, settings, me, by_id[key_id], rng)
         # ...and how sources rate albums, where servers say about the same.

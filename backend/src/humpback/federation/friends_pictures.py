@@ -271,14 +271,18 @@ async def take(db: AsyncSession, http: httpx.AsyncClient, me: OurKey, peer: Peer
 
 
 async def _choices(db: AsyncSession) -> list[tuple[str, dict[str, Any]]]:
-    """Every choice counted: of the paired servers this is taken from."""
+    """Every choice counted: of the paired servers this is taken from, and of the open
+    network's servers (humpback.federation.open_pictures)."""
+    from humpback.federation import open_pictures  # (built on this)
+
+    out = await open_pictures.choices(db)
     peers = await friends.taking(db, KIND)
-    if not peers:
-        return []
-    rows = await db.execute(
-        select(FriendPicture.mbid, FriendPicture.value).where(FriendPicture.peer_id.in_(peers))
-    )
-    return [(str(mbid), value) for mbid, value in rows if isinstance(value, dict)]
+    if peers:
+        rows = await db.execute(
+            select(FriendPicture.mbid, FriendPicture.value).where(FriendPicture.peer_id.in_(peers))
+        )
+        out += [(str(mbid), value) for mbid, value in rows if isinstance(value, dict)]
+    return out
 
 
 def _middle(views: list[dict[str, Any]]) -> dict[str, Any] | None:

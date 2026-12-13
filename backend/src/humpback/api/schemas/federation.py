@@ -320,6 +320,16 @@ class OpenSaidOut(BaseModel):
     needed: int = Field(description="Servers on unrelated networks that must say a name.")
 
 
+class OpenPicturesOut(BaseModel):
+    """Artists' pictures over the open network, as the admin sees it."""
+
+    give: bool
+    take: bool
+    given: int = Field(description="Artists this server's people chose a picture for.")
+    artists: int = Field(description="Artists other servers' choices are counted for.")
+    servers: int = Field(description="Servers of the open network whose choices are held.")
+
+
 class OpenTextsOut(BaseModel):
     """What's written about artists and albums over the open network, as the admin sees it."""
 
