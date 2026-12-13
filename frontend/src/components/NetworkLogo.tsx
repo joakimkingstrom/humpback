@@ -8,7 +8,7 @@ export function NetworkLogo() {
   return (
     <div className="grid w-full place-items-center">
       <Tooltip content="Humpback servers working together. There’s no central service, and everything one server asks of another is signed.">
-        <a href="https://humpback.network" target="_blank" rel="noreferrer" aria-label="Humpback network (humpback.network)">
+        <a href="https://humpback.network" target="_blank" rel="noreferrer" data-no-out aria-label="Humpback network (humpback.network)">
           <img src={networkLogoDark} alt="" className="logo-on-dark h-16 w-auto" />
           <img src={networkLogoLight} alt="" className="logo-on-light h-16 w-auto" />
         </a>
