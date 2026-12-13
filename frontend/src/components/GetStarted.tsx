@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { type Schemas } from '../api/client'
-import { useMe, useLibraries, useOwnLibrary } from '../api/hooks'
+import { useMe, useLibraries, useOwnLibrary, useSetPreferences } from '../api/hooks'
 import { closeGetStarted, useGetStartedAsked, useStepHolds } from '../getStarted'
 import { openImportWizard, useImportWizard } from '../importWizard'
 import { FoldersCard } from '../pages/FoldersPage'
@@ -19,8 +19,10 @@ import { Button, Card, Notice, Spinner } from './ui'
  * part in humpback.network (asked, never assumed); and where to go from there. The order matters: the analysis starts with what's played most, so the history
  * comes before it.
  *
- * It opens by itself, once a visit, until there's a library (Later puts it off till the next
- * visit), and from the library pages' "Get started" button. Someone who isn't an admin has
+ * A new account has it open by itself till Done, and where it was left: stopped part way (the
+ * music folder missing from .env, say, and Humpback started again), it picks up at that step.
+ * Later puts it off till the next visit. (An account from before it kept its place: open by
+ * itself till there's a library.) And from the library pages' "Get started" button. Someone who isn't an admin has
  * only the steps that are theirs: the library, where there's a Plex server of their own to
  * bring their ratings and plays over from, and their history.
  *
@@ -163,36 +165,50 @@ export function GetStarted() {
   const importing = useImportWizard()
   const ready = Boolean(servers.data?.some((s) => s.music_section_keys.length > 0))
   const server = servers.data?.find((s) => s.kind === 'own')
+  const save = useSetPreferences()
+  const saved = me.data?.preferences?.get_started
+  const finished = saved ? saved.done : ready
   const [later, setLater] = useState(() => Boolean(sessionStorage.getItem(LATER)))
-  // Open by itself once the servers are known and none has a library (unless put off this
-  // visit; not on Settings → Library → Folders, where the same choices are), or when asked; then it stays open,
+  // Open by itself till it's been finished (unless put off this visit; not on Settings →
+  // Library → Folders, where the same choices are), or when asked; then it stays open,
   // through its steps, till it's closed.
   const [open, setOpen] = useState(false)
   const [at, setAt] = useState(0)
-  const wanted = asked || (servers.isSuccess && !ready && pathname !== '/settings/common/library/folders' && !later)
-  if (wanted && !open) setOpen(true)
-  // (The import's window, opened from a step here, takes its place while it's up.)
-  if (!open || (importing.open && !importing.minimised)) return null
   const all = steps(admin, { id: server?.id, server, failed: library.data?.scan_status === 'failed' })
-  const index = Math.min(at, all.length - 1)
-  const step = all[index]
-  const last = step === all[all.length - 1]
   // The steps that can be gone to: up to the first one that's holding.
   const held = (id: string) => (id === 'music' ? musicHeld(admin, library.data) : null) ?? holds[id] ?? null
   const holding = all.findIndex((s) => held(s.id))
   const reach = holding === -1 ? all.length - 1 : holding
+  const wanted =
+    asked || (servers.isSuccess && me.isSuccess && !finished && pathname !== '/settings/common/library/folders' && !later)
+  if (wanted && !open) {
+    setOpen(true)
+    // Where it was left, as far as can be gone now.
+    const left = saved && !saved.done ? all.findIndex((s) => s.id === saved.step) : -1
+    setAt(Math.max(0, Math.min(left, reach)))
+  }
+  // (The import's window, opened from a step here, takes its place while it's up.)
+  if (!open || (importing.open && !importing.minimised)) return null
+  const index = Math.min(at, all.length - 1)
+  const step = all[index]
+  const last = step === all[all.length - 1]
   const why = held(step.id)
-  const close = () => {
+  const go = (i: number) => {
+    setAt(i)
+    if (saved && !saved.done) save.mutate({ get_started: { step: all[i].id, done: false } })
+  }
+  const close = (done = false) => {
     closeGetStarted()
     setOpen(false)
     setAt(0)
-    if (!ready) {
+    if (done && saved && !saved.done) save.mutate({ get_started: { step: step.id, done: true } })
+    else if (!finished) {
       sessionStorage.setItem(LATER, '1')
       setLater(true)
     }
   }
   return (
-    <Dialog title="Get started" subtitle={step.about} onClose={close} panelClassName="max-h-[90dvh] w-full max-w-4xl">
+    <Dialog title="Get started" subtitle={step.about} onClose={() => close()} panelClassName="max-h-[90dvh] w-full max-w-4xl">
       <div className="space-y-4">
         <ol className="flex flex-wrap gap-2 text-sm" aria-label="The steps">
           {all.map((s, i) => (
@@ -201,7 +217,7 @@ export function GetStarted() {
                 type="button"
                 aria-current={s === step ? 'step' : undefined}
                 disabled={i > reach}
-                onClick={() => setAt(i)}
+                onClick={() => go(i)}
                 className={`${pillClass(s === step ? 'accent' : 'plain', 'md')} disabled:cursor-not-allowed disabled:opacity-50`}
               >
                 {i + 1}. {s.name}
@@ -211,19 +227,19 @@ export function GetStarted() {
         </ol>
         <Suspense fallback={<Spinner />}>{step.body}</Suspense>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span>{index > 0 && <Button onClick={() => setAt(index - 1)}>Back</Button>}</span>
+          <span>{index > 0 && <Button onClick={() => go(index - 1)}>Back</Button>}</span>
           <span className="flex items-center gap-2">
-            {!ready && !last && (
-              <Button variant="ghost" onClick={close}>
+            {!finished && !last && (
+              <Button variant="ghost" onClick={() => close()}>
                 Later
               </Button>
             )}
             {last ? (
-              <Button variant="primary" onClick={close}>
+              <Button variant="primary" onClick={() => close(true)}>
                 Done
               </Button>
             ) : (
-              <Button variant="primary" disabled={Boolean(why)} onClick={() => setAt(index + 1)}>
+              <Button variant="primary" disabled={Boolean(why)} onClick={() => go(index + 1)}>
                 Next
               </Button>
             )}

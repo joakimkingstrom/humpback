@@ -282,7 +282,7 @@ async def first_account(
         plex_token_enc="",
         password_hash=await passwords.hashed(body.password),
         is_admin=True,
-        preferences={"tour_offered": False},
+        preferences={"tour_offered": False, "get_started": {"step": None, "done": False}},
     )
     db.add(user)
     await setup.clear(db)
@@ -324,7 +324,7 @@ async def accept_invite(
         username=body.username,
         plex_token_enc="",
         password_hash=await passwords.hashed(body.password),
-        preferences={"tour_offered": False},
+        preferences={"tour_offered": False, "get_started": {"step": None, "done": False}},
     )
     db.add(user)
     await db.flush()

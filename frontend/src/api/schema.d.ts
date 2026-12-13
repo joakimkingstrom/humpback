@@ -12614,6 +12614,23 @@ export interface components {
             /** Best Streak */
             best_streak: number;
         };
+        /**
+         * GetStartedProgress
+         * @description Get started, as far as it has got.
+         */
+        GetStartedProgress: {
+            /**
+             * Step
+             * @description The step it was on.
+             */
+            step?: string | null;
+            /**
+             * Done
+             * @description Finished: it doesn't open by itself again.
+             * @default false
+             */
+            done: boolean;
+        };
         /** GigArtistOut */
         GigArtistOut: {
             /** Name */
@@ -18126,6 +18143,8 @@ export interface components {
              * @description Play's Today in music: the charts whose number ones it shows (Billboard Hot 100, the UK singles chart, Sverigetopplistan).
              */
             today_charts?: ("billboard" | "uk" | "se")[];
+            /** @description How far Get started has got, so it picks up there (on any device, and after Humpback is started again); None for accounts from before it was kept. */
+            get_started?: components["schemas"]["GetStartedProgress"] | null;
             /**
              * Tour Offered
              * @description The tour (Show me around): False until it's been offered, once, to a new account; None for accounts from before it (never offered).

@@ -401,6 +401,13 @@ class FontChoices(BaseModel):
     text: str | None = Field(default=None, max_length=64, description="Everything else.")
 
 
+class GetStartedProgress(BaseModel):
+    """Get started, as far as it has got."""
+
+    step: str | None = Field(default=None, max_length=40, description="The step it was on.")
+    done: bool = Field(default=False, description="Finished: it doesn't open by itself again.")
+
+
 class Preferences(BaseModel):
     """Per-user settings, stored on the account so they follow the user across devices."""
 
@@ -530,6 +537,11 @@ class Preferences(BaseModel):
         max_length=3,
         description="Play's Today in music: the charts whose number ones it shows (Billboard "
         "Hot 100, the UK singles chart, Sverigetopplistan).",
+    )
+    get_started: GetStartedProgress | None = Field(
+        default=None,
+        description="How far Get started has got, so it picks up there (on any device, and "
+        "after Humpback is started again); None for accounts from before it was kept.",
     )
     tour_offered: bool | None = Field(
         default=None,

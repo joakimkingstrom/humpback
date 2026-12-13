@@ -10,16 +10,24 @@ const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { sta
 let servers: unknown[]
 let me: unknown
 let own: Record<string, unknown>
+let put: unknown[]
 
 beforeEach(() => {
   sessionStorage.clear()
   servers = []
   me = { is_admin: false, plex: true }
   own = { folder: null, cover_px: 1000, tracks: 0, folders: [] }
+  put = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request) => {
       const url = new URL(input.url)
+      if (url.pathname === '/api/auth/me/preferences') {
+        const body = await input.json()
+        put.push(body)
+        me = { ...(me as object), preferences: body }
+        return json(me)
+      }
       if (url.pathname === '/api/libraries') return json(servers)
       if (url.pathname === '/api/auth/me') return json(me)
       if (url.pathname === '/api/own-library') return json(own)
@@ -148,4 +156,31 @@ it('steps aside for the import’s window, opened from its step, and comes back 
   expect(screen.queryByRole('dialog', { name: 'Get started' })).toBeNull()
   act(() => closeImportWizard())
   expect(screen.getByRole('button', { name: '2. Bring it with you' }).getAttribute('aria-current')).toBe('step')
+})
+
+it('picks up where it was left, even with the library there, till Done', async () => {
+  me = { is_admin: true, plex: true, preferences: { get_started: { step: 'history', done: false } } }
+  own = { folder: '/music', cover_px: 1000, tracks: 12, folders: [], scan_status: 'succeeded' }
+  servers = [
+    {
+      id: 9,
+      machine_identifier: 'own',
+      name: 'Your music',
+      is_owner: true,
+      approved: true,
+      connection_kind: 'own',
+      kind: 'own',
+      music_section_keys: ['1'],
+      last_connected_at: null,
+    },
+  ]
+  show()
+  await waitFor(() => expect(screen.getByRole('button', { name: '3. Your history' }).getAttribute('aria-current')).toBe('step'))
+  // Each step it goes to is kept.
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+  await waitFor(() => expect(put.at(-1)).toMatchObject({ get_started: { step: 'analysis', done: false } }))
+  fireEvent.click(screen.getByRole('button', { name: '6. Off you go' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  await waitFor(() => expect(put.at(-1)).toMatchObject({ get_started: { done: true } }))
+  expect(screen.queryByRole('dialog')).toBeNull()
 })

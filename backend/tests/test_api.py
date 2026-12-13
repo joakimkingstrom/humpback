@@ -230,6 +230,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "news_left_out": [],
         "news_no_artists": [],
         "today_charts": ["billboard", "uk", "se"],
+        "get_started": {"step": None, "done": False},
         "tour_offered": False,
     }
     saved = await owner.put("/api/auth/me/preferences", json={"accent": "#3e63dd"}, headers=CSRF)
@@ -315,6 +316,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "news_left_out": [],
         "news_no_artists": [],
         "today_charts": ["billboard", "uk", "se"],
+        "get_started": None,
         "tour_offered": None,
     }
     # Another browser: a new session for the same account sees it.
