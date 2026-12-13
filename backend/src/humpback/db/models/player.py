@@ -155,6 +155,26 @@ class OwnQueue(Base):
     used_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
 
 
+class Collection(Base):
+    """A collection: albums, artists or tracks of a library picked by hand, in an order,
+    made in the app (humpback.own_collections). Everyone using the library sees it; its
+    maker and the library's owner can change it."""
+
+    __tablename__ = "collections"
+    __table_args__ = (Index("ix_collections_library", "library_id"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(String(200))
+    summary: Mapped[str | None] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(String(8))  # album | artist | track
+    # What's in it, in order: the library's keys of that kind.
+    item_keys: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default="[]")
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
 class OwnPlaylist(Base):
     """A playlist of a library of Humpback's own (humpback.own_playlists). One
     person's. Its id is a key from `own_items`."""

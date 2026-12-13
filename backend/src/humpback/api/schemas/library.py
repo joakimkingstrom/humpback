@@ -1286,3 +1286,54 @@ class MergeOut(BaseModel):
 
 class MergesOut(BaseModel):
     merges: list[MergeOut]
+
+
+class CollectionOut(BaseModel):
+    """A collection: albums, artists or tracks of the library picked by hand, in an order."""
+
+    id: int
+    title: str
+    summary: str | None
+    kind: Literal["album", "artist", "track"]
+    count: int = Field(description="What's in it that you can see.")
+    thumb: str | None = Field(description="The first item's picture.")
+    mine: bool = Field(description="You can change it: you made it, or the library is yours.")
+
+
+class CollectionItemOut(BaseModel):
+    item_key: int
+    title: str
+    thumb: str | None
+    subtitle: str | None = Field(default=None, description="An album's or a track's artist.")
+    artist_item_key: int | None = None
+    album_item_key: int | None = None
+    year: int | None = None
+
+
+class CollectionDetailOut(BaseModel):
+    collection: CollectionOut
+    items: list[CollectionItemOut]
+
+
+class CollectionIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    kind: Literal["album", "artist", "track"]
+    summary: str | None = Field(default=None, max_length=2000)
+    item_keys: list[int] = Field(default_factory=list, max_length=5000)
+
+
+class CollectionChangeIn(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    summary: str | None = Field(default=None, max_length=2000)
+    item_keys: list[int] | None = Field(
+        default=None, max_length=5000, description="All of it, in its new order."
+    )
+
+
+class CollectionAddIn(BaseModel):
+    item_keys: list[int] = Field(min_length=1, max_length=5000)
+
+
+class CollectionAddedOut(BaseModel):
+    collection: CollectionOut
+    added: int

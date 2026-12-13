@@ -22,7 +22,7 @@ from sqlalchemy import and_, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
 
-from humpback import music_folders, own_plays
+from humpback import music_folders, own_collections, own_plays
 from humpback.api.deps import (
     CipherDep,
     DbDep,
@@ -545,8 +545,15 @@ async def create_queue(
     """Start a play queue (with each track's loudness ramps)."""
     conn, client = await _client(db, user, library_id, settings, http, cipher)
     try:
+        if body.kind == "collection":
+            keys = await own_collections.play_keys(db, conn, body.key or 0)
+            if not keys:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Nothing in it to play")
+            source = songs_uri(conn.server.machine_identifier, keys)
+        else:
+            source = _source_uri(conn, body)
         container = await client.create_play_queue(
-            _source_uri(conn, body),
+            source,
             shuffle=body.shuffle,
             start_key=body.start_item_key,
             player=x_humpback_player,

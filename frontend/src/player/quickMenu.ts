@@ -50,6 +50,8 @@ export type MenuTarget =
   /** One of Humpback's playlists (`id`), played as the playlist it's built into (`builtKey`). */
   // (id: ours; null: one of the person's other playlists, by its key.)
   | { kind: 'playlist'; libraryId: number; id: number | null; builtKey: number | null; title: string; thumb?: string | null }
+  /** A collection: albums, artists or tracks of the library picked by hand. */
+  | { kind: 'collection'; libraryId: number; key: number; title: string; thumb?: string | null }
   /** One of your stations (Humpback's own radio). */
   | { kind: 'radio'; libraryId: number; station: RadioStation; title: string }
   /** An artist who isn't in the library (a similar one): to add, look up, or find gigs of. */
@@ -338,6 +340,8 @@ export function menuItems(
     previewing?: boolean
     /** Songs and albums: the page of your playlists to add it to. */
     addTo?: () => void
+    /** Songs, albums and artists, outside Play: the page of collections to add it to. */
+    collect?: () => void
     /** What's ahead in the queue can be changed (a song in it: moved up, or taken out), and
      * the item playing. */
     queue?: { playingItem: number } | null
@@ -350,7 +354,10 @@ export function menuItems(
   const items: MenuItem[] = []
   const add = (id: string, label: string, icon: string, action: () => void | Promise<void>, more = false) =>
     items.push({ id, label, icon, action, more })
-  const addTo = () => ctx.addTo && add('addto', 'Add to a playlist', ICONS.listAdd, ctx.addTo, true)
+  const addTo = () => {
+    if (ctx.addTo) add('addto', 'Add to a playlist', ICONS.listAdd, ctx.addTo, true)
+    if (ctx.collect) add('collect', 'Add to a collection', ICONS.collection, ctx.collect, true)
+  }
   const pin = () => {
     if (ctx.togglePin)
       add('pin', ctx.pinned ? 'Unpin from the sidebar' : 'Pin to the sidebar', ctx.pinned ? ICONS.unpin : ICONS.pin, ctx.togglePin)
@@ -387,6 +394,13 @@ export function menuItems(
     }
     return pin()
   }
+  if (t.kind === 'collection') {
+    add('play', 'Play', ICONS.play, () => start(t.libraryId, { kind: 'collection', key: t.key }, t.title))
+    add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.libraryId, { kind: 'collection', key: t.key, shuffle: true }, t.title))
+    if (ctx.path !== `/library/collections/${t.key}`)
+      add('collection', 'Go to the collection', ICONS.collection, () => ctx.go(`/library/collections/${t.key}`))
+    return items
+  }
   if (t.kind === 'album') {
     add('play', 'Play', ICONS.play, () => start(t.libraryId, { kind: 'album', key: t.key }, t.title))
     add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.libraryId, { kind: 'album', key: t.key, shuffle: true }, t.title))
@@ -409,6 +423,7 @@ export function menuItems(
     add('play', 'Play', ICONS.play, () => start(t.libraryId, { kind: 'artist', key: t.key }, t.title))
     add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.libraryId, { kind: 'artist', key: t.key, shuffle: true }, t.title))
     add('radio', 'Artist radio', ICONS.radio, () => startItemRadio(t.libraryId, 'artist', t.key, t.title))
+    if (ctx.collect) add('collect', 'Add to a collection', ICONS.collection, ctx.collect, true)
     if (ctx.path !== `/library/artists/${t.key}`) add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.key}`))
     if (ctx.merge) add('merge', 'Merge with…', ICONS.merge, ctx.merge)
     return pin()
@@ -451,6 +466,7 @@ const ICONS = {
   note: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
   stop: 'M6 6h12v12H6z',
   listAdd: 'M3 6h12M3 12h12M3 18h6M17 14v6M14 17h6',
+  collection: 'M4 7h16M6 4h12M3 10h18v10H3z',
   shuffle: 'M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5',
   next: 'M3 6h12M3 12h12M3 18h7M17 13l4 3-4 3z',
   queue: 'M3 6h13M3 12h13M3 18h9M19 14v7M16 18l3 3 3-3',

@@ -30,6 +30,8 @@ import { useSharing } from '../api/sharing'
 import { useQueryClient } from '@tanstack/react-query'
 import { errorMessage } from '../api/client'
 import { addToPlaylist, newPlaylistOf, playlistKeys, usePlaylists } from '../api/playlists'
+import { usePlayMode } from '../player/mode'
+import { addToCollection, collectionKeys, newCollection, useCollections, type CollectionKind } from '../api/collections'
 
 /** A "…" button that opens the menu (1-tap mode; none in 2-tap). */
 export function MoreButton({ target, className = '' }: { target: MenuTarget; className?: string }) {
@@ -161,9 +163,12 @@ function Menu({
   const audio = useAudio()
   const previewing = t.kind === 'song' && audio.key === `track:${t.libraryId}:${t.key}` && audio.status !== 'idle'
   // Its pages: the actions, or the playlists to add it to.
-  const [page, setPage] = useState<'main' | 'addto'>('main')
+  const [page, setPage] = useState<'main' | 'addto' | 'collect'>('main')
+  const play = usePlayMode()
   const items = menuItems(t, {
     addTo: t.kind === 'song' || t.kind === 'album' ? () => setPage('addto') : undefined,
+    // (Not in Play: nothing there edits the library.)
+    collect: (t.kind === 'song' || t.kind === 'album' || t.kind === 'artist') && !play ? () => setPage('collect') : undefined,
     share:
       sharing.data?.enabled && (t.kind === 'album' || t.kind === 'song')
         ? () =>
@@ -254,11 +259,13 @@ function Menu({
           ? 'Artist'
           : t.kind === 'playlist'
             ? 'Playlist'
-            : t.kind === 'radio'
-              ? 'Your station'
-              : t.kind === 'outside'
-                ? 'Not in your library'
-                : 'Radio'
+            : t.kind === 'collection'
+              ? 'Collection'
+              : t.kind === 'radio'
+                ? 'Your station'
+                : t.kind === 'outside'
+                  ? 'Not in your library'
+                  : 'Radio'
   return (
     <div
       ref={box}
@@ -309,6 +316,8 @@ function Menu({
       {page === 'main' && (t.kind === 'song' || t.kind === 'album' || t.kind === 'artist') && <MenuStars target={t} />}
       {page === 'addto' && (t.kind === 'song' || t.kind === 'album') ? (
         <AddTo target={t} onBack={() => setPage('main')} />
+      ) : page === 'collect' && (t.kind === 'song' || t.kind === 'album' || t.kind === 'artist') ? (
+        <CollectTo target={t} onBack={() => setPage('main')} />
       ) : (
         items.map((item) => (
           <Item
@@ -478,6 +487,106 @@ function AddTo({ target: t, onBack }: { target: Extract<MenuTarget, { kind: 'son
       ) : (
         <Item icon="M12 5v14M5 12h14" more={false} onClick={() => setNaming(true)}>
           A new playlist…
+        </Item>
+      )}
+      {error && <p className="px-2 pb-1 text-xs text-danger">{error}</p>}
+    </>
+  )
+}
+
+/** "Add to a collection": the collections of its kind you can change (a click adds it, then
+ * the menu closes), or a new one of just this. */
+function CollectTo({ target: t, onBack }: { target: Extract<MenuTarget, { kind: 'song' | 'album' | 'artist' }>; onBack: () => void }) {
+  const qc = useQueryClient()
+  const kind: CollectionKind = t.kind === 'song' ? 'track' : t.kind
+  const all = useCollections(t.libraryId)
+  const mine = (all.data ?? []).filter((c) => c.mine && c.kind === kind)
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [naming, setNaming] = useState(false)
+  const [name, setName] = useState('')
+  const run = async (to: string, add: () => Promise<unknown>) => {
+    setBusy(true)
+    setError(null)
+    try {
+      await add()
+      void qc.invalidateQueries({ queryKey: collectionKeys.all(t.libraryId) })
+      setDone(to)
+      window.setTimeout(closeQuickMenu, 1100)
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  if (done)
+    return (
+      <p role="status" className="flex items-center gap-2 px-2 py-2 text-sm">
+        <svg
+          viewBox="0 0 24 24"
+          className="size-4 shrink-0 text-accent"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2.6}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <path d="M5 12.5l4.5 4.5L19 7.5" />
+        </svg>
+        <span className="min-w-0 truncate">Added to {done}</span>
+      </p>
+    )
+  return (
+    <>
+      <Item icon="m15 18-6-6 6-6" more={false} onClick={onBack}>
+        Back
+      </Item>
+      <div className="my-1 border-t border-border" />
+      <div className="max-h-64 overflow-y-auto">
+        {all.isPending && <p className="px-2 py-1.5 text-xs text-muted">Looking for collections…</p>}
+        {mine.map((c) => (
+          <Item
+            key={c.id}
+            icon="M4 7h16M6 4h12M3 10h18v10H3z"
+            more={false}
+            disabled={busy}
+            onClick={() => void run(c.title, () => addToCollection(t.libraryId, c.id, [t.key]))}
+          >
+            <span className="min-w-0 flex-1 truncate">{c.title}</span>
+          </Item>
+        ))}
+      </div>
+      {naming ? (
+        <form
+          className="flex gap-1.5 px-1 py-1"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const n = name.trim()
+            if (n) void run(n, () => newCollection(t.libraryId, { title: n, kind, item_keys: [t.key] }))
+          }}
+        >
+          <input
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={200}
+            placeholder="Its name"
+            aria-label="The new collection's name"
+            className="min-w-0 flex-1 rounded-md border border-border bg-surface-2 px-2 py-1 text-sm outline-none focus:border-accent"
+          />
+          <button
+            type="submit"
+            disabled={busy || !name.trim()}
+            className="rounded-md bg-accent px-2.5 text-xs font-semibold text-on-accent disabled:opacity-50"
+          >
+            Make it
+          </button>
+        </form>
+      ) : (
+        <Item icon="M12 5v14M5 12h14" more={false} onClick={() => setNaming(true)}>
+          A new collection…
         </Item>
       )}
       {error && <p className="px-2 pb-1 text-xs text-danger">{error}</p>}

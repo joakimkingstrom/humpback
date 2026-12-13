@@ -1147,6 +1147,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Collections
+         * @description The library's collections, by name.
+         */
+        get: operations["list_collections_api_libraries__library_id__collections_get"];
+        put?: never;
+        /**
+         * Create Collection
+         * @description A new collection, of albums, artists or tracks, with what's in it to start with.
+         */
+        post: operations["create_collection_api_libraries__library_id__collections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/collections/{collection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Collection
+         * @description A collection and what's in it, in its order.
+         */
+        get: operations["get_collection_api_libraries__library_id__collections__collection_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Collection
+         * @description Remove a collection (what's in it stays in the library).
+         */
+        delete: operations["delete_collection_api_libraries__library_id__collections__collection_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Collection
+         * @description Rename it, change its words, or what's in it and in what order.
+         */
+        patch: operations["change_collection_api_libraries__library_id__collections__collection_id__patch"];
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/collections/{collection_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add To Collection
+         * @description Put albums, artists or tracks (its kind) at the end of a collection.
+         */
+        post: operations["add_to_collection_api_libraries__library_id__collections__collection_id__items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/library/heard": {
         parameters: {
             query?: never;
@@ -11132,6 +11204,101 @@ export interface components {
             /** Listens */
             listens: number;
         };
+        /** CollectionAddIn */
+        CollectionAddIn: {
+            /** Item Keys */
+            item_keys: number[];
+        };
+        /** CollectionAddedOut */
+        CollectionAddedOut: {
+            collection: components["schemas"]["CollectionOut"];
+            /** Added */
+            added: number;
+        };
+        /** CollectionChangeIn */
+        CollectionChangeIn: {
+            /** Title */
+            title?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /**
+             * Item Keys
+             * @description All of it, in its new order.
+             */
+            item_keys?: number[] | null;
+        };
+        /** CollectionDetailOut */
+        CollectionDetailOut: {
+            collection: components["schemas"]["CollectionOut"];
+            /** Items */
+            items: components["schemas"]["CollectionItemOut"][];
+        };
+        /** CollectionIn */
+        CollectionIn: {
+            /** Title */
+            title: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "album" | "artist" | "track";
+            /** Summary */
+            summary?: string | null;
+            /** Item Keys */
+            item_keys?: number[];
+        };
+        /** CollectionItemOut */
+        CollectionItemOut: {
+            /** Item Key */
+            item_key: number;
+            /** Title */
+            title: string;
+            /** Thumb */
+            thumb: string | null;
+            /**
+             * Subtitle
+             * @description An album's or a track's artist.
+             */
+            subtitle?: string | null;
+            /** Artist Item Key */
+            artist_item_key?: number | null;
+            /** Album Item Key */
+            album_item_key?: number | null;
+            /** Year */
+            year?: number | null;
+        };
+        /**
+         * CollectionOut
+         * @description A collection: albums, artists or tracks of the library picked by hand, in an order.
+         */
+        CollectionOut: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Summary */
+            summary: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "album" | "artist" | "track";
+            /**
+             * Count
+             * @description What's in it that you can see.
+             */
+            count: number;
+            /**
+             * Thumb
+             * @description The first item's picture.
+             */
+            thumb: string | null;
+            /**
+             * Mine
+             * @description You can change it: you made it, or the library is yours.
+             */
+            mine: boolean;
+        };
         /** ColourFamily */
         ColourFamily: {
             /**
@@ -17964,19 +18131,20 @@ export interface components {
         };
         /**
          * QueueCreate
-         * @description What to play: songs (in this order), an album, a playlist or an artist.
+         * @description What to play: songs (in this order), an album, a playlist, an artist or a
+         *     collection.
          */
         QueueCreate: {
             /**
              * Kind
              * @enum {string}
              */
-            kind: "songs" | "album" | "playlist" | "artist";
+            kind: "songs" | "album" | "playlist" | "artist" | "collection";
             /** Item Keys */
             item_keys?: number[];
             /**
              * Key
-             * @description The album, playlist or artist.
+             * @description The album, playlist, artist or collection.
              */
             key?: number | null;
             /**
@@ -24022,6 +24190,206 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SimilarArtistOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_collections_api_libraries__library_id__collections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_collection_api_libraries__library_id__collections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_collection_api_libraries__library_id__collections__collection_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                collection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_collection_api_libraries__library_id__collections__collection_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                collection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_collection_api_libraries__library_id__collections__collection_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                collection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionChangeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_to_collection_api_libraries__library_id__collections__collection_id__items_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                collection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionAddIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionAddedOut"];
                 };
             };
             /** @description Validation Error */

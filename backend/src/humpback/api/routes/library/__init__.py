@@ -12,6 +12,7 @@ they have access to, in the music libraries they selected.
 from humpback.api.routes.library import (  # noqa: F401  (for their routes)
     albums,
     artists,
+    collections,
     heard,
     images,
     search,

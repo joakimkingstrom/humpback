@@ -75,7 +75,14 @@ describe('Library and Gigs', () => {
     expect(within(main).getByRole('link', { name: 'Library' })).toHaveAttribute('aria-current', 'true')
     // Library's pages, the one shown marked; no page title but for screen readers.
     const pages = screen.getByRole('navigation', { name: 'Library pages' })
-    expect([...pages.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Artists', 'Albums', 'Playlists', 'Stats', 'Rate'])
+    expect([...pages.querySelectorAll('a')].map((a) => a.textContent)).toEqual([
+      'Artists',
+      'Albums',
+      'Playlists',
+      'Collections',
+      'Stats',
+      'Rate',
+    ])
     expect(within(pages).getByRole('link', { name: 'Playlists' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('heading', { level: 1, name: 'Playlists' })).toHaveClass('sr-only')
   })

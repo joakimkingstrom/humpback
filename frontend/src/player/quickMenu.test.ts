@@ -292,3 +292,16 @@ it('holds as long as Settings say, and says what it did', async () => {
     vi.useRealTimers()
   }
 })
+
+it('has a collection’s, and adds to one outside Play', () => {
+  const collection: MenuTarget = { kind: 'collection', libraryId: 5, key: 7, title: 'Rainy days' }
+  expect(ids(collection)).toEqual(['play', 'shuffle', 'collection'])
+  expect(ids(collection, ctx({ path: '/library/collections/7' }))).toEqual(['play', 'shuffle'])
+  const collect = vi.fn()
+  const artist: MenuTarget = { kind: 'artist', libraryId: 5, key: 100, title: 'Radiohead' }
+  for (const t of [album, song, artist]) {
+    expect(ids(t, ctx({ collect }))).toContain('collect')
+    expect(ids(t)).not.toContain('collect')
+  }
+  expect(menuItems(album, ctx({ collect })).find((i) => i.id === 'collect')!.more).toBe(true)
+})

@@ -51,6 +51,7 @@ const { PlaylistEditorPage, PlaylistSongsPage, PlaylistsPage } = pages(
   'PlaylistSongsPage',
   'PlaylistsPage',
 )
+const { CollectionPage, CollectionsPage } = pages(() => import('./pages/CollectionsPage'), 'CollectionPage', 'CollectionsPage')
 const { RatingsPage } = pages(() => import('./pages/RatingsPage'), 'RatingsPage')
 const { RediscoverPage } = pages(() => import('./pages/RediscoverPage'), 'RediscoverPage')
 const { PlayRediscoverPage } = pages(() => import('./pages/PlayRediscover'), 'PlayRediscoverPage')
@@ -105,6 +106,8 @@ const router = createBrowserRouter([
           { path: 'playlists/new', element: <PlaylistEditorPage /> },
           { path: 'playlists/:id', element: <PlaylistEditorPage /> },
           { path: 'playlists/:id/songs', element: <PlaylistSongsPage /> },
+          { path: 'collections', element: <CollectionsPage /> },
+          { path: 'collections/:id', element: <CollectionPage /> },
           { path: 'stats', element: <LibraryStatsPage /> },
           { path: 'rate', element: <RatePage /> },
           // Edit

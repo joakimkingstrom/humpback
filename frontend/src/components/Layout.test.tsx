@@ -121,7 +121,7 @@ describe('Layout', () => {
       within(screen.getByRole('menu', { name: 'Mixes' }))
         .getAllByRole('menuitem')
         .map((a) => a.textContent),
-    ).toEqual(['Radios', 'Playlists', 'Share'])
+    ).toEqual(['Radios', 'Playlists', 'Collections', 'Share'])
     expect(within(nav).getByRole('link', { name: 'Library' })).toHaveAttribute('href', '/library/artists')
     expect(within(nav).getByRole('link', { name: 'Home' })).toHaveClass('bg-surface-2') // (the page that's open)
     const search = screen.getByRole('combobox', { name: 'Search the library' })

@@ -24,6 +24,11 @@ const LIBRARY_GROUPS: LibraryGroup[] = [
         label: 'Playlists',
         help: 'Playlists built from artists, tracks, and genres, saved to the library under your own account.',
       },
+      {
+        to: '/library/collections',
+        label: 'Collections',
+        help: 'Albums, artists or tracks picked by hand, in an order. Everyone using the library sees them; whoever made one can change it.',
+      },
       { to: '/library/stats', label: 'Stats' },
       { to: '/library/rate', label: 'Rate' },
     ],
@@ -122,7 +127,13 @@ export function LibraryLayout() {
     return (
       <>
         <PageTitle action={path === '/library/playlists' ? <NewButton to="/library/playlists/new" label="New playlist" /> : undefined}>
-          {path.startsWith('/library/artists') ? 'Artists' : path.startsWith('/library/playlists') ? 'Playlists' : 'Albums'}
+          {path.startsWith('/library/artists')
+            ? 'Artists'
+            : path.startsWith('/library/playlists')
+              ? 'Playlists'
+              : path.startsWith('/library/collections')
+                ? 'Collections'
+                : 'Albums'}
         </PageTitle>
         <Outlet />
       </>

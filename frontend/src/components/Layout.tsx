@@ -67,6 +67,7 @@ const PLAY_NAV: (NavItem | NavGroup)[] = [
     items: [
       { to: '/play/radios', label: 'Radios' },
       { to: '/library/playlists', label: 'Playlists' },
+      { to: '/library/collections', label: 'Collections' },
       { to: '/play/share', label: 'Share' },
     ],
   },
