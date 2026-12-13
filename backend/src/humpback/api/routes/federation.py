@@ -64,6 +64,7 @@ from humpback.federation import (
     friends_dials,
     friends_figures,
     friends_gigs,
+    friends_pictures,
     friends_texts,
     friends_words,
     gigs,
@@ -349,6 +350,30 @@ async def said_pack(who: FromDep, db: DbDep) -> dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Not a list of keys") from exc
     except friends_words.NotGiven as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not given") from exc
+
+
+@peers.get("/pictures/summary")
+async def pictures_summary(
+    who: FromDep,
+    db: DbDep,
+    settings: SettingsDep,
+    known: Annotated[str | None, Query(pattern=r"^[0-9a-f]{64}$")] = None,
+) -> dict[str, Any]:
+    """The artists this server's people chose a header picture or logo from fanart.tv for,
+    as a summary a paired server looks in before asking
+    (humpback.federation.friends_pictures). Empty when it isn't given that one."""
+    return await friends_pictures.summary(db, settings, who.peer, known)
+
+
+@peers.post("/pictures")
+async def pictures_pack(who: FromDep, db: DbDep, settings: SettingsDep) -> dict[str, Any]:
+    """A signed pack of the pictures chosen here for the artists asked about (those it has)."""
+    try:
+        return await friends_pictures.pack(db, settings, who.me, who.peer, who.body)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Not a list of keys") from exc
+    except friends_pictures.NotGiven as exc:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not given") from exc
 
 

@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 class PeerExchangeOut(BaseModel):
     """One kind a paired server and this one give each other (humpback.federation.friends)."""
 
-    kind: Literal["analysis", "said", "texts", "dials", "gigs", "figures"] = Field(
+    kind: Literal["analysis", "said", "texts", "dials", "gigs", "figures", "pictures"] = Field(
         description="analysis: the sound analysis; said: similar artists, styles, moods and "
         "popularity; texts: biographies, reviews and albums' ratings; dials: what listeners "
         "taught the dials; gigs: the gigs people share; figures: the network's figures and "

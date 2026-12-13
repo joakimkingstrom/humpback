@@ -557,8 +557,9 @@ async def take_from_friends(timestamp: int | None = None) -> None:
     ratings the library has none of (humpback.federation.friends_texts), a few of the texts
     then held up against the source, once a day what their listeners taught the dials
     (humpback.federation.friends_dials), the gigs their people share
-    (humpback.federation.friends_gigs), and their records for the figures and the map
-    (humpback.federation.friends_figures)."""
+    (humpback.federation.friends_gigs), their records for the figures and the map
+    (humpback.federation.friends_figures), and the artists' pictures their people chose,
+    counted for what's popular (humpback.federation.friends_pictures)."""
     from humpback.db.models import Peer
     from humpback.federation import (
         friends,
@@ -566,6 +567,7 @@ async def take_from_friends(timestamp: int | None = None) -> None:
         friends_dials,
         friends_figures,
         friends_gigs,
+        friends_pictures,
         friends_texts,
         friends_words,
         keys,
@@ -576,7 +578,7 @@ async def take_from_friends(timestamp: int | None = None) -> None:
     from humpback.security.crypto import token_cipher
 
     settings = get_settings()
-    taken = said = written = dials = shows = figures = 0
+    taken = said = written = dials = shows = figures = pictures = 0
     async with (
         get_sessionmaker()() as db,
         httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
@@ -612,6 +614,12 @@ async def take_from_friends(timestamp: int | None = None) -> None:
             peer = await db.get(Peer, peer_id)
             if peer is not None:
                 figures += await friends_figures.take(db, http, me, peer)
+        for peer_id in await friends.taking(db, friends.PICTURES):
+            peer = await db.get(Peer, peer_id)
+            if peer is not None:
+                pictures += await friends_pictures.take(db, http, me, peer)
+        counted = await friends_pictures.recount(db, settings)
+        await db.commit()
     if taken:
         log.info("Analysis from paired servers: %d tracks", taken)
     if dials:
@@ -620,6 +628,8 @@ async def take_from_friends(timestamp: int | None = None) -> None:
         log.info("Gigs from paired servers: %d in new records", shows)
     if figures:
         log.info("Figures from paired servers: %d new records", figures)
+    if pictures:
+        log.info("Pictures from paired servers: %d artists; %d counted", pictures, counted)
     if written or judged or stopped:
         log.info(
             "Texts and ratings from paired servers: %d put in, %d held up against the source, "

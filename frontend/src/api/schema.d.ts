@@ -17251,7 +17251,7 @@ export interface components {
              * @description analysis: the sound analysis; said: similar artists, styles, moods and popularity; texts: biographies, reviews and albums' ratings; dials: what listeners taught the dials; gigs: the gigs people share; figures: the network's figures and its map.
              * @enum {string}
              */
-            kind: "analysis" | "said" | "texts" | "dials" | "gigs" | "figures";
+            kind: "analysis" | "said" | "texts" | "dials" | "gigs" | "figures" | "pictures";
             /**
              * Take
              * @description This server takes it from that one (off until turned on).

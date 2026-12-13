@@ -25,6 +25,7 @@ from humpback.db.models.base import Base
 
 __all__ = [
     "CensusRecord",
+    "FriendPicture",
     "FriendWord",
     "GigRecord",
     "MapRecord",
@@ -420,6 +421,22 @@ class FriendWord(Base):
         ForeignKey("peers.id", ondelete="CASCADE"), primary_key=True
     )
     key: Mapped[str] = mapped_column(String(120), primary_key=True, index=True)
+    value: Mapped[Any] = mapped_column(JSONB)
+    got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class FriendPicture(Base):
+    """Which of fanart.tv's pictures a paired server's people chose for an artist
+    (humpback.federation.friends_pictures): its header picture (with the part that showed)
+    and its logo, by id, as it last said it. Counted with the others for what's popular
+    (`artist_picture_counts`). Goes with the pairing."""
+
+    __tablename__ = "friend_pictures"
+
+    peer_id: Mapped[int] = mapped_column(
+        ForeignKey("peers.id", ondelete="CASCADE"), primary_key=True
+    )
+    mbid: Mapped[str] = mapped_column(String(36), primary_key=True, index=True)
     value: Mapped[Any] = mapped_column(JSONB)
     got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 

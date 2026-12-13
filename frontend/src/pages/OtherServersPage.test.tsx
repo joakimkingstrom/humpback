@@ -307,6 +307,15 @@ it('takes the gigs a paired server’s people share', async () => {
   expect(calls.find((c) => c.call === 'PUT /api/federation/pairings/7/exchange/gigs')?.body).toEqual({ take: true, give: null })
 })
 
+it('counts the artists’ pictures a paired server’s people chose', async () => {
+  const calls = serve(true, true, { ...away, exchange: [analysis, { ...analysis, kind: 'pictures' }] })
+  const take = await screen.findByRole('switch', { name: 'Count the artists’ pictures Away’s people chose' })
+  expect(screen.getByRole('switch', { name: 'Give it the artists’ pictures your people chose' })).toHaveAttribute('aria-checked', 'true')
+  fireEvent.click(take)
+  expect(await screen.findByText(/1,200 artists counted from it · it has chosen for 5,000 artists/)).toBeInTheDocument()
+  expect(calls.find((c) => c.call === 'PUT /api/federation/pairings/7/exchange/pictures')?.body).toEqual({ take: true, give: null })
+})
+
 it('takes a paired server’s figures and library shape, shown while figures go between them', async () => {
   const calls = serve(true, true, { ...away, exchange: [analysis, { ...analysis, kind: 'figures' }] })
   const take = await screen.findByRole('switch', { name: 'Take Away’s figures and library shape' })

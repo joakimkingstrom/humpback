@@ -1015,3 +1015,36 @@ async def use_version(
         )
     else:
         await record(db, settings, mbid, kind, user_id, ref=found.ref)
+
+
+# --- what other servers are told, and told back ---------------------------------------------
+
+
+def own_choices(settings: Settings) -> dict[str, dict[str, Any]]:
+    """The header pictures and logos chosen here from fanart.tv, by the artist's MusicBrainz
+    ID: `{"background": {"id", "view"}, "logo": {"id"}}`, either missing. Uploads and pictures
+    from the image search stay here: other servers can't fetch them from fanart.tv."""
+    out: dict[str, dict[str, Any]] = {}
+    for kind in FANART:
+        for marker in folder(settings).glob(f"*-{kind}.chosen"):
+            mbid = marker.name.removesuffix(f"-{kind}.chosen")
+            which = _marker(settings, mbid, kind)
+            if not musicbrainz.MBID.fullmatch(mbid) or not which:
+                continue
+            if not PICTURE_ID.fullmatch(which) or not path(settings, mbid, kind).is_file():
+                continue
+            one: dict[str, Any] = {"id": which}
+            if kind == "background":
+                spot, zoom, across = view_of(settings, mbid)
+                if spot is not None or zoom > 1:
+                    one["view"] = {"spot": spot, "zoom": zoom, "across": across}
+            out.setdefault(mbid, {})[kind] = one
+    return out
+
+
+def refresh(settings: Settings, mbids: set[str]) -> None:
+    """What's popular changed for these artists: what's picked by itself is picked again the
+    next time a page asks (fanart.tv is asked again then)."""
+    for mbid in mbids:
+        if musicbrainz.MBID.fullmatch(mbid):
+            _checked(settings, mbid).unlink(missing_ok=True)

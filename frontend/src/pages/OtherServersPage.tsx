@@ -401,6 +401,21 @@ const EXCHANGED: Record<
       body: 'Its counts come out of the figures, and its library’s shape out of the map, straight away.',
     }),
   },
+  pictures: {
+    take: (name) => `Count the artists’ pictures ${name}’s people chose`,
+    takeHelp:
+      'Which of fanart.tv’s header pictures and logos its people chose for artists your library has, and the part of a picture they showed. Each counts towards what’s popular: offered first when you choose, and what an artist gets where nobody here chose (Settings → Library → Folders → Pictures). Never replaces one chosen here. The other server learns which artists those are.',
+    give: 'Give it the artists’ pictures your people chose',
+    giveHelp:
+      'It may ask which of fanart.tv’s header pictures and logos your people chose, and the part of a picture they showed: by fanart.tv’s numbers, never the pictures. Uploads and pictures found on the web stay here.',
+    held: (n) => `${formatCount(n)} ${n === 1 ? 'artist' : 'artists'} counted from it`,
+    offered: (n) => `it has chosen for ${formatCount(n)} ${n === 1 ? 'artist' : 'artists'}`,
+    checked: 'checked',
+    out: (name, n) => ({
+      title: `Stop counting the pictures ${name}’s people chose?`,
+      body: `Its choices for ${formatCount(n)} ${n === 1 ? 'artist' : 'artists'} aren’t counted any more; what’s popular is counted again without them.`,
+    }),
+  },
 }
 
 /** One kind between this server and a paired one: whether each gives the other its own, and
