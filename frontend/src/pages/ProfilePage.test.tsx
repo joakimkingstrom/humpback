@@ -132,6 +132,9 @@ describe('Profile', () => {
     expect(screen.getByRole('switch', { name: 'Only the header, when it has a logo' })).toBeInTheDocument()
     fireEvent.click(screen.getByLabelText(/A preview button on every track/))
     await vi.waitFor(() => expect(saved).toMatchObject({ track_previews: true }))
+    // And artists sorted without "The".
+    fireEvent.click(screen.getByLabelText(/Leave out articles like “The”/))
+    await vi.waitFor(() => expect(saved).toMatchObject({ ignore_articles: true }))
   })
 
   it('fades when Next is held down, and skips at once on a click, unless told otherwise', async () => {

@@ -267,7 +267,7 @@ export const TABS: Tab[] = [
           {
             slug: 'layout',
             label: 'Layout',
-            keywords: 'sidebar mini player size cover side track list flip play mode now playing lyrics icons track previews play button',
+            keywords: 'sidebar mini player size cover side track list flip play mode now playing lyrics icons track previews play button sorting artists ignore articles the sort order',
           },
           { slug: 'casting', label: 'Casting', keywords: 'cast chromecast airplay tv receiver' },
           { slug: 'links', label: 'Public links', keywords: 'share sharing public links bandwidth expiry mix tape cd' },

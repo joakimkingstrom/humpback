@@ -466,6 +466,11 @@ class Preferences(BaseModel):
         default=False,
         description="A play button on song rows (album and artist pages): a 40-second preview.",
     )
+    ignore_articles: bool = Field(
+        default=False,
+        description='Artists sorted and filed without a leading article ("The Beatles" under '
+        "B), in English, German, French, Spanish, Italian and Dutch.",
+    )
     instance_notifications: bool = Field(
         default=True, description="Admins: notifications about this Humpback's services."
     )

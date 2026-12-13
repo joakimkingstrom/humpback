@@ -14,6 +14,7 @@ from sqlalchemy import ColumnElement, and_, func, literal, or_, select, text, tu
 from humpback import band_members, musicbrainz
 from humpback.api.deps import DbDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
+from humpback.api.routes.auth import load_preferences
 from humpback.api.routes.libraries import get_connection
 from humpback.api.routes.library.albums import index_entries
 from humpback.api.routes.library.base import ArtistSort, artist_summary, photos_router, router
@@ -69,7 +70,14 @@ from humpback.db.models import (
     Track,
 )
 from humpback.history import stats
-from humpback.library.queries import album_count, artist_has_tag, like_pattern, plays_of, visible
+from humpback.library.queries import (
+    album_count,
+    artist_has_tag,
+    artist_sort_name,
+    like_pattern,
+    plays_of,
+    visible,
+)
 from humpback.sync.parse import normalise_artist
 from humpback.worker import enqueue_band_members
 
@@ -94,10 +102,12 @@ async def list_artists(
         filters.append(artist_has_tag(conn.library_id, tag))
 
     if sort == "country":
-        return await _artists_by_country(db, user.id, conn, filters, offset, limit)
+        return await _artists_by_country(
+            db, user.id, conn, filters, offset, limit, load_preferences(user).ignore_articles
+        )
 
     orders: dict[str, list[Any]] = {
-        "title": [func.lower(func.coalesce(Artist.title_sort, Artist.title))],
+        "title": [func.lower(artist_sort_name(load_preferences(user).ignore_articles))],
         "popularity": [Artist.popularity.desc().nulls_last()],
         "plays": [plays_of(state).desc()],
         "rating": [state.user_rating.desc().nulls_last()],
@@ -131,12 +141,13 @@ async def _artists_by_country(
     filters: list[ColumnElement[bool]],
     offset: int,
     limit: int,
+    ignore_articles: bool,
 ) -> ArtistPage:
     """The artists by country, A to Z by its name (those with no country, not known yet, last),
     then by name. A country is Plex's, else MusicBrainz's, which isn't a column, so the order is
     worked out for the whole list (names only) and the page cut from it."""
     state, cond, _ = visible(Artist, user_id, conn)
-    name_order = func.lower(func.coalesce(Artist.title_sort, Artist.title))
+    name_order = func.lower(artist_sort_name(ignore_articles))
     everyone = (
         await db.execute(
             select(Artist.item_key, Artist.title, Artist.mbid, Artist.name_key)
@@ -191,7 +202,7 @@ async def artist_index(
         filters.append(Artist.title.ilike(like_pattern(q), escape="\\"))
     if tag is not None:
         filters.append(artist_has_tag(conn.library_id, tag))
-    name = func.coalesce(Artist.title_sort, Artist.title)
+    name = artist_sort_name(load_preferences(user).ignore_articles)
     rows = await db.execute(
         select(name).join(state, cond).where(*filters).order_by(func.lower(name), Artist.item_key)
     )
@@ -206,7 +217,7 @@ async def artist_neighbours(
     step through artist pages)."""
     conn = await get_connection(db, user, library_id)
     state, cond, where = visible(Artist, user.id, conn)
-    name = func.lower(func.coalesce(Artist.title_sort, Artist.title))
+    name = func.lower(artist_sort_name(load_preferences(user).ignore_articles))
     here = (
         await db.execute(
             select(name, Artist.item_key)

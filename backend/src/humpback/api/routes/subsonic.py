@@ -30,6 +30,7 @@ from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep
 from humpback.api.middleware import RateLimiter
 from humpback.api.ratelimit import _client_key
 from humpback.api.routes import shared_libraries
+from humpback.api.routes.auth import load_preferences
 from humpback.api.routes.player import _file_lyrics, stream_converted, stream_file
 from humpback.api.routes.previews import visible_track
 from humpback.config import Settings
@@ -50,7 +51,7 @@ from humpback.db.models import (
 from humpback.db.models.base import utcnow
 from humpback.errors import LibraryError
 from humpback.history.duplicates import mark_duplicates
-from humpback.library.queries import like_pattern
+from humpback.library.queries import ARTICLES, artist_sort_name, like_pattern
 from humpback.library_client import FULL, LibraryClient
 from humpback.player import transcode
 from humpback.player.guest_dj import evenly
@@ -328,14 +329,30 @@ async def play_queue(c: Call) -> None:
 # --- browsing -------------------------------------------------------------------------------
 
 
+def _ignored(c: Call) -> bool:
+    """Whether the person files artists without their articles ("The Beatles" under B)."""
+    return load_preferences(c.user).ignore_articles
+
+
+def _ignored_articles(c: Call) -> str:
+    """The articles skipped, as the protocol lists them (for apps that sort for themselves)."""
+    return " ".join(a.capitalize() for a in ARTICLES) if _ignored(c) else ""
+
+
 async def _every_artist(c: Call) -> list[dict[str, Any]]:
     query, _ = shapes.artist_select(c.reader)
-    return await shapes.artists(c.reader, query.order_by(sort_key(Artist), Artist.item_key))
+    order = func.lower(artist_sort_name(_ignored(c)))
+    return await shapes.artists(c.reader, query.order_by(order, Artist.item_key))
 
 
 @method("getArtists")
 async def get_artists(c: Call) -> dict[str, Any]:
-    return {"artists": {"ignoredArticles": "", "index": shapes.index(await _every_artist(c))}}
+    return {
+        "artists": {
+            "ignoredArticles": _ignored_articles(c),
+            "index": shapes.index(await _every_artist(c), _ignored(c)),
+        }
+    }
 
 
 @method("getIndexes")
@@ -345,9 +362,9 @@ async def get_indexes(c: Call) -> dict[str, Any]:
     )
     return {
         "indexes": {
-            "ignoredArticles": "",
+            "ignoredArticles": _ignored_articles(c),
             "lastModified": int(changed.timestamp() * 1000) if changed else 0,
-            "index": shapes.index(await _every_artist(c)),
+            "index": shapes.index(await _every_artist(c), _ignored(c)),
         }
     }
 

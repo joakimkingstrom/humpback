@@ -28,6 +28,7 @@ from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import aliased
 
 from humpback.api.deps import DbDep, UserDep
+from humpback.api.routes.auth import load_preferences
 from humpback.api.routes.libraries import get_connection
 from humpback.api.schemas import TrackCover, TrackListPage, TrackRow
 from humpback.db.models import (
@@ -41,7 +42,7 @@ from humpback.db.models import (
     Tag,
     Track,
 )
-from humpback.library.queries import VARIOUS, like_pattern, plays_of, visible
+from humpback.library.queries import VARIOUS, artist_sort_name, like_pattern, plays_of, visible
 from humpback.tags.lyrics_kinds import Kind, best
 from humpback.tags.read import LYRICS_READER
 
@@ -251,7 +252,7 @@ async def list_tracks(
         select(
             Artist.item_key,
             Artist.title,
-            func.lower(func.coalesce(Artist.title_sort, Artist.title)).label("sort_name"),
+            func.lower(artist_sort_name(load_preferences(user).ignore_articles)).label("sort_name"),
             func.lower(func.btrim(Artist.title)).in_(sorted(VARIOUS)).label("various"),
         )
         .where(Artist.library_id == conn.library_id)

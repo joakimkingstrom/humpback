@@ -13,6 +13,7 @@ from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.orm import aliased
 
 from humpback.api.deps import DbDep, SettingsDep, UserDep
+from humpback.api.routes.auth import load_preferences
 from humpback.api.routes.libraries import get_connection
 from humpback.api.routes.library.base import AlbumSort, router
 from humpback.api.routes.library.parts import (
@@ -42,17 +43,23 @@ from humpback.api.schemas import (
 )
 from humpback.db.models import Album, Artist, LibraryConnection, Peer, Track
 from humpback.history import stats
-from humpback.library.queries import album_has_tag, like_pattern, plays_of, visible
+from humpback.library.queries import (
+    album_has_tag,
+    artist_sort_name,
+    like_pattern,
+    plays_of,
+    visible,
+)
 from humpback.sync.parse import normalise_artist, normalise_title
 from humpback.tags.scan import video_folder
 
 
-def _album_order(state: Any, sort: AlbumSort) -> list[Any]:
+def _album_order(state: Any, sort: AlbumSort, ignore_articles: bool) -> list[Any]:
     """How Library → Albums orders its albums (the album's key then breaks ties)."""
     by_title = func.lower(func.coalesce(Album.title_sort, Album.title))
     orders: dict[str, list[Any]] = {
         "artist": [
-            func.lower(func.coalesce(Artist.title_sort, Artist.title)),
+            func.lower(artist_sort_name(ignore_articles)),
             Album.year.nulls_last(),
             by_title,
         ],
@@ -128,7 +135,9 @@ async def list_albums(
         await db.execute(
             query(Album.item_key, Artist.item_key, Artist.title)
             .where(*filters)
-            .order_by(*_album_order(state, sort), Album.item_key)
+            .order_by(
+                *_album_order(state, sort, load_preferences(user).ignore_articles), Album.item_key
+            )
             .offset(offset)
             .limit(limit)
         )
@@ -251,7 +260,7 @@ async def album_index(
     if release_type:
         filters.append(Album.release_type == release_type)
     name = {
-        "artist": func.coalesce(Artist.title_sort, Artist.title),
+        "artist": artist_sort_name(load_preferences(user).ignore_articles),
         "title": func.coalesce(Album.title_sort, Album.title),
     }.get(sort, Album.year)
     rows = (
@@ -267,7 +276,9 @@ async def album_index(
                 ),
             )
             .where(*filters)
-            .order_by(*_album_order(state, sort), Album.item_key)
+            .order_by(
+                *_album_order(state, sort, load_preferences(user).ignore_articles), Album.item_key
+            )
         )
     ).all()
     return index_entries([value for (value,) in rows], letters=sort in LETTER_SORTS)

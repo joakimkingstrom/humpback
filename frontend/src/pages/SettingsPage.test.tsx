@@ -90,6 +90,7 @@ describe('AccentCard', () => {
         achievements: true,
         lyrics_icons: false,
         track_previews: false,
+        ignore_articles: false,
         instance_notifications: true,
         cover_source: 'deezer',
         cover_tabs: [],

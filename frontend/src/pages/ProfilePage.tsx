@@ -223,6 +223,31 @@ export function LyricsIconsCard() {
   )
 }
 
+/** Play → Layout: artists sorted without a leading "The" (and the like, in a few languages). */
+export function IgnoreArticlesCard() {
+  const prefs = useMe().data?.preferences
+  const save = useSetPreferences()
+  const qc = useQueryClient()
+  return (
+    <Card title="Sorting artists">
+      <Toggle
+        label="Leave out articles like “The”"
+        checked={prefs?.ignore_articles ?? false}
+        onChange={(ignore_articles) =>
+          save.mutate(
+            { ignore_articles },
+            // Lists already open are fetched again, in the new order.
+            { onSuccess: () => void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'servers' }) },
+          )
+        }
+      >
+        The Beatles under B, Die Antwoord under A. Leaves out one article at the start of a name, in English, German, French, Spanish,
+        Italian and Dutch. A sort name in the files (“Beatles, The”) still comes first. Apps using Subsonic get the same list.
+      </Toggle>
+    </Card>
+  )
+}
+
 /** Play → Layout: a preview button on every track in Explore. */
 export function TrackPreviewsCard() {
   const prefs = useMe().data?.preferences

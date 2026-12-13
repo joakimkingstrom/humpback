@@ -12,7 +12,7 @@ from sqlalchemy import Select, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.db.models import Album, Artist, ItemTag, LibraryConnection, Tag, Track, UserItemState
-from humpback.library.queries import visible
+from humpback.library.queries import visible, without_article
 from humpback.subsonic.respond import Failed
 
 STAR = 10.0  # Humpback's rating that is a star here (five stars)
@@ -314,10 +314,12 @@ async def artists(r: Reader, query: Select[Any]) -> list[dict[str, Any]]:
     ]
 
 
-def index(found: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Artists under the letter they're filed at ("#" for the rest), as the A-Z list."""
+def index(found: list[dict[str, Any]], ignore_articles: bool = False) -> list[dict[str, Any]]:
+    """Artists under the letter they're filed at ("#" for the rest), as the A-Z list; with
+    `ignore_articles`, "The Beatles" under B."""
     letters: dict[str, list[dict[str, Any]]] = {}
     for artist in found:
-        first = (artist.get("sortName") or artist["name"] or "#").strip()[:1].upper()
+        name = (artist.get("sortName") or artist["name"] or "#").strip()
+        first = (without_article(name) if ignore_articles else name)[:1].upper()
         letters.setdefault(first if first.isalpha() else "#", []).append(artist)
     return [{"name": letter, "artist": letters[letter]} for letter in sorted(letters)]

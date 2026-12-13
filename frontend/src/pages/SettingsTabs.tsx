@@ -11,7 +11,7 @@ import { Card, Columns, Help } from '../components/ui'
 import { cardGrid } from '../components/looks'
 import { Stepper } from '../components/controls'
 import { useStyle, useTheme } from '../theme'
-import { LyricsIconsCard, TrackPreviewsCard } from './ProfilePage'
+import { IgnoreArticlesCard, LyricsIconsCard, TrackPreviewsCard } from './ProfilePage'
 import { AccentCard } from './SettingsPage'
 
 /** Play → Player's parts that share the taps' page: tapping and holding, the sound, and autoplay. */
@@ -643,6 +643,7 @@ export function PlayLayout() {
           </Card>
           <LyricsIconsCard />
           <TrackPreviewsCard />
+          <IgnoreArticlesCard />
         </>
       }
     />

@@ -4,6 +4,7 @@ them too."""
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from sqlalchemy import ColumnElement, and_, func, select
@@ -24,6 +25,45 @@ def visible(
     )
     where = (model.library_id == conn.library_id, model.section_key.in_(conn.music_section_keys))
     return state, condition, where
+
+
+# The articles a name can start with that sorting artists may skip, so "The Beatles" files
+# under B: English, German, French, Spanish, Italian and Dutch ("L'", with either apostrophe,
+# too). Only one is skipped, and only with a name after it.
+ARTICLES = (
+    "the",
+    "a",
+    "an",
+    "der",
+    "die",
+    "das",
+    "le",
+    "la",
+    "les",
+    "el",
+    "los",
+    "las",
+    "il",
+    "lo",
+    "gli",
+    "de",
+    "het",
+)
+_ARTICLE = r"^(?:(?:" + "|".join(ARTICLES) + r")\s+|l['" + "\u2019" + r"]\s*)(?=\S)"
+_ARTICLE_RE = re.compile(_ARTICLE, re.IGNORECASE)
+
+
+def artist_sort_name(ignore_articles: bool = False) -> Any:
+    """The name an artist is sorted and filed by: the files' sort name ("Beatles, The"), else
+    its name; with `ignore_articles`, a leading article is skipped too ("The Beatles" as
+    "Beatles")."""
+    name = func.coalesce(Artist.title_sort, Artist.title)
+    return func.regexp_replace(name, _ARTICLE, "", "i") if ignore_articles else name
+
+
+def without_article(name: str) -> str:
+    """`artist_sort_name`'s skipping, for a name already fetched."""
+    return _ARTICLE_RE.sub("", name, count=1)
 
 
 def plays_of(state: Any) -> Any:

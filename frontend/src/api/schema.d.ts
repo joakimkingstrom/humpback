@@ -18162,6 +18162,12 @@ export interface components {
              */
             track_previews: boolean;
             /**
+             * Ignore Articles
+             * @description Artists sorted and filed without a leading article ("The Beatles" under B), in English, German, French, Spanish, Italian and Dutch.
+             * @default false
+             */
+            ignore_articles: boolean;
+            /**
              * Instance Notifications
              * @description Admins: notifications about this Humpback's services.
              * @default true
