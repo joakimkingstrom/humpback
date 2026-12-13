@@ -255,11 +255,32 @@ def view(conn: LibraryConnection) -> str:
     return "mine" if conn.without_shared else "none"
 
 
-async def show(db: AsyncSession, conn: LibraryConnection, on: bool) -> bool:
-    """Everything, or only one's own server's music: the shared libraries stay accepted
-    either way. False when nothing is shared with them. The caller commits."""
+class NotYours(LookupError):
+    """No library of that friend's is shared with them (and taken)."""
+
+
+async def friends(db: AsyncSession, user_id: int) -> set[int]:
+    """The pairings whose libraries the person has taken."""
+    return set(
+        await db.scalars(
+            select(PeerShare.peer_id).where(
+                PeerShare.user_id == user_id, PeerShare.accepted_at.is_not(None)
+            )
+        )
+    )
+
+
+async def show(
+    db: AsyncSession, conn: LibraryConnection, on: bool, friend: int | None = None
+) -> bool:
+    """Everything, only one's own server's music, or (`friend`, with `on`) one friend's
+    library on its own: the shared libraries stay accepted either way. False when nothing is
+    shared with them; NotYours for a friend whose library they haven't. The caller commits."""
     if view(conn) == "none":
         return False
+    if on and friend is not None and friend not in await friends(db, conn.user_id):
+        raise NotYours("That library isn't shared with you.")
+    conn.shared_peer_id = friend if on else None
     conn.without_shared = not on
     keys = [key for key in conn.music_section_keys if key != SECTION]
     conn.music_section_keys = [*keys, SECTION] if on else keys
@@ -360,6 +381,10 @@ async def settle(db: AsyncSession) -> None:
     ):
         if conn.user_id not in having:
             conn.without_shared = False  # (nothing to leave out: the next one shared shows)
+        if conn.shared_peer_id is not None and conn.shared_peer_id not in await friends(
+            db, conn.user_id
+        ):
+            conn.shared_peer_id = None  # (that friend's gone: everything again)
         keys = [key for key in conn.music_section_keys if key != SECTION]
         if conn.user_id in having and not conn.without_shared:
             keys.append(SECTION)

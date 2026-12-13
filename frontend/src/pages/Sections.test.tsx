@@ -6,11 +6,13 @@ import { GigsLayout, LibraryLayout, PlaylistRedirect } from './Sections'
 
 let owner = true
 let shared: 'none' | 'all' | 'mine' = 'none'
+let friend: number | null = null
 let asked: unknown[] = []
 
 beforeEach(() => {
   owner = true
   shared = 'none'
+  friend = null
   asked = []
   vi.stubGlobal(
     'fetch',
@@ -25,13 +27,24 @@ beforeEach(() => {
         kind: 'own',
         music_section_keys: ['3'],
         shared,
+        shared_friend: friend,
       }
+      const json = (data: unknown) => new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json' } })
       if (input.method === 'PUT' && new URL(input.url).pathname === '/api/libraries/1/shared') {
-        const body = (await input.json()) as { shown: boolean }
+        const body = (await input.json()) as { shown: boolean; friend?: number }
         asked.push(body)
         shared = body.shown ? 'all' : 'mine'
-        return new Response(JSON.stringify({ ...server, shared }), { headers: { 'content-type': 'application/json' } })
+        friend = body.friend ?? null
+        return json({ ...server, shared, shared_friend: friend })
       }
+      if (new URL(input.url).pathname === '/api/shared-libraries')
+        return json({
+          most: 10,
+          libraries: [
+            { id: 1, peer_id: 7, server: 'Away', name: 'Away’s music', accepted: true },
+            { id: 2, peer_id: 8, server: 'Offered', name: 'Not taken', accepted: false },
+          ],
+        })
       return new Response(JSON.stringify([server]), { headers: { 'content-type': 'application/json' } })
     }),
   )
@@ -87,18 +100,25 @@ describe('Library and Gigs', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Playlists' })).toHaveClass('sr-only')
   })
 
-  it('offers everything or only your own music, once a library is shared with you', async () => {
+  it('offers everything, only your own music or one friend’s, once a library is shared with you', async () => {
     renderAt('/library/artists')
     await screen.findByRole('link', { name: 'Edit' })
-    expect(screen.queryByRole('group', { name: 'Whose music' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Whose music' })).toBeNull()
     cleanup()
     shared = 'all'
     renderAt('/library/artists')
-    const choice = await screen.findByRole('group', { name: 'Whose music' })
-    expect(within(choice).getByRole('button', { name: 'Everything' })).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(within(choice).getByRole('button', { name: 'Only mine' }))
+    const choice = await screen.findByRole('button', { name: 'Whose music' })
+    expect(choice).toHaveTextContent('Everything')
+    fireEvent.click(choice)
+    fireEvent.click(screen.getByRole('option', { name: 'Only mine' }))
     await waitFor(() => expect(asked).toEqual([{ shown: false }]))
-    await waitFor(() => expect(within(choice).getByRole('button', { name: 'Only mine' })).toHaveAttribute('aria-pressed', 'true'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Whose music' })).toHaveTextContent('Only mine'))
+    // Each friend whose library you've taken, on its own (not one only offered).
+    fireEvent.click(screen.getByRole('button', { name: 'Whose music' }))
+    expect(screen.queryByRole('option', { name: 'Offered' })).toBeNull()
+    fireEvent.click(await screen.findByRole('option', { name: 'Away' }))
+    await waitFor(() => expect(asked.at(-1)).toEqual({ shown: true, friend: 7 }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Whose music' })).toHaveTextContent('Away'))
   })
 
   it('opens Explore’s pages on its own address', async () => {

@@ -361,6 +361,24 @@ async def test_a_friends_library_becomes_part_of_ones_own(
     back = await owner.put(f"/api/libraries/{mine}/shared", json={"shown": True}, headers=CSRF)
     assert back.json()["shared"] == "all"
     assert await _titles(owner, mine, "artists") == sorted([*before, "Björk"])
+    # Away's library on its own: only what Away has (the album both have among it).
+    assert has["peer_id"] == peer
+    alone = await owner.put(
+        f"/api/libraries/{mine}/shared", json={"shown": True, "friend": peer}, headers=CSRF
+    )
+    assert (alone.json()["shared"], alone.json()["shared_friend"]) == ("all", peer)
+    assert "Björk" in await _titles(owner, mine, "artists")
+    away_albums = await _titles(owner, mine, "albums")
+    assert {"Kid A", "Debut", "OK Computer"} <= set(away_albums) and "Dummy" not in away_albums
+    stranger = await owner.put(
+        f"/api/libraries/{mine}/shared", json={"shown": True, "friend": peer + 99}, headers=CSRF
+    )
+    assert stranger.status_code == 404
+    everything = await owner.put(
+        f"/api/libraries/{mine}/shared", json={"shown": True}, headers=CSRF
+    )
+    assert everything.json()["shared_friend"] is None
+    assert "Dummy" in await _titles(owner, mine, "albums")
     # Not the friend's: it wasn't shared with them.
     nothing = await friend.put(
         f"/api/libraries/{theirs}/shared", json={"shown": False}, headers=CSRF

@@ -154,6 +154,8 @@ class LibraryConnection(TimestampMixin, Base):
     music_section_keys: Mapped[list[str]] = mapped_column(default=list)
     # "Only mine": libraries shared with them are left out of what they see (still accepted).
     without_shared: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # One friend's library on its own (a pairing): only what that server has is seen.
+    shared_peer_id: Mapped[int | None] = mapped_column(ForeignKey("peers.id", ondelete="SET NULL"))
     last_connected_at: Mapped[dt.datetime | None]
     # When the ready-made radio stations were given out (once: deleting one keeps it gone).
     stations_seeded_at: Mapped[dt.datetime | None]

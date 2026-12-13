@@ -10,7 +10,15 @@ from typing import Any
 from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.orm import aliased
 
-from humpback.db.models import Album, Artist, ItemTag, LibraryConnection, Track, UserItemState
+from humpback.db.models import (
+    Album,
+    Artist,
+    ItemTag,
+    LibraryConnection,
+    SharedItem,
+    Track,
+    UserItemState,
+)
 
 
 def visible(
@@ -23,7 +31,19 @@ def visible(
         state.library_id == model.library_id,
         state.item_key == model.item_key,
     )
-    where = (model.library_id == conn.library_id, model.section_key.in_(conn.music_section_keys))
+    where: tuple[Any, ...] = (
+        model.library_id == conn.library_id,
+        model.section_key.in_(conn.music_section_keys),
+    )
+    if conn.shared_peer_id is not None:  # (one friend's library on its own: what they have)
+        where += (
+            model.item_key.in_(
+                select(SharedItem.item_key).where(
+                    SharedItem.library_id == conn.library_id,
+                    SharedItem.peer_id == conn.shared_peer_id,
+                )
+            ),
+        )
     return state, condition, where
 
 

@@ -433,9 +433,9 @@ export interface paths {
         get?: never;
         /**
          * Show Shared
-         * @description Everything (your own music and the libraries shared with you, as one library) or
-         *     only your own: the library's "Everything / Only mine". Nothing is given up: the shared
-         *     libraries stay yours to switch back to.
+         * @description Everything (your own music and the libraries shared with you, as one library), only
+         *     your own, or one friend's on its own: the library's "Everything / Only mine / …". Nothing
+         *     is given up: the shared libraries stay yours to switch back to.
          */
         put: operations["show_shared_api_libraries__library_id__shared_put"];
         post?: never;
@@ -14231,6 +14231,11 @@ export interface components {
              * @enum {string}
              */
             shared: "none" | "all" | "mine";
+            /**
+             * Shared Friend
+             * @description With "all": one friend's library on its own (its pairing's id, as the shared libraries list gives it): only what that server has is seen.
+             */
+            shared_friend?: number | null;
         };
         /** LibrarySearchOut */
         LibrarySearchOut: {
@@ -14266,6 +14271,11 @@ export interface components {
              * @description True: everything. False: only your own server's music.
              */
             shown: boolean;
+            /**
+             * Friend
+             * @description With shown: only this friend's library (its pairing's id).
+             */
+            friend?: number | null;
         };
         /** LibraryStatsOut */
         LibraryStatsOut: {
@@ -20509,6 +20519,11 @@ export interface components {
         SharedLibraryOut: {
             /** Id */
             id: number;
+            /**
+             * Peer Id
+             * @description Its pairing, for choosing this library on its own.
+             */
+            peer_id: number;
             /**
              * Server
              * @description What the paired server is called.

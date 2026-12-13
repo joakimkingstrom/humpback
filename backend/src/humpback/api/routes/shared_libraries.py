@@ -305,6 +305,7 @@ async def _listed(db: AsyncSession, user: User) -> SharedLibrariesOut:
         libraries=[
             SharedLibraryOut(
                 id=share.id,
+                peer_id=peer.id,
                 server=peer.name,
                 name=library.name if library else peer.name,
                 accepted=share.accepted_at is not None,

@@ -61,8 +61,9 @@ export function useLibraries() {
 export function useShowShared(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (shown: boolean) =>
-      unwrap(api.PUT('/api/libraries/{library_id}/shared', { params: { path: { library_id: libraryId } }, body: { shown } })),
+    // (shown: everything, or with friend that friend's library on its own; not: only mine.)
+    mutationFn: (view: { shown: boolean; friend?: number }) =>
+      unwrap(api.PUT('/api/libraries/{library_id}/shared', { params: { path: { library_id: libraryId } }, body: view })),
     onSuccess: () => qc.invalidateQueries(),
   })
 }

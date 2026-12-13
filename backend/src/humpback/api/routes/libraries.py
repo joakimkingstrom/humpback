@@ -56,6 +56,7 @@ def library_out(conn: LibraryConnection) -> LibraryOut:
         music_section_keys=conn.music_section_keys,
         last_connected_at=conn.last_connected_at,
         shared=cast('Literal["none", "all", "mine"]', shared_libraries.view(conn)),
+        shared_friend=conn.shared_peer_id if shared_libraries.view(conn) == "all" else None,
     )
 
 
@@ -323,12 +324,15 @@ async def select_sections(
 async def show_shared(
     library_id: int, body: LibrarySharedIn, db: DbDep, user: UserDep
 ) -> LibraryOut:
-    """Everything (your own music and the libraries shared with you, as one library) or
-    only your own: the library's "Everything / Only mine". Nothing is given up: the shared
-    libraries stay yours to switch back to."""
+    """Everything (your own music and the libraries shared with you, as one library), only
+    your own, or one friend's on its own: the library's "Everything / Only mine / …". Nothing
+    is given up: the shared libraries stay yours to switch back to."""
     conn = await get_connection(db, user, library_id)
-    if not await shared_libraries.show(db, conn, body.shown):
-        raise HTTPException(status.HTTP_409_CONFLICT, "No library is shared with you.")
+    try:
+        if not await shared_libraries.show(db, conn, body.shown, body.friend):
+            raise HTTPException(status.HTTP_409_CONFLICT, "No library is shared with you.")
+    except shared_libraries.NotYours as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
     await db.commit()
     return library_out(conn)
 

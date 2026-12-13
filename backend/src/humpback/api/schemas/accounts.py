@@ -157,10 +157,19 @@ class LibraryOut(BaseModel):
         description="Libraries shared with you by other servers: none are, or they're shown "
         'with your own as one library ("all"), or left out for now ("mine").',
     )
+    shared_friend: int | None = Field(
+        default=None,
+        description="With \"all\": one friend's library on its own (its pairing's id, as the "
+        "shared libraries list gives it): only what that server has is seen.",
+    )
 
 
 class LibrarySharedIn(BaseModel):
     shown: bool = Field(description="True: everything. False: only your own server's music.")
+    friend: int | None = Field(
+        default=None,
+        description="With shown: only this friend's library (its pairing's id).",
+    )
 
 
 class AvailableServerOut(BaseModel):

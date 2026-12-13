@@ -149,6 +149,7 @@ class SharedLibraryOut(BaseModel):
     """A paired server's library, shared with the person asking."""
 
     id: int
+    peer_id: int = Field(description="Its pairing, for choosing this library on its own.")
     server: str = Field(description="What the paired server is called.")
     name: str = Field(description="What it calls its library.")
     accepted: bool
