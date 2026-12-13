@@ -587,3 +587,15 @@ async def test_picked_by_itself_as_the_library_says(
     assert {(await owner.get(f"{url}/logo")).content for _ in range(5)} == {
         (await owner.get(f"{url}/logo")).content
     }
+
+
+def test_a_written_logo_is_as_big_as_fanarts() -> None:
+    from PIL import Image
+
+    # One line, far wider than fanart.tv's shape: as wide as theirs, in the middle of it.
+    wide = artist_art.fit_logo(Image.new("RGBA", (3000, 400), (255, 255, 255, 255)))
+    assert wide.size == artist_art.LOGO_BOX
+    assert wide.getpixel((400, 0))[3] == 0 and wide.getpixel((400, 155))[3] == 255  # type: ignore[index]
+    # Two lines, narrower: as tall as theirs, and no wider than it is.
+    tall = artist_art.fit_logo(Image.new("RGBA", (1200, 900), (255, 255, 255, 255)))
+    assert tall.size == (413, 310)

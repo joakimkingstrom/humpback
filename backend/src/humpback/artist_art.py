@@ -54,6 +54,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import httpx
+from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -824,6 +825,26 @@ async def upload(
     await record(db, settings, mbid, kind, user_id)
 
 
+# fanart.tv's logos: 800 x 310, the logo in the middle. A header shows a logo as tall as its
+# size allows, so a written one is laid out the same way, to come out as big as theirs.
+LOGO_BOX = (800, 310)
+
+
+def fit_logo(img: Image.Image) -> Image.Image:
+    """A written logo the size of fanart.tv's: as big as fits 800 x 310; one wider than
+    that shape sits in the middle of it (one narrower stays as wide as it is, so it still
+    starts at the left of the header)."""
+    box_w, box_h = LOGO_BOX
+    scale = min(box_w / img.width, box_h / img.height)
+    size = (max(1, round(img.width * scale)), max(1, round(img.height * scale)))
+    img = img.resize(size, Image.Resampling.LANCZOS)
+    if img.width < box_w:
+        return img
+    out = Image.new("RGBA", (box_w, box_h))
+    out.alpha_composite(img, (0, (box_h - img.height) // 2))
+    return out
+
+
 async def text_logo(
     db: AsyncSession, http: httpx.AsyncClient, settings: Settings, spec: TextLogo
 ) -> bytes:
@@ -840,6 +861,7 @@ async def text_logo(
         img = await asyncio.to_thread(texts.render_text, spec, font)
     except texts.FontError as exc:
         raise NoChoice(str(exc)) from exc
+    img = await asyncio.to_thread(fit_logo, img)
     out = io.BytesIO()
     await asyncio.to_thread(img.save, out, "PNG")
     return out.getvalue()
