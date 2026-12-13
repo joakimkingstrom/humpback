@@ -10985,6 +10985,12 @@ export interface components {
              * @default false
              */
             locked: boolean;
+            /**
+             * Picked
+             * @description Not locked: picked by itself, from what's popular on other servers.
+             * @default false
+             */
+            picked: boolean;
         };
         /** ArtworkArtistPage */
         ArtworkArtistPage: {

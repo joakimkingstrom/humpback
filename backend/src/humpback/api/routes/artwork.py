@@ -23,7 +23,7 @@ from sqlalchemy import func, literal, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import artist_art, round_art
+from humpback import artist_art, own_pictures, round_art
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.libraries import connection_client, get_connection
@@ -258,14 +258,17 @@ async def list_artists(
         .limit(limit)
     )
     locks = await round_art.locked_keys(db, conn.library_id)
+    picks = await own_pictures.chosen(db, conn.library_id, own_pictures.PICKED)
     return ArtworkArtistPage(
-        items=[artist_out(a, w, a.item_key in locks) for a, w in rows.all()],
+        items=[artist_out(a, w, a.item_key in locks, picks.get(a.item_key)) for a, w in rows.all()],
         total=total,
         counts={k: int(v) for k, v in counts.items()},
     )
 
 
-def artist_out(a: Artist, w: ArtistArtwork | None, locked: bool = False) -> ArtworkArtistOut:
+def artist_out(
+    a: Artist, w: ArtistArtwork | None, locked: bool = False, picked: str | None = None
+) -> ArtworkArtistOut:
     return ArtworkArtistOut(
         item_key=a.item_key,
         title=a.title,
@@ -279,6 +282,7 @@ def artist_out(a: Artist, w: ArtistArtwork | None, locked: bool = False) -> Artw
         folder_error=w.folder_error if w else None,
         added_at=a.added_at,
         locked=locked,
+        picked=not locked and a.thumb is not None and a.thumb == picked,
     )
 
 
@@ -290,7 +294,8 @@ async def get_artist_artwork(
     conn = await owner_connection(db, user, library_id)
     artist = await get_artist(db, user, conn, item_key)
     work = await db.get(ArtistArtwork, (artist.library_id, artist.item_key))
-    return artist_out(artist, work, await round_art.locked(db, artist))
+    picks = await own_pictures.chosen(db, artist.library_id, own_pictures.PICKED)
+    return artist_out(artist, work, await round_art.locked(db, artist), picks.get(item_key))
 
 
 @router.post("/artists/bulk-status", response_model=ArtworkBulkStatusOut)
@@ -574,7 +579,8 @@ async def unlock(library_id: int, item_key: int, db: DbDep, user: UserDep) -> Ar
     await round_art.unlock(db, artist)
     await db.commit()
     work = await db.get(ArtistArtwork, (artist.library_id, artist.item_key))
-    return artist_out(artist, work, False)
+    picks = await own_pictures.chosen(db, artist.library_id, own_pictures.PICKED)
+    return artist_out(artist, work, False, picks.get(item_key))
 
 
 @router.get("/artists/{item_key}/versions", response_model=RoundVersionsOut)

@@ -486,7 +486,9 @@ function LockLine({ libraryId, artist }: { libraryId: number; artist: Artist }) 
     return (
       <p className="mt-3 flex items-center gap-2 text-sm text-muted">
         <LockIcon open />
-        Not locked: the library’s own picture.
+        {artist.picked
+          ? 'Not locked: picked by itself, made the way most other servers made it, as the library’s setting says.'
+          : 'Not locked: the library’s own picture.'}
       </p>
     )
   return (

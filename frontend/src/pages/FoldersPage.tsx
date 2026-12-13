@@ -397,8 +397,8 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span id="own-picture-pick">
             <span className="block font-medium">
-              <Help text="For artists nobody here chose a header picture or logo for. Most popular: the one chosen on most other servers, else fanart.tv’s most liked. Random popular: one of the five most popular, a different one each time the page opens. Shuffle: any of fanart.tv’s, a different one each time.">
-                Headers not chosen here
+              <Help text="For artists nobody here chose a header picture or logo for. Most popular: the one chosen on most other servers, else fanart.tv’s most liked. Random popular: one of the five most popular, a different one each time the page opens. Shuffle: any of fanart.tv’s, a different one each time. An artist with no round picture of its own, in the files or made here, gets one made the way most other servers made it: the most popular, or with random popular and shuffle one of the five most popular, kept for a month.">
+                Pictures not chosen here
               </Help>
             </span>
           </span>

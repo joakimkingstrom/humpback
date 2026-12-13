@@ -559,7 +559,9 @@ async def take_from_friends(timestamp: int | None = None) -> None:
     (humpback.federation.friends_dials), the gigs their people share
     (humpback.federation.friends_gigs), their records for the figures and the map
     (humpback.federation.friends_figures), and the artists' pictures their people chose,
-    counted for what's popular (humpback.federation.friends_pictures)."""
+    counted for what's popular (humpback.federation.friends_pictures), and artists with no
+    picture of their own given the popular one (humpback.round_art)."""
+    from humpback import round_art
     from humpback.db.models import Peer
     from humpback.federation import (
         friends,
@@ -620,6 +622,7 @@ async def take_from_friends(timestamp: int | None = None) -> None:
                 pictures += await friends_pictures.take(db, http, me, peer)
         counted = await friends_pictures.recount(db, settings)
         await db.commit()
+        rounded = await round_art.fill(db, http, settings)
     if taken:
         log.info("Analysis from paired servers: %d tracks", taken)
     if dials:
@@ -630,6 +633,8 @@ async def take_from_friends(timestamp: int | None = None) -> None:
         log.info("Figures from paired servers: %d new records", figures)
     if pictures:
         log.info("Pictures from paired servers: %d artists; %d counted", pictures, counted)
+    if rounded:
+        log.info("Round pictures picked by the library's setting: %d artists", rounded)
     if written or judged or stopped:
         log.info(
             "Texts and ratings from paired servers: %d put in, %d held up against the source, "

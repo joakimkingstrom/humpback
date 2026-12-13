@@ -222,9 +222,9 @@ it('saves chosen pictures as artist.jpg', async () => {
   await vi.waitFor(() => expect(save).toHaveAttribute('aria-checked', 'true'))
   expect(screen.queryByRole('button', { name: 'Write now' })).toBeNull()
   // How headers nobody here chose are picked.
-  fireEvent.click(screen.getByRole('button', { name: /Headers not chosen here.*Most popular/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Pictures not chosen here.*Most popular/ }))
   fireEvent.click(await screen.findByRole('option', { name: 'Shuffle' }))
-  await vi.waitFor(() => expect(screen.getByRole('button', { name: /Headers not chosen here.*Shuffle/ })).toBeTruthy())
+  await vi.waitFor(() => expect(screen.getByRole('button', { name: /Pictures not chosen here.*Shuffle/ })).toBeTruthy())
   expect(asked).toEqual(['PUT /api/libraries/7/artwork/folder', 'PUT /api/own-library/picture-pick'])
 })
 

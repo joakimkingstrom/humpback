@@ -13,6 +13,10 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import hashlib
+import json
+import logging
+import random
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -20,7 +24,7 @@ from pydantic import ValidationError
 from sqlalchemy import and_, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import musicbrainz
+from humpback import discover_art, musicbrainz
 from humpback.artwork import images, sources
 from humpback.artwork.fetch import FetchError, fetch
 from humpback.artwork.images import Transform
@@ -29,12 +33,15 @@ from humpback.db.instance import get_fanart_api_key
 from humpback.db.models import (
     Artist,
     ArtistArtwork,
+    ArtistPictureCount,
     ArtistPictureVersion,
     OwnArtistPicture,
     OwnChosenPicture,
     User,
 )
 from humpback.tags.pictures import cover_file
+
+log = logging.getLogger(__name__)
 
 KIND = "round"
 BY_JOB = "job"  # (ArtistArtwork.settings["by"]: put on by the bulk job, not chosen one by one)
@@ -103,6 +110,8 @@ async def own_choices(db: AsyncSession, library_id: int) -> dict[str, dict[str, 
 # its recipe, to be used again.
 
 PICKED = "picked"  # (own_chosen_pictures.kind: one the library's setting picked, not locked)
+LOOK_AGAIN = dt.timedelta(days=30)  # a picture picked at random is picked again after this
+FILL_AT_MOST = 50  # artists given a picture an hour (fanart.tv is asked for each)
 
 
 def _mbid(artist: Artist, work: ArtistArtwork | None) -> str:
@@ -370,3 +379,114 @@ async def unlock(db: AsyncSession, artist: Artist) -> None:
     artist.thumb = await _chosen_thumb(db, artist, PICKED) or (
         brought.thumb if brought is not None else None
     )
+
+
+# --- picked by itself -------------------------------------------------------------------------
+#
+# An artist of the library with no picture of its own (none made here, none in the files,
+# none brought over from Plex) gets a round picture made by the recipe other servers made
+# most (`artist_picture_counts`, kind `round`), as the library's setting says
+# (humpback.own_library.picture_pick): the most popular, or one of the five most popular
+# picked at random (both "random popular" and "shuffle": a picture shown in every list
+# can't change at every look), picked again a month on. What was picked is noted in
+# `artist-art/<mbid>-round.pick`.
+
+
+def _note(settings: Settings, mbid: str) -> Path:
+    from humpback import artist_art
+
+    return artist_art.folder(settings) / f"{mbid}-{KIND}.pick"
+
+
+def _noted(settings: Settings, mbid: str) -> dict[str, Any] | None:
+    try:
+        file = _note(settings, mbid)
+        said = json.loads(file.read_text())
+        at = dt.datetime.fromtimestamp(file.stat().st_mtime, dt.UTC)
+    except OSError, ValueError:
+        return None
+    return said | {"at": at} if isinstance(said, dict) else None
+
+
+def _wanted(
+    counts: list[tuple[str, int, dict[str, Any] | None]],
+    pick: str,
+    noted: dict[str, Any] | None,
+    now: dt.datetime,
+) -> tuple[str, dict[str, Any] | None] | None:
+    """Which recipe the artist should have (None: the one it has, as noted)."""
+    ranked = sorted(counts, key=lambda c: (-c[1], c[0]))
+    if pick == "popular":
+        top = ranked[0]
+        if noted is None or (noted.get("id"), noted.get("transform")) != (top[0], top[2]):
+            return top[0], top[2]
+        return None
+    pool = ranked[:POPULAR_PICKS]
+    known = {c[0]: c[2] for c in pool}
+    if noted is not None and noted.get("id") in known and now - noted["at"] < LOOK_AGAIN:
+        if noted.get("transform") == known[noted["id"]]:
+            return None
+    one = random.choice(pool)  # noqa: S311 (nothing secret)
+    return one[0], one[2]
+
+
+POPULAR_PICKS = 5
+
+
+async def fill(db: AsyncSession, http: httpx.AsyncClient, settings: Settings) -> int:
+    """Give the library's artists with no picture of their own the popular one, as its
+    setting says; let go of what was picked for one that has its own now. Returns how many
+    were given one. Commits as it goes (fanart.tv is asked for each)."""
+    from humpback import own_library, own_pictures
+    from humpback.artist_art import NoChoice
+
+    own = await own_library.find(db)
+    api_key, _ = await get_fanart_api_key(db, settings)
+    if own is None or not api_key:
+        return 0
+    pick = await own_library.picture_pick(db)
+    picked = await own_pictures.chosen(db, own.id, own_pictures.PICKED)
+    locks = await locked_keys(db, own.id)
+    counted = await db.execute(
+        select(ArtistPictureCount.mbid, ArtistPictureCount.picture_id,
+               ArtistPictureCount.servers, ArtistPictureCount.view)
+        .where(ArtistPictureCount.kind == KIND)
+    )  # fmt: skip
+    counts: dict[str, list[tuple[str, int, dict[str, Any] | None]]] = {}
+    for mbid, pid, servers, view in counted:
+        counts.setdefault(str(mbid), []).append((str(pid), int(servers), view))
+    artists = list(
+        await db.scalars(
+            select(Artist).where(Artist.library_id == own.id, Artist.mbid.is_not(None))
+        )
+    )
+    now = dt.datetime.now(dt.UTC)
+    given = 0
+    for artist in artists:
+        mbid = str(artist.mbid)
+        mine = picked.get(artist.item_key)
+        own_picture = artist.item_key in locks or (artist.thumb and artist.thumb != mine)
+        if own_picture or mbid not in counts or not musicbrainz.MBID.fullmatch(mbid):
+            if mine is not None and own_picture:
+                await let_go_of_pick(db, artist)
+                await db.commit()
+            continue
+        noted = _noted(settings, mbid) if mine is not None else None
+        wanted = _wanted(counts[mbid], pick, noted, now)
+        if wanted is None:
+            continue
+        if given >= FILL_AT_MOST:
+            break
+        pid, made = wanted
+        try:
+            transform = Transform.model_validate(made or {})
+            jpeg, _url = await make(db, http, settings, artist, pid, transform)
+        except (ValidationError, NoChoice) as exc:
+            log.info("A round picture for %s: %s", artist.title, exc)
+            continue
+        await own_pictures.pick(db, settings.data_dir, artist, jpeg)
+        await db.commit()
+        note = json.dumps({"id": pid, "transform": transform.model_dump()}).encode()
+        await asyncio.to_thread(discover_art.save, _note(settings, mbid), note)
+        given += 1
+    return given

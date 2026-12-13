@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import io
 import json
 from typing import Any
@@ -15,6 +16,7 @@ from PIL import Image, ImageFont
 from humpback.artwork import fetch as fetch_mod
 from humpback.artwork import sources, text
 from humpback.artwork.images import ImageError, Transform, apply_transform, open_image
+from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.models import Artist, ArtistArtwork, ArtistPictureCount
 from tests.fakes import CSRF, FakePlex, sample_image
@@ -415,6 +417,80 @@ async def test_a_picture_made_here_is_locked_and_kept(
     assert versions["current"] is None and len(versions["versions"]) == 3
     missing = await owner.post(f"{base}/artists/101/versions/{older['id']}/use", headers=CSRF)
     assert missing.status_code == 422
+
+
+@pytest.mark.db
+async def test_an_artist_with_no_picture_gets_the_popular_one(
+    app: FastAPI, plex: FakePlex, web: respx.MockRouter
+) -> None:
+    from humpback import round_art
+
+    settings = get_settings()
+    owner, sid = await setup(app, plex)
+    base = f"/api/libraries/{sid}/artwork"
+    made = Transform(white=True).model_dump()
+    async with get_sessionmaker()() as db:
+        radiohead = await db.get(Artist, (sid, 100))
+        assert radiohead is not None and radiohead.mbid and radiohead.thumb is None
+        mbid = radiohead.mbid
+        db.add(ArtistPictureCount(mbid=mbid, kind="round", picture_id="501", servers=3, view=made))
+        db.add(ArtistPictureCount(mbid=mbid, kind="round", picture_id="502", servers=1, view=None))
+        await db.commit()
+
+    async def fill() -> int:
+        async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
+            return await round_art.fill(db, http, settings)
+
+    async def radiohead_now() -> dict[str, Any]:
+        return dict((await owner.get(f"{base}/artists/100")).json())
+
+    # Picked by itself: the most made recipe; not locked. Once is enough.
+    assert await fill() == 1
+    now = await radiohead_now()
+    assert now["thumb"] and now["picked"] and not now["locked"]
+    assert json.loads(round_art._note(settings, mbid).read_text())["id"] == "501"
+    assert await fill() == 0
+
+    # Made here: locked, and what was picked goes.
+    fanart = (await owner.get(f"{base}/artists/100/candidates", params={"source": "fanart"})).json()
+    body = {"source": {"kind": "candidate", "token": fanart["candidates"][0]["token"]}}
+    chosen = (await owner.post(f"{base}/artists/100/apply", json=body, headers=CSRF)).json()
+    assert chosen["locked"] and not chosen["picked"]
+    assert await fill() == 0
+    assert (await radiohead_now())["thumb"] == chosen["thumb"]
+
+    # Unlocked: picked by itself again.
+    await owner.delete(f"{base}/artists/100/chosen", headers=CSRF)
+    assert await fill() == 1
+    assert (await radiohead_now())["picked"] is True
+
+
+def test_which_recipe_is_picked() -> None:
+    from humpback import round_art
+
+    now = dt.datetime(2026, 12, 13, tzinfo=dt.UTC)
+    counts = [("1", 2, None), ("2", 5, {"a": 1}), ("3", 2, None)]
+    assert round_art._wanted(counts, "popular", None, now) == ("2", {"a": 1})
+    assert (
+        round_art._wanted(counts, "popular", {"id": "2", "transform": {"a": 1}, "at": now}, now)
+        is None
+    )
+    # (The recipe most made changed: made again.)
+    assert round_art._wanted(counts, "popular", {"id": "2", "transform": None, "at": now}, now) == (
+        "2",
+        {"a": 1},
+    )
+    # At random: kept a month, while it's still among the most popular.
+    kept = {"id": "3", "transform": None, "at": now - dt.timedelta(days=3)}
+    assert round_art._wanted(counts, "random", kept, now) is None
+    assert round_art._wanted(counts, "shuffle", kept, now) is None
+    old = kept | {"at": now - dt.timedelta(days=40)}
+    assert round_art._wanted(counts, "random", old, now) in [
+        ("1", None),
+        ("2", {"a": 1}),
+        ("3", None),
+    ]
+    assert round_art._wanted(counts, "random", None, now) is not None
 
 
 @pytest.mark.db

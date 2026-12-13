@@ -37,6 +37,10 @@ class ArtworkArtistOut(BaseModel):
         default=False,
         description="The picture was made here: it stays, before the files' own, until unlocked.",
     )
+    picked: bool = Field(
+        default=False,
+        description="Not locked: picked by itself, from what's popular on other servers.",
+    )
 
 
 class ArtworkArtistPage(BaseModel):

@@ -20,6 +20,9 @@ from humpback.db.models import Album, Artist, OwnChosenPicture, Track
 from humpback.tags.pictures import PictureError, keep_cover, sha1, thumbnail
 
 Kind = Literal["artist", "album"]
+# An artist's round picture the library's setting picked (humpback.round_art): not chosen,
+# so it comes after the files' own and goes when one is chosen.
+PICKED: Literal["picked"] = "picked"
 
 
 class NotAPicture(Exception):
@@ -35,7 +38,9 @@ def _keep(data_dir: Path, data: bytes, digest: str, px: int) -> None:
         raise NotAPicture("That image couldn't be read.")
 
 
-async def chosen(db: AsyncSession, library_id: int, kind: Kind) -> dict[int, str]:
+async def chosen(
+    db: AsyncSession, library_id: int, kind: Kind | Literal["picked"]
+) -> dict[int, str]:
     """The pictures chosen for a library's artists or albums, by the item's key."""
     rows = await db.execute(
         select(OwnChosenPicture.item_key, OwnChosenPicture.thumb).where(
@@ -75,6 +80,26 @@ async def choose(db: AsyncSession, data_dir: Path, item: Artist | Album, image: 
         )
     )
     await _show(db, item, thumb_of(digest))
+    return thumb_of(digest)
+
+
+async def pick(db: AsyncSession, data_dir: Path, artist: Artist, image: bytes) -> str:
+    """Keep a picture the library's setting picked for an artist with none of its own, and
+    show the artist with it. Returns it as a `thumb`. The caller commits."""
+    from humpback import own_library
+    from humpback.library_client import thumb as thumb_of
+
+    digest = sha1(image)
+    await asyncio.to_thread(_keep, data_dir, image, digest, await own_library.cover_px(db))
+    values = {"library_id": artist.library_id, "kind": PICKED, "item_key": artist.item_key}
+    await db.execute(
+        insert(OwnChosenPicture)
+        .values(**values, thumb=thumb_of(digest))
+        .on_conflict_do_update(
+            index_elements=["library_id", "kind", "item_key"], set_={"thumb": thumb_of(digest)}
+        )
+    )
+    artist.thumb = thumb_of(digest)
     return thumb_of(digest)
 
 

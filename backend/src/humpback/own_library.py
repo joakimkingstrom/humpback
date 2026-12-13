@@ -687,6 +687,8 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
 
     chosen_artists = await own_pictures.chosen(db, sid, "artist")
     chosen_albums = await own_pictures.chosen(db, sid, "album")
+    # (One the library's setting picked comes last: humpback.round_art.)
+    picked_artists = await own_pictures.chosen(db, sid, own_pictures.PICKED)
     # An artist with no picture of its own has the picture of an artist that was joined or
     # merged into it: one chosen for it, or brought over for it, under the key it had.
     parts = {identity for identities in found.artist_parts.values() for identity in identities}
@@ -719,7 +721,8 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
             "thumb": chosen_artists.get(key)
             or (plex_first and brought.get(key, (None, None))[0])
             or a.thumb
-            or brought.get(key, (None, None))[0],
+            or brought.get(key, (None, None))[0]
+            or picked_artists.get(key),
             "art": brought.get(key, (None, None))[1],
         }
         for a in found.artists.values()
