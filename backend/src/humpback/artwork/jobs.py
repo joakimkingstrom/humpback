@@ -109,7 +109,16 @@ async def run_fanart(
                     )
                     before = await undo.remember(db, client, job, "artists", key)
                     applied = await art.apply(
-                        db, http, settings, client, artist, spec, transform, conn.user_id
+                        db,
+                        http,
+                        settings,
+                        client,
+                        artist,
+                        spec,
+                        transform,
+                        conn.user_id,
+                        fanart_id=str(logos[0].extra.get("id") or "") or None,
+                        by_job=True,
                     )
                     undo.keep(job, "artists", key, before)
                     stats["applied"] += 1

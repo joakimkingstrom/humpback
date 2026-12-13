@@ -1,5 +1,6 @@
 """Which of fanart.tv's pictures paired servers' people chose for artists: the header
-picture (with the part of it that showed) and the logo (humpback.artist_art). A picture
+picture (with the part of it that showed) and the logo (humpback.artist_art), and the logo a
+round picture was made from, with its recipe (humpback.round_art). A picture
 isn't a fact, so nothing is agreed or checked: the choices are **counted**, and the most
 chosen are the popular ones, which the editor offers first and which an artist nobody here
 chose for gets (as the library's setting says: humpback.own_library.picture_pick).
@@ -11,8 +12,9 @@ chose for gets (as the library's setting says: humpback.own_library.picture_pick
 - **Taking** (off until an admin turns it on for a paired server): every hour, for the
   artists this library has, kept as that server's choice (`friend_pictures`).
 - **Counting** (`recount`): each server's choice counts once for its picture, and a header
-  picture shows the middle of the parts the servers that chose it showed
-  (`artist_picture_counts`). Artists whose counts changed have theirs picked again.
+  picture shows the middle of the parts the servers that chose it showed, and a round
+  picture the recipe most of them made (`artist_picture_counts`). Artists whose counts
+  changed have theirs picked again.
 - **Taken out** when taking is turned off or the pairing ends (`forget`), and counted
   again without it.
 """
@@ -25,7 +27,7 @@ import json
 import logging
 import re
 import statistics
-from collections import defaultdict
+from collections import Counter, defaultdict
 from typing import Annotated, Any
 
 import httpx
@@ -34,7 +36,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import artist_art, own_library
+from humpback import artist_art, own_library, round_art
 from humpback.config import Settings
 from humpback.db.models import Artist, ArtistPictureCount, FriendPicture, Library, Peer
 from humpback.db.models.base import utcnow
@@ -81,7 +83,12 @@ async def _artists(db: AsyncSession, own: Library) -> set[str]:
 async def mine(db: AsyncSession, settings: Settings, own: Library) -> dict[str, Any]:
     """This server's own choices, by key, for its library's artists."""
     theirs = await _artists(db, own)
-    return {_key(mbid): v for mbid, v in artist_art.own_choices(settings).items() if mbid in theirs}
+    ours: dict[str, dict[str, Any]] = {}
+    for mbid, choice in artist_art.own_choices(settings).items():
+        ours.setdefault(mbid, {}).update(choice)
+    for mbid, made in (await round_art.own_choices(db, own.id)).items():
+        ours.setdefault(mbid, {})[round_art.KIND] = made
+    return {_key(mbid): v for mbid, v in ours.items() if mbid in theirs}
 
 
 async def wanted(db: AsyncSession, own: Library) -> set[str]:
@@ -165,6 +172,9 @@ def read(value: Any) -> dict[str, Any] | None:
             across = _fraction(view.get("across", 0.5))
             if zoom is not None and across is not None and (spot is not None or zoom > 1):
                 out[kind]["view"] = {"spot": spot, "zoom": zoom, "across": across}
+    made = round_art.recipe(value.get(round_art.KIND))
+    if made is not None:
+        out[round_art.KIND] = made
     return out or None
 
 
@@ -297,6 +307,15 @@ def _middle(views: list[dict[str, Any]]) -> dict[str, Any] | None:
     }
 
 
+def _most(recipes: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The transform most servers made a round picture with (a tie: the first, as text)."""
+    if not recipes:
+        return None
+    said = Counter(json.dumps(r, sort_keys=True) for r in recipes)
+    top = max(said.values())
+    return dict(json.loads(min(t for t, n in said.items() if n == top)))
+
+
 async def recount(db: AsyncSession, settings: Settings) -> int:
     """Count every server's choice again (`artist_picture_counts`), and have what's picked
     by itself picked again for the artists whose counts changed. Returns how many artists
@@ -304,7 +323,7 @@ async def recount(db: AsyncSession, settings: Settings) -> int:
     tally: dict[tuple[str, str, str], int] = defaultdict(int)
     views: dict[tuple[str, str, str], list[dict[str, Any]]] = defaultdict(list)
     for mbid, value in await _choices(db):
-        for kind in artist_art.FANART:
+        for kind in (*artist_art.FANART, round_art.KIND):
             one = value.get(kind)
             if not isinstance(one, dict) or not isinstance(one.get("id"), str):
                 continue
@@ -312,11 +331,16 @@ async def recount(db: AsyncSession, settings: Settings) -> int:
             tally[at] += 1
             if isinstance(one.get("view"), dict):
                 views[at].append(one["view"])
+            elif isinstance(one.get("transform"), dict):
+                views[at].append(one["transform"])
     before = {
         (r.mbid, r.kind, r.picture_id): (r.servers, r.view)
         for r in await db.scalars(select(ArtistPictureCount))
     }
-    after = {at: (n, _middle(views[at])) for at, n in tally.items()}
+    after = {
+        at: (n, _most(views[at]) if at[1] == round_art.KIND else _middle(views[at]))
+        for at, n in tally.items()
+    }
     if before == after:
         return len({at[0] for at in after})
     changed = {at[0] for at in set(before) ^ set(after)}

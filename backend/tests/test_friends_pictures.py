@@ -10,10 +10,11 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select
 
-from humpback import artist_art
+from humpback import artist_art, round_art
+from humpback.artwork.images import Transform
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
-from humpback.db.models import ArtistPictureCount, FriendPicture
+from humpback.db.models import ArtistArtwork, ArtistPictureCount, FriendPicture, OwnChosenPicture
 from humpback.federation import friends_pictures
 from tests.fakes import FakePlex
 from tests.test_friends_words import URL, Friend, _kind, _switch, _taken
@@ -25,6 +26,7 @@ from tests.test_shared_libraries import _pair
 pytestmark = pytest.mark.db
 
 ELSEWHERE = "99999999-9999-4999-8999-999999999999"
+ROUND = Transform(fit=False, zoom=1.5, white=True, background="#202020").model_dump()
 
 
 async def _counts() -> set[tuple[str, str, str, int, str | None]]:
@@ -62,6 +64,7 @@ async def test_paired_servers_choices_are_counted(
             f"pictures/{RADIOHEAD}": {
                 "background": {"id": "21", "view": view},
                 "logo": {"id": "12"},
+                "round": {"id": "12", "transform": ROUND},
             },
             # Not fanart.tv's: nothing usable.
             f"pictures/{PORTISHEAD}": {"logo": {"id": "x;y"}, "background": "upload"},
@@ -82,6 +85,7 @@ async def test_paired_servers_choices_are_counted(
     assert await _counts() == {
         (RADIOHEAD, "background", "21", 1, json.dumps(view, sort_keys=True)),
         (RADIOHEAD, "logo", "12", 1, "null"),
+        (RADIOHEAD, "round", "12", 1, json.dumps(ROUND, sort_keys=True)),
     }
     kind = _kind((await owner.get(URL)).json()["peers"][0], "pictures")
     assert (kind["held"], kind["problem"]) == (1, None)
@@ -89,6 +93,20 @@ async def test_paired_servers_choices_are_counted(
     # Given: only what was chosen here from fanart.tv (an upload stays here), with its part.
     _chosen_here(PORTISHEAD, "logo", "33")
     _chosen_here(RADIOHEAD, "background", "upload")
+    # And a round picture made here from one of fanart.tv's logos (the bulk job's isn't told).
+    keys = await _artists(sid)
+    async with get_sessionmaker()() as db:
+        for name, by in (("Portishead", None), ("Radiohead", round_art.BY_JOB)):
+            db.add(OwnChosenPicture(library_id=sid, kind="artist", item_key=keys[name], thumb="t"))
+            db.add(
+                ArtistArtwork(
+                    library_id=sid,
+                    item_key=keys[name],
+                    source="fanart",
+                    settings={"transform": ROUND, "fanart_id": "34"} | ({"by": by} if by else {}),
+                )
+            )
+        await db.commit()
     got = await away.ask(
         "POST",
         friends_pictures.PACK_PATH,
@@ -96,7 +114,10 @@ async def test_paired_servers_choices_are_counted(
     )
     assert got.status_code == 200, got.text
     assert json.loads(got.json()["pack"])["items"] == [
-        [f"pictures/{PORTISHEAD}", {"logo": {"id": "33"}}]
+        [
+            f"pictures/{PORTISHEAD}",
+            {"logo": {"id": "33"}, "round": {"id": "34", "transform": ROUND}},
+        ]
     ]
 
     # Not taken any more: not counted.
@@ -118,6 +139,15 @@ def test_a_choice_is_read_strictly() -> None:
         "background": {"id": "1"}
     }
     assert read({"logo": {"id": "../x"}}) is None
+    # A round picture's recipe: as the editor makes it, nothing more.
+    assert read({"round": {"id": "7", "transform": {"zoom": 2, "invert": True}}}) == {
+        "round": {"id": "7", "transform": Transform(zoom=2, invert=True).model_dump()}
+    }
+    assert read({"round": {"id": "7", "transform": {"zoom": 9}}}) is None
+    assert read({"round": {"id": "7", "transform": {"invert": "yes"}}}) is None
+    assert read({"round": {"id": "7", "transform": {"script": 1}}}) is None
+    assert read({"round": {"id": "7"}}) is None
+    assert friends_pictures._most([{"a": 2}, {"a": 1}, {"a": 2}]) == {"a": 2}
     assert read(["logo"]) is None
     assert friends_pictures._middle(
         [{"spot": 0.2, "zoom": 1, "across": 0.5}, {"spot": None, "zoom": 3, "across": 0.1}]

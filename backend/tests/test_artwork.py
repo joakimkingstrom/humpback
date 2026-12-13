@@ -15,6 +15,8 @@ from PIL import Image, ImageFont
 from humpback.artwork import fetch as fetch_mod
 from humpback.artwork import sources, text
 from humpback.artwork.images import ImageError, Transform, apply_transform, open_image
+from humpback.db import get_sessionmaker
+from humpback.db.models import ArtistArtwork
 from tests.fakes import CSRF, FakePlex, sample_image
 from tests.own import chosen_pictures, connection, owner_with_own_library, signed_in
 
@@ -143,6 +145,7 @@ async def test_fetch_refuses_private_targets_and_redirects(monkeypatch: pytest.M
 def fanart_response(mbid: str) -> dict[str, Any]:
     def logo(n: int, likes: int, lang: str = "en") -> dict[str, Any]:
         return {
+            "id": str(500 + n),
             "url": f"https://assets.fanart.tv/fanart/music/{mbid}/logo-{n}.png",
             "likes": str(likes),
             "lang": lang,
@@ -290,6 +293,11 @@ async def test_artwork_editor_flow(app: FastAPI, plex: FakePlex, web: respx.Mock
     applied = await owner.post(f"{base}/artists/100/apply", json=body, headers=CSRF)
     assert applied.status_code == 200, applied.text
     assert (applied.json()["status"], applied.json()["source"]) == ("done", "fanart")
+    # Its recipe, with fanart.tv's id: what other servers can be told (humpback.round_art).
+    async with get_sessionmaker()() as db:
+        row = await db.get(ArtistArtwork, (sid, 100))
+        assert row is not None and row.settings["fanart_id"] == "504"
+        assert row.settings["transform"]["invert"] is True and "by" not in row.settings
     # The new picture is the artist's, kept here.
     assert applied.json()["thumb"] == (await chosen_pictures("artist"))[100]
     shown = await owner.get(
@@ -530,6 +538,9 @@ async def test_bulk_fanart_job(app: FastAPI, plex: FakePlex, web: respx.MockRout
         "folder_errors": 0,
     }
     assert sorted(await chosen_pictures("artist")) == [100, 101]
+    async with get_sessionmaker()() as db:
+        row = await db.get(ArtistArtwork, (sid, 100))
+        assert row is not None and (row.settings["fanart_id"], row.settings["by"]) == ("504", "job")
     statuses = {
         a["title"]: a["status"] for a in (await owner.get(f"{base}/artists")).json()["items"]
     }

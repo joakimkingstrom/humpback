@@ -72,7 +72,11 @@ async def fanart_logos(
                         thumb_url=url.replace("/fanart/", "/preview/", 1),
                         label=f"{'HD' if hd else 'SD'} logo · {likes} like{'s' * (likes != 1)}",
                         likes=likes,
-                        extra={"hd": bool(hd), "lang": item.get("lang")},
+                        extra={
+                            "hd": bool(hd),
+                            "lang": item.get("lang"),
+                            "id": str(item.get("id") or ""),
+                        },
                     ),
                 )
             )

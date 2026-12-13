@@ -17,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import own_pictures
+from humpback import own_pictures, round_art
 from humpback.artwork import images, sources, text
 from humpback.artwork.fetch import FetchError, fetch
 from humpback.artwork.folders import FolderError, queue_image, save_to_folder
@@ -284,6 +284,8 @@ async def apply(
     user_id: int,
     *,
     in_worker: bool = True,
+    fanart_id: str | None = None,
+    by_job: bool = False,
 ) -> Applied:
     """Render the image and make it the artist's picture (and, if set up, save it
     as artist.jpg in the artist's folder). Only the worker writes music folders: called
@@ -310,6 +312,13 @@ async def apply(
     settings_json: dict[str, object] = {"transform": transform.model_dump()}
     if spec.text is not None:
         settings_json["text"] = spec.text.model_dump()
+    if source == "fanart" and url:
+        # (fanart.tv's id: what other servers are told, humpback.round_art)
+        found = fanart_id or await _fanart_id(db, http, settings, artist, url)
+        if found:
+            settings_json["fanart_id"] = found
+    if by_job:
+        settings_json["by"] = round_art.BY_JOB
     now = dt.datetime.now(dt.UTC)
     await _upsert(
         db,
@@ -338,6 +347,24 @@ async def apply(
     )
     assert row is not None
     return Applied(row, folder, folder_error, queued)
+
+
+async def _fanart_id(
+    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, artist: Artist, url: str
+) -> str | None:
+    """fanart.tv's id for one of the artist's logos, by its address (None: not found)."""
+    api_key, _ = await get_fanart_api_key(db, settings)
+    mbid = artist.mbid
+    if mbid is None:
+        row = await db.get(ArtistArtwork, (artist.library_id, artist.item_key))
+        mbid = row.mbid if row is not None else None
+    if not api_key or not mbid:
+        return None
+    try:
+        logos = await sources.fanart_logos(http, settings.fanart_api_url, api_key, mbid)
+    except SourceError:
+        return None
+    return next((str(c.extra.get("id") or "") or None for c in logos if c.url == url), None)
 
 
 @dataclass
