@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { closeImportWizard, minimiseImportWizard, openImportWizard } from '../importWizard'
+import { ImportBellItem } from './BellWindows'
 import { ImportWizard } from './ImportWizard'
 
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } })
@@ -96,6 +97,10 @@ const show = () =>
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
         <ImportWizard />
+        {/* (The bell's item, where it's put away.) */}
+        <ul aria-label="Bell">
+          <ImportBellItem onNavigate={() => {}} />
+        </ul>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -153,23 +158,38 @@ it('brings things over, can be put away while the pictures come, and picks up wh
   expect(left.getByText('Portishead · Dummy · Roads')).toHaveAttribute('title', '/data/music/Portishead/Dummy/08 Roads.flac')
   expect(left.getByText('Untitled')).toBeTruthy()
 
-  // Put away: a pill that says what's going on, and opens it again where it was.
-  fireEvent.click(screen.getByRole('button', { name: 'Minimise' }))
+  // Closed: put away in the bell, which says what's going on, and opens it again where it was.
+  const bell = () => within(screen.getByRole('list', { name: 'Bell' }))
+  expect(bell().queryByText('Import from Plex')).toBeNull()
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Import from Plex' })).getAllByRole('button', { name: 'Close' })[0])
   expect(screen.queryByRole('dialog')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: /Import from Plex: fetching artists’ pictures/ }))
+  expect(await bell().findByText('Fetching artists’ pictures')).toBeTruthy()
+  fireEvent.click(bell().getByRole('button', { name: 'Open' }))
   expect(await screen.findByRole('dialog', { name: 'Import from Plex' })).toBeTruthy()
   expect(current()).toBe('4. Done')
 
-  // The page loaded again later, with the pictures in: still a pill, now done.
+  // The page loaded again later, with the pictures in: still in the bell, now done.
   cleanup()
   last = { ...last, pictures_fetched: 5, pictures_done: true }
   act(() => minimiseImportWizard())
   show()
-  fireEvent.click(await screen.findByRole('button', { name: /Import from Plex: done/ }))
+  expect(await bell().findByText('Done')).toBeTruthy()
+  fireEvent.click(bell().getByRole('button', { name: 'Open' }))
   expect(await screen.findByText('The pictures of 5 artists came over too.')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(localStorage.getItem('humpback-import')).toBeNull()
+
+  // Stopped from the bell: asked first, then gone.
+  act(() => minimiseImportWizard())
+  fireEvent.click(await bell().findByRole('button', { name: 'Stop: Import from Plex' }))
+  const sure = await screen.findByRole('dialog', { name: 'Stop the import from Plex?' })
+  fireEvent.click(within(sure).getByRole('button', { name: 'Cancel' }))
+  expect(localStorage.getItem('humpback-import')).toBe('minimised')
+  fireEvent.click(bell().getByRole('button', { name: 'Stop: Import from Plex' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Stop it' }))
+  expect(localStorage.getItem('humpback-import')).toBeNull()
+  expect(bell().queryByText('Import from Plex')).toBeNull()
 })
 
 it('brings over only what’s chosen, and says only that', async () => {

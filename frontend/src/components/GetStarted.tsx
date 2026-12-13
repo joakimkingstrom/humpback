@@ -1,8 +1,8 @@
-import { lazy, Suspense, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { type Schemas } from '../api/client'
 import { useMe, useLibraries, useOwnLibrary, useReadOwnLibrary, useSetPreferences } from '../api/hooks'
-import { closeGetStarted, useGetStartedAsked, useStepHolds } from '../getStarted'
+import { closeGetStarted, setGetStartedWaiting, useGetStartedAsked, useStepHolds } from '../getStarted'
 import { useImportWizard } from '../importWizard'
 import { FoldersCard } from '../pages/FoldersPage'
 import { ConnectedServer, FromPlexCard, OwnFolderCard, OwnLibraryCard } from '../pages/LibrariesPage'
@@ -151,7 +151,9 @@ function steps(admin: boolean, own: Own): Step[] {
 function musicHeld(admin: boolean, library: Schemas['OwnLibraryOut'] | undefined): string | null {
   if (!admin || !library) return null
   if (!library.folder) return 'Read your music folder first.'
-  if (library.scan_status === 'queued' || library.scan_status === 'running') return 'Wait till the folder’s been read.'
+  // (A re-scan of a library that has its tracks holds nothing: it can take hours.)
+  if ((library.scan_status === 'queued' || library.scan_status === 'running') && library.tracks === 0)
+    return 'Wait till the folder’s been read.'
   if (library.scan_status === 'failed') return 'The folder couldn’t be read: see above.'
   if (library.tracks === 0) return 'No music was found in the folder.'
   return null
@@ -184,6 +186,19 @@ export function GetStarted() {
   const holding = all.findIndex((s) => held(s.id))
   const reach = holding === -1 ? all.length - 1 : holding
   const wanted = asked || (servers.isSuccess && me.isSuccess && !finished && pathname !== '/settings/common/library/folders' && !later)
+  // Put away unfinished: in the bell, at the step it was left at.
+  const left =
+    saved && !saved.done
+      ? Math.max(
+          0,
+          all.findIndex((s) => s.id === saved.step),
+        )
+      : 0
+  const away = servers.isSuccess && me.isSuccess && !finished && !open
+  const waitingStep = away ? all[Math.min(left, all.length - 1)] : undefined
+  useEffect(() => {
+    setGetStartedWaiting(waitingStep ? { step: waitingStep.name, at: all.indexOf(waitingStep) + 1, of: all.length } : null)
+  })
   if (wanted && !open) {
     setOpen(true)
     // Where it was left, as far as can be gone now.

@@ -6,11 +6,15 @@ import { formatRelative } from '../format'
 import { useArtworkJobStatus, useLyricsJobStatus } from '../api/artworkJobStatus'
 import { ArtworkJobItem } from './ArtworkJobStatus'
 import { LyricsJobItem } from './LyricsJobItem'
+import { GetStartedBellItem, ImportBellItem } from './BellWindows'
+import { useGetStartedWaiting } from '../getStarted'
+import { useImportWizard } from '../importWizard'
 import { POPOVER_PANEL, POPOVER_ROOT } from './headerPopover'
 import { Spinner } from './ui'
 
 /** The bell in the header: a count of unread problems, and the list under it (with the
- * artwork job and lyrics lookup running on the server, and how far they've got). */
+ * artwork job and lyrics lookup running on the server, and how far they've got, and the
+ * windows put away here: Get started unfinished, the import from Plex). */
 export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
   const notifications = useNotifications()
   const { read, dismiss, hide } = useNotificationActions()
@@ -21,7 +25,9 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
   const lyrics = useLyricsJobStatus()
   const items = notifications.data?.items ?? []
   const unread = (notifications.data?.unread ?? 0) + (job.unread ? 1 : 0) + (lyrics.unread ? 1 : 0)
-  const running = job.running || lyrics.running
+  const importing = useImportWizard()
+  const away = Boolean(useGetStartedWaiting()) || (importing.open && importing.minimised)
+  const running = job.running || lyrics.running || (importing.open && importing.minimised && Boolean(importing.working))
 
   // Close on a click elsewhere or Escape.
   useEffect(() => {
@@ -77,7 +83,9 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
           <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
           <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
         </svg>
-        {running && unread === 0 && <span className="absolute right-0.5 top-0.5 size-2 animate-pulse rounded-full bg-accent" aria-hidden />}
+        {(running || away) && unread === 0 && (
+          <span className="absolute right-0.5 top-0.5 size-2 animate-pulse rounded-full bg-accent" aria-hidden />
+        )}
         {unread > 0 && (
           <span className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold leading-4 text-white tabular-nums">
             {unread > 9 ? '9+' : unread}
@@ -92,10 +100,12 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
           <p className="px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-wider text-muted">Notifications</p>
           {notifications.isPending ? (
             <Spinner small />
-          ) : items.length === 0 && !job.job && !lyrics.job ? (
+          ) : items.length === 0 && !job.job && !lyrics.job && !away ? (
             <p className="px-2 py-3 text-sm text-muted">Nothing needs a look. Everything's working.</p>
           ) : (
             <ul className="divide-y divide-border">
+              <GetStartedBellItem onNavigate={() => setOpen(false)} />
+              <ImportBellItem onNavigate={() => setOpen(false)} />
               {job.job && <ArtworkJobItem job={job.job} onClose={job.close} onNavigate={() => setOpen(false)} />}
               {lyrics.job && <LyricsJobItem job={lyrics.job} onClose={lyrics.close} onNavigate={() => setOpen(false)} />}
               {items.map((n) => {

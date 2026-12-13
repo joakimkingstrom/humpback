@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from 'react'
 
 /**
- * The import's window (components/ImportWizard): open, put away as a small pill, or closed.
+ * The import's window (components/ImportWizard): open, put away in the bell, or closed.
  * Kept in this browser, so one that's under way is still there after the page is loaded
  * again; where it has got to is worked out from what's actually been done.
  */
-type State = { open: boolean; minimised: boolean }
+type State = { open: boolean; minimised: boolean; doing?: string; working?: boolean }
 
 const KEY = 'humpback-import'
 const CLOSED: State = { open: false, minimised: false }
@@ -35,9 +35,16 @@ function set(next: State) {
   listeners.forEach((l) => l())
 }
 
-export const openImportWizard = () => set(OPEN)
-export const minimiseImportWizard = () => set(AWAY)
+export const openImportWizard = () => set({ ...state, ...OPEN })
+export const minimiseImportWizard = () => set({ ...state, ...AWAY })
 export const closeImportWizard = () => set(CLOSED)
+
+/** Where the import has got to, for the bell while it's put away (said by the window). */
+export function tellImportDoing(doing: string, working: boolean) {
+  if (state.doing === doing && state.working === working) return
+  state = { ...state, doing, working }
+  listeners.forEach((l) => l())
+}
 
 export function useImportWizard(): State {
   return useSyncExternalStore(

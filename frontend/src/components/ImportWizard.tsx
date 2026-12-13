@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
 import { useFilesSummary } from '../api/files'
@@ -15,7 +15,7 @@ import {
 import { useSyncStatus } from '../api/library'
 import { formatRelative } from '../format'
 import { useHoldStep } from '../getStarted'
-import { closeImportWizard, minimiseImportWizard, openImportWizard, useImportWizard } from '../importWizard'
+import { closeImportWizard, minimiseImportWizard, tellImportDoing, useImportWizard } from '../importWizard'
 import { ARTIST_PICTURES, AvailableServers, SectionPicker } from '../pages/LibrariesPage'
 import { Dialog } from './Dialog'
 import { SyncPanel } from './library'
@@ -219,19 +219,9 @@ function Wizard({ minimised }: { minimised: boolean }) {
   const { reached, bodies, working, doing, fetching } = usePlexImport(() => setAt(3))
   // A step chosen by hand stays chosen.
   const step = at ?? reached
-  if (minimised)
-    return (
-      <button
-        type="button"
-        onClick={openImportWizard}
-        aria-label={`Import from Plex: ${doing}. Open it again`}
-        className={`fixed bottom-28 right-4 z-30 flex items-center gap-2 shadow-lg max-md:bottom-20 ${pillClass('filled', 'md')}`}
-      >
-        {working && <Spinner small />}
-        <span className="font-medium">Import from Plex</span>
-        <span className="text-muted">{doing}</span>
-      </button>
-    )
+  useEffect(() => tellImportDoing(doing, working), [doing, working])
+  // (Put away: in the bell, which opens it again or stops it.)
+  if (minimised) return null
 
   const body = bodies[step] ?? (
     <Notice>{step === 3 ? 'Nothing has been brought over yet: that’s the step before this.' : 'Connect a Plex server first.'}</Notice>
@@ -241,8 +231,7 @@ function Wizard({ minimised }: { minimised: boolean }) {
     <Dialog
       title="Import from Plex"
       subtitle="What you choose of everyone’s ratings, play counts, playlists, radio stations, similar artists, styles, moods, release types and artists’ pictures, brought over to the music folder’s library."
-      onClose={closeImportWizard}
-      onMinimise={minimiseImportWizard}
+      onClose={minimiseImportWizard}
       panelClassName="max-h-[90dvh] w-full max-w-2xl"
     >
       <div className="space-y-4">

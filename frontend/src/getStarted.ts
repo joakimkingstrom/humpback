@@ -23,6 +23,25 @@ export function useGetStartedAsked(): boolean {
   )
 }
 
+/** Get started put away unfinished (closed, or Later): which step it's at, for the bell,
+ * which opens it again or stops it. Null: finished, or open. Said by components/GetStarted. */
+export type GetStartedWaiting = { step: string; at: number; of: number } | null
+let waiting: GetStartedWaiting = null
+export function setGetStartedWaiting(next: GetStartedWaiting) {
+  if (JSON.stringify(next) === JSON.stringify(waiting)) return
+  waiting = next
+  tell()
+}
+export function useGetStartedWaiting(): GetStartedWaiting {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l)
+      return () => listeners.delete(l)
+    },
+    () => waiting,
+  )
+}
+
 /** What keeps a step of Get started from being left forwards (an import under way, say),
  * by step: said by the step's own parts, with `useHoldStep`. */
 let holds: Record<string, string> = {}

@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { GetStartedBellItem } from './BellWindows'
 import { GetStarted } from './GetStarted'
 import { closeGetStarted, openGetStarted } from '../getStarted'
 
@@ -51,6 +52,9 @@ const show = (at = '/') =>
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={[at]}>
         <GetStarted />
+        <ul aria-label="Bell">
+          <GetStartedBellItem onNavigate={() => {}} />
+        </ul>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -181,4 +185,23 @@ it('picks up where it was left, even with the library there, till Done', async (
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))
   await waitFor(() => expect(put.at(-1)).toMatchObject({ get_started: { done: true } }))
   expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('waits in the bell when it’s put away unfinished, and can be stopped from there', async () => {
+  me = { is_admin: false, plex: true, preferences: { get_started: { step: 'connect', done: false } } }
+  show()
+  const bell = () => within(screen.getByRole('list', { name: 'Bell' }))
+  expect(await screen.findByRole('dialog', { name: 'Get started' })).toBeTruthy()
+  expect(bell().queryByText('Get started')).toBeNull()
+  // Closed: in the bell, at its step; opened again from there.
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(await bell().findByText(/^Step 1 of \d+: /)).toBeTruthy()
+  fireEvent.click(bell().getByRole('button', { name: 'Open' }))
+  expect(await screen.findByRole('dialog', { name: 'Get started' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Later' }))
+  // Stopped from the bell: asked first; then it's finished, and gone from the bell.
+  fireEvent.click(await bell().findByRole('button', { name: 'Stop: Get started' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Stop it' }))
+  await waitFor(() => expect(put.at(-1)).toMatchObject({ get_started: { step: 'connect', done: true } }))
+  await waitFor(() => expect(bell().queryByText('Get started')).toBeNull())
 })
