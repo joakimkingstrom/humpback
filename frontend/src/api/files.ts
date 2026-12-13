@@ -10,20 +10,24 @@ const filesKeys = {
   album: (libraryId: number, key: number) => ['servers', libraryId, 'files', 'album', key] as const,
 }
 
-export function useFilesSummary(libraryId: number) {
+/** `reading`: the library says it's being read, so ask again till the scan shows here too;
+ * no `libraryId` (no library yet): nothing to ask. */
+export function useFilesSummary(libraryId: number | undefined, { reading = false }: { reading?: boolean } = {}) {
   const qc = useQueryClient()
   return useQuery({
-    queryKey: filesKeys.summary(libraryId),
+    queryKey: filesKeys.summary(libraryId ?? 0),
+    enabled: libraryId !== undefined,
     queryFn: async () => {
-      const data = await unwrap(api.GET('/api/libraries/{library_id}/files/summary', { params: { path: { library_id: libraryId } } }))
+      const id = libraryId ?? 0
+      const data = await unwrap(api.GET('/api/libraries/{library_id}/files/summary', { params: { path: { library_id: id } } }))
       // A scan just finished: albums' file views may have changed.
-      const previous = qc.getQueryData<FilesSummary>(filesKeys.summary(libraryId))
-      if (previous?.active && !data.active) void qc.invalidateQueries({ queryKey: filesKeys.all(libraryId) })
+      const previous = qc.getQueryData<FilesSummary>(filesKeys.summary(id))
+      if (previous?.active && !data.active) void qc.invalidateQueries({ queryKey: filesKeys.all(id) })
       return data
     },
     // (Asked on every artist's and album's page: not each time, it counts every file.)
     staleTime: 30_000,
-    refetchInterval: (query) => (query.state.data?.active ? 1500 : false),
+    refetchInterval: (query) => (query.state.data?.active || reading ? 1500 : false),
   })
 }
 

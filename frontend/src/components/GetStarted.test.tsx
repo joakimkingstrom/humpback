@@ -9,18 +9,20 @@ import { closeImportWizard } from '../importWizard'
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } })
 let servers: unknown[]
 let me: unknown
+let own: Record<string, unknown>
 
 beforeEach(() => {
   sessionStorage.clear()
   servers = []
   me = { is_admin: false, plex: true }
+  own = { folder: null, cover_px: 1000, tracks: 0, folders: [] }
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request) => {
       const url = new URL(input.url)
       if (url.pathname === '/api/libraries') return json(servers)
       if (url.pathname === '/api/auth/me') return json(me)
-      if (url.pathname === '/api/own-library') return json({ folder: null, cover_px: 1000 })
+      if (url.pathname === '/api/own-library') return json(own)
       return json([])
     }),
   )
@@ -72,10 +74,18 @@ it('is a run of steps, each one skippable: an admin has them all', async () => {
   expect(screen.getByRole('button', { name: '1. Your music' }).getAttribute('aria-current')).toBe('step')
   expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
 
-  // Bringing things over is for a music folder's library: none yet, so it says so.
+  // No folder read yet: the first step holds, and says why.
+  expect(await screen.findByText('Read your music folder first.')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: '2. Bring it with you' })).toBeDisabled()
+  cleanup()
+
+  // Read, with music in it: on it goes.
+  own = { folder: '/music', cover_px: 1000, tracks: 12, folders: [], scan_status: 'succeeded' }
+  show()
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled())
   fireEvent.click(screen.getByRole('button', { name: 'Next' }))
   expect(screen.getByRole('button', { name: '2. Bring it with you' }).getAttribute('aria-current')).toBe('step')
-  expect(screen.getByText(/set the folder up in the first step/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Back' }))
   expect(screen.getByRole('button', { name: '1. Your music' }).getAttribute('aria-current')).toBe('step')
 

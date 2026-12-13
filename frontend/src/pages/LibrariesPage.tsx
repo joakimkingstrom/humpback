@@ -203,12 +203,7 @@ export function OwnFolderCard({ server, title }: { server?: Schemas['LibraryOut'
   return (
     <Card
       help="A library read straight from the music folder, by the files’ tags. Everyone here sees it, plays from it, and has their own ratings and plays on it."
-      title={
-        <span className="flex flex-wrap items-center gap-2">
-          {title ?? now?.name ?? 'Your music'}
-          <Badge>Humpback&rsquo;s own</Badge>
-        </span>
-      }
+      title={title ?? now?.name ?? 'Your music'}
     >
       <div className="space-y-4">
         {library.isPending ? (
@@ -263,7 +258,7 @@ export function OwnFolderCard({ server, title }: { server?: Schemas['LibraryOut'
   )
 }
 
-/** The music folder's library (admins): how large its covers are kept, and which of an
+/** Folder settings (admins): how large the music folder's covers are kept, and which of an
  * artist's pictures comes first. Nothing until the folder's been chosen. */
 export function OwnLibraryCard({ children }: { children?: ReactNode }) {
   const admin = Boolean(useMe().data?.is_admin)
@@ -274,7 +269,7 @@ export function OwnLibraryCard({ children }: { children?: ReactNode }) {
   if (!admin || !folder) return null
   const busy = now?.scan_status === 'queued' || now?.scan_status === 'running'
   return (
-    <Card title="Music folder’s library">
+    <Card title="Folder settings">
       <div className="space-y-4">
         {
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
@@ -367,8 +362,8 @@ function ConnectPlex() {
   return (
     <div className="space-y-3 text-sm">
       <p className="text-muted">
-        Your account here has no Plex account. Connect one to add its servers, and to bring your ratings, play counts and playlists over
-        from them. You keep signing in with your name and password.
+        Connect to Plex to import your ratings, play counts, playlists, pictures, and more. You keep signing in with your name and
+        password.
       </p>
       {state.phase === 'denied' && <Notice tone="warn">{state.message}</Notice>}
       {state.phase === 'error' && <Notice tone="error">{state.message}</Notice>}
@@ -488,7 +483,7 @@ export function LibrariesPage({ firstRun = false, bare = false }: { firstRun?: b
             <ImportEntry />
           </OwnLibraryCard>
         </div>
-        <Card title="Your Plex servers">
+        <Card title="Import data from Plex">
           <AvailableServers />
         </Card>
       </div>

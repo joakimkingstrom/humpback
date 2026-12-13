@@ -136,17 +136,17 @@ function FolderDialog({ folder, isFirst, busy, onClose }: { folder: Folder; isFi
 /** Common → Library → Folders (admins, a library of Humpback's own): the music folders, each
  * with how many files were read from it, its settings, reading it again and taking it out;
  * adding another; and how the last reading went. They make one library. */
-export function FoldersCard({ libraryId }: { libraryId: number }) {
+export function FoldersCard({ libraryId }: { libraryId?: number }) {
   const library = useOwnLibrary(true)
-  const summary = useFilesSummary(libraryId).data
+  const now = library.data
+  const busy = now?.scan_status === 'queued' || now?.scan_status === 'running'
+  const summary = useFilesSummary(libraryId, { reading: busy }).data
   const read = useReadOwnLibrary()
   const change = useMusicFolder()
   const [path, setPath] = useState('')
   const [open, setOpen] = useState<number | null>(null)
   const [ask, confirm] = useConfirm()
-  const now = library.data
   const folders = now?.folders ?? []
-  const busy = now?.scan_status === 'queued' || now?.scan_status === 'running'
   const typed = path.trim()
   const fits = typed.startsWith('/') && typed.length > 1
   const settings = folders.find((f) => f.id === open)
@@ -256,13 +256,7 @@ export function FoldersCard({ libraryId }: { libraryId: number }) {
               </Tooltip>
             </form>
             {busy ? (
-              summary?.active ? (
-                <ScanProgress active={summary.active} />
-              ) : (
-                <p className="flex items-center gap-2 text-muted">
-                  <Spinner small /> Reading: the library fills in as it goes, and this page follows.
-                </p>
-              )
+              <ScanProgress active={summary?.active} status={now?.scan_status} progress={now?.scan_progress} />
             ) : (
               folders.length > 0 && (
                 <div className="flex flex-wrap items-center justify-between gap-3">

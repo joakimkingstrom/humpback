@@ -203,7 +203,8 @@ it('asks for the first folder when there is none', async () => {
 it('waits while a folder is being read', async () => {
   status = 'running'
   show()
-  expect(await screen.findByText(/Reading: the library fills in/)).toBeTruthy()
+  expect(await screen.findByRole('progressbar', { name: 'Reading the music' })).toBeTruthy()
+  expect(screen.getByText(/Reading…/)).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Read /music again' })).toBeDisabled()
 })
 

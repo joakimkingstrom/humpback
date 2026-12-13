@@ -12,33 +12,53 @@ import { formatCount, formatDuration } from '../format'
 import { Tooltip } from './Tooltip'
 import { Button, Card } from './ui'
 
-/** A scan of the music folder under way: how far it's got, and stopping it. */
-export function ScanProgress({ active }: { active: NonNullable<Schemas['FilesSummaryOut']['active']> }) {
-  const { done = 0, total = 0, step } = (active.progress ?? {}) as { done?: number; total?: number; step?: string }
+/** A scan of the music folder under way: how far it's got, and stopping it. Without the
+ * scan job itself (`active`: before the library's first reading has one to show), how far it
+ * has got from the library's own `status` and `progress`, and no stopping. */
+export function ScanProgress({
+  active,
+  status,
+  progress,
+}: {
+  active?: NonNullable<Schemas['FilesSummaryOut']['active']> | null
+  status?: string | null
+  progress?: Record<string, unknown> | null
+}) {
+  const { done = 0, total = 0, step } = (active?.progress ?? progress ?? {}) as { done?: number; total?: number; step?: string }
+  const now = active?.status ?? status
   return (
     <div className="space-y-2" aria-live="polite">
       <p>
-        {active.status === 'queued' ? 'Waiting for the worker…' : 'Scanning…'}{' '}
-        {active.status === 'running' && step && <span className="text-muted">{step} </span>}
+        {now === 'queued' ? 'Waiting for the worker…' : 'Reading…'}{' '}
+        {now === 'running' && step && <span className="text-muted">{step} </span>}
         {total > 0 && (
           <span className="text-muted tabular-nums">
             {formatCount(done)} / {formatCount(total)}
           </span>
         )}
       </p>
-      <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
+      <div
+        className="h-1.5 overflow-hidden rounded-full bg-surface-2"
+        role="progressbar"
+        aria-label="Reading the music"
+        aria-valuemin={0}
+        aria-valuemax={total || undefined}
+        aria-valuenow={total ? done : undefined}
+      >
         <div
           className={`h-full rounded-full bg-accent ${total ? '' : 'w-1/4 animate-pulse'}`}
           style={total ? { width: `${(done / total) * 100}%` } : undefined}
         />
       </div>
-      <JobStop
-        kind="files"
-        jobId={active.id}
-        requested={active.stop_requested}
-        what="the scan"
-        keeps="Stop keeps the files read so far; the next scan reads the rest."
-      />
+      {active && (
+        <JobStop
+          kind="files"
+          jobId={active.id}
+          requested={active.stop_requested}
+          what="the scan"
+          keeps="Stop keeps the files read so far; the next scan reads the rest."
+        />
+      )}
     </div>
   )
 }

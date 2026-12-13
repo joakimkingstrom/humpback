@@ -1,9 +1,11 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
-import { useMe, useLibraries } from '../api/hooks'
-import { closeGetStarted, useGetStartedAsked } from '../getStarted'
+import { type Schemas } from '../api/client'
+import { useMe, useLibraries, useOwnLibrary } from '../api/hooks'
+import { closeGetStarted, useGetStartedAsked, useStepHolds } from '../getStarted'
 import { openImportWizard, useImportWizard } from '../importWizard'
-import { LibrariesPage } from '../pages/LibrariesPage'
+import { FoldersCard } from '../pages/FoldersPage'
+import { OwnFolderCard, OwnLibraryCard } from '../pages/LibrariesPage'
 import { Dialog } from './Dialog'
 import { pillClass, cardGrid } from './looks'
 import { OpenNetworkCard } from './OpenNetworkCard'
@@ -21,6 +23,9 @@ import { Button, Card, Notice, Spinner } from './ui'
  * visit), and from the library pages' "Get started" button. Someone who isn't an admin has
  * only the steps that are theirs: the library, where there's a Plex server of their own to
  * bring their ratings and plays over from, and their history.
+ *
+ * A step that has to finish first holds Next (and the steps after it) and says why: the
+ * music folder till it's been read; an import while it runs (`useHoldStep`).
  */
 
 const LATER = 'humpback-get-started-later'
@@ -31,28 +36,49 @@ const ListenBrainzImportCard = lazy(() => import('../pages/ListeningSettingsPage
 const Analyser = lazy(() => import('../pages/SonicPage').then((m) => ({ default: m.Analyser })))
 
 type Step = { id: string; name: string; about: string; body: ReactNode }
+type Own = { id?: number; failed: boolean; server?: Schemas['LibraryOut'] }
 
-function steps(admin: boolean, ready: boolean, own: boolean): Step[] {
+/** The first step's body: the music folders and their settings (admins), or the library
+ * that's here (everyone else). */
+function Music({ admin, own }: { admin: boolean; own: Own }) {
+  if (!admin)
+    return own.server ? (
+      <OwnFolderCard server={own.server} />
+    ) : (
+      <Notice>There&rsquo;s no music here yet: the admin sets it up. Come back once there is.</Notice>
+    )
+  return (
+    <div className="space-y-4">
+      <div className={cardGrid}>
+        <FoldersCard libraryId={own.id} />
+        <OwnLibraryCard />
+      </div>
+      {own.failed && (
+        <Notice tone="warn">
+          Once the folder&rsquo;s mounted, start Humpback again (docker compose up -d) and read it here: Get started picks up where it
+          left off.
+        </Notice>
+      )}
+    </div>
+  )
+}
+
+function steps(admin: boolean, own: Own): Step[] {
   const all: (Step | false)[] = [
     {
       id: 'music',
       name: 'Your music',
       about: admin
-        ? 'Point Humpback at your music folder: everything works from that.'
-        : 'The music here is this server’s library. Coming from Plex? Connect your server to bring your own ratings and play counts with you.',
-      body: (
-        <>
-          <LibrariesPage bare />
-          {ready && <Notice>Your library is being read now: it fills in as it goes.</Notice>}
-        </>
-      ),
+        ? 'Where your music is: one folder or several, read into one library. Everything works from that.'
+        : 'The music here is this server’s library: everyone here plays from it, with their own ratings and plays.',
+      body: <Music admin={admin} own={own} />,
     },
     admin && {
       id: 'bring',
       name: 'Bring it with you',
       about:
         'Coming from Plex? Everyone’s ratings, play counts, playlists, radio stations and artists’ pictures can come over to the music folder’s library.',
-      body: own ? (
+      body: own.server ? (
         <Card
           help="A few steps of its own: connect the Plex server, let it sync, and bring things over. It can be put away while it works, and this comes back when it’s closed."
           title="Import from Plex"
@@ -115,14 +141,28 @@ function steps(admin: boolean, ready: boolean, own: boolean): Step[] {
   return all.filter((s): s is Step => Boolean(s))
 }
 
+/** Why the music step can't be left yet (admins): till the folder's been read, and found
+ * some music. */
+function musicHeld(admin: boolean, library: Schemas['OwnLibraryOut'] | undefined): string | null {
+  if (!admin || !library) return null
+  if (!library.folder) return 'Read your music folder first.'
+  if (library.scan_status === 'queued' || library.scan_status === 'running') return 'Wait till the folder’s been read.'
+  if (library.scan_status === 'failed') return 'The folder couldn’t be read: see above.'
+  if (library.tracks === 0) return 'No music was found in the folder.'
+  return null
+}
+
 export function GetStarted() {
   const servers = useLibraries()
   const me = useMe()
+  const admin = Boolean(me.data?.is_admin)
+  const library = useOwnLibrary(admin)
+  const holds = useStepHolds()
   const { pathname } = useLocation()
   const asked = useGetStartedAsked()
   const importing = useImportWizard()
   const ready = Boolean(servers.data?.some((s) => s.music_section_keys.length > 0))
-  const own = Boolean(servers.data?.some((s) => s.kind === 'own'))
+  const server = servers.data?.find((s) => s.kind === 'own')
   const [later, setLater] = useState(() => Boolean(sessionStorage.getItem(LATER)))
   // Open by itself once the servers are known and none has a library (unless put off this
   // visit; not on Settings → Library → Folders, where the same choices are), or when asked; then it stays open,
@@ -133,9 +173,15 @@ export function GetStarted() {
   if (wanted && !open) setOpen(true)
   // (The import's window, opened from a step here, takes its place while it's up.)
   if (!open || (importing.open && !importing.minimised)) return null
-  const all = steps(Boolean(me.data?.is_admin), ready, own)
-  const step = all[Math.min(at, all.length - 1)]
+  const all = steps(admin, { id: server?.id, server, failed: library.data?.scan_status === 'failed' })
+  const index = Math.min(at, all.length - 1)
+  const step = all[index]
   const last = step === all[all.length - 1]
+  // The steps that can be gone to: up to the first one that's holding.
+  const held = (id: string) => (id === 'music' ? musicHeld(admin, library.data) : null) ?? holds[id] ?? null
+  const holding = all.findIndex((s) => held(s.id))
+  const reach = holding === -1 ? all.length - 1 : holding
+  const why = held(step.id)
   const close = () => {
     closeGetStarted()
     setOpen(false)
@@ -154,8 +200,9 @@ export function GetStarted() {
               <button
                 type="button"
                 aria-current={s === step ? 'step' : undefined}
+                disabled={i > reach}
                 onClick={() => setAt(i)}
-                className={pillClass(s === step ? 'accent' : 'plain', 'md')}
+                className={`${pillClass(s === step ? 'accent' : 'plain', 'md')} disabled:cursor-not-allowed disabled:opacity-50`}
               >
                 {i + 1}. {s.name}
               </button>
@@ -163,9 +210,9 @@ export function GetStarted() {
           ))}
         </ol>
         <Suspense fallback={<Spinner />}>{step.body}</Suspense>
-        <div className="flex flex-wrap justify-between gap-2">
-          <span>{at > 0 && <Button onClick={() => setAt(at - 1)}>Back</Button>}</span>
-          <span className="flex gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span>{index > 0 && <Button onClick={() => setAt(index - 1)}>Back</Button>}</span>
+          <span className="flex items-center gap-2">
             {!ready && !last && (
               <Button variant="ghost" onClick={close}>
                 Later
@@ -176,12 +223,17 @@ export function GetStarted() {
                 Done
               </Button>
             ) : (
-              <Button variant="primary" onClick={() => setAt(at + 1)}>
+              <Button variant="primary" disabled={Boolean(why)} onClick={() => setAt(index + 1)}>
                 Next
               </Button>
             )}
           </span>
         </div>
+        {why && !last && (
+          <p className="text-right text-sm text-muted" role="status">
+            {why}
+          </p>
+        )}
       </div>
     </Dialog>
   )
