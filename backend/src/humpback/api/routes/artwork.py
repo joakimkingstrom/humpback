@@ -12,7 +12,7 @@ import logging
 import os
 import uuid
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
@@ -23,6 +23,7 @@ from sqlalchemy import func, literal, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from humpback import artist_art, round_art
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.libraries import connection_client, get_connection
@@ -45,6 +46,8 @@ from humpback.api.schemas import (
     ImportEntryOut,
     ImportMatchOut,
     ImportPreviewOut,
+    RoundVersionOut,
+    RoundVersionsOut,
     TextJobIn,
     UploadOut,
 )
@@ -67,6 +70,8 @@ from humpback.db.models import (
     User,
 )
 from humpback.library.queries import like_pattern, visible
+from humpback.library_client import LibraryClient
+from humpback.plex.server import READ_ONLY
 from humpback.worker import (
     ACTIVE,
     enqueue_artwork_job,
@@ -252,14 +257,15 @@ async def list_artists(
         .offset(offset)
         .limit(limit)
     )
+    locks = await round_art.locked_keys(db, conn.library_id)
     return ArtworkArtistPage(
-        items=[artist_out(a, w) for a, w in rows.all()],
+        items=[artist_out(a, w, a.item_key in locks) for a, w in rows.all()],
         total=total,
         counts={k: int(v) for k, v in counts.items()},
     )
 
 
-def artist_out(a: Artist, w: ArtistArtwork | None) -> ArtworkArtistOut:
+def artist_out(a: Artist, w: ArtistArtwork | None, locked: bool = False) -> ArtworkArtistOut:
     return ArtworkArtistOut(
         item_key=a.item_key,
         title=a.title,
@@ -272,6 +278,7 @@ def artist_out(a: Artist, w: ArtistArtwork | None) -> ArtworkArtistOut:
         folder_saved_at=w.folder_saved_at if w else None,
         folder_error=w.folder_error if w else None,
         added_at=a.added_at,
+        locked=locked,
     )
 
 
@@ -283,7 +290,7 @@ async def get_artist_artwork(
     conn = await owner_connection(db, user, library_id)
     artist = await get_artist(db, user, conn, item_key)
     work = await db.get(ArtistArtwork, (artist.library_id, artist.item_key))
-    return artist_out(artist, work)
+    return artist_out(artist, work, await round_art.locked(db, artist))
 
 
 @router.post("/artists/bulk-status", response_model=ArtworkBulkStatusOut)
@@ -352,11 +359,21 @@ async def get_candidates(
         found, note = await art.candidates(db, http, settings, client, artist, source)
     except art.ArtworkError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
-    return candidates_out(settings, library_id, found, note)
+    counts: artist_art.Counted = {}
+    if source == "fanart" and found:
+        # The most popular first: made into round pictures on the most other servers.
+        mbid = await art.artist_mbid(db, http, settings, artist)
+        counts = await artist_art.counted(db, mbid, round_art.KIND) if mbid else {}
+        found.sort(key=lambda c: -counts.get(str(c.extra.get("id")), (0, None))[0])
+    return candidates_out(settings, library_id, found, note, counts)
 
 
 def candidates_out(
-    settings: Settings, library_id: int, found: list[Candidate], note: str | None
+    settings: Settings,
+    library_id: int,
+    found: list[Candidate],
+    note: str | None,
+    counts: artist_art.Counted | None = None,
 ) -> CandidatesOut:
     """Candidates as the app gets them: signed references, thumbnails through the server."""
     out = []
@@ -374,9 +391,20 @@ def candidates_out(
                 width=c.width,
                 height=c.height,
                 up_to=c.extra.get("up_to"),
+                **_popular((counts or {}).get(str(c.extra.get("id")))),
             )
         )
     return CandidatesOut(candidates=out, note=note)
+
+
+def _popular(count: tuple[int, dict[str, Any] | None] | None) -> dict[str, Any]:
+    if count is None:
+        return {}
+    servers, made = count
+    try:
+        return {"servers": servers, "transform": Transform.model_validate(made) if made else None}
+    except ValueError:
+        return {"servers": servers}
 
 
 @router.get(
@@ -515,6 +543,10 @@ async def apply(
         )
     except art.ArtworkError as exc:
         raise artwork_error(exc) from exc
+    return await _applied_out(artist, applied)
+
+
+async def _applied_out(artist: Artist, applied: art.Applied) -> ArtworkArtistOut:
     if applied.folder_queued:
         await enqueue_folder_save(artist.library_id, artist.item_key)
     row = applied.artwork
@@ -529,7 +561,103 @@ async def apply(
         folder=applied.folder,
         folder_error=applied.folder_error,
         folder_queued=applied.folder_queued,
+        locked=True,
     )
+
+
+@router.delete("/artists/{item_key}/chosen", response_model=ArtworkArtistOut)
+async def unlock(library_id: int, item_key: int, db: DbDep, user: UserDep) -> ArtworkArtistOut:
+    """Unlock the artist's picture: the library's is shown again (one picked by itself, or
+    the files' own from the next read of the music folder). It stays in the versions."""
+    conn = await owner_connection(db, user, library_id)
+    artist = await get_artist(db, user, conn, item_key)
+    await round_art.unlock(db, artist)
+    await db.commit()
+    work = await db.get(ArtistArtwork, (artist.library_id, artist.item_key))
+    return artist_out(artist, work, False)
+
+
+@router.get("/artists/{item_key}/versions", response_model=RoundVersionsOut)
+async def round_versions(
+    library_id: int, item_key: int, db: DbDep, user: UserDep, settings: SettingsDep
+) -> RoundVersionsOut:
+    """Every picture made for the artist here, newest first, and which it has now."""
+    conn = await owner_connection(db, user, library_id)
+    artist = await get_artist(db, user, conn, item_key)
+    found, current = await round_art.versions(db, settings, artist)
+
+    def made(v: Any) -> Transform | None:
+        try:
+            return Transform.model_validate((v.view or {}).get("transform") or {})
+        except ValueError:
+            return None
+
+    return RoundVersionsOut(
+        versions=[
+            RoundVersionOut(
+                id=v.id,
+                source=v.source,
+                by=by,
+                at=v.created_at.isoformat(),
+                transform=made(v),
+                kept=bool(v.sha256) or (v.source == "fanart" and bool(v.ref)),
+            )
+            for v, by in found
+        ],
+        current=current,
+    )
+
+
+@router.get(
+    "/artists/{item_key}/versions/{version_id}",
+    response_class=RawResponse,
+    responses={200: {"content": {"image/jpeg": {}}}, 404: {}},
+)
+async def round_version(
+    library_id: int,
+    item_key: int,
+    version_id: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    small: bool = False,
+) -> RawResponse:
+    """One version's picture: whole, or a small copy (`small`)."""
+    conn = await owner_connection(db, user, library_id)
+    artist = await get_artist(db, user, conn, item_key)
+    body = await round_art.version_picture(db, settings, artist, version_id, small=small)
+    if body is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not kept")
+    return RawResponse(
+        body, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"}
+    )
+
+
+@router.post("/artists/{item_key}/versions/{version_id}/use", response_model=ArtworkArtistOut)
+async def use_round_version(
+    library_id: int,
+    item_key: int,
+    version_id: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+) -> ArtworkArtistOut:
+    """Make one of the artist's versions its picture again, locked."""
+    conn = await owner_connection(db, user, library_id)
+    artist = await get_artist(db, user, conn, item_key)
+    if not isinstance(connection_client(conn, cipher, settings, http), LibraryClient):
+        raise artwork_error(art.ArtworkError(READ_ONLY))
+    try:
+        applied = await round_art.use_version(
+            db, http, settings, artist, version_id, user.id, in_worker=False
+        )
+    except artist_art.NoChoice as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    except art.ArtworkError as exc:
+        raise artwork_error(exc) from exc
+    return await _applied_out(artist, applied)
 
 
 # --- jobs ----------------------------------------------------------------------------------

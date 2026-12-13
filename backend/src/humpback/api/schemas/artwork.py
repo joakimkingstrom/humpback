@@ -9,6 +9,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator
 
 from humpback.api.schemas.settings import BestCoverSource
+from humpback.artwork.images import Transform
 
 ArtworkStatus = Literal["none", "custom", "done"]
 
@@ -32,6 +33,10 @@ class ArtworkArtistOut(BaseModel):
         default=False, description="Apply: artist.jpg is being written by the worker."
     )
     added_at: dt.datetime | None = Field(default=None, description="Added to the library.")
+    locked: bool = Field(
+        default=False,
+        description="The picture was made here: it stays, before the files' own, until unlocked.",
+    )
 
 
 class ArtworkArtistPage(BaseModel):
@@ -62,6 +67,28 @@ class CandidateOut(BaseModel):
     up_to: int | None = Field(
         default=None, description="Size not known: at most this many pixels a side."
     )
+    servers: int = Field(
+        default=0, description="fanart.tv's: how many other servers made a round picture of it."
+    )
+    transform: Transform | None = Field(
+        default=None, description="The recipe most of those servers made it with."
+    )
+
+
+class RoundVersionOut(BaseModel):
+    """A round picture made for the artist here, kept."""
+
+    id: int
+    source: str = Field(description="fanart, search, upload, text or library.")
+    by: str | None = Field(description="Who made it (null: no longer known).")
+    at: str = Field(description="When (ISO 8601).")
+    transform: Transform | None
+    kept: bool = Field(description="It can be used again: kept, or made again from fanart.tv.")
+
+
+class RoundVersionsOut(BaseModel):
+    versions: list[RoundVersionOut] = Field(description="Newest first.")
+    current: int | None = Field(description="The one the artist has now (null: none locked).")
 
 
 class CandidatesOut(BaseModel):

@@ -11,10 +11,12 @@ const radiohead = { item_key: 100, title: 'Radiohead', thumb: null, status: 'non
 const portishead = { ...radiohead, item_key: 101, title: 'Portishead' }
 const sigur = { ...radiohead, item_key: 102, title: 'Sigur Rós' }
 let owner = true
+let locked = false
 let fetchMock: ReturnType<typeof vi.fn<(input: Request | string, init?: RequestInit) => Promise<Response>>>
 
 beforeEach(() => {
   owner = true
+  locked = false
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:preview', revokeObjectURL: () => undefined }))
   fetchMock = vi.fn<(input: Request | string, init?: RequestInit) => Promise<Response>>(async (input) => {
     const url = new URL(typeof input === 'string' ? input : input.url, 'http://localhost')
@@ -44,7 +46,20 @@ beforeEach(() => {
           counts: { artists: 1, albums: 1, tracks: 2, rated_tracks: 0, plays: 0 },
         })
       case '/api/libraries/1/artwork/artists':
-        return json({ items: [radiohead, portishead, sigur], total: 3, counts: { none: 3 } })
+        return json({ items: [{ ...radiohead, locked }, portishead, sigur], total: 3, counts: { none: 3 } })
+      case '/api/libraries/1/artwork/artists/100/chosen':
+        locked = false
+        return json({ ...radiohead, locked: false })
+      case '/api/libraries/1/artwork/artists/100/versions':
+        return json({
+          versions: [
+            { id: 8, source: 'fanart', by: 'owner', at: '2026-12-13T10:00:00Z', transform: null, kept: true },
+            { id: 7, source: 'upload', by: 'owner', at: '2026-12-01T10:00:00Z', transform: null, kept: true },
+          ],
+          current: 8,
+        })
+      case '/api/libraries/1/artwork/artists/100/versions/7/use':
+        return json({ ...radiohead, locked: true })
       case '/api/artwork/fonts':
         return json([{ name: 'Sans serif', fonts: ['Anton', 'Oswald'] }])
       case '/api/libraries/1/artwork/jobs/text':
@@ -73,6 +88,16 @@ beforeEach(() => {
               likes: 30,
               width: null,
               height: null,
+            },
+            {
+              token: 'tok-2',
+              thumb: '/api/libraries/1/artwork/image?t=tok-2',
+              label: 'SD logo · 2 likes',
+              likes: 2,
+              width: null,
+              height: null,
+              servers: 3,
+              transform: { fit: true, zoom: 1, contrast: 1, invert: true, greyscale: false, white: false, tint: null, background: '#000000' },
             },
           ],
           note: null,
@@ -160,6 +185,24 @@ describe('ArtworkPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Saved.')).toBeInTheDocument()
+  })
+
+  it('offers popular logos with their recipe, unlocks, and uses a picture made before', async () => {
+    locked = true
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Radiohead' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'SD logo · 2 likes, made on 3 other servers' }))
+    await vi.waitFor(() => expect(screen.getByRole('checkbox', { name: 'Invert' })).toBeChecked())
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Chosen before' }))
+    expect(await screen.findByRole('button', { name: /Made .*, by owner, now/ })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: /^Made .*, by owner$/ }))
+    await vi.waitFor(() =>
+      expect(fetchMock.mock.calls.some(([input]) => String(typeof input === 'string' ? input : input.url).endsWith('/versions/7/use'))).toBe(true),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock the picture' }))
+    expect(await screen.findByText(/Not locked/)).toBeInTheDocument()
   })
 
   it('exports the library and history, and previews a logo pack and applies the matched artists (Export / import)', async () => {

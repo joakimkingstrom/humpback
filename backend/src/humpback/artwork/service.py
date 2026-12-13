@@ -8,7 +8,7 @@ import re
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import httpx
 from PIL import Image
@@ -293,11 +293,52 @@ async def apply(
     jpeg = await render(http, settings, client, artist, spec, transform)
     if not isinstance(client, LibraryClient):
         raise ArtworkError(READ_ONLY)
+    source, url = source_name(spec, settings)
+    recipe: dict[str, Any] = {"transform": transform.model_dump()}
+    if spec.text is not None:
+        recipe["text"] = spec.text.model_dump()
+    if source == "fanart" and url:
+        # (fanart.tv's id: what other servers are told, humpback.round_art)
+        found = fanart_id or await _fanart_id(db, http, settings, artist, url)
+        if found:
+            recipe["fanart_id"] = found
+    if by_job:
+        recipe["by"] = round_art.BY_JOB
+    return await keep(
+        db,
+        settings,
+        artist,
+        jpeg,
+        source=source,
+        url=url,
+        recipe=recipe,
+        status="custom" if spec.kind == "text" else "done",
+        user_id=user_id,
+        in_worker=in_worker,
+    )
+
+
+async def keep(
+    db: AsyncSession,
+    settings: Settings,
+    artist: Artist,
+    jpeg: bytes,
+    *,
+    source: str,
+    url: str | None,
+    recipe: dict[str, Any],
+    status: str,
+    user_id: int | None,
+    in_worker: bool,
+) -> Applied:
+    """Make a picture made in the editor the artist's (locked), with what it was made from,
+    kept as a version (humpback.round_art)."""
     # Kept here, nothing is sent anywhere.
     try:
         await own_pictures.choose(db, settings.data_dir, artist, jpeg)
     except own_pictures.NotAPicture as exc:
         raise ArtworkError(str(exc)) from exc
+    await round_art.let_go_of_pick(db, artist)
     folder: str | None = None
     folder_error: str | None = None
     queued = False
@@ -308,25 +349,14 @@ async def apply(
         else:
             queue_image(settings.data_dir, artist.library_id, artist.item_key, jpeg)
             queued = True
-    source, url = source_name(spec, settings)
-    settings_json: dict[str, object] = {"transform": transform.model_dump()}
-    if spec.text is not None:
-        settings_json["text"] = spec.text.model_dump()
-    if source == "fanart" and url:
-        # (fanart.tv's id: what other servers are told, humpback.round_art)
-        found = fanart_id or await _fanart_id(db, http, settings, artist, url)
-        if found:
-            settings_json["fanart_id"] = found
-    if by_job:
-        settings_json["by"] = round_art.BY_JOB
     now = dt.datetime.now(dt.UTC)
     await _upsert(
         db,
         artist,
-        status="custom" if spec.kind == "text" else "done",
+        status=status,
         source=source,
         source_url=url,
-        settings=settings_json,
+        settings=recipe,
         image_sha256=hashlib.sha256(jpeg).hexdigest(),
         applied_at=now,
         updated_by=user_id,
@@ -336,6 +366,7 @@ async def apply(
             else {"folder_path": folder, "folder_error": folder_error, "folder_saved_at": now}
         ),
     )
+    await round_art.record(db, settings, artist, jpeg, source, url, recipe, user_id)
     await db.commit()
     row = await db.scalar(
         select(ArtistArtwork)

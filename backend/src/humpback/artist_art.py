@@ -144,7 +144,7 @@ def _pick(settings: Settings, mbid: str, kind: Kind, picture_id: str) -> Path:
 Counted = dict[str, tuple[int, dict[str, Any] | None]]
 
 
-async def counted(db: AsyncSession, mbid: str, kind: Kind) -> Counted:
+async def counted(db: AsyncSession, mbid: str, kind: str) -> Counted:
     """How many other servers chose each of fanart.tv's pictures of this kind for the
     artist, by its id, with the middle of the parts they showed."""
     rows = await db.scalars(
@@ -864,7 +864,7 @@ async def _first_version(db: AsyncSession, settings: Settings, mbid: str, kind: 
 
 
 async def _let_go(
-    db: AsyncSession, settings: Settings, mbid: str, kind: Kind, now: dt.datetime
+    db: AsyncSession, settings: Settings, mbid: str, kind: str, now: dt.datetime
 ) -> None:
     """Older versions' whole pictures let go: all but the last ten, and the last 90 days'."""
     rows = (

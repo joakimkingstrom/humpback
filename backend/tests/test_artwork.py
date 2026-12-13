@@ -16,7 +16,7 @@ from humpback.artwork import fetch as fetch_mod
 from humpback.artwork import sources, text
 from humpback.artwork.images import ImageError, Transform, apply_transform, open_image
 from humpback.db import get_sessionmaker
-from humpback.db.models import ArtistArtwork
+from humpback.db.models import Artist, ArtistArtwork, ArtistPictureCount
 from tests.fakes import CSRF, FakePlex, sample_image
 from tests.own import chosen_pictures, connection, owner_with_own_library, signed_in
 
@@ -355,6 +355,66 @@ async def test_artwork_editor_flow(app: FastAPI, plex: FakePlex, web: respx.Mock
     assert again.json() == {"changed": 0}
     refused = await owner.post(f"{base}/artists/bulk-status", json={"status": "none"}, headers=CSRF)
     assert refused.status_code == 422
+
+
+@pytest.mark.db
+async def test_a_picture_made_here_is_locked_and_kept(
+    app: FastAPI, plex: FakePlex, web: respx.MockRouter
+) -> None:
+    owner, sid = await setup(app, plex)
+    base = f"/api/libraries/{sid}/artwork"
+    # Other servers made round pictures of the least liked logo: it's offered first, with
+    # the recipe most of them made.
+    made = Transform(white=True, background="#112233").model_dump()
+    async with get_sessionmaker()() as db:
+        radiohead = await db.get(Artist, (sid, 100))
+        assert radiohead is not None and radiohead.mbid
+        db.add(
+            ArtistPictureCount(
+                mbid=radiohead.mbid, kind="round", picture_id="501", servers=3, view=made
+            )
+        )
+        await db.commit()
+    fanart = (await owner.get(f"{base}/artists/100/candidates", params={"source": "fanart"})).json()
+    first = fanart["candidates"][0]
+    assert (first["likes"], first["servers"], first["transform"]) == (2, 3, made)
+    assert [c["servers"] for c in fanart["candidates"][1:]] == [0, 0, 0]
+
+    async def save(token: str, invert: bool) -> dict[str, Any]:
+        body = {"source": {"kind": "candidate", "token": token}, "transform": {"invert": invert}}
+        got = await owner.post(f"{base}/artists/100/apply", json=body, headers=CSRF)
+        assert got.status_code == 200, got.text
+        return dict(got.json())
+
+    one = await save(first["token"], False)
+    two = await save(fanart["candidates"][1]["token"], True)
+    assert one["locked"] and two["locked"] and one["thumb"] != two["thumb"]
+    assert (await owner.get(f"{base}/artists/100")).json()["locked"] is True
+    listed = (await owner.get(f"{base}/artists")).json()["items"]
+    assert {a["item_key"]: a["locked"] for a in listed} == {100: True, 101: False, 102: False}
+
+    # Both kept, newest first, with their recipes.
+    versions = (await owner.get(f"{base}/artists/100/versions")).json()
+    newer, older = versions["versions"]
+    assert versions["current"] == newer["id"]
+    assert (older["source"], older["transform"]["invert"], older["kept"]) == ("fanart", False, True)
+    small = await owner.get(f"{base}/artists/100/versions/{older['id']}", params={"small": True})
+    assert small.status_code == 200 and small.headers["content-type"] == "image/jpeg"
+
+    # The older one again: the same picture, locked.
+    again = await owner.post(f"{base}/artists/100/versions/{older['id']}/use", headers=CSRF)
+    assert again.status_code == 200, again.text
+    assert (again.json()["thumb"], again.json()["locked"]) == (one["thumb"], True)
+
+    # Unlocked: the library's picture again (none here), and the versions stay.
+    gone = await owner.delete(f"{base}/artists/100/chosen", headers=CSRF)
+    assert gone.status_code == 200, gone.text
+    assert (gone.json()["locked"], gone.json()["thumb"]) == (False, None)
+    assert 100 not in await chosen_pictures("artist")
+    versions = (await owner.get(f"{base}/artists/100/versions")).json()
+    assert versions["current"] is None and len(versions["versions"]) == 3
+    missing = await owner.post(f"{base}/artists/101/versions/{older['id']}/use", headers=CSRF)
+    assert missing.status_code == 422
 
 
 @pytest.mark.db

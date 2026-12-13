@@ -10,15 +10,31 @@ of that logo, so it isn't told.
 
 from __future__ import annotations
 
+import asyncio
+import datetime as dt
+import hashlib
 from typing import Any
 
+import httpx
 from pydantic import ValidationError
-from sqlalchemy import and_, select
+from sqlalchemy import and_, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import musicbrainz
+from humpback.artwork import images, sources
+from humpback.artwork.fetch import FetchError, fetch
 from humpback.artwork.images import Transform
-from humpback.db.models import Artist, ArtistArtwork, OwnChosenPicture
+from humpback.config import Settings
+from humpback.db.instance import get_fanart_api_key
+from humpback.db.models import (
+    Artist,
+    ArtistArtwork,
+    ArtistPictureVersion,
+    OwnArtistPicture,
+    OwnChosenPicture,
+    User,
+)
+from humpback.tags.pictures import cover_file
 
 KIND = "round"
 BY_JOB = "job"  # (ArtistArtwork.settings["by"]: put on by the bulk job, not chosen one by one)
@@ -77,3 +93,280 @@ async def own_choices(db: AsyncSession, library_id: int) -> dict[str, dict[str, 
         if one is not None:
             out[mbid] = one
     return out
+
+
+# --- the lock, and versions ---------------------------------------------------------------------
+#
+# A round picture made here is **locked**: it comes before the files' own and nothing picked
+# by itself replaces it, until it's unlocked. Every one made is kept as a version
+# (`artist_picture_versions`, kind `round`, under the artist's MusicBrainz ID or stand-in), with
+# its recipe, to be used again.
+
+PICKED = "picked"  # (own_chosen_pictures.kind: one the library's setting picked, not locked)
+
+
+def _mbid(artist: Artist, work: ArtistArtwork | None) -> str:
+    from humpback import artist_art
+
+    return artist_art.key_of(artist, artist.mbid or (work.mbid if work is not None else None))
+
+
+async def locked(db: AsyncSession, artist: Artist) -> bool:
+    return (await _chosen_thumb(db, artist, "artist")) is not None
+
+
+async def locked_keys(db: AsyncSession, library_id: int) -> set[int]:
+    return set(
+        await db.scalars(
+            select(OwnChosenPicture.item_key).where(
+                OwnChosenPicture.library_id == library_id, OwnChosenPicture.kind == "artist"
+            )
+        )
+    )
+
+
+async def _chosen_thumb(db: AsyncSession, artist: Artist, kind: str) -> str | None:
+    row = await db.get(OwnChosenPicture, (artist.library_id, kind, artist.item_key))
+    return row.thumb if row is not None else None
+
+
+async def let_go_of_pick(db: AsyncSession, artist: Artist) -> None:
+    """One picked by itself goes: something was chosen for the artist."""
+    await db.execute(
+        delete(OwnChosenPicture).where(
+            OwnChosenPicture.library_id == artist.library_id,
+            OwnChosenPicture.kind == PICKED,
+            OwnChosenPicture.item_key == artist.item_key,
+        )
+    )
+
+
+def _version_of(source: str, url: str | None, made: dict[str, Any]) -> tuple[str, str | None]:
+    if source == "fanart":
+        return source, made.get("fanart_id") or url
+    return source[:8], url if source == "search" else None
+
+
+async def record(
+    db: AsyncSession,
+    settings: Settings,
+    artist: Artist,
+    jpeg: bytes,
+    source: str,
+    url: str | None,
+    made: dict[str, Any],
+    user_id: int | None,
+) -> None:
+    """Keep a round picture just made as a version: the picture and its recipe."""
+    from humpback import artist_art, discover_art
+
+    work = await db.get(ArtistArtwork, (artist.library_id, artist.item_key))
+    mbid = _mbid(artist, work)
+    sha = hashlib.sha256(jpeg).hexdigest()
+    target = artist_art._version_file(settings, sha)
+    if not target.is_file():
+        await asyncio.to_thread(discover_art.save, target, jpeg)
+    source, ref = _version_of(source, url, made)
+    now = dt.datetime.now(dt.UTC)
+    db.add(
+        ArtistPictureVersion(
+            mbid=mbid,
+            kind=KIND,
+            source=source,
+            ref=ref,
+            sha256=sha,
+            view={k: v for k, v in made.items() if k in ("transform", "text")},
+            chosen_by=user_id,
+            created_at=now,
+            updated_at=now,
+        )
+    )
+    await db.flush()
+    await artist_art._let_go(db, settings, mbid, KIND, now)
+
+
+async def _first_version(db: AsyncSession, settings: Settings, artist: Artist) -> None:
+    """A round picture made before versions were kept becomes the artist's first."""
+    work = await db.get(ArtistArtwork, (artist.library_id, artist.item_key))
+    thumb = await _chosen_thumb(db, artist, "artist")
+    if work is None or thumb is None or not thumb.startswith("/own/"):
+        return
+    mbid = _mbid(artist, work)
+    had = await db.scalar(
+        select(ArtistPictureVersion.id)
+        .where(ArtistPictureVersion.mbid == mbid, ArtistPictureVersion.kind == KIND)
+        .limit(1)
+    )
+    if had is not None:
+        return
+    try:
+        jpeg = await asyncio.to_thread(
+            cover_file(settings.data_dir, thumb.removeprefix("/own/")).read_bytes
+        )
+    except OSError:
+        return
+    made = work.settings if isinstance(work.settings, dict) else {}
+    await record(
+        db, settings, artist, jpeg, work.source or "upload", work.source_url, made, work.updated_by
+    )
+    work.image_sha256 = hashlib.sha256(jpeg).hexdigest()  # (the same picture, as kept)
+    await db.commit()
+
+
+async def versions(
+    db: AsyncSession, settings: Settings, artist: Artist
+) -> tuple[list[tuple[ArtistPictureVersion, str | None]], int | None]:
+    """The round pictures made for the artist here, newest first, with who made each; and
+    which of them it has now (None: none locked)."""
+    from humpback import artist_art
+
+    await _first_version(db, settings, artist)
+    work = await db.get(ArtistArtwork, (artist.library_id, artist.item_key))
+    mbid = _mbid(artist, work)
+    rows = (
+        await db.execute(
+            select(ArtistPictureVersion, User.username)
+            .outerjoin(User, User.id == ArtistPictureVersion.chosen_by)
+            .where(ArtistPictureVersion.mbid == mbid, ArtistPictureVersion.kind == KIND)
+            .order_by(ArtistPictureVersion.id.desc())
+            .limit(artist_art.VERSIONS_LISTED)
+        )
+    ).all()
+    current = None
+    if work is not None and work.image_sha256 and await locked(db, artist):
+        current = next((v.id for v, _ in rows if v.sha256 == work.image_sha256), None)
+    return [(v, name) for v, name in rows], current
+
+
+async def _version(db: AsyncSession, artist: Artist, version_id: int) -> ArtistPictureVersion:
+    from humpback import artist_art
+
+    work = await db.get(ArtistArtwork, (artist.library_id, artist.item_key))
+    found = await db.get(ArtistPictureVersion, version_id)
+    if found is None or found.mbid != _mbid(artist, work) or found.kind != KIND:
+        raise artist_art.NoChoice("No such version of this artist's picture.")
+    return found
+
+
+async def version_picture(
+    db: AsyncSession, settings: Settings, artist: Artist, version_id: int, *, small: bool
+) -> bytes | None:
+    """A version's picture, whole or small (None: no longer kept here)."""
+    from humpback import artist_art
+
+    try:
+        found = await _version(db, artist, version_id)
+    except artist_art.NoChoice:
+        return None
+    if not found.sha256:
+        return None
+    try:
+        body = await asyncio.to_thread(artist_art._version_file(settings, found.sha256).read_bytes)
+    except OSError:
+        return None
+    if not small:
+        return body
+    try:
+        return (await asyncio.to_thread(images.thumbnail, body, artist_art.PREVIEW))[0]
+    except images.ImageError:
+        return None
+
+
+async def use_version(
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    settings: Settings,
+    artist: Artist,
+    version_id: int,
+    user_id: int | None,
+    *,
+    in_worker: bool,
+) -> Any:
+    """Make one of the artist's round pictures its picture again, locked. One no longer kept
+    whole is made again from fanart.tv's logo and its recipe. NoChoice when it can't be had.
+    Returns what humpback.artwork.service.keep does."""
+    from humpback import artist_art
+    from humpback.artwork import service
+
+    found = await _version(db, artist, version_id)
+    made = dict(found.view or {})
+    jpeg: bytes | None = None
+    if found.sha256:
+        try:
+            jpeg = await asyncio.to_thread(
+                artist_art._version_file(settings, found.sha256).read_bytes
+            )
+        except OSError:
+            jpeg = None
+    url = found.ref if found.source == "search" else None
+    if found.source == "fanart" and found.ref and artist_art.PICTURE_ID.fullmatch(found.ref):
+        made["fanart_id"] = found.ref
+        if jpeg is None:
+            transform = Transform.model_validate(made.get("transform") or {})
+            jpeg, url = await make(db, http, settings, artist, found.ref, transform)
+    if jpeg is None:
+        raise artist_art.NoChoice("That one isn't kept any more.")
+    status = "custom" if found.source == "text" else "done"
+    return await service.keep(
+        db,
+        settings,
+        artist,
+        jpeg,
+        source=found.source,
+        url=url,
+        recipe=made,
+        status=status,
+        user_id=user_id,
+        in_worker=in_worker,
+    )
+
+
+async def make(
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    settings: Settings,
+    artist: Artist,
+    fanart_id: str,
+    transform: Transform,
+) -> tuple[bytes, str]:
+    """A round picture made from one of fanart.tv's logos for the artist, by its id, with a
+    recipe: the picture and the logo's address. NoChoice when it can't be."""
+    from humpback import artist_art
+
+    api_key, _ = await get_fanart_api_key(db, settings)
+    work = await db.get(ArtistArtwork, (artist.library_id, artist.item_key))
+    mbid = artist.mbid or (work.mbid if work is not None else None)
+    if not api_key or not mbid:
+        raise artist_art.NoChoice("fanart.tv can't be asked for this artist.")
+    try:
+        logos = await sources.fanart_logos(http, settings.fanart_api_url, api_key, mbid)
+    except sources.SourceError as exc:
+        raise artist_art.NoChoice(str(exc)) from exc
+    url = next((c.url for c in logos if c.extra.get("id") == fanart_id), None)
+    if url is None:
+        raise artist_art.NoChoice("fanart.tv doesn't have that logo any more.")
+    try:
+        data, _ = await fetch(http, url)
+        jpeg = await asyncio.to_thread(
+            lambda: images.to_jpeg(images.apply_transform(images.open_image(data), transform))
+        )
+    except (FetchError, images.ImageError) as exc:
+        raise artist_art.NoChoice("That logo can't be fetched now.") from exc
+    return jpeg, url
+
+
+async def unlock(db: AsyncSession, artist: Artist) -> None:
+    """The picture made here goes back to the library's: one picked by itself, one brought
+    over from Plex, or (at the next read of the music folder) the files' own. It stays in
+    the versions. The caller commits."""
+    await db.execute(
+        delete(OwnChosenPicture).where(
+            OwnChosenPicture.library_id == artist.library_id,
+            OwnChosenPicture.kind == "artist",
+            OwnChosenPicture.item_key == artist.item_key,
+        )
+    )
+    brought = await db.get(OwnArtistPicture, (artist.library_id, artist.item_key))
+    artist.thumb = await _chosen_thumb(db, artist, PICKED) or (
+        brought.thumb if brought is not None else None
+    )

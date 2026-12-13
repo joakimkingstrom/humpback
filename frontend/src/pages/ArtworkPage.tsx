@@ -14,9 +14,13 @@ import {
   useArtworkArtists,
   useArtworkJobs,
   useBulkArtworkStatus,
+  roundVersionUrl,
   useCandidates,
   useFonts,
   usePreview,
+  useRoundVersions,
+  useUnlockArtist,
+  useUseRoundVersion,
   useSetArtworkStatus,
   useStartFanartJob,
   useStartTextJob,
@@ -37,12 +41,14 @@ import { fieldClass } from '../components/looks'
 import { useLibrary } from '../components/useLibrary'
 import { AlbumCovers } from './AlbumCoversPage'
 import { useFillHeight } from '../fillHeight'
-import { formatCount, formatRelative } from '../format'
+import { formatCount, formatDate, formatRelative } from '../format'
+import { LockIcon } from './ArtistLogosPage'
 import { useRangeSelection } from '../selection'
 import { Segmented } from '../components/Segmented'
 
 type Artist = Schemas['ArtworkArtistOut']
-type Tab = CandidateSource | 'upload' | 'text'
+type Tab = CandidateSource | 'upload' | 'text' | 'before'
+type Candidate = Schemas['CandidateOut']
 
 const STATUSES: [ArtworkStatus, string][] = [
   ['none', 'To do'],
@@ -59,6 +65,7 @@ const TABS: [Tab, string][] = [
   ['search', 'Search'],
   ['upload', 'Upload'],
   ['text', 'Text'],
+  ['before', 'Chosen before'],
 ]
 const DEFAULT_TRANSFORM: Transform = {
   fit: true,
@@ -416,6 +423,7 @@ export function ArtistEditor({
                 {artist.source && ` (${artist.source})`}.
               </p>
             )}
+            <LockLine libraryId={libraryId} artist={artist} />
           </div>
           <div className="min-h-0 xl:w-72 xl:overflow-y-auto">
             <Adjustments transform={transform} onChange={patch} onReset={() => setTransform(DEFAULT_TRANSFORM)} />
@@ -448,6 +456,8 @@ export function ArtistEditor({
             <UploadTab libraryId={libraryId} onUploaded={(id) => choose({ kind: 'upload', upload_id: id })} />
           ) : tab === 'text' ? (
             <TextTab artist={artist} onChange={(text) => choose({ kind: 'text', text })} />
+          ) : tab === 'before' ? (
+            <RoundVersions libraryId={libraryId} artist={artist} onUsed={() => setNotice('Saved.')} />
           ) : (
             <CandidateGrid
               libraryId={libraryId}
@@ -455,11 +465,93 @@ export function ArtistEditor({
               source={tab}
               isAdmin={isAdmin}
               selected={source?.kind === 'candidate' ? (source.token ?? null) : null}
-              onChoose={(token) => choose({ kind: 'candidate', token })}
+              onChoose={(c) => {
+                choose({ kind: 'candidate', token: c.token })
+                // A popular one: as most of the servers that made it did.
+                if (c.transform) setTransform(c.transform)
+              }}
             />
           )}
         </div>
       </section>
+    </div>
+  )
+}
+
+/** Whether the artist's picture was made here (locked: it stays, before the files' own) and
+ * the lock to open. */
+function LockLine({ libraryId, artist }: { libraryId: number; artist: Artist }) {
+  const unlock = useUnlockArtist(libraryId)
+  if (!artist.locked)
+    return (
+      <p className="mt-3 flex items-center gap-2 text-sm text-muted">
+        <LockIcon open />
+        Not locked: the library’s own picture.
+      </p>
+    )
+  return (
+    <div className="mt-3 text-sm text-muted">
+      <p className="flex items-center gap-2">
+        <Tooltip content="Unlock: the library’s own picture is shown again. This one stays under Chosen before.">
+          <button
+            type="button"
+            aria-label="Unlock the picture"
+            disabled={unlock.isPending}
+            onClick={() => unlock.mutate(artist.item_key)}
+            className="flex size-8 items-center justify-center rounded-full bg-surface-2 text-text hover:bg-accent hover:text-on-accent"
+          >
+            <LockIcon />
+          </button>
+        </Tooltip>
+        Made here, locked: it stays until you unlock it.
+      </p>
+      {unlock.isError && <Notice tone="error">{errorMessage(unlock.error)}</Notice>}
+    </div>
+  )
+}
+
+/** The round pictures made for the artist before, to use again. */
+function RoundVersions({ libraryId, artist, onUsed }: { libraryId: number; artist: Artist; onUsed: () => void }) {
+  const found = useRoundVersions(libraryId, artist.item_key)
+  const use = useUseRoundVersion(libraryId)
+  if (found.isPending)
+    return (
+      <div className="flex h-full items-center justify-center">
+        <Spinner />
+      </div>
+    )
+  if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
+  const { versions, current } = found.data
+  if (versions.length === 0) return <p className="text-sm text-muted">Every picture made here is kept, to use again. None yet.</p>
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      {use.isError && <Notice tone="error">{errorMessage(use.error)}</Notice>}
+      <ResultStrip label="Chosen before">
+        {versions.map((one) => {
+          const now = current === one.id
+          const by = one.by ? `, by ${one.by}` : ''
+          return (
+            <li key={one.id} className="relative shrink-0">
+              <Tooltip content={`${formatDate(one.at)}${by}${now ? ' (now)' : ': use it again'}`}>
+                <button
+                  type="button"
+                  disabled={!one.kept || now || use.isPending}
+                  aria-label={`Made ${formatDate(one.at)}${by}${now ? ', now' : ''}`}
+                  onClick={() => use.mutate({ key: artist.item_key, id: one.id }, { onSuccess: onUsed })}
+                  className={`relative block size-40 overflow-hidden rounded-lg border-2 disabled:cursor-default ${now ? 'border-accent' : 'border-transparent hover:border-border'} ${one.kept ? '' : 'opacity-40'}`}
+                >
+                  <img src={roundVersionUrl(libraryId, artist.item_key, one.id)} alt="" loading="lazy" className="size-full object-cover" />
+                  {now && (
+                    <span className="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full bg-black/60 text-white">
+                      <LockIcon className="size-3.5" />
+                    </span>
+                  )}
+                </button>
+              </Tooltip>
+            </li>
+          )
+        })}
+      </ResultStrip>
     </div>
   )
 }
@@ -486,7 +578,7 @@ function CandidateGrid({
   source: CandidateSource
   isAdmin: boolean
   selected: string | null
-  onChoose: (token: string) => void
+  onChoose: (candidate: Candidate) => void
 }) {
   const found = useCandidates(libraryId, artist.item_key, source, true)
   if (found.isPending)
@@ -515,15 +607,27 @@ function CandidateGrid({
           <li key={c.token} className="relative shrink-0">
             <button
               type="button"
-              onClick={() => onChoose(c.token)}
+              onClick={() => onChoose(c)}
+              aria-label={
+                (c.servers ?? 0) > 0
+                  ? `${c.label ?? 'Logo'}, made on ${formatCount(c.servers ?? 0)} other ${c.servers === 1 ? 'server' : 'servers'}`
+                  : undefined
+              }
               aria-pressed={selected === c.token}
               className={`block w-56 rounded-lg border-2 p-1 text-left ${
                 selected === c.token ? 'border-accent' : 'border-transparent hover:border-border'
               }`}
             >
               {/* Logos are often transparent: show them on a checkerboard-free dark plate. */}
-              <div className="flex h-36 items-center justify-center rounded bg-[#17181c]">
+              <div className="relative flex h-36 items-center justify-center rounded bg-[#17181c]">
                 <img src={c.thumb} alt="" loading="lazy" className="max-h-full max-w-full object-contain" />
+                {(c.servers ?? 0) > 0 && (
+                  <Tooltip content={`Made into a round picture on ${formatCount(c.servers ?? 0)} other ${c.servers === 1 ? 'server' : 'servers'}: choosing it uses the way most of them made it`}>
+                    <span aria-hidden className="absolute bottom-1.5 left-1.5 rounded-full bg-black/60 px-1.5 text-xs text-white">
+                      {formatCount(c.servers ?? 0)}
+                    </span>
+                  </Tooltip>
+                )}
               </div>
               <span className="mt-1 block truncate text-xs text-muted">
                 {[c.label, c.width && c.height ? `${c.width}×${c.height}` : null].filter(Boolean).join(' · ')}

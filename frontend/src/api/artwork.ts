@@ -323,3 +323,55 @@ export function useApplyPack(libraryId: number) {
     onSuccess: () => qc.invalidateQueries({ queryKey: [...artworkKeys.all(libraryId), 'jobs'] }),
   })
 }
+
+/** The round pictures made for an artist here, kept, newest first, and which it has now (null:
+ * none locked). */
+export function useRoundVersions(libraryId: number, key: number, enabled = true) {
+  return useQuery({
+    queryKey: [...artworkKeys.all(libraryId), 'versions', key],
+    enabled,
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/libraries/{library_id}/artwork/artists/{item_key}/versions', {
+          params: { path: { library_id: libraryId, item_key: key } },
+        }),
+      ),
+  })
+}
+
+export const roundVersionUrl = (libraryId: number, key: number, id: number) =>
+  `/api/libraries/${libraryId}/artwork/artists/${key}/versions/${id}?small=true`
+
+/** One of the artist's round pictures again, locked. */
+export function useUseRoundVersion(libraryId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ key, id }: { key: number; id: number }) =>
+      unwrap(
+        api.POST('/api/libraries/{library_id}/artwork/artists/{item_key}/versions/{version_id}/use', {
+          params: { path: { library_id: libraryId, item_key: key, version_id: id } },
+        }),
+      ),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: artworkKeys.all(libraryId) })
+      void qc.invalidateQueries({ queryKey: libraryKeys.library(libraryId) })
+    },
+  })
+}
+
+/** Unlock an artist's round picture: the library's is shown again. */
+export function useUnlockArtist(libraryId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (key: number) =>
+      unwrap(
+        api.DELETE('/api/libraries/{library_id}/artwork/artists/{item_key}/chosen', {
+          params: { path: { library_id: libraryId, item_key: key } },
+        }),
+      ),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: artworkKeys.all(libraryId) })
+      void qc.invalidateQueries({ queryKey: libraryKeys.library(libraryId) })
+    },
+  })
+}

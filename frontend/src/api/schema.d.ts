@@ -5246,6 +5246,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/artwork/artists/{item_key}/chosen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unlock
+         * @description Unlock the artist's picture: the library's is shown again (one picked by itself, or
+         *     the files' own from the next read of the music folder). It stays in the versions.
+         */
+        delete: operations["unlock_api_libraries__library_id__artwork_artists__item_key__chosen_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/artwork/artists/{item_key}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Round Versions
+         * @description Every picture made for the artist here, newest first, and which it has now.
+         */
+        get: operations["round_versions_api_libraries__library_id__artwork_artists__item_key__versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/artwork/artists/{item_key}/versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Round Version
+         * @description One version's picture: whole, or a small copy (`small`).
+         */
+        get: operations["round_version_api_libraries__library_id__artwork_artists__item_key__versions__version_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/artwork/artists/{item_key}/versions/{version_id}/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use Round Version
+         * @description Make one of the artist's versions its picture again, locked.
+         */
+        post: operations["use_round_version_api_libraries__library_id__artwork_artists__item_key__versions__version_id__use_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/artwork/jobs": {
         parameters: {
             query?: never;
@@ -10898,6 +10979,12 @@ export interface components {
              * @description Added to the library.
              */
             added_at?: string | null;
+            /**
+             * Locked
+             * @description The picture was made here: it stays, before the files' own, until unlocked.
+             * @default false
+             */
+            locked: boolean;
         };
         /** ArtworkArtistPage */
         ArtworkArtistPage: {
@@ -11193,6 +11280,14 @@ export interface components {
              * @description Size not known: at most this many pixels a side.
              */
             up_to?: number | null;
+            /**
+             * Servers
+             * @description fanart.tv's: how many other servers made a round picture of it.
+             * @default 0
+             */
+            servers: number;
+            /** @description The recipe most of those servers made it with. */
+            transform?: components["schemas"]["Transform"] | null;
         };
         /** CandidatesOut */
         CandidatesOut: {
@@ -19511,6 +19606,48 @@ export interface components {
              * @description The fewest times in a row (of those runs).
              */
             shortest: number;
+        };
+        /**
+         * RoundVersionOut
+         * @description A round picture made for the artist here, kept.
+         */
+        RoundVersionOut: {
+            /** Id */
+            id: number;
+            /**
+             * Source
+             * @description fanart, search, upload, text or library.
+             */
+            source: string;
+            /**
+             * By
+             * @description Who made it (null: no longer known).
+             */
+            by: string | null;
+            /**
+             * At
+             * @description When (ISO 8601).
+             */
+            at: string;
+            transform: components["schemas"]["Transform"] | null;
+            /**
+             * Kept
+             * @description It can be used again: kept, or made again from fanart.tv.
+             */
+            kept: boolean;
+        };
+        /** RoundVersionsOut */
+        RoundVersionsOut: {
+            /**
+             * Versions
+             * @description Newest first.
+             */
+            versions: components["schemas"]["RoundVersionOut"][];
+            /**
+             * Current
+             * @description The one the artist has now (null: none locked).
+             */
+            current: number | null;
         };
         /**
          * Rules
@@ -32315,6 +32452,145 @@ export interface operations {
                 "application/json": components["schemas"]["RenderIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtworkArtistOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlock_api_libraries__library_id__artwork_artists__item_key__chosen_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtworkArtistOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    round_versions_api_libraries__library_id__artwork_artists__item_key__versions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoundVersionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    round_version_api_libraries__library_id__artwork_artists__item_key__versions__version_id__get: {
+        parameters: {
+            query?: {
+                small?: boolean;
+            };
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+                version_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_round_version_api_libraries__library_id__artwork_artists__item_key__versions__version_id__use_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+                version_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
