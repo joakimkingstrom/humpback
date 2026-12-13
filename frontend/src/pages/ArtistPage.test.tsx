@@ -542,9 +542,10 @@ describe('Artist page', () => {
     owner = true
     // Explore: by the name.
     renderArtist()
-    fireEvent.click(await screen.findByRole('button', { name: 'Choose Portishead’s header' }))
+    // (Locked: a picture chosen here, which stays until it's unlocked.)
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose Portishead’s header, locked' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Header picture' }))
-    expect(await screen.findByText('One you uploaded.')).toBeInTheDocument()
+    expect(await screen.findByText(/One you uploaded, locked/)).toBeInTheDocument()
     cleanup()
     // Play: in the header, which shows the chosen picture, not the library's.
     localStorage.setItem('humpback-play-mode', '1')
@@ -553,13 +554,13 @@ describe('Artist page', () => {
     expect(hero.closest('div')!.parentElement!.querySelector('img')!.getAttribute('src')).toBe(
       '/api/libraries/1/library/artists/100/fanart/background',
     )
-    expect(await screen.findByRole('button', { name: 'Choose Portishead’s header' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^Choose Portishead’s header/ })).toBeInTheDocument()
     cleanup()
     // Not the owner: no pencil.
     owner = false
     renderArtist()
     await screen.findByText('Portishead', { selector: 'span' })
-    expect(screen.queryByRole('button', { name: 'Choose Portishead’s header' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Choose Portishead’s header/ })).toBeNull()
     localStorage.removeItem('humpback-play-mode')
   })
 
@@ -578,13 +579,13 @@ describe('Artist page', () => {
     localStorage.setItem('humpback-play-mode', '1')
     renderArtist()
     const name = await screen.findByRole('heading', { level: 1, name: 'Portishead' })
-    expect(within(name.parentElement!).getByRole('button', { name: 'Choose Portishead’s header' })).toBeInTheDocument()
+    expect(within(name.parentElement!).getByRole('button', { name: /^Choose Portishead’s header/ })).toBeInTheDocument()
     cleanup()
     // Not the owner: none.
     owner = false
     renderArtist()
     await screen.findByRole('heading', { level: 1, name: 'Portishead' })
-    expect(screen.queryByRole('button', { name: 'Choose Portishead’s header' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Choose Portishead’s header/ })).toBeNull()
     localStorage.removeItem('humpback-play-mode')
   })
 

@@ -67,6 +67,7 @@ async def test_artist_fanart(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
         "background": False,
         "logo": False,
         "background_chosen": False,
+        "logo_chosen": False,
         "version": 0,
         "spot": None,
     }
@@ -92,7 +93,8 @@ async def test_artist_fanart(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
     # (A number for the pictures' addresses, which changes when a picture does.)
     assert seen.pop("version") > 0
     assert seen == {
-        "background": True, "logo": True, "background_chosen": False, "spot": None,
+        "background": True, "logo": True, "background_chosen": False, "logo_chosen": False,
+        "spot": None,
     }  # fmt: skip
     assert (await owner.get(f"{url}/poster")).status_code == 422
     assert (
@@ -363,6 +365,7 @@ async def test_an_artist_without_a_musicbrainz_id_keeps_uploads(
         "background": False,
         "logo": False,
         "background_chosen": False,
+        "logo_chosen": False,
         "version": 0,
         "spot": None,
     }
@@ -386,3 +389,97 @@ async def test_an_artist_without_a_musicbrainz_id_keeps_uploads(
     assert (await owner.get(f"{url}/background")).status_code == 200
     assert artist_art.chosen(get_settings(), RADIOHEAD, "background")
     assert artist_art.chosen(get_settings(), RADIOHEAD, "logo")
+
+
+async def test_every_choice_is_kept_as_a_version(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nothing chosen is lost: each picture and logo chosen is a version, unlocking keeps
+    them, and any can be used again, locked, with the part of it that showed."""
+    from humpback.artwork import fetch as fetch_mod
+
+    async def resolve(host: str) -> list[str]:
+        return ["93.184.216.34"]
+
+    monkeypatch.setattr(fetch_mod, "resolver", resolve)
+    plex.router.get(f"https://webservice.fanart.tv/v3/music/{RADIOHEAD}").mock(
+        return_value=httpx.Response(200, json={
+            "hdmusiclogo": [{"id": "11", "url": f"{FANART}/liked.png", "likes": "9"},
+                            {"id": "12", "url": f"{FANART}/other.png", "likes": "2"}],
+            "artistbackground": [{"id": "21", "url": f"{FANART}/back.jpg", "likes": "3"}],
+        })
+    )  # fmt: skip
+
+    def image(request: httpx.Request) -> httpx.Response:
+        name = request.url.path.rsplit("/", 1)[-1]
+        if name.endswith(".jpg"):
+            return httpx.Response(200, content=picture("JPEG", (3000, 2000)))
+        return httpx.Response(200, content=_logo(True, 40 if "other" in name else 0))
+
+    plex.router.get(url__startswith=FANART).mock(side_effect=image)
+    owner, sid = await owner_with_own_library(app)
+    async with get_sessionmaker()() as db:
+        key = await db.scalar(select(Artist.item_key).where(Artist.title == "Radiohead"))
+        await db.execute(update(Artist).where(Artist.title == "Radiohead").values(mbid=RADIOHEAD))
+        await set_fanart_api_key(db, get_settings(), "f" * 32)
+        await db.commit()
+    url = f"/api/libraries/{sid}/library/artists/{key}/fanart"
+    page = f"/api/libraries/{sid}/library/artists/{key}"
+    for left in artist_art.folder(get_settings()).glob(f"{RADIOHEAD}*"):
+        left.unlink()
+
+    async def versions(kind: str) -> dict:  # type: ignore[type-arg]
+        got = await owner.get(f"{url}/{kind}/versions")
+        assert got.status_code == 200, got.text
+        return dict(got.json())
+
+    assert await versions("logo") == {"versions": [], "current": None}
+
+    # Two logos chosen, then one uploaded: three versions, newest first, the upload's now.
+    for one in ("11", "12"):
+        assert (await owner.put(f"{url}/logo", json={"id": one}, headers=CSRF)).status_code == 204
+    assert (
+        await owner.post(f"{url}/logo", content=_logo(True, 90), headers=CSRF)
+    ).status_code == 204
+    found = await versions("logo")
+    assert [(v["source"], v["ref"]) for v in found["versions"]] == [
+        ("upload", None), ("fanart", "12"), ("fanart", "11")
+    ]  # fmt: skip
+    assert found["current"] == found["versions"][0]["id"]
+    assert all(v["kept"] and v["by"] for v in found["versions"])
+    assert (await owner.get(page)).json()["fanart"]["logo_chosen"] is True
+    small = await owner.get(f"{url}/logo/versions/{found['versions'][1]['id']}?small=true")
+    assert small.status_code == 200 and small.headers["content-type"] == "image/png"
+
+    # Unlocked: picked by itself again, and nothing is lost.
+    assert (await owner.delete(f"{url}/logo", headers=CSRF)).status_code == 204
+    after = await versions("logo")
+    assert after["current"] is None and after["versions"] == found["versions"]
+    # (fanart.tv is asked again: not known yet, and nothing chosen.)
+    assert not ((await owner.get(page)).json()["fanart"] or {}).get("logo_chosen")
+
+    # One used again: locked, and the newest version.
+    twelve = found["versions"][1]["id"]
+    used = await owner.post(f"{url}/logo/versions/{twelve}/use", headers=CSRF)
+    assert used.status_code == 204, used.text
+    assert (await owner.get(f"{url}/logo/choices")).json()["chosen"] == "12"
+    again = await versions("logo")
+    assert len(again["versions"]) == 4 and again["current"] == again["versions"][0]["id"]
+    assert (await owner.post(f"{url}/logo/versions/999999/use", headers=CSRF)).status_code == 422
+    assert (await owner.get(f"{url}/background/versions/{twelve}")).status_code == 404
+
+    # A header picture and then the part that shows, saved together: one version, with it.
+    assert (
+        await owner.put(f"{url}/background", json={"id": "21"}, headers=CSRF)
+    ).status_code == 204
+    view = {"spot": 0.6, "zoom": 2.0, "across": 0.25}
+    put = await owner.put(f"{url}/background/spot", json=view, headers=CSRF)
+    assert put.status_code == 204, put.text
+    (picked,) = (await versions("background"))["versions"]
+    assert picked["view"] == view and picked["source"] == "fanart"
+    assert (await owner.delete(f"{url}/background", headers=CSRF)).status_code == 204
+    assert (await owner.get(f"{url}/background/choices")).json()["zoom"] == 1.0
+    used = await owner.post(f"{url}/background/versions/{picked['id']}/use", headers=CSRF)
+    assert used.status_code == 204, used.text
+    back = (await owner.get(f"{url}/background/choices")).json()
+    assert (back["chosen"], back["spot"], back["zoom"], back["across"]) == ("21", 0.6, 2.0, 0.25)

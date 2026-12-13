@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, postRaw, unwrap } from './client'
+import { api, postRaw, unwrap, type Schemas } from './client'
 import { libraryKeys } from './library'
 
 /** The two pictures of an artist's header. */
@@ -36,13 +36,26 @@ export function useHeaderSearch(libraryId: number, artist: number, q: string, en
   })
 }
 
+/** The pictures or logos chosen for an artist here, kept, newest first, and which it has now
+ * (null: none chosen, it's picked by itself). The server's owner only. */
+export function useHeaderVersions(libraryId: number, artist: number, kind: HeaderPicture) {
+  return useQuery({
+    queryKey: [...key(libraryId, artist, kind), 'versions'],
+    queryFn: () =>
+      unwrap(api.GET('/api/libraries/{library_id}/library/artists/{item_key}/fanart/{kind}/versions', path(libraryId, artist, kind))),
+  })
+}
+
+export type HeaderVersion = Schemas['VersionOut']
+
 /** What's shown of a header picture: how far down the middle of the usual size is (null: as
  * it is by itself), how far it's zoomed in, and how far across its middle is. */
 export type HeaderView = { spot: number | null; zoom: number; across: number }
 
 /** A header picture or logo to be: one listed (an id), one the search found (its token,
- * with the small copy to show), an upload, or null: back to the most liked. */
-export type HeaderChoice = string | File | { token: string; thumb: string } | null
+ * with the small copy to show), an upload, one chosen before (a version, with the part of it
+ * that showed), or null: unlocked, picked by itself. */
+export type HeaderChoice = string | File | { token: string; thumb: string } | { version: number; view: HeaderView | null } | null
 
 /** Everything chosen in the editor, kept in one go: the logo, the picture, then which part
  * of the picture shows. What's undefined stays as it is. */
@@ -56,6 +69,12 @@ export function useSaveHeader(libraryId: number, artist: number) {
         `/api/libraries/${libraryId}/library/artists/${artist}/fanart/${kind}`,
         picture,
         picture.type || 'application/octet-stream',
+      )
+    else if (typeof picture === 'object' && 'version' in picture)
+      await unwrap(
+        api.POST('/api/libraries/{library_id}/library/artists/{item_key}/fanart/{kind}/versions/{version_id}/use', {
+          params: { path: { library_id: libraryId, item_key: artist, kind, version_id: picture.version } },
+        }),
       )
     else
       await unwrap(

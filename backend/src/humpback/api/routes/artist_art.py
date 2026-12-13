@@ -62,6 +62,25 @@ class SpotIn(BaseModel):
     across: float = Field(default=0.5, ge=0, le=1, description="How far across the middle is.")
 
 
+class VersionOut(BaseModel):
+    """A picture or logo chosen for the artist here, kept."""
+
+    id: int
+    source: str = Field(description="fanart, search, upload, or kept (the one it had by itself).")
+    ref: str | None = Field(description="fanart.tv's id for it, or where a search found it.")
+    by: str | None = Field(description="Who chose it (null: no longer known).")
+    at: str = Field(description="When it was chosen (ISO 8601).")
+    view: SpotIn | None = Field(description="A header picture: which part showed.")
+    kept: bool = Field(description="It can be used again: its picture is kept, or fetchable.")
+
+
+class VersionsOut(BaseModel):
+    versions: list[VersionOut] = Field(description="Newest first.")
+    current: int | None = Field(
+        description="The version the artist has now (null: none chosen, it's picked by itself)."
+    )
+
+
 @router.get("/{item_key}/fanart/{kind}/choices", response_model=ChoicesOut)
 async def artist_fanart_choices(
     library_id: int,
@@ -198,7 +217,9 @@ async def artist_header_spot(
     conn = await owner_connection(db, user, library_id)
     artist = await get_artist(db, user, conn, item_key)
     try:
-        await artist_art.set_spot(db, http, settings, artist, body.spot, body.zoom, body.across)
+        await artist_art.set_spot(
+            db, http, settings, artist, body.spot, body.zoom, body.across, user.id
+        )
     except artist_art.NoChoice as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
 
@@ -249,9 +270,9 @@ async def choose_artist_fanart(
     artist = await get_artist(db, user, conn, item_key)
     try:
         if body.id is not None:
-            await artist_art.choose(db, http, settings, artist, kind, body.id)
+            await artist_art.choose(db, http, settings, artist, kind, body.id, user.id)
         elif body.token is not None and kind == "background":
-            await artist_art.choose_found(db, http, settings, artist, body.token)
+            await artist_art.choose_found(db, http, settings, artist, body.token, user.id)
         else:
             raise artist_art.NoChoice("Say which picture: one of fanart.tv's, or one found.")
     except artist_art.NoChoice as exc:
@@ -283,7 +304,7 @@ async def upload_artist_fanart(
         if len(raw) > MAX_UPLOAD:
             raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Images can be up to 15 MB.")
     try:
-        await artist_art.upload(db, http, settings, artist, kind, bytes(raw))
+        await artist_art.upload(db, http, settings, artist, kind, bytes(raw), user.id)
     except artist_art.NoChoice as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
 
@@ -298,7 +319,8 @@ async def unchoose_artist_fanart(
     settings: SettingsDep,
     http: HttpDep,
 ) -> None:
-    """Back to fanart.tv's most liked. The server's owner only."""
+    """Unlocked: back to what's picked by itself, fanart.tv's most liked. What was chosen
+    stays in the versions. The server's owner only."""
     conn = await owner_connection(db, user, library_id)
     artist = await get_artist(db, user, conn, item_key)
     try:
@@ -335,3 +357,93 @@ async def artist_fanart(
     if request.headers.get("if-none-match") == tag:
         return RawResponse(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
     return RawResponse(body, media_type=discover_art.media_type(body), headers=headers)
+
+
+@router.get("/{item_key}/fanart/{kind}/versions", response_model=VersionsOut)
+async def artist_fanart_versions(
+    library_id: int,
+    item_key: int,
+    kind: artist_art.Kind,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+) -> VersionsOut:
+    """Every header picture or logo chosen for the artist here, newest first, and which it
+    has now. The server's owner only."""
+    conn = await owner_connection(db, user, library_id)
+    artist = await get_artist(db, user, conn, item_key)
+    try:
+        found, current = await artist_art.versions(db, http, settings, artist, kind)
+    except artist_art.NoChoice:
+        return VersionsOut(versions=[], current=None)
+    return VersionsOut(
+        versions=[
+            VersionOut(
+                id=v.id,
+                source=v.source,
+                ref=v.ref,
+                by=by,
+                at=v.created_at.isoformat(),
+                view=SpotIn(**v.view) if v.view else None,
+                kept=bool(v.sha256) or (v.source == "fanart" and bool(v.ref)),
+            )
+            for v, by in found
+        ],
+        current=current,
+    )
+
+
+@router.get(
+    "/{item_key}/fanart/{kind}/versions/{version_id}",
+    response_class=RawResponse,
+    responses={200: {"content": {"image/jpeg": {}, "image/png": {}}}, 404: {}},
+)
+async def artist_fanart_version(
+    library_id: int,
+    item_key: int,
+    kind: artist_art.Kind,
+    version_id: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    small: bool = False,
+) -> RawResponse:
+    """One version's picture: whole, or a small copy (`small`). The server's owner only."""
+    conn = await owner_connection(db, user, library_id)
+    artist = await get_artist(db, user, conn, item_key)
+    body = await artist_art.version_picture(
+        db, http, settings, artist, kind, version_id, small=small
+    )
+    if body is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not kept")
+    return RawResponse(
+        body,
+        media_type=discover_art.media_type(body),
+        headers={"Cache-Control": "private, max-age=86400"},
+    )
+
+
+@router.post(
+    "/{item_key}/fanart/{kind}/versions/{version_id}/use",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def use_artist_fanart_version(
+    library_id: int,
+    item_key: int,
+    kind: artist_art.Kind,
+    version_id: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+) -> None:
+    """Make one of the artist's versions its header picture or logo again, locked, with the
+    part that showed. The server's owner only."""
+    conn = await owner_connection(db, user, library_id)
+    artist = await get_artist(db, user, conn, item_key)
+    try:
+        await artist_art.use_version(db, http, settings, artist, kind, version_id, user.id)
+    except artist_art.NoChoice as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc

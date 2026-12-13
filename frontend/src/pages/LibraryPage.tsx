@@ -1399,6 +1399,7 @@ function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist: HeroA
             artist={a.item_key}
             title={a.title}
             libraryPicture={a.art ? imageUrl(libraryId, a.art, 1600) : null}
+            locked={Boolean(a.fanart?.background_chosen || a.fanart?.logo_chosen)}
             className="flex size-9 items-center justify-center rounded-full bg-black/35 text-white shadow-lg backdrop-blur transition-transform hover:scale-105"
           />
         </span>
@@ -1666,6 +1667,7 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
                 artist={a.item_key}
                 title={a.title}
                 libraryPicture={a.art ? imageUrl(libraryId, a.art, 1600) : null}
+                locked={Boolean(a.fanart?.background_chosen || a.fanart?.logo_chosen)}
                 className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
               />
             )}

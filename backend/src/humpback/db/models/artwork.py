@@ -46,6 +46,31 @@ class ArtistArtwork(Base):
     updated_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 
+class ArtistPictureVersion(Base):
+    """One of the pictures an artist's header has had, chosen here (humpback.artist_art):
+    nothing chosen is ever lost. By what the pictures are kept under (the MusicBrainz ID, or
+    the artist's stand-in), and kind: `background` or `logo`. The whole picture is kept as
+    `artist-art/versions/<sha256>.img` while `sha256` is set; older ones keep only where
+    they came from, to be fetched again from fanart.tv."""
+
+    __tablename__ = "artist_picture_versions"
+    __table_args__ = (Index("ix_artist_picture_versions_mbid", "mbid", "kind", "id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    mbid: Mapped[str] = mapped_column(String(36))
+    kind: Mapped[str] = mapped_column(String(10))
+    # fanart | search | upload | kept (the one the header had by itself)
+    source: Mapped[str] = mapped_column(String(8))
+    # fanart.tv's id for it, or the address a search found it at.
+    ref: Mapped[str | None] = mapped_column(Text)
+    sha256: Mapped[str | None] = mapped_column(String(64))
+    # A header picture: which part shows ({"spot", "zoom", "across"}), or null: as it is.
+    view: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    chosen_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
 class ImageSearchCache(Base):
     """Image search results, cached so repeated lookups don't hit search engines."""
 

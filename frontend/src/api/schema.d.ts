@@ -4999,9 +4999,72 @@ export interface paths {
         post: operations["upload_artist_fanart_api_libraries__library_id__library_artists__item_key__fanart__kind__post"];
         /**
          * Unchoose Artist Fanart
-         * @description Back to fanart.tv's most liked. The server's owner only.
+         * @description Unlocked: back to what's picked by itself, fanart.tv's most liked. What was chosen
+         *     stays in the versions. The server's owner only.
          */
         delete: operations["unchoose_artist_fanart_api_libraries__library_id__library_artists__item_key__fanart__kind__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/library/artists/{item_key}/fanart/{kind}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Artist Fanart Versions
+         * @description Every header picture or logo chosen for the artist here, newest first, and which it
+         *     has now. The server's owner only.
+         */
+        get: operations["artist_fanart_versions_api_libraries__library_id__library_artists__item_key__fanart__kind__versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/library/artists/{item_key}/fanart/{kind}/versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Artist Fanart Version
+         * @description One version's picture: whole, or a small copy (`small`). The server's owner only.
+         */
+        get: operations["artist_fanart_version_api_libraries__library_id__library_artists__item_key__fanart__kind__versions__version_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/library/artists/{item_key}/fanart/{kind}/versions/{version_id}/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use Artist Fanart Version
+         * @description Make one of the artist's versions its header picture or logo again, locked, with the
+         *     part that showed. The server's owner only.
+         */
+        post: operations["use_artist_fanart_version_api_libraries__library_id__library_artists__item_key__fanart__kind__versions__version_id__use_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -10611,6 +10674,12 @@ export interface components {
              * @default false
              */
             background_chosen: boolean;
+            /**
+             * Logo Chosen
+             * @description The owner chose the logo: it stays until unlocked.
+             * @default false
+             */
+            logo_chosen: boolean;
             /**
              * Version
              * @description Changes when the header picture or the logo does: for their addresses.
@@ -22573,6 +22642,54 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /**
+         * VersionOut
+         * @description A picture or logo chosen for the artist here, kept.
+         */
+        VersionOut: {
+            /** Id */
+            id: number;
+            /**
+             * Source
+             * @description fanart, search, upload, or kept (the one it had by itself).
+             */
+            source: string;
+            /**
+             * Ref
+             * @description fanart.tv's id for it, or where a search found it.
+             */
+            ref: string | null;
+            /**
+             * By
+             * @description Who chose it (null: no longer known).
+             */
+            by: string | null;
+            /**
+             * At
+             * @description When it was chosen (ISO 8601).
+             */
+            at: string;
+            /** @description A header picture: which part showed. */
+            view: components["schemas"]["SpotIn"] | null;
+            /**
+             * Kept
+             * @description It can be used again: its picture is kept, or fetchable.
+             */
+            kept: boolean;
+        };
+        /** VersionsOut */
+        VersionsOut: {
+            /**
+             * Versions
+             * @description Newest first.
+             */
+            versions: components["schemas"]["VersionOut"][];
+            /**
+             * Current
+             * @description The version the artist has now (null: none chosen, it's picked by itself).
+             */
+            current: number | null;
+        };
         /** WordCount */
         WordCount: {
             /** Word */
@@ -31672,6 +31789,115 @@ export interface operations {
                 library_id: number;
                 item_key: number;
                 kind: "background" | "logo";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    artist_fanart_versions_api_libraries__library_id__library_artists__item_key__fanart__kind__versions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+                kind: "background" | "logo";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    artist_fanart_version_api_libraries__library_id__library_artists__item_key__fanart__kind__versions__version_id__get: {
+        parameters: {
+            query?: {
+                small?: boolean;
+            };
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+                kind: "background" | "logo";
+                version_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                    "image/png": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_artist_fanart_version_api_libraries__library_id__library_artists__item_key__fanart__kind__versions__version_id__use_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+                kind: "background" | "logo";
+                version_id: number;
             };
             cookie?: never;
         };

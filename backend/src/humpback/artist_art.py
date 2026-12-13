@@ -22,12 +22,20 @@ one shown is cut round the same spot. Without one, a header shows what it always
 at least 1,000 wide) and moved sideways: `.focus` then holds the zoom and how far across
 the middle is too, and the one shown is cut from the whole picture, which every chosen
 picture is kept as (3,840 at most).
+
+**Versions.** Nothing chosen is lost: every picture and logo chosen here is kept as a version
+(`artist_picture_versions`), with which part showed, and any of them can be used again. A
+chosen one is *locked*: it stays until unlocked (`unchoose`), which gives the artist back to
+what's picked by itself. The last ten versions of each, and any from the last 90 days, keep
+their whole picture (`versions/<sha256>.img`); older ones keep where they came from, so one
+of fanart.tv's can be fetched again.
 """
 
 from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import hashlib
 import logging
 import re
 import time
@@ -36,6 +44,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import httpx
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import discover_art, musicbrainz
@@ -46,7 +55,7 @@ from humpback.artwork.images import ImageError
 from humpback.artwork.sources import Candidate, SourceError
 from humpback.config import Settings
 from humpback.db.instance import get_fanart_api_key
-from humpback.db.models import Artist
+from humpback.db.models import Artist, ArtistPictureVersion, User
 
 log = logging.getLogger(__name__)
 
@@ -70,6 +79,11 @@ CHOICES = 24  # of an artist's pictures of one kind looked at, the most liked fi
 PREVIEW = 400
 UPLOADED = "upload"
 PICTURE_ID = re.compile(r"^\d{1,12}$")
+VERSIONS_KEPT = 10  # an artist's last versions of each kind that keep their whole picture
+VERSIONS_DAYS = 90  # and those younger than this
+VERSIONS_LISTED = 30
+# A picture and then the part of it that shows, saved one after the other: one version.
+TOGETHER = dt.timedelta(minutes=2)
 _locks: dict[str, asyncio.Lock] = {}
 
 
@@ -436,6 +450,7 @@ async def set_spot(
     spot: float | None,
     zoom: float = 1.0,
     across: float = 0.5,
+    user_id: int | None = None,
 ) -> None:
     """Choose which part of the artist's header picture shows (None: as it was by itself),
     how far it's zoomed in and how far across its middle is. The one shown is cut again
@@ -460,13 +475,13 @@ async def set_spot(
         spot = None if spot is None else min(max(spot, 0.0), 1.0)
         words = f"{'-' if spot is None else f'{spot:.4f}'} {zoom:.3f} {across:.4f}"
         await asyncio.to_thread(discover_art.save, marker, words.encode())
-    if whole is None:
-        return
-    try:
-        body = await asyncio.to_thread(_cut, whole, spot, zoom, across)
-    except ImageError:
-        return
-    await asyncio.to_thread(discover_art.save, path(settings, mbid, "background"), body)
+    if whole is not None:
+        try:
+            body = await asyncio.to_thread(_cut, whole, spot, zoom, across)
+        except ImageError:
+            return
+        await asyncio.to_thread(discover_art.save, path(settings, mbid, "background"), body)
+    await record(db, settings, mbid, "background", user_id)
 
 
 async def whole_picture(
@@ -545,7 +560,12 @@ async def draft(
 
 
 async def choose_found(
-    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, artist: Artist, token: str
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    settings: Settings,
+    artist: Artist,
+    token: str,
+    user_id: int | None = None,
 ) -> None:
     """Make a picture the image search found the artist's header picture. NoChoice when it
     can't be."""
@@ -558,6 +578,7 @@ async def choose_found(
     except (artwork.ArtworkError, FetchError) as exc:
         raise NoChoice(str(exc) or "The picture couldn't be fetched.") from exc
     await _keep(settings, mbid, "background", raw, FOUND)
+    await record(db, settings, mbid, "background", user_id, ref=ref)
 
 
 async def choose(
@@ -567,6 +588,7 @@ async def choose(
     artist: Artist,
     kind: Kind,
     picture_id: str,
+    user_id: int | None = None,
 ) -> None:
     """Make one of fanart.tv's pictures the artist's. NoChoice when it can't be."""
     api_key, _ = await get_fanart_api_key(db, settings)
@@ -582,6 +604,7 @@ async def choose(
     except (SourceError, FetchError) as exc:
         raise NoChoice(f"The {WHAT[kind]} couldn't be fetched from fanart.tv.") from exc
     await _keep(settings, mbid, kind, raw, picture_id)
+    await record(db, settings, mbid, kind, user_id)
 
 
 async def upload(
@@ -591,19 +614,280 @@ async def upload(
     artist: Artist,
     kind: Kind,
     raw: bytes,
+    user_id: int | None = None,
 ) -> None:
     """Make an uploaded picture the artist's. NoChoice when it won't do (a logo that isn't
     see-through)."""
-    await _keep(settings, await _mbid(db, http, settings, artist), kind, raw, UPLOADED)
+    mbid = await _mbid(db, http, settings, artist)
+    await _keep(settings, mbid, kind, raw, UPLOADED)
+    await record(db, settings, mbid, kind, user_id)
 
 
 async def unchoose(
     db: AsyncSession, http: httpx.AsyncClient, settings: Settings, artist: Artist, kind: Kind
 ) -> None:
-    """Back to fanart.tv's most liked (looked up again the next time it's asked for)."""
+    """Unlocked: back to what's picked by itself, fanart.tv's most liked (looked up again the
+    next time it's asked for). What was chosen stays in the versions."""
     mbid = await _mbid(db, http, settings, artist)
+    await _first_version(db, settings, mbid, kind)
     gone = [_chosen(settings, mbid, kind), _checked(settings, mbid)]
     if kind == "background":
         gone += [_original(settings, mbid), _focus(settings, mbid)]
     for file in gone:
         await asyncio.to_thread(file.unlink, missing_ok=True)
+
+
+# --- versions ----------------------------------------------------------------------------------
+
+
+def _version_file(settings: Settings, sha256: str) -> Path:
+    return folder(settings) / "versions" / f"{sha256}.img"
+
+
+def _marker(settings: Settings, mbid: str, kind: Kind) -> str | None:
+    try:
+        return _chosen(settings, mbid, kind).read_text().strip() or None
+    except OSError:
+        return None
+
+
+def _whole_now(settings: Settings, mbid: str, kind: Kind) -> bytes | None:
+    """The artist's picture of this kind as it's kept now, before any cutting."""
+    files = [_original(settings, mbid)] if kind == "background" else []
+    for file in [*files, path(settings, mbid, kind)]:
+        try:
+            return file.read_bytes()
+        except OSError:
+            continue
+    return None
+
+
+def _source(marker: str) -> tuple[str, str | None]:
+    """(source, fanart.tv's id) from what the marker says."""
+    if PICTURE_ID.fullmatch(marker):
+        return "fanart", marker
+    return (marker if marker in (FOUND, UPLOADED, ADOPTED) else UPLOADED), None
+
+
+async def record(
+    db: AsyncSession,
+    settings: Settings,
+    mbid: str,
+    kind: Kind,
+    user_id: int | None,
+    *,
+    ref: str | None = None,
+) -> None:
+    """Keep what was just chosen for the artist as a version: the picture as it's kept, and
+    (a header picture) which part shows. A picture and then its part, saved together, make
+    one version. Nothing when nothing is chosen."""
+    marker = _marker(settings, mbid, kind)
+    whole = await asyncio.to_thread(_whole_now, settings, mbid, kind)
+    if marker is None or whole is None:
+        return
+    source, fanart_id = _source(marker)
+    sha = hashlib.sha256(whole).hexdigest()
+    target = _version_file(settings, sha)
+    if not target.is_file():
+        await asyncio.to_thread(discover_art.save, target, whole)
+    view = None
+    if kind == "background":
+        spot, zoom, across = view_of(settings, mbid)
+        if spot is not None or zoom > 1:
+            view = {"spot": spot, "zoom": zoom, "across": across}
+    now = dt.datetime.now(dt.UTC)
+    last = await db.scalar(
+        select(ArtistPictureVersion)
+        .where(ArtistPictureVersion.mbid == mbid, ArtistPictureVersion.kind == kind)
+        .order_by(ArtistPictureVersion.id.desc())
+        .limit(1)
+    )
+    if (
+        last is not None
+        and last.sha256 == sha
+        and last.source == source
+        and now - last.updated_at < TOGETHER
+    ):
+        last.view, last.updated_at = view, now
+    else:
+        db.add(
+            ArtistPictureVersion(
+                mbid=mbid,
+                kind=kind,
+                source=source,
+                ref=fanart_id or ref or (last.ref if last and last.sha256 == sha else None),
+                sha256=sha,
+                view=view,
+                chosen_by=user_id,
+                created_at=now,
+                updated_at=now,
+            )
+        )
+    await db.flush()
+    await _let_go(db, settings, mbid, kind, now)
+    await db.commit()
+
+
+async def _first_version(db: AsyncSession, settings: Settings, mbid: str, kind: Kind) -> None:
+    """A choice made before versions were kept becomes the artist's first."""
+    had = await db.scalar(
+        select(ArtistPictureVersion.id)
+        .where(ArtistPictureVersion.mbid == mbid, ArtistPictureVersion.kind == kind)
+        .limit(1)
+    )
+    if had is None:
+        await record(db, settings, mbid, kind, None)
+
+
+async def _let_go(
+    db: AsyncSession, settings: Settings, mbid: str, kind: Kind, now: dt.datetime
+) -> None:
+    """Older versions' whole pictures let go: all but the last ten, and the last 90 days'."""
+    rows = (
+        await db.scalars(
+            select(ArtistPictureVersion)
+            .where(
+                ArtistPictureVersion.mbid == mbid,
+                ArtistPictureVersion.kind == kind,
+                ArtistPictureVersion.sha256.is_not(None),
+            )
+            .order_by(ArtistPictureVersion.id.desc())
+            .offset(VERSIONS_KEPT)
+        )
+    ).all()
+    for row in rows:
+        if now - row.updated_at < dt.timedelta(days=VERSIONS_DAYS) or row.sha256 is None:
+            continue
+        sha, row.sha256 = row.sha256, None
+        await db.flush()
+        still = await db.scalar(
+            select(ArtistPictureVersion.id).where(ArtistPictureVersion.sha256 == sha).limit(1)
+        )
+        if still is None:
+            await asyncio.to_thread(_version_file(settings, sha).unlink, missing_ok=True)
+
+
+async def versions(
+    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, artist: Artist, kind: Kind
+) -> tuple[list[tuple[ArtistPictureVersion, str | None]], int | None]:
+    """The pictures of this kind chosen for the artist here, newest first, with who chose
+    each; and which of them it has now (None: none, it's picked by itself)."""
+    mbid = await _mbid(db, http, settings, artist)
+    await _first_version(db, settings, mbid, kind)
+    rows = (
+        await db.execute(
+            select(ArtistPictureVersion, User.username)
+            .outerjoin(User, User.id == ArtistPictureVersion.chosen_by)
+            .where(ArtistPictureVersion.mbid == mbid, ArtistPictureVersion.kind == kind)
+            .order_by(ArtistPictureVersion.id.desc())
+            .limit(VERSIONS_LISTED)
+        )
+    ).all()
+    current: int | None = None
+    if _marker(settings, mbid, kind) is not None:
+        whole = await asyncio.to_thread(_whole_now, settings, mbid, kind)
+        sha = hashlib.sha256(whole).hexdigest() if whole is not None else None
+        current = next((v.id for v, _ in rows if v.sha256 == sha), None)
+    return [(v, name) for v, name in rows], current
+
+
+async def _version(
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    settings: Settings,
+    artist: Artist,
+    kind: Kind,
+    version_id: int,
+) -> tuple[str, ArtistPictureVersion]:
+    mbid = await _mbid(db, http, settings, artist)
+    found = await db.get(ArtistPictureVersion, version_id)
+    if found is None or found.mbid != mbid or found.kind != kind:
+        raise NoChoice("No such version of this artist's pictures.")
+    return mbid, found
+
+
+async def version_picture(
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    settings: Settings,
+    artist: Artist,
+    kind: Kind,
+    version_id: int,
+    *,
+    small: bool,
+) -> bytes | None:
+    """A version's picture, whole or small (None: no longer kept here)."""
+    try:
+        mbid, found = await _version(db, http, settings, artist, kind, version_id)
+    except NoChoice:
+        return None
+    files = [_version_file(settings, found.sha256)] if found.sha256 else []
+    if found.source == "fanart" and found.ref:
+        files.append(_preview(settings, mbid, kind, found.ref))
+    for file in files:
+        try:
+            body = await asyncio.to_thread(file.read_bytes)
+        except OSError:
+            continue
+        if not body:
+            continue
+        if not small:
+            return body
+        try:
+            return (await asyncio.to_thread(images.thumbnail, body, PREVIEW))[0]
+        except ImageError:
+            return None
+    return None
+
+
+async def use_version(
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    settings: Settings,
+    artist: Artist,
+    kind: Kind,
+    version_id: int,
+    user_id: int | None = None,
+) -> None:
+    """Make one of the artist's versions what it has again (locked), with the part of it that
+    showed. One of fanart.tv's no longer kept here is fetched again. NoChoice when it can't
+    be had."""
+    mbid, found = await _version(db, http, settings, artist, kind, version_id)
+    whole: bytes | None = None
+    if found.sha256:
+        try:
+            whole = await asyncio.to_thread(_version_file(settings, found.sha256).read_bytes)
+        except OSError:
+            whole = None
+    if whole is None:
+        if found.source != "fanart" or not found.ref:
+            raise NoChoice("That one isn't kept any more.")
+        await choose(db, http, settings, artist, kind, found.ref, user_id)
+    else:
+        which = found.ref if found.source == "fanart" and found.ref else found.source
+        if kind == "background":
+            # (Kept as it was: cut again from the whole picture, not made smaller again.)
+            await asyncio.to_thread(_focus(settings, mbid).unlink, missing_ok=True)
+            await asyncio.to_thread(discover_art.save, _original(settings, mbid), whole)
+            try:
+                body = await asyncio.to_thread(_cut, whole, None)
+            except ImageError as exc:
+                raise NoChoice("That picture can't be read.") from exc
+        else:
+            body = whole
+        await asyncio.to_thread(discover_art.save, path(settings, mbid, kind), body)
+        await asyncio.to_thread(discover_art.save, _chosen(settings, mbid, kind), which.encode())
+    view = found.view or {}
+    if kind == "background" and view:
+        await set_spot(
+            db,
+            http,
+            settings,
+            artist,
+            view.get("spot"),
+            float(view.get("zoom") or 1.0),
+            float(view.get("across", 0.5) or 0.0),
+            user_id,
+        )
+    else:
+        await record(db, settings, mbid, kind, user_id, ref=found.ref)

@@ -11,6 +11,8 @@ function serve(owner = true, search = true) {
   let chosen: string | null = null
   let header: string | null = null
   let view: { spot: number | null; zoom: number; across: number } = { spot: null, zoom: 1, across: 0.5 }
+  // (The logos chosen, kept as versions.)
+  const versions: { id: number; source: string; ref: string | null; by: string; at: string; view: null; kept: boolean }[] = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -45,6 +47,14 @@ function serve(owner = true, search = true) {
         })
       if (call === 'PUT /api/libraries/1/library/artists/99/fanart/logo') {
         chosen = JSON.parse(text).id
+        versions.unshift({ id: versions.length + 1, source: 'fanart', ref: chosen, by: 'joakim', at: '2026-12-13T10:00:00Z', view: null, kept: true })
+        return json(null, 204)
+      }
+      if (call === 'GET /api/libraries/1/library/artists/99/fanart/logo/versions')
+        return json({ versions, current: chosen ? (versions.find((v) => v.ref === chosen)?.id ?? null) : null })
+      const use = /^POST \/api\/libraries\/1\/library\/artists\/99\/fanart\/logo\/versions\/(\d+)\/use$/.exec(call)
+      if (use) {
+        chosen = versions.find((v) => v.id === Number(use[1]))?.ref ?? null
         return json(null, 204)
       }
       if (call === 'POST /api/libraries/1/library/artists/99/fanart/logo')
@@ -118,12 +128,12 @@ it('picks a logo, and nothing changes until it’s saved', async () => {
   expect(shape()).not.toBe(standard)
   fireEvent.click(screen.getByRole('button', { name: 'Standard' }))
   expect(shape()).toBe(standard)
-  expect(screen.queryByRole('button', { name: 'Back to the most liked' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Unlock the logo' })).toBeNull()
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
 
   // Picked: shown in the preview, and not kept.
   fireEvent.click(screen.getByRole('button', { name: 'Logo 12, 1 like' }))
-  expect(screen.getByText('The one you picked, once saved.')).toBeInTheDocument()
+  expect(screen.getByText(/The one you picked, locked once saved/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Logo 12, 1 like' })).toHaveAttribute('aria-pressed', 'true')
   expect(logoNow()).toBe('/api/libraries/1/library/artists/99/fanart/logo/choices/12')
   expect(screen.getByText('Not saved yet.')).toBeInTheDocument()
@@ -136,19 +146,31 @@ it('picks a logo, and nothing changes until it’s saved', async () => {
   // Picked again and saved.
   fireEvent.click(screen.getByRole('button', { name: 'Logo 12, 1 like' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(await screen.findByText('One you chose.')).toBeInTheDocument()
+  expect(await screen.findByText(/One you chose, locked/)).toBeInTheDocument()
   expect(changes(calls)).toEqual([{ call: 'PUT /api/libraries/1/library/artists/99/fanart/logo', body: { id: '12' } }])
 
   // An upload that won't do: said when it's saved.
   fireEvent.change(screen.getByLabelText('Upload a logo'), { target: { files: [new File(['x'], 'logo.png', { type: 'image/png' })] } })
-  expect(screen.getByText('logo.png, once saved.')).toBeInTheDocument()
+  expect(screen.getByText(/logo.png, locked once saved/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByText(/isn’t see-through/)).toBeInTheDocument()
 
-  fireEvent.click(screen.getByRole('button', { name: 'Back to the most liked' }))
+  // Unlocked: picked by itself again, once saved.
+  fireEvent.click(screen.getByRole('button', { name: 'Undo changes' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Unlock the logo' }))
+  expect(screen.getByText(/Unlocked once saved/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByText(/The most liked one on fanart.tv, chosen by itself/)).toBeInTheDocument()
   expect(changes(calls).at(-1)?.call).toBe('DELETE /api/libraries/1/library/artists/99/fanart/logo')
+
+  // Nothing chosen is lost: the one chosen before, used again (locked once saved).
+  const before = await screen.findByRole('button', { name: /^Chosen .*, by joakim$/ })
+  fireEvent.click(before)
+  expect(before).toHaveAttribute('aria-pressed', 'true')
+  expect(logoNow()).toBe('/api/libraries/1/library/artists/99/fanart/logo/versions/1')
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByText(/One you chose, locked/)).toBeInTheDocument()
+  expect(changes(calls).at(-1)?.call).toBe('POST /api/libraries/1/library/artists/99/fanart/logo/versions/1/use')
 })
 
 it('searches the web for a header picture, zooms in and chooses the part that shows, then saves', async () => {
@@ -191,7 +213,7 @@ it('searches the web for a header picture, zooms in and chooses the part that sh
 
   // Saved: the picture, then what shows of it.
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(await screen.findByText('One you found.')).toBeInTheDocument()
+  expect(await screen.findByText(/One you found, locked/)).toBeInTheDocument()
   expect(changes(calls)).toEqual([
     { call: 'PUT /api/libraries/1/library/artists/99/fanart/background', body: { token: 'tok-1' } },
     { call: 'PUT /api/libraries/1/library/artists/99/fanart/background/spot', body: { spot: 1, zoom: 2, across: 0.75 } },
