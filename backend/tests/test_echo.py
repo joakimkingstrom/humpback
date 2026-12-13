@@ -17,9 +17,11 @@ from fastapi import FastAPI, Request
 from humpback import __version__
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
+from humpback.db.models import OpenServer
 from humpback.federation import echo, keys, signing
 from humpback.federation.keys import NetworkKey
 from humpback.security.crypto import token_cipher
+from tests.fakes import CSRF, FakePlex
 
 
 def made() -> NetworkKey:
@@ -86,6 +88,7 @@ class Hub:
             "key": headers["humpback-key"],
             "box": headers["humpback-box-key"],
             "box_signature": headers["humpback-box-signature"],
+            "group": "0123456789abcdef",  # (the network it connects from, as a group)
         }
         line.inbox.put_nowait(
             json.dumps({"hello": {"key_id": key_id, "allowance": {}, "used": {}}})
@@ -149,12 +152,18 @@ async def test_asks_and_answers_through_the_echo_which_cant_read_it() -> None:
     a, b = made(), made()
     asking, listening_a = await linked(hub, a)
     _, listening_b = await linked(hub, b)
+    at = echo.address("wss://Echo.example/connect", b.id)
+    assert at == f"echo://echo.example/{b.id}" and echo.where(at) == ("echo.example", b.id)
+    assert echo.where(f"https://echo.example/{b.id}") is None
     async with httpx.AsyncClient(transport=echo.Transport(asking)) as http:
-        got = await http.post(
-            f"{echo.address(b.id)}/federation/open/meet?x=1", content=b"a secret library"
-        )
+        got = await http.post(f"{at}/federation/open/meet?x=1", content=b"a secret library")
+        # Only through the echo this server is connected to.
+        with pytest.raises(httpx.ConnectError):
+            await http.get(f"echo://elsewhere.example/{b.id}/federation/open/meet")
     assert got.status_code == 200
     assert got.text == "POST /federation/open/meet?x=1 a secret library"
+    found = await asking.look(b.id)
+    assert found is not None and found.group == "0123456789abcdef"
     assert not any(b"secret" in m for m in hub.passed if isinstance(m, bytes))
     listening_a.cancel()
     listening_b.cancel()
@@ -251,7 +260,7 @@ async def test_the_network_container_shows_only_the_network_key_and_hands_on_onl
             "humpback": __version__,
             "key": signing.b64(me.public),
             "key_id": me.id,
-            "supports": ["echo"],
+            "supports": ["echo", "open"],
         }
         # Only humpback.network's routes, which answer as the network key, are handed on:
         # never what paired servers ask, which answers as the server's own key.
@@ -318,3 +327,101 @@ async def test_the_admin_is_told_when_the_network_container_isnt_running(app: Fa
         assert await open_network.container_running(db, now)
         assert not await open_network.container_running(db, now + open_network.CONTAINER_GONE)
         await db.rollback()
+
+
+async def test_a_server_takes_part_through_the_echo_by_its_network_key_alone(
+    app: FastAPI, plex: FakePlex
+) -> None:
+    import random
+
+    from humpback.federation import open_network
+    from tests.test_federation import URL, _paired
+    from tests.test_open_network import MEET, Other, _me, _on
+
+    owner, _, _ = await _paired(app, plex)
+    await _on(through_echo=True)
+    me = await _me()
+    settings = get_settings()
+    assert settings.echo_url is not None
+    # Through the echo, its address and name aren't tied to its network key anywhere.
+    said = (await owner.get("/.well-known/humpback")).json()
+    assert "open" not in said["supports"] and "network" not in said
+
+    # Another server reached only through the echo, answering what comes through it.
+    hub, other = Hub(), Other("Far")
+    bodies: list[dict[str, object]] = []
+
+    async def serve(asked: echo.Asked) -> echo.Answer:
+        if asked.path == "/.well-known/humpback":  # (as page 13 has it)
+            return echo.Answer(200, {"content-type": "application/json"}, json.dumps({
+                "humpback": "1", "key": signing.b64(keys._raw(other.private)[1]),
+                "key_id": other.id, "supports": ["echo", "open"],
+            }).encode())  # fmt: skip
+        if asked.path == MEET:
+            bodies.append(json.loads(asked.body))
+        query = f"?{asked.query}" if asked.query else ""
+        got = other.handle(
+            httpx.Request(
+                asked.method, f"https://far.example{asked.path}{query}",
+                headers=asked.headers, content=asked.body,
+            )
+        )  # fmt: skip
+        return echo.Answer(got.status_code, dict(got.headers), got.content)
+
+    far_key = made()
+    far_key = NetworkKey(
+        other.private, keys._raw(other.private)[1], None, box=far_key.box,
+        box_public=far_key.box_public,
+        box_signature=other.private.sign(keys.BOX_SIGNED + far_key.box_public),
+    )  # fmt: skip
+    far = echo.Link(settings.echo_url, far_key, serve, connect=hub.connect)
+    here = echo.Link(settings.echo_url, me, pong, connect=hub.connect)
+    for link in (far, here):
+        await link.connect()
+    tasks = [asyncio.create_task(link.listen()) for link in (far, here)]
+    try:
+        # The admin gives its echo address: the web app can't reach the echo, so the network
+        # container looks it up at its next round.
+        at = echo.address(settings.echo_url, other.id)
+        given = await owner.post(f"{URL}/open/servers", json={"address": at}, headers=CSRF)
+        assert given.status_code == 200, given.text
+        assert given.json()["waiting"]["addresses"] == [at]
+        echo.connected = here
+        async with get_sessionmaker()() as db, open_network.client() as http:
+            await open_network.round_(db, http, settings, me, random.Random(1))  # noqa: S311
+            await db.commit()
+    finally:
+        echo.connected = None
+        for task in tasks:
+            task.cancel()
+    seen = (await owner.get(f"{URL}/open")).json()
+    assert seen["waiting"] == {"addresses": [], "problem": None}
+    assert seen["echo_address"] == echo.address(settings.echo_url, me.id)  # (for giving out)
+    (row,) = seen["servers"]
+    assert (row["key_id"], row["address"], row["name"]) == (other.id, at, other.id[:12])
+    async with get_sessionmaker()() as db:
+        kept = await db.get(OpenServer, other.id)
+        assert kept is not None and kept.echo_group == "0123456789abcdef"
+    # It met it, saying of itself only its echo address and network key: no name.
+    assert other.met == 1
+    assert bodies[0] == {
+        "address": echo.address(settings.echo_url, me.id),
+        "key": signing.b64(me.public),
+    }
+
+
+async def test_servers_through_an_echo_are_told_apart_by_the_echos_groups() -> None:
+    from humpback.federation import standing
+
+    def at(key: str, group: str | None) -> OpenServer:
+        return OpenServer(
+            key_id=key * 32, public_key="", name=key, address=f"echo://echo.example/{key * 32}",
+            echo_group=group,
+        )  # fmt: skip
+
+    servers = [at("a", "g1"), at("b", "g1"), at("c", "g2"), at("d", None)]
+    found = await standing.unrelated(servers)
+    # One group for the first two (one network), the echo's name counting for nothing.
+    assert found["a" * 32] == found["b" * 32] != found["c" * 32]
+    assert found["d" * 32] is None
+    assert standing.site_of(f"echo://echo.example/{'a' * 32}") is None

@@ -78,7 +78,7 @@ from humpback.config import Settings, get_settings
 from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import OpenServer, Peer
 from humpback.db.models.base import utcnow
-from humpback.federation import keys, pairing, rounds, signing
+from humpback.federation import echo, keys, pairing, rounds, signing
 from humpback.federation.keys import OurKey
 from humpback.federation.pairing import PairingError
 from humpback.federation.signing import BadSignature
@@ -123,9 +123,31 @@ def trial_pace(settings: Settings) -> None:
         log.warning("open network: a trial, with rounds of %d seconds", rounds.ROUND)
 
 
-def can(settings: Settings) -> bool:
-    """Whether this server may take part: its own address is https (or it's a trial)."""
+def can(settings: Settings, through: bool) -> bool:
+    """Whether this server may take part: through the echo, when there's one to connect to;
+    at its address, when that's https (or it's a trial)."""
+    if through:
+        return bool(settings.echo_url)
     return settings.app_url.startswith("https://") or settings.open_network_trial
+
+
+async def us(db: AsyncSession, settings: Settings, me: OurKey) -> dict[str, str]:
+    """What this server says of itself in what it asks of servers of the network: through
+    the echo, its echo address and network key alone (no name, nothing that ties it to the
+    server its paired servers know); at its address, its name and address too."""
+    if settings.echo_url and await through_echo(db):
+        return {"address": echo.address(settings.echo_url, me.id), "key": signing.b64(me.public)}
+    return {
+        "name": await keys.name(db, settings),
+        "address": settings.app_url,
+        "key": signing.b64(me.public),
+    }
+
+
+def shown_as(key_id: str) -> str:
+    """What a server reached through an echo is called here, having no name to give: the
+    start of its key id (as on humpback.network's names, spec page 12)."""
+    return key_id[:12]
 
 
 def _bounded(value: Any, default: int, most: int) -> int:
@@ -294,11 +316,25 @@ async def is_on(db: AsyncSession) -> bool:
     return bool(isinstance(kept, dict) and kept.get("on"))
 
 
+async def through_echo(db: AsyncSession) -> bool:
+    """Whether other servers reach this one through the echo (the network container's,
+    ECHO_URL), by its network key alone, rather than at its address: the admin's choice,
+    through the echo unless they chose otherwise."""
+    kept = await get_instance_value(db, ON_KEY)
+    return not (isinstance(kept, dict) and kept.get("echo") is False)
+
+
+async def set_through_echo(db: AsyncSession, echo_: bool) -> None:
+    kept = await get_instance_value(db, ON_KEY)
+    await put_instance_value(db, ON_KEY, {**(kept or {}), "echo": bool(echo_)})
+
+
 async def set_on(db: AsyncSession, on: bool) -> None:
     """Take part, or stop. Stopping keeps the servers learnt of (`forget` is separate);
     starting again tries each of them afresh, whatever it did before."""
     was = await is_on(db)
-    await put_instance_value(db, ON_KEY, {"on": bool(on)})
+    kept = await get_instance_value(db, ON_KEY)
+    await put_instance_value(db, ON_KEY, {**(kept or {}), "on": bool(on)})
     if on and not was:
         await db.execute(update(OpenServer).values(silent=0, busy_until=None))
 
@@ -329,13 +365,19 @@ async def block_address(
     db: AsyncSession, http: httpx.AsyncClient, me: OurKey, address: str
 ) -> OpenServer:
     """Block the server at an address, met or not (its key is what's blocked: an address
-    can change hands). The caller commits. PairingError says why not."""
-    name, where, public = await find(http, address, taking_part=False)
-    found = signing.key_id(public)
+    can change hands; an echo address names it). The caller commits. PairingError says why
+    not."""
+    if echo.is_echo(address.strip()):
+        where = good_address(address)
+        found, name, public = where.rsplit("/", 1)[1], shown_as(where.rsplit("/", 1)[1]), b""
+    else:
+        name, where, public = await find(http, address, taking_part=False)
+        found = signing.key_id(public)
     if found == me.id:
         raise PairingError("That's this server itself.")
     row = await db.get(OpenServer, found)
     if row is None:
+        # (Its key isn't known yet when it's blocked by an echo address: nor needed.)
         row = OpenServer(key_id=found, public_key=signing.b64(public), name=name, address=where)
         db.add(row)
         await db.flush()
@@ -432,8 +474,12 @@ async def _read_starting(db: AsyncSession, http: httpx.AsyncClient) -> list[dict
 
 
 def good_address(value: str) -> str:
-    """An address of a server of the open network: https, a host, tidied. PairingError
-    otherwise."""
+    """An address of a server of the open network: https, a host, tidied; or an echo
+    address (spec page 7). PairingError otherwise."""
+    if echo.is_echo(value.strip()):
+        if (found := echo.where(value.strip())) is None:
+            raise PairingError("That isn't an echo address: echo://<the echo>/<key id>.")
+        return f"{echo.SCHEME}://{found[0]}/{found[1]}"
     where = pairing.address(value)
     if urlsplit(where).scheme != "https" and not trial():
         raise PairingError("A server of humpback.network has an https:// address.")
@@ -454,16 +500,22 @@ async def _public_host(host: str) -> str:
 def client() -> httpx.AsyncClient:
     """For requests to servers this one only knows from others: every host is checked to be
     on the public internet and connected to as checked. Close it after use."""
+
+    # (Echo addresses go through the echo, while this process is connected to one.)
+    def through(other: httpx.AsyncBaseTransport) -> httpx.AsyncBaseTransport:
+        link = echo.connected
+        return Counted(echo.Transport(link, other) if link is not None else other)
+
     if trial():
         log.warning("open network: a trial (OPEN_NETWORK_TRIAL): private addresses are asked")
         return httpx.AsyncClient(
-            transport=Counted(httpx.AsyncHTTPTransport()),
+            transport=through(httpx.AsyncHTTPTransport()),
             headers={"User-Agent": f"Humpback/{__version__}"},
             timeout=pairing.TIMEOUT,
             follow_redirects=False,
         )
     return httpx.AsyncClient(
-        transport=Counted(fetch.GuardedTransport(_public_host)),
+        transport=through(fetch.GuardedTransport(_public_host)),
         headers={"User-Agent": f"Humpback/{__version__}"},
         timeout=pairing.TIMEOUT,
         follow_redirects=False,
@@ -496,7 +548,7 @@ async def find(
     `taking_part` False): (name, address, the key it takes part with). With `paired`, only
     if its own key (the one it's paired by) has that id. PairingError otherwise."""
     where = good_address(address)
-    host = urlsplit(where).hostname
+    host = shown_as(where.rsplit("/", 1)[1]) if echo.is_echo(where) else urlsplit(where).hostname
     try:
         got = await http.get(f"{where}{pairing.WELL_KNOWN}")
         got.raise_for_status()
@@ -505,9 +557,19 @@ async def find(
         said = got.json()
         if not isinstance(said, dict):
             raise ValueError("not an object")
-        name, _, own = pairing._checked({**said, "address": where})
-        public = _network_key(said, own)
-    except (httpx.HTTPError, ValueError, BadSignature) as exc:
+        if echo.is_echo(where):
+            # Through an echo a server shows its network key alone, under the id it's
+            # reached by, and no name.
+            own = public = signing.unb64(str(said["key"]))
+            name = shown_as(where.rsplit("/", 1)[1])
+            if signing.key_id(public) != where.rsplit("/", 1)[1] or said.get("key_id") != (
+                signing.key_id(public)
+            ):
+                raise ValueError("another key than the one it's reached by")
+        else:
+            name, _, own = pairing._checked({**said, "address": where})
+            public = _network_key(said, own)
+    except (httpx.HTTPError, ValueError, KeyError, BadSignature) as exc:
         raise PairingError(f"{host} didn't answer as a Humpback server.") from exc
     if paired is not None and signing.key_id(own) != paired:
         raise PairingError(f"{name} has another key than the one it's paired by.")
@@ -545,7 +607,21 @@ async def add(
         db.add(row)
     row.name, row.address, row.neighbour = name, where, neighbour
     row.silent, row.busy_until = 0, None
+    row.echo_group = await _echo_group(where)
     return row
+
+
+async def _echo_group(address: str) -> str | None:
+    """For a server reached through an echo: the network it connects from, as the echo
+    tells it apart (spec page 13)."""
+    link, found = echo.connected, echo.where(address)
+    if link is None or found is None:
+        return None
+    try:
+        there = await link.look(found[1])
+    except echo.EchoError:
+        return None
+    return there.group if there is not None else None
 
 
 async def also_met(db: AsyncSession, paired: set[str]) -> set[str]:
@@ -631,8 +707,9 @@ async def meet(
     reached = [n for n in mine if n.last_reached_at is not None and n.key_id != signer]
     await spend(db, 0)
     # (Its records, and those it passes on, are asked for after: humpback.federation.records.)
+    said = await us(db, settings, me)
     return {
-        "name": await keys.name(db, settings),
+        **({"name": said["name"]} if "name" in said else {}),
         "key_id": me.id,
         "servers": [
             {"address": n.address, "key_id": n.key_id} for n in rounds.pass_on(reached, rng)
@@ -661,7 +738,7 @@ class _Met(BaseModel):
 async def _ask(
     http: httpx.AsyncClient,
     settings: Settings,
-    name: str,
+    said: dict[str, str],
     me: OurKey,
     server: OpenServer,
     rng: random.Random,
@@ -669,9 +746,7 @@ async def _ask(
     """Compare notes with one neighbour: what it said, or None when it didn't
     answer as it should (noted on its row: left alone for a while, longer each time)."""
     now = utcnow()
-    body = json.dumps(
-        {"name": name, "address": settings.app_url, "key": signing.b64(me.public)}
-    ).encode()
+    body = json.dumps(said).encode()
     headers = signing.sign(me.private, me.id, method="POST", path=MEET, body=body, to=server.key_id)
     try:
         got = await http.post(
@@ -703,6 +778,45 @@ async def _ask(
         return None
     server.silent, server.busy_until, server.last_reached_at = 0, None, now
     return met
+
+
+WAITING_KEY = "open_network.waiting"
+MOST_WAITING = 20
+
+
+async def waiting(db: AsyncSession) -> dict[str, Any]:
+    """Echo addresses an admin gave, for the network container to look up at its next round
+    (the web app can't reach the echo), and what went wrong with the last that failed."""
+    kept = await get_instance_value(db, WAITING_KEY)
+    kept = kept if isinstance(kept, dict) else {}
+    addresses = kept.get("addresses")
+    return {
+        "addresses": [str(a) for a in addresses] if isinstance(addresses, list) else [],
+        "problem": kept.get("problem") if isinstance(kept.get("problem"), str) else None,
+    }
+
+
+async def wait_for(db: AsyncSession, address: str) -> None:
+    """An echo address an admin gave: looked up at the network container's next round. The
+    caller commits. PairingError when it isn't one."""
+    where = good_address(address)
+    kept = await waiting(db)
+    others = [a for a in kept["addresses"] if a != where]
+    addresses = [*others[-(MOST_WAITING - 1) :], where]
+    await put_instance_value(db, WAITING_KEY, {"addresses": addresses, "problem": None})
+
+
+async def _add_waiting(db: AsyncSession, http: httpx.AsyncClient, me: OurKey) -> None:
+    kept = await waiting(db)
+    problem = kept["problem"]
+    for address in kept["addresses"]:
+        try:
+            await add(db, http, me, address)
+        except PairingError as exc:
+            problem = f"{address}: {exc}"
+            log.info("open network: %s", problem)
+    if kept["addresses"]:
+        await put_instance_value(db, WAITING_KEY, {"addresses": [], "problem": problem})
 
 
 async def _fill(db: AsyncSession, http: httpx.AsyncClient, me: OurKey, rng: random.Random) -> None:
@@ -765,6 +879,7 @@ async def round_(
     # The day's budget spent: nobody is asked until tomorrow.
     if not (await left_today(db))[0]:
         return out
+    await _add_waiting(db, http, me)  # (echo addresses an admin gave)
     mine = await _neighbours(db)
     if len(mine) < rounds.NEIGHBOURS:
         await _fill(db, http, me, rng)
@@ -773,7 +888,7 @@ async def round_(
     by_id = {n.key_id: n for n in mine}
     now = utcnow()
     busy = {n.key_id: n.busy_until.timestamp() for n in mine if n.busy_until is not None}
-    name = await keys.name(db, settings)
+    ours = await us(db, settings, me)
     from humpback.federation import (  # (built on this)
         album_ratings,
         census,
@@ -794,7 +909,7 @@ async def round_(
     await gigs.own(db, me)  # (...and the gigs its people share)
     for key_id in rounds.pick(list(by_id), busy, now.timestamp(), rng):
         out["asked"] += 1
-        met = await _ask(http, settings, name, me, by_id[key_id], rng)
+        met = await _ask(http, settings, ours, me, by_id[key_id], rng)
         if met is None:
             continue
         told = met.servers

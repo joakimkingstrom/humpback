@@ -8549,9 +8549,10 @@ export interface paths {
         get: operations["open_overview_api_federation_open_get"];
         /**
          * Open Change
-         * @description Take part in the open network, or stop. Stopping keeps the servers learnt of, for
-         *     when it's turned on again. Taking part makes this server's address known to servers
-         *     nobody here has paired with.
+         * @description Take part in the open network, or stop; and how other servers reach this one: through
+         *     the echo, by its network key alone, or at its address (which taking part then makes
+         *     known to servers nobody here has paired with). Stopping keeps the servers learnt of,
+         *     for when it's turned on again. A half left out stays as it is.
          */
         put: operations["open_change_api_federation_open_put"];
         post?: never;
@@ -16284,7 +16285,12 @@ export interface components {
         /** OpenNetworkIn */
         OpenNetworkIn: {
             /** On */
-            on: boolean;
+            on?: boolean | null;
+            /**
+             * Through Echo
+             * @description Be reached through the echo, by the network key alone.
+             */
+            through_echo?: boolean | null;
         };
         /**
          * OpenNetworkOut
@@ -16295,9 +16301,26 @@ export interface components {
             on: boolean;
             /**
              * Can
-             * @description This server's own address is https, as taking part needs.
+             * @description It can take part as chosen: through the echo, with ECHO_URL set; at its address, when that's https.
              */
             can: boolean;
+            /**
+             * Through Echo
+             * @description Other servers reach it through the echo, by its network key alone, never learning its address or name; else at its address.
+             * @default true
+             */
+            through_echo: boolean;
+            /**
+             * Echo
+             * @description The echo's host (ECHO_URL), if any.
+             */
+            echo?: string | null;
+            /**
+             * Echo Address
+             * @description Where other servers reach this one through the echo, for giving to them.
+             */
+            echo_address?: string | null;
+            waiting?: components["schemas"]["OpenWaitingOut"];
             /**
              * Known
              * @description Servers known of, the neighbours among them.
@@ -16497,6 +16520,19 @@ export interface components {
              * @default 0
              */
             ratings: number;
+        };
+        /**
+         * OpenWaitingOut
+         * @description Echo addresses given here, waiting for the network container's next round.
+         */
+        OpenWaitingOut: {
+            /** Addresses */
+            addresses?: string[];
+            /**
+             * Problem
+             * @description Why the last that failed did.
+             */
+            problem?: string | null;
         };
         /**
          * OtherPlaylistOut

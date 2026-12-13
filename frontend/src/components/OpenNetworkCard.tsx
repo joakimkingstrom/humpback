@@ -84,11 +84,30 @@ export function OpenNetworkCard({ className = '' }: { className?: string }) {
       <div className="space-y-3 text-sm">
         <SwitchRow
           label="Take part in humpback.network"
-          help="Humpback servers that find each other without being paired, so that what one has looked up the others needn’t. Your library is never shared this way, and nothing these servers say is believed without being checked. Taking part makes this server’s address and name known to servers nobody here has paired with. Turning it off keeps the servers it learnt of, for when it’s turned on again."
+          help={`Humpback servers that find each other without being paired, so that what one has looked up the others needn’t. Your library is never shared this way, and nothing these servers say is believed without being checked. ${
+            now.through_echo
+              ? 'Through the echo, servers nobody here has paired with know this one by its network key alone: never its address or name.'
+              : 'Taking part makes this server’s address and name known to servers nobody here has paired with.'
+          } Turning it off keeps the servers it learnt of, for when it’s turned on again.`}
           on={now.on}
-          onChange={(on) => set.mutate(on)}
+          onChange={(on) => set.mutate({ on })}
           disabled={set.isPending || (!now.on && !now.can)}
         />
+        <SwitchRow
+          label="Reached through the echo"
+          help={`Other servers reach this one through the echo${now.echo ? ` (${now.echo})` : ''}, which passes on sealed messages it can’t read: they never learn this server’s address or name, and no port needs opening. Off: they reach it at its own address, which taking part then makes known, with its name.`}
+          on={now.through_echo}
+          onChange={(through_echo) => set.mutate({ through_echo })}
+          disabled={set.isPending}
+        />
+        {now.on && now.echo_address && (
+          <p className="text-muted">
+            <Help text="Give it to the admin of another server that takes part, so theirs can find this one.">
+              This server’s echo address
+            </Help>
+            : <code className="break-all">{now.echo_address}</code>
+          </p>
+        )}
         {now.trial && (
           <Notice tone="warn">
             This is a trial (OPEN_NETWORK_TRIAL is set): servers at private and http addresses may take part. Never leave it set on a real
@@ -101,7 +120,13 @@ export function OpenNetworkCard({ className = '' }: { className?: string }) {
             <code>docker compose up -d network</code>.
           </Notice>
         )}
-        {!now.can && !now.on && <Notice>Taking part needs an https address for this server (APP_URL).</Notice>}
+        {!now.can && !now.on && (
+          <Notice>
+            {now.through_echo
+              ? 'Taking part through the echo needs an echo to connect to (ECHO_URL).'
+              : 'Taking part at this server’s address needs an https address for it (APP_URL).'}
+          </Notice>
+        )}
         {set.isError && <Notice tone="error">{errorMessage(set.error)}</Notice>}
         {!now.on && now.known > 0 && (
           <div className="flex flex-wrap items-center gap-3">
@@ -250,7 +275,7 @@ export function OpenNetworkCard({ className = '' }: { className?: string }) {
             >
               <label className="min-w-0 flex-1">
                 <span className="mb-1 block font-medium">
-                  <Help text="A paired server that takes part is found by itself. To start from another, give its address.">
+                  <Help text="A paired server that takes part is found by itself. To start from another, give its address, or its echo address (echo://…) if it takes part through the echo.">
                     A server that takes part
                   </Help>
                 </span>
@@ -277,6 +302,12 @@ export function OpenNetworkCard({ className = '' }: { className?: string }) {
               </Tooltip>
             </form>
             {add.isError && <Notice tone="error">{errorMessage(add.error)}</Notice>}
+            {(now.waiting?.addresses?.length ?? 0) > 0 && (
+              <p className="text-muted">
+                {`Looked up through the echo at the next round: ${now.waiting?.addresses?.join(', ')}`}
+              </p>
+            )}
+            {now.waiting?.problem && <Notice tone="warn">{now.waiting.problem}</Notice>}
             {blockAddress.isError && <Notice tone="error">{errorMessage(blockAddress.error)}</Notice>}
             <form
               className="flex flex-wrap items-end gap-2"

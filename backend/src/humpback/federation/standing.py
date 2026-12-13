@@ -107,7 +107,7 @@ from humpback.db.models import (
     Said,
 )
 from humpback.db.models.base import utcnow
-from humpback.federation import keys, metadata, open_network, pairing, rounds, signing
+from humpback.federation import echo, metadata, open_network, pairing, rounds, signing
 from humpback.federation.keys import OurKey
 from humpback.federation.pairing import PairingError
 
@@ -372,7 +372,7 @@ async def _keep(
 async def _ask(
     http: httpx.AsyncClient,
     settings: Settings,
-    name: str,
+    us: dict[str, str],
     me: OurKey,
     server: OpenServer,
     which: int,
@@ -382,7 +382,7 @@ async def _ask(
     """One page of a bucket from a server: its answer, or None when it gave none (busy is
     noted on its row, as at a meeting)."""
     said: dict[str, Any] = {
-        "name": name, "address": settings.app_url, "key": signing.b64(me.public),
+        **us,
         "bucket": which,
     }  # fmt: skip
     if after is not None:
@@ -450,14 +450,14 @@ async def take(
     due = sorted((b for b in want if state(b)[0] < 2), key=lambda b: (state(b)[0], rng.random()))
     if not due:
         return 0
-    name = await keys.name(db, settings)
+    us = await open_network.us(db, settings, me)
     kept = got = asks = 0
     try:
         for which in due:
             after = state(which)[1]
             while asks < FOLLOWS and got < PAGES * metadata.PAGE:
                 asks += 1
-                answer = await _ask(http, settings, name, me, server, which, after, rng)
+                answer = await _ask(http, settings, us, me, server, which, after, rng)
                 if answer is None:
                     raise _Enough
                 body, signature, given, after = _read(server, answer, which, after)
@@ -662,6 +662,8 @@ SHARED_NAMES = frozenset(
 def site_of(address: str) -> str | None:
     """Whose name a server's address is under: `music.example.org` and `two.example.org`
     are both `example.org`'s. None for an address that's a number."""
+    if echo.is_echo(address):
+        return None  # (the echo's name: anybody's)
     host = (urlsplit(address).hostname or "").lower().rstrip(".")
     try:
         ipaddress.ip_address(host)
@@ -676,9 +678,20 @@ def site_of(address: str) -> str | None:
     return ".".join(labels[-3:]) if base in SHARED_NAMES and len(labels) > 2 else base
 
 
+async def _network(server: OpenServer) -> str | None:
+    """The network a server is on: by its address, or reached through an echo, by the
+    group the echo puts it in (none: it can't be told)."""
+    if not echo.is_echo(server.address):
+        return await network_of(server.address)
+    if open_network.trial():
+        return server.key_id  # (a trial's servers connect from one machine)
+    return f"echo:{server.echo_group}" if server.echo_group else None
+
+
 async def unrelated(servers: Iterable[OpenServer]) -> dict[str, str | None]:
     """Which of these servers can count as unrelated, for agreement: key → a group. Servers
-    are one group when they're on the same network (`network_of`) or under the same name
+    are one group when they're on the same network (`network_of`, or the echo's group for
+    one reached through an echo) or under the same name
     (`site_of`), and so are servers linked through a third (same network as one, same name
     as another). None: a server whose network can't be told, which counts for nothing.
 
@@ -686,7 +699,7 @@ async def unrelated(servers: Iterable[OpenServer]) -> dict[str, str | None]:
     networks under different names look unrelated here: what holds those back is that each
     must earn standing by itself, over weeks, and loses it for all at the first mismatch."""
     found = list(servers)
-    net = {s.key_id: await network_of(s.address) for s in found}
+    net = {s.key_id: await _network(s) for s in found}
     if open_network.trial():
         return net  # (a trial's servers are told apart by their ports alone)
     group = {s.key_id: s.key_id for s in found}

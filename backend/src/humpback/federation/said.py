@@ -54,7 +54,7 @@ from humpback.db.models import (
     Tag,
 )
 from humpback.db.models.base import utcnow
-from humpback.federation import keys, open_network, signing, standing
+from humpback.federation import open_network, signing, standing
 from humpback.federation.keys import OurKey
 
 log = logging.getLogger(__name__)
@@ -303,10 +303,8 @@ async def take(
     if not open_:
         return 0
     which = max(open_, key=lambda b: (counts[b], rng.random()))
-    name = await keys.name(db, settings)
-    body = json.dumps(
-        {"name": name, "address": settings.app_url, "key": signing.b64(me.public), "bucket": which}
-    ).encode()
+    us = await open_network.us(db, settings, me)
+    body = json.dumps({**us, "bucket": which}).encode()
     headers = signing.sign(me.private, me.id, method="POST", path=PATH, body=body, to=server.key_id)
     try:
         got = await http.post(

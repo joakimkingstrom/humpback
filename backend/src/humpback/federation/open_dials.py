@@ -40,7 +40,7 @@ from humpback.config import Settings
 from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import NetworkDial, OpenServer, Peer, SonicImport
 from humpback.db.models.base import utcnow
-from humpback.federation import keys, open_analysis, open_network, signing, standing
+from humpback.federation import open_analysis, open_network, signing, standing
 from humpback.federation.keys import OurKey
 
 log = logging.getLogger(__name__)
@@ -192,10 +192,8 @@ async def take(
             return 0
     except ValueError:
         pass
-    name = await keys.name(db, settings)
-    body = json.dumps(
-        {"name": name, "address": settings.app_url, "key": signing.b64(me.public)}
-    ).encode()
+    us = await open_network.us(db, settings, me)
+    body = json.dumps({**us}).encode()
     headers = signing.sign(me.private, me.id, method="POST", path=PATH, body=body, to=server.key_id)
     try:
         got = await http.post(

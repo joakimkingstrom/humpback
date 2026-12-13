@@ -664,11 +664,11 @@ async def test_the_days_budget_for_the_open_network(app: FastAPI, plex: FakePlex
 
 async def test_a_trial_lets_private_addresses_take_part(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = get_settings()
-    assert not open_network.trial() and not open_network.can(settings)
+    assert not open_network.trial() and not open_network.can(settings, False)
     with pytest.raises(PairingError, match="https"):
         open_network.good_address("http://127.0.0.1:8101")
     monkeypatch.setattr(settings, "open_network_trial", True)
-    assert open_network.trial() and open_network.can(settings)
+    assert open_network.trial() and open_network.can(settings, False)
     assert open_network.good_address("http://127.0.0.1:8101") == "http://127.0.0.1:8101"
     # (Its servers are all on one network: each address counts as its own.)
     assert await standing.network_of("http://127.0.0.1:8101") == "127.0.0.1:8101"

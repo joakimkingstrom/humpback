@@ -148,6 +148,12 @@ async def network(db: AsyncSession, cipher: TokenCipher) -> NetworkKey:
     )
 
 
+async def network_id(db: AsyncSession) -> str | None:
+    """The network key's id, if there is one yet (read without the secret)."""
+    kept = await _get(db, NETWORK)
+    return key_id(unb64(kept["public"])) if kept is not None else None
+
+
 def box_signed(public: bytes, box_public: bytes, signature: bytes) -> bool:
     """Whether a box key was signed by the network key it comes with."""
     try:

@@ -13,6 +13,7 @@ import json
 import logging
 import math
 from typing import Annotated, Any
+from urllib.parse import urlsplit
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
@@ -38,6 +39,7 @@ from humpback.api.schemas import (
     OpenServerIn,
     OpenServerOut,
     OpenTextsOut,
+    OpenWaitingOut,
     PairIn,
     PeerChange,
     PeerExchangeIn,
@@ -56,6 +58,7 @@ from humpback.db.models import AgreedClaim, OpenServer, Peer, PeerGrant, PeerInv
 from humpback.federation import album_ratings as network_ratings
 from humpback.federation import (
     census,
+    echo,
     friends,
     friends_analysis,
     friends_dials,
@@ -97,7 +100,11 @@ async def describe(db: DbDep, settings: SettingsDep, cipher: CipherDep) -> dict[
     (with the key before it, vouching for this one, when it's been changed). While it takes
     part in humpback.network, also the key it's known by there."""
     said = await pairing.described(db, settings, cipher)
-    if await open_network.is_on(db):
+    # (Reached through the echo instead, it says nothing of it here: that would tie its
+    # network key to this address and name.)
+    if await open_network.is_on(db) and not (
+        settings.echo_url and await open_network.through_echo(db)
+    ):
         said["supports"] = [*said["supports"], open_network.OPEN]
         said["network"] = open_network.network_said(await keys.network(db, cipher))
     await db.commit()  # (the key is made the first time it's asked for)
@@ -763,13 +770,21 @@ async def _open_out(db: DbDep, settings: SettingsDep) -> OpenNetworkOut:
     )
     mb, asks = await open_network.budget(db)
     start = await open_network.starting_list(db)
+    through = await open_network.through_echo(db)
+    network_id = await keys.network_id(db)
     return OpenNetworkOut(
         agreed=sum(levels.values()),
         established=levels.get(standing.ESTABLISHED, 0),
         on=await open_network.is_on(db),
-        can=open_network.can(settings),
+        can=open_network.can(settings, through),
+        through_echo=through,
+        echo=urlsplit(settings.echo_url).netloc if settings.echo_url else None,
+        echo_address=echo.address(settings.echo_url, network_id)
+        if settings.echo_url and network_id and through
+        else None,
         trial=settings.open_network_trial,
         container=await open_network.container_running(db),
+        waiting=OpenWaitingOut(**await open_network.waiting(db)),
         mb_a_day=mb,
         used_mb=round(await open_network.used_today(db) / 1_000_000, 1),
         requests_a_day=asks,
@@ -813,15 +828,26 @@ async def open_overview(db: DbDep, settings: SettingsDep, _: AdminDep) -> OpenNe
 async def open_change(
     body: OpenNetworkIn, db: DbDep, settings: SettingsDep, cipher: CipherDep, _: AdminDep
 ) -> OpenNetworkOut:
-    """Take part in the open network, or stop. Stopping keeps the servers learnt of, for
-    when it's turned on again. Taking part makes this server's address known to servers
-    nobody here has paired with."""
-    if body.on and not open_network.can(settings):
+    """Take part in the open network, or stop; and how other servers reach this one: through
+    the echo, by its network key alone, or at its address (which taking part then makes
+    known to servers nobody here has paired with). Stopping keeps the servers learnt of,
+    for when it's turned on again. A half left out stays as it is."""
+    through = (
+        body.through_echo if body.through_echo is not None else await open_network.through_echo(db)
+    )
+    on = body.on if body.on is not None else await open_network.is_on(db)
+    if on and not open_network.can(settings, through):
         raise HTTPException(
-            status.HTTP_409_CONFLICT, "Taking part needs an https address for this server."
+            status.HTTP_409_CONFLICT,
+            "Taking part through the echo needs ECHO_URL."
+            if through
+            else "Taking part at this server's address needs an https address (APP_URL).",
         )
-    await open_network.set_on(db, body.on)
-    if body.on:
+    if body.through_echo is not None:
+        await open_network.set_through_echo(db, body.through_echo)
+    if body.on is not None:
+        await open_network.set_on(db, body.on)
+    if on:
         await keys.network(db, cipher)  # (the key it takes part with, made now)
     await db.commit()
     return await _open_out(db, settings)
@@ -1047,8 +1073,12 @@ async def open_add(
         raise HTTPException(status.HTTP_409_CONFLICT, "Turn humpback.network on first.")
     me = await keys.network(db, cipher)
     try:
-        async with open_network.client() as guarded:
-            await open_network.add(db, guarded, me, body.address)
+        if echo.is_echo(body.address.strip()):
+            # (Only the network container reaches the echo: looked up at its next round.)
+            await open_network.wait_for(db, body.address)
+        else:
+            async with open_network.client() as guarded:
+                await open_network.add(db, guarded, me, body.address)
     except PairingError as exc:
         await db.rollback()
         raise _failed(exc) from exc

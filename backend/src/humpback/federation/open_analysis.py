@@ -65,7 +65,7 @@ from humpback.db.models import (
     TrackAnalysis,
 )
 from humpback.db.models.base import utcnow
-from humpback.federation import analysis, friends, keys, open_network, signing, standing
+from humpback.federation import analysis, friends, open_network, signing, standing
 from humpback.federation.keys import OurKey
 
 log = logging.getLogger(__name__)
@@ -330,15 +330,13 @@ class _Given(BaseModel):
 async def _post(
     http: httpx.AsyncClient,
     settings: Settings,
-    name: str,
+    us: dict[str, str],
     me: OurKey,
     server: OpenServer,
     said: dict[str, Any],
     at_most: int,
 ) -> bytes | None:
-    body = json.dumps(
-        {"name": name, "address": settings.app_url, "key": signing.b64(me.public), **said}
-    ).encode()
+    body = json.dumps({**us, **said}).encode()
     headers = signing.sign(me.private, me.id, method="POST", path=PATH, body=body, to=server.key_id)
     try:
         got = await http.post(
@@ -433,8 +431,8 @@ async def take(
     if not open_:
         return 0
     which = max(open_, key=lambda b: (len(by_bucket[b]), rng.random()))
-    name = await keys.name(db, settings)
-    listed = await _post(http, settings, name, me, server, {"bucket": which}, LIST_AT_MOST)
+    us = await open_network.us(db, settings, me)
+    listed = await _post(http, settings, us, me, server, {"bucket": which}, LIST_AT_MOST)
     if listed is None:
         return 0
     try:
@@ -470,7 +468,7 @@ async def take(
     for start in range(0, min(len(ask), A_MEETING * PAGE), PAGE):
         part = ask[start : start + PAGE]
         answer = await _post(
-            http, settings, name, me, server, {"want": part, "models": going_by}, READ_AT_MOST
+            http, settings, us, me, server, {"want": part, "models": going_by}, READ_AT_MOST
         )
         if answer is None:
             break

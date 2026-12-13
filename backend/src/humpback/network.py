@@ -44,13 +44,14 @@ LOOK_EVERY = 60  # seconds between looks at whether this server takes part
 
 
 def itself(me: OurKey) -> bytes:
-    """What this server says of itself through an echo (spec page 1, as the network key)."""
+    """What this server says of itself through an echo (spec page 13): the network key, and
+    that it takes part (it's connected only while it does)."""
     return json.dumps(
         {
             "humpback": __version__,
             "key": signing.b64(me.public),
             "key_id": me.id,
-            "supports": ["echo"],
+            "supports": ["echo", "open"],
         }
     ).encode()
 
@@ -167,7 +168,12 @@ async def _linked(settings: Settings, off: asyncio.Event) -> None:
         app.state.http = http
         app.state.stream_http = stream_http
         log.info("network: this server is %s on the network", me.id)
-        await echo.Link(settings.echo_url, me, serving(inner, me)).run(off)
+        link = echo.Link(settings.echo_url, me, serving(inner, me))
+        echo.connected = link  # (the rounds ask servers at echo addresses through it)
+        try:
+            await link.run(off)
+        finally:
+            echo.connected = None
 
 
 async def run(settings: Settings) -> None:

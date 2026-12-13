@@ -205,11 +205,32 @@ class StartingListOut(BaseModel):
     problem: str | None = None
 
 
+class OpenWaitingOut(BaseModel):
+    """Echo addresses given here, waiting for the network container's next round."""
+
+    addresses: list[str] = Field(default_factory=list)
+    problem: str | None = Field(default=None, description="Why the last that failed did.")
+
+
 class OpenNetworkOut(BaseModel):
     """Taking part in the open network: servers finding each other without being paired."""
 
     on: bool
-    can: bool = Field(description="This server's own address is https, as taking part needs.")
+    can: bool = Field(
+        description="It can take part as chosen: through the echo, with ECHO_URL set; at its "
+        "address, when that's https."
+    )
+    through_echo: bool = Field(
+        default=True,
+        description="Other servers reach it through the echo, by its network key alone, never "
+        "learning its address or name; else at its address.",
+    )
+    echo: str | None = Field(default=None, description="The echo's host (ECHO_URL), if any.")
+    echo_address: str | None = Field(
+        default=None,
+        description="Where other servers reach this one through the echo, for giving to them.",
+    )
+    waiting: OpenWaitingOut = Field(default_factory=OpenWaitingOut)
     known: int = Field(description="Servers known of, the neighbours among them.")
     servers: list[OpenServerOut] = Field(description="The neighbours, and servers stopped.")
     agreed: int = Field(description="Answers three servers with standing agree on.")
@@ -372,7 +393,10 @@ class StartingListIn(BaseModel):
 
 
 class OpenNetworkIn(BaseModel):
-    on: bool
+    on: bool | None = None
+    through_echo: bool | None = Field(
+        default=None, description="Be reached through the echo, by the network key alone."
+    )
 
 
 class OpenServerIn(BaseModel):

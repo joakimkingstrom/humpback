@@ -36,8 +36,12 @@ const liar = {
   problem: '3 of the 9 answers checked weren’t what the source says.',
 }
 
-function serve(start: { on: boolean; can: boolean }) {
+function serve(start: { on: boolean; can: boolean; through_echo?: boolean }) {
   const state = {
+    through_echo: false,
+    echo: 'echo.humpback.network',
+    echo_address: null as string | null,
+    waiting: { addresses: [] as string[], problem: null as string | null },
     ...start,
     known: 0,
     servers: [] as (typeof other)[],
@@ -57,7 +61,11 @@ function serve(start: { on: boolean; can: boolean }) {
       const call = `${input.method} ${new URL(input.url).pathname}`
       const body = input.method === 'GET' ? undefined : await input.json().catch(() => undefined)
       calls.push({ call, body })
-      if (call === 'PUT /api/federation/open') state.on = body.on
+      if (call === 'PUT /api/federation/open') {
+        if (body.on !== undefined) state.on = body.on
+        if (body.through_echo !== undefined) state.through_echo = body.through_echo
+        state.echo_address = state.on && state.through_echo ? `echo://echo.humpback.network/${'c'.repeat(32)}` : null
+      }
       if (call === 'PUT /api/federation/open/budget') Object.assign(state, body)
       if (call === 'PUT /api/federation/open/starting-list')
         state.starting_list = { url: body.url || null, read_at: '2026-12-13T01:00:00Z', servers: 7, problem: null }
@@ -71,7 +79,9 @@ function serve(start: { on: boolean; can: boolean }) {
         state.servers = []
         state.known = 0
       }
-      if (call === 'POST /api/federation/open/servers') {
+      if (call === 'POST /api/federation/open/servers' && body.address.startsWith('echo://')) {
+        state.waiting = { addresses: [body.address], problem: null }
+      } else if (call === 'POST /api/federation/open/servers') {
         if (!body.address.startsWith('https://')) return json({ detail: 'A server of humpback.network has an https:// address.' }, 400)
         state.servers = [other, liar]
         state.known = 3
@@ -156,5 +166,34 @@ it('is off until it’s turned on, and says what taking part makes known', async
 it('can’t be turned on without an https address of the server’s own', async () => {
   serve({ on: false, can: false })
   expect(await screen.findByRole('switch', { name: 'Take part in humpback.network' })).toBeDisabled()
-  expect(screen.getByText(/needs an https address for this server/)).toBeInTheDocument()
+  expect(screen.getByText(/needs an https address for it/)).toBeInTheDocument()
+})
+
+it('is reached through the echo by its network key alone, if the admin likes', async () => {
+  const calls = serve({ on: false, can: true, through_echo: true })
+  const part = await screen.findByRole('switch', { name: 'Take part in humpback.network' })
+  expect(await helpOf('Take part in humpback.network')).toMatch(/network key alone: never its address or name/)
+  expect(await helpOf('Reached through the echo')).toMatch(/\(echo\.humpback\.network\)/)
+  fireEvent.click(part)
+  // Its echo address, for giving to another server's admin.
+  expect(await screen.findByText(`echo://echo.humpback.network/${'c'.repeat(32)}`)).toBeInTheDocument()
+  // An echo address given is looked up at the network container's next round.
+  fireEvent.change(screen.getByLabelText('A server that takes part'), {
+    target: { value: `echo://echo.humpback.network/${'d'.repeat(32)}` },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  expect(await screen.findByText(/Looked up through the echo at the next round: echo:\/\//)).toBeInTheDocument()
+  // Reached at its address instead.
+  fireEvent.click(screen.getByRole('switch', { name: 'Reached through the echo' }))
+  await waitFor(() => expect(screen.queryByText(/This server’s echo address/)).not.toBeInTheDocument())
+  expect(calls.filter((c) => c.call === 'PUT /api/federation/open').map((c) => c.body)).toEqual([
+    { on: true },
+    { through_echo: false },
+  ])
+})
+
+it('says what taking part through the echo needs', async () => {
+  serve({ on: false, can: false, through_echo: true })
+  expect(await screen.findByRole('switch', { name: 'Take part in humpback.network' })).toBeDisabled()
+  expect(screen.getByText(/needs an echo to connect to \(ECHO_URL\)/)).toBeInTheDocument()
 })

@@ -125,7 +125,9 @@ export function useOpenNetwork() {
   return useQuery({ queryKey: openKey, queryFn: () => unwrap(api.GET('/api/federation/open')) })
 }
 
-export const useSetOpenNetwork = () => useChange((on: boolean) => unwrap(api.PUT('/api/federation/open', { body: { on } })))
+/** Take part or stop, and how other servers reach this one (a half left out stays). */
+export const useSetOpenNetwork = () =>
+  useChange((body: { on?: boolean; through_echo?: boolean }) => unwrap(api.PUT('/api/federation/open', { body })))
 
 const censusKey = ['federation', 'census'] as const
 

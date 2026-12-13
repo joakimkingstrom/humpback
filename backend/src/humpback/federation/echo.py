@@ -25,6 +25,7 @@ import base64
 import json
 import logging
 import random
+import re
 import secrets
 import struct
 from collections.abc import Awaitable, Callable
@@ -49,6 +50,8 @@ MOST_SEALED = 8 * 1024 * 1024
 ASK_TIMEOUT = 60.0
 LOOK_TIMEOUT = 10.0
 SCHEME = "echo"
+KEY_ID = re.compile(r"^[0-9a-f]{32}$")
+ECHO_ADDRESS = re.compile(r"^echo://([A-Za-z0-9.-]{1,253}(?::[0-9]{1,5})?)/([0-9a-f]{32})$")
 SUITE = hpke.Suite(hpke.KEM.X25519, hpke.KDF.HKDF_SHA256, hpke.AEAD.CHACHA20_POLY1305)
 
 
@@ -196,6 +199,7 @@ class Found:
     key_id: str
     public: bytes
     box_public: bytes
+    group: str | None = None  # the network it connects from, as the echo tells it apart
 
 
 class Socket(Protocol):
@@ -369,7 +373,9 @@ class Link:
                 public = box = signature = b""
             good = signing.key_id(public) == key_id and box_signed(public, box, signature)
             if good:
-                self._known[key_id] = Found(key_id, public, box)
+                group = found.get("group")
+                group = group if isinstance(group, str) and len(group) <= 64 else None
+                self._known[key_id] = Found(key_id, public, box, group)
             waiting = self._looked.pop(key_id, None)
             if waiting is not None and not waiting.done():
                 if good:
@@ -443,13 +449,30 @@ class Link:
 # --- asking as anywhere else -------------------------------------------------------------------
 
 
-def address(key_id: str) -> str:
-    """How a server reached through an echo is written where an address goes."""
-    return f"{SCHEME}://{key_id}"
+# The link this process has to its echo, while it has one (the network container's): what
+# humpback.network's requests to echo addresses go through.
+connected: Link | None = None
+
+
+def address(echo_url: str, key_id: str) -> str:
+    """How a server reached through an echo is written where an address goes:
+    `echo://<the echo's host>/<its network key id>` (spec page 7)."""
+    return f"{SCHEME}://{urlsplit(echo_url).netloc.lower()}/{key_id}"
+
+
+def where(address: str) -> tuple[str, str] | None:
+    """An echo address read: (the echo's host, the key id); None when it isn't one."""
+    found = ECHO_ADDRESS.match(address)
+    return (found[1].lower(), found[2]) if found else None
+
+
+def is_echo(address: str) -> bool:
+    return address.startswith(f"{SCHEME}://")
 
 
 class Transport(httpx.AsyncBaseTransport):
-    """httpx requests to `echo://<key id>/…` go through the link; anything else to `other`."""
+    """httpx requests to echo addresses (`echo://<the echo's host>/<key id>/…`) go through
+    the link, when it's to that echo; anything else to `other`."""
 
     def __init__(self, link: Link, other: httpx.AsyncBaseTransport | None = None) -> None:
         self.link, self.other = link, other
@@ -459,6 +482,11 @@ class Transport(httpx.AsyncBaseTransport):
             if self.other is None:
                 raise httpx.UnsupportedProtocol(f"only {SCHEME}:// here")
             return await self.other.handle_async_request(request)
+        host, _, rest = str(request.url).removeprefix(f"{SCHEME}://").partition("/")
+        key_id, _, rest = rest.partition("/")
+        if host.lower() != urlsplit(self.link.url).netloc.lower() or not KEY_ID.match(key_id):
+            raise httpx.ConnectError("not at the echo this server uses", request=request)
+        path = "/" + rest.partition("?")[0]
         body = await request.aread()
         headers = {
             k.decode().lower(): v.decode()
@@ -467,9 +495,9 @@ class Transport(httpx.AsyncBaseTransport):
         }
         try:
             answer = await self.link.ask(
-                request.url.host,
+                key_id,
                 request.method,
-                request.url.path,
+                path,
                 request.url.query.decode(),
                 headers,
                 body,

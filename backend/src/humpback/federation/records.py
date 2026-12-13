@@ -43,7 +43,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from humpback.config import Settings
 from humpback.db.models import CensusRecord, GigRecord, MapRecord, OpenServer
 from humpback.db.models.base import utcnow
-from humpback.federation import census, gigs, keys, open_network, signing, standing, world_map
+from humpback.federation import census, gigs, open_network, signing, standing, world_map
 from humpback.federation.keys import OurKey
 
 log = logging.getLogger(__name__)
@@ -194,15 +194,13 @@ class _Records(BaseModel):
 async def _post(
     http: httpx.AsyncClient,
     settings: Settings,
-    name: str,
+    us: dict[str, str],
     me: OurKey,
     server: OpenServer,
     said: dict[str, Any],
     at_most: int,
 ) -> bytes | None:
-    body = json.dumps(
-        {"name": name, "address": settings.app_url, "key": signing.b64(me.public), **said}
-    ).encode()
+    body = json.dumps({**us, **said}).encode()
     headers = signing.sign(me.private, me.id, method="POST", path=PATH, body=body, to=server.key_id)
     try:
         got = await http.post(
@@ -228,8 +226,8 @@ async def exchange(
     lacks or holds an older one of. Returns how many were kept. The caller commits."""
     if server.stopped_at is not None:
         return 0
-    name = await keys.name(db, settings)
-    listed = await _post(http, settings, name, me, server, {}, LIST_AT_MOST)
+    us = await open_network.us(db, settings, me)
+    listed = await _post(http, settings, us, me, server, {}, LIST_AT_MOST)
     if listed is None:
         return 0
     try:
@@ -274,7 +272,7 @@ async def exchange(
     if not wanted:
         return 0
     ask = [(kind, key_id) for _, kind, key_id in sorted(wanted)[:A_MEETING]]
-    answer = await _post(http, settings, name, me, server, {"want": ask}, READ_AT_MOST)
+    answer = await _post(http, settings, us, me, server, {"want": ask}, READ_AT_MOST)
     if answer is None:
         return 0
     try:

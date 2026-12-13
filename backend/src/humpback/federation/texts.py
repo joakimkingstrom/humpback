@@ -47,7 +47,7 @@ from humpback.config import Settings
 from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import AboutText, Album, Artist, Library, NetworkText, OpenServer, Peer
 from humpback.db.models.base import utcnow
-from humpback.federation import keys, open_network, signing, standing
+from humpback.federation import open_network, signing, standing
 from humpback.federation.keys import OurKey
 
 log = logging.getLogger(__name__)
@@ -262,15 +262,13 @@ class _Texts(BaseModel):
 async def _post(
     http: httpx.AsyncClient,
     settings: Settings,
-    name: str,
+    us: dict[str, str],
     me: OurKey,
     server: OpenServer,
     asks: dict[str, Any],
 ) -> bytes | None:
     """One signed request; the answer's body, or None (busy, refused, unreachable)."""
-    body = json.dumps(
-        {"name": name, "address": settings.app_url, "key": signing.b64(me.public), **asks}
-    ).encode()
+    body = json.dumps({**us, **asks}).encode()
     headers = signing.sign(me.private, me.id, method="POST", path=PATH, body=body, to=server.key_id)
     try:
         got = await http.post(
@@ -309,7 +307,7 @@ async def take(
     want = await wanted(db, own)
     if not want:
         return 0
-    name = await keys.name(db, settings)
+    us = await open_network.us(db, settings, me)
     asked: dict[str, Any] = dict(server.asked or {})
     again = now - dt.timedelta(days=AGAIN_DAYS)
 
@@ -326,13 +324,13 @@ async def take(
     open_ = [b for b in counts if due(b)]
     if open_:
         which = max(open_, key=lambda b: (counts[b], rng.random()))
-        got = await _post(http, settings, name, me, server, {"bucket": which})
+        got = await _post(http, settings, us, me, server, {"bucket": which})
         if got is None:
             return 0  # (busy: asked again at a later meeting)
         asked[f"t{which}"] = now.isoformat()
         server.asked = asked
         await _list(db, server, which, got, want, now)
-    return await _fetch(db, http, settings, name, me, server, want, now)
+    return await _fetch(db, http, settings, us, me, server, want, now)
 
 
 async def _list(
@@ -438,7 +436,7 @@ async def _fetch(
     db: AsyncSession,
     http: httpx.AsyncClient,
     settings: Settings,
-    name: str,
+    us: dict[str, str],
     me: OurKey,
     server: OpenServer,
     want: set[tuple[str, str]],
@@ -458,7 +456,7 @@ async def _fetch(
             break
     if not due:
         return 0
-    got = await _post(http, settings, name, me, server, {"want": [list(pair) for pair in due]})
+    got = await _post(http, settings, us, me, server, {"want": [list(pair) for pair in due]})
     try:
         texts = _Texts.model_validate_json(got).texts if got else []
     except ValidationError:
