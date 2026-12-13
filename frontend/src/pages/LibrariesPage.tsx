@@ -175,7 +175,7 @@ export const COVER_SIZES: { value: CoverPx; label: string }[] = [
   { value: 1500, label: '1500 pixels' },
   { value: 2000, label: '2000 pixels' },
   { value: 3000, label: '3000 pixels' },
-  { value: 0, label: 'As large as they are' },
+  { value: 0, label: 'Original size' },
 ]
 
 export const ARTIST_PICTURES: { value: NonNullable<Schemas['OwnLibraryIn']['artist_pictures']>; label: string }[] = [
