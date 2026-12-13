@@ -75,6 +75,33 @@ function serve(reachable = true, hasLibrary = false, peer: object = away) {
         state.peers = [{ ...peer, exchange: kinds }]
         return json(state.peers[0])
       }
+      if (call === 'GET /api/federation/census')
+        return json({
+          counted: true,
+          servers: 2,
+          paired: 1,
+          waiting: 0,
+          known: 2,
+          versions: { '1.4.0': 2 },
+          different: { tracks: 150000, albums: 12000, artists: 4000 },
+          added_up: { tracks: 160000, albums: 13000, artists: 4500 },
+          answers: 9000,
+          mine: { tracks: 101199 },
+        })
+      if (call === 'GET /api/federation/map')
+        return json({
+          shared: true,
+          world: 'f7db56be413ce4af',
+          cells: 1024,
+          tracks: 101020,
+          albums: 7400,
+          enough_here: true,
+          servers: 1,
+          paired: 1,
+          waiting: 0,
+          needed: 3,
+          gaps: [],
+        })
       if (call === 'GET /api/federation/pairings/7/grants') return json(people)
       if (call === 'POST /api/federation/pairings/7/grants') {
         if (body.person === 'toomany') return json({ detail: 'The library is already shared with 10 people, the most.' }, 409)
@@ -278,6 +305,27 @@ it('takes the gigs a paired server’s people share', async () => {
   fireEvent.click(take)
   expect(await screen.findByText('1,200 upcoming gigs from it · it shares 5,000 gigs · 40 checked, 1 not right')).toBeInTheDocument()
   expect(calls.find((c) => c.call === 'PUT /api/federation/pairings/7/exchange/gigs')?.body).toEqual({ take: true, give: null })
+})
+
+it('takes a paired server’s figures and library shape, shown while figures go between them', async () => {
+  const calls = serve(true, true, { ...away, exchange: [analysis, { ...analysis, kind: 'figures' }] })
+  const take = await screen.findByRole('switch', { name: 'Take Away’s figures and library shape' })
+  const give = screen.getByRole('switch', { name: 'Give it your figures and library shape' })
+  expect(give).toHaveAttribute('aria-checked', 'true')
+  // Given to it, so the figures and the map show, with the switches that decide what goes.
+  expect(await screen.findByText('This server and its paired servers')).toBeInTheDocument()
+  expect(await screen.findByText(/Gaps show once 3 paired servers have given their library’s shape: 1 so far/)).toBeInTheDocument()
+  fireEvent.click(take)
+  expect(await screen.findByText('both in use here · 40 checked, 1 not right')).toBeInTheDocument()
+  expect(calls.find((c) => c.call === 'PUT /api/federation/pairings/7/exchange/figures')?.body).toEqual({ take: true, give: null })
+})
+
+it('shows no figures while none go to or come from a paired server, and this server isn’t on the network', async () => {
+  const calls = serve(true, true, { ...away, exchange: [analysis, { ...analysis, kind: 'figures', give: false }] })
+  await screen.findByRole('switch', { name: 'Take Away’s figures and library shape' })
+  expect(screen.queryByText('This server and its paired servers')).not.toBeInTheDocument()
+  expect(screen.queryByText('Gaps in this library')).not.toBeInTheDocument()
+  expect(calls.some((c) => c.call === 'GET /api/federation/census')).toBe(false)
 })
 
 it('says when a paired server’s analysis was stopped', async () => {

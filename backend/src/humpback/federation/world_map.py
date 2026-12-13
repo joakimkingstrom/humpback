@@ -14,7 +14,8 @@ given to servers it meets. It says what kinds of music a library has much of, an
 of which albums. A library too small for its shape to say little isn't sent at all.
 
 **The world's share of a cell** is the middle value across the servers with standing here
-(humpback.federation.standing), not their sum: a few servers can't make a cell look full,
+(humpback.federation.standing) and the paired servers its admin chose to take shapes from
+(humpback.federation.friends_figures), not their sum: a few servers can't make a cell look full,
 and one huge library doesn't drown the others. At most a thousand records are kept, which
 gives the world's shares as well as a million would.
 
@@ -372,19 +373,30 @@ def gaps(mine: Any, others: list[Any]) -> list[dict[str, Any]]:
 
 
 async def overview(db: AsyncSession, me: OurKey, data_dir: Path) -> dict[str, Any]:
-    """The map as this server sees it: its own shape against the servers with standing."""
+    """The map as this server sees it: its own shape against the servers with standing and
+    the paired servers it takes shapes from."""
+    from humpback.federation import friends_figures  # (built on this)
+
     now = utcnow()
     here = world()
     kept = await own(db, me, data_dir, now)
     mine = None
     if isinstance(kept.get("record"), str) and (found := read(kept["record"])) is not None:
         mine = found[1] / FULL
+    paired = [
+        (key_id, shape)
+        for key_id, shape in await friends_figures.records(db, now, "map")
+        if shape[0].world == here.id and len(shape[1]) == here.cells
+    ]
+    asked = {key_id for key_id, _ in paired}
     servers = list(await db.scalars(select(OpenServer)))
     trusted = {s.key_id for s in servers if standing.has_standing(s, now)}
-    others, waiting = [], 0
+    others, waiting = [shape[1] / FULL for _, shape in paired], 0
     for row in await db.scalars(
         select(MapRecord).where(MapRecord.made_at >= now - FRESH).order_by(MapRecord.key_id)
     ):
+        if row.key_id in asked:
+            continue
         found = read(row.body)
         if found is None or found[0].world != here.id or len(found[1]) != here.cells:
             continue
@@ -400,6 +412,7 @@ async def overview(db: AsyncSession, me: OurKey, data_dir: Path) -> dict[str, An
         "albums": int(kept.get("albums") or 0),
         "enough_here": mine is not None,
         "servers": len(others),
+        "paired": len(paired),
         "waiting": waiting,
         "needed": AT_LEAST_SERVERS,
         "gaps": gaps(mine, others) if mine is not None else [],

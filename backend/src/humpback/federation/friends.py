@@ -7,8 +7,9 @@ The kinds: the sound analysis (humpback.federation.friends_analysis); what no so
 be asked about: similar artists, styles, moods and popularity
 (humpback.federation.friends_words); what sources have written about artists and albums
 and how they rate albums (humpback.federation.friends_texts); what listeners taught the
-dials (humpback.federation.friends_dials); and the gigs people share
-(humpback.federation.friends_gigs). Similar artists and texts go by keys: a
+dials (humpback.federation.friends_dials); the gigs people share
+(humpback.federation.friends_gigs); and the figures and the map
+(humpback.federation.friends_figures). Similar artists and texts go by keys: a
 summary of those a server gives, then signed packs of the ones asked for
 (`keys_summary`, `fetch_summary`, `signed_pack`, `read_pack`).
 
@@ -47,7 +48,8 @@ SAID = "said"  # similar artists, styles, moods and popularity
 TEXTS = "texts"  # biographies, reviews and albums' ratings
 DIALS = "dials"  # what listeners taught the dials
 GIGS = "gigs"  # the gigs people share
-KINDS = (ANALYSIS, SAID, TEXTS, DIALS, GIGS)
+FIGURES = "figures"  # the network's figures and its map
+KINDS = (ANALYSIS, SAID, TEXTS, DIALS, GIGS, FIGURES)
 GIVER = "peer:"
 STOP_AT = metadata.STOP_AT  # mismatches before a server can be stopped...
 STOP_SHARE = metadata.STOP_SHARE  # ...when they're more than this share of what was checked
@@ -224,6 +226,10 @@ async def held(db: AsyncSession, peer_id: int, kind: str) -> int:
         from humpback.federation import friends_gigs
 
         return await friends_gigs.held(db, peer_id)
+    if kind == FIGURES:
+        from humpback.federation import friends_figures
+
+        return await friends_figures.held(db, peer_id)
     return 0
 
 

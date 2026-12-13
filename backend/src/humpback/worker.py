@@ -545,13 +545,15 @@ async def take_from_friends(timestamp: int | None = None) -> None:
     (humpback.federation.friends_words), filled in where it's wanted, the texts and albums'
     ratings the library has none of (humpback.federation.friends_texts), a few of the texts
     then held up against the source, once a day what their listeners taught the dials
-    (humpback.federation.friends_dials), and the gigs their people share
-    (humpback.federation.friends_gigs)."""
+    (humpback.federation.friends_dials), the gigs their people share
+    (humpback.federation.friends_gigs), and their records for the figures and the map
+    (humpback.federation.friends_figures)."""
     from humpback.db.models import Peer
     from humpback.federation import (
         friends,
         friends_analysis,
         friends_dials,
+        friends_figures,
         friends_gigs,
         friends_texts,
         friends_words,
@@ -563,7 +565,7 @@ async def take_from_friends(timestamp: int | None = None) -> None:
     from humpback.security.crypto import token_cipher
 
     settings = get_settings()
-    taken = said = written = dials = shows = 0
+    taken = said = written = dials = shows = figures = 0
     async with (
         get_sessionmaker()() as db,
         httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
@@ -595,12 +597,18 @@ async def take_from_friends(timestamp: int | None = None) -> None:
             peer = await db.get(Peer, peer_id)
             if peer is not None:
                 shows += await friends_gigs.take(db, http, me, peer)
+        for peer_id in await friends.taking(db, friends.FIGURES):
+            peer = await db.get(Peer, peer_id)
+            if peer is not None:
+                figures += await friends_figures.take(db, http, me, peer)
     if taken:
         log.info("Analysis from paired servers: %d tracks", taken)
     if dials:
         log.info("Dials from paired servers: %d directions", dials)
     if shows:
         log.info("Gigs from paired servers: %d in new records", shows)
+    if figures:
+        log.info("Figures from paired servers: %d new records", figures)
     if written or judged or stopped:
         log.info(
             "Texts and ratings from paired servers: %d put in, %d held up against the source, "

@@ -11115,9 +11115,15 @@ export interface components {
             counted: boolean;
             /**
              * Servers
-             * @description Servers counted: this one, and those with standing here.
+             * @description Servers counted: this one, those with standing here, and the paired servers figures are taken from.
              */
             servers: number;
+            /**
+             * Paired
+             * @description Of those, paired servers.
+             * @default 0
+             */
+            paired: number;
             /**
              * Waiting
              * @description Records held of servers without standing yet: not counted.
@@ -14899,9 +14905,15 @@ export interface components {
             enough_here: boolean;
             /**
              * Servers
-             * @description Servers with standing here whose shape is compared with.
+             * @description Servers whose shape is compared with: those with standing here, and the paired servers shapes are taken from.
              */
             servers: number;
+            /**
+             * Paired
+             * @description Of those, paired servers.
+             * @default 0
+             */
+            paired: number;
             /**
              * Waiting
              * @description Shapes held of servers without standing yet: not used.
@@ -16971,10 +16983,10 @@ export interface components {
         PeerExchangeOut: {
             /**
              * Kind
-             * @description analysis: the sound analysis; said: similar artists, styles, moods and popularity; texts: biographies, reviews and albums' ratings; dials: what listeners taught the dials; gigs: the gigs people share.
+             * @description analysis: the sound analysis; said: similar artists, styles, moods and popularity; texts: biographies, reviews and albums' ratings; dials: what listeners taught the dials; gigs: the gigs people share; figures: the network's figures and its map.
              * @enum {string}
              */
-            kind: "analysis" | "said" | "texts" | "dials" | "gigs";
+            kind: "analysis" | "said" | "texts" | "dials" | "gigs" | "figures";
             /**
              * Take
              * @description This server takes it from that one (off until turned on).

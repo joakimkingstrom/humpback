@@ -16,15 +16,17 @@ function Figure({ label, value, note }: { label: string; value: number; note?: s
 }
 
 /**
- * humpback.network's figures as this server can add them up: from its own record and the
- * records of servers with standing here. There's no centre that counts, so another server may show
- * somewhat different totals. Shown while this server takes part.
+ * humpback.network's figures as this server can add them up: from its own record, the records
+ * of servers with standing here and those of the paired servers it takes figures from. There's no
+ * centre that counts, so another server may show somewhat different totals. Shown while this server
+ * takes part, or while figures go to or come from a paired server (`paired`).
  */
-export function NetworkFiguresCard({ className = '' }: { className?: string }) {
+export function NetworkFiguresCard({ className = '', paired = false }: { className?: string; paired?: boolean }) {
   const open = useOpenNetwork()
-  const found = useCensus(open.data?.on === true)
+  const on = open.data?.on === true
+  const found = useCensus(on || paired)
   const set = useSetCensus()
-  if (!open.data?.on) return null
+  if (!on && !paired) return null
   if (found.isPending) return <Spinner />
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
   const now = found.data
@@ -33,8 +35,12 @@ export function NetworkFiguresCard({ className = '' }: { className?: string }) {
   const versions = Object.entries(now.versions)
   return (
     <Card
-      title="The network, as seen from here"
-      help="Added up by this server from what servers with standing here say of themselves. Nobody counts for everyone, so another server may show somewhat different figures."
+      title={on ? 'The network, as seen from here' : 'This server and its paired servers'}
+      help={
+        on
+          ? 'Added up by this server from what servers with standing here, and the paired servers it takes figures from, say of themselves. Nobody counts for everyone, so another server may show somewhat different figures.'
+          : 'Added up by this server from its own counts and those of the paired servers it takes figures from. Each server adds up its own, so a paired server may show somewhat different figures.'
+      }
       className={className}
     >
       <div className="space-y-3 text-sm">
@@ -42,7 +48,7 @@ export function NetworkFiguresCard({ className = '' }: { className?: string }) {
           <Figure
             label={now.servers === 1 ? 'server counted' : 'servers counted'}
             value={now.servers}
-            note={`of ${formatCount(now.known)} known`}
+            note={`of ${formatCount(now.known)} known${now.paired > 0 ? `, ${formatCount(now.paired)} paired` : ''}`}
           />
           {/* (One server's counts are its own, exactly; between several they're estimates.) */}
           <Figure
@@ -62,21 +68,23 @@ export function NetworkFiguresCard({ className = '' }: { className?: string }) {
           {`${formatCount(now.answers)} answers looked up at sources between them.`}
           {versions.length > 0 && ` Versions: ${versions.map(([version, count]) => `${version} (${formatCount(count)})`).join(', ')}.`}
         </p>
-        <div>
-          <p className="font-medium">This server’s part</p>
-          <p className="text-muted">
-            {`${formatCount(mine.tracks ?? 0)} tracks, ${formatCount(mine.answers ?? 0)} answers looked up. `}
-            {`${formatCount(mine.taken ?? 0)} answers taken from other servers and ${formatCount(mine.checked ?? 0)} checked`}
-            {(mine.mismatches ?? 0) > 0 ? `, ${formatCount(mine.mismatches ?? 0)} of them wrong` : ''}
-            {`. ${formatCount(mine.with_standing ?? 0)} ${mine.with_standing === 1 ? 'server has' : 'servers have'} standing here`}
-            {(mine.stopped ?? 0) > 0 ? `, ${formatCount(mine.stopped ?? 0)} stopped` : ''}
-            {`. ${formatCount(mine.given_mb ?? 0)} MB given today.`}
-          </p>
-        </div>
+        {on && (
+          <div>
+            <p className="font-medium">This server’s part</p>
+            <p className="text-muted">
+              {`${formatCount(mine.tracks ?? 0)} tracks, ${formatCount(mine.answers ?? 0)} answers looked up. `}
+              {`${formatCount(mine.taken ?? 0)} answers taken from other servers and ${formatCount(mine.checked ?? 0)} checked`}
+              {(mine.mismatches ?? 0) > 0 ? `, ${formatCount(mine.mismatches ?? 0)} of them wrong` : ''}
+              {`. ${formatCount(mine.with_standing ?? 0)} ${mine.with_standing === 1 ? 'server has' : 'servers have'} standing here`}
+              {(mine.stopped ?? 0) > 0 ? `, ${formatCount(mine.stopped ?? 0)} stopped` : ''}
+              {`. ${formatCount(mine.given_mb ?? 0)} MB given today.`}
+            </p>
+          </div>
+        )}
         <SwitchRow
           className="border-t border-border pt-3"
           label="Be counted"
-          help="Servers that meet this one are given its counts and three sketches: numbers that let different tracks, albums and artists be estimated across servers, and can’t be turned back into a list. Never names, addresses or what the library holds."
+          help={`${on ? 'Servers that meet this one, and the paired servers it gives figures to,' : 'The paired servers this one gives figures to'} are given its counts and three sketches: numbers that let different tracks, albums and artists be estimated across servers, and can’t be turned back into a list. Never names, addresses or what the library holds.`}
           on={now.counted}
           onChange={(on) => set.mutate(on)}
           disabled={set.isPending}

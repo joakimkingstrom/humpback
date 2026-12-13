@@ -309,7 +309,7 @@ const EXCHANGED: Record<
     give: string
     giveHelp: string
     held: (n: number) => string
-    offered: (n: number) => string
+    offered?: (n: number) => string
     checked: string
     out: (name: string, n: number) => { title: string; body: string }
   }
@@ -387,6 +387,20 @@ const EXCHANGED: Record<
       body: 'Its gigs aren’t shown here any more, from the next time people’s gigs are looked for.',
     }),
   },
+  figures: {
+    take: (name) => `Take ${name}’s figures and library shape`,
+    takeHelp:
+      'Its counts and the shape of its library, as it would give them on humpback.network: added up with your own in the figures, and compared with yours on the map of gaps in your library, both under General, even while this server isn’t on humpback.network. Never what its library holds, and asking tells it nothing about yours.',
+    give: 'Give it your figures and library shape',
+    giveHelp:
+      'It may ask for your server’s counts and the shape of your library, as made for humpback.network: only what you let go out under General (Be counted, Give this library’s shape). Never what the library holds.',
+    held: (n) => (n >= 2 ? 'both in use here' : n === 1 ? 'one of the two in use here' : 'not in use yet'),
+    checked: 'checked',
+    out: (name) => ({
+      title: `Stop taking ${name}’s figures and library shape?`,
+      body: 'Its counts come out of the figures, and its library’s shape out of the map, straight away.',
+    }),
+  },
 }
 
 /** One kind between this server and a paired one: whether each gives the other its own, and
@@ -405,7 +419,7 @@ function Exchange({ peer, now }: { peer: Peer; now: Exchanged }) {
   if (stopped) note = `Stopped ${formatRelative(now.stopped_at!)}: nothing more is taken from it.`
   else if (now.take) {
     const parts = [words.held(now.held)]
-    if (now.offered > 0) parts.push(words.offered(now.offered))
+    if (now.offered > 0 && words.offered) parts.push(words.offered(now.offered))
     if (now.checked > 0) parts.push(`${formatCount(now.checked)} ${words.checked}, ${formatCount(now.mismatches)} not right`)
     note = parts.join(' · ')
   }
@@ -529,17 +543,22 @@ export function OtherServersPage() {
   if (found.isPending) return <Spinner />
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
   const now = found.data
+  // Figures go to a paired server or come from one: the figures and the map are worth showing,
+  // and their switches decide what goes, also while this server isn't on the open network.
+  const paired = now.peers.some((peer) =>
+    (peer.exchange ?? []).some((kind) => kind.kind === 'figures' && (kind.give || (kind.take && !kind.stopped_at))),
+  )
   return (
     <div className="space-y-4">
       <div className={cardGrid}>
         <ThisServer name={now.name} address={now.address} keyId={now.key_id} reachable={now.reachable} />
         <OpenNetworkCard className="lg:col-span-2" />
-        <NetworkFiguresCard className="lg:col-span-2" />
+        <NetworkFiguresCard className="lg:col-span-2" paired={paired} />
       </div>
       <Columns
         left={
           <>
-            <NetworkMapCard />
+            <NetworkMapCard paired={paired} />
             <SharedGigsCard />
             <OpenTextsCard />
           </>

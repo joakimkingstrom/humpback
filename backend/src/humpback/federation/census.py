@@ -13,7 +13,9 @@ many different things there are between them, to within a few per cent. It can't
 back into a list, and nobody learns what's in anyone's library.
 
 **As seen from here.** A server adds up its own record and those of servers that have
-earned standing with it (humpback.federation.standing): weeks of answers that checked out.
+earned standing with it (humpback.federation.standing): weeks of answers that checked out;
+and those of paired servers its admin chose to take them from
+(humpback.federation.friends_figures).
 A record is only a server's word about itself, so a burst of new servers, or one with a
 sketch made up to look like a million tracks, counts for nothing until then. Two servers
 may show somewhat different totals, and a server that has just joined sees only itself
@@ -303,11 +305,16 @@ async def take(db: AsyncSession, server: OpenServer, given: Any) -> bool:
 
 
 async def overview(db: AsyncSession, me: OurKey) -> dict[str, Any]:
-    """The network as this server sees it: itself and the servers it has met."""
+    """The network as this server sees it: itself, the servers it has met, and the paired
+    servers it takes figures from."""
+    from humpback.federation import friends_figures  # (built on this)
+
     now = utcnow()
     mine = read((await own(db, me, now))["record"])
     assert mine is not None
-    records = [mine]
+    paired = await friends_figures.records(db, now, "census")
+    asked = {key_id for key_id, _ in paired}
+    records = [mine, *(found for _, found in paired)]
     servers = list(await db.scalars(select(OpenServer)))
     trusted = {s.key_id for s in servers if standing.has_standing(s, now)}
     waiting = 0
@@ -316,7 +323,7 @@ async def overview(db: AsyncSession, me: OurKey) -> dict[str, Any]:
         .where(CensusRecord.made_at >= now - FRESH)
         .order_by(CensusRecord.key_id)
     ):
-        if (found := read(row.body)) is None:
+        if row.key_id in asked or (found := read(row.body)) is None:
             continue
         if row.key_id in trusted:
             records.append(found)
@@ -336,8 +343,9 @@ async def overview(db: AsyncSession, me: OurKey) -> dict[str, Any]:
     return {
         "counted": await is_on(db),
         "servers": len(records),
+        "paired": len(paired),
         "waiting": waiting,
-        "known": len(servers) + 1,
+        "known": len(servers) + 1 + len(asked - {s.key_id for s in servers}),
         "versions": dict(sorted(versions.items(), key=lambda v: (-v[1], v[0]))),
         "different": {
             kind: about(

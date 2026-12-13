@@ -16,7 +16,7 @@ const gap = (cell: number, name: string, near: boolean, world: number, mine: num
   near,
 })
 
-function serve(changes: object = {}) {
+function serve(changes: object = {}, on = true, paired = false) {
   const map = {
     shared: true,
     world: 'f7db56be413ce4af',
@@ -39,13 +39,13 @@ function serve(changes: object = {}) {
       calls.push({ call, body })
       if (call === 'PUT /api/federation/map') map.shared = body.on
       if (call.endsWith('/api/federation/open'))
-        return json({ on: true, can: true, known: 39, servers: [], agreed: 0, established: 0, trial: false, mb_a_day: 100, used_mb: 4 })
+        return json({ on, can: true, known: 39, servers: [], agreed: 0, established: 0, trial: false, mb_a_day: 100, used_mb: 4 })
       return json(map)
     }),
   )
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <NetworkMapCard />
+      <NetworkMapCard paired={paired} />
     </QueryClientProvider>,
   )
   return calls
@@ -83,4 +83,21 @@ it('stops giving the library’s shape when asked', async () => {
   fireEvent.click(given)
   await waitFor(() => expect(calls.some((c) => c.call === 'PUT /api/federation/map')).toBe(true))
   expect(calls.find((c) => c.call === 'PUT /api/federation/map')?.body).toEqual({ on: false })
+})
+
+it('compares with paired servers while this one isn’t on the network', async () => {
+  serve({ servers: 2, paired: 2, waiting: 0, gaps: [] }, false, true)
+  expect(await screen.findByText(/Gaps show once 3 paired servers have given their library’s shape: 2 so far\./)).toBeTruthy()
+  cleanup()
+  serve({ servers: 3, paired: 3, waiting: 0 }, false, true)
+  expect(await screen.findByText('Bossa Nova · Samba')).toBeTruthy()
+  expect(screen.getByText('Next to music you have').parentElement?.textContent).toContain('1.4% at paired servers')
+  expect(screen.getByText('Compared with 3 paired servers.')).toBeTruthy()
+})
+
+it('isn’t there while this server neither takes part nor exchanges figures with a paired one', async () => {
+  const calls = serve({}, false, false)
+  await waitFor(() => expect(calls.some((c) => c.call === 'GET /api/federation/open')).toBe(true))
+  expect(screen.queryByText('Gaps in this library')).toBeNull()
+  expect(calls.some((c) => c.call === 'GET /api/federation/map')).toBe(false)
 })

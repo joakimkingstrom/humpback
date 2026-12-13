@@ -11,10 +11,11 @@ from pydantic import BaseModel, Field
 class PeerExchangeOut(BaseModel):
     """One kind a paired server and this one give each other (humpback.federation.friends)."""
 
-    kind: Literal["analysis", "said", "texts", "dials", "gigs"] = Field(
+    kind: Literal["analysis", "said", "texts", "dials", "gigs", "figures"] = Field(
         description="analysis: the sound analysis; said: similar artists, styles, moods and "
         "popularity; texts: biographies, reviews and albums' ratings; dials: what listeners "
-        "taught the dials; gigs: the gigs people share."
+        "taught the dials; gigs: the gigs people share; figures: the network's figures and "
+        "its map."
     )
     take: bool = Field(description="This server takes it from that one (off until turned on).")
     give: bool = Field(description="This server gives it to that one (on until turned off).")
@@ -227,7 +228,11 @@ class CensusOut(BaseModel):
     """The network as this server sees it: itself and the servers it has met."""
 
     counted: bool = Field(description="This server gives its own record to servers it meets.")
-    servers: int = Field(description="Servers counted: this one, and those with standing here.")
+    servers: int = Field(
+        description="Servers counted: this one, those with standing here, and the paired "
+        "servers figures are taken from."
+    )
+    paired: int = Field(default=0, description="Of those, paired servers.")
     waiting: int = Field(description="Records held of servers without standing yet: not counted.")
     known: int = Field(description="Servers known of, this one among them.")
     versions: dict[str, int] = Field(description="How many run each version.")
@@ -343,7 +348,11 @@ class MapOut(BaseModel):
     tracks: int = Field(description="This library's tracks placed on the map.")
     albums: int = Field(description="...and how many albums they are.")
     enough_here: bool = Field(description="This library is large enough to have a shape.")
-    servers: int = Field(description="Servers with standing here whose shape is compared with.")
+    servers: int = Field(
+        description="Servers whose shape is compared with: those with standing here, and the "
+        "paired servers shapes are taken from."
+    )
+    paired: int = Field(default=0, description="Of those, paired servers.")
     waiting: int = Field(description="Shapes held of servers without standing yet: not used.")
     needed: int = Field(description="How many servers it takes before gaps are shown.")
     gaps: list[MapGapOut]

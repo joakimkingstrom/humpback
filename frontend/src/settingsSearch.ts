@@ -102,7 +102,7 @@ export const TABS: Tab[] = [
                 slug: 'general',
                 label: 'General',
                 keywords:
-                  'other servers open network take part figures counted this humpback name address key change the key federation signed requests budget',
+                  'other servers open network take part figures counted be counted map gaps library shape paired this humpback name address key change the key federation signed requests budget',
               },
               {
                 slug: 'metadata',
@@ -116,9 +116,9 @@ export const TABS: Tab[] = [
                 slug: 'sharing',
                 label: 'Sharing',
                 about:
-                  'Servers whose admins know each other: two servers are paired by their admins, one making a link and the other using it. Pairing by itself shares no music; paired servers can give each other their sound analysis, similar artists, styles and moods, biographies, reviews and ratings, what listeners taught the dials, and the gigs people share.',
+                  'Servers whose admins know each other: two servers are paired by their admins, one making a link and the other using it. Pairing by itself shares no music; paired servers can give each other their sound analysis, similar artists, styles and moods, biographies, reviews and ratings, what listeners taught the dials, the gigs people share, and their figures and library shape.',
                 keywords:
-                  'pair pairing paired humpbacks invite link friends another Humpback server revoke end pairing limit share library shared sharing people sound analysis analyser give take sounds like similar artists styles moods popularity biographies reviews ratings texts Wikipedia dials heavy energy gigs concerts',
+                  'pair pairing paired humpbacks invite link friends another Humpback server revoke end pairing limit share library shared sharing people sound analysis analyser give take sounds like similar artists styles moods popularity biographies reviews ratings texts Wikipedia dials heavy energy gigs concerts figures counts map gaps library shape',
               },
             ],
           },
