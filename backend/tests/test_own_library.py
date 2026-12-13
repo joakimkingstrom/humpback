@@ -708,6 +708,11 @@ async def test_ratings_and_plays_come_over_from_plex(
         ("artist", came[0][1]["source"]["ref"])
     ]
     assert found["matched"] == 3 and found["tracks"] == 6
+    # The three that are no track here are listed, by Plex's names, a page at a time.
+    left = (await owner.get(f"{URL}/import/{theirs}/unpaired", params={"limit": 2})).json()
+    assert left["total"] == 3 and len(left["items"]) == 2
+    assert all(t["title"] and t["artist"] for t in left["items"])
+    assert (await owner.get(f"{URL}/import/{ours}/unpaired")).status_code == 404
     assert found["playlists"] == 1
     made = await _rows(
         "SELECT p.title, p.summary, t.title FROM own_playlists p JOIN tracks t"

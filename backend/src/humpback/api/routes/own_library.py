@@ -3,7 +3,9 @@ scan of it, and how much it holds. Admins only, and nobody's shown the library i
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, status
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,7 +22,13 @@ from humpback.api.schemas import (
     OwnLibraryOut,
     OwnScheduleIn,
 )
-from humpback.api.schemas.library import IMPORT_PARTS, OwnImportMineIn, OwnImportMineOut
+from humpback.api.schemas.library import (
+    IMPORT_PARTS,
+    OwnImportMineIn,
+    OwnImportMineOut,
+    OwnImportUnpairedOut,
+    OwnImportUnpairedTrack,
+)
 from humpback.db.models import FileScan, Library, LibraryConnection, MediaFile
 
 router = APIRouter(prefix="/api/own-library", tags=["own library"])
@@ -333,6 +341,30 @@ async def import_mine_from_plex(
 
     await enqueue_listen_counts([user.id])
     return OwnImportMineOut(**found)
+
+
+@router.get("/import/{library_id}/unpaired", response_model=OwnImportUnpairedOut)
+async def unpaired_from_plex(
+    library_id: int,
+    db: DbDep,
+    _: AdminDep,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=1000)] = 200,
+) -> OwnImportUnpairedOut:
+    """The Plex library's tracks that couldn't be paired with a track here (as things are
+    now), in the files' order: what a rating, a play count or a place in a playlist didn't
+    come over for."""
+    own = await own_library.find(db)
+    plex = await db.get(Library, library_id)
+    if own is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Set the music folder up first")
+    if plex is None or plex.kind != "plex":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such Plex server")
+    left = await own_import.unpaired(db, own, plex)
+    return OwnImportUnpairedOut(
+        total=len(left),
+        items=[OwnImportUnpairedTrack(**row) for row in left[offset : offset + limit]],
+    )
 
 
 @router.get("/import", response_model=OwnImportLastOut | None)

@@ -2,7 +2,16 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
 import { useFilesSummary } from '../api/files'
-import { useImportFromPlex, useLastImport, useMe, useOwnLibrary, useReadOwnLibrary, useLibraries, type ImportPart } from '../api/hooks'
+import {
+  useImportFromPlex,
+  useLastImport,
+  useUnpairedFromPlex,
+  useMe,
+  useOwnLibrary,
+  useReadOwnLibrary,
+  useLibraries,
+  type ImportPart,
+} from '../api/hooks'
 import { useSyncStatus } from '../api/library'
 import { formatRelative } from '../format'
 import { closeImportWizard, minimiseImportWizard, openImportWizard, useImportWizard } from '../importWizard'
@@ -192,6 +201,7 @@ function Wizard({ minimised }: { minimised: boolean }) {
           {came.matched.toLocaleString()} of {came.server_name}&rsquo;s {came.tracks.toLocaleString()} tracks are here too.{' '}
           {brought(came) ? `${brought(came)} came over` : 'Only the pictures were asked for'} ({formatRelative(came.at)}).
         </Notice>
+        {came.matched < came.tracks && <Unpaired libraryId={came.library_id} serverName={came.server_name} />}
         {!asked(came, 'pictures') ? null : came.pictures > 0 || came.pictures_fetched > 0 ? (
           came.pictures_done ? (
             <p className="text-muted">The pictures of {count(came.pictures_fetched, 'artist')} came over too.</p>
@@ -405,5 +415,42 @@ function PicturesFirst({ own, disabled }: { own: Schemas['OwnLibraryOut']; disab
       size="sm"
       disabled={disabled || read.isPending}
     />
+  )
+}
+
+const UNPAIRED_PAGE = 200
+
+/** The Plex library's tracks that are no track here: shown when asked for, a page at a time. */
+function Unpaired({ libraryId, serverName }: { libraryId: number; serverName: string }) {
+  const [shown, setShown] = useState(0)
+  const found = useUnpairedFromPlex(libraryId, Math.max(shown, UNPAIRED_PAGE), shown > 0)
+  if (shown === 0)
+    return (
+      <Button variant="ghost" onClick={() => setShown(UNPAIRED_PAGE)}>
+        Show the tracks that aren’t here
+      </Button>
+    )
+  if (found.isPending) return <Spinner small />
+  if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
+  const { total, items } = found.data
+  return (
+    <div className="space-y-2">
+      <p className="text-muted">
+        {count(total, 'track')} of {serverName}’s {total === 1 ? 'is' : 'are'} no track here, by its file or by its names, so nothing came
+        over for {total === 1 ? 'it' : 'them'}.
+      </p>
+      <ul aria-label="Tracks that aren’t here" className="max-h-64 divide-y divide-border overflow-y-auto rounded-lg border border-border">
+        {items.map((t, i) => (
+          <li key={i} className="truncate px-3 py-1.5" title={t.path ?? undefined}>
+            {[t.artist, t.album, t.title].filter(Boolean).join(' · ')}
+          </li>
+        ))}
+      </ul>
+      {items.length < total && (
+        <Button variant="ghost" busy={found.isFetching} onClick={() => setShown(shown + UNPAIRED_PAGE)}>
+          Show more
+        </Button>
+      )}
+    </div>
   )
 }

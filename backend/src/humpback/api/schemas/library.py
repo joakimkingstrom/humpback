@@ -702,6 +702,20 @@ class OwnImportOut(BaseModel):
     )
 
 
+class OwnImportUnpairedTrack(BaseModel):
+    artist: str | None
+    album: str | None
+    title: str
+    path: str | None = Field(description="The file, as Plex names it.")
+
+
+class OwnImportUnpairedOut(BaseModel):
+    """The Plex library's tracks that are no track here, so nothing of theirs came over."""
+
+    total: int
+    items: list[OwnImportUnpairedTrack]
+
+
 class OwnImportLastOut(OwnImportOut):
     """The last time things were brought over from Plex, for the import's window to pick up
     where it was left."""

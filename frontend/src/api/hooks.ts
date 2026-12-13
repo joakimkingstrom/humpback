@@ -190,6 +190,18 @@ export function useImportMineFromPlex() {
   })
 }
 
+/** The Plex library's tracks that are no track here (so nothing of theirs came over), a page
+ * at a time; asked only once someone wants to see them. */
+export function useUnpairedFromPlex(libraryId: number, limit: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ['unpaired-from-plex', libraryId, limit],
+    enabled,
+    placeholderData: (before) => before,
+    queryFn: () =>
+      unwrap(api.GET('/api/own-library/import/{library_id}/unpaired', { params: { path: { library_id: libraryId }, query: { limit } } })),
+  })
+}
+
 /** The last time things were brought over from Plex (null: never); asked again every few
  * seconds while the artists' pictures are still being fetched. */
 export function useLastImport(enabled = true) {

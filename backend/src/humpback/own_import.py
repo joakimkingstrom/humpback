@@ -237,6 +237,39 @@ async def from_plex(
     return counts, tracks, matched
 
 
+async def unpaired(db: AsyncSession, own: Library, plex: Library) -> list[dict[str, Any]]:
+    """Plex's tracks with no track here (as `pair` has it now): the artist, the album, the
+    title and the file as Plex names them, in the files' order."""
+    theirs, ours = await _tracks(db, plex.id), await _tracks(db, own.id)
+    pairs = pair(plex, theirs, ours)
+    left = [row[0] for row in theirs if row[0] not in pairs]
+    if not left:
+        return []
+    out: list[dict[str, Any]] = []
+    for start in range(0, len(left), CHUNK):
+        rows = await db.execute(
+            select(Artist.title, Album.title, Track.title, Track.file_path)
+            .outerjoin(
+                Album,
+                and_(Album.library_id == Track.library_id, Album.item_key == Track.album_item_key),
+            )
+            .outerjoin(
+                Artist,
+                and_(
+                    Artist.library_id == Track.library_id,
+                    Artist.item_key == Track.artist_item_key,
+                ),
+            )
+            .where(Track.library_id == plex.id, Track.item_key.in_(left[start : start + CHUNK]))
+        )
+        out += [
+            {"artist": artist, "album": album, "title": title, "path": path}
+            for artist, album, title, path in rows
+        ]
+    out.sort(key=lambda r: (r["path"] or "", r["artist"] or "", r["album"] or "", r["title"]))
+    return out
+
+
 async def _playlist_picture(
     db: AsyncSession,
     settings: Settings,

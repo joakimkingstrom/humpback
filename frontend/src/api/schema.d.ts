@@ -6030,6 +6030,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/own-library/import/{library_id}/unpaired": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Unpaired From Plex
+         * @description The Plex library's tracks that couldn't be paired with a track here (as things are
+         *     now), in the files' order: what a rating, a play count or a place in a playlist didn't
+         *     come over for.
+         */
+        get: operations["unpaired_from_plex_api_own_library_import__library_id__unpaired_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/own-library/import": {
         parameters: {
             query?: never;
@@ -16391,6 +16413,30 @@ export interface components {
              * @default 0
              */
             pictures: number;
+        };
+        /**
+         * OwnImportUnpairedOut
+         * @description The Plex library's tracks that are no track here, so nothing of theirs came over.
+         */
+        OwnImportUnpairedOut: {
+            /** Total */
+            total: number;
+            /** Items */
+            items: components["schemas"]["OwnImportUnpairedTrack"][];
+        };
+        /** OwnImportUnpairedTrack */
+        OwnImportUnpairedTrack: {
+            /** Artist */
+            artist: string | null;
+            /** Album */
+            album: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Path
+             * @description The file, as Plex names it.
+             */
+            path: string | null;
         };
         /** OwnLibraryIn */
         OwnLibraryIn: {
@@ -32723,6 +32769,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OwnImportMineOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unpaired_from_plex_api_own_library_import__library_id__unpaired_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnImportUnpairedOut"];
                 };
             };
             /** @description Validation Error */

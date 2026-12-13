@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { closeImportWizard, minimiseImportWizard, openImportWizard } from '../importWizard'
@@ -69,6 +69,15 @@ beforeEach(() => {
         folder = { scan_status: 'running', scan_progress: { step: 'Music files', done: 2, total: 6 } }
         return json({ folder: '/music', name: 'Your music', artists: 1, albums: 2, tracks: 6, cover_px: 1000, ...folder })
       }
+      if (url.pathname === '/api/own-library/import/7/unpaired')
+        return json({
+          total: 3,
+          items: [
+            { artist: 'Portishead', album: 'Dummy', title: 'Roads', path: '/data/music/Portishead/Dummy/08 Roads.flac' },
+            { artist: 'Portishead', album: 'Dummy', title: 'Numb', path: null },
+            { artist: null, album: null, title: 'Untitled', path: null },
+          ],
+        })
       if (url.pathname === '/api/own-library/import') return json(last)
       if (url.pathname === '/api/own-library')
         return json({ folder: '/music', name: 'Your music', artists: 1, albums: 2, tracks: 6, cover_px: 1000, ...folder })
@@ -137,6 +146,12 @@ it('brings things over, can be put away while the pictures come, and picks up wh
   expect(screen.getByText(/The pictures of 5 artists are being fetched from Plex now/)).toBeTruthy()
   expect(asked).toEqual(['POST /api/own-library/import/7'])
   expect(sent).toEqual([['ratings', 'plays', 'playlists', 'stations', 'similar', 'about', 'pictures']])
+  // The tracks nothing came over for, when asked for.
+  fireEvent.click(screen.getByRole('button', { name: 'Show the tracks that aren’t here' }))
+  expect(await screen.findByText(/3 tracks of Home’s are no track here/)).toBeTruthy()
+  const left = within(screen.getByRole('list', { name: 'Tracks that aren’t here' }))
+  expect(left.getByText('Portishead · Dummy · Roads')).toHaveAttribute('title', '/data/music/Portishead/Dummy/08 Roads.flac')
+  expect(left.getByText('Untitled')).toBeTruthy()
 
   // Put away: a pill that says what's going on, and opens it again where it was.
   fireEvent.click(screen.getByRole('button', { name: 'Minimise' }))
