@@ -14,6 +14,7 @@ import {
 } from '../api/hooks'
 import { useSyncStatus } from '../api/library'
 import { formatRelative } from '../format'
+import { useHoldStep } from '../getStarted'
 import { closeImportWizard, minimiseImportWizard, openImportWizard, useImportWizard } from '../importWizard'
 import { ARTIST_PICTURES, AvailableServers, SectionPicker } from '../pages/LibrariesPage'
 import { Dialog } from './Dialog'
@@ -69,7 +70,10 @@ export function ImportWizard() {
   return <Wizard minimised={minimised} />
 }
 
-function Wizard({ minimised }: { minimised: boolean }) {
+/** Where bringing things over from Plex has got to, and each step's part: for the window's
+ * steps, and for Get started, which shows them one under another as they're reached.
+ * `onBrought`: what to do once it's brought over (the window goes to its last step). */
+function usePlexImport(onBrought?: () => void) {
   const servers = useLibraries()
   const plex = servers.data?.filter((s) => s.kind !== 'own') ?? []
   const [chosen, setChosen] = useState<number | null>(null)
@@ -92,10 +96,8 @@ function Wizard({ minimised }: { minimised: boolean }) {
   const synced = picked && Boolean(sync.data?.last_sync_at) && !syncing
   const came = server && last.data?.library_id === server.id ? last.data : null
   const fetching = Boolean(came && !came.pictures_done)
-  // Where it has got to, by what's been done; a step chosen by hand stays chosen.
+  // Where it has got to, by what's been done.
   const reached = !server ? 0 : !synced ? 1 : !came ? 2 : 3
-  const [at, setAt] = useState<number | null>(null)
-  const step = at ?? reached
 
   const working = bring.isPending || syncing || fetching
   const doing = bring.isPending
@@ -107,20 +109,6 @@ function Wizard({ minimised }: { minimised: boolean }) {
         : came
           ? 'done'
           : `step ${reached + 1} of ${STEPS.length}`
-
-  if (minimised)
-    return (
-      <button
-        type="button"
-        onClick={openImportWizard}
-        aria-label={`Import from Plex: ${doing}. Open it again`}
-        className={`fixed bottom-28 right-4 z-30 flex items-center gap-2 shadow-lg max-md:bottom-20 ${pillClass('filled', 'md')}`}
-      >
-        {working && <Spinner small />}
-        <span className="font-medium">Import from Plex</span>
-        <span className="text-muted">{doing}</span>
-      </button>
-    )
 
   const own = library.data
   const reading = own?.scan_status === 'queued' || own?.scan_status === 'running'
@@ -181,7 +169,7 @@ function Wizard({ minimised }: { minimised: boolean }) {
               variant="primary"
               busy={bring.isPending}
               disabled={reading || own.tracks === 0 || !synced || parts.size === 0}
-              onClick={() => bring.mutate({ libraryId: server.id, parts: ALL.filter((p) => parts.has(p)) }, { onSuccess: () => setAt(3) })}
+              onClick={() => bring.mutate({ libraryId: server.id, parts: ALL.filter((p) => parts.has(p)) }, { onSuccess: onBrought })}
             >
               {came ? 'Bring it over again' : `Bring it over from ${server.name}`}
             </Button>
@@ -218,12 +206,33 @@ function Wizard({ minimised }: { minimised: boolean }) {
           <p className="text-muted">There were no pictures of artists left to fetch.</p>
         )}
         <p className="text-muted">
-          That&rsquo;s all of it. It can be done again whenever there&rsquo;s more in Plex to bring, from the music folder&rsquo;s card in
-          Settings → Library → Folders.
+          That&rsquo;s all of it. It can be done again whenever there&rsquo;s more in Plex to bring, from Settings → Plex.
         </p>
       </div>
     ) : null,
   ]
+  return { reached, bodies, working, doing, fetching, syncing, bringing: bring.isPending }
+}
+
+function Wizard({ minimised }: { minimised: boolean }) {
+  const [at, setAt] = useState<number | null>(null)
+  const { reached, bodies, working, doing, fetching } = usePlexImport(() => setAt(3))
+  // A step chosen by hand stays chosen.
+  const step = at ?? reached
+  if (minimised)
+    return (
+      <button
+        type="button"
+        onClick={openImportWizard}
+        aria-label={`Import from Plex: ${doing}. Open it again`}
+        className={`fixed bottom-28 right-4 z-30 flex items-center gap-2 shadow-lg max-md:bottom-20 ${pillClass('filled', 'md')}`}
+      >
+        {working && <Spinner small />}
+        <span className="font-medium">Import from Plex</span>
+        <span className="text-muted">{doing}</span>
+      </button>
+    )
+
   const body = bodies[step] ?? (
     <Notice>{step === 3 ? 'Nothing has been brought over yet: that’s the step before this.' : 'Connect a Plex server first.'}</Notice>
   )
@@ -268,6 +277,25 @@ function Wizard({ minimised }: { minimised: boolean }) {
         </div>
       </div>
     </Dialog>
+  )
+}
+
+/** Get started's import from Plex: its steps one under another, each as it's reached, and
+ * Get started's Next held while Plex syncs or things are brought over. */
+export function PlexImportSteps() {
+  const { reached, bodies, syncing, bringing } = usePlexImport()
+  useHoldStep('bring', bringing ? 'Wait till it’s been brought over.' : syncing ? 'Wait till Plex has synced (or stop the sync).' : null)
+  return (
+    <div className="space-y-5">
+      {bodies.slice(0, reached + 1).map((body, i) =>
+        body ? (
+          <section key={STEPS[i]} className="space-y-2" aria-label={STEPS[i]}>
+            {i > 0 && <h3 className="border-t border-border pt-4 text-sm font-semibold">{STEPS[i]}</h3>}
+            {body}
+          </section>
+        ) : null,
+      )}
+    </div>
   )
 }
 

@@ -4,7 +4,6 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { GetStarted } from './GetStarted'
 import { closeGetStarted, openGetStarted } from '../getStarted'
-import { closeImportWizard } from '../importWizard'
 
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } })
 let servers: unknown[]
@@ -72,8 +71,8 @@ it('is a run of steps, each one skippable: an admin has them all', async () => {
   await waitFor(() =>
     expect(steps()).toEqual([
       '1. Your music',
-      '2. Bring it with you',
-      '3. Your history',
+      '2. Import data',
+      '3. Import scrobbles',
       '4. The analysis',
       '5. The network',
       '6. Off you go',
@@ -85,7 +84,7 @@ it('is a run of steps, each one skippable: an admin has them all', async () => {
   // No folder read yet: the first step holds, and says why.
   expect(await screen.findByText('Read your music folder first.')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
-  expect(screen.getByRole('button', { name: '2. Bring it with you' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: '2. Import data' })).toBeDisabled()
   cleanup()
 
   // Read, with music in it: on it goes.
@@ -93,7 +92,7 @@ it('is a run of steps, each one skippable: an admin has them all', async () => {
   show()
   await waitFor(() => expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled())
   fireEvent.click(screen.getByRole('button', { name: 'Next' }))
-  expect(screen.getByRole('button', { name: '2. Bring it with you' }).getAttribute('aria-current')).toBe('step')
+  expect(screen.getByRole('button', { name: '2. Import data' }).getAttribute('aria-current')).toBe('step')
   fireEvent.click(screen.getByRole('button', { name: 'Back' }))
   expect(screen.getByRole('button', { name: '1. Your music' }).getAttribute('aria-current')).toBe('step')
 
@@ -110,8 +109,9 @@ it('has only their own steps for someone who isn’t an admin', async () => {
   expect(await screen.findByRole('dialog', { name: 'Get started' })).toBeTruthy()
   expect(screen.getAllByRole('button', { name: /^\d\. / }).map((b) => b.textContent)).toEqual([
     '1. Your music',
-    '2. Your history',
-    '3. Off you go',
+    '2. Import data',
+    '3. Import scrobbles',
+    '4. Off you go',
   ])
 })
 
@@ -134,28 +134,17 @@ it('leaves people with a library alone', async () => {
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
-it('steps aside for the import’s window, opened from its step, and comes back after it', async () => {
-  me = { is_admin: true, plex: true }
-  servers = [
-    {
-      id: 9,
-      machine_identifier: 'own',
-      name: 'Your music',
-      is_owner: true,
-      approved: true,
-      connection_kind: 'own',
-      kind: 'own',
-      music_section_keys: ['1'],
-      last_connected_at: null,
-    },
-  ]
+it('imports from Plex in its own step, with the steps one under another as they’re reached', async () => {
+  me = { is_admin: true, plex: false }
+  own = { folder: '/music', cover_px: 1000, tracks: 12, folders: [], scan_status: 'succeeded' }
   show()
   act(() => openGetStarted())
-  fireEvent.click(await screen.findByRole('button', { name: '2. Bring it with you' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Open the import' }))
-  expect(screen.queryByRole('dialog', { name: 'Get started' })).toBeNull()
-  act(() => closeImportWizard())
-  expect(screen.getByRole('button', { name: '2. Bring it with you' }).getAttribute('aria-current')).toBe('step')
+  await waitFor(() => expect(screen.getByRole('button', { name: '2. Import data' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: '2. Import data' }))
+  expect(screen.getByText('Import data from Plex')).toBeTruthy()
+  // No Plex account yet: connecting one is the first thing, and only that's shown.
+  expect(await screen.findByText(/Connect to Plex to import your ratings, play counts, playlists, pictures, and more/)).toBeTruthy()
+  expect(screen.queryByRole('region', { name: 'Its music' })).toBeNull()
 })
 
 it('picks up where it was left, even with the library there, till Done', async () => {
@@ -175,7 +164,7 @@ it('picks up where it was left, even with the library there, till Done', async (
     },
   ]
   show()
-  await waitFor(() => expect(screen.getByRole('button', { name: '3. Your history' }).getAttribute('aria-current')).toBe('step'))
+  await waitFor(() => expect(screen.getByRole('button', { name: '3. Import scrobbles' }).getAttribute('aria-current')).toBe('step'))
   // Each step it goes to is kept.
   fireEvent.click(screen.getByRole('button', { name: 'Next' }))
   await waitFor(() => expect(put.at(-1)).toMatchObject({ get_started: { step: 'analysis', done: false } }))

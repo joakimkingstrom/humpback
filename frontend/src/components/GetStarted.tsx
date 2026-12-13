@@ -3,10 +3,11 @@ import { useLocation } from 'react-router'
 import { type Schemas } from '../api/client'
 import { useMe, useLibraries, useOwnLibrary, useSetPreferences } from '../api/hooks'
 import { closeGetStarted, useGetStartedAsked, useStepHolds } from '../getStarted'
-import { openImportWizard, useImportWizard } from '../importWizard'
+import { useImportWizard } from '../importWizard'
 import { FoldersCard } from '../pages/FoldersPage'
-import { OwnFolderCard, OwnLibraryCard } from '../pages/LibrariesPage'
+import { ConnectedServer, FromPlexCard, OwnFolderCard, OwnLibraryCard } from '../pages/LibrariesPage'
 import { Dialog } from './Dialog'
+import { PlexImportSteps } from './ImportWizard'
 import { pillClass, cardGrid } from './looks'
 import { OpenNetworkCard } from './OpenNetworkCard'
 import { TourButtons } from './Tour'
@@ -65,6 +66,19 @@ function Music({ admin, own }: { admin: boolean; own: Own }) {
   )
 }
 
+/** Someone who isn't an admin: their own ratings and plays, from a Plex server of theirs. */
+function MineFromPlex() {
+  const plex = (useLibraries().data ?? []).filter((s) => s.kind !== 'own')
+  if (plex.length === 0) return <FromPlexCard />
+  return (
+    <div className="space-y-4">
+      {plex.map((server) => (
+        <ConnectedServer key={server.id} server={server} />
+      ))}
+    </div>
+  )
+}
+
 function steps(admin: boolean, own: Own): Step[] {
   const all: (Step | false)[] = [
     {
@@ -75,29 +89,23 @@ function steps(admin: boolean, own: Own): Step[] {
         : 'The music here is this server’s library: everyone here plays from it, with their own ratings and plays.',
       body: <Music admin={admin} own={own} />,
     },
-    admin && {
+    {
       id: 'bring',
-      name: 'Bring it with you',
-      about:
-        'Coming from Plex? Everyone’s ratings, play counts, playlists, radio stations and artists’ pictures can come over to the music folder’s library.',
-      body: own.server ? (
-        <Card
-          help="A few steps of its own: connect the Plex server, let it sync, and bring things over. It can be put away while it works, and this comes back when it’s closed."
-          title="Import from Plex"
-        >
-          <div className="space-y-3 text-sm">
-            <Button variant="primary" onClick={openImportWizard}>
-              Open the import
-            </Button>
-          </div>
+      name: 'Import data',
+      about: admin
+        ? 'Coming from Plex? Bring everyone’s ratings, play counts, playlists, pictures and more with you. Starting fresh: skip this.'
+        : 'Coming from Plex? Bring your own ratings and play counts with you. Starting fresh: skip this.',
+      body: admin ? (
+        <Card title="Import data from Plex">
+          <PlexImportSteps />
         </Card>
       ) : (
-        <Notice>This is for a library read from a music folder: set the folder up in the first step, and come back here.</Notice>
+        <MineFromPlex />
       ),
     },
     {
       id: 'history',
-      name: 'Your history',
+      name: 'Import scrobbles',
       about:
         'What you’ve played before, from Last.fm or ListenBrainz: for your stats, and for the analysis to start with what you play most.',
       body: (
