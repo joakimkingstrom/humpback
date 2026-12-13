@@ -22,7 +22,7 @@ from sqlalchemy import func, select
 from humpback import sonic_file
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
-from humpback.db.models import Peer, PeerGrant, TrackAnalysis
+from humpback.db.models import Peer, PeerGrant, Track, TrackAnalysis
 from humpback.federation import analysis, serving, shared, signing, totals
 from humpback.federation.signing import key_id
 from humpback.player.own_ears import OwnEars
@@ -334,6 +334,15 @@ async def test_a_friends_library_becomes_part_of_ones_own(
         quick, there.reply_ms = there.reply_ms, 4000
         await db.commit()
     assert (await owner.get(MINE)).json()["libraries"][0]["slow"] is True
+    # Meanwhile stations and DJs leave out the tracks only Away has (not one we have too).
+    async with get_sessionmaker()() as db:
+        slow = await shared.slow_tracks(db, sid)
+        titles = set(
+            await db.scalars(
+                select(Track.title).where(Track.library_id == sid, Track.item_key.in_(slow))
+            )
+        )
+    assert {"Airbag", "Human Behaviour"} <= titles and "Karma Police" not in titles
     async with get_sessionmaker()() as db:
         there = await db.get(Peer, peer)
         assert there is not None

@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.api.schemas import GuestDj, RadioSong
 from humpback.db.models import Album, LibraryConnection, Track, UserItemState
+from humpback.federation import shared
 from humpback.player.own_ears import OwnEars
 from humpback.player.variety import along, heard_lately
 from humpback.plex.server import AnyClient
@@ -86,7 +87,9 @@ async def _tracks(
         )
         .where(_seen(conn, user_id), Track.item_key.in_(list(keys)))
     )
-    return {t.item_key: (t, year) for t, year in rows.all()}
+    # (A friend's track only a slow server has could stall the queue: left out.)
+    slow = await shared.slow_tracks(db, conn.library_id)
+    return {t.item_key: (t, year) for t, year in rows.all() if t.item_key not in slow}
 
 
 def _song(t: Track) -> RadioSong:

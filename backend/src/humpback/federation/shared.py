@@ -247,6 +247,34 @@ async def leave(db: AsyncSession, share: PeerShare) -> None:
     await settle(db)
 
 
+async def slow_tracks(db: AsyncSession, library_id: int) -> set[int]:
+    """Friends' tracks that only slow servers have (none of our own): stations and DJs leave
+    them out, so a station doesn't stall on one. They still play when chosen."""
+    slow = [peer.id for peer in await db.scalars(select(Peer)) if pairing.slow(peer)]
+    if not slow:
+        return set()
+    quick = select(SharedItem.item_key).where(
+        SharedItem.library_id == library_id,
+        SharedItem.kind == "track",
+        SharedItem.peer_id.not_in(slow),
+    )
+    keys = await db.scalars(
+        select(SharedItem.item_key)
+        .join(
+            Track,
+            (Track.library_id == SharedItem.library_id) & (Track.item_key == SharedItem.item_key),
+        )
+        .where(
+            SharedItem.library_id == library_id,
+            SharedItem.kind == "track",
+            SharedItem.peer_id.in_(slow),
+            Track.section_key == SECTION,
+            SharedItem.item_key.not_in(quick),
+        )
+    )
+    return set(keys)
+
+
 def view(conn: LibraryConnection) -> str:
     """What someone sees of the libraries shared with them: "all" (theirs and the shared
     ones, as one library), "mine" (only their own server's), or "none" (nothing's shared)."""

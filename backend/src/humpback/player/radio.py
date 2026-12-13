@@ -40,6 +40,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from humpback import sonic_instruments
 from humpback.api.schemas import RadioSong, StationSpec
 from humpback.db.models import LibraryConnection, Playlist
+from humpback.federation import shared
 from humpback.player.guest_dj import (
     bridge_length,
     nearest,
@@ -187,10 +188,13 @@ async def next_songs(
         most = sonic_instruments.MUCH[out_of.much]
         songs = [s for s in songs if has.get(s.item_key, 0.0) < most]
     artists_out, tagged = await _left_out(db, conn, spec)
+    # (A friend's track only a slow server has could stall the station: left out.)
+    slow = await shared.slow_tracks(db, conn.library_id)
     allowed = [
         s
         for s in songs
-        if s.artist_key not in artists_out
+        if s.item_key not in slow
+        and s.artist_key not in artists_out
         and s.artist_key not in tagged
         and (s.album_key is None or s.album_key not in tagged)
     ]
