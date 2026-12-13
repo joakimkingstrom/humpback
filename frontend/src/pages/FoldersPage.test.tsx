@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { FoldersCard, PicturesCard } from './FoldersPage'
+import { FoldersCard, PicturesCard, PicturesToDiskCard } from './FoldersPage'
 
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } })
 let folders: { id: number; name: string; path: string; files: number; tag_editing: boolean }[]
@@ -88,10 +88,10 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const show = (card: 'folders' | 'pictures' = 'folders') =>
+const show = (card: 'folders' | 'pictures' | 'disk' = 'folders') =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      {card === 'folders' ? <FoldersCard libraryId={7} /> : <PicturesCard libraryId={7} />}
+      {card === 'folders' ? <FoldersCard libraryId={7} /> : card === 'pictures' ? <PicturesCard libraryId={7} /> : <PicturesToDiskCard />}
     </QueryClientProvider>,
   )
 
@@ -208,19 +208,24 @@ it('waits while a folder is being read', async () => {
   expect(screen.getByRole('button', { name: 'Read /music again' })).toBeDisabled()
 })
 
-it('saves chosen pictures as artist.jpg, and writes the current ones', async () => {
+it('saves chosen pictures as artist.jpg', async () => {
   show('pictures')
   expect(await screen.findByText('Album artwork max size')).toBeTruthy()
   const save = await screen.findByRole('switch', { name: /Save chosen pictures as artist.jpg/ })
   await vi.waitFor(() => expect(save).not.toBeDisabled())
   fireEvent.click(save)
   await vi.waitFor(() => expect(save).toHaveAttribute('aria-checked', 'true'))
-  fireEvent.click(screen.getByRole('button', { name: 'Write now' }))
+  expect(screen.queryByRole('button', { name: 'Write now' })).toBeNull()
+  expect(asked).toEqual(['PUT /api/libraries/7/artwork/folder'])
+})
+
+it('writes the current pictures to disk', async () => {
+  show('disk')
+  fireEvent.click(await screen.findByRole('button', { name: 'Write now' }))
   expect(await screen.findByText(/3 written, 4 already there, 1 skipped/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Write covers now' }))
   expect(await screen.findByText(/2 written, 0 already there, 5 skipped/)).toBeTruthy()
   expect(asked).toEqual([
-    'PUT /api/libraries/7/artwork/folder',
     'POST /api/own-library/artist-pictures',
     'POST /api/own-library/album-covers',
   ])

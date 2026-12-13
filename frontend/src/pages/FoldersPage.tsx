@@ -330,23 +330,17 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
 }
 
 /** Common → Library → Folders (admins, a library of Humpback's own): how large album covers
- * are kept, which of an artist's pictures comes first, and artist.jpg in the artists'
- * folders: saved as pictures are chosen, and written for every artist's current one. */
+ * are kept, which of an artist's pictures comes first, and whether a chosen one is saved as
+ * artist.jpg in the artist's folder. */
 export function PicturesCard({ libraryId }: { libraryId: number }) {
   const library = useOwnLibrary(true)
   const read = useReadOwnLibrary()
   const saving = useFolderSettings(libraryId)
   const setSaving = useSetFolderSettings(libraryId)
-  const write = useWriteArtistPictures()
-  const writeCovers = useWriteAlbumCovers()
   const now = library.data
   const folder = now?.folder
   if (!folder) return null
   const busy = now.scan_status === 'queued' || now.scan_status === 'running'
-  const last = (now.artist_jpg ?? {}) as { at?: string; requested_at?: string; written?: number; same?: number; skipped?: number }
-  const writing = Boolean(last.requested_at && !last.at)
-  const lastCovers = (now.cover_jpg ?? {}) as typeof last
-  const writingCovers = Boolean(lastCovers.requested_at && !lastCovers.at)
   return (
     <Card title="Pictures">
       <div className="space-y-4 text-sm">
@@ -407,6 +401,29 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
             }
           />
         </div>
+        {read.isError && <Notice tone="error">{errorMessage(read.error)}</Notice>}
+        {setSaving.isError && <Notice tone="error">{errorMessage(setSaving.error)}</Notice>}
+      </div>
+    </Card>
+  )
+}
+
+/** Common → Library → Tools (admins, a library of Humpback's own): every artist's current
+ * picture written into their folder as artist.jpg, and every chosen cover into its album's
+ * folder as cover.jpg, each when asked. */
+export function PicturesToDiskCard() {
+  const library = useOwnLibrary(true)
+  const write = useWriteArtistPictures()
+  const writeCovers = useWriteAlbumCovers()
+  const now = library.data
+  if (!now?.folder) return null
+  const last = (now.artist_jpg ?? {}) as { at?: string; requested_at?: string; written?: number; same?: number; skipped?: number }
+  const writing = Boolean(last.requested_at && !last.at)
+  const lastCovers = (now.cover_jpg ?? {}) as typeof last
+  const writingCovers = Boolean(lastCovers.requested_at && !lastCovers.at)
+  return (
+    <Card title="Pictures to disk">
+      <div className="space-y-4 text-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <span className="min-w-0 flex-1">
             <span className="block font-medium">
@@ -455,9 +472,7 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
             Write now
           </Button>
         </div>
-        {read.isError && <Notice tone="error">{errorMessage(read.error)}</Notice>}
         {writeCovers.isError && <Notice tone="error">{errorMessage(writeCovers.error)}</Notice>}
-        {setSaving.isError && <Notice tone="error">{errorMessage(setSaving.error)}</Notice>}
         {write.isError && <Notice tone="error">{errorMessage(write.error)}</Notice>}
       </div>
     </Card>

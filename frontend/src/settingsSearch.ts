@@ -33,7 +33,7 @@ export const TABS: Tab[] = [
                 slug: 'folders',
                 label: 'Folders',
                 keywords:
-                  'music folder path mount read again scan artist.jpg pictures album covers cover.jpg kept at artists pictures music library tracks albums allow changing files tag editing rename read only new music albums added automatic actions on import playlist',
+                  'music folder path mount read again scan artist.jpg pictures album covers kept at max size original artists pictures music library tracks albums allow changing files tag editing rename read only new music albums added automatic actions on import playlist',
               },
               {
                 slug: 'merges',
@@ -56,7 +56,7 @@ export const TABS: Tab[] = [
                 slug: 'tools',
                 label: 'Tools',
                 keywords:
-                  'album artwork in the files embed covers shrink cover tracks original artist into the files logo packs artist logos share',
+                  'album artwork in the files embed covers shrink cover tracks original artist into the files logo packs artist logos share pictures to disk write artist.jpg cover.jpg',
               },
               { slug: 'history', label: 'Tag history', keywords: 'undo edits changes written' },
             ],

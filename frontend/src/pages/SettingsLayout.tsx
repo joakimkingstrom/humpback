@@ -62,7 +62,7 @@ import { NetworkLogo } from '../components/NetworkLogo'
 import { OtherServersPage, SharingPage } from './OtherServersPage'
 import { PlaylistImagesPage } from './PlaylistImagesPage'
 import { ProfilePage } from './ProfilePage'
-import { FoldersCard, PicturesCard } from './FoldersPage'
+import { FoldersCard, PicturesCard, PicturesToDiskCard } from './FoldersPage'
 import { AvailableServers, ConnectedServer, FromPlexCard, ImportEntry, OwnFolderCard } from './LibrariesPage'
 import {
   AddFonts,
@@ -127,9 +127,11 @@ function Unknown() {
 
 function Tools() {
   const { active } = useActiveLibrary()
+  const admin = Boolean(useMe().data?.is_admin)
   if (!active) return null
   return (
     <Stack>
+      {admin && <PicturesToDiskCard />}
       <Columns left={<ArtworkCard libraryId={active.id} />} right={<CoverTagsCard libraryId={active.id} />} />
       <Card help="The artist logos you’ve picked, to move to another server or to share." title="Logo packs">
         <div className={`${cardGrid} gap-6`}>
