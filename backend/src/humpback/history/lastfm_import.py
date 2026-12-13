@@ -1,4 +1,4 @@
-"""Background job: import a user's Last.fm scrobbles into `listens`."""
+"""Background job: import a user's Last.fm (or Libre.fm) scrobbles into `listens`."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from humpback.config import Settings
 from humpback.db.instance import get_lastfm_api_key
 from humpback.db.models import ListenImport
 from humpback.history.duplicates import mark_duplicates
-from humpback.history.lastfm import LastFmClient, LastFmError, RecentTracksPage
+from humpback.history.lastfm import LIBREFM_KEY, LastFmClient, LastFmError, RecentTracksPage
 from humpback.history.store import insert_listens, scrobble_row, stopped_import
 from humpback.jobs import JobStopped, check_stop
 
@@ -47,6 +47,18 @@ async def next_window_start(
     )
 
 
+async def client_for(
+    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, source: str
+) -> LastFmClient:
+    """The API an import of `source` reads: Last.fm's (with the instance's key) or Libre.fm's."""
+    if source == "librefm":
+        return LastFmClient(http, LIBREFM_KEY, settings.librefm_api_url, "Libre.fm")
+    api_key, _ = await get_lastfm_api_key(db, settings)
+    if not api_key:
+        raise LastFmError("No Last.fm API key is configured. An admin can add one in Settings.")
+    return LastFmClient(http, api_key, settings.lastfm_api_url)
+
+
 async def _fetch_page(
     client: LastFmClient, job: ListenImport, page: int, sleep: Sleep
 ) -> RecentTracksPage:
@@ -61,7 +73,7 @@ async def _fetch_page(
             if result.scrobbles or page >= result.total_pages:
                 return result
             error = LastFmError(
-                f"Last.fm kept returning an empty page ({page} of {result.total_pages}). "
+                f"{client.service} kept returning an empty page ({page} of {result.total_pages}). "
                 "Resume the import to try again.",
                 transient=True,
             )
@@ -95,17 +107,20 @@ async def run_lastfm_import(
     await db.commit()
 
     try:
-        api_key, _ = await get_lastfm_api_key(db, settings)
-        if not api_key:
-            raise LastFmError("No Last.fm API key is configured. An admin can add one in Settings.")
-        client = LastFmClient(http, api_key, settings.lastfm_api_url)
+        client = await client_for(db, http, settings, job.source)
         stats = {"added": 0, "existing": 0, **job.stats}
         progress = dict(job.progress)
         page = int(progress.get("page", 0)) + 1  # resumes after the last stored page
         while True:
             await check_stop(db, ListenImport, job.id)
             result = await _fetch_page(client, job, page, sleep)
-            rows = [scrobble_row(job.user_id, job.id, "lastfm", s) for s in result.scrobbles]
+            # (Libre.fm may not keep to the window: what's before it was had last time.)
+            floor = job.window_from
+            rows = [
+                scrobble_row(job.user_id, job.id, job.source, s)
+                for s in result.scrobbles
+                if floor is None or s.listened_at > floor
+            ]
             added = await insert_listens(db, rows)
             stats["added"] += added
             stats["existing"] += len(rows) - added

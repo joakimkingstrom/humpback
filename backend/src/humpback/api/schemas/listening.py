@@ -8,7 +8,10 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-ListenSource = Literal["lastfm", "plex", "listenbrainz", "own"]
+ListenSource = Literal[
+    "lastfm", "plex", "listenbrainz", "own", "librefm", "maloja", "spotify", "applemusic"
+]
+ImportSource = Literal["lastfm", "listenbrainz", "librefm", "maloja", "spotify", "applemusic"]
 
 
 class ListenOut(BaseModel):
@@ -39,9 +42,9 @@ class ListenSummary(BaseModel):
 
 class ListenImportOut(BaseModel):
     id: int
-    source: Literal["lastfm", "listenbrainz", "lb_send"] = Field(
-        description="lb_send: sending the history to ListenBrainz."
-    )
+    source: Literal[
+        "lastfm", "listenbrainz", "librefm", "maloja", "spotify", "applemusic", "lb_send"
+    ] = Field(description="lb_send: sending the history to ListenBrainz.")
     username: str
     status: Literal["queued", "running", "succeeded", "failed"]
     window_from: dt.datetime | None
@@ -70,6 +73,21 @@ class LastFmImportIn(BaseModel):
 
 class ListenBrainzImportIn(BaseModel):
     username: str = Field(min_length=1, max_length=64, pattern=r"^[^/?#\s][^/?#]*$")
+
+
+class LibreFmImportIn(BaseModel):
+    username: str = Field(min_length=1, max_length=64, pattern=r"^[^/?#\s][^/?#]*$")
+
+
+class MalojaImportIn(BaseModel):
+    address: str = Field(
+        min_length=3,
+        max_length=255,
+        description="The Maloja server, like http://maloja.local:42010.",
+    )
+    key: str | None = Field(
+        default=None, max_length=200, description="Its API key, when it keeps scrobbles private."
+    )
 
 
 class DeletedOut(BaseModel):

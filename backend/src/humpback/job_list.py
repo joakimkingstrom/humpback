@@ -72,6 +72,10 @@ ARTWORK_JOBS = {
 IMPORTS = {
     "lastfm": "Importing plays from Last.fm",
     "listenbrainz": "Importing plays from ListenBrainz",
+    "librefm": "Importing plays from Libre.fm",
+    "maloja": "Importing plays from Maloja",
+    "spotify": "Importing plays from Spotify",
+    "applemusic": "Importing plays from Apple Music",
 }
 
 

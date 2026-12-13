@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
 import { useMe, useSetPreferences } from '../api/hooks'
@@ -9,15 +9,21 @@ import {
   useListenBrainz,
   useListenBrainzImport,
   useListenBrainzSend,
+  useImportFile,
   useLastFmStatus,
+  useOtherImport,
   usePlexCapture,
   useResumeImport,
   useStartLastFmImport,
   useStartListenBrainzImport,
   useStartListenBrainzSend,
+  useStartLibreFmImport,
+  useStartMalojaImport,
+  type FileImport,
   type ListenSource,
 } from '../api/listens'
-import { Stepper } from '../components/controls'
+import { FilePicker, Stepper } from '../components/controls'
+import { useHoldStep } from '../getStarted'
 import { JobStop } from '../components/JobStop'
 import { Button, Card, Help, Notice, Spinner } from '../components/ui'
 import { fieldClass } from '../components/looks'
@@ -28,6 +34,15 @@ import { formatCount, formatRelative } from '../format'
 const BEFORE_LASTFM_PRO = Date.now() < Date.UTC(2026, 11, 1)
 
 const inputClass = `w-full ${fieldClass}`
+
+const NOUN: Partial<Record<string, string>> = {
+  lastfm: 'scrobbles',
+  librefm: 'scrobbles',
+  maloja: 'scrobbles',
+  spotify: 'plays',
+  applemusic: 'plays',
+}
+const BUSY = 'Wait till the import’s done (or stop it).'
 
 export function PlexPlaysCard() {
   const capture = usePlexCapture()
@@ -74,7 +89,7 @@ function describeCapture(s: Schemas['PlexCaptureOut']): string {
 }
 
 function ImportProgress({ job }: { job: Schemas['ListenImportOut'] }) {
-  const noun = job.source === 'lastfm' ? 'scrobbles' : 'listens'
+  const noun = NOUN[job.source] ?? 'listens'
   const { done = 0, total = 0 } = job.progress as { done?: number; total?: number }
   const pct = total ? Math.min(100, Math.round((done / total) * 100)) : null
   return (
@@ -111,7 +126,7 @@ function ImportProgress({ job }: { job: Schemas['ListenImportOut'] }) {
 }
 
 function LastImport({ job }: { job: Schemas['ListenImportOut'] }) {
-  const noun = job.source === 'lastfm' ? 'scrobbles' : 'listens'
+  const noun = NOUN[job.source] ?? 'listens'
   const resume = useResumeImport()
   const added = Number(job.stats.added ?? 0)
   const read = Number((job.progress as { done?: number }).done ?? 0)
@@ -146,10 +161,12 @@ function LastImport({ job }: { job: Schemas['ListenImportOut'] }) {
   )
 }
 
-export function LastFmImportCard({ isAdmin }: { isAdmin: boolean }) {
+/** `step`: Get started's step this is on, held while an import runs. */
+export function LastFmImportCard({ isAdmin, step }: { isAdmin: boolean; step?: string }) {
   const status = useLastFmStatus()
   const start = useStartLastFmImport()
   const [username, setUsername] = useState<string | null>(null)
+  useHoldStep(step ?? '', step && status.data?.active ? BUSY : null)
 
   if (status.isPending)
     return (
@@ -231,10 +248,11 @@ export function LastFmImportCard({ isAdmin }: { isAdmin: boolean }) {
   )
 }
 
-export function ListenBrainzImportCard() {
+export function ListenBrainzImportCard({ step }: { step?: string }) {
   const status = useListenBrainzImport()
   const start = useStartListenBrainzImport()
   const [username, setUsername] = useState<string | null>(null)
+  useHoldStep(step ?? '', step && status.data?.active ? BUSY : null)
 
   if (status.isPending)
     return (
@@ -291,6 +309,175 @@ export function ListenBrainzImportCard() {
         {start.isError && <Notice tone="error">{errorMessage(start.error)}</Notice>}
       </div>
     </Card>
+  )
+}
+
+export function LibreFmImportCard({ step }: { step?: string }) {
+  const status = useOtherImport('librefm')
+  const start = useStartLibreFmImport()
+  const [username, setUsername] = useState<string | null>(null)
+  useHoldStep(step ?? '', step && status.data?.active ? BUSY : null)
+  const name = username ?? status.data?.username ?? ''
+  const valid = /^[^/?#\s][^/?#]{0,63}$/.test(name.trim())
+  const last = status.data?.last
+  const repeat = last?.status === 'succeeded' && last.username.toLowerCase() === name.trim().toLowerCase()
+  return (
+    <Card
+      help="Copies your Libre.fm scrobbles into your listening history here. Nothing is changed on Libre.fm, and no API key is needed. Running it again only fetches scrobbles added since the last import."
+      title="Import from Libre.fm"
+    >
+      <ImportBody status={status} error={start.error}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (valid) start.mutate(name.trim())
+          }}
+          className="flex flex-wrap items-end gap-2"
+        >
+          <label className="min-w-0 flex-1">
+            <span className="mb-1 block text-sm font-medium">Libre.fm username</span>
+            <input
+              value={name}
+              onChange={(e) => setUsername(e.target.value)}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={64}
+              className={inputClass}
+            />
+          </label>
+          <Button type="submit" variant="primary" disabled={!valid} busy={start.isPending}>
+            {repeat ? 'Import new scrobbles' : 'Import'}
+          </Button>
+        </form>
+      </ImportBody>
+    </Card>
+  )
+}
+
+export function MalojaImportCard({ step }: { step?: string }) {
+  const status = useOtherImport('maloja')
+  const start = useStartMalojaImport()
+  const [address, setAddress] = useState<string | null>(null)
+  const [key, setKey] = useState('')
+  useHoldStep(step ?? '', step && status.data?.active ? BUSY : null)
+  const where = address ?? status.data?.username ?? ''
+  const valid = where.trim().length >= 3
+  return (
+    <Card
+      help="Copies the scrobbles on your Maloja server into your listening history here. Nothing is changed on the server. Running it again only fetches scrobbles added since the last import from it."
+      title="Import from Maloja"
+    >
+      <ImportBody status={status} error={start.error}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (valid) start.mutate({ address: where.trim(), key: key.trim() || null })
+          }}
+          className="space-y-3"
+        >
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium">The Maloja server&rsquo;s address</span>
+            <input
+              value={where}
+              placeholder="http://maloja.local:42010"
+              onChange={(e) => setAddress(e.target.value)}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={255}
+              className={`font-mono ${inputClass}`}
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium">
+              <Help text="Only needed when the server keeps its scrobbles private. Make one in Maloja’s admin pages, under API keys. It’s kept, encrypted, only till the import is done.">
+                API key (if it asks for one)
+              </Help>
+            </span>
+            <input
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={200}
+              className={`font-mono ${inputClass}`}
+            />
+          </label>
+          <Button type="submit" variant="primary" disabled={!valid} busy={start.isPending}>
+            Import
+          </Button>
+        </form>
+      </ImportBody>
+    </Card>
+  )
+}
+
+const FILES: Record<FileImport, { title: string; how: string; help: string; accept: string }> = {
+  spotify: {
+    title: 'Import from Spotify',
+    how: 'Ask Spotify for your “Extended streaming history” (spotify.com → Account → Account privacy → Download your data). When it comes, upload the zip as it is.',
+    help: 'Spotify takes a few days, up to 30, to send it. The year of “Account data” works too, without albums. Plays shorter than 30 seconds are left out; plays you also have from elsewhere count once.',
+    accept: '.zip,.json,application/zip,application/json',
+  },
+  applemusic: {
+    title: 'Import from Apple Music',
+    how: 'Ask Apple for a copy of your data at privacy.apple.com, with “Apple Media Services information” ticked. When it comes, upload the zip as it is, or “Apple Music Play Activity.csv” from it.',
+    help: 'Apple takes up to a week to send it. Plays shorter than 30 seconds are left out; plays you also have from elsewhere count once. Plays whose artist isn’t in the file can’t be told apart, so they’re left out too.',
+    accept: '.zip,.csv,application/zip,text/csv',
+  },
+}
+
+export function FileImportCard({ source, step }: { source: FileImport; step?: string }) {
+  const status = useOtherImport(source)
+  const send = useImportFile(source)
+  const about = FILES[source]
+  useHoldStep(step ?? '', step && send.isPending ? 'Wait till the file’s been read.' : null)
+  const last = status.data?.last
+  const noArtist = Number(send.data?.stats.no_artist ?? 0)
+  return (
+    <Card help={about.help} title={about.title}>
+      <div className="space-y-4 text-sm">
+        <p className="text-muted">{about.how}</p>
+        {send.isPending ? (
+          <p className="flex items-center gap-2" role="status">
+            <Spinner small /> Reading the file…
+          </p>
+        ) : (
+          <FilePicker accept={about.accept} label="Choose the file" onFile={(file) => send.mutate(file)} />
+        )}
+        {last && !send.isPending && <LastImport job={last} />}
+        {noArtist > 0 && (
+          <Notice tone="warn">
+            {formatCount(noArtist)} {noArtist === 1 ? 'play has' : 'plays have'} no artist in the file, so{' '}
+            {noArtist === 1 ? 'it was' : 'they were'} left out.
+          </Notice>
+        )}
+        {send.isError && <Notice tone="error">{errorMessage(send.error)}</Notice>}
+      </div>
+    </Card>
+  )
+}
+
+/** An import's card's body: loading, its progress while one runs, else how the last one went
+ * and the form to start one. */
+function ImportBody({ status, error, children }: { status: ReturnType<typeof useOtherImport>; error: Error | null; children: ReactNode }) {
+  if (status.isPending) return <Spinner small />
+  if (status.isError) return <Notice tone="error">{errorMessage(status.error)}</Notice>
+  const { active, last } = status.data
+  return (
+    <div className="space-y-4">
+      {active ? (
+        <ImportProgress job={active} />
+      ) : (
+        <>
+          {last && <LastImport job={last} />}
+          {children}
+        </>
+      )}
+      {error && <Notice tone="error">{errorMessage(error)}</Notice>}
+    </div>
   )
 }
 

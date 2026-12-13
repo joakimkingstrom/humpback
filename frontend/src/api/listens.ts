@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, unwrap, type Schemas } from './client'
+import { api, postRaw, unwrap, type Schemas } from './client'
 
 export type ListenSource = Schemas['ListenOut']['source']
 
@@ -8,7 +8,15 @@ export const SOURCES: Record<ListenSource, string> = {
   plex: 'Plex',
   listenbrainz: 'ListenBrainz',
   own: 'Humpback',
+  librefm: 'Libre.fm',
+  maloja: 'Maloja',
+  spotify: 'Spotify',
+  applemusic: 'Apple Music',
 }
+
+/** The sources with an import of their own besides Last.fm's and ListenBrainz's. */
+export type OtherImport = 'librefm' | 'maloja' | 'spotify' | 'applemusic'
+export type FileImport = 'spotify' | 'applemusic'
 
 const PAGE = 50
 
@@ -126,6 +134,42 @@ export function useStartLastFmImport() {
   })
 }
 
+export function useOtherImport(source: OtherImport) {
+  return useImportStatus(['listens', 'imports', source], () =>
+    unwrap(api.GET('/api/listens/imports/{source}', { params: { path: { source } } })),
+  )
+}
+
+export function useStartLibreFmImport() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (username: string) => unwrap(api.POST('/api/listens/imports/librefm', { body: { username } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['listens', 'imports', 'librefm'] }),
+  })
+}
+
+export function useStartMalojaImport() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Schemas['MalojaImportIn']) => unwrap(api.POST('/api/listens/imports/maloja', { body })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['listens', 'imports', 'maloja'] }),
+  })
+}
+
+/** A data export's file, read as it's sent: the import is done when this answers. */
+export function useImportFile(source: FileImport) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (file: File) =>
+      postRaw<Schemas['ListenImportOut']>(
+        `/api/listens/imports/${source}/file?name=${encodeURIComponent(file.name)}`,
+        file,
+        'application/octet-stream',
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: listenKeys.all }),
+  })
+}
+
 export function useResumeImport() {
   const qc = useQueryClient()
   return useMutation({
@@ -134,6 +178,7 @@ export function useResumeImport() {
       void qc.invalidateQueries({ queryKey: listenKeys.lastfm })
       void qc.invalidateQueries({ queryKey: listenKeys.listenbrainzImport })
       void qc.invalidateQueries({ queryKey: listenKeys.listenbrainzSend })
+      void qc.invalidateQueries({ queryKey: ['listens', 'imports'] })
     },
   })
 }

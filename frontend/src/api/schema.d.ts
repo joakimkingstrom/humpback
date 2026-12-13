@@ -1509,6 +1509,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/listens/imports/{source}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Other Import Status */
+        get: operations["other_import_status_api_listens_imports__source__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/listens/imports/librefm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Librefm Import
+         * @description Import a Libre.fm user's scrobbles (only newer ones if imported before).
+         */
+        post: operations["start_librefm_import_api_listens_imports_librefm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/listens/imports/maloja": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Maloja Import
+         * @description Import the scrobbles on a Maloja server (only newer ones if imported from it before).
+         */
+        post: operations["start_maloja_import_api_listens_imports_maloja_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/listens/imports/{source}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import File
+         * @description Import plays from a data export (the raw file as the request body: a zip, or the
+         *     JSON or CSV in it). Read now: what's in it is there when this answers.
+         */
+        post: operations["import_file_api_listens_imports__source__file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/listens/listenbrainz/send": {
         parameters: {
             query?: never;
@@ -13861,6 +13939,11 @@ export interface components {
             /** Undated Albums */
             undated_albums: number;
         };
+        /** LibreFmImportIn */
+        LibreFmImportIn: {
+            /** Username */
+            username: string;
+        };
         /** LidarrAdminOut */
         LidarrAdminOut: {
             /** Configured */
@@ -14132,7 +14215,7 @@ export interface components {
              * @description lb_send: sending the history to ListenBrainz.
              * @enum {string}
              */
-            source: "lastfm" | "listenbrainz" | "lb_send";
+            source: "lastfm" | "listenbrainz" | "librefm" | "maloja" | "spotify" | "applemusic" | "lb_send";
             /** Username */
             username: string;
             /**
@@ -14185,7 +14268,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "lastfm" | "plex" | "listenbrainz" | "own";
+            source: "lastfm" | "plex" | "listenbrainz" | "own" | "librefm" | "maloja" | "spotify" | "applemusic";
             /** Artist Name */
             artist_name: string;
             /** Album Name */
@@ -14846,6 +14929,19 @@ export interface components {
              * @default true
              */
             undo: boolean;
+        };
+        /** MalojaImportIn */
+        MalojaImportIn: {
+            /**
+             * Address
+             * @description The Maloja server, like http://maloja.local:42010.
+             */
+            address: string;
+            /**
+             * Key
+             * @description Its API key, when it keeps scrobbles private.
+             */
+            key?: string | null;
         };
         /**
          * MapGapOut
@@ -24841,7 +24937,7 @@ export interface operations {
     delete_listens_api_listens_delete: {
         parameters: {
             query?: {
-                source?: ("lastfm" | "plex" | "listenbrainz" | "own") | null;
+                source?: ("lastfm" | "plex" | "listenbrainz" | "own" | "librefm" | "maloja" | "spotify" | "applemusic") | null;
             };
             header?: never;
             path?: never;
@@ -25072,6 +25168,140 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ListenBrainzImportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListenImportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    other_import_status_api_listens_imports__source__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source: "librefm" | "maloja" | "spotify" | "applemusic";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_librefm_import_api_listens_imports_librefm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibreFmImportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListenImportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_maloja_import_api_listens_imports_maloja_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MalojaImportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListenImportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_file_api_listens_imports__source__file_post: {
+        parameters: {
+            query?: {
+                name?: string;
+            };
+            header?: never;
+            path: {
+                source: "spotify" | "applemusic";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": unknown;
             };
         };
         responses: {

@@ -5,9 +5,9 @@ from __future__ import annotations
 import datetime as dt
 import json
 from collections.abc import AsyncIterator
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import delete, func, select, tuple_
 
@@ -17,6 +17,7 @@ from humpback.api.schemas import (
     DeletedOut,
     ImportStatusOut,
     LastFmImportIn,
+    LibreFmImportIn,
     ListenBrainzImportIn,
     ListenBrainzStatusOut,
     ListenBrainzTokenIn,
@@ -25,6 +26,7 @@ from humpback.api.schemas import (
     ListenPage,
     ListenSource,
     ListenSummary,
+    MalojaImportIn,
     PlexCaptureOut,
 )
 from humpback.db import get_sessionmaker
@@ -37,8 +39,10 @@ from humpback.db.models import (
     ListenImport,
     User,
 )
+from humpback.history.duplicates import IMPORTED, mark_duplicates
+from humpback.history.file_import import FileImportError, read_apple, read_spotify
 from humpback.history.lastfm import LastFmClient, LastFmError
-from humpback.history.lastfm_import import next_window_start
+from humpback.history.lastfm_import import client_for, next_window_start
 from humpback.history.listenbrainz import (
     TOKEN_PURPOSE,
     ListenBrainzClient,
@@ -49,8 +53,11 @@ from humpback.history.listenbrainz import (
 from humpback.history.listenbrainz_import import ListenBrainzImportError, listen_count
 from humpback.history.listenbrainz_send import SOURCE as SEND_SOURCE
 from humpback.history.listenbrainz_send import count_candidates
+from humpback.history.maloja_import import KEY_PURPOSE as MALOJA_KEY
+from humpback.history.maloja_import import MalojaError, check_server, server_address
 from humpback.history.stats import StatsError
 from humpback.history.stats import zone as stats_zone
+from humpback.history.store import insert_listens, scrobble_row
 from humpback.worker import (
     ACTIVE,
     enqueue_listen_counts,
@@ -204,7 +211,7 @@ async def delete_listens(
     if source is not None:
         stmt = stmt.where(Listen.source == source)
     result = await db.execute(stmt)
-    if source in (None, "lastfm", "listenbrainz"):
+    if source is None or source in IMPORTED:
         # Forget past imports too, so the next one fetches the whole history again.
         forget = delete(ListenImport).where(ListenImport.user_id == user.id)
         if source is not None:
@@ -410,6 +417,152 @@ async def start_listenbrainz_import(
     db.add(job)
     await db.commit()
     await enqueue_listen_import(db, job)
+    return ListenImportOut.model_validate(job, from_attributes=True)
+
+
+# --- Libre.fm, Maloja, and Spotify's and Apple Music's files -------------------------------
+
+FILE_PART = 1000  # listens inserted at a time
+MAX_FILE = 256 * 1024 * 1024
+
+
+@router.get("/imports/{source}", response_model=ImportStatusOut)
+async def other_import_status(
+    source: Literal["librefm", "maloja", "spotify", "applemusic"], db: DbDep, user: UserDep
+) -> ImportStatusOut:
+    return await import_status(db, user, source, True)
+
+
+@router.post(
+    "/imports/librefm",
+    response_model=ListenImportOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[rate_limit("librefm-import", limit=10, window=60)],
+)
+async def start_librefm_import(
+    body: LibreFmImportIn, db: DbDep, user: UserDep, settings: SettingsDep, http: HttpDep
+) -> ListenImportOut:
+    """Import a Libre.fm user's scrobbles (only newer ones if imported before)."""
+    if await active_import(db, user) is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "An import is already running.")
+    try:
+        client = await client_for(db, http, settings, "librefm")
+        info = await client.user_info(body.username.strip())
+    except LastFmError as exc:
+        code = status.HTTP_502_BAD_GATEWAY if exc.transient else status.HTTP_400_BAD_REQUEST
+        raise HTTPException(code, str(exc)) from exc
+    job = ListenImport(
+        user_id=user.id,
+        source="librefm",
+        username=info.name,
+        status="queued",
+        window_from=await next_window_start(db, user.id, info.name, "librefm"),
+        window_to=dt.datetime.now(dt.UTC),
+        progress={"total": info.playcount},
+        stats={},
+    )
+    db.add(job)
+    await db.commit()
+    await enqueue_listen_import(db, job)
+    return ListenImportOut.model_validate(job, from_attributes=True)
+
+
+@router.post(
+    "/imports/maloja",
+    response_model=ListenImportOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[rate_limit("maloja-import", limit=10, window=60)],
+)
+async def start_maloja_import(
+    body: MalojaImportIn, db: DbDep, user: UserDep, cipher: CipherDep, http: HttpDep
+) -> ListenImportOut:
+    """Import the scrobbles on a Maloja server (only newer ones if imported from it before)."""
+    if await active_import(db, user) is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "An import is already running.")
+    key = (body.key or "").strip() or None
+    try:
+        server = server_address(body.address)
+        await check_server(http, server, key)
+    except MalojaError as exc:
+        code = status.HTTP_502_BAD_GATEWAY if exc.transient else status.HTTP_400_BAD_REQUEST
+        raise HTTPException(code, str(exc)) from exc
+    job = ListenImport(
+        user_id=user.id,
+        source="maloja",
+        username=server,
+        secret_enc=cipher.encrypt(key, purpose=MALOJA_KEY) if key else None,
+        status="queued",
+        window_from=await next_window_start(db, user.id, server, "maloja"),
+        window_to=dt.datetime.now(dt.UTC),
+        progress={},
+        stats={},
+    )
+    db.add(job)
+    await db.commit()
+    await enqueue_listen_import(db, job)
+    return ListenImportOut.model_validate(job, from_attributes=True)
+
+
+@router.post(
+    "/imports/{source}/file",
+    response_model=ListenImportOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[rate_limit("file-import", limit=10, window=60)],
+    openapi_extra={"requestBody": {"content": {"application/octet-stream": {}}, "required": True}},
+)
+async def import_file(
+    source: Literal["spotify", "applemusic"],
+    request: Request,
+    db: DbDep,
+    user: UserDep,
+    name: Annotated[str, Query(max_length=255)] = "upload",
+) -> ListenImportOut:
+    """Import plays from a data export (the raw file as the request body: a zip, or the
+    JSON or CSV in it). Read now: what's in it is there when this answers."""
+    if await active_import(db, user) is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "An import is already running.")
+    data = bytearray()
+    async for chunk in request.stream():
+        data.extend(chunk)
+        if len(data) > MAX_FILE:
+            raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Files can be up to 256 MB.")
+    no_artist = 0
+    try:
+        if source == "spotify":
+            plays = read_spotify(name, bytes(data))
+        else:
+            plays, no_artist = read_apple(name, bytes(data))
+    except FileImportError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    now = dt.datetime.now(dt.UTC)
+    job = ListenImport(
+        user_id=user.id,
+        source=source,
+        username=name.rsplit("/", 1)[-1] or "upload",
+        status="running",
+        window_from=None,
+        window_to=now,
+        started_at=now,
+        progress={"done": 0, "total": len(plays)},
+        stats={},
+    )
+    db.add(job)
+    await db.flush()
+    added = 0
+    for at in range(0, len(plays), FILE_PART):
+        rows = []
+        for scrobble, ms in plays[at : at + FILE_PART]:
+            row = scrobble_row(user.id, job.id, source, scrobble)
+            row["duration_ms"] = ms
+            rows.append(row)
+        added += await insert_listens(db, rows)
+    await mark_duplicates(db, user.id)
+    job.status = "succeeded"
+    job.progress = {"done": len(plays), "total": len(plays)}
+    job.stats = {"added": added, "existing": len(plays) - added, "no_artist": no_artist}
+    job.finished_at = job.updated_at = dt.datetime.now(dt.UTC)
+    await db.commit()
+    await enqueue_listen_counts([user.id])
     return ListenImportOut.model_validate(job, from_attributes=True)
 
 

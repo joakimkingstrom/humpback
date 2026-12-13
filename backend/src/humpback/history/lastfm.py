@@ -113,18 +113,27 @@ def parse_scrobble(item: dict[str, Any]) -> Scrobble | None:
     )
 
 
+# Libre.fm speaks Last.fm's API, and takes any key.
+LIBREFM_KEY = "humpback"
+
+
 class LastFmClient:
-    def __init__(self, http: httpx.AsyncClient, api_key: str, base_url: str) -> None:
+    """Last.fm's API, or a service that speaks it (`service`: Libre.fm), for its messages."""
+
+    def __init__(
+        self, http: httpx.AsyncClient, api_key: str, base_url: str, service: str = "Last.fm"
+    ) -> None:
         self._http = http
         self._api_key = api_key
         self._base_url = base_url
+        self.service = service
 
     async def call(self, method: str, **params: Any) -> dict[str, Any]:
         query = {"method": method, "api_key": self._api_key, "format": "json", **params}
         try:
             resp = await self._http.get(self._base_url, params=query, timeout=30)
         except httpx.HTTPError as exc:
-            raise LastFmError("Could not reach Last.fm.", transient=True) from exc
+            raise LastFmError(f"Could not reach {self.service}.", transient=True) from exc
         try:
             data = resp.json()
         except ValueError:
@@ -133,14 +142,16 @@ class LastFmClient:
             code = _int(data["error"], -1)
             if code in (INVALID_API_KEY, SUSPENDED_API_KEY):
                 raise LastFmError(KEY_REJECTED, code=code)
-            message = str(data.get("message") or "Last.fm returned an error.")
+            message = str(data.get("message") or f"{self.service} returned an error.")
             raise LastFmError(message, code=code, transient=code in TRANSIENT)
         if resp.status_code in (401, 403):
             raise LastFmError(KEY_REJECTED, code=INVALID_API_KEY)
         if resp.status_code >= 500 or resp.status_code == 429:
-            raise LastFmError(f"Last.fm is unavailable (HTTP {resp.status_code}).", transient=True)
+            raise LastFmError(
+                f"{self.service} is unavailable (HTTP {resp.status_code}).", transient=True
+            )
         if resp.status_code != 200 or not isinstance(data, dict):
-            raise LastFmError(f"Unexpected response from Last.fm (HTTP {resp.status_code}).")
+            raise LastFmError(f"Unexpected response from {self.service} (HTTP {resp.status_code}).")
         return data
 
     async def check_key(self) -> None:
@@ -153,7 +164,7 @@ class LastFmClient:
         except LastFmError as exc:
             if exc.code == USER_NOT_FOUND:
                 raise LastFmError(
-                    f"Last.fm has no user called {username!r}.", code=exc.code
+                    f"{self.service} has no user called {username!r}.", code=exc.code
                 ) from exc
             raise
         user = data.get("user") or {}
@@ -187,8 +198,9 @@ class LastFmClient:
         except LastFmError as exc:
             if exc.code == LOGIN_REQUIRED:
                 raise LastFmError(
-                    'This Last.fm profile hides its recent listening. Turn off "Hide recent '
-                    "listening information\" in Last.fm's privacy settings and try again.",
+                    f"This {self.service} profile hides its recent listening. Turn off "
+                    f'"Hide recent listening information" in {self.service}\'s privacy settings '
+                    "and try again.",
                     code=exc.code,
                 ) from exc
             raise

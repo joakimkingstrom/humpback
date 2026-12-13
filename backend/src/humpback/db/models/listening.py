@@ -33,8 +33,12 @@ class ListenImport(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    source: Mapped[str] = mapped_column(String(16))  # lastfm
+    # lastfm | listenbrainz | librefm | maloja | spotify | applemusic | lb_send
+    source: Mapped[str] = mapped_column(String(16))
+    # The account's name; for Maloja the server's address; for a file, the file's name.
     username: Mapped[str] = mapped_column(String(255))
+    # A key the import needs while it runs (Maloja's), encrypted: purpose "listen_import.secret".
+    secret_enc: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(16), default="queued")
     # queued | running | succeeded | failed
     # Only listens in (window_from, window_to] are fetched: a repeat import picks up
@@ -85,7 +89,7 @@ class Listen(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     # When the track started playing (Last.fm and ListenBrainz convention).
     listened_at: Mapped[dt.datetime]
-    source: Mapped[str] = mapped_column(String(16))  # lastfm | plex | listenbrainz | own
+    source: Mapped[str] = mapped_column(String(16))  # plex | own | an IMPORTED source
     import_id: Mapped[int | None] = mapped_column(
         ForeignKey("listen_imports.id", ondelete="SET NULL")
     )

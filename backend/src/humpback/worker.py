@@ -44,6 +44,7 @@ from humpback.history.listen_counts import refresh_listen_counts
 from humpback.history.listenbrainz import submit_pending
 from humpback.history.listenbrainz_import import run_listenbrainz_import
 from humpback.history.listenbrainz_send import run_listenbrainz_send
+from humpback.history.maloja_import import run_maloja_import
 from humpback.history.places import fill_places, refresh_public_addresses
 from humpback.history.plex_capture import capture_plays
 from humpback.history.scrobblers import submit_targets
@@ -790,6 +791,16 @@ async def import_listenbrainz(import_id: int) -> None:
 
 
 @app.task(queue="imports")
+async def import_maloja(import_id: int) -> None:
+    from humpback.security.crypto import token_cipher
+
+    settings = get_settings()
+    async with httpx.AsyncClient() as http, get_sessionmaker()() as db:
+        await run_maloja_import(db, http, token_cipher(settings), import_id)
+    await _after_import(import_id)
+
+
+@app.task(queue="imports")
 async def send_listenbrainz_history(import_id: int) -> None:
     async with (
         httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
@@ -809,8 +820,9 @@ async def enqueue_listen_import(db: AsyncSession, job: ListenImport) -> None:
     """Queue a (new or resumed) import. One import per user runs at a time."""
     task = {
         "listenbrainz": import_listenbrainz,
+        "maloja": import_maloja,
         "lb_send": send_listenbrainz_history,
-    }.get(job.source, import_lastfm)
+    }.get(job.source, import_lastfm)  # (Last.fm's, and Libre.fm's)
     try:
         await task.configure(
             lock=f"import-user-{job.user_id}", queueing_lock=f"import-{job.id}"
