@@ -105,12 +105,12 @@ const changes = (calls: { call: string; body: unknown }[]) =>
 it('picks a logo, and nothing changes until it’s saved', async () => {
   const calls = serve()
   // It opens on the logo. The header picture: nothing on fanart.tv for it here, so an upload is offered.
-  expect(await screen.findByText(/The most liked one on fanart.tv, chosen by itself/)).toBeInTheDocument()
+  expect(await screen.findByText(/The most popular one on fanart.tv, picked by itself/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Header picture' }))
   expect(await screen.findByText('fanart.tv has no header picture for this artist. You can upload one.')).toBeInTheDocument()
   expect(screen.getByLabelText('Upload a picture')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Logo' }))
-  expect(await screen.findByText(/The most liked one on fanart.tv, chosen by itself/)).toBeInTheDocument()
+  expect(await screen.findByText(/The most popular one on fanart.tv, picked by itself/)).toBeInTheDocument()
   // The header in small, at its own shape: the picture and the logo over it.
   const logoNow = () => screen.getByRole('img', { name: 'Portishead’s logo' }).getAttribute('src')!
   expect(logoNow()).toMatch(/^\/api\/libraries\/1\/library\/artists\/99\/fanart\/logo\?v=/)
@@ -160,7 +160,7 @@ it('picks a logo, and nothing changes until it’s saved', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Unlock the logo' }))
   expect(screen.getByText(/Unlocked once saved/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(await screen.findByText(/The most liked one on fanart.tv, chosen by itself/)).toBeInTheDocument()
+  expect(await screen.findByText(/The most popular one on fanart.tv, picked by itself/)).toBeInTheDocument()
   expect(changes(calls).at(-1)?.call).toBe('DELETE /api/libraries/1/library/artists/99/fanart/logo')
 
   // Nothing chosen is lost: the one chosen before, used again (locked once saved).

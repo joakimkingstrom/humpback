@@ -23,6 +23,13 @@ at least 1,000 wide) and moved sideways: `.focus` then holds the zoom and how fa
 the middle is too, and the one shown is cut from the whole picture, which every chosen
 picture is kept as (3,840 at most).
 
+**Picked by itself.** Where nobody here chose, the library's setting picks
+(`own_library.picture_pick`): the most popular (the one most chosen on other servers,
+`artist_picture_counts`, then fanart.tv's most liked), a random one of the five most popular,
+or any of fanart.tv's, the last two each time the page opens. A popular header picture shows
+the middle of the parts the servers that chose it showed. The monthly look keeps fanart.tv's
+list (`.list`); a picture picked at random is kept once fetched (`.pick`).
+
 **Versions.** Nothing chosen is lost: every picture and logo chosen here is kept as a version
 (`artist_picture_versions`), with which part showed, and any of them can be used again. A
 chosen one is *locked*: it stays until unlocked (`unchoose`), which gives the artist back to
@@ -36,7 +43,9 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import hashlib
+import json
 import logging
+import random
 import re
 import time
 import uuid
@@ -55,11 +64,13 @@ from humpback.artwork.images import ImageError
 from humpback.artwork.sources import Candidate, SourceError
 from humpback.config import Settings
 from humpback.db.instance import get_fanart_api_key
-from humpback.db.models import Artist, ArtistPictureVersion, User
+from humpback.db.models import Artist, ArtistPictureCount, ArtistPictureVersion, User
 
 log = logging.getLogger(__name__)
 
 Kind = Literal["background", "logo"]
+Pick = Literal["popular", "random", "shuffle"]
+POPULAR = 5  # the most popular, that "random popular" picks from
 # fanart.tv's kinds for each (the first that has one), and the size kept (a box).
 FANART: dict[Kind, tuple[tuple[str, ...], int]] = {
     "background": (("artistbackground",), 1920),
@@ -118,6 +129,56 @@ def _focus(settings: Settings, mbid: str) -> Path:
 
 def _preview(settings: Settings, mbid: str, kind: Kind, picture_id: str) -> Path:
     return folder(settings) / f"{mbid}-{kind}-{picture_id}.img"
+
+
+def _list(settings: Settings, mbid: str, kind: Kind) -> Path:
+    """fanart.tv's pictures of a kind for the artist, most popular first, from the monthly look."""
+    return folder(settings) / f"{mbid}-{kind}.list"
+
+
+def _pick(settings: Settings, mbid: str, kind: Kind, picture_id: str) -> Path:
+    """One of them as a header shows it: picked at random, kept once fetched."""
+    return folder(settings) / f"{mbid}-{kind}-{picture_id}.pick"
+
+
+Counted = dict[str, tuple[int, dict[str, Any] | None]]
+
+
+async def counted(db: AsyncSession, mbid: str, kind: Kind) -> Counted:
+    """How many other servers chose each of fanart.tv's pictures of this kind for the
+    artist, by its id, with the middle of the parts they showed."""
+    rows = await db.scalars(
+        select(ArtistPictureCount).where(
+            ArtistPictureCount.mbid == mbid, ArtistPictureCount.kind == kind
+        )
+    )
+    return {r.picture_id: (r.servers, r.view) for r in rows}
+
+
+def ranked(listed: list[dict[str, Any]], counts: Counted) -> list[dict[str, Any]]:
+    """fanart.tv's pictures, the most popular first: the most chosen on other servers, then
+    (as fanart.tv lists them) the most liked."""
+    return sorted(listed, key=lambda i: -counts.get(str(i["id"]), (0, None))[0])
+
+
+async def _shown(
+    http: httpx.AsyncClient, url: str, kind: Kind, view: dict[str, Any] | None
+) -> bytes:
+    """One of fanart.tv's pictures as a header shows it: cut round the part chosen, if any.
+    FetchError, ImageError."""
+    raw, _ = await fetch(http, url, max_bytes=MAX_BYTES)
+    return await _shown_from(raw, kind, view)
+
+
+async def _shown_from(raw: bytes, kind: Kind, view: dict[str, Any] | None) -> bytes:
+    box = FANART[kind][1]
+    if kind != "background" or not view:
+        return (await asyncio.to_thread(images.thumbnail, raw, box))[0]
+    whole, _ = await asyncio.to_thread(images.thumbnail, raw, WHOLE_BOX)
+    zoom = min(float(view.get("zoom") or 1.0), most_zoom(await asyncio.to_thread(_width, whole)))
+    spot = view.get("spot")
+    across = float(view.get("across", 0.5) or 0.0)
+    return await asyncio.to_thread(_cut, whole, None if spot is None else float(spot), zoom, across)
 
 
 def chosen(settings: Settings, mbid: str | None, kind: Kind) -> bool:
@@ -181,43 +242,99 @@ async def picture(
 ) -> bytes | None:
     """The artist's background or logo: the one chosen for it, else fanart.tv's most liked
     (None: neither; fanart.tv is asked only with an API key and a MusicBrainz ID)."""
+    from humpback import own_library
+
     api_key, _ = await get_fanart_api_key(db, settings)
     mbid = await _mbid(db, http, settings, artist)
+    real = bool(api_key) and mbid != stand_in(artist)
+    counts = {k: await counted(db, mbid, k) for k in FANART} if real else {}
+    pick = await own_library.picture_pick(db) if real else "popular"
     # Nothing of the database is held from here on: fanart.tv can take ten seconds to answer,
     # and artists stepped through one after another would otherwise use up every connection
     # (and everything else on the page would wait for one).
     await db.commit()
-    if api_key and mbid != stand_in(artist):
+    if real and api_key:
         async with _locks.setdefault(mbid, asyncio.Lock()):
             if not _fresh(_checked(settings, mbid)):
-                await _look_up(http, settings, api_key, mbid)
+                await _look_up(http, settings, api_key, mbid, counts)
+        if pick != "popular" and not chosen(settings, mbid, kind):
+            body = await _at_random(http, settings, mbid, kind, pick)
+            if body is not None:
+                return body
     try:
         return await asyncio.to_thread(path(settings, mbid, kind).read_bytes)
     except OSError:
         return None
 
 
-async def _look_up(http: httpx.AsyncClient, settings: Settings, api_key: str, mbid: str) -> None:
+async def _look_up(
+    http: httpx.AsyncClient,
+    settings: Settings,
+    api_key: str,
+    mbid: str,
+    counts: dict[Kind, Counted] | None = None,
+) -> None:
+    """Ask fanart.tv about the artist: its pictures of each kind are kept as a list, most
+    popular first, and the most popular is what the header has where nobody chose."""
     try:
         data = await discover_art.fanart_data(http, settings, api_key, mbid)
     except SourceError as exc:
         log.info("fanart.tv for %s: %s", mbid, exc)
         return  # (not remembered: asked again next time)
-    for kind, (fanart_kinds, box) in FANART.items():
+    for kind, (fanart_kinds, _box) in FANART.items():
+        kinds_counts = (counts or {}).get(kind, {})
+        listed = ranked(_listed(data, kind), kinds_counts)
+        await asyncio.to_thread(
+            discover_art.save,
+            _list(settings, mbid, kind),
+            json.dumps([{"id": i["id"], "url": i["url"]} for i in listed]).encode(),
+        )
         target = path(settings, mbid, kind)
         if _chosen(settings, mbid, kind).is_file() and target.is_file():
             continue  # (the owner chose one: it stays)
-        url = discover_art.best(data, fanart_kinds)
+        top = listed[0] if listed else None
+        url = top["url"] if top else discover_art.best(data, fanart_kinds)
         if not url:
             target.unlink(missing_ok=True)
             continue
+        view = kinds_counts.get(str(top["id"]), (0, None))[1] if top else None
         try:
-            raw, _ = await fetch(http, url, max_bytes=MAX_BYTES)
-            body, _ = await asyncio.to_thread(images.thumbnail, raw, box)
+            body = await _shown(http, url, kind, view)
         except FetchError, ImageError:
             continue
         await asyncio.to_thread(discover_art.save, target, body)
     await asyncio.to_thread(discover_art.save, _checked(settings, mbid), b"")
+
+
+async def _at_random(
+    http: httpx.AsyncClient, settings: Settings, mbid: str, kind: Kind, pick: str
+) -> bytes | None:
+    """A picture picked at random: of the most popular (`random`), or of all fanart.tv's
+    (`shuffle`). None: none to pick from (the most popular is shown)."""
+    try:
+        listed = json.loads(await asyncio.to_thread(_list(settings, mbid, kind).read_text))
+    except OSError, ValueError:
+        return None
+    pool = [i for i in listed if isinstance(i, dict) and PICTURE_ID.fullmatch(str(i.get("id")))]
+    if pick == "random":
+        pool = pool[:POPULAR]
+    random.shuffle(pool)
+    for one in pool[:3]:
+        kept = _pick(settings, mbid, kind, str(one["id"]))
+        try:
+            body = await asyncio.to_thread(kept.read_bytes)
+        except OSError:
+            try:
+                raw, _ = await fetch(http, str(one["url"]), max_bytes=MAX_BYTES)
+                fits = kind != "logo" or await asyncio.to_thread(see_through, raw)
+                body = await _shown_from(raw, kind, None) if fits else b""
+            except FetchError, ImageError:
+                continue
+            # (An empty file: no good as a logo.)
+            await asyncio.to_thread(discover_art.save, kept, body)
+        if body:
+            return body
+    return None
 
 
 # --- a header of the owner's choosing ----------------------------------------------------------
@@ -277,8 +394,9 @@ def _listed(data: dict[str, Any], kind: Kind) -> list[dict[str, Any]]:
 async def choices(
     db: AsyncSession, http: httpx.AsyncClient, settings: Settings, artist: Artist, kind: Kind
 ) -> tuple[list[dict[str, Any]], str | None]:
-    """fanart.tv's pictures of a kind for the artist (`id`, `likes`; logos only with a
-    see-through background), and which is chosen (an id, UPLOADED, or None: the most liked,
+    """fanart.tv's pictures of a kind for the artist, the most popular first (`id`, `likes`,
+    `servers`: how many other servers chose it; logos only with a see-through background),
+    and which is chosen (an id, UPLOADED, or None: the most liked,
     by itself). Each is fetched once to look at, and a small copy kept to show. NoChoice: why
     there are none to choose from."""
     api_key, _ = await get_fanart_api_key(db, settings)
@@ -289,6 +407,8 @@ async def choices(
             listed = _listed(await discover_art.fanart_data(http, settings, api_key, mbid), kind)
         except SourceError as exc:
             raise NoChoice(str(exc)) from exc
+    counts = await counted(db, mbid, kind)
+    listed = ranked(listed, counts)
     gate = asyncio.Semaphore(4)
 
     async def look(item: dict[str, Any]) -> bool:
@@ -313,7 +433,11 @@ async def choices(
     except OSError:
         pass
     return (
-        [{"id": i["id"], "likes": i["likes"]} for i, ok in zip(listed, shown, strict=True) if ok],
+        [
+            {"id": i["id"], "likes": i["likes"], "servers": counts.get(i["id"], (0, None))[0]}
+            for i, ok in zip(listed, shown, strict=True)
+            if ok
+        ],
         which,
     )
 

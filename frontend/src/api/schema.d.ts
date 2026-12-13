@@ -6065,6 +6065,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/own-library/picture-pick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Picture Pick
+         * @description How an artist's header picture and logo are picked where nobody here chose them. Takes
+         *     effect from the next time a page opens; nothing is scanned.
+         */
+        put: operations["set_picture_pick_api_own_library_picture_pick_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/own-library/scan": {
         parameters: {
             query?: never;
@@ -11336,6 +11357,12 @@ export interface components {
             id: string;
             /** Likes */
             likes: number;
+            /**
+             * Servers
+             * @description How many other servers chose it.
+             * @default 0
+             */
+            servers: number;
         };
         /**
          * ChoicesOut
@@ -11366,6 +11393,12 @@ export interface components {
              * @default false
              */
             search: boolean;
+            /**
+             * Pick
+             * @description How it's picked where nobody chose: popular, random (of the most popular, each time the page opens) or shuffle (any of fanart.tv's, each time).
+             * @default popular
+             */
+            pick: string;
             /**
              * Zoom
              * @description A header picture: how far it's zoomed in.
@@ -17089,6 +17122,13 @@ export interface components {
              */
             artist_pictures: "folder" | "plex";
             /**
+             * Picture Pick
+             * @description How an artist's header picture and logo are picked where nobody here chose them: the most popular; one of the five most popular, or any of fanart.tv's, each time the page opens.
+             * @default popular
+             * @enum {string}
+             */
+            picture_pick: "popular" | "random" | "shuffle";
+            /**
              * Artist Jpg
              * @description The last writing of artists' current pictures as artist.jpg: at, written, same, skipped; requested_at alone while one waits or runs.
              */
@@ -17382,6 +17422,14 @@ export interface components {
             is_admin: boolean;
             /** @description Their own; None: the default. */
             own: components["schemas"]["MusicPermission"] | null;
+        };
+        /** PicturePickIn */
+        PicturePickIn: {
+            /**
+             * Pick
+             * @enum {string}
+             */
+            pick: "popular" | "random" | "shuffle";
         };
         /**
          * Pin
@@ -33658,6 +33706,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OwnLibraryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnLibraryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_picture_pick_api_own_library_picture_pick_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PicturePickIn"];
             };
         };
         responses: {

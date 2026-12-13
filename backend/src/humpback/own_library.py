@@ -887,6 +887,25 @@ async def set_artist_pictures(db: AsyncSession, first: str) -> None:
     )
 
 
+PICTURE_PICKS = ("popular", "random", "shuffle")
+
+
+async def picture_pick(db: AsyncSession) -> str:
+    """How an artist's header picture and logo are picked where nobody here chose them:
+    `popular`, the one most chosen on other servers (then fanart.tv's most liked); `random`,
+    one of the five most popular, each time the page opens; `shuffle`, any of fanart.tv's,
+    each time the page opens."""
+    pick = (await get_instance_value(db, SETTINGS) or {}).get("picture_pick")
+    return pick if pick in PICTURE_PICKS else "popular"
+
+
+async def set_picture_pick(db: AsyncSession, pick: str) -> None:
+    assert pick in PICTURE_PICKS
+    await put_instance_value(
+        db, SETTINGS, (await get_instance_value(db, SETTINGS) or {}) | {"picture_pick": pick}
+    )
+
+
 async def set_cover_px(db: AsyncSession, px: int) -> None:
     assert px in COVER_SIZES
     await put_instance_value(

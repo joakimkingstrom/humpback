@@ -2,7 +2,14 @@ import { useState } from 'react'
 import { useFolderSettings, useSetFolderSettings } from '../api/artwork'
 import { errorMessage, type Schemas } from '../api/client'
 import { useFilesSummary } from '../api/files'
-import { useMusicFolder, useOwnLibrary, useReadOwnLibrary, useWriteAlbumCovers, useWriteArtistPictures } from '../api/hooks'
+import {
+  useMusicFolder,
+  useOwnLibrary,
+  useReadOwnLibrary,
+  useSetPicturePick,
+  useWriteAlbumCovers,
+  useWriteArtistPictures,
+} from '../api/hooks'
 import { useConfirm } from '../components/Confirm'
 import { Dialog } from '../components/Dialog'
 import { CountTiles } from '../components/library'
@@ -329,6 +336,13 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
   )
 }
 
+/** How an artist's header picture and logo are picked where nobody here chose them. */
+const PICTURE_PICKS: { value: Schemas['PicturePickIn']['pick']; label: string }[] = [
+  { value: 'popular', label: 'Most popular' },
+  { value: 'random', label: 'Random popular' },
+  { value: 'shuffle', label: 'Shuffle' },
+]
+
 /** Common → Library → Folders (admins, a library of Humpback's own): how large album covers
  * are kept, which of an artist's pictures comes first, and whether a chosen one is saved as
  * artist.jpg in the artist's folder. */
@@ -337,6 +351,7 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
   const read = useReadOwnLibrary()
   const saving = useFolderSettings(libraryId)
   const setSaving = useSetFolderSettings(libraryId)
+  const setPick = useSetPicturePick()
   const now = library.data
   const folder = now?.folder
   if (!folder) return null
@@ -379,6 +394,23 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
             disabled={busy}
           />
         </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span id="own-picture-pick">
+            <span className="block font-medium">
+              <Help text="For artists nobody here chose a header picture or logo for. Most popular: the one chosen on most other servers, else fanart.tv’s most liked. Random popular: one of the five most popular, a different one each time the page opens. Shuffle: any of fanart.tv’s, a different one each time.">
+                Headers not chosen here
+              </Help>
+            </span>
+          </span>
+          <Select
+            value={now.picture_pick ?? 'popular'}
+            options={PICTURE_PICKS}
+            onChange={(pick) => setPick.mutate(pick)}
+            labelledBy="own-picture-pick"
+            size="sm"
+            disabled={setPick.isPending}
+          />
+        </div>
         <div className="flex items-start justify-between gap-4">
           <span id="own-artist-jpg">
             <span className="block font-medium">
@@ -403,6 +435,7 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
         </div>
         {read.isError && <Notice tone="error">{errorMessage(read.error)}</Notice>}
         {setSaving.isError && <Notice tone="error">{errorMessage(setSaving.error)}</Notice>}
+        {setPick.isError && <Notice tone="error">{errorMessage(setPick.error)}</Notice>}
       </div>
     </Card>
   )

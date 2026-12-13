@@ -3,9 +3,10 @@ scan of it, and how much it holds. Admins only, and nobody's shown the library i
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
+from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -74,6 +75,7 @@ async def _out(db: AsyncSession, server: Library | None) -> OwnLibraryOut:
         **await own_library.counts(db, server.id),
         cover_px=await own_library.cover_px(db),
         artist_pictures="plex" if await own_library.plex_pictures_first(db) else "folder",
+        picture_pick=await own_library.picture_pick(db),
         artist_jpg=await artist_jpg.last(db),
         cover_jpg=await cover_jpg.last(db),
         scan_status=scan.status if scan else None,
@@ -129,6 +131,19 @@ async def set_up(body: OwnLibraryIn, db: DbDep, _: AdminDep) -> OwnLibraryOut:
     await db.commit()
     await _scan(db, server)
     return await _out(db, server)
+
+
+class PicturePickIn(BaseModel):
+    pick: Literal["popular", "random", "shuffle"]
+
+
+@router.put("/picture-pick", response_model=OwnLibraryOut)
+async def set_picture_pick(body: PicturePickIn, db: DbDep, _: AdminDep) -> OwnLibraryOut:
+    """How an artist's header picture and logo are picked where nobody here chose them. Takes
+    effect from the next time a page opens; nothing is scanned."""
+    await own_library.set_picture_pick(db, body.pick)
+    await db.commit()
+    return await _out(db, await own_library.find(db))
 
 
 @router.post("/scan", response_model=OwnLibraryOut)

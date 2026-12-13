@@ -747,6 +747,12 @@ class OwnLibraryOut(BaseModel):
     artist_pictures: Literal["folder", "plex"] = Field(
         default="folder", description="Whose picture of an artist comes first."
     )
+    picture_pick: Literal["popular", "random", "shuffle"] = Field(
+        default="popular",
+        description="How an artist's header picture and logo are picked where nobody here "
+        "chose them: the most popular; one of the five most popular, or any of fanart.tv's, "
+        "each time the page opens.",
+    )
     artist_jpg: dict[str, Any] = Field(
         default_factory=dict,
         description="The last writing of artists' current pictures as artist.jpg: at, "

@@ -15,7 +15,7 @@ from humpback import artist_art
 from humpback.config import get_settings
 from humpback.db import get_engine, get_sessionmaker
 from humpback.db.instance import set_fanart_api_key
-from humpback.db.models import Artist
+from humpback.db.models import Artist, ArtistPictureCount
 from tests.fakes import CSRF, FakePlex
 from tests.own import owner_with_own_library
 from tests.test_discover import FANART, picture
@@ -157,8 +157,9 @@ async def test_the_owner_chooses_an_artists_logo(
     # nor one with an id that isn't a number).
     found = (await owner.get(f"{url}/logo/choices")).json()
     assert found == {
-        "choices": [{"id": "11", "likes": 9}, {"id": "12", "likes": 2}],
+        "choices": [{"id": "11", "likes": 9, "servers": 0}, {"id": "12", "likes": 2, "servers": 0}],
         "chosen": None,
+        "pick": "popular",
         "note": None,
         "spot": None,
         "search": False,
@@ -205,8 +206,9 @@ async def test_the_owner_chooses_an_artists_logo(
     assert (await owner.get(page)).json()["fanart"]["background_chosen"] is False
     seen_before = (await owner.get(page)).json()["fanart"]["version"]
     assert (await owner.get(f"{url}/background/choices")).json() == {
-        "choices": [{"id": "21", "likes": 3}],
+        "choices": [{"id": "21", "likes": 3, "servers": 0}],
         "chosen": None,
+        "pick": "popular",
         "note": None,
         "spot": None,
         "search": False,
@@ -483,3 +485,81 @@ async def test_every_choice_is_kept_as_a_version(
     assert used.status_code == 204, used.text
     back = (await owner.get(f"{url}/background/choices")).json()
     assert (back["chosen"], back["spot"], back["zoom"], back["across"]) == ("21", 0.6, 2.0, 0.25)
+
+
+async def test_picked_by_itself_as_the_library_says(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Where nobody here chose: the most popular (the most chosen on other servers, then
+    fanart.tv's most liked), with the part they showed; or one at random, of the most
+    popular or of them all, each time the page opens."""
+    from humpback.artwork import fetch as fetch_mod
+
+    async def resolve(host: str) -> list[str]:
+        return ["93.184.216.34"]
+
+    monkeypatch.setattr(fetch_mod, "resolver", resolve)
+    plex.router.get(f"https://webservice.fanart.tv/v3/music/{RADIOHEAD}").mock(
+        return_value=httpx.Response(200, json={
+            "hdmusiclogo": [{"id": str(n), "url": f"{FANART}/logo-{n}.png", "likes": str(20 - n)}
+                            for n in range(1, 9)],
+        })
+    )  # fmt: skip
+
+    def image(request: httpx.Request) -> httpx.Response:
+        n = int(request.url.path.rsplit("-", 1)[-1].split(".")[0])
+        img = Image.new("RGBA", (800, 310), (0, 0, 0, 0))
+        img.paste((255, 255, 255, 255), (50, 100, 100 + n * 60, 210))  # (each its own width)
+        out = io.BytesIO()
+        img.save(out, "PNG")
+        return httpx.Response(200, content=out.getvalue())
+
+    plex.router.get(url__startswith=FANART).mock(side_effect=image)
+    owner, sid = await owner_with_own_library(app)
+    async with get_sessionmaker()() as db:
+        key = await db.scalar(select(Artist.item_key).where(Artist.title == "Radiohead"))
+        await db.execute(update(Artist).where(Artist.title == "Radiohead").values(mbid=RADIOHEAD))
+        await set_fanart_api_key(db, get_settings(), "f" * 32)
+        # Two servers chose the 6th, one the 3rd.
+        db.add_all([
+            ArtistPictureCount(mbid=RADIOHEAD, kind="logo", picture_id="6", servers=2),
+            ArtistPictureCount(mbid=RADIOHEAD, kind="logo", picture_id="3", servers=1),
+        ])  # fmt: skip
+        await db.commit()
+    url = f"/api/libraries/{sid}/library/artists/{key}/fanart"
+    for left in artist_art.folder(get_settings()).glob(f"{RADIOHEAD}*"):
+        left.unlink()
+
+    # The editor lists the most popular first.
+    found = (await owner.get(f"{url}/logo/choices")).json()
+    assert [(c["id"], c["servers"]) for c in found["choices"]][:4] == [
+        ("6", 2), ("3", 1), ("1", 0), ("2", 0)
+    ]  # fmt: skip
+    # The most popular, by itself.
+    popular = (await owner.get(f"{url}/logo")).content
+
+    def small(body: bytes) -> bytes:
+        return artist_art.images.thumbnail(body, artist_art.PREVIEW)[0]
+
+    previews = {
+        n: (await owner.get(f"{url}/logo/choices/{n}")).content for n in ("6", "3", "1", "2", "4")
+    }
+    assert small(popular) == previews["6"]
+
+    # Random popular: one of the five most popular, each time.
+    put = await owner.put("/api/own-library/picture-pick", json={"pick": "random"}, headers=CSRF)
+    assert put.status_code == 200 and put.json()["picture_pick"] == "random"
+    assert (await owner.get(f"{url}/logo/choices")).json()["pick"] == "random"
+    seen = {small((await owner.get(f"{url}/logo")).content) for _ in range(30)}
+    assert len(seen) > 1 and seen <= set(previews.values())
+
+    # Shuffle: any of them.
+    await owner.put("/api/own-library/picture-pick", json={"pick": "shuffle"}, headers=CSRF)
+    shuffled = {small((await owner.get(f"{url}/logo")).content) for _ in range(40)}
+    assert len(shuffled - set(previews.values())) > 0
+
+    # A logo chosen here stays, whatever the setting.
+    assert (await owner.put(f"{url}/logo", json={"id": "8"}, headers=CSRF)).status_code == 204
+    assert {(await owner.get(f"{url}/logo")).content for _ in range(5)} == {
+        (await owner.get(f"{url}/logo")).content
+    }

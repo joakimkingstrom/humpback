@@ -123,6 +123,19 @@ export function useReadOwnLibrary() {
   })
 }
 
+/** How an artist's header picture and logo are picked where nobody here chose them. */
+export function useSetPicturePick() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (pick: Schemas['PicturePickIn']['pick']) => unwrap(api.PUT('/api/own-library/picture-pick', { body: { pick } })),
+    onSuccess: (data) => {
+      qc.setQueryData(keys.ownLibrary, data)
+      // (Headers open in the editor say how they're picked.)
+      void qc.invalidateQueries({ queryKey: ['artist-header'] })
+    },
+  })
+}
+
 /** Add a music folder to the library ({path}), take one out ({remove}), read one again
  * ({scan}), say whether its files may be changed ({allow, on}) or whether the scheduled scan
  * reads it ({auto, on}), name it ({rename, name}), put it first ({first}), say whether the actions on import run for it ({actions, on}), or how often that scan runs ({every}: hours). */

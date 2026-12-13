@@ -24,10 +24,14 @@ const library = () => ({
   cover_jpg: coverJpg,
   scan_status: status,
   scan_every: every,
+  picture_pick: pick,
 })
 const folder = () => ({ enabled: saving, plex_prefix: '/music', local_prefix: '/music', checking: false })
 
+let pick = 'popular'
+
 beforeEach(() => {
+  pick = 'popular'
   folders = [{ id: 1, name: 'music', path: '/music', files: 6, tag_editing: false }]
   status = 'succeeded'
   asked = []
@@ -77,6 +81,7 @@ beforeEach(() => {
         folders = folders.map((f) => (`${f.id}` === last ? { ...f, ...given } : f))
         if (first) folders = [...folders.filter((f) => `${f.id}` === last), ...folders.filter((f) => `${f.id}` !== last)]
       }
+      if (url.pathname === '/api/own-library/picture-pick') pick = ((await input.json()) as { pick: string }).pick
       if (url.pathname === '/api/own-library/schedule') every = ((await input.json()) as { scan_every: number }).scan_every
       if (input.method === 'DELETE') folders = folders.filter((f) => `${f.id}` !== last)
       return json(library())
@@ -216,7 +221,11 @@ it('saves chosen pictures as artist.jpg', async () => {
   fireEvent.click(save)
   await vi.waitFor(() => expect(save).toHaveAttribute('aria-checked', 'true'))
   expect(screen.queryByRole('button', { name: 'Write now' })).toBeNull()
-  expect(asked).toEqual(['PUT /api/libraries/7/artwork/folder'])
+  // How headers nobody here chose are picked.
+  fireEvent.click(screen.getByRole('button', { name: /Headers not chosen here.*Most popular/ }))
+  fireEvent.click(await screen.findByRole('option', { name: 'Shuffle' }))
+  await vi.waitFor(() => expect(screen.getByRole('button', { name: /Headers not chosen here.*Shuffle/ })).toBeTruthy())
+  expect(asked).toEqual(['PUT /api/libraries/7/artwork/folder', 'PUT /api/own-library/picture-pick'])
 })
 
 it('writes the current pictures to disk', async () => {

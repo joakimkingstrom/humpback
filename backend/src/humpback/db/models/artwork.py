@@ -71,6 +71,22 @@ class ArtistPictureVersion(Base):
     updated_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 
+class ArtistPictureCount(Base):
+    """How many other servers chose one of fanart.tv's pictures for an artist (paired
+    servers, and servers with standing on humpback.network): what makes a picture popular.
+    With the middle of the parts of it they showed (a header picture)."""
+
+    __tablename__ = "artist_picture_counts"
+    __table_args__ = (PrimaryKeyConstraint("mbid", "kind", "picture_id"),)
+
+    mbid: Mapped[str] = mapped_column(String(36))
+    kind: Mapped[str] = mapped_column(String(10))
+    picture_id: Mapped[str] = mapped_column(String(12))
+    servers: Mapped[int] = mapped_column(default=0)
+    view: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    updated_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
 class ImageSearchCache(Base):
     """Image search results, cached so repeated lookups don't hit search engines."""
 

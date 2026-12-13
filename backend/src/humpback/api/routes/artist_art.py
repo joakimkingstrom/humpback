@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, status
 from fastapi.responses import Response as RawResponse
 from pydantic import BaseModel, Field
 
-from humpback import artist_art, discover_art
+from humpback import artist_art, discover_art, own_library
 from humpback.api.deps import DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.routes.artwork import MAX_UPLOAD, candidates_out, get_artist, owner_connection
 from humpback.api.routes.libraries import get_connection
@@ -23,6 +23,7 @@ router = APIRouter(prefix="/api/libraries/{library_id}/library/artists", tags=["
 class ChoiceOut(BaseModel):
     id: str = Field(description="fanart.tv's number for it.")
     likes: int
+    servers: int = Field(default=0, description="How many other servers chose it.")
 
 
 class ChoicesOut(BaseModel):
@@ -42,6 +43,11 @@ class ChoicesOut(BaseModel):
     )
     search: bool = Field(
         default=False, description="A header picture can be looked for with the image search."
+    )
+    pick: str = Field(
+        default="popular",
+        description="How it's picked where nobody chose: popular, random (of the most popular, "
+        "each time the page opens) or shuffle (any of fanart.tv's, each time).",
     )
     zoom: float = Field(default=1.0, description="A header picture: how far it's zoomed in.")
     across: float = Field(
@@ -101,10 +107,11 @@ async def artist_fanart_choices(
         and bool(settings.searxng_url)
         and "search" not in await get_cover_sources_off(db)
     )
+    pick = await own_library.picture_pick(db)
     try:
         found, chosen = await artist_art.choices(db, http, settings, artist, kind)
     except artist_art.NoChoice as exc:
-        return ChoicesOut(choices=[], chosen=None, note=str(exc), search=search)
+        return ChoicesOut(choices=[], chosen=None, note=str(exc), search=search, pick=pick)
     mbid = artist.mbid if kind == "background" else None
     if kind == "background" and not mbid:
         try:
@@ -115,6 +122,7 @@ async def artist_fanart_choices(
     return ChoicesOut(
         choices=[ChoiceOut(**one) for one in found],
         chosen=chosen,
+        pick=pick,
         spot=view[0],
         search=search,
         zoom=view[1],

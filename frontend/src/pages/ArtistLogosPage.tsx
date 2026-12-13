@@ -22,16 +22,29 @@ import { formatCount, formatDate } from '../format'
 /** A picture on the dark tile it's seen against in an artist's header. */
 const tile = 'flex h-24 items-center justify-center overflow-hidden rounded-lg bg-neutral-800'
 
-const WORDS: Record<HeaderPicture, { own: string; none: string; upload: string; hint: string; accept: string }> = {
+/** How a picture nobody here chose is picked, as the library's setting says. */
+const PICKED: Record<string, string> = {
+  popular: 'the most popular one on fanart.tv',
+  random: 'one of the five most popular on fanart.tv, a different one each time the page opens',
+  shuffle: 'any of fanart.tv’s, a different one each time the page opens',
+}
+
+/** What the header has where nobody here chose, as the library's setting picks it. */
+function pickedByItself(kind: HeaderPicture, pick: string | undefined): string {
+  const how = PICKED[pick ?? 'popular'] ?? PICKED.popular
+  return kind === 'background'
+    ? `The library’s own picture of the artist, else ${how}, picked by itself.`
+    : `${how.charAt(0).toUpperCase()}${how.slice(1)}, picked by itself. Without one, the header shows the name.`
+}
+
+const WORDS: Record<HeaderPicture, { none: string; upload: string; hint: string; accept: string }> = {
   background: {
-    own: 'The library’s own picture of the artist, else the most liked one on fanart.tv, chosen by itself.',
     none: 'fanart.tv has no header picture for this artist. You can upload one.',
     upload: 'Upload a picture',
     hint: 'A wide picture, or drop one here. One taller than a header’s is cut to its shape, round the part you choose.',
     accept: 'image/jpeg,image/png,image/webp',
   },
   logo: {
-    own: 'The most liked one on fanart.tv, chosen by itself. Without one, the header shows the name.',
     none: 'fanart.tv has no logo with a see-through background for this artist. You can upload one.',
     upload: 'Upload a logo',
     hint: 'A picture with a see-through background, or drop one here',
@@ -60,20 +73,23 @@ function LockLine({
   locked,
   picked,
   source,
+  pick,
   onUnlock,
 }: {
   kind: HeaderPicture
   locked: boolean
   picked: HeaderChoice | undefined
   source: string | null
+  pick: string | undefined
   onUnlock: () => void
 }) {
   const what = kind === 'logo' ? 'logo' : 'picture'
+  const own = pickedByItself(kind, pick)
   if (picked === null)
     return (
       <p className="flex items-center gap-2 text-muted">
         <LockIcon open />
-        Unlocked once saved: {WORDS[kind].own.charAt(0).toLowerCase() + WORDS[kind].own.slice(1)}
+        Unlocked once saved: {own.charAt(0).toLowerCase() + own.slice(1)}
       </p>
     )
   if (picked !== undefined)
@@ -87,7 +103,7 @@ function LockLine({
     return (
       <p className="flex items-center gap-2 text-muted">
         <LockIcon open />
-        {WORDS[kind].own}
+        {own}
       </p>
     )
   return (
@@ -193,27 +209,50 @@ function Choices({
   const chosen = picked === undefined ? now.chosen : typeof picked === 'string' ? picked : null
   return (
     <div className="space-y-4 text-sm">
-      <LockLine kind={kind} locked={Boolean(now.chosen)} picked={picked} source={now.chosen ?? null} onUnlock={() => onPick(null)} />
+      <LockLine
+        kind={kind}
+        locked={Boolean(now.chosen)}
+        picked={picked}
+        source={now.chosen ?? null}
+        pick={now.pick}
+        onUnlock={() => onPick(null)}
+      />
       {now.note && <Notice>{now.note}</Notice>}
-      {now.choices.length > 0 && (
-        <div>
-          <p className="mb-2 font-medium">From fanart.tv</p>
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {now.choices.map((one) => (
-              <li key={one.id}>
-                <button
-                  type="button"
-                  aria-pressed={chosen === one.id}
-                  aria-label={`${kind === 'logo' ? 'Logo' : 'Picture'} ${one.id}, ${formatCount(one.likes)} ${one.likes === 1 ? 'like' : 'likes'}`}
-                  onClick={() => onPick(one.id)}
-                  className={`${tile} w-full border-2 transition-colors ${chosen === one.id ? 'border-accent' : 'border-transparent hover:border-border'}`}
-                >
-                  <img src={`${base}/choices/${one.id}`} alt="" className={fit} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
+      {[
+        { heading: 'Most popular', help: 'The ones chosen on most other servers, then the most liked on fanart.tv.', list: now.choices.slice(0, POPULAR) },
+        { heading: 'More from fanart.tv', help: null, list: now.choices.slice(POPULAR) },
+      ].map(
+        ({ heading, help, list }) =>
+          list.length > 0 && (
+            <div key={heading}>
+              <p className="mb-2 font-medium">{help ? <Help text={help}>{heading}</Help> : heading}</p>
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {list.map((one) => {
+                  const servers = one.servers ?? 0
+                  const likes = `${formatCount(one.likes)} ${one.likes === 1 ? 'like' : 'likes'}`
+                  const on = servers > 0 ? `chosen on ${formatCount(servers)} ${servers === 1 ? 'server' : 'servers'}, ` : ''
+                  return (
+                    <li key={one.id}>
+                      <button
+                        type="button"
+                        aria-pressed={chosen === one.id}
+                        aria-label={`${kind === 'logo' ? 'Logo' : 'Picture'} ${one.id}, ${on}${likes}`}
+                        onClick={() => onPick(one.id)}
+                        className={`${tile} relative w-full border-2 transition-colors ${chosen === one.id ? 'border-accent' : 'border-transparent hover:border-border'}`}
+                      >
+                        <img src={`${base}/choices/${one.id}`} alt="" className={fit} />
+                        {servers > 0 && (
+                          <span aria-hidden className="absolute bottom-1.5 left-1.5 rounded-full bg-black/60 px-1.5 text-xs text-white">
+                            {formatCount(servers)}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          ),
       )}
       {!now.note && now.choices.length === 0 && <p className="text-muted">{words.none}</p>}
       {kind === 'background' && (
@@ -239,6 +278,9 @@ function Choices({
     </div>
   )
 }
+
+/** How many of the most popular are listed first (and "random popular" picks from). */
+const POPULAR = 5
 
 /** In the real header (px): the room around what's in it. */
 const INSET = 20
