@@ -46,7 +46,7 @@ afterEach(() => {
 it('says how many texts came from other servers and how many must give the same', async () => {
   serve()
   expect(await screen.findByText(/12 texts here are from other servers/)).toBeTruthy()
-  expect(await helpOf('Biographies and reviews')).toMatch(/servers on 3 unrelated networks/)
+  expect(await helpOf('Biographies, reviews and ratings')).toMatch(/servers on 3 unrelated networks/)
   expect(screen.getByText(/texts for 310 of the 900 artists and albums/)).toBeTruthy()
   expect(screen.getByText('2,400 so far')).toBeTruthy()
 })
@@ -54,6 +54,6 @@ it('says how many texts came from other servers and how many must give the same'
 it('turns giving off', async () => {
   const calls = serve({ taken: 0, listed: 0 })
   await screen.findByText(/No text here is from other servers alone/)
-  fireEvent.click(screen.getByRole('switch', { name: 'Give the texts this server looked up' }))
+  fireEvent.click(screen.getByRole('switch', { name: 'Give the texts and ratings this server looked up' }))
   await waitFor(() => expect(calls.find((c) => c.call === 'PUT /api/federation/texts')?.body).toEqual({ give: false }))
 })

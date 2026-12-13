@@ -258,6 +258,9 @@ class OpenTextsOut(BaseModel):
     wanted: int = Field(description="Artists and albums here with nothing written about them.")
     taken: int = Field(description="Texts here that came from the network, not yet checked.")
     needed: int = Field(description="Servers on unrelated networks that must give the same.")
+    ratings: int = Field(
+        default=0, description="Albums' ratings from sources here that came from the network."
+    )
 
 
 class OpenAnalysisIn(BaseModel):

@@ -706,6 +706,7 @@ async def round_(
     busy = {n.key_id: n.busy_until.timestamp() for n in mine if n.busy_until is not None}
     name = await keys.name(db, settings)
     from humpback.federation import (  # (built on this)
+        album_ratings,
         census,
         gigs,
         open_analysis,
@@ -740,6 +741,8 @@ async def round_(
         out["said"] += await popularity.take(db, http, settings, me, by_id[key_id], rng)
         # What's written about artists and albums, where servers give the very same text.
         out["texts"] += await texts.take(db, http, settings, me, by_id[key_id], rng)
+        # ...and how sources rate albums, where servers say about the same.
+        out["texts"] += await album_ratings.take(db, http, settings, me, by_id[key_id], rng)
         current = [n.key_id for n in await _neighbours(db)]
         where = {one.key_id: one.address for one in told if one.key_id != me.id}
         after = rounds.mix(current, list(where), me.id, rng)

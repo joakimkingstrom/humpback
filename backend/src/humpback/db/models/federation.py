@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy import (
     BigInteger,
     Date,
+    Float,
     ForeignKey,
     Index,
     PrimaryKeyConstraint,
@@ -25,6 +26,7 @@ __all__ = [
     "CensusRecord",
     "GigRecord",
     "MapRecord",
+    "NetworkAlbumRating",
     "NetworkAnalysis",
     "NetworkAnalysisOffer",
     "NetworkFilled",
@@ -304,6 +306,24 @@ class NetworkPopularity(Base):
         ForeignKey("open_servers.key_id", ondelete="CASCADE"), primary_key=True, index=True
     )
     value: Mapped[int] = mapped_column(BigInteger)
+    got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class NetworkAlbumRating(Base):
+    """How a server of the open network with standing here says a source rates an album
+    (humpback.federation.album_ratings). Used only where several such servers say about
+    the same."""
+
+    __tablename__ = "network_album_ratings"
+
+    mbid: Mapped[str] = mapped_column(String(36), primary_key=True)
+    source: Mapped[str] = mapped_column(String(24), primary_key=True)
+    server: Mapped[str] = mapped_column(
+        ForeignKey("open_servers.key_id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    rating: Mapped[float] = mapped_column(Float)
+    votes: Mapped[int]
+    url: Mapped[str | None] = mapped_column(Text)
     got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 

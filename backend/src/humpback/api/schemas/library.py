@@ -1101,6 +1101,10 @@ class AlbumRatingOut(BaseModel):
     rating: float = Field(description="0 to 10.")
     votes: int
     url: str | None
+    network: bool = Field(
+        default=False,
+        description="From what servers of humpback.network agree on, not looked up here.",
+    )
 
 
 class ArtistDetail(ArtistSummary):

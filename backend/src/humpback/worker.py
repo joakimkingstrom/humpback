@@ -488,6 +488,14 @@ async def take_metadata(timestamp: int | None = None) -> None:
             await db.commit()
             if numbered:
                 log.info("open network: popularity agreed for %d tracks", numbered)
+            # ...and how sources rate albums, where servers say about the same.
+            from humpback.federation import album_ratings as network_ratings
+
+            await network_ratings.tidy(db)
+            rated = await network_ratings.apply(db)
+            await db.commit()
+            if rated:
+                log.info("open network: album ratings agreed for %d albums", rated)
             # Texts taken from the network: a few held up against the source itself.
             from humpback.federation import texts
 

@@ -14,6 +14,7 @@ import { OutsideArtist } from './QuickMenu'
 import { pillClass } from './looks'
 import { TrackSound } from './TrackSound'
 import { AboutCredit } from './AboutCredit'
+import { SourceRatings } from './SourceRatings'
 import { aboutText } from '../aboutText'
 
 /** About (the artist, the album) and the lyrics following the song: in now playing's panel,
@@ -160,6 +161,7 @@ export function About({ libraryId, item }: { libraryId: number; item: QueueItem 
                 <Stars rating={al.critic_rating} />
               </>
             )}
+            <SourceRatings ratings={al.ratings} dot />
           </p>
           {aboutText(al) ? (
             <>

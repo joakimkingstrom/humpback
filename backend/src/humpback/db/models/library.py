@@ -334,6 +334,9 @@ class AlbumRating(Base):
     url: Mapped[str | None] = mapped_column(Text)
     checked_at: Mapped[dt.datetime]
     error: Mapped[str | None] = mapped_column(Text)
+    # From what servers of the open network agree on, not asked of the source here
+    # (humpback.federation.album_ratings): never passed on as this server's own.
+    network: Mapped[bool] = mapped_column(default=False, server_default="false")
 
 
 class AboutText(Base):

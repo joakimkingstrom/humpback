@@ -9937,6 +9937,12 @@ export interface components {
             votes: number;
             /** Url */
             url: string | null;
+            /**
+             * Network
+             * @description From what servers of humpback.network agree on, not looked up here.
+             * @default false
+             */
+            network: boolean;
         };
         /** AlbumSoundOut */
         AlbumSoundOut: {
@@ -16247,6 +16253,12 @@ export interface components {
              * @description Servers on unrelated networks that must give the same.
              */
             needed: number;
+            /**
+             * Ratings
+             * @description Albums' ratings from sources here that came from the network.
+             * @default 0
+             */
+            ratings: number;
         };
         /**
          * OtherPlaylistOut

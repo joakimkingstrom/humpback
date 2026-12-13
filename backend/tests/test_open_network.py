@@ -20,6 +20,7 @@ from humpback.db import get_sessionmaker
 from humpback.db.models import OpenServer
 from humpback.db.models.base import utcnow
 from humpback.federation import (
+    album_ratings,
     keys,
     open_analysis,
     open_network,
@@ -71,6 +72,10 @@ class Other:
         # How popular it says recordings are ({recording: listeners}; None: it says nothing).
         self.popular: dict[str, int] | None = None
         self.popular_asked: list[int] = []
+        # How it says sources rate albums ([mbid, source, rating, votes, url]; None: it
+        # says nothing), and the buckets asked for (humpback.federation.album_ratings).
+        self.rates: list[list[Any]] | None = None
+        self.rates_asked: list[int] = []
 
     @property
     def id(self) -> str:
@@ -100,6 +105,7 @@ class Other:
             said.PATH,
             texts.PATH,
             popularity.PATH,
+            album_ratings.PATH,
         )
         said_ = json.loads(request.content)
         signed = signing.read(
@@ -116,6 +122,12 @@ class Other:
                 return httpx.Response(404)
             self.said_asked.append(said_["bucket"])
             return httpx.Response(200, json={"items": [[k, v] for k, v in self.says.items()]})
+        if request.url.path == album_ratings.PATH:
+            if self.rates is None:
+                return httpx.Response(404)
+            self.rates_asked.append(said_["bucket"])
+            listed = [r for r in self.rates if album_ratings.bucket(r[0]) == said_["bucket"]]
+            return httpx.Response(200, json={"items": listed})
         if request.url.path == popularity.PATH:
             if self.popular is None:
                 return httpx.Response(404)

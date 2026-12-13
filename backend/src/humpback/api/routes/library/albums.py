@@ -447,6 +447,7 @@ async def _ratings(db: DbDep, mbid: str | None, *, asked: bool) -> list[AlbumRat
             rating=r.rating or 0.0,
             votes=r.votes or 0,
             url=r.url,
+            network=r.network,
         )
         for r in await album_ratings.held(db, mbid)
     ]
