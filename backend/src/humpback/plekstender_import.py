@@ -95,7 +95,7 @@ async def _states(db: AsyncSession, user: User, own: Library, data: dict[str, An
     got: dict[int, list[Any]] = {}
     for library, theirs in by_library.items():
         there, here = prefixes(theirs, ours)
-        places: Any = SimpleNamespace(plex_path_prefix=there, local_path_prefix=here)
+        places: Any = SimpleNamespace(library_path_prefix=there, local_path_prefix=here)
         pairs = own_import.pair(places, theirs, ours)
         keys = {
             "track": pairs,

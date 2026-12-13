@@ -103,8 +103,8 @@ async def resolved(db: AsyncSession, server: Library) -> Roots:
     shown: dict[int | None, str] = {}
     if server.kind == "own":
         shown = dict(places)
-    elif places and server.plex_path_prefix:
-        shown = {None: server.plex_path_prefix}
+    elif places and server.library_path_prefix:
+        shown = {None: server.library_path_prefix}
     return Roots(await asyncio.to_thread(resolve), shown, await locked(db, server))
 
 
@@ -256,8 +256,8 @@ async def prefixes(db: AsyncSession, server: Library) -> list[tuple[str, str]]:
     the folder that is for the worker), for each folder. A Plex server's one mapping, or a
     library of our own's folders (each under its own path)."""
     if server.kind != "own":
-        if server.plex_path_prefix and server.local_path_prefix:
-            return [(server.plex_path_prefix, server.local_path_prefix)]
+        if server.library_path_prefix and server.local_path_prefix:
+            return [(server.library_path_prefix, server.local_path_prefix)]
         return []
     return [(folder.path, folder.path) for folder in await of(db, server.id)]
 
@@ -274,7 +274,7 @@ async def remove(db: AsyncSession, server: Library, folder_id: int) -> None:
         raise NotAFolder("The library's only folder can't be taken out.")
     await db.delete(gone)
     # (The server's own row names the first folder.)
-    server.plex_path_prefix = server.local_path_prefix = left[0].path
+    server.library_path_prefix = server.local_path_prefix = left[0].path
     await db.flush()
     await _any_allowed(db, server)
 
@@ -300,7 +300,7 @@ async def make_first(db: AsyncSession, server: Library, folder_id: int) -> bool:
     for position, folder in enumerate([chosen, *(f for f in folders if f.id != folder_id)]):
         folder.position = position
     # (The server's own row names the first folder.)
-    server.plex_path_prefix = server.local_path_prefix = chosen.path
+    server.library_path_prefix = server.local_path_prefix = chosen.path
     await db.flush()
     return True
 

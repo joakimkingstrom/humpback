@@ -170,8 +170,10 @@ async def test_cover_and_lyrics_rules(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
-        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
-        assert us is not None
+        conn = await db.scalar(
+            select(LibraryConnection).where(LibraryConnection.user_id == user_id)
+        )
+        assert conn is not None
         # Paranoid Android synced, Karma Police plain, Lucky word-synced (and a cover, say);
         # the remaster's file was read before lyrics were looked for.
         for key, kind, reader in (
@@ -182,7 +184,7 @@ async def test_cover_and_lyrics_rules(app: FastAPI, plex: FakePlex) -> None:
         ):
             db.add(
                 MediaFile(
-                    library_id=us.library_id, path=f"{key}.flac", size=1, mtime=1.0, tags={},
+                    library_id=conn.library_id, path=f"{key}.flac", size=1, mtime=1.0, tags={},
                     item_key=key, lyrics=kind, reader=reader,
                 )
             )  # fmt: skip

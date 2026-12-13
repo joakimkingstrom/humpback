@@ -86,7 +86,7 @@ def nearest_the_spot(songs: list[tuple[int, int | None, float | None]], at: floa
 async def pick(
     db: AsyncSession,
     client: AnyClient,
-    us: LibraryConnection,
+    conn: LibraryConnection,
     user_id: int,
     playing: int,
     mode: Literal["artist", "alike"],
@@ -99,25 +99,25 @@ async def pick(
     goes by our own analysis (`own`), and falls back to the artist when the song hasn't
     been analysed."""
     rng = rng or random.Random()  # noqa: S311 - picking songs, not secrets
-    song = await db.get(Track, (us.library_id, playing))
+    song = await db.get(Track, (conn.library_id, playing))
     if song is None:
         return None
-    left_out = exclude | await seen(db, user_id, us.library_id) | {playing}
+    left_out = exclude | await seen(db, user_id, conn.library_id) | {playing}
     found: Pick | None = None
     if mode == "alike":
         if own is not None:
             found = await _alike_ours(db, own, song, left_out, rng)
     if found is None:
-        found = await _by_artist(db, us, user_id, song, left_out, at, rng)
+        found = await _by_artist(db, conn, user_id, song, left_out, at, rng)
     if found is not None:
-        await remember(db, user_id, us.library_id, found.item_key)
+        await remember(db, user_id, conn.library_id, found.item_key)
     await db.commit()
     return found
 
 
 async def _by_artist(
     db: AsyncSession,
-    us: LibraryConnection,
+    conn: LibraryConnection,
     user_id: int,
     song: Track,
     left_out: set[int],
@@ -132,13 +132,13 @@ async def _by_artist(
         titles |= set(
             await db.scalars(
                 select(Track.title_norm).where(
-                    Track.library_id == us.library_id,
+                    Track.library_id == conn.library_id,
                     Track.item_key.in_(left_out),
                     Track.artist_key == song.artist_key,
                 )
             )
         )
-    state, cond, where = visible(Track, user_id, us)
+    state, cond, where = visible(Track, user_id, conn)
     rows = (
         await db.execute(
             select(Track.item_key, Track.popularity, state.user_rating, Track.title_norm)
@@ -160,7 +160,7 @@ async def _by_artist(
     keys = nearest_the_spot(list(best.values()), at)
     if not keys:
         return None
-    chosen = await db.get(Track, (us.library_id, rng.choice(keys)))
+    chosen = await db.get(Track, (conn.library_id, rng.choice(keys)))
     if chosen is None:
         return None
     return Pick(chosen.item_key, chosen.title, chosen.original_title or await _artist(db, chosen))

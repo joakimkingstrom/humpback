@@ -85,13 +85,13 @@ async def save(
 
 
 async def _new(
-    db: AsyncSession, model: Any, us: LibraryConnection, since: dt.datetime
+    db: AsyncSession, model: Any, conn: LibraryConnection, since: dt.datetime
 ) -> list[Any]:
     when = model.first_seen_at
     # (Only what has a file in a folder whose "Actions on import" is on.)
     found = select(model).where(
-        model.library_id == us.library_id,
-        model.section_key.in_(us.music_section_keys),
+        model.library_id == conn.library_id,
+        model.section_key.in_(conn.music_section_keys),
         when > since,
     )
     parent = Track.album_item_key if model is Album else Track.artist_item_key
@@ -130,17 +130,17 @@ async def act(
     choices = await load(db, library_id)
     if not (choices.logos or choices.covers or choices.lyrics) or choices.since is None:
         return {}
-    us = await db.scalar(
+    conn = await db.scalar(
         select(LibraryConnection)
         .where(LibraryConnection.library_id == library_id, LibraryConnection.is_owner)
         .order_by(LibraryConnection.id)
         .limit(1)
     )
     server = await db.get(Library, library_id)
-    if us is None or server is None or server.kind != "own" or not us.music_section_keys:
+    if conn is None or server is None or server.kind != "own" or not conn.music_section_keys:
         return {}
-    artists = await _new(db, Artist, us, choices.since)
-    albums = await _new(db, Album, us, choices.since)
+    artists = await _new(db, Artist, conn, choices.since)
+    albums = await _new(db, Album, conn, choices.since)
     # (Everything that came since is behind us now, whichever folder it's in.)
     newest = await db.scalar(
         select(func.max(Album.first_seen_at)).where(Album.library_id == library_id)
@@ -156,7 +156,7 @@ async def act(
     done: dict[str, int] = {"artists": len(artists), "albums": len(albums)}
     doing: list[str] = []
     notes: list[str] = []
-    user = await db.get(User, us.user_id)
+    user = await db.get(User, conn.user_id)
     prefs = (user.preferences or {}) if user else {}
     busy = await db.scalar(
         select(func.count()).where(
@@ -167,7 +167,7 @@ async def act(
     if choices.logos and artists:
         api_key, _ = await get_fanart_api_key(db, settings)
         if api_key:
-            jobs.append(_artwork(us, "fanart", {"item_keys": [a.item_key for a in artists]}))
+            jobs.append(_artwork(conn, "fanart", {"item_keys": [a.item_key for a in artists]}))
             doing.append("logos")
         else:
             notes.append("No logos: fanart.tv isn't set up (an admin adds its key in Settings).")
@@ -175,7 +175,7 @@ async def act(
         params: dict[str, Any] = {"item_keys": [a.item_key for a in albums]}
         if sources := prefs.get("best_cover_sources"):
             params["sources"] = sources
-        jobs.append(_artwork(us, "covers", params))
+        jobs.append(_artwork(conn, "covers", params))
         doing.append("covers")
     for job in jobs:
         db.add(job)
@@ -191,7 +191,7 @@ async def act(
                 and server.tag_editing
                 and (write.sidecar or write.lyricsfile or write.embedded)
             ):
-                lyrics |= {"write": write.model_dump(), "user_id": us.user_id}
+                lyrics |= {"write": write.model_dump(), "user_id": conn.user_id}
             elif write:
                 notes.append("Lyrics only looked up, not written: tag editing is off.")
             lookup = FileScan(library_id=library_id, kind="lyrics", params=lyrics, status="queued")
@@ -235,7 +235,7 @@ async def act(
         db,
         Problem(
             key=f"new-music:{library_id}:{now.isoformat()}",
-            user_id=us.user_id,
+            user_id=conn.user_id,
             level="info",
             title=f"New in your library: {what}",
             detail=" ".join([f"{detail}. {action}.", *notes]),
@@ -247,10 +247,10 @@ async def act(
     return done
 
 
-def _artwork(us: LibraryConnection, kind: str, params: dict[str, Any]) -> ArtworkJob:
+def _artwork(conn: LibraryConnection, kind: str, params: dict[str, Any]) -> ArtworkJob:
     return ArtworkJob(
-        library_id=us.library_id,
-        connection_id=us.id,
+        library_id=conn.library_id,
+        connection_id=conn.id,
         kind=kind,
         status="queued",
         params=params,

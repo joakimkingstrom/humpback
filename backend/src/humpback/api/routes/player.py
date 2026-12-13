@@ -32,9 +32,9 @@ from humpback.api.deps import (
     UserDep,
 )
 from humpback.api.routes import shared_libraries
+from humpback.api.routes.libraries import get_connection, playing_client
 from humpback.api.routes.library.parts import _cover_of, _originals, cover_rows
 from humpback.api.routes.previews import visible_track
-from humpback.api.routes.servers import get_connection, playing_client
 from humpback.api.schemas import (
     PLAYER_ID,
     AlbumNeighbourOut,
@@ -111,8 +111,8 @@ async def _client(
     http: HttpDep,
     cipher: TokenCipher,
 ) -> tuple[LibraryConnection, LibraryClient]:
-    us = await get_connection(db, user, library_id)
-    return us, playing_client(us, cipher, settings, http)
+    conn = await get_connection(db, user, library_id)
+    return conn, playing_client(conn, cipher, settings, http)
 
 
 def _library_failed(exc: LibraryError) -> HTTPException:
@@ -121,7 +121,7 @@ def _library_failed(exc: LibraryError) -> HTTPException:
     return HTTPException(status.HTTP_502_BAD_GATEWAY, "The library couldn't do that")
 
 
-async def _queue_out(db: AsyncSession, us: LibraryConnection, queue: Queue) -> QueueOut:
+async def _queue_out(db: AsyncSession, conn: LibraryConnection, queue: Queue) -> QueueOut:
     """The queue, each song with its album's year, its album cover's main colour where it's been
     worked out (for the app's colours from what's playing), and whose song it is when it's a
     cover."""
@@ -138,7 +138,7 @@ async def _queue_out(db: AsyncSession, us: LibraryConnection, queue: Queue) -> Q
                     AlbumColour.item_key == Album.item_key,
                 ),
             )
-            .where(Album.library_id == us.library_id, Album.item_key.in_(albums))
+            .where(Album.library_id == conn.library_id, Album.item_key.in_(albums))
         )
         for key, year, hex_ in rows.all():
             if hex_:
@@ -147,10 +147,10 @@ async def _queue_out(db: AsyncSession, us: LibraryConnection, queue: Queue) -> Q
                 years[key] = year
     covers: dict[int, CoverOf] = {}
     if queue.items:
-        found = await cover_rows(db, us.library_id, {i.item_key for i in queue.items})
+        found = await cover_rows(db, conn.library_id, {i.item_key for i in queue.items})
         # (Where the original is in the library, as album pages have it: Now playing links there.)
         originals = await _originals(
-            db, us.user_id, us, {(by, c.original_title) for _, by, c in found if by and c}
+            db, conn.user_id, conn, {(by, c.original_title) for _, by, c in found if by and c}
         )
         covers = {
             key: _cover_of(by, c, originals.get((by, c.original_title)) if by and c else None)
@@ -201,9 +201,9 @@ async def stream(
     ] = None,
 ) -> StreamingResponse:
     """A track's file as it is (FLAC, MP3, …), or converted, with byte ranges for seeking."""
-    us, client = await _client(db, user, library_id, settings, http, cipher)
-    track = await visible_track(db, user, us, item_key)
-    if not track.part_key and us.server.kind == "own":
+    conn, client = await _client(db, user, library_id, settings, http, cipher)
+    track = await visible_track(db, user, conn, item_key)
+    if not track.part_key and conn.server.kind == "own":
         # A track a paired server shares: played straight from there (converted there too).
         return await shared_libraries.redirect(db, http, cipher, user, track, t)  # type: ignore[return-value]
     await release(db)  # (converting, and Plex answering, can take a while)
@@ -347,8 +347,8 @@ async def album_neighbour(
     autoplay plays when an album ends. `wrap`: after the newest, the oldest (before the
     oldest, the newest), as long as it's another album. 404: none, or the album has no
     date."""
-    us = await get_connection(db, user, library_id)
-    state, cond, where = visible(Album, user.id, us)
+    conn = await get_connection(db, user, library_id)
+    state, cond, where = visible(Album, user.id, conn)
     album = await db.scalar(
         select(Album).join(state, cond).where(*where, Album.item_key == item_key)
     )
@@ -358,7 +358,7 @@ async def album_neighbour(
     if album.released is None and album.year is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This album has no date")
     its_when = await db.scalar(
-        select(when).where(Album.library_id == us.library_id, Album.item_key == item_key)
+        select(when).where(Album.library_id == conn.library_id, Album.item_key == item_key)
     )
     after = direction == "next"
     order = tuple_(when, Album.item_key)
@@ -391,7 +391,7 @@ async def recently_played(
 ) -> list[HubItemOut]:
     """The albums played lately, the latest first: from the listening history (every play,
     from Humpback or anywhere else that reports its plays, radios and all), each album once."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     since = dt.datetime.now(dt.UTC) - dt.timedelta(days=RECENT_DAYS)
     latest = (
         select(Track.album_item_key.label("album"), func.max(Listen.listened_at).label("at"))
@@ -401,7 +401,7 @@ async def recently_played(
         )
         .where(
             Listen.user_id == user.id,
-            Listen.library_id == us.library_id,
+            Listen.library_id == conn.library_id,
             Listen.listened_at >= since,
             Listen.duplicate_of.is_(None),
             Track.album_item_key.is_not(None),
@@ -409,7 +409,7 @@ async def recently_played(
         .group_by(Track.album_item_key)
         .subquery()
     )
-    state, cond, where = visible(Album, user.id, us)
+    state, cond, where = visible(Album, user.id, conn)
     rows = await db.execute(
         select(Album, Artist.title)
         .join(state, cond)
@@ -444,9 +444,9 @@ async def levels(
 ) -> LevelsOut:
     """A track's loudness along it, read from the file itself (the first time it's asked
     for, then kept)."""
-    us, client = await _client(db, user, library_id, settings, http, cipher)
-    await visible_track(db, user, us, item_key)
-    key = (us.library_id, item_key)
+    conn, client = await _client(db, user, library_id, settings, http, cipher)
+    await visible_track(db, user, conn, item_key)
+    key = (conn.library_id, item_key)
     if key not in _levels:
         try:
             found = await client.levels(item_key)
@@ -472,9 +472,9 @@ async def lyrics(
     cipher: CipherDep,
 ) -> LyricsOut:
     """A track's lyrics, timed by the word or the line, or plain: from its own files."""
-    us, _ = await _client(db, user, library_id, settings, http, cipher)
-    await visible_track(db, user, us, item_key)
-    kind, lines = await _file_lyrics(db, us.library_id, item_key)
+    conn, _ = await _client(db, user, library_id, settings, http, cipher)
+    await visible_track(db, user, conn, item_key)
+    kind, lines = await _file_lyrics(db, conn.library_id, item_key)
     if kind == "none":
         return LyricsOut(kind="none", lines=[])
     return LyricsOut(
@@ -518,8 +518,8 @@ async def _file_lyrics(
 # --- play queues ------------------------------------------------------------------------
 
 
-def _source_uri(us: LibraryConnection, body: QueueCreate) -> str:
-    machine = us.server.machine_identifier
+def _source_uri(conn: LibraryConnection, body: QueueCreate) -> str:
+    machine = conn.server.machine_identifier
     if body.kind == "songs":
         if not body.item_keys:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "No tracks")
@@ -543,15 +543,15 @@ async def create_queue(
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> QueueOut:
     """Start a play queue (with each track's loudness ramps)."""
-    us, client = await _client(db, user, library_id, settings, http, cipher)
+    conn, client = await _client(db, user, library_id, settings, http, cipher)
     try:
         container = await client.create_play_queue(
-            _source_uri(us, body),
+            _source_uri(conn, body),
             shuffle=body.shuffle,
             start_key=body.start_item_key,
             player=x_humpback_player,
         )
-        return await _queue_out(db, us, queue_of(container))
+        return await _queue_out(db, conn, queue_of(container))
     except LibraryError as exc:
         raise _library_failed(exc) from exc
 
@@ -570,12 +570,12 @@ async def get_queue(
     window: Annotated[int, Query(ge=1, le=100)] = 30,
 ) -> QueueOut:
     """Part of a queue: `window` songs either side of item `center` (or the selected one)."""
-    us, client = await _client(db, user, library_id, settings, http, cipher)
+    conn, client = await _client(db, user, library_id, settings, http, cipher)
     try:
         container = await client.play_queue(
             queue_id, center=center, window=window, player=x_humpback_player
         )
-        return await _queue_out(db, us, queue_of(container))
+        return await _queue_out(db, conn, queue_of(container))
     except LibraryError as exc:
         raise _library_failed(exc) from exc
 
@@ -593,12 +593,12 @@ async def add_to_queue(
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> QueueOut:
     """Put songs into the queue, in exactly this order (after an item, or at the end)."""
-    us, client = await _client(db, user, library_id, settings, http, cipher)
+    conn, client = await _client(db, user, library_id, settings, http, cipher)
     try:
         added = await insert_in_order(
             client,
-            str(us.library_id),
-            us.server.machine_identifier,
+            str(conn.library_id),
+            conn.server.machine_identifier,
             queue_id,
             body.item_keys,
             after=body.after_item_id,
@@ -607,7 +607,7 @@ async def add_to_queue(
         container = await client.play_queue(
             queue_id, center=added[0], window=len(added) + 5, player=x_humpback_player
         )
-        return await _queue_out(db, us, queue_of(container))
+        return await _queue_out(db, conn, queue_of(container))
     except LibraryError as exc:
         raise _library_failed(exc) from exc
 
@@ -625,13 +625,13 @@ async def move_in_queue(
     cipher: CipherDep,
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> QueueOut:
-    us, client = await _client(db, user, library_id, settings, http, cipher)
+    conn, client = await _client(db, user, library_id, settings, http, cipher)
     try:
-        async with queue_lock(str(us.library_id), queue_id):
+        async with queue_lock(str(conn.library_id), queue_id):
             container = await client.play_queue_move(
                 queue_id, item_id, after=body.after_item_id, player=x_humpback_player
             )
-        return await _queue_out(db, us, queue_of(container))
+        return await _queue_out(db, conn, queue_of(container))
     except LibraryError as exc:
         raise _library_failed(exc) from exc
 
@@ -649,13 +649,13 @@ async def shuffle_queue(
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> QueueOut:
     """Shuffle what's after the playing song, or put the queue back in its order."""
-    us, client = await _client(db, user, library_id, settings, http, cipher)
+    conn, client = await _client(db, user, library_id, settings, http, cipher)
     try:
-        async with queue_lock(str(us.library_id), queue_id):
+        async with queue_lock(str(conn.library_id), queue_id):
             container = await client.play_queue_shuffle(
                 queue_id, body.shuffle, player=x_humpback_player
             )
-        return await _queue_out(db, us, queue_of(container))
+        return await _queue_out(db, conn, queue_of(container))
     except LibraryError as exc:
         raise _library_failed(exc) from exc
 
@@ -672,9 +672,9 @@ async def remove_from_queue(
     cipher: CipherDep,
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> None:
-    us, client = await _client(db, user, library_id, settings, http, cipher)
+    conn, client = await _client(db, user, library_id, settings, http, cipher)
     try:
-        async with queue_lock(str(us.library_id), queue_id):
+        async with queue_lock(str(conn.library_id), queue_id):
             await client.play_queue_remove(queue_id, item_id, player=x_humpback_player)
     except LibraryError as exc:
         raise _library_failed(exc) from exc

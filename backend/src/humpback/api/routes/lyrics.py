@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import case, func, select
 
 from humpback.api.deps import DbDep, UserDep
-from humpback.api.routes.artwork import owner_server
+from humpback.api.routes.artwork import owner_connection
 from humpback.api.routes.files import _editable, _scan_out, _sets_out
 from humpback.api.schemas import (
     FileScanOut,
@@ -36,12 +36,12 @@ router = APIRouter(prefix="/api/libraries/{library_id}/files/lyrics", tags=["fil
 async def lyrics_coverage(library_id: int, db: DbDep, user: UserDep) -> LyricsCoverageOut:
     """How many of the music folder's songs have which kind of lyrics (as of the last scan
     or lyrics edit)."""
-    us = await owner_server(db, user, library_id)
+    conn = await owner_connection(db, user, library_id)
     unchecked = MediaFile.reader < LYRICS_READER
     kind = case((unchecked, "unchecked"), else_=func.coalesce(MediaFile.lyrics, "none"))
     rows = await db.execute(
         select(kind, func.count())
-        .where(MediaFile.library_id == us.library_id, MediaFile.error.is_(None))
+        .where(MediaFile.library_id == conn.library_id, MediaFile.error.is_(None))
         .group_by(kind)
     )
     counts: dict[str, int] = {str(k): int(n) for k, n in rows.all()}
@@ -62,8 +62,8 @@ async def look_up_lyrics(
 ) -> FileScanOut:
     """Look up lyrics (in the worker) for the library or some albums. Nothing is written,
     unless `write` says where: then lyrics are written as they're found."""
-    us = await owner_server(db, user, library_id)
-    server = await db.get(Library, us.library_id)
+    conn = await owner_connection(db, user, library_id)
+    server = await db.get(Library, conn.library_id)
     if server is None or not server.local_path_prefix:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Set up the music folder first (Settings → Library)."
@@ -77,7 +77,7 @@ async def look_up_lyrics(
                 status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose where to write them."
             )
         params |= {"write": body.write.model_dump(), "user_id": user.id}
-    job = FileScan(library_id=us.library_id, kind="lyrics", params=params, status="queued")
+    job = FileScan(library_id=conn.library_id, kind="lyrics", params=params, status="queued")
     db.add(job)
     await db.commit()
     await db.refresh(job)
@@ -93,10 +93,10 @@ async def latest_lookup(
 ) -> FileScanOut | None:
     """The last lyrics lookup for the whole library (or for anything: `scope=any`), if
     there's been one."""
-    us = await owner_server(db, user, library_id)
+    conn = await owner_connection(db, user, library_id)
     jobs = await db.scalars(
         select(FileScan)
-        .where(FileScan.library_id == us.library_id, FileScan.kind == "lyrics")
+        .where(FileScan.library_id == conn.library_id, FileScan.kind == "lyrics")
         .order_by(FileScan.id.desc())
         .limit(20)
     )
@@ -122,11 +122,11 @@ async def lyrics_plan(
     overwrite: bool = False,
 ) -> LyricsPlanOut:
     """What's been found so far, and what writing it (to these places) would change."""
-    us = await owner_server(db, user, library_id)
-    job = await _job(db, us.library_id, job_id)
+    conn = await owner_connection(db, user, library_id)
+    job = await _job(db, conn.library_id, job_id)
     counts, sample = await lyrics.summary(
         db,
-        us.library_id,
+        conn.library_id,
         list(job.params.get("albums") or []),
         lyrics.Destinations(sidecar, lyricsfile, embedded),
         overwrite,
@@ -147,8 +147,8 @@ async def stop_lookup(
 ) -> FileScanOut:
     """Stop a lookup (what it found and wrote is kept), or cancel it: what it found is thrown
     away, and with `undo` what it wrote is taken out again (an undo edit)."""
-    us = await owner_server(db, user, library_id)
-    job = await _job(db, us.library_id, job_id)
+    conn = await owner_connection(db, user, library_id)
+    job = await _job(db, conn.library_id, job_id)
     if job.status not in ("queued", "running"):
         raise HTTPException(status.HTTP_409_CONFLICT, "It isn't running.")
     request = "undo" if body.cancel and body.undo else "cancel" if body.cancel else "stop"
@@ -178,8 +178,8 @@ async def write_lyrics(
     library_id: int, job_id: int, body: LyricsApplyIn, db: DbDep, user: UserDep
 ) -> TagChangeSetOut:
     """Write the lyrics found, as one edit."""
-    us, server = await _editable(db, user, library_id)
-    job = await _job(db, us.library_id, job_id)
+    conn, server = await _editable(db, user, library_id)
+    job = await _job(db, conn.library_id, job_id)
     if job.status in ("queued", "running"):
         raise HTTPException(status.HTTP_409_CONFLICT, "The lyrics are still being looked up.")
     if job.params.get("applied_set_id"):

@@ -22,7 +22,7 @@ import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
 import { Badge, Button, Notice, Spinner } from '../components/ui'
 import { buttonClass, fieldClass, fieldFrame } from '../components/looks'
-import { useLibraryServer } from '../components/useLibraryServer'
+import { useLibrary } from '../components/useLibrary'
 import { formatCount, formatRelative } from '../format'
 import { storedTemplate, storeTemplate } from '../renameTemplate'
 
@@ -53,7 +53,7 @@ type Action = 'musicbrainz' | 'rename' | 'lyrics' | 'duplicates' | 'quality'
 
 /** Library → Edit → Tags (server owners): albums whose files need a look, fixed in bulk. */
 export function TagEditingPage() {
-  const { active, blocker } = useLibraryServer()
+  const { active, blocker } = useLibrary()
   if (blocker) return blocker
   if (!active!.is_owner) return <Notice>Only the server's owner can edit its files' tags.</Notice>
   return <TagEditing libraryId={active!.id} />

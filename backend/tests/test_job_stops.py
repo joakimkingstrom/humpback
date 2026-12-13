@@ -237,20 +237,20 @@ async def test_cancelling_artwork_puts_the_old_pictures_back(app: FastAPI, plex:
     owner, sid = await owner_with_own_library(app)
     # OK Computer's cover: its files' own; then a job chooses a new one.
     async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
-        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.library_id == sid))
-        assert us is not None
-        library_id = us.library_id
+        conn = await db.scalar(select(LibraryConnection).where(LibraryConnection.library_id == sid))
+        assert conn is not None
+        library_id = conn.library_id
         db.add(AlbumCover(library_id=library_id, item_key=200, source="library"))
         job = ArtworkJob(
             library_id=library_id,
-            connection_id=us.id,
+            connection_id=conn.id,
             kind="covers",
             status="running",
             started_at=dt.datetime.now(dt.UTC),
         )
         db.add(job)
         await db.flush()
-        client = client_for(get_settings(), http, us)
+        client = client_for(get_settings(), http, conn)
         before = await undo.remember(db, client, job, "albums", 200)
         assert before["own"] == {"chosen": None, "shown": COVERS[200]}
         album = await db.get(Album, (library_id, 200))

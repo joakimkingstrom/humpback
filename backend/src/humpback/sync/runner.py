@@ -136,7 +136,7 @@ class Sync:
     db: AsyncSession
     client: PlexClient
     run: SyncRun
-    us: LibraryConnection
+    conn: LibraryConnection
     started: dt.datetime
     full_requested: bool
     # A full sync of the owner's this recent has the artists' and albums' details (tags,
@@ -156,7 +156,7 @@ class Sync:
 
     @property
     def library_id(self) -> int:
-        return self.us.library_id
+        return self.conn.library_id
 
     # --- bookkeeping ----------------------------------------------------------------
 
@@ -166,9 +166,9 @@ class Sync:
         await self.db.commit()
 
     async def _user_section(self, section: str) -> UserSectionSync:
-        row = await self.db.get(UserSectionSync, (self.us.id, section))
+        row = await self.db.get(UserSectionSync, (self.conn.id, section))
         if row is None:
-            row = UserSectionSync(connection_id=self.us.id, section_key=section)
+            row = UserSectionSync(connection_id=self.conn.id, section_key=section)
             self.db.add(row)
         return row
 
@@ -208,7 +208,7 @@ class Sync:
             states[row["item_key"]] = state_row(
                 item,
                 item_type=item_type,
-                user_id=self.us.user_id,
+                user_id=self.conn.user_id,
                 library_id=self.library_id,
                 section_key=section,
                 seen=self.started,
@@ -363,13 +363,13 @@ class Sync:
         sid = self.library_id
         await self.db.execute(
             delete(UserItemState).where(
-                UserItemState.user_id == self.us.user_id,
+                UserItemState.user_id == self.conn.user_id,
                 UserItemState.library_id == sid,
                 UserItemState.section_key == section,
                 UserItemState.seen_at < self.started,
             )
         )
-        if not self.us.is_owner:
+        if not self.conn.is_owner:
             return
         for model in (Track, Album, Artist):
             stale = select(model.item_key).where(
@@ -411,7 +411,9 @@ class Sync:
     def _owner_has_details(self, library_section: LibrarySection) -> bool:
         """Someone other than the server's owner, after a recent full sync of the owner's."""
         at = library_section.last_owner_full_sync_at
-        return not self.us.is_owner and at is not None and self.started - at < self.owner_fresh_for
+        return (
+            not self.conn.is_owner and at is not None and self.started - at < self.owner_fresh_for
+        )
 
     # --- one library section -------------------------------------------------------------
 
@@ -429,7 +431,7 @@ class Sync:
 
         detail_keys: dict[str, set[int]] = {"artist": set(), "album": set()}
         self._library_kept = full and self._owner_has_details(library_section)
-        if not self.us.is_owner:
+        if not self.conn.is_owner:
             self._own = (0, await self._own_total(section, filters))
         for item_type in ITEM_TYPES:
             keys = await self._list_and_store(section, item_type, filters, f"{item_type}s")
@@ -475,8 +477,8 @@ async def run_sync(
     if run is None or run.status != "queued":
         log.info("sync run %s is not queued; skipping", run_id)
         return
-    us = await db.get(LibraryConnection, run.connection_id)
-    if us is None:
+    conn = await db.get(LibraryConnection, run.connection_id)
+    if conn is None:
         return  # cascade-deleted with the server connection
 
     started = utcnow()
@@ -487,19 +489,19 @@ async def run_sync(
 
     sync: Sync | None = None
     try:
-        client = plex_only(client_for(settings, http, us))
+        client = plex_only(client_for(settings, http, conn))
         sync = Sync(
             db,
             client,
             run,
-            us,
+            conn,
             started=started,
             full_requested=run.kind == "full",
             owner_fresh_for=OWNER_FRESH_FOR,
         )
-        for section in list(us.music_section_keys):
+        for section in list(conn.music_section_keys):
             await sync.sync_section(section)
-        await recompute_popularity(db, us.library_id)
+        await recompute_popularity(db, conn.library_id)
         run.status = "succeeded"
         run.error = None
     except Exception as exc:  # report every failure on the run, then stop

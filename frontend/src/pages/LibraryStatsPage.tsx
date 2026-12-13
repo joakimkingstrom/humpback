@@ -26,7 +26,7 @@ import { Segmented } from '../components/Segmented'
 import { WordCloud } from '../components/WordCloud'
 import { Button, Card, Notice, Spinner } from '../components/ui'
 import { buttonClass, pillClass } from '../components/looks'
-import { useLibraryServer } from '../components/useLibraryServer'
+import { useLibrary } from '../components/useLibrary'
 import { formatBytes, formatCount, formatShare } from '../format'
 
 type Measure = 'tracks' | 'albums' | 'artists'
@@ -46,7 +46,7 @@ function plural(n: number, one: string, many: string) {
 
 /** Library → Stats. */
 export function LibraryStatsPage() {
-  const { active, blocker } = useLibraryServer()
+  const { active, blocker } = useLibrary()
   if (blocker) return blocker
   return <Stats libraryId={active!.id} />
 }

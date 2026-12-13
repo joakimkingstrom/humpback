@@ -17,7 +17,7 @@ import { StarRating } from '../components/StarRating'
 import { Badge, Button, Card, Notice, Spinner, UndoIcon } from '../components/ui'
 import { formatCompact, formatCount, formatDuration } from '../format'
 import { starsText, swipeResult } from '../swipe'
-import { useLibraryServer } from '../components/useLibraryServer'
+import { useLibrary } from '../components/useLibrary'
 
 type Layout = 'swipe' | 'desktop'
 type Settings = { kind: RateKind; pool: RatePool; order: RateOrder; layout: Layout; tag: number | null; game: boolean; autoplay: boolean }
@@ -67,7 +67,7 @@ type Overrides = Record<number, number | null>
 type RateFn = (itemKey: number, rating: number | null) => void
 
 export function RatePage() {
-  const { active, blocker } = useLibraryServer()
+  const { active, blocker } = useLibrary()
   return (
     <>
       {/* On a phone Rate fills the screen (the app's header and tab bar are hidden): a slim

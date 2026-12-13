@@ -58,22 +58,22 @@ def summarise(songs: list[Song]) -> dict[str, Any]:
 
 
 async def select_songs(
-    db: AsyncSession, us: LibraryConnection, definition: Definition, rng: random.Random
+    db: AsyncSession, conn: LibraryConnection, definition: Definition, rng: random.Random
 ) -> tuple[list[Song], int]:
     """The songs a build would use, and how many matched before the limit."""
     songs = await matching_songs(
         db,
-        user_id=us.user_id,
-        library_id=us.library_id,
-        sections=list(us.music_section_keys),
+        user_id=conn.user_id,
+        library_id=conn.library_id,
+        sections=list(conn.music_section_keys),
         d=definition,
     )
     return pick(songs, definition, rng), len(songs)
 
 
-def _client(settings: Settings, http: httpx.AsyncClient, us: LibraryConnection) -> AnyClient:
+def _client(settings: Settings, http: httpx.AsyncClient, conn: LibraryConnection) -> AnyClient:
     try:
-        return client_for(settings, http, us)
+        return client_for(settings, http, conn)
     except DecryptionError as exc:
         raise PlaylistError("Reconnect this server in Settings, then try again.") from exc
 
@@ -116,9 +116,9 @@ async def build(
     playlist = await db.get(Playlist, playlist_id)
     if playlist is None:
         return
-    us = await db.get(LibraryConnection, playlist.connection_id)
-    server = await db.get(Library, us.library_id) if us else None
-    if us is None or server is None:
+    conn = await db.get(LibraryConnection, playlist.connection_id)
+    server = await db.get(Library, conn.library_id) if conn else None
+    if conn is None or server is None:
         return
     playlist.status = "running"
     playlist.updated_at = utcnow()
@@ -127,13 +127,13 @@ async def build(
         definition = Definition.model_validate(playlist.definition)
         songs, matched = await select_songs(
             db,
-            us,
+            conn,
             definition,
             rng or random.Random(),  # noqa: S311 - not security
         )
         if not songs:
             raise PlaylistError("No tracks match this playlist; nothing was changed.")
-        client = _client(settings, http, us)
+        client = _client(settings, http, conn)
         playlist.playlist_key = await write_to_library(
             client, server.machine_identifier, playlist, [s.item_key for s in songs]
         )
@@ -142,7 +142,7 @@ async def build(
         playlist.last_result = {**summarise(songs), "matched": matched}
         playlist.song_keys = [s.item_key for s in songs]
         try:
-            await images.apply(db, http, settings, client, us, playlist, songs)
+            await images.apply(db, http, settings, client, conn, playlist, songs)
         except (*images.IMAGE_ERRORS, LibraryError, httpx.HTTPError) as exc:
             # The tracks are saved either way; the image is tried again next time.
             log.warning("playlist %s: its image: %s", playlist_id, exc)
@@ -167,11 +167,11 @@ async def remove_from_library(
     """Delete the library's playlist too (best effort: it may already be gone)."""
     if playlist.playlist_key is None:
         return
-    us = await db.get(LibraryConnection, playlist.connection_id)
-    if us is None:
+    conn = await db.get(LibraryConnection, playlist.connection_id)
+    if conn is None:
         return
     try:
-        await writable(_client(settings, http, us)).delete_playlist(playlist.playlist_key)
+        await writable(_client(settings, http, conn)).delete_playlist(playlist.playlist_key)
     except LibraryError as exc:
         if exc.status != 404:
             raise PlaylistError("The playlist couldn't be deleted; try again later.") from exc
@@ -199,7 +199,7 @@ def _library_root(first: str | None, last: str | None) -> str:
     return common[: cut + 1] if cut >= 0 else ""
 
 
-async def m3u(db: AsyncSession, us: LibraryConnection, playlist: Playlist, relative: bool) -> str:
+async def m3u(db: AsyncSession, conn: LibraryConnection, playlist: Playlist, relative: bool) -> str:
     """The last build as an extended M3U: file paths as the library has them, or relative to
     the music library's root folder (for a file saved there)."""
     keys = list(playlist.song_keys)
@@ -217,21 +217,21 @@ async def m3u(db: AsyncSession, us: LibraryConnection, playlist: Playlist, relat
                 (Artist.library_id == Track.library_id)
                 & (Artist.item_key == Track.artist_item_key),
             )
-            .where(Track.library_id == us.library_id, Track.item_key.in_(keys))
+            .where(Track.library_id == conn.library_id, Track.item_key.in_(keys))
         )
     ).all()
     by_key = {r[0]: r for r in rows}
     root = ""
     if relative:
-        server = await db.get(Library, us.library_id)
-        if server is not None and server.plex_path_prefix:
-            root = server.plex_path_prefix.rstrip("/") + "/"
+        server = await db.get(Library, conn.library_id)
+        if server is not None and server.library_path_prefix:
+            root = server.library_path_prefix.rstrip("/") + "/"
         else:
             first, last = (
                 await db.execute(
                     select(func.min(Track.file_path), func.max(Track.file_path)).where(
-                        Track.library_id == us.library_id,
-                        Track.section_key.in_(us.music_section_keys),
+                        Track.library_id == conn.library_id,
+                        Track.section_key.in_(conn.music_section_keys),
                     )
                 )
             ).one()

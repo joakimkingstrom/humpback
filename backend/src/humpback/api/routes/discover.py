@@ -13,7 +13,7 @@ from sqlalchemy.dialects.postgresql import insert
 from humpback import discover_art, musicbrainz
 from humpback.api.deps import DbDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
-from humpback.api.routes.servers import get_connection
+from humpback.api.routes.libraries import get_connection
 from humpback.api.schemas import (
     ArtistSuggestionOut,
     ArtistSuggestionsOut,
@@ -40,8 +40,8 @@ async def artists_to_add(
 ) -> ArtistSuggestionsOut:
     """Artists not in the library that Plex names as similar to the most library artists
     (then by your listens to them). `hidden`: the ones you've hidden instead."""
-    us = await get_connection(db, user, library_id)
-    found = await suggestions(db, user.id, us, hidden=hidden)
+    conn = await get_connection(db, user, library_id)
+    found = await suggestions(db, user.id, conn, hidden=hidden)
     hidden_count = await db.scalar(select(func.count()).where(HiddenSuggestion.user_id == user.id))
     # The top ones get artwork (the big cards and the banner rows): look up any not yet.
     top = [] if hidden else [s.key for s in found[: discover_art.TOP]]

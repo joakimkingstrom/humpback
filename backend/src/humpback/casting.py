@@ -85,8 +85,8 @@ def sign(settings: Settings, connection_id: int, item_key: int, now: float | Non
 def verify(settings: Settings, token: str, now: float | None = None) -> tuple[int, int] | None:
     """(user server, song) if the token is ours and still works, else None."""
     try:
-        us, key, until, mac = token.split(".")
-        body = f"{int(us)}.{int(key)}.{int(until)}"
+        conn, key, until, mac = token.split(".")
+        body = f"{int(conn)}.{int(key)}.{int(until)}"
     except ValueError:
         return None
     want = hmac.new(_key(settings), body.encode(), hashlib.sha256).digest()[:18]
@@ -94,7 +94,7 @@ def verify(settings: Settings, token: str, now: float | None = None) -> tuple[in
         return None
     if int(until) < (now or time.time()):
         return None
-    return int(us), int(key)
+    return int(conn), int(key)
 
 
 def sign_grant(settings: Settings, connection_id: int, now: float | None = None) -> str:
@@ -110,8 +110,8 @@ def sign_grant(settings: Settings, connection_id: int, now: float | None = None)
 def verify_grant(settings: Settings, grant: str, now: float | None = None) -> int | None:
     """The user server a grant is for, if it's ours and still works, else None."""
     try:
-        us, until, mac = grant.split(".")
-        body = f"tv.{int(us)}.{int(until)}"
+        conn, until, mac = grant.split(".")
+        body = f"tv.{int(conn)}.{int(until)}"
     except ValueError:
         return None
     want = hmac.new(_key(settings), body.encode(), hashlib.sha256).digest()[:18]
@@ -119,4 +119,4 @@ def verify_grant(settings: Settings, grant: str, now: float | None = None) -> in
         return None
     if int(until) < (now or time.time()):
         return None
-    return int(us)
+    return int(conn)

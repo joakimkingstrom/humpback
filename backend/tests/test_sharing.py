@@ -184,9 +184,11 @@ async def test_mix_tapes(app: FastAPI, plex: FakePlex) -> None:
     await owner.put("/api/admin/sharing", json=on, headers=CSRF)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
-        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
-        assert us is not None
-        playlist = Playlist(connection_id=us.id, name="Drive", song_keys=[300, 304, 301])
+        conn = await db.scalar(
+            select(LibraryConnection).where(LibraryConnection.user_id == user_id)
+        )
+        assert conn is not None
+        playlist = Playlist(connection_id=conn.id, name="Drive", song_keys=[300, 304, 301])
         db.add(playlist)
         await db.commit()
         playlist_id = playlist.id
@@ -274,9 +276,11 @@ async def test_a_mix_in_a_font_of_its_own(
     await owner.put("/api/admin/sharing", json=on, headers=CSRF)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
-        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
-        assert us is not None
-        playlist = Playlist(connection_id=us.id, name="Drive", song_keys=[300, 304])
+        conn = await db.scalar(
+            select(LibraryConnection).where(LibraryConnection.user_id == user_id)
+        )
+        assert conn is not None
+        playlist = Playlist(connection_id=conn.id, name="Drive", song_keys=[300, 304])
         db.add(playlist)
         await db.commit()
         playlist_id = playlist.id

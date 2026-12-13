@@ -332,12 +332,12 @@ async def harvest(
     how many artists were done and how many are left. Nothing is asked of a server whose
     artist scan found no sonic analysis (humpback.sonic)."""
     scanned = await db.get(SonicScan, library_id)
-    us = await _connection(db, library_id)
-    if us is None or scanned is None or not scanned.links:
+    conn = await _connection(db, library_id)
+    if conn is None or scanned is None or not scanned.links:
         return 0, 0
-    sections = list(us.music_section_keys)
+    sections = list(conn.music_section_keys)
     artists = await due(db, library_id, sections)
-    client = client_for(settings, http, us)
+    client = client_for(settings, http, conn)
     until = time.monotonic() + budget.total_seconds()
     done = 0
     for key in artists:

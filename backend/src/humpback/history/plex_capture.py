@@ -43,22 +43,22 @@ class CaptureResult:
     errors: dict[str, str] = field(default_factory=dict)
 
 
-async def account_map(db: AsyncSession, us: LibraryConnection) -> dict[int, int]:
+async def account_map(db: AsyncSession, conn: LibraryConnection) -> dict[int, int]:
     """Plex account ID on this server → Humpback user, for plays this connection may store.
 
     Only people who connected the server in Humpback get their plays stored. A shared
     user's own connection only stores that user's plays.
     """
-    if not us.is_owner:
-        plex_id = await db.scalar(select(User.plex_account_id).where(User.id == us.user_id))
-        return {} if plex_id is None else {int(plex_id): us.user_id}
+    if not conn.is_owner:
+        plex_id = await db.scalar(select(User.plex_account_id).where(User.id == conn.user_id))
+        return {} if plex_id is None else {int(plex_id): conn.user_id}
     rows = await db.execute(
         select(User.id, User.plex_account_id)
         .join(LibraryConnection, LibraryConnection.user_id == User.id)
-        .where(LibraryConnection.library_id == us.library_id, LibraryConnection.id != us.id)
+        .where(LibraryConnection.library_id == conn.library_id, LibraryConnection.id != conn.id)
     )
     accounts = {int(plex_id): user_id for user_id, plex_id in rows.all() if plex_id is not None}
-    accounts[OWNER_ACCOUNT_ID] = us.user_id
+    accounts[OWNER_ACCOUNT_ID] = conn.user_id
     return accounts
 
 
@@ -159,14 +159,14 @@ async def insert_plex_listens(
 
 
 async def capture_plays(
-    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, us: LibraryConnection
+    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, conn: LibraryConnection
 ) -> CaptureResult:
     """Read new plays for one server connection, all its music libraries."""
     result = CaptureResult()
-    client = plex_only(client_for(settings, http, us))
-    accounts = await account_map(db, us)
+    client = plex_only(client_for(settings, http, conn))
+    accounts = await account_map(db, conn)
     # Plain values: a rollback after a failed request expires `us`.
-    us_id, library_id, sections = us.id, us.library_id, list(us.music_section_keys)
+    us_id, library_id, sections = conn.id, conn.library_id, list(conn.music_section_keys)
 
     for section in sections:
         cursor = await db.get(HistoryCursor, (us_id, section))

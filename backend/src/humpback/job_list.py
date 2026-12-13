@@ -179,8 +179,8 @@ async def jobs_for(db: AsyncSession, user_id: int) -> tuple[list[Job], list[Job]
     connections = list(
         await db.scalars(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
     )
-    server_of = {us.id: us.library_id for us in connections}
-    owned = [us.library_id for us in connections if us.is_owner]
+    server_of = {conn.id: conn.library_id for conn in connections}
+    owned = [conn.library_id for conn in connections if conn.is_owner]
 
     found: list[Job] = []
 

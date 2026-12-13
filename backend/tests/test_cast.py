@@ -29,8 +29,8 @@ def test_links_are_signed_and_run_out() -> None:
     token = casting.sign(settings, 3, 300, now=1000)
     assert casting.verify(settings, token, now=1000 + 60) == (3, 300)
     assert casting.verify(settings, token, now=1000 + casting.LINK_FOR + 1) is None
-    us, _key, until, mac = token.split(".")
-    assert casting.verify(settings, f"{us}.301.{until}.{mac}", now=1000) is None  # (another song)
+    conn, _key, until, mac = token.split(".")
+    assert casting.verify(settings, f"{conn}.301.{until}.{mac}", now=1000) is None  # (another song)
     assert casting.verify(settings, "not-a-token", now=1000) is None
 
 

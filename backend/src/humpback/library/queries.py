@@ -13,7 +13,7 @@ from humpback.db.models import Album, Artist, ItemTag, LibraryConnection, Track,
 
 
 def visible(
-    model: type[Artist] | type[Album] | type[Track], user_id: int, us: LibraryConnection
+    model: type[Artist] | type[Album] | type[Track], user_id: int, conn: LibraryConnection
 ) -> Any:
     """Join condition: the item is in the user's libraries and their token can see it."""
     state = aliased(UserItemState)
@@ -22,7 +22,7 @@ def visible(
         state.library_id == model.library_id,
         state.item_key == model.item_key,
     )
-    where = (model.library_id == us.library_id, model.section_key.in_(us.music_section_keys))
+    where = (model.library_id == conn.library_id, model.section_key.in_(conn.music_section_keys))
     return state, condition, where
 
 
@@ -38,8 +38,8 @@ def like_pattern(q: str) -> str:
     return f"%{escaped}%"
 
 
-def album_count(user_id: int, us: LibraryConnection) -> Any:
-    state, cond, where = visible(Album, user_id, us)
+def album_count(user_id: int, conn: LibraryConnection) -> Any:
+    state, cond, where = visible(Album, user_id, conn)
     return (
         select(func.count())
         .select_from(Album)

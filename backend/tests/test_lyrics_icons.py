@@ -20,8 +20,10 @@ async def test_lyrics_icons(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
-        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
-        assert us is not None
+        conn = await db.scalar(
+            select(LibraryConnection).where(LibraryConnection.user_id == user_id)
+        )
+        assert conn is not None
         files = [
             # OK Computer: one song synced, one read and without lyrics.
             (300, "synced", LYRICS_READER, None),
@@ -37,7 +39,7 @@ async def test_lyrics_icons(app: FastAPI, plex: FakePlex) -> None:
         for n, (key, kind, reader, error) in enumerate(files):
             db.add(
                 MediaFile(
-                    library_id=us.library_id, path=f"m/{n}.flac", size=1, mtime=1.0, tags={},
+                    library_id=conn.library_id, path=f"m/{n}.flac", size=1, mtime=1.0, tags={},
                     item_key=key, lyrics=kind, reader=reader, error=error,
                 )
             )  # fmt: skip

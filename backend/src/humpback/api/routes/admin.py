@@ -11,13 +11,13 @@ from sqlalchemy import func, select
 
 from humpback import acoustid, cover_songs, musicbrainz, profile_pictures, tidal, unsplash
 from humpback.api.deps import AdminDep, DbDep, HttpDep, SettingsDep
-from humpback.api.routes.servers import get_connection
+from humpback.api.routes.libraries import get_connection
 from humpback.api.schemas import (
     AboutSourcesSettings,
     AcoustIdKeyIn,
     AcoustIdKeyOut,
-    AdminServerIn,
-    AdminServerOut,
+    AdminLibraryIn,
+    AdminLibraryOut,
     AdminUserIn,
     AdminUserOut,
     CatalogueFont,
@@ -124,8 +124,8 @@ from humpback.worker import enqueue_popularity_recompute
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 
-@router.get("/libraries", response_model=list[AdminServerOut])
-async def list_all_servers(db: DbDep, _: AdminDep) -> list[AdminServerOut]:
+@router.get("/libraries", response_model=list[AdminLibraryOut])
+async def list_all_libraries(db: DbDep, _: AdminDep) -> list[AdminLibraryOut]:
     rows = await db.execute(
         select(Library, func.count(LibraryConnection.id))
         .outerjoin(LibraryConnection)
@@ -133,7 +133,7 @@ async def list_all_servers(db: DbDep, _: AdminDep) -> list[AdminServerOut]:
         .order_by(Library.name)
     )
     return [
-        AdminServerOut(
+        AdminLibraryOut(
             id=s.id,
             machine_identifier=s.machine_identifier,
             name=s.name,
@@ -144,10 +144,10 @@ async def list_all_servers(db: DbDep, _: AdminDep) -> list[AdminServerOut]:
     ]
 
 
-@router.put("/libraries/{library_id}", response_model=AdminServerOut)
-async def update_server(
-    library_id: int, body: AdminServerIn, db: DbDep, _: AdminDep
-) -> AdminServerOut:
+@router.put("/libraries/{library_id}", response_model=AdminLibraryOut)
+async def update_library(
+    library_id: int, body: AdminLibraryIn, db: DbDep, _: AdminDep
+) -> AdminLibraryOut:
     server = await db.get(Library, library_id)
     if server is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Server not found")
@@ -156,7 +156,7 @@ async def update_server(
     count = await db.scalar(
         select(func.count(LibraryConnection.id)).where(LibraryConnection.library_id == server.id)
     )
-    return AdminServerOut(
+    return AdminLibraryOut(
         id=server.id,
         machine_identifier=server.machine_identifier,
         name=server.name,
@@ -303,12 +303,12 @@ async def preview_popularity(
     limit: int = Query(default=20, ge=1, le=50),
 ) -> list[PopularityPreviewItem]:
     """Your top artists if artist popularity used `artist_top_n`, with their current rank."""
-    us = await get_connection(db, admin, library_id)
+    conn = await get_connection(db, admin, library_id)
     rows = await preview_artist_ranking(
         db,
         user_id=admin.id,
-        library_id=us.library_id,
-        sections=us.music_section_keys,
+        library_id=conn.library_id,
+        sections=conn.music_section_keys,
         artist_top_n=artist_top_n,
         limit=limit,
     )

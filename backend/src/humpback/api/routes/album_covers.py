@@ -14,9 +14,9 @@ from sqlalchemy import and_, case, false, func, or_, select
 
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
-from humpback.api.routes.artwork import candidates_out, job_out, owner_server, start_job
+from humpback.api.routes.artwork import candidates_out, job_out, owner_connection, start_job
 from humpback.api.routes.auth import load_preferences
-from humpback.api.routes.servers import server_client
+from humpback.api.routes.libraries import connection_client
 from humpback.api.routes.statuses import searxng_healthy
 from humpback.api.schemas import (
     LOW_RESOLUTIONS,
@@ -99,9 +99,9 @@ def _shown(show: str, q: str | None, state: Any, kept: Any) -> list[Any]:
 
 
 async def _album(
-    db: DbDep, user: User, us: LibraryConnection, item_key: int
+    db: DbDep, user: User, conn: LibraryConnection, item_key: int
 ) -> tuple[Album, str | None]:
-    state, cond, where = visible(Album, user.id, us)
+    state, cond, where = visible(Album, user.id, conn)
     row = (
         await db.execute(
             select(Album, Artist.title)
@@ -137,8 +137,8 @@ async def list_covers(
     first, then the smallest), leaving out ones marked as fine. Low resolution is under
     `low_px` (600, 1000 or 1500) on the shorter side; `sort` orders them otherwise."""
     _check_low(low_px)
-    us = await owner_server(db, user, library_id)
-    vis, cond, where = visible(Album, user.id, us)
+    conn = await owner_connection(db, user, library_id)
+    vis, cond, where = visible(Album, user.id, conn)
     cover_state, kept, shorter = _columns(low_px)
     base = (
         select(Album, Artist.title, AlbumCover, cover_state.label("state"), kept.label("kept"))
@@ -251,7 +251,7 @@ async def cover_sources(
     """The sources that can be used here: the open ones unless an admin turned them off;
     Tidal and fanart.tv once an admin has set them up (checked when saved); web search
     while SearXNG answers."""
-    await owner_server(db, user, library_id)
+    await owner_connection(db, user, library_id)
     off = await get_cover_sources_off(db)
     found: list[CoverSource] = [s for s in ("deezer", "itunes", "coverartarchive") if s not in off]
     if await get_tidal_client(db, settings) is not None:
@@ -273,8 +273,8 @@ NO_MBID = "MusicBrainz doesn't know this album by its name and artist, so {} can
 @router.get("/{item_key}", response_model=AlbumCoverOut)
 async def get_cover(library_id: int, item_key: int, db: DbDep, user: UserDep) -> AlbumCoverOut:
     """One album and its cover, as the list has it (to change it from the album's page)."""
-    us = await owner_server(db, user, library_id)
-    vis, cond, where = visible(Album, user.id, us)
+    conn = await owner_connection(db, user, library_id)
+    vis, cond, where = visible(Album, user.id, conn)
     cover_state, kept, _shorter = _columns()
     row = (
         await db.execute(
@@ -317,10 +317,10 @@ async def candidates(
     q: Annotated[str | None, Query(max_length=300, description="Web search: own words.")] = None,
 ) -> CandidatesOut:
     """Covers for the album from one source (with a note when there are none)."""
-    us = await owner_server(db, user, library_id)
+    conn = await owner_connection(db, user, library_id)
     if source in await get_cover_sources_off(db):
         raise HTTPException(status.HTTP_409_CONFLICT, "An admin has turned this source off.")
-    album, artist = await _album(db, user, us, item_key)
+    album, artist = await _album(db, user, conn, item_key)
     ref = AlbumRef(album.title, artist, album.mbid)
     found: list[Candidate] = []
     note: str | None = None
@@ -433,11 +433,11 @@ async def preview(
     cipher: CipherDep,
 ) -> RawResponse:
     """The cover as it would be saved (its size in X-Image-Width and X-Image-Height)."""
-    us = await owner_server(db, user, library_id)
-    album, _ = await _album(db, user, us, item_key)
+    conn = await owner_connection(db, user, library_id)
+    album, _ = await _album(db, user, conn, item_key)
     try:
         jpeg, (w, h), _, _ = await _render(
-            body, album, settings, http, server_client(us, cipher, settings, http)
+            body, album, settings, http, connection_client(conn, cipher, settings, http)
         )
     except CoverError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
@@ -465,9 +465,9 @@ async def apply(
     cipher: CipherDep,
 ) -> AlbumCoverOut:
     """Make the cover the album's (kept by Humpback)."""
-    us = await owner_server(db, user, library_id)
-    album, artist = await _album(db, user, us, item_key)
-    client = server_client(us, cipher, settings, http)
+    conn = await owner_connection(db, user, library_id)
+    album, artist = await _album(db, user, conn, item_key)
+    client = connection_client(conn, cipher, settings, http)
     try:
         jpeg, size, source, url = await _render(body, album, settings, http, client)
         row = await covers.apply(db, client, album, jpeg, size, source, url, user.id)
@@ -492,11 +492,11 @@ async def apply_best(
 ) -> AlbumBestOut:
     """The best match saved to Plex: the biggest cover of this very album (same title and
     artist) on Deezer, iTunes, Tidal and the Cover Art Archive, at least 1000 x 1000."""
-    us = await owner_server(db, user, library_id)
-    album, artist = await _album(db, user, us, item_key)
+    conn = await owner_connection(db, user, library_id)
+    album, artist = await _album(db, user, conn, item_key)
     try:
         result = await covers.apply_best(
-            db, http, settings, server_client(us, cipher, settings, http),
+            db, http, settings, connection_client(conn, cipher, settings, http),
             await get_tidal_client(db, settings), album, artist, user.id,
             await _best_sources(db, load_preferences(user).best_cover_sources),
         )  # fmt: skip
@@ -522,13 +522,13 @@ async def start_best(
     the ticked ones (in the background, a few seconds an album). A cover is only replaced by
     a bigger one, so "ok" upgrades the fine ones where a bigger version is found."""
     _check_low(body.low_px)
-    us = await owner_server(db, user, library_id)
+    conn = await owner_connection(db, user, library_id)
     sources = await _best_sources(db, body.sources or load_preferences(user).best_cover_sources)
     if not sources:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "Every source chosen has been turned off."
         )
-    vis, cond, where = visible(Album, user.id, us)
+    vis, cond, where = visible(Album, user.id, conn)
     cover_state, kept, shorter = _columns(body.low_px)
     keys = list(
         await db.scalars(
@@ -566,7 +566,7 @@ async def start_best(
     if not keys:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "No albums to look for.")
     job = await start_job(
-        db, us, "covers", {"item_keys": keys, "show": body.show, "sources": list(sources)}
+        db, conn, "covers", {"item_keys": keys, "show": body.show, "sources": list(sources)}
     )
     return job_out(library_id, job)
 
@@ -576,8 +576,8 @@ async def keep(
     library_id: int, item_key: int, body: AlbumCoverKeepIn, db: DbDep, user: UserDep
 ) -> Response:
     """Mark the cover as fine as it is (or not): kept ones leave the lists to improve."""
-    us = await owner_server(db, user, library_id)
-    album, _ = await _album(db, user, us, item_key)
+    conn = await owner_connection(db, user, library_id)
+    album, _ = await _album(db, user, conn, item_key)
     row = await _cover_row(db, album)
     row.kept = body.kept
     await db.commit()

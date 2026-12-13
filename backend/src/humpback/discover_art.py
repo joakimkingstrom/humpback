@@ -61,10 +61,10 @@ async def wanted(db: AsyncSession) -> dict[str, str]:
     """The top suggestions of everyone's libraries: artist key → name."""
     found: dict[str, str] = {}
     connections = await db.scalars(select(LibraryConnection))
-    for us in connections:
-        if not us.music_section_keys:
+    for conn in connections:
+        if not conn.music_section_keys:
             continue
-        for s in (await suggestions(db, us.user_id, us))[:TOP]:
+        for s in (await suggestions(db, conn.user_id, conn))[:TOP]:
             found.setdefault(s.key, s.name)
     return found
 

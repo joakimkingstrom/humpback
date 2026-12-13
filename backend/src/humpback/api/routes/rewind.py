@@ -11,7 +11,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.api.deps import DbDep, UserDep
-from humpback.api.routes.servers import get_connection
+from humpback.api.routes.libraries import get_connection
 from humpback.api.schemas import (
     AppTimeIn,
     RewindGame,

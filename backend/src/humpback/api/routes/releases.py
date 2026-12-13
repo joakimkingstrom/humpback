@@ -15,7 +15,7 @@ from humpback import musicbrainz, release_covers, releases
 from humpback.api.deps import DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.auth import load_preferences
-from humpback.api.routes.servers import get_connection
+from humpback.api.routes.libraries import get_connection
 from humpback.api.schemas import (
     MissingArtistOut,
     MissingReleasesOut,
@@ -58,14 +58,14 @@ async def new_releases(
 ) -> NewReleasesOut:
     """The last 90 days' releases, and those coming up, by artists you follow (by default
     rated 4 stars or more, or among your 50 most played: see your release settings)."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     settings = load_preferences(user).releases
-    sections = list(us.music_section_keys)
+    sections = list(conn.music_section_keys)
     today = dt.datetime.now(dt.UTC).date()
     found = await releases.new_releases(
-        db, user.id, us.library_id, sections, list(kind or settings.kinds), today, include_hidden
+        db, user.id, conn.library_id, sections, list(kind or settings.kinds), today, include_hidden
     )
-    followed = await releases.following(db, user.id, us.library_id, sections)
+    followed = await releases.following(db, user.id, conn.library_id, sections)
     return NewReleasesOut(
         items=[
             NewReleaseOut(
@@ -96,12 +96,12 @@ async def missing_releases(
 ) -> MissingReleasesOut:
     """Released albums (or other kinds) of your library's artists that it doesn't have, by
     artist, most played first."""
-    us = await get_connection(db, user, library_id)
-    sections = list(us.music_section_keys)
+    conn = await get_connection(db, user, library_id)
+    sections = list(conn.music_section_keys)
     artists, total = await releases.missing_releases(
         db,
         user.id,
-        us.library_id,
+        conn.library_id,
         sections,
         list(kind or load_preferences(user).releases.kinds),
         dt.datetime.now(dt.UTC).date(),
@@ -110,7 +110,7 @@ async def missing_releases(
         offset=offset,
         limit=limit,
     )
-    cover = await releases.coverage(db, user.id, us.library_id, sections)
+    cover = await releases.coverage(db, user.id, conn.library_id, sections)
     return MissingReleasesOut(
         artists=[
             MissingArtistOut(

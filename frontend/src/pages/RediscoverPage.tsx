@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
-import { useActiveServer } from '../api/library'
+import { useActiveLibrary } from '../api/library'
 import { useRate } from '../api/ratings'
 import { useHideSong, useRediscover } from '../api/stats'
 import { HideToggle } from '../components/HideToggle'
@@ -100,7 +100,7 @@ function SongList({
 
 /** History → Rediscover: songs whose ratings and plays disagree. */
 export function RediscoverPage() {
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
   const libraryId = active && active.music_section_keys.length > 0 ? active.id : null
   if (libraryId === null) return <Notice tone="warn">Choose a music library first: these are tracks in it.</Notice>
   return <Lists libraryId={libraryId} />

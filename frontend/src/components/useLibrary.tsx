@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
-import { useActiveServer, useSyncStatus } from '../api/library'
+import { useActiveLibrary, useSyncStatus } from '../api/library'
 import { Button, Card, Notice, Spinner } from './ui'
 import { openGetStarted } from '../getStarted'
 
 /** Resolves the active server, or explains why the library can't be shown yet. */
-export function useLibraryServer() {
-  const { servers, active } = useActiveServer()
+export function useLibrary() {
+  const { servers, active } = useActiveLibrary()
   const sync = useSyncStatus(active?.id ?? null)
   let blocker: ReactNode = null
   if (servers.isPending || (active && sync.isPending)) blocker = <Spinner />

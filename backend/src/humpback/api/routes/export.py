@@ -27,7 +27,7 @@ from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.orm import aliased
 
 from humpback.api.deps import DbDep, UserDep
-from humpback.api.routes.servers import get_connection
+from humpback.api.routes.libraries import get_connection
 from humpback.db import get_sessionmaker
 from humpback.db.models import (
     Album,
@@ -85,13 +85,13 @@ class Scope:
 
 
 async def _scope(db: DbDep, user: User, library_id: int) -> Scope:
-    us = await get_connection(db, user, library_id)
-    server = await db.get(Library, us.library_id)
+    conn = await get_connection(db, user, library_id)
+    server = await db.get(Library, conn.library_id)
     return Scope(
         user_id=user.id,
-        library_id=us.library_id,
+        library_id=conn.library_id,
         server_name=server.name if server else "plex",
-        sections=tuple(us.music_section_keys),
+        sections=tuple(conn.music_section_keys),
     )
 
 
@@ -122,8 +122,8 @@ def _album_tags(kind: str) -> Any:
 
 
 def _tracks_query(scope: Scope) -> Select[Any]:
-    us = scope.as_connection()
-    state, cond, where = visible(Track, scope.user_id, us)
+    conn = scope.as_connection()
+    state, cond, where = visible(Track, scope.user_id, conn)
     album = aliased(Album)
     artist = aliased(Artist)
     return (
@@ -239,7 +239,7 @@ def _base(item: Artist | Album | Track) -> dict[str, Any]:
 
 
 async def _json_chunks(scope: Scope) -> AsyncIterator[str]:
-    us = scope.as_connection()
+    conn = scope.as_connection()
     header = {
         "format": "humpback-library",
         "version": 1,
@@ -275,7 +275,7 @@ async def _json_chunks(scope: Scope) -> AsyncIterator[str]:
 
         # Artists
         yield section("artists")
-        state, cond, where = visible(Artist, scope.user_id, us)
+        state, cond, where = visible(Artist, scope.user_id, conn)
         first = True
         async for artist, st in await db.stream(
             select(Artist, state).join(state, cond).where(*where).order_by(Artist.title)
@@ -291,7 +291,7 @@ async def _json_chunks(scope: Scope) -> AsyncIterator[str]:
 
         # Albums
         yield section("albums")
-        state, cond, where = visible(Album, scope.user_id, us)
+        state, cond, where = visible(Album, scope.user_id, conn)
         first = True
         async for album, st in await db.stream(
             select(Album, state).join(state, cond).where(*where).order_by(Album.title)
@@ -311,7 +311,7 @@ async def _json_chunks(scope: Scope) -> AsyncIterator[str]:
 
         # Tracks
         yield section("tracks")
-        state, cond, where = visible(Track, scope.user_id, us)
+        state, cond, where = visible(Track, scope.user_id, conn)
         first = True
         async for track, st in await db.stream(
             select(Track, state)

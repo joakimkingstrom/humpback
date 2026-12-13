@@ -21,7 +21,7 @@ import {
   type SetlistLookup,
   type SetlistSearch,
 } from '../api/gigs'
-import { useActiveServer } from '../api/library'
+import { useActiveLibrary } from '../api/library'
 import { useStarShow } from '../api/live'
 import { DatePicker } from '../components/DatePicker'
 import { Dialog } from '../components/Dialog'
@@ -282,7 +282,7 @@ function Suggestions() {
 }
 
 function GigList({ gigs }: { gigs: Gig[] }) {
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
   const years = useMemo(() => {
     const groups: [number, Gig[]][] = []
     for (const gig of gigs) {

@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useNavigate } from 'react-router'
-import { imageUrl, useActiveServer } from '../api/library'
+import { imageUrl, useActiveLibrary } from '../api/library'
 import { usePlaylists, useOtherPlaylists, type Playlist } from '../api/playlists'
 import { stationPicture, useRadioStations, type RadioStation } from '../api/radio'
 import { deleteSession, sessionKeys, useSavedSessions, type SavedSession } from '../api/sessions'
@@ -86,7 +86,7 @@ type Entry = {
 const MOVE_MS = 400
 
 export function PlaySidebar() {
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
   const [ui, setUiState] = useState(loadUi)
   const [editing, setEditing] = useState(false)
   const width = useWidth('sidebar')

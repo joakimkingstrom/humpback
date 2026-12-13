@@ -96,7 +96,7 @@ async def ensure(db: AsyncSession, folder: str, name: str | None = None) -> Libr
         server.name = name
     # (The files are where they are.)
     # (The server's own row names the first folder too, for what only asks whether there's one.)
-    server.plex_path_prefix = server.local_path_prefix = path
+    server.library_path_prefix = server.local_path_prefix = path
     await db.flush()
     folders = await music_folders.of(db, server.id)
     if folders:
@@ -954,15 +954,15 @@ async def connect(
     """The person's connection to the library, made if they have none (and, unless `shown`
     is off, the library shown to them). An admin's is the owner's: the folder is theirs to
     look after."""
-    us: LibraryConnection | None = await db.scalar(
+    conn: LibraryConnection | None = await db.scalar(
         select(LibraryConnection).where(
             LibraryConnection.user_id == user.id, LibraryConnection.library_id == server.id
         )
     )
-    if us is not None:
-        us.is_owner = user.is_admin
-        return us
-    us = LibraryConnection(
+    if conn is not None:
+        conn.is_owner = user.is_admin
+        return conn
+    conn = LibraryConnection(
         user_id=user.id,
         library_id=server.id,
         access_token_enc="",  # (no Plex to have a token for)
@@ -972,12 +972,12 @@ async def connect(
         music_section_keys=[SECTION],
         last_connected_at=dt.datetime.now(dt.UTC),
     )
-    us.server = server
-    db.add(us)
+    conn.server = server
+    db.add(conn)
     await db.flush()
     if shown:
         await show(db, server.id, user.id)
-    return us
+    return conn
 
 
 async def connected(db: AsyncSession, library_id: int, user_id: int) -> bool:

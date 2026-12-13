@@ -718,8 +718,10 @@ async def test_cover_songs_from_musicbrainz(
         from humpback.db.models import LibraryConnection, MediaFile, User
 
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
-        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
-        assert us is not None
+        conn = await db.scalar(
+            select(LibraryConnection).where(LibraryConnection.user_id == user_id)
+        )
+        assert conn is not None
         for key, mbid in (
             (304, REC_GLORY),
             (303, REC_LUCKY),
@@ -728,7 +730,7 @@ async def test_cover_songs_from_musicbrainz(
         ):
             db.add(
                 MediaFile(
-                    library_id=us.library_id, path=f"{key}.flac", size=1, mtime=1.0,
+                    library_id=conn.library_id, path=f"{key}.flac", size=1, mtime=1.0,
                     tags={"musicbrainz_trackid": mbid}, item_key=key,
                 )
             )  # fmt: skip

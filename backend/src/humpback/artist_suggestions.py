@@ -42,11 +42,11 @@ class Suggestion:
 
 
 async def suggestions(
-    db: AsyncSession, user_id: int, us: LibraryConnection, *, hidden: bool = False
+    db: AsyncSession, user_id: int, conn: LibraryConnection, *, hidden: bool = False
 ) -> list[Suggestion]:
     """Artists not in the library, by how many library artists they're similar to (then by
     the person's listens to them). `hidden`: the ones the person has hidden instead."""
-    state, cond, where = visible(Artist, user_id, us)
+    state, cond, where = visible(Artist, user_id, conn)
     library = {
         item_key: (title, int(plays or 0))
         for item_key, title, plays in await db.execute(
@@ -66,7 +66,7 @@ async def suggestions(
     # for many artists: a third as many rows to read and to go through).
     rows = await db.execute(
         select(SimilarArtist.name, func.array_agg(SimilarArtist.artist_item_key))
-        .where(SimilarArtist.library_id == us.library_id)
+        .where(SimilarArtist.library_id == conn.library_id)
         .group_by(SimilarArtist.name)
     )
     for name, similar_to in rows.all():

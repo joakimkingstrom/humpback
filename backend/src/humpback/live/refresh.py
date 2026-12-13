@@ -133,8 +133,8 @@ async def listened_artists(
             .subquery()
         )
     merged: dict[str, Followed] = {}
-    for us in servers:
-        state, cond, where = visible(Artist, user_id, us)
+    for conn in servers:
+        state, cond, where = visible(Artist, user_id, conn)
         work = ArtistArtwork
         plays = recent.c.n if recent is not None else plays_of(state)
         query = (

@@ -85,10 +85,10 @@ async def sync_library(run_id: int) -> None:
     ):
         await run_sync(db, http, get_settings(), run_id)
         run = await db.get(SyncRun, run_id, populate_existing=True)
-        us = await db.get(LibraryConnection, run.connection_id) if run else None
-    if run is not None and run.status == "succeeded" and us is not None:
-        await enqueue_listen_counts([us.user_id])  # new or changed items to match
-        await enqueue_sonic_scans([us.library_id], only_new=True)  # (a first one, at once)
+        conn = await db.get(LibraryConnection, run.connection_id) if run else None
+    if run is not None and run.status == "succeeded" and conn is not None:
+        await enqueue_listen_counts([conn.user_id])  # new or changed items to match
+        await enqueue_sonic_scans([conn.library_id], only_new=True)  # (a first one, at once)
         await schedule_play_capture()  # Plex's play history, for the import
 
 
@@ -596,7 +596,9 @@ async def enqueue_new_music(library_id: int) -> None:
         pass
 
 
-async def enqueue_sync(db: AsyncSession, us: LibraryConnection, kind: str, trigger: str) -> SyncRun:
+async def enqueue_sync(
+    db: AsyncSession, conn: LibraryConnection, kind: str, trigger: str
+) -> SyncRun:
     """Queue a sync for one user's server connection, unless one is already pending.
 
     A pending incremental sync is upgraded when a full one is asked for. Syncs for the
@@ -604,7 +606,7 @@ async def enqueue_sync(db: AsyncSession, us: LibraryConnection, kind: str, trigg
     """
     existing = await db.scalar(
         select(SyncRun)
-        .where(SyncRun.connection_id == us.id, SyncRun.status.in_(ACTIVE))
+        .where(SyncRun.connection_id == conn.id, SyncRun.status.in_(ACTIVE))
         .order_by(SyncRun.id.desc())
         .limit(1)
     )
@@ -614,12 +616,12 @@ async def enqueue_sync(db: AsyncSession, us: LibraryConnection, kind: str, trigg
             await db.commit()
         return existing
 
-    run = SyncRun(connection_id=us.id, kind=kind, trigger=trigger, status="queued")
+    run = SyncRun(connection_id=conn.id, kind=kind, trigger=trigger, status="queued")
     db.add(run)
     await db.commit()
     try:
         await sync_library.configure(
-            lock=f"sync-server-{us.library_id}", queueing_lock=f"sync-us-{us.id}"
+            lock=f"sync-server-{conn.library_id}", queueing_lock=f"sync-us-{conn.id}"
         ).defer_async(run_id=run.id)
     except AlreadyEnqueued:
         run.status = "failed"
@@ -707,9 +709,9 @@ async def capture_connections(db: AsyncSession) -> list[LibraryConnection]:
     connection waits until its libraries have had a full sync (names come from there).
     """
     connections = [
-        us
-        for us in await db.scalars(select(LibraryConnection))
-        if us.music_section_keys and us.connection_kind != OWN
+        conn
+        for conn in await db.scalars(select(LibraryConnection))
+        if conn.music_section_keys and conn.connection_kind != OWN
     ]
     synced: dict[int, set[str]] = {}
     for row in await db.scalars(
@@ -717,14 +719,14 @@ async def capture_connections(db: AsyncSession) -> list[LibraryConnection]:
     ):
         synced.setdefault(row.connection_id, set()).add(row.section_key)
     by_server: dict[int, list[LibraryConnection]] = {}
-    for us in connections:
-        by_server.setdefault(us.library_id, []).append(us)
+    for conn in connections:
+        by_server.setdefault(conn.library_id, []).append(conn)
     chosen = []
     for group in by_server.values():
-        owners = [us for us in group if us.is_owner]
-        for us in owners or group:
-            if set(us.music_section_keys) <= synced.get(us.id, set()):
-                chosen.append(us)
+        owners = [conn for conn in group if conn.is_owner]
+        for conn in owners or group:
+            if set(conn.music_section_keys) <= synced.get(conn.id, set()):
+                chosen.append(conn)
     return chosen
 
 
@@ -734,10 +736,10 @@ async def capture_plex_plays(connection_id: int) -> None:
         httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
         get_sessionmaker()() as db,
     ):
-        us = await db.get(LibraryConnection, connection_id)
-        if us is None or not us.music_section_keys:
+        conn = await db.get(LibraryConnection, connection_id)
+        if conn is None or not conn.music_section_keys:
             return
-        result = await capture_plays(db, http, get_settings(), us)
+        result = await capture_plays(db, http, get_settings(), conn)
         await db.commit()
     if result.added:
         log.info("captured %d Plex plays via connection %s", result.added, connection_id)
@@ -770,11 +772,11 @@ async def schedule_play_capture() -> int:
     async with get_sessionmaker()() as db:
         connections = await capture_connections(db)
     queued = 0
-    for us in connections:
+    for conn in connections:
         try:
             await capture_plex_plays.configure(
-                lock=f"capture-server-{us.library_id}", queueing_lock=f"capture-us-{us.id}"
-            ).defer_async(connection_id=us.id)
+                lock=f"capture-server-{conn.library_id}", queueing_lock=f"capture-us-{conn.id}"
+            ).defer_async(connection_id=conn.id)
             queued += 1
         except AlreadyEnqueued:
             pass

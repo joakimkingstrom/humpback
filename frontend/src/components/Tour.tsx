@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { useMe, useServers, useSetPreferences } from '../api/hooks'
+import { useMe, useLibraries, useSetPreferences } from '../api/hooks'
 import { showNote } from '../player/engine'
 import { leavePlay, switchMode, usePlayMode } from '../player/mode'
 import { EDGE, endTour, placeBubble, startTour, useTour, type Box, type TourId } from '../tour'
@@ -316,7 +316,7 @@ function TourRun({ id }: { id: TourId }) {
 /** The tour offered, once, to a new account (once it has a library to show). */
 export function TourOffer() {
   const me = useMe()
-  const servers = useServers()
+  const servers = useLibraries()
   const save = useSetPreferences()
   const play = usePlayMode()
   const running = useTour()

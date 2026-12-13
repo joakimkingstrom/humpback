@@ -13,7 +13,7 @@ from fastapi import APIRouter, Query
 from sqlalchemy import and_, func, select
 
 from humpback.api.deps import DbDep, UserDep
-from humpback.api.routes.servers import get_connection
+from humpback.api.routes.libraries import get_connection
 from humpback.api.schemas import Preferences, TodayLibraryOut, TodayOut, TodayWorldOut
 from humpback.db.models import (
     Album,
@@ -158,25 +158,25 @@ async def _number_ones(db: DbDep, charts: Sequence[str], on: dt.date) -> list[To
 
 
 async def _in_library(
-    db: DbDep, user_id: int, us: LibraryConnection, number_ones: list[TodayWorldOut]
+    db: DbDep, user_id: int, conn: LibraryConnection, number_ones: list[TodayWorldOut]
 ) -> None:
     """The number ones in your library: the album each is on, and their artist."""
     if not number_ones:
         return
     entries = [Entry(title=n.text, artists=split_artists(n.artist or "")) for n in number_ones]
-    found = await match(db, user_id, us, entries)
+    found = await match(db, user_id, conn, entries)
     keys = [m.item_key for m in found if m is not None and m.how == "exact"]
     albums = dict(
         (
             await db.execute(
                 select(Track.item_key, Track.album_item_key).where(
-                    Track.library_id == us.library_id, Track.item_key.in_(keys)
+                    Track.library_id == conn.library_id, Track.item_key.in_(keys)
                 )
             )
         ).all()
     )
     names = {k for n in number_ones for k in map(normalise_artist, split_artists(n.artist or ""))}
-    state, cond, where = visible(Artist, user_id, us)
+    state, cond, where = visible(Artist, user_id, conn)
     artists = dict(
         (
             await db.execute(
@@ -207,7 +207,7 @@ async def today(
     date: Annotated[dt.date | None, Query(description="The browser's day.")] = None,
 ) -> TodayOut:
     """What happened on this day (the browser's), in your library and in music."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     on = date or dt.date.today()
     day = month_day(on)
     prefs = Preferences.model_validate(user.preferences or {})
@@ -228,10 +228,10 @@ async def today(
         await enqueue_today_refresh([day])
 
     number_ones = await _number_ones(db, charts, on) if charts else []
-    await _in_library(db, user.id, us, number_ones)
+    await _in_library(db, user.id, conn, number_ones)
     return TodayOut(
         day=day,
-        library=await _library(db, us.library_id, on),
+        library=await _library(db, conn.library_id, on),
         number_ones=number_ones,
         events=sorted(
             (

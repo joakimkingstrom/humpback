@@ -18,11 +18,11 @@ from humpback.api.schemas import (
     AvailableServerOut,
     ConnectServerIn,
     ConnectServerOut,
+    LibraryOut,
+    LibrarySharedIn,
     ProbeOut,
     SectionOut,
     SelectSectionsIn,
-    ServerOut,
-    ServerSharedIn,
 )
 from humpback.db.models import Library, LibraryConnection, SyncRun, User, UserItemState
 from humpback.errors import LibraryError
@@ -44,18 +44,18 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/libraries", tags=["servers"])
 
 
-def server_out(us: LibraryConnection) -> ServerOut:
-    return ServerOut(
-        id=us.library_id,
-        machine_identifier=us.server.machine_identifier,
-        name=us.server.name,
-        is_owner=us.is_owner,
-        approved=us.server.approved,
-        connection_kind=us.connection_kind,
-        kind=us.server.kind,
-        music_section_keys=us.music_section_keys,
-        last_connected_at=us.last_connected_at,
-        shared=cast('Literal["none", "all", "mine"]', shared_libraries.view(us)),
+def library_out(conn: LibraryConnection) -> LibraryOut:
+    return LibraryOut(
+        id=conn.library_id,
+        machine_identifier=conn.server.machine_identifier,
+        name=conn.server.name,
+        is_owner=conn.is_owner,
+        approved=conn.server.approved,
+        connection_kind=conn.connection_kind,
+        kind=conn.server.kind,
+        music_section_keys=conn.music_section_keys,
+        last_connected_at=conn.last_connected_at,
+        shared=cast('Literal["none", "all", "mine"]', shared_libraries.view(conn)),
     )
 
 
@@ -72,21 +72,21 @@ def user_plex_token(user: User, cipher: TokenCipher) -> str:
 async def get_connection(db: DbDep, user: User, library_id: int) -> LibraryConnection:
     """The person's connection to a library, by the library's id (the number in the API's
     addresses): 404 when they have none."""
-    us = await db.scalar(
+    conn = await db.scalar(
         select(LibraryConnection).where(
             LibraryConnection.library_id == library_id, LibraryConnection.user_id == user.id
         )
     )
-    if us is None:
+    if conn is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Server not found")
-    return us
+    return conn
 
 
-def server_client(
-    us: LibraryConnection, cipher: TokenCipher, settings: SettingsDep, http: httpx.AsyncClient
+def connection_client(
+    conn: LibraryConnection, cipher: TokenCipher, settings: SettingsDep, http: httpx.AsyncClient
 ) -> AnyClient:
     try:
-        return client_for(settings, http, us, cipher)
+        return client_for(settings, http, conn, cipher)
     except DecryptionError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, "Reconnect this server") from exc
 
@@ -95,29 +95,29 @@ NOT_PLAYED = "A Plex library isn't played from here: bring it over to a music fo
 
 
 def playing_client(
-    us: LibraryConnection, cipher: TokenCipher, settings: SettingsDep, http: httpx.AsyncClient
+    conn: LibraryConnection, cipher: TokenCipher, settings: SettingsDep, http: httpx.AsyncClient
 ) -> LibraryClient:
     """The client of a library that plays (its files, its queues, its plays): one of
     Humpback's own. A Plex library is only there to be brought over."""
-    client = server_client(us, cipher, settings, http)
+    client = connection_client(conn, cipher, settings, http)
     if not isinstance(client, LibraryClient):
         raise HTTPException(status.HTTP_409_CONFLICT, NOT_PLAYED)
     return client
 
 
 def writing_client(
-    us: LibraryConnection, cipher: TokenCipher, settings: SettingsDep, http: httpx.AsyncClient
+    conn: LibraryConnection, cipher: TokenCipher, settings: SettingsDep, http: httpx.AsyncClient
 ) -> LibraryClient:
     """The client of a library things are changed in (ratings, playlists, pictures): one of
     Humpback's own. Nothing is written to Plex."""
-    client = server_client(us, cipher, settings, http)
+    client = connection_client(conn, cipher, settings, http)
     if not isinstance(client, LibraryClient):
         raise HTTPException(status.HTTP_409_CONFLICT, READ_ONLY)
     return client
 
 
-@router.get("", response_model=list[ServerOut])
-async def list_servers(db: DbDep, user: UserDep) -> list[ServerOut]:
+@router.get("", response_model=list[LibraryOut])
+async def list_libraries(db: DbDep, user: UserDep) -> list[LibraryOut]:
     """The servers the person is connected to. A library of Humpback's own is everyone's:
     someone who came after its last scan is connected to it here."""
     own = await own_library.find(db)
@@ -129,7 +129,7 @@ async def list_servers(db: DbDep, user: UserDep) -> list[ServerOut]:
         .where(LibraryConnection.user_id == user.id)
         .order_by(LibraryConnection.id)
     )
-    return [server_out(us) for us in rows]
+    return [library_out(conn) for conn in rows]
 
 
 @router.get("/available", response_model=list[AvailableServerOut])
@@ -227,40 +227,42 @@ async def connect_server(
         server.approved = True
     await db.flush()
 
-    us = await db.scalar(
+    conn = await db.scalar(
         select(LibraryConnection).where(
             LibraryConnection.user_id == user.id, LibraryConnection.library_id == server.id
         )
     )
-    if us is None:
-        us = LibraryConnection(user_id=user.id, library_id=server.id, music_section_keys=[])
-        db.add(us)
-    us.server = server
-    us.access_token_enc = cipher.encrypt(resource.access_token, purpose="user_server.access_token")
-    us.is_owner = resource.owned
-    us.connection_uri = chosen.uri
-    us.connection_kind = chosen.kind
-    us.last_connected_at = dt.datetime.now(dt.UTC)
+    if conn is None:
+        conn = LibraryConnection(user_id=user.id, library_id=server.id, music_section_keys=[])
+        db.add(conn)
+    conn.server = server
+    conn.access_token_enc = cipher.encrypt(
+        resource.access_token, purpose="user_server.access_token"
+    )
+    conn.is_owner = resource.owned
+    conn.connection_uri = chosen.uri
+    conn.connection_kind = chosen.kind
+    conn.last_connected_at = dt.datetime.now(dt.UTC)
 
-    if not us.music_section_keys:
+    if not conn.music_section_keys:
         client = PlexClient(settings, http, chosen.uri, resource.access_token)
         try:
             sections = await plex_only(client).music_sections()
         except httpx.HTTPError, LibraryError:
             sections = []
         if len(sections) == 1:
-            us.music_section_keys = [sections[0].key]
+            conn.music_section_keys = [sections[0].key]
 
     await db.commit()
     log.info("user %s connected server %s via %s", user.id, server.id, chosen.kind)
-    if us.music_section_keys and not await _has_synced(db, us):
-        await enqueue_sync(db, us, "full", "setup")
-    return ConnectServerOut(server=server_out(us), probes=probe_out)
+    if conn.music_section_keys and not await _has_synced(db, conn):
+        await enqueue_sync(db, conn, "full", "setup")
+    return ConnectServerOut(server=library_out(conn), probes=probe_out)
 
 
-async def _has_synced(db: DbDep, us: LibraryConnection) -> bool:
+async def _has_synced(db: DbDep, conn: LibraryConnection) -> bool:
     return (
-        await db.scalar(select(SyncRun.id).where(SyncRun.connection_id == us.id).limit(1))
+        await db.scalar(select(SyncRun.id).where(SyncRun.connection_id == conn.id).limit(1))
     ) is not None
 
 
@@ -273,21 +275,21 @@ async def list_sections(
     settings: SettingsDep,
     http: HttpDep,
 ) -> list[SectionOut]:
-    us = await get_connection(db, user, library_id)
-    if us.server.kind == own_library.KIND:  # (one library, always chosen)
-        return [SectionOut(key=own_library.SECTION, title=us.server.name, selected=True)]
-    client = server_client(us, cipher, settings, http)
+    conn = await get_connection(db, user, library_id)
+    if conn.server.kind == own_library.KIND:  # (one library, always chosen)
+        return [SectionOut(key=own_library.SECTION, title=conn.server.name, selected=True)]
+    client = connection_client(conn, cipher, settings, http)
     try:
         sections = await plex_only(client).music_sections()
     except PlexAuthError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, "Reconnect this server") from exc
     except (httpx.HTTPError, LibraryError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Couldn't reach the server") from exc
-    selected = set(us.music_section_keys)
+    selected = set(conn.music_section_keys)
     return [SectionOut(key=s.key, title=s.title, selected=s.key in selected) for s in sections]
 
 
-@router.put("/{library_id}/sections", response_model=ServerOut)
+@router.put("/{library_id}/sections", response_model=LibraryOut)
 async def select_sections(
     library_id: int,
     body: SelectSectionsIn,
@@ -296,11 +298,11 @@ async def select_sections(
     cipher: CipherDep,
     settings: SettingsDep,
     http: HttpDep,
-) -> ServerOut:
-    us = await get_connection(db, user, library_id)
-    if us.server.kind == own_library.KIND:
-        return server_out(us)
-    client = server_client(us, cipher, settings, http)
+) -> LibraryOut:
+    conn = await get_connection(db, user, library_id)
+    if conn.server.kind == own_library.KIND:
+        return library_out(conn)
+    client = connection_client(conn, cipher, settings, http)
     try:
         valid = {s.key for s in await plex_only(client).music_sections()}
     except (httpx.HTTPError, LibraryError) as exc:
@@ -308,39 +310,41 @@ async def select_sections(
     unknown = set(body.keys) - valid
     if unknown:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unknown music library")
-    previous = set(us.music_section_keys)
-    us.music_section_keys = sorted(set(body.keys), key=body.keys.index)
+    previous = set(conn.music_section_keys)
+    conn.music_section_keys = sorted(set(body.keys), key=body.keys.index)
     await db.commit()
-    if us.music_section_keys and set(us.music_section_keys) != previous:
+    if conn.music_section_keys and set(conn.music_section_keys) != previous:
         # New libraries need a full sync before they show up.
-        await enqueue_sync(db, us, "full", "setup")
-    return server_out(us)
+        await enqueue_sync(db, conn, "full", "setup")
+    return library_out(conn)
 
 
-@router.put("/{library_id}/shared", response_model=ServerOut)
-async def show_shared(library_id: int, body: ServerSharedIn, db: DbDep, user: UserDep) -> ServerOut:
+@router.put("/{library_id}/shared", response_model=LibraryOut)
+async def show_shared(
+    library_id: int, body: LibrarySharedIn, db: DbDep, user: UserDep
+) -> LibraryOut:
     """Everything (your own music and the libraries shared with you, as one library) or
     only your own: the library's "Everything / Only mine". Nothing is given up: the shared
     libraries stay yours to switch back to."""
-    us = await get_connection(db, user, library_id)
-    if not await shared_libraries.show(db, us, body.shown):
+    conn = await get_connection(db, user, library_id)
+    if not await shared_libraries.show(db, conn, body.shown):
         raise HTTPException(status.HTTP_409_CONFLICT, "No library is shared with you.")
     await db.commit()
-    return server_out(us)
+    return library_out(conn)
 
 
 @router.delete("/{library_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def disconnect_server(library_id: int, db: DbDep, user: UserDep) -> None:
-    us = await get_connection(db, user, library_id)
-    if us.server.kind == own_library.KIND:
+    conn = await get_connection(db, user, library_id)
+    if conn.server.kind == own_library.KIND:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Humpback's own library is everyone's: it stays"
         )
     # Personal state is keyed by server, not connection: remove it explicitly.
     await db.execute(
         delete(UserItemState).where(
-            UserItemState.user_id == user.id, UserItemState.library_id == us.library_id
+            UserItemState.user_id == user.id, UserItemState.library_id == conn.library_id
         )
     )
-    await db.delete(us)
+    await db.delete(conn)
     await db.commit()

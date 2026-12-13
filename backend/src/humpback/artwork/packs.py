@@ -66,13 +66,13 @@ async def run_export(
     http: httpx.AsyncClient,
     settings: Settings,
     job: ArtworkJob,
-    us: LibraryConnection,
+    conn: LibraryConnection,
 ) -> None:
     """Zip the current picture of every artist marked done or custom."""
     from humpback.artwork.jobs import utcnow
     from humpback.plex.server import client_for
 
-    client = client_for(settings, http, us)
+    client = client_for(settings, http, conn)
     rows = (
         await db.execute(
             select(Artist, ArtistArtwork)
@@ -83,12 +83,12 @@ async def run_export(
             )
             .join(
                 UserItemState,
-                (UserItemState.user_id == us.user_id)
+                (UserItemState.user_id == conn.user_id)
                 & (UserItemState.library_id == Artist.library_id)
                 & (UserItemState.item_key == Artist.item_key),
             )
             .where(
-                Artist.library_id == us.library_id,
+                Artist.library_id == conn.library_id,
                 ArtistArtwork.status.in_(("done", "custom")),
                 Artist.thumb.is_not(None),
             )
@@ -205,7 +205,7 @@ class Match:
 
 
 async def match_entries(
-    db: AsyncSession, us: LibraryConnection, entries: list[PackEntry]
+    db: AsyncSession, conn: LibraryConnection, entries: list[PackEntry]
 ) -> list[Match]:
     """Match pack entries to the user's visible artists: by MBID, then by normalised name."""
     rows = (
@@ -213,7 +213,7 @@ async def match_entries(
             select(Artist, ArtistArtwork)
             .join(
                 UserItemState,
-                (UserItemState.user_id == us.user_id)
+                (UserItemState.user_id == conn.user_id)
                 & (UserItemState.library_id == Artist.library_id)
                 & (UserItemState.item_key == Artist.item_key),
             )
@@ -223,7 +223,8 @@ async def match_entries(
                 & (ArtistArtwork.item_key == Artist.item_key),
             )
             .where(
-                Artist.library_id == us.library_id, Artist.section_key.in_(us.music_section_keys)
+                Artist.library_id == conn.library_id,
+                Artist.section_key.in_(conn.music_section_keys),
             )
         )
     ).all()
@@ -253,7 +254,7 @@ async def run_import(
     http: httpx.AsyncClient,
     settings: Settings,
     job: ArtworkJob,
-    us: LibraryConnection,
+    conn: LibraryConnection,
 ) -> None:
     """Apply the chosen pack images to their artists."""
     from humpback.artwork import undo
@@ -265,7 +266,7 @@ async def run_import(
         entries = {e.index: e for e in read_manifest(path)}
     except PackError as exc:
         raise art.ArtworkError(str(exc)) from exc
-    client = client_for(settings, http, us)
+    client = client_for(settings, http, conn)
     items = list(job.params.get("items") or [])
     stats = {"applied": 0, "failed": 0, "folder_errors": 0, **job.stats}
     done = int(job.progress.get("done", 0))
@@ -274,7 +275,7 @@ async def run_import(
     for item in items[done:]:
         await check_stop(db, ArtworkJob, job.id)
         entry = entries.get(int(item["index"]))
-        artist = await db.get(Artist, (us.library_id, int(item["item_key"])))
+        artist = await db.get(Artist, (conn.library_id, int(item["item_key"])))
         if entry is None or artist is None:
             stats["failed"] += 1
         else:
@@ -284,7 +285,7 @@ async def run_import(
                 spec = art.SourceSpec(kind="upload", upload_id=upload_id)
                 before = await undo.remember(db, client, job, "artists", artist.item_key)
                 applied = await art.apply(
-                    db, http, settings, client, artist, spec, AS_IS, us.user_id
+                    db, http, settings, client, artist, spec, AS_IS, conn.user_id
                 )
                 undo.keep(job, "artists", artist.item_key, before)
                 applied.artwork.source = "import"

@@ -102,7 +102,7 @@ async def first(db: AsyncSession) -> list[str]:
     prefixes = {}
     own = set()
     for library_id, kind, plex, local in await db.execute(
-        text("SELECT id, kind, plex_path_prefix, local_path_prefix FROM libraries")
+        text("SELECT id, kind, library_path_prefix, local_path_prefix FROM libraries")
     ):
         if kind == "own":
             own.add(library_id)

@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { imageUrl } from '../api/library'
-import { useLibraryServer } from '../components/useLibraryServer'
+import { useLibrary } from '../components/useLibrary'
 import { Tooltip } from '../components/Tooltip'
 import { start } from '../player/engine'
 import { useMenuOpeners } from '../player/quickMenu'
@@ -11,7 +11,7 @@ import { Help } from '../components/ui'
 
 /** Play mode's radios: the stations for the library. */
 export function PlayRadiosPage() {
-  const { active, blocker } = useLibraryServer()
+  const { active, blocker } = useLibrary()
   if (blocker) return blocker
   return (
     <div className="space-y-8">

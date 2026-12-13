@@ -13,6 +13,7 @@ from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.orm import aliased
 
 from humpback.api.deps import DbDep, SettingsDep, UserDep
+from humpback.api.routes.libraries import get_connection
 from humpback.api.routes.library.base import AlbumSort, router
 from humpback.api.routes.library.parts import (
     VIDEO_TYPES,
@@ -31,7 +32,6 @@ from humpback.api.routes.library.parts import (
     album_videos,
 )
 from humpback.api.routes.library.versions import _is_compilation, _song_sources
-from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import (
     AlbumDetail,
     AlbumIndexEntry,
@@ -68,7 +68,7 @@ def _album_order(state: Any, sort: AlbumSort) -> list[Any]:
 
 
 def _album_filters(
-    us: LibraryConnection, where: list[ColumnElement[bool]], q: str | None, tag: int | None
+    conn: LibraryConnection, where: list[ColumnElement[bool]], q: str | None, tag: int | None
 ) -> list[ColumnElement[bool]]:
     """The albums searched (by album or artist) and filtered by genre, style or mood."""
     filters: list[ColumnElement[bool]] = list(where)
@@ -78,7 +78,7 @@ def _album_filters(
             or_(Album.title.ilike(like, escape="\\"), Artist.title.ilike(like, escape="\\"))
         )
     if tag is not None:
-        filters.append(album_has_tag(us.library_id, tag))
+        filters.append(album_has_tag(conn.library_id, tag))
     return filters
 
 
@@ -96,10 +96,10 @@ async def list_albums(
 ) -> AlbumListPage:
     """Every album, with its artist: searched (by album or artist), filtered by genre, style,
     or mood (the album's or its artist's) and by release type, and sorted."""
-    us = await get_connection(db, user, library_id)
-    state, cond, where = visible(Album, user.id, us)
+    conn = await get_connection(db, user, library_id)
+    state, cond, where = visible(Album, user.id, conn)
     kind = Album.release_type
-    filters = _album_filters(us, where, q, tag)
+    filters = _album_filters(conn, where, q, tag)
 
     def query(*columns: Any) -> Any:
         return (
@@ -137,7 +137,7 @@ async def list_albums(
     summaries = {
         a.item_key: a
         for a in await _albums_with_lyrics(
-            db, user, us.library_id, await _albums(db, user.id, us, Album.item_key.in_(keys))
+            db, user, conn.library_id, await _albums(db, user.id, conn, Album.item_key.in_(keys))
         )
     }
     return AlbumListPage(
@@ -243,11 +243,11 @@ async def album_index(
     """Where each letter (by artist or by title) or decade (newest or oldest) starts in
     Library → Albums, for the same search, filters and sort: its position in the list, and how
     many albums are under it. Nothing for the other sorts (they have no such order)."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     if sort not in (*LETTER_SORTS, *DECADE_SORTS):
         return []
-    state, cond, where = visible(Album, user.id, us)
-    filters = _album_filters(us, where, q, tag)
+    state, cond, where = visible(Album, user.id, conn)
+    filters = _album_filters(conn, where, q, tag)
     if release_type:
         filters.append(Album.release_type == release_type)
     name = {
@@ -282,9 +282,9 @@ async def recently_added(
     limit: int = Query(default=12, ge=1, le=60),
 ) -> list[RecentItem]:
     """Albums or artists most recently added (that you can see)."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     if kind == "artist":
-        state, cond, where = visible(Artist, user.id, us)
+        state, cond, where = visible(Artist, user.id, conn)
         artists = await db.scalars(
             select(Artist)
             .join(state, cond)
@@ -302,7 +302,7 @@ async def recently_added(
             )
             for a in artists
         ]
-    state, cond, where = visible(Album, user.id, us)
+    state, cond, where = visible(Album, user.id, conn)
     owner = aliased(Artist)
     rows = await db.execute(
         select(Album, owner.title)
@@ -331,20 +331,20 @@ async def recently_added(
 async def get_album(
     library_id: int, item_key: int, db: DbDep, user: UserDep, tz: TzQuery = "UTC"
 ) -> AlbumDetail:
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     found = await _albums_with_lyrics(
-        db, user, us.library_id, await _albums(db, user.id, us, Album.item_key == item_key)
+        db, user, conn.library_id, await _albums(db, user.id, conn, Album.item_key == item_key)
     )
     if not found:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Album not found")
-    album = await db.get(Album, (us.library_id, item_key))
+    album = await db.get(Album, (conn.library_id, item_key))
     assert album is not None
     artist = (
-        await db.get(Artist, (us.library_id, album.artist_item_key))
+        await db.get(Artist, (conn.library_id, album.artist_item_key))
         if album.artist_item_key is not None
         else None
     )
-    state, cond, where = visible(Track, user.id, us)
+    state, cond, where = visible(Track, user.id, conn)
     rows = await db.execute(
         select(Track, state.user_rating, plays_of(state))
         .join(state, cond)
@@ -361,11 +361,13 @@ async def get_album(
         db, user.id, _zone(tz), artist_keys, normalise_title(album.title)
     )
     tracks = [_track_out(t, r, p, album) for t, r, p in track_rows]
-    await _with_covers(db, user.id, us, tracks)
+    await _with_covers(db, user.id, conn, tracks)
     live = found[0].release_type == "Live"
     compilation = not live and _is_compilation(found[0].release_type, artist)
     sources, unmatched = (
-        await _song_sources(db, user.id, us, album, [t for t, _, _ in track_rows], own_artist=live)
+        await _song_sources(
+            db, user.id, conn, album, [t for t, _, _ in track_rows], own_artist=live
+        )
         if live or compilation
         else ([], 0)
     )
@@ -383,11 +385,11 @@ async def get_album(
         studio=album.studio,
         artist_item_key=album.artist_item_key,
         artist_title=artist.title if artist else None,
-        tags=await _tags_for(db, us.library_id, item_key),
+        tags=await _tags_for(db, conn.library_id, item_key),
         tracks=await _with_lyrics(
             db,
             user,
-            us.library_id,
+            conn.library_id,
             await _with_seen_live(
                 db,
                 user.id,
@@ -412,12 +414,12 @@ async def album_video(
     library_id: int, item_key: int, db: DbDep, user: UserDep, settings: SettingsDep
 ) -> FileResponse:
     """The album's video cover (a copy the scan keeps), streamed with range requests."""
-    us = await get_connection(db, user, library_id)
-    if not await _albums(db, user.id, us, Album.item_key == item_key):
+    conn = await get_connection(db, user, library_id)
+    if not await _albums(db, user.id, conn, Album.item_key == item_key):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Album not found")
-    video = (await album_videos(db, us.library_id, [item_key])).get(item_key)
+    video = (await album_videos(db, conn.library_id, [item_key])).get(item_key)
     path = (
-        video_folder(settings.data_dir, us.library_id) / video.stored
+        video_folder(settings.data_dir, conn.library_id) / video.stored
         if video is not None and video.stored
         else None
     )

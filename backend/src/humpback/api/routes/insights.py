@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, HTTPException, Query, status
 
 from humpback.api.deps import DbDep, UserDep
-from humpback.api.routes.servers import get_connection
+from humpback.api.routes.libraries import get_connection
 from humpback.api.schemas import (
     DayArtistOut,
     DayGigOut,
@@ -80,8 +80,8 @@ async def taste(
     """Your genres (or styles, or moods: the artists') and the decades your music is
     from, per year you listened. The `genres` fields hold whichever kind was asked for."""
     tzinfo = _zone(tz)
-    us = await get_connection(db, user, library_id)
-    found = await insights.taste(db, user.id, us.library_id, tzinfo, tag_kind=kind)
+    conn = await get_connection(db, user, library_id)
+    found = await insights.taste(db, user.id, conn.library_id, tzinfo, tag_kind=kind)
     return TasteOut(
         years=found.years,
         listens=found.listens,
@@ -99,13 +99,13 @@ async def rediscover(
 ) -> RediscoverOut:
     """Songs whose ratings and plays disagree: loved but forgotten or hardly played, and
     played a lot but rated low. Songs you've hidden only with `include_hidden`."""
-    us = await get_connection(db, user, library_id)
-    sections = list(us.music_section_keys)
+    conn = await get_connection(db, user, library_id)
+    sections = list(conn.music_section_keys)
     lists: dict[str, RediscoverListOut] = {}
     kinds: tuple[insights.RediscoverKind, ...] = ("forgotten", "unplayed", "disliked")
     for kind in kinds:
         songs, total = await insights.rediscover(
-            db, user.id, us.library_id, sections, kind, include_hidden=include_hidden
+            db, user.id, conn.library_id, sections, kind, include_hidden=include_hidden
         )
         lists[kind] = RediscoverListOut(
             total=total, items=[RediscoverSongOut(**asdict(s)) for s in songs]
@@ -125,14 +125,14 @@ async def rediscover(
 @router.put("/rediscover/hidden/{item_key}", status_code=status.HTTP_204_NO_CONTENT)
 async def hide_song(db: DbDep, user: UserDep, library_id: int, item_key: int) -> None:
     """Hide a song from Rediscover (and the forgotten favourites playlist)."""
-    us = await get_connection(db, user, library_id)
-    await insights.hide_song(db, user.id, us.library_id, item_key, hide=True)
+    conn = await get_connection(db, user, library_id)
+    await insights.hide_song(db, user.id, conn.library_id, item_key, hide=True)
     await db.commit()
 
 
 @router.delete("/rediscover/hidden/{item_key}", status_code=status.HTTP_204_NO_CONTENT)
 async def show_song(db: DbDep, user: UserDep, library_id: int, item_key: int) -> None:
     """Show a hidden song in Rediscover again (whichever release of it was hidden)."""
-    us = await get_connection(db, user, library_id)
-    await insights.hide_song(db, user.id, us.library_id, item_key, hide=False)
+    conn = await get_connection(db, user, library_id)
+    await insights.hide_song(db, user.id, conn.library_id, item_key, hide=False)
     await db.commit()

@@ -34,7 +34,7 @@ import { Artwork } from '../components/library'
 import { ArtworkJobStop } from '../components/ArtworkJobStatus'
 import { Button, Card, Chip, Notice, Spinner } from '../components/ui'
 import { fieldClass } from '../components/looks'
-import { useLibraryServer } from '../components/useLibraryServer'
+import { useLibrary } from '../components/useLibrary'
 import { AlbumCovers } from './AlbumCoversPage'
 import { useFillHeight } from '../fillHeight'
 import { formatCount, formatRelative } from '../format'
@@ -73,7 +73,7 @@ const DEFAULT_TRANSFORM: Transform = {
 
 /** Library → Edit → Artist pics and Album covers, a page each. */
 export function ArtworkPage() {
-  const { active, blocker } = useLibraryServer()
+  const { active, blocker } = useLibrary()
   const me = useMe()
   const albums = useLocation().pathname.replace(/\/$/, '').endsWith('/album-covers')
   return (

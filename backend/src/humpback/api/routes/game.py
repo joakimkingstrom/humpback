@@ -16,13 +16,13 @@ from sqlalchemy.orm import aliased
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.auth import load_preferences
-from humpback.api.routes.previews import preview_out, visible_track
-from humpback.api.routes.servers import (
+from humpback.api.routes.libraries import (
+    connection_client,
     get_connection,
     playing_client,
-    server_client,
     writing_client,
 )
+from humpback.api.routes.previews import preview_out, visible_track
 from humpback.api.schemas import (
     GameCheckIn,
     GameCheckOut,
@@ -89,7 +89,7 @@ def title_ok(title: str) -> bool:
 async def _top_tracks(
     db: DbDep,
     user_id: int,
-    us: LibraryConnection,
+    conn: LibraryConnection,
     column: Any,
     key: int,
     limit: int,
@@ -97,7 +97,7 @@ async def _top_tracks(
     short_titles: bool = False,
 ) -> list[Track]:
     """An album's or artist's songs, most popular first (one release per song)."""
-    state, cond, where = visible(Track, user_id, us)
+    state, cond, where = visible(Track, user_id, conn)
     rows = list(
         await db.scalars(
             select(Track)
@@ -120,7 +120,7 @@ async def _top_tracks(
 async def pick_song(
     db: DbDep,
     user: Any,
-    us: LibraryConnection,
+    conn: LibraryConnection,
     settings: SettingsDep,
     http: HttpDep,
     cipher: CipherDep,
@@ -134,18 +134,20 @@ async def pick_song(
     popular songs, avoiding silent intros. For the game, songs with very short titles or a
     silent intro aren't played at all; for rating, the silence is skipped instead."""
     if mode == "track":
-        track = await visible_track(db, user, us, item_key)
+        track = await visible_track(db, user, conn, item_key)
         if for_game and not title_ok(track.title):
             return GameRoundOut(playable=False, reason="short-title", preview=None)
         candidates = [track]
     else:
         column = Track.album_item_key if mode == "album" else Track.artist_item_key
-        songs = await _top_tracks(db, user.id, us, column, item_key, 60, short_titles=not for_game)
+        songs = await _top_tracks(
+            db, user.id, conn, column, item_key, 60, short_titles=not for_game
+        )
         candidates = by_popularity(songs, popularity) if for_game else songs[:TOP_SONGS]
         random.shuffle(candidates)
     if not candidates:
         return GameRoundOut(playable=False, reason="no-file", preview=None)
-    client = playing_client(us, cipher, settings, http)
+    client = playing_client(conn, cipher, settings, http)
     reason = "no-file"
     fallback: GameRoundOut | None = None
     for track in candidates[:MAX_TRIES]:
@@ -156,7 +158,7 @@ async def pick_song(
         found = GameRoundOut(
             playable=True,
             reason=None,
-            preview=preview_out(us.library_id, track.item_key, clip),
+            preview=preview_out(conn.library_id, track.item_key, clip),
             song_title=track.title,
         )
         if not clip.quiet_intro:
@@ -184,10 +186,10 @@ async def game_round(
     cipher: CipherDep,
 ) -> GameRoundOut:
     """The song to play for a game round (not played: very short titles, silent intros)."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     popularity = load_preferences(user).game.popularity
     return await pick_song(
-        db, user, us, settings, http, cipher, mode, item_key, for_game=True, popularity=popularity
+        db, user, conn, settings, http, cipher, mode, item_key, for_game=True, popularity=popularity
     )
 
 
@@ -208,8 +210,8 @@ async def rate_sample(
 ) -> GameRoundOut:
     """A song to listen to while rating a card: the song itself (from where the music
     starts), or one of an album's or artist's most popular songs without a silent intro."""
-    us = await get_connection(db, user, library_id)
-    return await pick_song(db, user, us, settings, http, cipher, mode, item_key, for_game=False)
+    conn = await get_connection(db, user, library_id)
+    return await pick_song(db, user, conn, settings, http, cipher, mode, item_key, for_game=False)
 
 
 @router.get("/search", response_model=list[GameSearchItem])
@@ -224,7 +226,7 @@ async def game_search(
     """Guess suggestions from the library: artists, albums or songs whose name contains
     `q` (artists and albums: starts with it, for one or two letters: "U2"). With `artist`,
     that artist's songs (their most popular ones when `q` is empty)."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     q = q.strip()
     if kind != "track" and len(q) < 1:
         return []
@@ -232,7 +234,7 @@ async def game_search(
         like_pattern(q) if len(q) >= SHORT_QUERY else like_pattern(q)[1:]
     )  # "u2%": names starting so
     if kind == "artist":
-        state, cond, where = visible(Artist, user.id, us)
+        state, cond, where = visible(Artist, user.id, conn)
         rows = await db.scalars(
             select(Artist)
             .join(state, cond)
@@ -255,7 +257,7 @@ async def game_search(
             for a in rows
         ]
     if kind == "album":
-        state, cond, where = visible(Album, user.id, us)
+        state, cond, where = visible(Album, user.id, conn)
         owner = aliased(Artist)
         album_rows = await db.execute(
             select(Album, owner.title)
@@ -280,7 +282,7 @@ async def game_search(
         ]
     if not q and artist is None:
         return []
-    state, cond, where = visible(Track, user.id, us)
+    state, cond, where = visible(Track, user.id, conn)
     owner = aliased(Artist)
     filters = [*where]
     if q:
@@ -374,14 +376,14 @@ async def game_check(library_id: int, body: GameCheckIn, db: DbDep, user: UserDe
     """Whether a guess is right: the same song on any release, the same album (or a release
     of it with the same title), or the same artist. In song and album modes, also whether
     the guess (or the artist picked) is by the right artist."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     guess_kind = body.guess_kind or body.mode
-    target = await db.get(MODELS[body.mode], (us.library_id, body.target))
-    guess = await db.get(MODELS[guess_kind], (us.library_id, body.guess))
+    target = await db.get(MODELS[body.mode], (conn.library_id, body.target))
+    guess = await db.get(MODELS[guess_kind], (conn.library_id, body.guess))
     if target is None or guess is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
-    target_by = await performer(db, us.library_id, target)
-    guess_by = await performer(db, us.library_id, guess)
+    target_by = await performer(db, conn.library_id, target)
+    guess_by = await performer(db, conn.library_id, guess)
     same_artist = target.item_key == guess.item_key or (
         target_by is not None and target_by == guess_by
     )
@@ -414,9 +416,9 @@ async def game_playlists(
     cipher: CipherDep,
 ) -> list[str]:
     """Names of your ordinary playlists (for the game's settings)."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     try:
-        found = await server_client(us, cipher, settings, http).audio_playlists()
+        found = await connection_client(conn, cipher, settings, http).audio_playlists()
     except (LibraryError, httpx.HTTPError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "The playlists couldn't be read.") from exc
     return sorted({str(p.get("title")) for p in found if p.get("title") and not p.get("smart")})
@@ -434,15 +436,15 @@ async def add_to_game_playlist(
 ) -> GamePlaylistOut:
     """Add the card's artist's five most popular songs to your game playlist in Plex (made
     when it doesn't exist yet). Songs already in it are left out."""
-    us = await get_connection(db, user, library_id)
-    target = await db.get(MODELS[body.mode], (us.library_id, body.target))
-    artist = await _artist_of(db, us.library_id, target) if target is not None else None
+    conn = await get_connection(db, user, library_id)
+    target = await db.get(MODELS[body.mode], (conn.library_id, body.target))
+    artist = await _artist_of(db, conn.library_id, target) if target is not None else None
     if artist is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Artist not found")
     songs = await _top_tracks(
         db,
         user.id,
-        us,
+        conn,
         Track.artist_item_key,
         artist.item_key,
         PLAYLIST_SONGS,
@@ -452,9 +454,9 @@ async def add_to_game_playlist(
     if not songs:
         raise HTTPException(status.HTTP_409_CONFLICT, f"No tracks by {artist.title} to add.")
     name = load_preferences(user).game.playlist.strip()
-    server = await db.get(Library, us.library_id)
+    server = await db.get(Library, conn.library_id)
     assert server is not None
-    client = writing_client(us, cipher, settings, http)
+    client = writing_client(conn, cipher, settings, http)
     try:
         existing = next(
             (

@@ -1,7 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, unwrap, type Schemas } from './client'
-import { useServers } from './hooks'
+import { useLibraries } from './hooks'
 import { localTimeZone } from './stats'
 
 export type ArtistSort = 'title' | 'popularity' | 'plays' | 'rating' | 'added' | 'country'
@@ -24,13 +24,13 @@ export const libraryKeys = {
 
 /** Whether a Plex server is connected at all (Plex's own settings show only then). */
 export function usePlexConnected() {
-  return (useServers().data ?? []).some((s) => s.kind !== 'own')
+  return (useLibraries().data ?? []).some((s) => s.kind !== 'own')
 }
 
 /** The library the pages show: Humpback's own (a music folder). A Plex server that's still
  * connected is only there to bring things over from, and is never it. */
-export function useActiveServer() {
-  const servers = useServers()
+export function useActiveLibrary() {
+  const servers = useLibraries()
   const active = (servers.data ?? []).find((s) => s.kind === 'own') ?? null
   return { servers, active }
 }

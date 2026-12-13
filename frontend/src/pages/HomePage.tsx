@@ -1,22 +1,22 @@
 import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
-import { useMe, useServers } from '../api/hooks'
-import { useActiveServer } from '../api/library'
+import { useMe, useLibraries } from '../api/hooks'
+import { useActiveLibrary } from '../api/library'
 import { LatestRatings, OnThisDay, RecentlyAdded, TopThisMonth, UpcomingGigs, YourListening } from '../components/HomeSections'
 import { SyncPanel } from '../components/library'
 import { StatusCard } from '../components/StatusCard'
 import { Card, Notice, PageTitle, Spinner } from '../components/ui'
-import { ServersPage } from './ServersPage'
+import { LibrariesPage } from './LibrariesPage'
 
 export function HomePage() {
   const { data: me } = useMe()
-  const servers = useServers()
-  const { active } = useActiveServer()
+  const servers = useLibraries()
+  const { active } = useActiveLibrary()
   const libraryServer = active && active.music_section_keys.length > 0 ? active : null
 
   if (servers.isPending) return <Spinner />
   if (servers.isError) return <Notice tone="error">{errorMessage(servers.error)}</Notice>
-  if (servers.data.length === 0) return <ServersPage firstRun />
+  if (servers.data.length === 0) return <LibrariesPage firstRun />
 
   const needsLibrary = servers.data.some((s) => s.music_section_keys.length === 0)
 

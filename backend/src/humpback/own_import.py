@@ -153,7 +153,7 @@ def pair(plex: Library, theirs: list[Any], ours: list[Any]) -> dict[int, int]:
     """Plex's track → ours: by the file, else by the names where that's one track on each
     side."""
     by_path = {row[1]: row[0] for row in ours if row[1]}
-    there, here = plex.plex_path_prefix, plex.local_path_prefix
+    there, here = plex.library_path_prefix, plex.local_path_prefix
     pairs: dict[int, int] = {}
     for row in theirs:
         path = row[1]
@@ -285,20 +285,20 @@ async def playlists_from_plex(
         )
     )
     made = 0
-    for us in list(theirs):
-        if us.user_id not in here:
+    for conn in list(theirs):
+        if conn.user_id not in here:
             continue
         # (Title → the playlist here, and whether it has a picture.)
         have = {
             title.casefold(): (key, pictured is not None)
             for title, key, pictured in await db.execute(
                 select(OwnPlaylist.title, OwnPlaylist.id, OwnPlaylist.pictured_at).where(
-                    OwnPlaylist.library_id == own.id, OwnPlaylist.user_id == us.user_id
+                    OwnPlaylist.library_id == own.id, OwnPlaylist.user_id == conn.user_id
                 )
             )
         }
         try:
-            client = client_for(settings, http, us)
+            client = client_for(settings, http, conn)
             for playlist in await client.audio_playlists():
                 title = str(playlist.get("title") or "").strip()
                 if not title:
@@ -307,24 +307,24 @@ async def playlists_from_plex(
                     # (One that came before pictures did: it gets its picture now.)
                     if not here_already[1]:
                         await _playlist_picture(
-                            db, settings, client, own, us.user_id, here_already[0], playlist
+                            db, settings, client, own, conn.user_id, here_already[0], playlist
                         )
                     continue
                 keys = await client.playlist_item_keys(int(playlist["ratingKey"]))
                 ours = [tracks[k] for k in keys if k in tracks]
                 if not ours:
                     continue
-                key = await own_playlists.create(db, own.id, us.user_id, title, ours)
+                key = await own_playlists.create(db, own.id, conn.user_id, title, ours)
                 summary = str(playlist.get("summary") or "").strip()
                 if summary:
-                    await own_playlists.rename(db, own.id, us.user_id, key, title, summary)
+                    await own_playlists.rename(db, own.id, conn.user_id, key, title, summary)
                 pictured = await _playlist_picture(
-                    db, settings, client, own, us.user_id, key, playlist
+                    db, settings, client, own, conn.user_id, key, playlist
                 )
                 have[title[:200].casefold()] = (key, pictured)
                 made += 1
         except (LibraryError, httpx.HTTPError, DecryptionError, KeyError, ValueError) as exc:
-            log.warning("playlists of user %s not read from Plex: %s", us.user_id, exc)
+            log.warning("playlists of user %s not read from Plex: %s", conn.user_id, exc)
     return made
 
 
@@ -340,8 +340,8 @@ async def stations_from_plex(
         )
     }
     mine = {
-        us.user_id: us
-        for us in await db.scalars(
+        conn.user_id: conn
+        for conn in await db.scalars(
             select(LibraryConnection).where(LibraryConnection.library_id == own.id)
         )
     }
@@ -355,14 +355,14 @@ async def stations_from_plex(
     last: dict[int, int] = {}
     made = 0
     for station, user_id in theirs.all():
-        us = mine.get(user_id)
-        if us is None:
+        conn = mine.get(user_id)
+        if conn is None:
             continue
         if user_id not in have:
             rows = (
                 await db.execute(
                     select(RadioStation.name, RadioStation.position).where(
-                        RadioStation.connection_id == us.id
+                        RadioStation.connection_id == conn.id
                     )
                 )
             ).all()
@@ -390,7 +390,7 @@ async def stations_from_plex(
         last[user_id] += 1
         db.add(
             RadioStation(
-                connection_id=us.id,
+                connection_id=conn.id,
                 name=station.name,
                 picture=station.picture,
                 picture_colours=station.picture_colours,

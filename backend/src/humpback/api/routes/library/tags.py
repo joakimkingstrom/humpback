@@ -9,8 +9,8 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.orm import aliased
 
 from humpback.api.deps import DbDep, UserDep
+from humpback.api.routes.libraries import get_connection
 from humpback.api.routes.library.base import artist_summary, router
-from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import TagAlbum, TagDetail, TagOut
 from humpback.db.models import Album, Artist, ItemTag, LibraryConnection, Tag, UserItemState
 from humpback.library.queries import album_count, artist_has_tag, plays_of, visible
@@ -29,11 +29,11 @@ async def list_tags(
 ) -> list[TagOut]:
     """Tags of the artists in your libraries (on the artist or one of their albums),
     counted by artist, most common first."""
-    us = await get_connection(db, user, library_id)
-    state, cond, where = visible(Artist, user.id, us)
+    conn = await get_connection(db, user, library_id)
+    state, cond, where = visible(Artist, user.id, conn)
     # Each artist's own tags, plus their albums' tags, as (artist, tag) pairs.
     own = select(ItemTag.item_key.label("artist_key"), ItemTag.tag_id).where(
-        ItemTag.library_id == us.library_id
+        ItemTag.library_id == conn.library_id
     )
     via_albums = (
         select(Album.artist_item_key.label("artist_key"), ItemTag.tag_id)
@@ -41,7 +41,7 @@ async def list_tags(
             ItemTag,
             and_(ItemTag.library_id == Album.library_id, ItemTag.item_key == Album.item_key),
         )
-        .where(Album.library_id == us.library_id, Album.artist_item_key.is_not(None))
+        .where(Album.library_id == conn.library_id, Album.artist_item_key.is_not(None))
     )
     pairs = own.union(via_albums).subquery()
     count = func.count(Artist.item_key)
@@ -53,7 +53,7 @@ async def list_tags(
             and_(Artist.library_id == Tag.library_id, Artist.item_key == pairs.c.artist_key),
         )
         .join(state, cond)
-        .where(*where, Tag.library_id == us.library_id, Tag.kind == kind)
+        .where(*where, Tag.library_id == conn.library_id, Tag.kind == kind)
         .group_by(Tag.id)
         .order_by(count.desc(), Tag.name)
         .limit(limit)
@@ -71,14 +71,14 @@ async def get_tag(
 ) -> TagDetail:
     """A genre's, style's or mood's page: the artists and albums with it, and the tags
     most often found with it."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     tag = await db.get(Tag, tag_id)
-    if tag is None or tag.library_id != us.library_id or tag.kind not in TAG_KINDS:
+    if tag is None or tag.library_id != conn.library_id or tag.kind not in TAG_KINDS:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Tag not found")
 
     # Artists: tagged themselves or on an album.
-    state, cond, where = visible(Artist, user.id, us)
-    artist_filters = (*where, artist_has_tag(us.library_id, tag_id))
+    state, cond, where = visible(Artist, user.id, conn)
+    artist_filters = (*where, artist_has_tag(conn.library_id, tag_id))
     name = func.lower(func.coalesce(Artist.title_sort, Artist.title))
     artist_orders: dict[str, list[Any]] = {
         "plays": [plays_of(state).desc(), Artist.popularity.desc().nulls_last()],
@@ -90,7 +90,7 @@ async def get_tag(
         select(func.count()).select_from(Artist).join(state, cond).where(*artist_filters)
     )
     artist_rows = await db.execute(
-        select(Artist, state.user_rating, plays_of(state), album_count(user.id, us))
+        select(Artist, state.user_rating, plays_of(state), album_count(user.id, conn))
         .join(state, cond)
         .where(*artist_filters)
         .order_by(*artist_orders[sort], Artist.item_key)
@@ -98,12 +98,12 @@ async def get_tag(
     )
 
     # Albums: tagged themselves.
-    a_state, a_cond, a_where = visible(Album, user.id, us)
+    a_state, a_cond, a_where = visible(Album, user.id, conn)
     album_filters = (
         *a_where,
         Album.item_key.in_(
             select(ItemTag.item_key).where(
-                ItemTag.library_id == us.library_id, ItemTag.tag_id == tag_id
+                ItemTag.library_id == conn.library_id, ItemTag.tag_id == tag_id
             )
         ),
     )
@@ -158,12 +158,12 @@ async def get_tag(
             )
             for a, rating, plays, artist_title in album_rows
         ],
-        related=await _related_tags(db, user.id, us, tag_id),
+        related=await _related_tags(db, user.id, conn, tag_id),
     )
 
 
 async def _related_tags(
-    db: DbDep, user_id: int, us: LibraryConnection, tag_id: int, limit: int = 16
+    db: DbDep, user_id: int, conn: LibraryConnection, tag_id: int, limit: int = 16
 ) -> list[TagOut]:
     """Genres, styles and moods most often on the same artists and albums as this tag
     (the ones you can see), with how many items share them."""
@@ -184,11 +184,11 @@ async def _related_tags(
                 UserItemState.user_id == user_id,
                 UserItemState.library_id == mine.library_id,
                 UserItemState.item_key == mine.item_key,
-                UserItemState.section_key.in_(us.music_section_keys),
+                UserItemState.section_key.in_(conn.music_section_keys),
             ),
         )
         .where(
-            mine.library_id == us.library_id,
+            mine.library_id == conn.library_id,
             mine.tag_id == tag_id,
             other.tag_id != tag_id,
             Tag.kind.in_(("genre", "style", "mood")),

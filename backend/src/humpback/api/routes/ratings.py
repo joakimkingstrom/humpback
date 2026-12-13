@@ -9,7 +9,7 @@ from sqlalchemy import text
 
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
-from humpback.api.routes.servers import get_connection, writing_client
+from humpback.api.routes.libraries import get_connection, writing_client
 from humpback.api.schemas import (
     RatedItemOut,
     RatedPage,
@@ -31,12 +31,12 @@ async def rate_queue(
     library_id: int, body: RateQueueIn, db: DbDep, user: UserDep
 ) -> list[RateItemOut]:
     """The next items to rate. POST because the list of already-shown items can be long."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     items = await build_queue(
         db,
         user_id=user.id,
-        library_id=us.library_id,
-        sections=us.music_section_keys,
+        library_id=conn.library_id,
+        sections=conn.music_section_keys,
         kind=body.kind,
         pool=body.pool,
         order=body.order,
@@ -62,14 +62,14 @@ async def rate(
     cipher: CipherDep,
 ) -> RatingOut:
     """Rate a track, album or artist (the rating is your own)."""
-    us = await get_connection(db, user, library_id)
-    client = writing_client(us, cipher, settings, http)
+    conn = await get_connection(db, user, library_id)
+    client = writing_client(conn, cipher, settings, http)
     try:
         state, _ = await set_rating(
             db,
             client,
             user_id=user.id,
-            library_id=us.library_id,
+            library_id=conn.library_id,
             item_key=body.item_key,
             rating=None if body.rating is None else float(body.rating),
         )
@@ -92,10 +92,10 @@ async def undo(
     cipher: CipherDep,
 ) -> RatingOut:
     """Undo your latest rating on this server (repeatable, newest first)."""
-    us = await get_connection(db, user, library_id)
-    client = writing_client(us, cipher, settings, http)
+    conn = await get_connection(db, user, library_id)
+    client = writing_client(conn, cipher, settings, http)
     try:
-        undone = await undo_last(db, client, user_id=user.id, library_id=us.library_id)
+        undone = await undo_last(db, client, user_id=user.id, library_id=conn.library_id)
     except LibraryError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"It wasn't saved: {exc}") from exc
     if undone is None:
@@ -153,11 +153,11 @@ async def undo_item(
     cipher: CipherDep,
 ) -> RatingOut:
     """Undo your latest rating of one item (repeatable, stepping further back)."""
-    us = await get_connection(db, user, library_id)
-    client = writing_client(us, cipher, settings, http)
+    conn = await get_connection(db, user, library_id)
+    client = writing_client(conn, cipher, settings, http)
     try:
         undone = await undo_last(
-            db, client, user_id=user.id, library_id=us.library_id, item_key=item_key
+            db, client, user_id=user.id, library_id=conn.library_id, item_key=item_key
         )
     except LibraryError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"It wasn't saved: {exc}") from exc
@@ -172,8 +172,8 @@ async def undo_item(
 @router.get("/ratings/{item_key}", response_model=RatingOut)
 async def item_rating(library_id: int, item_key: int, db: DbDep, user: UserDep) -> RatingOut:
     """Your rating of one track, album or artist (for the stars in Play's quick menu)."""
-    us = await get_connection(db, user, library_id)
-    state = await db.get(UserItemState, (user.id, us.library_id, item_key))
+    conn = await get_connection(db, user, library_id)
+    state = await db.get(UserItemState, (user.id, conn.library_id, item_key))
     if state is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Item not found")
     return RatingOut(
@@ -192,11 +192,11 @@ async def rated(
 ) -> RatedPage:
     """Everything you've rated, the most recently rated first (in Plex or here). Items
     rated before Plex kept rating times come last."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     params = {
         "user_id": user.id,
-        "library_id": us.library_id,
-        "sections": list(us.music_section_keys),
+        "library_id": conn.library_id,
+        "sections": list(conn.music_section_keys),
         "kind": kind,
         "offset": offset,
         "limit": limit,

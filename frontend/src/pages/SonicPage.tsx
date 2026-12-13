@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { errorMessage } from '../api/client'
 import { useMe } from '../api/hooks'
-import { useActiveServer } from '../api/library'
+import { useActiveLibrary } from '../api/library'
 import { streamUrl, useLevels } from '../api/player'
 import { usePlaylistSearch } from '../api/playlists'
 import {
@@ -362,7 +362,7 @@ export type SonicPartName = 'general' | 'training' | 'dials' | 'instruments'
  * and what the analyser is asked to do; the rounds that teach it; the dials made up here;
  * and the instruments it hears. For the server's owner. */
 export function SonicPart({ part }: { part: SonicPartName }) {
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
   const status = useSonicStatus(active?.id)
   const me = useMe()
   useEffect(() => () => stopAudio(), [])

@@ -1,5 +1,5 @@
 import { errorMessage } from '../api/client'
-import { useAdminServers, useAdminUsers, useApproveServer, useRemoveUser, useUpdateUser } from '../api/hooks'
+import { useAdminLibraries, useAdminUsers, useApproveLibrary, useRemoveUser, useUpdateUser } from '../api/hooks'
 import { Avatar, Badge, Button, Card, Help, Notice, Spinner } from '../components/ui'
 import { useAchievementSettings, useSetAchievementSettings } from '../api/achievements'
 import { useConfirm } from '../components/Confirm'
@@ -7,8 +7,8 @@ import { LinkToCopy } from '../components/InvitesCard'
 import { useResetLink } from '../api/accounts'
 
 export function ServersCard() {
-  const servers = useAdminServers()
-  const approve = useApproveServer()
+  const servers = useAdminLibraries()
+  const approve = useApproveLibrary()
   return (
     <Card title="Servers">
       {servers.isPending && <Spinner small />}

@@ -13,8 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.api.deps import DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
+from humpback.api.routes.libraries import get_connection
 from humpback.api.routes.live import _show
-from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import (
     GigArtistOut,
     GigFromLiveIn,
@@ -549,8 +549,8 @@ async def setlistfm_search(
 async def artist_gigs(library_id: int, item_key: int, db: DbDep, user: UserDep) -> list[GigOut]:
     """The gigs you've been to where a library artist played, newest first (matched by the
     library link, or by name for gigs added before the artist was in the library)."""
-    us = await get_connection(db, user, library_id)
-    artist = await db.get(Artist, (us.library_id, item_key))
+    conn = await get_connection(db, user, library_id)
+    artist = await db.get(Artist, (conn.library_id, item_key))
     if artist is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Artist not found")
     name = normalise_artist(artist.title)
@@ -561,7 +561,7 @@ async def artist_gigs(library_id: int, item_key: int, db: DbDep, user: UserDep) 
         gig_out(g)
         for g in gigs
         if any(
-            (a.get("library_id") == us.library_id and a.get("item_key") == item_key)
+            (a.get("library_id") == conn.library_id and a.get("item_key") == item_key)
             or normalise_artist(a["name"]) == name
             for a in g.artists
         )

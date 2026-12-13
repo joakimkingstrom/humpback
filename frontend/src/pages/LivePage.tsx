@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useId, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { errorMessage } from '../api/client'
 import { useMe } from '../api/hooks'
-import { useActiveServer } from '../api/library'
+import { useActiveLibrary } from '../api/library'
 import {
   useCalendarAddress,
   useAddLiveFeed,
@@ -397,7 +397,7 @@ function Shows({ settings }: { settings: LiveSettings }) {
     { artist, venue, to, starred: range === 'starred', tickets: range === 'tickets', new: range === 'new' },
     busy || (dtPending && watching),
   )
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
   const artistId = useId()
   const venueId = useId()
 

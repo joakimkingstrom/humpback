@@ -40,12 +40,12 @@ TYPES = {
 @dataclass(frozen=True)
 class Reader:
     db: AsyncSession
-    us: LibraryConnection
+    conn: LibraryConnection
     user_id: int
 
     @property
     def library_id(self) -> int:
-        return self.us.library_id
+        return self.conn.library_id
 
 
 def ident(prefix: str, key: int | None) -> str | None:
@@ -119,7 +119,7 @@ def tagged(library_id: int, genre: str) -> Any:
 def song_select(r: Reader) -> tuple[Select[Any], Any]:
     """Every track the person can see, with its album, its artist and what they've done
     with it; and that last table, to filter and order by."""
-    state, cond, where = visible(Track, r.user_id, r.us)
+    state, cond, where = visible(Track, r.user_id, r.conn)
     query = (
         select(Track, Album, Artist, state)
         .join(state, cond)
@@ -214,7 +214,7 @@ async def songs_by_keys(r: Reader, keys: list[int]) -> list[dict[str, Any]]:
 
 
 def album_select(r: Reader) -> tuple[Select[Any], Any]:
-    state, cond, where = visible(Album, r.user_id, r.us)
+    state, cond, where = visible(Album, r.user_id, r.conn)
     query = (
         select(Album, Artist, state)
         .join(state, cond)
@@ -285,7 +285,7 @@ async def albums(r: Reader, query: Select[Any]) -> list[dict[str, Any]]:
 
 
 def artist_select(r: Reader) -> tuple[Select[Any], Any]:
-    state, cond, where = visible(Artist, r.user_id, r.us)
+    state, cond, where = visible(Artist, r.user_id, r.conn)
     return select(Artist, state).join(state, cond).where(*where), state
 
 

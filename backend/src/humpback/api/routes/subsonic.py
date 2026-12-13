@@ -85,15 +85,15 @@ class Call:
     http: httpx.AsyncClient
     params: dict[str, list[str]]
     user: User
-    us: LibraryConnection
+    conn: LibraryConnection
 
     @property
     def reader(self) -> Reader:
-        return Reader(self.db, self.us, self.user.id)
+        return Reader(self.db, self.conn, self.user.id)
 
     @property
     def library_id(self) -> int:
-        return self.us.library_id
+        return self.conn.library_id
 
     def get(self, name: str) -> str | None:
         found = self.params.get(name)
@@ -183,15 +183,15 @@ async def _connection(db: AsyncSession, user: User) -> LibraryConnection:
     own = await own_library.find(db)
     if own is None:
         raise Failed(0, "Humpback has no music folder set up yet: there's nothing to play.")
-    us: LibraryConnection | None = await db.scalar(
+    conn: LibraryConnection | None = await db.scalar(
         select(LibraryConnection).where(
             LibraryConnection.user_id == user.id, LibraryConnection.library_id == own.id
         )
     )
-    if us is None:  # (someone who came after its last scan)
-        us = await own_library.connect(db, own, user)
+    if conn is None:  # (someone who came after its last scan)
+        conn = await own_library.connect(db, own, user)
         await db.commit()
-    return us
+    return conn
 
 
 async def _params(request: Request) -> dict[str, list[str]]:
@@ -221,8 +221,8 @@ async def call(
         user = await _who(request, db, cipher, params)
         if handler is None:
             raise Failed(0, f"Humpback doesn't do {name}.")
-        us = await _connection(db, user)
-        out = await handler(Call(request, db, settings, http, params, user, us))
+        conn = await _connection(db, user)
+        out = await handler(Call(request, db, settings, http, params, user, conn))
     except Failed as failed:
         return answer(None, fmt, callback, failed)
     except HTTPException as exc:
@@ -277,7 +277,7 @@ async def the_user(c: Call) -> dict[str, Any]:
 
 @method("getMusicFolders")
 async def music_folders(c: Call) -> dict[str, Any]:
-    return {"musicFolders": {"musicFolder": [{"id": 1, "name": c.us.server.name}]}}
+    return {"musicFolders": {"musicFolder": [{"id": 1, "name": c.conn.server.name}]}}
 
 
 @method("getScanStatus")
@@ -853,7 +853,7 @@ async def delete_playlist(c: Call) -> None:
 
 
 async def _rate(c: Call, key: int, rating: float | None) -> None:
-    client = client_for(c.settings, c.http, c.us)
+    client = client_for(c.settings, c.http, c.conn)
     try:
         await set_rating(
             c.db, client, user_id=c.user.id, library_id=c.library_id, item_key=key, rating=rating
@@ -946,9 +946,9 @@ def _target(c: Call, track: Track) -> transcode.Target | None:
 @method("stream", "download")
 async def stream(c: Call) -> Response:
     _, key = parse(c.need("id"), "track")
-    track = await visible_track(c.db, c.user, c.us, key)
+    track = await visible_track(c.db, c.user, c.conn, key)
     client = LibraryClient(
-        c.settings, c.request.app.state.stream_http, c.us.library_id, c.us.user_id
+        c.settings, c.request.app.state.stream_http, c.conn.library_id, c.conn.user_id
     )
     whole = c.request.url.path.removesuffix(".view").endswith("/download")
     target = None if whole else _target(c, track)
@@ -991,7 +991,7 @@ async def cover_art(c: Call) -> Response:
         )
     if not path:
         raise Failed(70, "No picture for that")
-    client = client_for(c.settings, c.http, c.us)
+    client = client_for(c.settings, c.http, c.conn)
     size = c.number("size", FULL, 4000) or FULL
     await release(c.db)
     data, media_type = await client.photo(path, size)
@@ -1012,7 +1012,7 @@ async def _words(c: Call, track: Track) -> tuple[bool, list[dict[str, Any]]]:
 @method("getLyricsBySongId")
 async def lyrics_by_id(c: Call) -> dict[str, Any]:
     _, key = parse(c.need("id"), "track")
-    track = await visible_track(c.db, c.user, c.us, key)
+    track = await visible_track(c.db, c.user, c.conn, key)
     synced, lines = await _words(c, track)
     if not lines:
         return {"lyricsList": {"structuredLyrics": []}}

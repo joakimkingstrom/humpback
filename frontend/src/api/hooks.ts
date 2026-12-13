@@ -7,7 +7,7 @@ export const keys = {
   servers: ['servers'] as const,
   available: ['servers', 'available'] as const,
   sections: (id: number) => ['servers', id, 'sections'] as const,
-  adminServers: ['admin', 'servers'] as const,
+  adminLibraries: ['admin', 'servers'] as const,
   adminUsers: ['admin', 'users'] as const,
   librarySettings: ['admin', 'library'] as const,
   ownLibrary: ['own-library'] as const,
@@ -49,7 +49,7 @@ export function useHealth() {
   })
 }
 
-export function useServers() {
+export function useLibraries() {
   return useQuery({
     queryKey: keys.servers,
     queryFn: () => unwrap(api.GET('/api/libraries')),
@@ -262,14 +262,14 @@ export function useSelectSections(libraryId: number) {
 
 // --- admin -------------------------------------------------------------------------
 
-export function useAdminServers() {
+export function useAdminLibraries() {
   return useQuery({
-    queryKey: keys.adminServers,
+    queryKey: keys.adminLibraries,
     queryFn: () => unwrap(api.GET('/api/admin/libraries')),
   })
 }
 
-export function useApproveServer() {
+export function useApproveLibrary() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ id, approved }: { id: number; approved: boolean }) =>
@@ -279,7 +279,7 @@ export function useApproveServer() {
           body: { approved },
         }),
       ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.adminServers }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.adminLibraries }),
   })
 }
 

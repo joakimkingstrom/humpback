@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 
 from humpback.api.deps import DbDep, UserDep
-from humpback.api.routes.artwork import owner_server
+from humpback.api.routes.artwork import owner_connection
 from humpback.api.routes.files import _editable, _queue, _scan_out
 from humpback.api.schemas import (
     AlbumSoundOut,
@@ -35,13 +35,13 @@ FRESH_FOR = dt.timedelta(days=1)
 @router.post("", response_model=FileScanOut, status_code=status.HTTP_201_CREATED)
 async def find_duplicates(library_id: int, db: DbDep, user: UserDep) -> FileScanOut:
     """Look for duplicate files (in the worker). Nothing moves."""
-    us = await owner_server(db, user, library_id)
-    server = await db.get(Library, us.library_id)
+    conn = await owner_connection(db, user, library_id)
+    server = await db.get(Library, conn.library_id)
     if server is None or not server.local_path_prefix:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Set up the music folder first (Settings → Library)."
         )
-    job = FileScan(library_id=us.library_id, kind="dupes", params={}, status="queued")
+    job = FileScan(library_id=conn.library_id, kind="dupes", params={}, status="queued")
     db.add(job)
     await db.commit()
     await db.refresh(job)
@@ -62,10 +62,10 @@ async def _job(db: DbDep, library_id: int, job_id: int) -> FileScan:
 @router.get("/latest", response_model=DuplicatesOut | None)
 async def latest_duplicates(library_id: int, db: DbDep, user: UserDep) -> DuplicatesOut | None:
     """The last check, if there's been one."""
-    us = await owner_server(db, user, library_id)
+    conn = await owner_connection(db, user, library_id)
     job = await db.scalar(
         select(FileScan)
-        .where(FileScan.library_id == us.library_id, FileScan.kind == "dupes")
+        .where(FileScan.library_id == conn.library_id, FileScan.kind == "dupes")
         .order_by(FileScan.id.desc())
         .limit(1)
     )
@@ -74,8 +74,8 @@ async def latest_duplicates(library_id: int, db: DbDep, user: UserDep) -> Duplic
 
 @router.get("/{job_id}", response_model=DuplicatesOut)
 async def duplicates(library_id: int, job_id: int, db: DbDep, user: UserDep) -> DuplicatesOut:
-    us = await owner_server(db, user, library_id)
-    return _out(await _job(db, us.library_id, job_id))
+    conn = await owner_connection(db, user, library_id)
+    return _out(await _job(db, conn.library_id, job_id))
 
 
 def _out(job: FileScan) -> DuplicatesOut:
@@ -99,8 +99,8 @@ async def remove_duplicates(
 ) -> TagChangeSetOut:
     """Move the chosen copies (and their lyrics files) out of the library, into a hidden
     folder in the music folder, as one edit."""
-    us, server = await _editable(db, user, library_id)
-    job = await _job(db, us.library_id, job_id)
+    conn, server = await _editable(db, user, library_id)
+    job = await _job(db, conn.library_id, job_id)
     if job.status != "succeeded":
         raise HTTPException(status.HTTP_409_CONFLICT, "The check hasn't finished.")
     if job.params.get("applied_set_id"):
@@ -132,7 +132,7 @@ async def remove_duplicates(
             for m in moves
         ],
     )
-    job = await _job(db, us.library_id, job_id)
+    job = await _job(db, conn.library_id, job_id)
     job.params = {**job.params, "applied_set_id": out.id}
     await db.commit()
     return out
@@ -145,8 +145,8 @@ quality_router = APIRouter(prefix="/api/libraries/{library_id}/files/sound-quali
 async def sound_quality(library_id: int, db: DbDep, user: UserDep) -> SoundQualityOut:
     """Albums that don't sound as good as their format says, by our own analysis: lossless
     ones that may have been made from lossy files, and clipped ones. Nothing changes."""
-    us = await owner_server(db, user, library_id)
-    found = await quality.sound_quality(db, us.library_id)
+    conn = await owner_connection(db, user, library_id)
+    found = await quality.sound_quality(db, conn.library_id)
     return SoundQualityOut(
         tracks=found.tracks,
         lossy=[AlbumSoundOut(**asdict(a)) for a in found.lossy],

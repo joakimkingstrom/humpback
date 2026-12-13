@@ -1661,10 +1661,12 @@ async def test_unknown_files_by_folder(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
-        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
-        assert us is not None
+        conn = await db.scalar(
+            select(LibraryConnection).where(LibraryConnection.user_id == user_id)
+        )
+        assert conn is not None
         for path in ("A/one.mp3", "A/two.mp3", "A/B/three.mp3", "loose.mp3"):
-            db.add(MediaFile(library_id=us.library_id, path=path, size=1, mtime=1.0, tags={}))
+            db.add(MediaFile(library_id=conn.library_id, path=path, size=1, mtime=1.0, tags={}))
         await db.commit()
     base = f"/api/libraries/{sid}/files/unknown"
     found = (await owner.get(base, params={"kind": "missing"})).json()
@@ -1696,16 +1698,18 @@ async def test_unknown_files_by_music_folder(app: FastAPI, plex: FakePlex) -> No
     owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
-        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
-        assert us is not None
-        first = MusicFolder(library_id=us.library_id, path="/music", name="Music", position=0)
-        more = MusicFolder(library_id=us.library_id, path="/more", name="More", position=1)
+        conn = await db.scalar(
+            select(LibraryConnection).where(LibraryConnection.user_id == user_id)
+        )
+        assert conn is not None
+        first = MusicFolder(library_id=conn.library_id, path="/music", name="Music", position=0)
+        more = MusicFolder(library_id=conn.library_id, path="/more", name="More", position=1)
         db.add_all([first, more])
         await db.flush()
         for folder, path in ((first, "A/one.mp3"), (more, "A/two.mp3"), (more, "A/three.mp3")):
             db.add(
                 MediaFile(
-                    library_id=us.library_id,
+                    library_id=conn.library_id,
                     folder_id=folder.id,
                     path=path,
                     size=1,

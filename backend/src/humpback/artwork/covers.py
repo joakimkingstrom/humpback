@@ -76,7 +76,7 @@ async def measure_covers(
         )
     )
     done = 0
-    for us in owners:
+    for conn in owners:
         if done >= limit:
             break
         rows = await db.execute(
@@ -87,8 +87,8 @@ async def measure_covers(
                 & (AlbumCover.item_key == Album.item_key),
             )
             .where(
-                Album.library_id == us.library_id,
-                Album.section_key.in_(us.music_section_keys),
+                Album.library_id == conn.library_id,
+                Album.section_key.in_(conn.music_section_keys),
                 Album.thumb.is_not(None),
                 (AlbumCover.thumb.is_(None)) | (AlbumCover.thumb != Album.thumb),
             )
@@ -98,7 +98,7 @@ async def measure_covers(
         todo = [(key, thumb) for key, thumb in rows.all() if thumb]
         if not todo:
             continue
-        client = LibraryClient(settings, http, us.library_id, us.user_id)
+        client = LibraryClient(settings, http, conn.library_id, conn.user_id)
         gate = asyncio.Semaphore(MEASURE_AT_ONCE)
 
         async def one(
@@ -114,7 +114,7 @@ async def measure_covers(
         sizes = await asyncio.gather(*(one(thumb) for _, thumb in todo))
         now = dt.datetime.now(dt.UTC)
         for (key, thumb), size in zip(todo, sizes, strict=True):
-            await _save_size(db, us.library_id, key, thumb, size, now)
+            await _save_size(db, conn.library_id, key, thumb, size, now)
         await db.commit()
         done += len(todo)
     return done
@@ -716,7 +716,7 @@ BEST_PACE = 3.5  # seconds an album at least, in a job: iTunes allows ~20 search
 
 
 async def run_best_covers(
-    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, job: Any, us: LibraryConnection
+    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, job: Any, conn: LibraryConnection
 ) -> None:
     """An artwork job: the best match for each of the albums listed, saved."""
     from humpback.artwork import undo
@@ -725,7 +725,7 @@ async def run_best_covers(
 
     keys = [int(k) for k in job.params.get("item_keys") or []]
     use = [s for s in job.params.get("sources") or BEST_SOURCES if s in BEST_SOURCES]
-    client = client_for(settings, http, us)
+    client = client_for(settings, http, conn)
     tidal_client = await get_tidal_client(db, settings)
     stats = {"applied": 0, "not_found": 0, "already": 0, "failed": 0, **job.stats}
     done = int(job.progress.get("done", 0))  # resume after a restart
@@ -734,10 +734,10 @@ async def run_best_covers(
     for key in keys[done:]:
         await check_stop(db, ArtworkJob, job.id)
         started = time.monotonic()
-        album = await db.get(Album, (us.library_id, key))
+        album = await db.get(Album, (conn.library_id, key))
         if album is not None:
             artist = (
-                await db.get(Artist, (us.library_id, album.artist_item_key))
+                await db.get(Artist, (conn.library_id, album.artist_item_key))
                 if album.artist_item_key
                 else None
             )
@@ -745,7 +745,7 @@ async def run_best_covers(
                 before = await undo.remember(db, client, job, "albums", key)
                 result = await apply_best(
                     db, http, settings, client, tidal_client, album,
-                    artist.title if artist else None, us.user_id, use,
+                    artist.title if artist else None, conn.user_id, use,
                 )  # fmt: skip
                 stats[result.outcome] += 1
                 if result.outcome == "applied":

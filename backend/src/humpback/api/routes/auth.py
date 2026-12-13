@@ -31,8 +31,8 @@ from humpback.api.schemas import (
     PinStartIn,
     PinStartOut,
     Preferences,
+    ProfileLibrary,
     ProfileOut,
-    ProfileServer,
     SetupOut,
     UserOut,
 )
@@ -411,7 +411,7 @@ async def profile(db: DbDep, user: UserDep) -> ProfileOut:
         thumb_url=user.thumb_url,
         is_admin=user.is_admin,
         joined_at=user.created_at,
-        servers=[ProfileServer(name=us.server.name, is_owner=us.is_owner) for us in servers],
+        servers=[ProfileLibrary(name=conn.server.name, is_owner=conn.is_owner) for conn in servers],
         scrobbles=listens[0],
         first_listen_at=listens[1],
         ratings=sum(rated.values()),

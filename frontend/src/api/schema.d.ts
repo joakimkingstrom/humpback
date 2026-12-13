@@ -371,11 +371,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List Servers
+         * List Libraries
          * @description The servers the person is connected to. A library of Humpback's own is everyone's:
          *     someone who came after its last scan is connected to it here.
          */
-        get: operations["list_servers_api_libraries_get"];
+        get: operations["list_libraries_api_libraries_get"];
         put?: never;
         /**
          * Connect Server
@@ -6789,8 +6789,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List All Servers */
-        get: operations["list_all_servers_api_admin_libraries_get"];
+        /** List All Libraries */
+        get: operations["list_all_libraries_api_admin_libraries_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6807,8 +6807,8 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Update Server */
-        put: operations["update_server_api_admin_libraries__library_id__put"];
+        /** Update Library */
+        put: operations["update_library_api_admin_libraries__library_id__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -9374,13 +9374,13 @@ export interface components {
             /** Listens */
             listens: number;
         };
-        /** AdminServerIn */
-        AdminServerIn: {
+        /** AdminLibraryIn */
+        AdminLibraryIn: {
             /** Approved */
             approved: boolean;
         };
-        /** AdminServerOut */
-        AdminServerOut: {
+        /** AdminLibraryOut */
+        AdminLibraryOut: {
             /** Id */
             id: number;
             /** Machine Identifier */
@@ -11055,7 +11055,7 @@ export interface components {
         };
         /** ConnectServerOut */
         ConnectServerOut: {
-            server: components["schemas"]["ServerOut"];
+            server: components["schemas"]["LibraryOut"];
             /** Probes */
             probes: components["schemas"]["ProbeOut"][];
         };
@@ -13429,6 +13429,41 @@ export interface components {
             /** Plays */
             plays: number;
         };
+        /**
+         * LibraryOut
+         * @description A server the current user has connected to Humpback.
+         */
+        LibraryOut: {
+            /** Id */
+            id: number;
+            /** Machine Identifier */
+            machine_identifier: string;
+            /** Name */
+            name: string;
+            /** Is Owner */
+            is_owner: boolean;
+            /** Approved */
+            approved: boolean;
+            /** Connection Kind */
+            connection_kind: string;
+            /**
+             * Kind
+             * @description "plex": a Plex server; "own": the library of Humpback's own, read from the music folder, which everyone on the instance sees.
+             * @default plex
+             */
+            kind: string;
+            /** Music Section Keys */
+            music_section_keys: string[];
+            /** Last Connected At */
+            last_connected_at: string | null;
+            /**
+             * Shared
+             * @description Libraries shared with you by other servers: none are, or they're shown with your own as one library ("all"), or left out for now ("mine").
+             * @default none
+             * @enum {string}
+             */
+            shared: "none" | "all" | "mine";
+        };
         /** LibrarySearchOut */
         LibrarySearchOut: {
             /** Artists */
@@ -13455,6 +13490,14 @@ export interface components {
              * @default 10
              */
             artist_top_n: number;
+        };
+        /** LibrarySharedIn */
+        LibrarySharedIn: {
+            /**
+             * Shown
+             * @description True: everything. False: only your own server's music.
+             */
+            shown: boolean;
         };
         /** LibraryStatsOut */
         LibraryStatsOut: {
@@ -17618,6 +17661,13 @@ export interface components {
             /** Error */
             error: string | null;
         };
+        /** ProfileLibrary */
+        ProfileLibrary: {
+            /** Name */
+            name: string;
+            /** Is Owner */
+            is_owner: boolean;
+        };
         /** ProfileOut */
         ProfileOut: {
             /** Username */
@@ -17634,7 +17684,7 @@ export interface components {
              */
             joined_at: string;
             /** Servers */
-            servers: components["schemas"]["ProfileServer"][];
+            servers: components["schemas"]["ProfileLibrary"][];
             /** Scrobbles */
             scrobbles: number;
             /** First Listen At */
@@ -17661,13 +17711,6 @@ export interface components {
             rated_artists: number;
             /** Gigs */
             gigs: number;
-        };
-        /** ProfileServer */
-        ProfileServer: {
-            /** Name */
-            name: string;
-            /** Is Owner */
-            is_owner: boolean;
         };
         /**
          * PublicShareOut
@@ -19076,49 +19119,6 @@ export interface components {
         ServerNameIn: {
             /** Name */
             name: string;
-        };
-        /**
-         * ServerOut
-         * @description A server the current user has connected to Humpback.
-         */
-        ServerOut: {
-            /** Id */
-            id: number;
-            /** Machine Identifier */
-            machine_identifier: string;
-            /** Name */
-            name: string;
-            /** Is Owner */
-            is_owner: boolean;
-            /** Approved */
-            approved: boolean;
-            /** Connection Kind */
-            connection_kind: string;
-            /**
-             * Kind
-             * @description "plex": a Plex server; "own": the library of Humpback's own, read from the music folder, which everyone on the instance sees.
-             * @default plex
-             */
-            kind: string;
-            /** Music Section Keys */
-            music_section_keys: string[];
-            /** Last Connected At */
-            last_connected_at: string | null;
-            /**
-             * Shared
-             * @description Libraries shared with you by other servers: none are, or they're shown with your own as one library ("all"), or left out for now ("mine").
-             * @default none
-             * @enum {string}
-             */
-            shared: "none" | "all" | "mine";
-        };
-        /** ServerSharedIn */
-        ServerSharedIn: {
-            /**
-             * Shown
-             * @description True: everything. False: only your own server's music.
-             */
-            shown: boolean;
         };
         /** ServiceEnabledIn */
         ServiceEnabledIn: {
@@ -22453,7 +22453,7 @@ export interface operations {
             };
         };
     };
-    list_servers_api_libraries_get: {
+    list_libraries_api_libraries_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -22468,7 +22468,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ServerOut"][];
+                    "application/json": components["schemas"]["LibraryOut"][];
                 };
             };
         };
@@ -22578,7 +22578,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ServerOut"];
+                    "application/json": components["schemas"]["LibraryOut"];
                 };
             };
             /** @description Validation Error */
@@ -22603,7 +22603,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ServerSharedIn"];
+                "application/json": components["schemas"]["LibrarySharedIn"];
             };
         };
         responses: {
@@ -22613,7 +22613,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ServerOut"];
+                    "application/json": components["schemas"]["LibraryOut"];
                 };
             };
             /** @description Validation Error */
@@ -34063,7 +34063,7 @@ export interface operations {
             };
         };
     };
-    list_all_servers_api_admin_libraries_get: {
+    list_all_libraries_api_admin_libraries_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -34078,12 +34078,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AdminServerOut"][];
+                    "application/json": components["schemas"]["AdminLibraryOut"][];
                 };
             };
         };
     };
-    update_server_api_admin_libraries__library_id__put: {
+    update_library_api_admin_libraries__library_id__put: {
         parameters: {
             query?: never;
             header?: never;
@@ -34094,7 +34094,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AdminServerIn"];
+                "application/json": components["schemas"]["AdminLibraryIn"];
             };
         };
         responses: {
@@ -34104,7 +34104,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AdminServerOut"];
+                    "application/json": components["schemas"]["AdminLibraryOut"];
                 };
             };
             /** @description Validation Error */

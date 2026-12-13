@@ -821,7 +821,7 @@ async def _note(db: AsyncSession, library_id: int, **values: Any) -> None:
     await db.commit()
 
 
-async def import_server(
+async def import_library(
     db: AsyncSession, path: Path, server: Library, data_dir: Path | None = None
 ) -> int | None:
     """Match the results file's tracks to a server's and copy what's new. Returns how many of
@@ -982,7 +982,7 @@ async def read(db: AsyncSession, path: Path, data_dir: Path) -> dict[int, int]:
     if changed(path) is None:
         return done
     for server in list(await db.scalars(select(Library).order_by(Library.id))):
-        matched = await import_server(db, path, server, data_dir)
+        matched = await import_library(db, path, server, data_dir)
         if matched is not None:
             done[server.id] = matched
     return done

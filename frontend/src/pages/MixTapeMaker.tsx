@@ -17,7 +17,7 @@ import { ShareDialog } from '../components/ShareDialog'
 import { Tooltip } from '../components/Tooltip'
 import { Button, Help, Notice, Spinner } from '../components/ui'
 import { fieldClass } from '../components/looks'
-import { useLibraryServer } from '../components/useLibraryServer'
+import { useLibrary } from '../components/useLibrary'
 import {
   CD_S,
   DEFAULT_LOOK,
@@ -52,7 +52,7 @@ import { useFonts } from '../api/artwork'
  * it as they'll see it; then make the link to give it to someone.
  */
 export function MixTapeMakerPage() {
-  const { active, blocker } = useLibraryServer()
+  const { active, blocker } = useLibrary()
   const { id, mix } = useParams()
   const [params] = useSearchParams()
   if (blocker) return blocker

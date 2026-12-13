@@ -11,7 +11,7 @@ from sqlalchemy import and_, func, select
 
 from humpback.api.deps import DbDep, UserDep
 from humpback.api.routes.auth import load_preferences
-from humpback.api.routes.servers import get_connection
+from humpback.api.routes.libraries import get_connection
 from humpback.api.schemas import (
     ActivityPoint,
     CityListensOut,
@@ -202,7 +202,7 @@ async def choose_scrobbled(body: ScrobbledChoiceIn, db: DbDep, user: UserDep) ->
         if body.choice == "link":
             if body.library_id is None or body.item_key is None:
                 raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which artist?")
-            us = await get_connection(db, user, body.library_id)
+            conn = await get_connection(db, user, body.library_id)
             artist = await db.scalar(
                 select(Artist)
                 .join(
@@ -213,11 +213,11 @@ async def choose_scrobbled(body: ScrobbledChoiceIn, db: DbDep, user: UserDep) ->
                         UserItemState.item_key == Artist.item_key,
                     ),
                 )
-                .where(Artist.library_id == us.library_id, Artist.item_key == body.item_key)
+                .where(Artist.library_id == conn.library_id, Artist.item_key == body.item_key)
             )
             if artist is None:
                 raise HTTPException(status.HTTP_404_NOT_FOUND, "Artist not found")
-            library_id, item_key, to_key = us.library_id, artist.item_key, artist.name_key
+            library_id, item_key, to_key = conn.library_id, artist.item_key, artist.name_key
         values = {
             "name": body.name,
             "hidden": body.choice == "hide",
@@ -261,10 +261,10 @@ async def skips(
 ) -> SkipsOut:
     """Most skipped tracks or artists (from the plays noted as they played)."""
     period, _ = _period(range, tz)
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     threshold = load_preferences(user).skip_threshold
     found = await stats.skipped(
-        db, user.id, us.library_id, kind, period.start, period.end, threshold
+        db, user.id, conn.library_id, kind, period.start, period.end, threshold
     )
     return SkipsOut(
         threshold=threshold,
@@ -287,15 +287,15 @@ async def skip_rate(
     """The share of Plex plays skipped, and the artists skipped most often relative to how
     much they're played (only artists with a few plays, so one skip isn't 100%)."""
     period, _ = _period(range, tz)
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     threshold = load_preferences(user).skip_threshold
     skips, plays = await stats.skip_totals(
-        db, user.id, us.library_id, period.start, period.end, threshold
+        db, user.id, conn.library_id, period.start, period.end, threshold
     )
     artists = await stats.skipped(
         db,
         user.id,
-        us.library_id,
+        conn.library_id,
         "artist",
         period.start,
         period.end,

@@ -16,7 +16,7 @@ import {
   useReadOwnLibrary,
   useSections,
   useSelectSections,
-  useServers,
+  useLibraries,
 } from '../api/hooks'
 import { formatCount, formatRelative } from '../format'
 import { openImportWizard } from '../importWizard'
@@ -32,7 +32,7 @@ const KIND_LABEL: Record<string, string> = {
   relay: 'Plex relay (slow)',
 }
 
-export function SectionPicker({ server }: { server: Schemas['ServerOut'] }) {
+export function SectionPicker({ server }: { server: Schemas['LibraryOut'] }) {
   const sections = useSections(server.id)
   const select = useSelectSections(server.id)
 
@@ -100,7 +100,7 @@ function BringMine({ libraryId }: { libraryId: number }) {
   )
 }
 
-export function ConnectedServer({ server }: { server: Schemas['ServerOut'] }) {
+export function ConnectedServer({ server }: { server: Schemas['LibraryOut'] }) {
   const connect = useConnectServer()
   const disconnect = useDisconnectServer()
   const [ask, asking] = useConfirm()
@@ -186,7 +186,7 @@ export const ARTIST_PICTURES: { value: NonNullable<Schemas['OwnLibraryIn']['arti
 /** Humpback's own library: the music folder's files, by their tags, with no Plex in
  * between. An admin points it at the folder and has it read; everyone here sees it.
  * (Its covers and artists' pictures are `OwnLibraryCard`'s.) */
-export function OwnFolderCard({ server, title }: { server?: Schemas['ServerOut']; title?: string }) {
+export function OwnFolderCard({ server, title }: { server?: Schemas['LibraryOut']; title?: string }) {
   const admin = Boolean(useMe().data?.is_admin)
   const library = useOwnLibrary(admin)
   const read = useReadOwnLibrary()
@@ -384,7 +384,7 @@ function ConnectPlex() {
  * connected, the rest is on Settings → Plex, which they then have). */
 export function FromPlexCard() {
   const me = useMe().data
-  const connected = (useServers().data ?? []).some((s) => s.kind !== 'own')
+  const connected = (useLibraries().data ?? []).some((s) => s.kind !== 'own')
   if (!me || me.is_admin) return null
   return (
     <Card title="From Plex">
@@ -462,8 +462,8 @@ export function AvailableServers() {
 
 /** The servers you've connected, and yours to connect. `firstRun`: as the page a new person
  * starts on; `bare`: without a heading (in the Get started window, which has its own). */
-export function ServersPage({ firstRun = false, bare = false }: { firstRun?: boolean; bare?: boolean }) {
-  const servers = useServers()
+export function LibrariesPage({ firstRun = false, bare = false }: { firstRun?: boolean; bare?: boolean }) {
+  const servers = useLibraries()
 
   return (
     <>

@@ -6,7 +6,7 @@ import { Tooltip } from '../components/Tooltip'
 import { NavLink } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
 import { useLibrarySettings, useMe, usePopularityPreview, useSetPreferences, useUpdateLibrarySettings } from '../api/hooks'
-import { useActiveServer } from '../api/library'
+import { useActiveLibrary } from '../api/library'
 import { fontPreviewUrl, useEditFonts, useFanartKey, useFontCatalogue, useFonts, useSetFanartKey, type FontGroupName } from '../api/artwork'
 import { Segmented } from '../components/Segmented'
 import { ArtworkSummaryCard } from '../components/FileArtwork'
@@ -491,7 +491,7 @@ function LibrarySettingsForm({ initial }: { initial: Settings }) {
 }
 
 function RankingPreview({ artistTopN, changed }: { artistTopN: number; changed: boolean }) {
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
   const deferredN = useDeferredValue(artistTopN)
   const preview = usePopularityPreview(active?.id ?? null, deferredN)
 

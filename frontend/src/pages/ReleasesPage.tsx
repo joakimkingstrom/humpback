@@ -23,7 +23,7 @@ import { Select } from '../components/Select'
 import { Button, Card, Chip, Notice, Spinner } from '../components/ui'
 import { fieldClass } from '../components/looks'
 import { Tooltip } from '../components/Tooltip'
-import { useLibraryServer } from '../components/useLibraryServer'
+import { useLibrary } from '../components/useLibrary'
 import { useCoverSize, type CoverSize } from '../coverSize'
 import { formatCount } from '../format'
 
@@ -212,7 +212,7 @@ function useGrid(): string {
 
 /** Library → Explore → New releases, Upcoming releases, and Missing: what's new and coming from your artists, and what's missing from the library. */
 export function ReleasesPage({ part = 'new' }: { part?: ReleasesPart }) {
-  const { active, blocker } = useLibraryServer()
+  const { active, blocker } = useLibrary()
   const [params] = useSearchParams()
   const [settings, saveSettings] = useReleaseSettings()
   const kinds = settings.kinds.length ? settings.kinds : DEFAULT_SETTINGS.kinds

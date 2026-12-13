@@ -1,6 +1,6 @@
 import { Link, useSearchParams } from 'react-router'
 import { errorMessage } from '../api/client'
-import { useActiveServer } from '../api/library'
+import { useActiveLibrary } from '../api/library'
 import { useListenSummary } from '../api/listens'
 import { usePlaceDetail, usePlaces, type MapArea } from '../api/stats'
 import { ListensMap } from '../components/ListensMap'
@@ -31,7 +31,7 @@ export function MapPage() {
   const area = areaFrom(params)
   const summary = useListenSummary()
   const places = usePlaces(range)
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
 
   const go = (next: MapArea, nextRange = range) => {
     const query: Record<string, string> = { range: nextRange }

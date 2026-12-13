@@ -57,11 +57,11 @@ async def sonic_path(start: int, end: int, own: OwnEars | None) -> list[int]:
     return (await own.path(start, end) or []) if own is not None else []
 
 
-def _seen(us: LibraryConnection, user_id: int) -> Any:
+def _seen(conn: LibraryConnection, user_id: int) -> Any:
     """The tracks the person can see: in their libraries, and their token can see them."""
     return and_(
-        Track.library_id == us.library_id,
-        Track.section_key.in_(us.music_section_keys),
+        Track.library_id == conn.library_id,
+        Track.section_key.in_(conn.music_section_keys),
         select(UserItemState.item_key)
         .where(
             UserItemState.user_id == user_id,
@@ -73,7 +73,7 @@ def _seen(us: LibraryConnection, user_id: int) -> Any:
 
 
 async def _tracks(
-    db: AsyncSession, us: LibraryConnection, user_id: int, keys: Sequence[int]
+    db: AsyncSession, conn: LibraryConnection, user_id: int, keys: Sequence[int]
 ) -> dict[int, tuple[Track, int | None]]:
     """These tracks (those the person can see), each with its album's year."""
     if not keys:
@@ -84,7 +84,7 @@ async def _tracks(
             Album,
             and_(Album.library_id == Track.library_id, Album.item_key == Track.album_item_key),
         )
-        .where(_seen(us, user_id), Track.item_key.in_(list(keys)))
+        .where(_seen(conn, user_id), Track.item_key.in_(list(keys)))
     )
     return {t.item_key: (t, year) for t, year in rows.all()}
 
@@ -109,7 +109,7 @@ SAME_ARTIST = 0.3
 async def guest_songs(
     db: AsyncSession,
     client: AnyClient,
-    us: LibraryConnection,
+    conn: LibraryConnection,
     user_id: int,
     dj: GuestDj,
     after: int,
@@ -122,7 +122,7 @@ async def guest_songs(
     """The DJ's tracks to go right after `after` (one of yours that just started). `bridge`:
     the most and fewest the bridge puts in (the person's setting)."""
     rng = rng or random.Random()  # noqa: S311 - picking tracks, not secrets
-    known = await _tracks(db, us, user_id, [after])
+    known = await _tracks(db, conn, user_id, [after])
     if after not in known:
         return DjAnswer([])
     track, _ = known[after]
@@ -135,8 +135,8 @@ async def guest_songs(
 
     # Spread: what was heard lately, and artists already in the queue (or this one's), less
     # likely; a hit leaning rather than deciding (popular=True).
-    lately = await heard_lately(db, us, user_id)
-    queued = await _tracks(db, us, user_id, list(avoid)[-40:])
+    lately = await heard_lately(db, conn, user_id)
+    queued = await _tracks(db, conn, user_id, list(avoid)[-40:])
     artists = {t.artist_item_key for t, _ in queued.values()} | {track.artist_item_key}
 
     def weight(t: Track) -> float:
@@ -148,7 +148,7 @@ async def guest_songs(
     if next_key in await nearest(after, own):
         return DjAnswer(close=True)  # (close enough: no bridge needed)
     path = await sonic_path(after, next_key, own)
-    found = await _tracks(db, us, user_id, path)
+    found = await _tracks(db, conn, user_id, path)
     on = [found[k][0] for k in path if k in found and fresh(found[k][0])]
     n = bridge_length(len(on), *bridge)
     if on and n == 0:

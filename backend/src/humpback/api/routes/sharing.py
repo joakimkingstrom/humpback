@@ -30,9 +30,9 @@ from humpback.api.deps import (
     UserDep,
 )
 from humpback.api.ratelimit import rate_limit
+from humpback.api.routes.libraries import connection_client, get_connection, playing_client
 from humpback.api.routes.player import stream_converted, stream_file
 from humpback.api.routes.previews import visible_track
-from humpback.api.routes.servers import get_connection, playing_client, server_client
 from humpback.api.schemas import (
     ListenedIn,
     MixLook,
@@ -153,7 +153,7 @@ async def make_share(
     """A public link to an album or a song of the user's."""
     if not _out(settings, await sharing.get_settings(db)).enabled:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Public links are off")
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     songs: list[int] | None = None
     picture: bytes | None = None
     if body.kind in ("tape", "cd"):
@@ -163,29 +163,29 @@ async def make_share(
             )
         if body.item_key:  # (made from a playlist; 0: from scratch)
             playlist = await db.get(Playlist, body.item_key)
-            if playlist is None or playlist.connection_id != us.id:
+            if playlist is None or playlist.connection_id != conn.id:
                 raise HTTPException(status.HTTP_404_NOT_FOUND, "Playlist not found")
-        songs = await mix_songs(db, user, us, body.kind, body.songs, body.look.side_a)
+        songs = await mix_songs(db, user, conn, body.kind, body.songs, body.look.side_a)
         picture = await mix_picture(body.picture) if body.picture else None
         title, subtitle = body.look.title, body.look.note or None
     elif body.kind == "album":
-        state, cond, where = visible(Album, user.id, us)
+        state, cond, where = visible(Album, user.id, conn)
         album = await db.scalar(
             select(Album).join(state, cond).where(*where, Album.item_key == body.item_key)
         )
         if album is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Album not found")
-        title, subtitle = album.title, await _artist(db, us.library_id, album.artist_item_key)
+        title, subtitle = album.title, await _artist(db, conn.library_id, album.artist_item_key)
     else:
-        track = await visible_track(db, user, us, body.item_key)
+        track = await visible_track(db, user, conn, body.item_key)
         title = track.title
-        subtitle = track.original_title or await _artist(db, us.library_id, track.artist_item_key)
+        subtitle = track.original_title or await _artist(db, conn.library_id, track.artist_item_key)
     token = sharing.new_token()
     link = ShareLink(
         token_hash=sharing.token_hash(token),
         token_enc=sharing.seal_token(cipher, token),
         user_id=user.id,
-        connection_id=us.id,
+        connection_id=conn.id,
         kind=body.kind,
         item_key=body.item_key,
         title=title,
@@ -203,7 +203,7 @@ async def make_share(
 async def mix_songs(
     db: AsyncSession,
     user: User,
-    us: LibraryConnection,
+    conn: LibraryConnection,
     kind: str,
     keys: list[int],
     side_a: int | None = None,
@@ -211,7 +211,7 @@ async def mix_songs(
     """A mix's songs, each one the maker can see, once, and all of them fitting on it."""
     if len(set(keys)) != len(keys):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A track is on it twice")
-    state, cond, where = visible(Track, user.id, us)
+    state, cond, where = visible(Track, user.id, conn)
     found = dict(
         (
             await db.execute(
@@ -326,15 +326,15 @@ async def _live(
         raise gone
     if link.expires_at is not None and link.expires_at <= dt.datetime.now(dt.UTC):
         raise gone
-    us = await db.get(LibraryConnection, link.connection_id)
-    if us is None:
+    conn = await db.get(LibraryConnection, link.connection_id)
+    if conn is None:
         raise gone
-    return link, us
+    return link, conn
 
 
-async def _tracks(db: AsyncSession, link: ShareLink, us: LibraryConnection) -> list[Track]:
+async def _tracks(db: AsyncSession, link: ShareLink, conn: LibraryConnection) -> list[Track]:
     """Its songs, as its maker can see them (an album's in order, a mix's as it was made)."""
-    state, cond, where = visible(Track, link.user_id, us)
+    state, cond, where = visible(Track, link.user_id, conn)
     if link.songs is not None:
         rows = await db.scalars(
             select(Track).join(state, cond).where(*where, Track.item_key.in_(link.songs))
@@ -355,8 +355,8 @@ async def _tracks(db: AsyncSession, link: ShareLink, us: LibraryConnection) -> l
 async def public_share(
     token: str, request: Request, response: Response, db: DbDep, settings: SettingsDep
 ) -> PublicShareOut:
-    link, us = await _live(db, settings, token)
-    tracks = await _tracks(db, link, us)
+    link, conn = await _live(db, settings, token)
+    tracks = await _tracks(db, link, conn)
     if not tracks:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This link doesn't work any more")
     # Opened: for its maker's numbers (who by country, not by address).
@@ -368,12 +368,12 @@ async def public_share(
     year = None
     album_key = link.item_key if link.kind == "album" else tracks[0].album_item_key
     if album_key is not None and link.songs is None:
-        album = await db.get(Album, (us.library_id, album_key))
+        album = await db.get(Album, (conn.library_id, album_key))
         year = album.year if album else None
     by = await db.get(User, link.user_id)
     response.headers.update(PUBLIC)
     if link.songs is not None:  # a mix: each song's own artist
-        artists = await _artists(db, us.library_id, tracks)
+        artists = await _artists(db, conn.library_id, tracks)
         return PublicShareOut(
             kind=link.kind,
             title=link.title,
@@ -468,7 +468,7 @@ async def public_cover(
     cipher: CipherDep,
     size: Annotated[int, Query(ge=64, le=1600)] = 800,
 ) -> RawResponse:
-    link, us = await _live(db, settings, token)
+    link, conn = await _live(db, settings, token)
     if link.songs is not None:  # a mix: its own picture, if it has one
         picture = await db.scalar(
             select(ShareLink).options(undefer(ShareLink.picture)).where(ShareLink.id == link.id)
@@ -477,12 +477,12 @@ async def public_cover(
             raise HTTPException(status.HTTP_404_NOT_FOUND, "No picture")
         return RawResponse(picture.picture, media_type="image/jpeg", headers=PUBLIC)
     if link.kind == "album":
-        album = await db.get(Album, (us.library_id, link.item_key))
+        album = await db.get(Album, (conn.library_id, link.item_key))
         thumb = album.thumb if album else None
     else:
-        track = await db.get(Track, (us.library_id, link.item_key))
+        track = await db.get(Track, (conn.library_id, link.item_key))
         album = (
-            await db.get(Album, (us.library_id, track.album_item_key))
+            await db.get(Album, (conn.library_id, track.album_item_key))
             if track and track.album_item_key
             else None
         )
@@ -490,7 +490,7 @@ async def public_cover(
     if not thumb:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No cover")
     try:
-        body, media_type = await server_client(us, cipher, settings, http).photo(thumb, size)
+        body, media_type = await connection_client(conn, cipher, settings, http).photo(thumb, size)
     except LibraryError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No cover") from exc
     return RawResponse(body, media_type=media_type, headers=PUBLIC)
@@ -508,9 +508,9 @@ async def public_stream(
 ) -> StreamingResponse:
     """A song on the link, in ranges (listening, not a file to save): within the link's
     bandwidth a day."""
-    link, us = await _live(db, settings, token)
+    link, conn = await _live(db, settings, token)
     limits = await sharing.get_settings(db)
-    tracks = await _tracks(db, link, us)
+    tracks = await _tracks(db, link, conn)
     if not 0 <= n < len(tracks):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such track")
     if sharing.over_bandwidth(link, limits.bandwidth_mb):
@@ -523,7 +523,7 @@ async def public_stream(
     await release(db)  # (converting, and Plex answering, can take a while)
 
     # A stranger's listening isn't the maker's (no play). Above the admin's cap, converted.
-    client = playing_client(us, cipher, settings, http)
+    client = playing_client(conn, cipher, settings, http)
     target = transcode.capped(tracks[n], limits.quality)
     if target is not None:
         resp = await stream_converted(settings, client, tracks[n], target, byte_range)

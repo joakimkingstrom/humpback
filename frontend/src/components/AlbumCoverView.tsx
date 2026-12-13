@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { errorMessage } from '../api/client'
 import { useAlbumCover } from '../api/albumCovers'
-import { imageUrl, libraryKeys, useActiveServer } from '../api/library'
+import { imageUrl, libraryKeys, useActiveLibrary } from '../api/library'
 import { useReducedMotion } from '../motion'
 import { CoverEditor } from '../pages/AlbumCoversPage'
 import { Dialog } from './Dialog'
@@ -34,7 +34,7 @@ export function AlbumCoverView({
 }) {
   const [open, setOpen] = useState(false)
   const [finding, setFinding] = useState(false)
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
   const owner = active?.is_owner ?? false
   if (!album.thumb && !album.video) return <>{children}</>
   const close = () => {

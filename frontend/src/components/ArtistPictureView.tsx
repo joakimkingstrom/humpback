@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { useMe } from '../api/hooks'
 import { useArtworkArtist } from '../api/artwork'
 import { errorMessage } from '../api/client'
-import { imageUrl, libraryKeys, useActiveServer } from '../api/library'
+import { imageUrl, libraryKeys, useActiveLibrary } from '../api/library'
 import { ArtistEditor } from '../pages/ArtworkPage'
 import { Dialog } from './Dialog'
 import { Button, Notice, Spinner } from './ui'
@@ -29,7 +29,7 @@ export function ArtistPictureView({
 }) {
   const [open, setOpen] = useState(false)
   const [finding, setFinding] = useState(false)
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
   const owner = active?.is_owner ?? false
   if (!artist.thumb && !owner) return <>{children}</>
   const close = () => {

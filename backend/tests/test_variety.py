@@ -51,8 +51,10 @@ async def test_heard_lately(app: FastAPI, plex: FakePlex) -> None:
     now = dt.datetime(2026, 12, 4, 12, tzinfo=dt.UTC)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
-        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
-        assert us is not None and user_id is not None
+        conn = await db.scalar(
+            select(LibraryConnection).where(LibraryConnection.user_id == user_id)
+        )
+        assert conn is not None and user_id is not None
         for key, days in ((300, 1), (301, 5), (302, 10), (303, 40)):
             await db.execute(
                 update(UserItemState)
@@ -65,7 +67,7 @@ async def test_heard_lately(app: FastAPI, plex: FakePlex) -> None:
             .values(last_listened_at=now - dt.timedelta(hours=6))
         )
         await db.commit()
-        lately = await heard_lately(db, us, user_id, now=now)
+        lately = await heard_lately(db, conn, user_id, now=now)
     assert lately[300] < lately[301] < lately[302] < 1
     assert lately[304] == lately[300]  # (a listen in the history counts too)
     assert 303 not in lately  # (over a fortnight ago)

@@ -22,8 +22,8 @@ async def library_matcher(db: AsyncSession, user_id: int) -> Matcher:
         await db.scalars(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
     )
     merged: dict[str, Followed] = {}
-    for us in servers:
-        state, cond, where = visible(Artist, user_id, us)
+    for conn in servers:
+        state, cond, where = visible(Artist, user_id, conn)
         rows = await db.execute(
             select(Artist.title, Artist.library_id, Artist.item_key).join(state, cond).where(*where)
         )

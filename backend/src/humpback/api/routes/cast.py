@@ -21,9 +21,9 @@ from humpback.api.deps import (
     UserDep,
 )
 from humpback.api.ratelimit import rate_limit
+from humpback.api.routes.libraries import connection_client, get_connection, playing_client
 from humpback.api.routes.player import AUDIO_TYPES, serve_file, stream_file
 from humpback.api.routes.previews import visible_track
-from humpback.api.routes.servers import get_connection, playing_client, server_client
 from humpback.config import Settings
 from humpback.db import release
 from humpback.db.models import Album, Artist, LibraryConnection, Track, User
@@ -100,12 +100,14 @@ async def cast_media(
 ) -> CastMediaOut:
     """A song's links for a Chromecast, at the address the app was opened at (the Chromecast
     fetches them itself, so that address has to be one it can reach)."""
-    us = await get_connection(db, user, library_id)
-    track = await visible_track(db, user, us, body.item_key)
-    token = casting.sign(settings, us.id, track.item_key)
+    conn = await get_connection(db, user, library_id)
+    track = await visible_track(db, user, conn, body.item_key)
+    token = casting.sign(settings, conn.id, track.item_key)
     base = str(request.base_url).rstrip("/")
     album = (
-        await db.get(Album, (us.library_id, track.album_item_key)) if track.album_item_key else None
+        await db.get(Album, (conn.library_id, track.album_item_key))
+        if track.album_item_key
+        else None
     )
     suffix = (track.part_key or "").rsplit(".", 1)[-1].lower()
     return CastMediaOut(
@@ -122,11 +124,11 @@ async def _song(
     gone = HTTPException(status.HTTP_404_NOT_FOUND, "This link doesn't work any more")
     if found is None:
         raise gone
-    us = await db.get(LibraryConnection, found[0])
-    user = await db.get(User, us.user_id) if us else None
-    if us is None or user is None:
+    conn = await db.get(LibraryConnection, found[0])
+    user = await db.get(User, conn.user_id) if conn else None
+    if conn is None or user is None:
         raise gone
-    return us, user, await visible_track(db, user, us, found[1])
+    return conn, user, await visible_track(db, user, conn, found[1])
 
 
 @public_router.get("/s/{token}", response_class=StreamingResponse)
@@ -139,10 +141,10 @@ async def cast_stream(
     cipher: CipherDep,
 ) -> StreamingResponse:
     """The song, for a Chromecast, in ranges."""
-    us, _, track = await _song(db, settings, token)
+    conn, _, track = await _song(db, settings, token)
     await release(db)
     resp = await stream_file(
-        playing_client(us, cipher, settings, http), track, request.headers.get("range"), None
+        playing_client(conn, cipher, settings, http), track, request.headers.get("range"), None
     )
     resp.headers.update({"X-Robots-Tag": "noindex, nofollow", "Access-Control-Allow-Origin": "*"})
     return resp
@@ -162,15 +164,17 @@ async def cast_cover(
     size: Annotated[int, Query(ge=64, le=1600)] = 1200,
 ) -> RawResponse:
     """The song's cover, for a Chromecast."""
-    us, _, track = await _song(db, settings, token)
+    conn, _, track = await _song(db, settings, token)
     album = (
-        await db.get(Album, (us.library_id, track.album_item_key)) if track.album_item_key else None
+        await db.get(Album, (conn.library_id, track.album_item_key))
+        if track.album_item_key
+        else None
     )
     thumb = (album.thumb if album else None) or track.thumb
     if not thumb:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No cover")
     try:
-        body, media_type = await server_client(us, cipher, settings, http).photo(thumb, size)
+        body, media_type = await connection_client(conn, cipher, settings, http).photo(thumb, size)
     except LibraryError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No cover") from exc
     return RawResponse(
@@ -195,9 +199,9 @@ async def airplay_grant(
     library_id: int, request: Request, db: DbDep, user: UserDep, settings: SettingsDep
 ) -> AirPlayOut:
     """A key for the Apple TV to fetch the person's tracks as now-playing screens with."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     base = str(request.base_url).rstrip("/")
-    return AirPlayOut(base=f"{base}/api/cast/tv/{casting.sign_grant(settings, us.id)}")
+    return AirPlayOut(base=f"{base}/api/cast/tv/{casting.sign_grant(settings, conn.id)}")
 
 
 @public_router.get("/tv/{grant}/{item_key}.mp4", response_class=StreamingResponse)
@@ -213,21 +217,23 @@ async def airplay_screen(
 ) -> StreamingResponse:
     """A track as a still now-playing video, for an Apple TV, in ranges."""
     found = casting.verify_grant(settings, grant)
-    us = await db.get(LibraryConnection, found) if found is not None else None
-    user = await db.get(User, us.user_id) if us else None
-    if us is None or user is None:
+    conn = await db.get(LibraryConnection, found) if found is not None else None
+    user = await db.get(User, conn.user_id) if conn else None
+    if conn is None or user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This link doesn't work any more")
-    track = await visible_track(db, user, us, item_key)
+    track = await visible_track(db, user, conn, item_key)
     album = (
-        await db.get(Album, (us.library_id, track.album_item_key)) if track.album_item_key else None
+        await db.get(Album, (conn.library_id, track.album_item_key))
+        if track.album_item_key
+        else None
     )
     artist = (
-        await db.get(Artist, (us.library_id, track.artist_item_key))
+        await db.get(Artist, (conn.library_id, track.artist_item_key))
         if track.artist_item_key
         else None
     )
     await release(db)  # (the cover from Plex, then the video made: seconds, the first time)
-    client = playing_client(us, cipher, settings, http)
+    client = playing_client(conn, cipher, settings, http)
     cover: bytes | None = None
     if thumb := (album.thumb if album else None) or track.thumb:
         try:

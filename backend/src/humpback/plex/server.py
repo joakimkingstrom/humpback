@@ -301,7 +301,7 @@ def writable(client: AnyClient) -> LibraryClient:
 def client_for(
     settings: Settings,
     http: httpx.AsyncClient,
-    us: LibraryConnection,
+    conn: LibraryConnection,
     cipher: TokenCipher | None = None,
 ) -> AnyClient:
     """A client for a person's connection to a library: Humpback's own (humpback.library_client),
@@ -309,11 +309,11 @@ def client_for(
     DecryptionError if the token can't be read (APP_SECRET_KEY changed): the server has to
     be connected again. For a library of Humpback's own there's no Plex to talk to: what
     stands in for it (humpback.library_client)."""
-    if us.connection_kind == "own":
+    if conn.connection_kind == "own":
         from humpback.library_client import LibraryClient
 
-        return LibraryClient(settings, http, us.library_id, us.user_id)
+        return LibraryClient(settings, http, conn.library_id, conn.user_id)
     token = (cipher or token_cipher(settings)).decrypt(
-        us.access_token_enc, purpose="user_server.access_token"
+        conn.access_token_enc, purpose="user_server.access_token"
     )
-    return PlexClient(settings, http, us.connection_uri, token)
+    return PlexClient(settings, http, conn.connection_uri, token)

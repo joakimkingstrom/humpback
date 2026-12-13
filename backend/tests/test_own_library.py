@@ -478,7 +478,7 @@ async def test_plex_only_jobs_leave_it_alone(app: FastAPI, plex: FakePlex, folde
     async with get_sessionmaker()() as db:
         own = await own_library.find(db)
         assert own is not None
-        assert all(us.library_id != own.id for us in await capture_connections(db))
+        assert all(conn.library_id != own.id for conn in await capture_connections(db))
     runs = await _rows(
         "SELECT count(*) FROM sync_runs r JOIN library_connections us ON us.id = r.connection_id"
         " WHERE us.connection_kind = 'own'"
@@ -871,7 +871,7 @@ def test_tracks_pair_by_their_files_first() -> None:
     from humpback import own_import
     from humpback.db.models import Library
 
-    plex = Library(plex_path_prefix="/data/music", local_path_prefix="/music")
+    plex = Library(library_path_prefix="/data/music", local_path_prefix="/music")
     theirs = [
         (1, "/data/music/A/One.flac", "a", "one", "Album", 10, 20),
         (2, "/data/music/A/Two.flac", "a", "two", "Album", 10, 20),

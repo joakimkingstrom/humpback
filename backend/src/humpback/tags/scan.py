@@ -608,9 +608,9 @@ async def places(db: AsyncSession, server: Library, only: int | None = None) -> 
     """The folders a scan of a server reads: its music folders (or the one asked for), or a
     Plex server's mapped one."""
     if server.kind != own_library.KIND:
-        if not (server.plex_path_prefix and server.local_path_prefix):
+        if not (server.library_path_prefix and server.local_path_prefix):
             return []
-        return [Place(None, server.local_path_prefix, server.plex_path_prefix)]
+        return [Place(None, server.local_path_prefix, server.library_path_prefix)]
     return [
         Place(folder.id, folder.path, folder.path)
         for folder in await music_folders.of(db, server.id)

@@ -72,13 +72,13 @@ def arc_energy(elapsed_s: float) -> int:
 
 
 async def _pool(
-    db: AsyncSession, us: LibraryConnection, user_id: int, spec: StationSpec
+    db: AsyncSession, conn: LibraryConnection, user_id: int, spec: StationSpec
 ) -> tuple[list[Song], dict[int, Mix]]:
     """The source's songs (with their energy), and the key and tempo of those that have been
     analysed, kept a few minutes."""
     src = spec.source
     whole = src.kind in ("library", "artist", "album", "song")
-    key = (user_id, us.id, "library" if whole else src.kind, None if whole else src.ref)
+    key = (user_id, conn.id, "library" if whole else src.kind, None if whole else src.ref)
     hit = _pools.get(key)
     if hit and time.monotonic() - hit[0] < POOL_TTL:
         return hit[1], hit[2]
@@ -90,16 +90,16 @@ async def _pool(
         d = Definition(long_unheard=True)
     else:
         playlist = await db.scalar(
-            select(Playlist).where(Playlist.id == src.ref, Playlist.connection_id == us.id)
+            select(Playlist).where(Playlist.id == src.ref, Playlist.connection_id == conn.id)
         )
         if playlist is None:
             return [], {}
         d = Definition.model_validate(playlist.definition)
     songs = await matching_songs(
-        db, user_id=user_id, library_id=us.library_id, sections=us.music_section_keys, d=d
+        db, user_id=user_id, library_id=conn.library_id, sections=conn.music_section_keys, d=d
     )
-    await add_sound(db, us.library_id, songs, own=True)
-    found = await mixes(db, us.library_id, [s.item_key for s in songs])
+    await add_sound(db, conn.library_id, songs, own=True)
+    found = await mixes(db, conn.library_id, [s.item_key for s in songs])
     _pools[key] = (time.monotonic(), songs, found)
     if len(_pools) > 64:  # (an old one goes)
         _pools.pop(next(iter(_pools)))
@@ -119,7 +119,7 @@ async def _having(db: AsyncSession, library_id: int, name: str) -> dict[int, flo
 
 
 async def _left_out(
-    db: AsyncSession, us: LibraryConnection, spec: StationSpec
+    db: AsyncSession, conn: LibraryConnection, spec: StationSpec
 ) -> tuple[set[int], set[int]]:
     """Artists left out, and the albums and artists carrying a left-out genre, style or mood."""
     artists = {x.key for x in spec.left_out if x.kind == "artist"}
@@ -130,7 +130,7 @@ async def _left_out(
             text(
                 "SELECT item_key FROM item_tags WHERE library_id = :server AND tag_id = ANY(:tags)"
             ),
-            {"server": us.library_id, "tags": tags},
+            {"server": conn.library_id, "tags": tags},
         )
         tagged = {int(r[0]) for r in rows.all()}
     return artists, tagged
@@ -161,7 +161,7 @@ def _choose(
 async def next_songs(
     db: AsyncSession,
     client: AnyClient,
-    us: LibraryConnection,
+    conn: LibraryConnection,
     user_id: int,
     spec: StationSpec,
     history: list[int],
@@ -174,19 +174,19 @@ async def next_songs(
     """The next `count` songs for the station (more when the DJ adds songs to lead the way;
     `bridge`: the fewest and most the bridge puts in, the person's setting)."""
     rng = rng or random.Random()  # noqa: S311 - picking songs, not secrets
-    songs, mix = await _pool(db, us, user_id, spec)
+    songs, mix = await _pool(db, conn, user_id, spec)
     more: dict[int, float] = {}
     if spec.instrument:
-        has = await _having(db, us.library_id, spec.instrument.name)
+        has = await _having(db, conn.library_id, spec.instrument.name)
         least = sonic_instruments.MUCH[spec.instrument.much]
         songs = [s for s in songs if has.get(s.item_key, 0.0) >= least]
         # More of the instrument, likelier: twice as likely all through as with a touch.
         more = {s.item_key: 1.0 + has[s.item_key] for s in songs}
     for out_of in spec.without:
-        has = await _having(db, us.library_id, out_of.name)
+        has = await _having(db, conn.library_id, out_of.name)
         most = sonic_instruments.MUCH[out_of.much]
         songs = [s for s in songs if has.get(s.item_key, 0.0) < most]
-    artists_out, tagged = await _left_out(db, us, spec)
+    artists_out, tagged = await _left_out(db, conn, spec)
     allowed = [
         s
         for s in songs
@@ -214,7 +214,7 @@ async def next_songs(
         seen_titles.add((s.artist_key, s.title.lower()))
         out.append(RadioSong(item_key=s.item_key, title=s.title, artist=s.artist, bridge=bridge))
 
-    lately = await heard_lately(db, us, user_id)
+    lately = await heard_lately(db, conn, user_id)
     if more:  # (the two leans travel together: each is how likely a track is, of its own)
         lately = {key: lean * lately.get(key, 1.0) for key, lean in more.items()}
 

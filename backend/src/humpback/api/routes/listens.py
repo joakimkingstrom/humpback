@@ -249,18 +249,18 @@ async def plex_capture_status(db: DbDep, user: UserDep) -> list[PlexCaptureOut]:
         ).all()
     )
     out = []
-    for us in own:
+    for conn in own:
         owner = (
-            us
-            if us.is_owner
+            conn
+            if conn.is_owner
             else await db.scalar(
                 select(LibraryConnection).where(
-                    LibraryConnection.library_id == us.library_id,
+                    LibraryConnection.library_id == conn.library_id,
                     LibraryConnection.is_owner.is_(True),
                 )
             )
         )
-        reader = owner or us
+        reader = owner or conn
         cursors = list(
             await db.scalars(select(HistoryCursor).where(HistoryCursor.connection_id == reader.id))
         )
@@ -269,8 +269,8 @@ async def plex_capture_status(db: DbDep, user: UserDep) -> list[PlexCaptureOut]:
         complete = bool(sections) and len(current) == len(sections)
         out.append(
             PlexCaptureOut(
-                library_id=us.library_id,
-                server_name=us.server.name,
+                library_id=conn.library_id,
+                server_name=conn.server.name,
                 via_owner=owner is not None,
                 checked_at=(
                     min((c.last_run_at for c in current if c.last_run_at), default=None)
@@ -279,7 +279,7 @@ async def plex_capture_status(db: DbDep, user: UserDep) -> list[PlexCaptureOut]:
                 ),
                 backfilled=complete and all(c.backfilled_at for c in current),
                 error=next((c.last_error for c in current if c.last_error), None),
-                listens=counts.get(us.library_id, 0),
+                listens=counts.get(conn.library_id, 0),
             )
         )
     return out

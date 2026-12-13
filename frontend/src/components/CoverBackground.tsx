@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useId, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { api, unwrap, type Schemas } from '../api/client'
-import { imageUrl, useActiveServer } from '../api/library'
+import { imageUrl, useActiveLibrary } from '../api/library'
 import { useReducedMotion, useRoomForBackgrounds } from '../motion'
 import { Artwork } from './library'
 import { Tooltip } from './Tooltip'
@@ -39,7 +39,7 @@ function drift(n: number) {
  * for less motion, or the window is phone-sized.
  */
 export function CoverBackground({ theme, settings }: { theme: Theme; settings: BackgroundSettings | undefined }) {
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
   const reduced = useReducedMotion()
   const mode = settings?.mode ?? 'off'
   const family = settings?.family ?? 'blue'

@@ -37,7 +37,7 @@ import {
   useArtistSoundsLike,
   useArtistsAhead,
   useAlbumIndex,
-  useActiveServer,
+  useActiveLibrary,
   useAlbumWindow,
   useArtistIndex,
   useArtistWindow,
@@ -52,7 +52,7 @@ import { ColumnChart } from '../components/charts'
 import { Artwork } from '../components/library'
 import { BandMembers } from '../components/BandMembers'
 import { RateStars } from '../components/RateStars'
-import { useLibraryServer } from '../components/useLibraryServer'
+import { useLibrary } from '../components/useLibrary'
 import { AlbumFiles, ArtistFiles } from '../components/MusicFiles'
 import { ArtistNfo } from '../components/NfoCards'
 import { TagHistory } from '../components/TagEditor'
@@ -87,13 +87,13 @@ export function LibraryPage() {
 
 /** Library → Artists: searchable, and filtered by genre, style, or mood. */
 export function LibraryArtistsPage() {
-  const { active, blocker } = useLibraryServer()
+  const { active, blocker } = useLibrary()
   return blocker ?? <ArtistsView libraryId={active!.id} />
 }
 
 /** Library → Albums: searchable by album or artist, filtered by tag and release type. */
 export function LibraryAlbumsPage() {
-  const { active, blocker } = useLibraryServer()
+  const { active, blocker } = useLibrary()
   return blocker ?? <AlbumsView libraryId={active!.id} />
 }
 
@@ -1193,7 +1193,7 @@ function AppearsOn({ libraryId, artistKey, size }: { libraryId: number; artistKe
 }
 
 export function ArtistPage() {
-  const { blocker, active } = useLibraryServer()
+  const { blocker, active } = useLibrary()
   const key = Number(useParams().key)
   const play = usePlayMode()
   if (blocker) return blocker
@@ -1288,7 +1288,7 @@ function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist: HeroA
   const playerSettings = usePlayerSettings()
   const savePreferences = useSetPreferences()
   const start = playerSettings.artist_hero
-  const owner = useActiveServer().active?.is_owner === true
+  const owner = useActiveLibrary().active?.is_owner === true
   // (An element in state: it's there only once there's a picture.)
   const [box, setBox] = useState<HTMLDivElement | null>(null)
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null)
@@ -1607,7 +1607,7 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
   const gigs = useArtistGigs(libraryId, artistKey)
   const play = usePlayMode()
   const hidePicture = usePlayerSettings().hide_artist_picture
-  const owner = useActiveServer().active?.is_owner === true
+  const owner = useActiveLibrary().active?.is_owner === true
   if (artist.isPending) return <Spinner />
   if (artist.isError) return <Notice tone="error">{errorMessage(artist.error)}</Notice>
   const a = artist.data
@@ -1790,7 +1790,7 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
 }
 
 export function AlbumPage() {
-  const { blocker, active } = useLibraryServer()
+  const { blocker, active } = useLibrary()
   const key = Number(useParams().key)
   const play = usePlayMode()
   if (blocker) return blocker

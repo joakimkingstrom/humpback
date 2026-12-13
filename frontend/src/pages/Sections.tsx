@@ -1,6 +1,6 @@
 import { Link, Navigate, NavLink, Outlet, useLocation, useParams } from 'react-router'
 import { usePlayMode } from '../player/mode'
-import { useActiveServer } from '../api/library'
+import { useActiveLibrary } from '../api/library'
 import { useShowShared } from '../api/hooks'
 import { Segmented } from '../components/Segmented'
 import { TabNav } from '../components/TabNav'
@@ -73,7 +73,7 @@ const SHARED_VIEWS: ['all' | 'mine', string][] = [
 ]
 
 /** With libraries shared with you: everything as one library, or only your own music. */
-function SharedView({ server }: { server: Schemas['ServerOut'] }) {
+function SharedView({ server }: { server: Schemas['LibraryOut'] }) {
   const show = useShowShared(server.id)
   if (!server.shared || server.shared === 'none') return null
   // (The choice shows at once; the answer settles it.)
@@ -99,7 +99,7 @@ function SharedView({ server }: { server: Schemas['ServerOut'] }) {
  * row, and the chosen one's pages on a row of their own below. No page title: the header's
  * Library is enough (the page's name is there for screen readers). */
 export function LibraryLayout() {
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
   const { pathname } = useLocation()
   const play = usePlayMode()
   // Rate fills a phone's screen on its own (see Layout), so the tabs step aside.

@@ -1,9 +1,9 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
-import { useMe, useServers } from '../api/hooks'
+import { useMe, useLibraries } from '../api/hooks'
 import { closeGetStarted, useGetStartedAsked } from '../getStarted'
 import { openImportWizard, useImportWizard } from '../importWizard'
-import { ServersPage } from '../pages/ServersPage'
+import { LibrariesPage } from '../pages/LibrariesPage'
 import { Dialog } from './Dialog'
 import { pillClass, cardGrid } from './looks'
 import { OpenNetworkCard } from './OpenNetworkCard'
@@ -42,7 +42,7 @@ function steps(admin: boolean, ready: boolean, own: boolean): Step[] {
         : 'The music here is this server’s library. Coming from Plex? Connect your server to bring your own ratings and play counts with you.',
       body: (
         <>
-          <ServersPage bare />
+          <LibrariesPage bare />
           {ready && <Notice>Your library is being read now: it fills in as it goes.</Notice>}
         </>
       ),
@@ -116,7 +116,7 @@ function steps(admin: boolean, ready: boolean, own: boolean): Step[] {
 }
 
 export function GetStarted() {
-  const servers = useServers()
+  const servers = useLibraries()
   const me = useMe()
   const { pathname } = useLocation()
   const asked = useGetStartedAsked()

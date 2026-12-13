@@ -1,13 +1,13 @@
 import { NewButton } from '../components/NewButton'
 import { ShareLinksList } from '../components/SharingSettings'
-import { useLibraryServer } from '../components/useLibraryServer'
+import { useLibrary } from '../components/useLibrary'
 import { YourMixes } from '../components/YourMixes'
 import { Help } from '../components/ui'
 
 /** Play → Mixes → Share: mix tapes and CDs to give someone (recorded here, saved to carry on
  * with), and the links made, an album's, a track's or a mix's, that play without logging in. */
 export function ShareMixesPage() {
-  const { active, blocker } = useLibraryServer()
+  const { active, blocker } = useLibrary()
   if (blocker) return blocker
   return (
     <div className="space-y-8">

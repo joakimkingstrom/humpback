@@ -247,22 +247,22 @@ async def leave(db: AsyncSession, share: PeerShare) -> None:
     await settle(db)
 
 
-def view(us: LibraryConnection) -> str:
+def view(conn: LibraryConnection) -> str:
     """What someone sees of the libraries shared with them: "all" (theirs and the shared
     ones, as one library), "mine" (only their own server's), or "none" (nothing's shared)."""
-    if SECTION in us.music_section_keys:
+    if SECTION in conn.music_section_keys:
         return "all"
-    return "mine" if us.without_shared else "none"
+    return "mine" if conn.without_shared else "none"
 
 
-async def show(db: AsyncSession, us: LibraryConnection, on: bool) -> bool:
+async def show(db: AsyncSession, conn: LibraryConnection, on: bool) -> bool:
     """Everything, or only one's own server's music: the shared libraries stay accepted
     either way. False when nothing is shared with them. The caller commits."""
-    if view(us) == "none":
+    if view(conn) == "none":
         return False
-    us.without_shared = not on
-    keys = [key for key in us.music_section_keys if key != SECTION]
-    us.music_section_keys = [*keys, SECTION] if on else keys
+    conn.without_shared = not on
+    keys = [key for key in conn.music_section_keys if key != SECTION]
+    conn.music_section_keys = [*keys, SECTION] if on else keys
     await db.flush()
     return True
 
@@ -355,16 +355,16 @@ async def settle(db: AsyncSession) -> None:
     having = set(
         await db.scalars(select(PeerShare.user_id).where(PeerShare.accepted_at.is_not(None)))
     )
-    for us in await db.scalars(
+    for conn in await db.scalars(
         select(LibraryConnection).where(LibraryConnection.library_id == sid)
     ):
-        if us.user_id not in having:
-            us.without_shared = False  # (nothing to leave out: the next one shared shows)
-        keys = [key for key in us.music_section_keys if key != SECTION]
-        if us.user_id in having and not us.without_shared:
+        if conn.user_id not in having:
+            conn.without_shared = False  # (nothing to leave out: the next one shared shows)
+        keys = [key for key in conn.music_section_keys if key != SECTION]
+        if conn.user_id in having and not conn.without_shared:
             keys.append(SECTION)
-        if keys != list(us.music_section_keys):
-            us.music_section_keys = keys
+        if keys != list(conn.music_section_keys):
+            conn.music_section_keys = keys
     # Catalogues nobody here has any more.
     await db.execute(
         delete(PeerLibrary).where(PeerLibrary.peer_id.not_in(select(PeerShare.peer_id)))

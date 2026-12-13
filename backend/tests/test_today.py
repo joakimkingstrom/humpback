@@ -271,8 +271,10 @@ async def test_number_ones_in_your_library(app: FastAPI, plex: FakePlex) -> None
     owner, _ = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         user_id = (await owner.get("/api/auth/me")).json()["id"]
-        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
-        assert us is not None
+        conn = await db.scalar(
+            select(LibraryConnection).where(LibraryConnection.user_id == user_id)
+        )
+        assert conn is not None
         ones = [
             TodayWorldOut(
                 kind="number_one", year=1997, text="Paranoid Android", artist="Radiohead"
@@ -280,5 +282,5 @@ async def test_number_ones_in_your_library(app: FastAPI, plex: FakePlex) -> None
             TodayWorldOut(kind="number_one", year=2007, text="Not Theirs", artist="Radiohead"),
             TodayWorldOut(kind="number_one", year=2016, text="One Dance", artist="Drake"),
         ]
-        await today_route._in_library(db, user_id, us, ones)
+        await today_route._in_library(db, user_id, conn, ones)
     assert [(n.album_key, n.artist_key) for n in ones] == [(200, 100), (None, 100), (None, None)]

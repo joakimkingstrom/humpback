@@ -10,8 +10,8 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import aliased
 
 from humpback.api.deps import DbDep, UserDep
+from humpback.api.routes.libraries import get_connection
 from humpback.api.routes.library.base import router
-from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import LibrarySearchOut, SearchHit
 from humpback.db.models import Album, Artist, Track
 from humpback.library.queries import like_pattern, visible
@@ -28,7 +28,7 @@ async def search_library(
 ) -> LibrarySearchOut:
     """Artists, albums and songs whose names contain the text (names starting with it first,
     then the most popular), for the header's search."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     like = like_pattern(q.strip())
     starts = f"{like[1:]}"  # the text, then anything
 
@@ -40,7 +40,7 @@ async def search_library(
             column,
         )
 
-    a_state, a_cond, a_where = visible(Artist, user.id, us)
+    a_state, a_cond, a_where = visible(Artist, user.id, conn)
     artists = (
         await db.scalars(
             select(Artist)
@@ -51,7 +51,7 @@ async def search_library(
         )
     ).all()
     owner = aliased(Artist)
-    al_state, al_cond, al_where = visible(Album, user.id, us)
+    al_state, al_cond, al_where = visible(Album, user.id, conn)
     albums = (
         await db.execute(
             select(Album, owner.title)
@@ -68,7 +68,7 @@ async def search_library(
             .limit(SEARCH_EACH)
         )
     ).all()
-    t_state, t_cond, t_where = visible(Track, user.id, us)
+    t_state, t_cond, t_where = visible(Track, user.id, conn)
     song_artist = aliased(Artist)
     song_album = aliased(Album)
     # One release a song (the most popular).

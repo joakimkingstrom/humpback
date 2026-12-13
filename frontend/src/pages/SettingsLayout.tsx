@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useMe } from '../api/hooks'
 import { useListenBrainz } from '../api/listens'
-import { useActiveServer, usePlexConnected } from '../api/library'
+import { useActiveLibrary, usePlexConnected } from '../api/library'
 import { useMyNews } from '../api/news'
 import { AcoustIdKeyCard } from '../components/AcoustIdKeyCard'
 import { AppPasswordsCard } from '../components/AppPasswordsCard'
@@ -69,7 +69,7 @@ import { OtherServersPage, SharingPage } from './OtherServersPage'
 import { PlaylistImagesPage } from './PlaylistImagesPage'
 import { ProfilePage } from './ProfilePage'
 import { FoldersCard, PicturesCard } from './FoldersPage'
-import { AvailableServers, ConnectedServer, FromPlexCard, ImportEntry, OwnFolderCard } from './ServersPage'
+import { AvailableServers, ConnectedServer, FromPlexCard, ImportEntry, OwnFolderCard } from './LibrariesPage'
 import {
   AddFonts,
   ArtworkCard,
@@ -83,7 +83,7 @@ import {
 import { Appearance, Fades, Playing, PlayLayout, Radios } from './SettingsTabs'
 import { SonicPart } from './SonicPage'
 import { TailscalePage } from './TailscalePage'
-import { useServers } from '../api/hooks'
+import { useLibraries } from '../api/hooks'
 
 /** What came back from connecting Last.fm (`?lastfm=` on return from last.fm). */
 const LASTFM_RESULT: Record<string, { tone?: 'error'; text: string }> = {
@@ -107,7 +107,7 @@ function Stack({ children }: { children: ReactNode }) {
  * how often the library's looked at again and its pictures, beside what's done with new
  * music. */
 function Folders() {
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
   const admin = Boolean(useMe().data?.is_admin)
   if (!active) return null
   return (
@@ -120,19 +120,19 @@ function Folders() {
 
 /** Common → Library → Merges: the artists and albums merged by hand, each to take back. */
 function Merges() {
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
   if (!active) return null
   return <MergedCard libraryId={active.id} />
 }
 
 function Unknown() {
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
   if (!active) return null
   return <UnknownFilesCard libraryId={active.id} />
 }
 
 function Tools() {
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
   if (!active) return null
   return (
     <Stack>
@@ -148,7 +148,7 @@ function Tools() {
 }
 
 function History() {
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
   return active ? <TagHistory libraryId={active.id} /> : null
 }
 
@@ -171,7 +171,7 @@ function Users() {
 /** Common → Plex: the Plex servers connected and yours to connect, beside what's taken from
  * Plex (its metadata into the files, and everything the import brings over). */
 function Plex() {
-  const servers = useServers()
+  const servers = useLibraries()
   const admin = Boolean(useMe().data?.is_admin)
   const plex = (servers.data ?? []).filter((server) => server.kind !== 'own')
   const source = plex.find((server) => server.is_owner)
@@ -257,7 +257,7 @@ function Scrobbles() {
 }
 
 function OtherServices() {
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
   return (
     <Stack>
       <NewsAdminCard />
@@ -399,7 +399,7 @@ function Sidebar({ groups, at, all }: { groups: Group[]; at: string; all: boolea
  * are theirs alone. The search looks through every tab. */
 export function SettingsLayout() {
   const me = useMe()
-  const { active, servers } = useActiveServer()
+  const { active, servers } = useActiveLibrary()
   const plex = usePlexConnected()
   const news = useMyNews()
   const { pathname, search } = useLocation()

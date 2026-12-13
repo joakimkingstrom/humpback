@@ -21,7 +21,7 @@ import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
 import { Notice, Spinner } from '../components/ui'
 import { fieldFrame } from '../components/looks'
-import { useLibraryServer } from '../components/useLibraryServer'
+import { useLibrary } from '../components/useLibrary'
 import { describeCover, formatBytes, formatCompact, formatCount, formatDuration, formatRelative } from '../format'
 import { start, usePlayer } from '../player/engine'
 import { menuProps, type MenuTarget } from '../player/quickMenu'
@@ -236,7 +236,7 @@ function savePlace(key: string, top: number) {
 }
 
 export function TracksPage() {
-  const { active, blocker } = useLibraryServer()
+  const { active, blocker } = useLibrary()
   const [params] = useSearchParams()
   // Opened without filters: those last used (kept in this browser), if any.
   const saved = params.toString() === '' ? readFilters() : null

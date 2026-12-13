@@ -230,10 +230,10 @@ async def your_connections(db: DbDep, user_id: int) -> list[ConnectionStatus]:
         .where(LibraryConnection.user_id == user_id)
         .order_by(LibraryConnection.id)
     )
-    for us in servers:
+    for conn in servers:
         last = await db.scalar(
             select(SyncRun)
-            .where(SyncRun.connection_id == us.id, SyncRun.status.in_(("succeeded", "failed")))
+            .where(SyncRun.connection_id == conn.id, SyncRun.status.in_(("succeeded", "failed")))
             .order_by(SyncRun.created_at.desc())
             .limit(1)
         )
@@ -243,10 +243,10 @@ async def your_connections(db: DbDep, user_id: int) -> list[ConnectionStatus]:
                 "error",
                 last.error or "The last sync failed",
                 "/settings/common/plex",
-                us.server.name,
+                conn.server.name,
             )
         else:
-            add("Plex", "ok", None, "/settings/common/plex", us.server.name)
+            add("Plex", "ok", None, "/settings/common/plex", conn.server.name)
     link = await db.get(ListenBrainzLink, user_id)
     if link is not None:
         state: State = "error" if link.paused else "warning" if link.last_error else "ok"

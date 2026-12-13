@@ -176,7 +176,7 @@ async def colour_covers(
     the owner's connection. Returns how many were looked at."""
     owners = list(await db.scalars(select(LibraryConnection).where(LibraryConnection.is_owner)))
     done = 0
-    for us in owners:
+    for conn in owners:
         if done >= limit:
             break
         rows = await db.execute(
@@ -187,8 +187,8 @@ async def colour_covers(
                 & (AlbumColour.item_key == Album.item_key),
             )
             .where(
-                Album.library_id == us.library_id,
-                Album.section_key.in_(us.music_section_keys),
+                Album.library_id == conn.library_id,
+                Album.section_key.in_(conn.music_section_keys),
                 Album.thumb.is_not(None),
                 (AlbumColour.thumb.is_(None))
                 | (AlbumColour.thumb != Album.thumb)
@@ -201,9 +201,9 @@ async def colour_covers(
         if not todo:
             continue
         try:
-            client = client_for(settings, http, us)
+            client = client_for(settings, http, conn)
         except Exception as exc:  # the token can't be read: reconnecting fixes it
-            log.info("Cover colours skipped for server %s: %s", us.library_id, exc)
+            log.info("Cover colours skipped for server %s: %s", conn.library_id, exc)
             continue
         gate = asyncio.Semaphore(AT_ONCE)
 
@@ -217,7 +217,7 @@ async def colour_covers(
         now = dt.datetime.now(dt.UTC)
         values = [
             {
-                "library_id": us.library_id,
+                "library_id": conn.library_id,
                 "item_key": key,
                 "thumb": thumb,
                 "hex": c.hex if c else None,

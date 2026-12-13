@@ -13,7 +13,7 @@ from sqlalchemy import ColumnElement, func, insert, or_, select
 
 from humpback import music_folders, musicbrainz
 from humpback.api.deps import DbDep, HttpDep, SettingsDep, UserDep
-from humpback.api.routes.artwork import owner_server
+from humpback.api.routes.artwork import owner_connection
 from humpback.api.schemas import (
     AlbumFilesOut,
     FileScanOut,
@@ -69,8 +69,8 @@ def _scan_out(scan: FileScan | None) -> FileScanOut | None:
 
 @router.get("/summary", response_model=FilesSummaryOut)
 async def files_summary(library_id: int, db: DbDep, user: UserDep) -> FilesSummaryOut:
-    us = await owner_server(db, user, library_id)
-    server = await db.get(Library, us.library_id)
+    conn = await owner_connection(db, user, library_id)
+    server = await db.get(Library, conn.library_id)
     assert server is not None
     counts = (
         await db.execute(
@@ -78,19 +78,19 @@ async def files_summary(library_id: int, db: DbDep, user: UserDep) -> FilesSumma
                 func.count(),
                 func.count(MediaFile.item_key),
                 func.count(MediaFile.error),
-            ).where(MediaFile.library_id == us.library_id)
+            ).where(MediaFile.library_id == conn.library_id)
         )
     ).one()
     recent = list(
         await db.scalars(
             select(FileScan)
-            .where(FileScan.library_id == us.library_id, FileScan.kind == "scan")
+            .where(FileScan.library_id == conn.library_id, FileScan.kind == "scan")
             .order_by(FileScan.id.desc())
             .limit(5)
         )
     )
     return FilesSummaryOut(
-        mapped=bool(server.plex_path_prefix and server.local_path_prefix),
+        mapped=bool(server.library_path_prefix and server.local_path_prefix),
         tag_editing=server.tag_editing,
         files=counts[0],
         matched=counts[1],
@@ -103,21 +103,21 @@ async def files_summary(library_id: int, db: DbDep, user: UserDep) -> FilesSumma
 @router.post("/scans", response_model=FileScanOut, status_code=status.HTTP_201_CREATED)
 async def start_scan(library_id: int, db: DbDep, user: UserDep) -> FileScanOut:
     """Scan the music folder (in the worker): new and changed files' tags are read."""
-    us = await owner_server(db, user, library_id)
-    server = await db.get(Library, us.library_id)
+    conn = await owner_connection(db, user, library_id)
+    server = await db.get(Library, conn.library_id)
     assert server is not None
-    if not (server.plex_path_prefix and server.local_path_prefix):
+    if not (server.library_path_prefix and server.local_path_prefix):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Set up the music folder first.")
     active = await db.scalar(
         select(FileScan).where(
-            FileScan.library_id == us.library_id,
+            FileScan.library_id == conn.library_id,
             FileScan.kind == "scan",
             FileScan.status.in_(ACTIVE),
         )
     )
     if active is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "A scan is already running.")
-    scan = FileScan(library_id=us.library_id, status="queued")
+    scan = FileScan(library_id=conn.library_id, status="queued")
     db.add(scan)
     await db.commit()
     await db.refresh(scan)
@@ -183,16 +183,16 @@ async def _album_genres(db: DbDep, library_id: int, album_key: int) -> list[str]
 @router.get("/albums/{album_key}", response_model=AlbumFilesOut)
 async def album_files(library_id: int, album_key: int, db: DbDep, user: UserDep) -> AlbumFilesOut:
     """An album's songs: Plex's metadata next to the tags in their files."""
-    us = await owner_server(db, user, library_id)
-    album = await db.get(Album, (us.library_id, album_key))
+    conn = await owner_connection(db, user, library_id)
+    album = await db.get(Album, (conn.library_id, album_key))
     if album is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Album not found")
     album_artist = (
-        await db.get(Artist, (us.library_id, album.artist_item_key))
+        await db.get(Artist, (conn.library_id, album.artist_item_key))
         if album.artist_item_key
         else None
     )
-    genres = await _album_genres(db, us.library_id, album_key)
+    genres = await _album_genres(db, conn.library_id, album_key)
     rows = (
         await db.execute(
             select(Track, Artist.title, MediaFile)
@@ -205,7 +205,7 @@ async def album_files(library_id: int, album_key: int, db: DbDep, user: UserDep)
                 MediaFile,
                 (MediaFile.library_id == Track.library_id) & (MediaFile.item_key == Track.item_key),
             )
-            .where(Track.library_id == us.library_id, Track.album_item_key == album_key)
+            .where(Track.library_id == conn.library_id, Track.album_item_key == album_key)
             .order_by(Track.disc.nulls_last(), Track.number.nulls_last(), Track.item_key)
         )
     ).all()
@@ -241,11 +241,11 @@ async def album_files(library_id: int, album_key: int, db: DbDep, user: UserDep)
     scanned = bool(
         await db.scalar(
             select(func.count()).where(
-                FileScan.library_id == us.library_id, FileScan.kind == "scan"
+                FileScan.library_id == conn.library_id, FileScan.kind == "scan"
             )
         )
     )
-    server = await db.get(Library, us.library_id)
+    server = await db.get(Library, conn.library_id)
     shut = await music_folders.locked(db, server) if server else frozenset()
     read_only = any(media is not None and media.folder_id in shut for _, _, media in rows)
     return AlbumFilesOut(scanned=scanned, read_only=read_only, tracks=tracks)
@@ -259,8 +259,8 @@ async def files_settings(
     library_id: int, body: TagSettingsIn, db: DbDep, user: UserDep
 ) -> FilesSummaryOut:
     """Allow (or stop) editing tags: it writes to the music files."""
-    us = await owner_server(db, user, library_id)
-    server = await db.get(Library, us.library_id)
+    conn = await owner_connection(db, user, library_id)
+    server = await db.get(Library, conn.library_id)
     assert server is not None
     if server.kind == "own":  # (each folder has its own: Settings → Library → Folders)
         await music_folders.allow_all(db, server, body.tag_editing)
@@ -271,15 +271,15 @@ async def files_settings(
 
 
 async def _editable(db: DbDep, user: User, library_id: int) -> tuple[LibraryConnection, Library]:
-    us = await owner_server(db, user, library_id)
-    server = await db.get(Library, us.library_id)
+    conn = await owner_connection(db, user, library_id)
+    server = await db.get(Library, conn.library_id)
     assert server is not None
     if not server.tag_editing:
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,
             'Turn on "Allow changing files" first (Settings → Library).',
         )
-    return us, server
+    return conn, server
 
 
 def _stored(media: MediaFile, field: str) -> Any:
@@ -452,12 +452,12 @@ async def _queue(db: DbDep, change_set: TagChangeSet, changes: list[TagChange]) 
 async def edit_tags(library_id: int, body: TagEditIn, db: DbDep, user: UserDep) -> TagChangeSetOut:
     """Change tags in music files. The changes are recorded first, then the worker writes
     them; a file that changed since it was scanned isn't overwritten (a conflict)."""
-    us, server = await _editable(db, user, library_id)
+    conn, server = await _editable(db, user, library_id)
     files = {
         m.id: m
         for m in await db.scalars(
             select(MediaFile).where(
-                MediaFile.library_id == us.library_id,
+                MediaFile.library_id == conn.library_id,
                 MediaFile.id.in_({c.file_id for c in body.changes}),
             )
         )
@@ -502,7 +502,7 @@ async def edit_tags(library_id: int, body: TagEditIn, db: DbDep, user: UserDep) 
 async def undo_tags(library_id: int, body: TagUndoIn, db: DbDep, user: UserDep) -> TagChangeSetOut:
     """Put back the values from before the given changes (any of them: a whole edit, or
     picked ones). An undo is an edit too: it's recorded, and can itself be undone."""
-    us, server = await _editable(db, user, library_id)
+    conn, server = await _editable(db, user, library_id)
     if body.set_id is None and not body.change_ids:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Say what to undo.")
     which = (
@@ -514,7 +514,7 @@ async def undo_tags(library_id: int, body: TagUndoIn, db: DbDep, user: UserDep) 
         await db.scalars(
             select(TagChange)
             .join(TagChangeSet, TagChangeSet.id == TagChange.change_set_id)
-            .where(TagChangeSet.library_id == us.library_id, which, TagChange.status == "applied")
+            .where(TagChangeSet.library_id == conn.library_id, which, TagChange.status == "applied")
             .order_by(TagChange.id.desc())
         )
     )
@@ -564,20 +564,20 @@ async def tag_history(
 ) -> list[TagChangeSetOut]:
     """Edits (newest first) that changed an album's or an artist's files, or any: only
     those that wrote something, unless `everything` (the others are on Settings → About → Jobs)."""
-    us = await owner_server(db, user, library_id)
+    conn = await owner_connection(db, user, library_id)
     touched = select(TagChange.change_set_id)
     if not everything:
         touched = touched.where(TagChange.status == "applied")
     if album is not None or artist is not None:
         column = Track.album_item_key if album is not None else Track.artist_item_key
         keys = select(Track.item_key).where(
-            Track.library_id == us.library_id, column == (album if album is not None else artist)
+            Track.library_id == conn.library_id, column == (album if album is not None else artist)
         )
         touched = touched.where(TagChange.item_key.in_(keys))
     sets = list(
         await db.scalars(
             select(TagChangeSet)
-            .where(TagChangeSet.library_id == us.library_id, TagChangeSet.id.in_(touched))
+            .where(TagChangeSet.library_id == conn.library_id, TagChangeSet.id.in_(touched))
             .order_by(TagChangeSet.id.desc())
             .limit(limit)
         )
@@ -609,10 +609,12 @@ def _preview(planned: list[Planned]) -> PlexSyncPreviewOut:
     )
 
 
-async def _plan(db: DbDep, us: LibraryConnection, body: PlexSyncIn) -> list[Planned]:
+async def _plan(db: DbDep, conn: LibraryConnection, body: PlexSyncIn) -> list[Planned]:
     if body.scope != "library" and body.key is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which artist or album?")
-    return await plan_sync(db, us.library_id, body.scope, body.key, set(body.fields), us.user_id)
+    return await plan_sync(
+        db, conn.library_id, body.scope, body.key, set(body.fields), conn.user_id
+    )
 
 
 @router.post("/plex-sync/preview", response_model=PlexSyncPreviewOut)
@@ -620,15 +622,15 @@ async def plex_sync_preview(
     library_id: int, body: PlexSyncIn, db: DbDep, user: UserDep
 ) -> PlexSyncPreviewOut:
     """What writing Plex's metadata to the files would change (nothing is written)."""
-    us = await owner_server(db, user, library_id)
-    return _preview(await _plan(db, us, body))
+    conn = await owner_connection(db, user, library_id)
+    return _preview(await _plan(db, conn, body))
 
 
 @router.post("/plex-sync", response_model=TagChangeSetOut, status_code=status.HTTP_201_CREATED)
 async def plex_sync(library_id: int, body: PlexSyncIn, db: DbDep, user: UserDep) -> TagChangeSetOut:
     """Write Plex's metadata to the files: recorded as one edit (undo it as a whole)."""
-    us, server = await _editable(db, user, library_id)
-    planned = await _plan(db, us, body)
+    conn, server = await _editable(db, user, library_id)
+    planned = await _plan(db, conn, body)
     if not planned:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "The files already match Plex.")
     files = len({p.media_file_id for p in planned})
@@ -669,16 +671,16 @@ async def plex_sync(library_id: int, body: PlexSyncIn, db: DbDep, user: UserDep)
 @router.post("/cover-tags/preview", response_model=PlexSyncPreviewOut)
 async def cover_tags_preview(library_id: int, db: DbDep, user: UserDep) -> PlexSyncPreviewOut:
     """Which files would get the original artist of the cover they are (nothing is written)."""
-    us = await owner_server(db, user, library_id)
-    return _preview(await plan_cover_tags(db, us.library_id))
+    conn = await owner_connection(db, user, library_id)
+    return _preview(await plan_cover_tags(db, conn.library_id))
 
 
 @router.post("/cover-tags", response_model=TagChangeSetOut, status_code=status.HTTP_201_CREATED)
 async def cover_tags(library_id: int, db: DbDep, user: UserDep) -> TagChangeSetOut:
     """Write the original artist into the files of covers: recorded as one edit (undo it as a
     whole)."""
-    us, server = await _editable(db, user, library_id)
-    planned = await plan_cover_tags(db, us.library_id)
+    conn, server = await _editable(db, user, library_id)
+    planned = await plan_cover_tags(db, conn.library_id)
     if not planned:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "The covers' files already say so.")
     files = len({p.media_file_id for p in planned})
@@ -728,7 +730,7 @@ async def musicbrainz_search(
     artist: Annotated[str | None, Query(max_length=300)] = None,
 ) -> list[MbReleaseSummary]:
     """Releases on MusicBrainz by album title (and artist); a release link finds that one."""
-    await owner_server(db, user, library_id)
+    await owner_connection(db, user, library_id)
     try:
         found = await musicbrainz.search(http, album, artist)
     except musicbrainz.MusicBrainzError as exc:
@@ -741,7 +743,7 @@ async def musicbrainz_cover(
     library_id: int, release_id: str, db: DbDep, user: UserDep, http: HttpDep, settings: SettingsDep
 ) -> Response:
     """A release's front cover from the Cover Art Archive (kept under /data)."""
-    await owner_server(db, user, library_id)
+    await owner_connection(db, user, library_id)
     if not musicbrainz.MBID.fullmatch(release_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No cover")
     folder = settings.data_dir / "musicbrainz" / "covers"
@@ -857,8 +859,8 @@ async def musicbrainz_preview(
 ) -> MbPreviewOut:
     """A release's tracks, which file is which (matched automatically unless given), and the
     tags that would change. Nothing is written."""
-    us = await owner_server(db, user, library_id)
-    release, files, mapping, planned = await _mb_plan(db, http, us.library_id, album_key, body)
+    conn = await owner_connection(db, user, library_id)
+    release, files, mapping, planned = await _mb_plan(db, http, conn.library_id, album_key, body)
     per_file: dict[int, list[MbFieldChange]] = {}
     for p in planned:
         per_file.setdefault(p.media_file_id, []).append(
@@ -898,8 +900,8 @@ async def musicbrainz_apply(
     library_id: int, album_key: int, body: MbApplyIn, db: DbDep, user: UserDep, http: HttpDep
 ) -> TagChangeSetOut:
     """Write a release's tags to the album's files, as one edit (undo it from the history)."""
-    us, server = await _editable(db, user, library_id)
-    release, _files, _mapping, planned = await _mb_plan(db, http, us.library_id, album_key, body)
+    conn, server = await _editable(db, user, library_id)
+    release, _files, _mapping, planned = await _mb_plan(db, http, conn.library_id, album_key, body)
     if not planned:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "The files already match this release.")
     count = len({p.media_file_id for p in planned})
@@ -1013,9 +1015,9 @@ async def nfo_text(db: DbDep, kind: str, library_id: int, item_key: int) -> str 
 @router.get("/albums/{album_key}/nfo", response_model=NfoOut | None)
 async def album_nfo(library_id: int, album_key: int, db: DbDep, user: UserDep) -> NfoOut | None:
     """The album.nfo in the album's folder (or the folder above its disc folders)."""
-    us = await owner_server(db, user, library_id)
-    files = await _album_files(db, us.library_id, album_key)
-    nfo = await _album_nfo(db, us.library_id, files)
+    conn = await owner_connection(db, user, library_id)
+    files = await _album_files(db, conn.library_id, album_key)
+    nfo = await _album_nfo(db, conn.library_id, files)
     if nfo is None:
         return None
     releases = sorted(
@@ -1034,11 +1036,11 @@ async def album_nfo(library_id: int, album_key: int, db: DbDep, user: UserDep) -
 async def artist_nfo(library_id: int, artist_key: int, db: DbDep, user: UserDep) -> NfoOut | None:
     """The artist.nfo in the folder above the artist's albums (the closest one to most of
     their files)."""
-    us = await owner_server(db, user, library_id)
-    artist = await db.get(Artist, (us.library_id, artist_key))
+    conn = await owner_connection(db, user, library_id)
+    artist = await db.get(Artist, (conn.library_id, artist_key))
     if artist is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Artist not found")
-    nfo = await _artist_nfo(db, us.library_id, artist_key)
+    nfo = await _artist_nfo(db, conn.library_id, artist_key)
     if nfo is None:
         return None
     return NfoOut(

@@ -8,7 +8,7 @@ import { TagChip } from '../components/TagChip'
 import { KIND_LABELS } from '../tagKinds'
 import { Card, Notice, Spinner } from '../components/ui'
 import { buttonClass } from '../components/looks'
-import { useLibraryServer } from '../components/useLibraryServer'
+import { useLibrary } from '../components/useLibrary'
 import { formatCount } from '../format'
 import { useStoredChoice } from '../storedChoice'
 
@@ -26,7 +26,7 @@ function plural(n: number, one: string, many: string) {
 
 /** /library/tags/:id — a genre's, style's or mood's artists and albums. */
 export function TagPage() {
-  const { blocker, active } = useLibraryServer()
+  const { blocker, active } = useLibrary()
   const id = Number(useParams().id)
   if (blocker) return blocker
   return <TagView libraryId={active!.id} tagId={id} />

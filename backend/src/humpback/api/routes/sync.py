@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 
 from humpback.api.deps import DbDep, UserDep
 from humpback.api.ratelimit import rate_limit
-from humpback.api.routes.servers import get_connection
+from humpback.api.routes.libraries import get_connection
 from humpback.api.schemas import LibraryCounts, SyncIn, SyncRunOut, SyncStatusOut
 from humpback.db.models import (
     LibraryConnection,
@@ -28,12 +28,12 @@ def run_out(run: SyncRun | None) -> SyncRunOut | None:
     return SyncRunOut.model_validate(run, from_attributes=True)
 
 
-async def library_counts(db: DbDep, user_id: int, us: LibraryConnection) -> LibraryCounts:
+async def library_counts(db: DbDep, user_id: int, conn: LibraryConnection) -> LibraryCounts:
     s = UserItemState
     visible = (
         s.user_id == user_id,
-        s.library_id == us.library_id,
-        s.section_key.in_(us.music_section_keys),
+        s.library_id == conn.library_id,
+        s.section_key.in_(conn.music_section_keys),
     )
     by_type = dict(
         (
@@ -61,11 +61,11 @@ async def library_counts(db: DbDep, user_id: int, us: LibraryConnection) -> Libr
 
 @router.get("", response_model=SyncStatusOut)
 async def sync_status(library_id: int, db: DbDep, user: UserDep) -> SyncStatusOut:
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     recent = list(
         await db.scalars(
             select(SyncRun)
-            .where(SyncRun.connection_id == us.id)
+            .where(SyncRun.connection_id == conn.id)
             .order_by(SyncRun.id.desc())
             .limit(5)
         )
@@ -78,17 +78,17 @@ async def sync_status(library_id: int, db: DbDep, user: UserDep) -> SyncStatusOu
                 func.min(UserSectionSync.last_full_sync_at),
                 func.min(UserSectionSync.last_sync_started_at),
             ).where(
-                UserSectionSync.connection_id == us.id,
-                UserSectionSync.section_key.in_(us.music_section_keys),
+                UserSectionSync.connection_id == conn.id,
+                UserSectionSync.section_key.in_(conn.music_section_keys),
             )
         )
     ).one()
     owner_full_sync_at = None
-    if not us.is_owner:
+    if not conn.is_owner:
         owner_full_sync_at = await db.scalar(
             select(func.min(LibrarySection.last_owner_full_sync_at)).where(
-                LibrarySection.library_id == us.library_id,
-                LibrarySection.section_key.in_(us.music_section_keys),
+                LibrarySection.library_id == conn.library_id,
+                LibrarySection.section_key.in_(conn.music_section_keys),
             )
         )
     return SyncStatusOut(
@@ -97,8 +97,8 @@ async def sync_status(library_id: int, db: DbDep, user: UserDep) -> SyncStatusOu
         last_full_sync_at=times[0],
         last_sync_at=times[1],
         owner_full_sync_at=owner_full_sync_at,
-        is_owner=us.is_owner,
-        counts=await library_counts(db, user.id, us),
+        is_owner=conn.is_owner,
+        counts=await library_counts(db, user.id, conn),
     )
 
 
@@ -109,15 +109,15 @@ async def sync_status(library_id: int, db: DbDep, user: UserDep) -> SyncStatusOu
     dependencies=[rate_limit("sync", 10, 60)],
 )
 async def start_sync(library_id: int, body: SyncIn, db: DbDep, user: UserDep) -> SyncRunOut:
-    us = await get_connection(db, user, library_id)
-    if not us.music_section_keys:
+    conn = await get_connection(db, user, library_id)
+    if not conn.music_section_keys:
         raise HTTPException(status.HTTP_409_CONFLICT, "Pick a music library first")
-    if us.connection_kind == OWN:
+    if conn.connection_kind == OWN:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             "This library is read from the music folder: an admin scans it in Settings",
         )
-    run = await enqueue_sync(db, us, body.kind, "manual")
+    run = await enqueue_sync(db, conn, body.kind, "manual")
     out = run_out(run)
     assert out is not None
     return out

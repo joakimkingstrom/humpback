@@ -14,8 +14,8 @@ from sqlalchemy import func, select
 from humpback import musicbrainz, unsplash
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
-from humpback.api.routes.artwork import owner_server
-from humpback.api.routes.servers import get_connection, server_client
+from humpback.api.routes.artwork import owner_connection
+from humpback.api.routes.libraries import connection_client, get_connection
 from humpback.artwork.images import ImageError, thumbnail
 from humpback.db.instance import get_fonts, get_unsplash_access_key
 from humpback.db.models import Album, Artist, LibraryConnection, PlaylistArtPreset, Track
@@ -86,9 +86,9 @@ async def _check_font(db: DbDep, style: ArtStyle) -> None:
         )
 
 
-async def _preset(db: DbDep, us: LibraryConnection, preset_id: int) -> PlaylistArtPreset:
+async def _preset(db: DbDep, conn: LibraryConnection, preset_id: int) -> PlaylistArtPreset:
     preset = await db.get(PlaylistArtPreset, preset_id)
-    if preset is None or preset.library_id != us.library_id:
+    if preset is None or preset.library_id != conn.library_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such preset")
     return preset
 
@@ -96,19 +96,19 @@ async def _preset(db: DbDep, us: LibraryConnection, preset_id: int) -> PlaylistA
 @router.get("/presets", response_model=list[PlaylistArtPresetOut])
 async def list_presets(library_id: int, db: DbDep, user: UserDep) -> list[PlaylistArtPresetOut]:
     """The server's looks for playlist images (a starter set until its owner changes them)."""
-    us = await get_connection(db, user, library_id)
-    return [_out(p) for p in await images.presets(db, us.library_id)]
+    conn = await get_connection(db, user, library_id)
+    return [_out(p) for p in await images.presets(db, conn.library_id)]
 
 
 @router.post("/presets", response_model=PlaylistArtPresetOut, status_code=201)
 async def add_preset(
     library_id: int, body: PlaylistArtPresetIn, db: DbDep, user: UserDep
 ) -> PlaylistArtPresetOut:
-    us = await owner_server(db, user, library_id)
+    conn = await owner_connection(db, user, library_id)
     await _check_font(db, body.style)
-    existing = await images.presets(db, us.library_id)
+    existing = await images.presets(db, conn.library_id)
     preset = PlaylistArtPreset(
-        library_id=us.library_id,
+        library_id=conn.library_id,
         name=body.name.strip(),
         style=body.style.model_dump(),
         position=max((p.position for p in existing), default=0) + 1,
@@ -122,8 +122,8 @@ async def add_preset(
 async def update_preset(
     library_id: int, preset_id: int, body: PlaylistArtPresetIn, db: DbDep, user: UserDep
 ) -> PlaylistArtPresetOut:
-    us = await owner_server(db, user, library_id)
-    preset = await _preset(db, us, preset_id)
+    conn = await owner_connection(db, user, library_id)
+    preset = await _preset(db, conn, preset_id)
     if body.style.font != ArtStyle.model_validate(preset.style).font:
         await _check_font(db, body.style)
     preset.name, preset.style = body.name.strip(), body.style.model_dump()
@@ -133,8 +133,8 @@ async def update_preset(
 
 @router.delete("/presets/{preset_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_preset(library_id: int, preset_id: int, db: DbDep, user: UserDep) -> Response:
-    us = await owner_server(db, user, library_id)
-    preset = await _preset(db, us, preset_id)
+    conn = await owner_connection(db, user, library_id)
+    preset = await _preset(db, conn, preset_id)
     if preset.is_default or preset.for_gigs:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
@@ -150,15 +150,15 @@ async def set_role(
     library_id: int, preset_id: int, body: PresetRoleIn, db: DbDep, user: UserDep
 ) -> list[PlaylistArtPresetOut]:
     """Make a preset the default for one-click playlists, or the one for gig playlists."""
-    us = await owner_server(db, user, library_id)
-    chosen = await _preset(db, us, preset_id)
-    for preset in await images.presets(db, us.library_id):
+    conn = await owner_connection(db, user, library_id)
+    chosen = await _preset(db, conn, preset_id)
+    for preset in await images.presets(db, conn.library_id):
         if body.role == "default":
             preset.is_default = preset.id == chosen.id
         else:
             preset.for_gigs = preset.id == chosen.id
     await db.commit()
-    return [_out(p) for p in await images.presets(db, us.library_id)]
+    return [_out(p) for p in await images.presets(db, conn.library_id)]
 
 
 async def sample_covers(db: DbDep, client: AnyClient, library_id: int) -> list[bytes]:
@@ -173,7 +173,7 @@ async def sample_covers(db: DbDep, client: AnyClient, library_id: int) -> list[b
 
 
 async def covers_of(
-    db: DbDep, client: AnyClient, us: LibraryConnection, songs: list[int]
+    db: DbDep, client: AnyClient, conn: LibraryConnection, songs: list[int]
 ) -> list[bytes]:
     """The covers of these tracks' albums (each once, in the tracks' order, up to nine)."""
     rows = (
@@ -184,8 +184,8 @@ async def covers_of(
                 (Album.library_id == Track.library_id) & (Album.item_key == Track.album_item_key),
             )
             .where(
-                Track.library_id == us.library_id,
-                Track.section_key.in_(us.music_section_keys),
+                Track.library_id == conn.library_id,
+                Track.section_key.in_(conn.music_section_keys),
                 Track.item_key.in_(songs),
                 Album.thumb.is_not(None),
             )
@@ -224,7 +224,7 @@ async def preview(
     cipher: CipherDep,
 ) -> ArtPreviewOut:
     """An image in a style, for a name: what it looks like, and whether the name fits."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     covers: list[bytes] = []
     photo: bytes | None = None
     photos = 0
@@ -240,13 +240,13 @@ async def preview(
         photo = await images.picture(http, body.unsplash_url)
         style = style.model_copy(update={"background": "artist"})
     elif body.style.background == "covers":
-        client = server_client(us, cipher, settings, http)
+        client = connection_client(conn, cipher, settings, http)
         if body.songs:
-            covers = await covers_of(db, client, us, body.songs)
+            covers = await covers_of(db, client, conn, body.songs)
         if not covers:
-            covers = await sample_covers(db, client, us.library_id)
+            covers = await sample_covers(db, client, conn.library_id)
     elif body.style.background == "artist":
-        mbid = await artist_mbid(db, us.library_id, body.artist_key)
+        mbid = await artist_mbid(db, conn.library_id, body.artist_key)
         urls = await images.artist_photos(db, http, settings, mbid) if mbid else []
         photos = len(urls)
         url = body.photo if body.photo in urls else images.pick(urls, body.seed)
@@ -316,8 +316,8 @@ async def artist_photos(
     artist_key: Annotated[int, Query()],
 ) -> list[ArtistPhotoOut]:
     """An artist's photos on fanart.tv, to choose one for a playlist's image."""
-    us = await get_connection(db, user, library_id)
-    mbid = await artist_mbid(db, us.library_id, artist_key)
+    conn = await get_connection(db, user, library_id)
+    mbid = await artist_mbid(db, conn.library_id, artist_key)
     urls = await images.artist_photos(db, http, settings, mbid) if mbid else []
     return [
         ArtistPhotoOut(

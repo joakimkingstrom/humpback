@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { closeImportWizard } from '../importWizard'
-import { ServersPage } from './ServersPage'
+import { LibrariesPage } from './LibrariesPage'
 
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } })
 const own = {
@@ -76,7 +76,7 @@ function show() {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <ServersPage />
+        <LibrariesPage />
       </MemoryRouter>
     </QueryClientProvider>,
   )

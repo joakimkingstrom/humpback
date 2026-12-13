@@ -27,7 +27,7 @@ import { HeardSoFar } from '../components/HeardSoFar'
 import { NewsList, NewsSources } from '../components/News'
 import { ScrobbledMissing } from '../components/ScrobbledMissing'
 import { isOver } from '../live'
-import { useLibraryServer } from '../components/useLibraryServer'
+import { useLibrary } from '../components/useLibrary'
 import { start, usePlayer } from '../player/engine'
 import { menuProps, useMenuOpeners, type MenuTarget } from '../player/quickMenu'
 import { AlbumTile } from './PlayPages'
@@ -209,7 +209,7 @@ const WIDGETS: Record<string, Widget> = {
 }
 
 export function PlayHomePage() {
-  const { active, blocker } = useLibraryServer()
+  const { active, blocker } = useLibrary()
   const me = useMe()
   const save = useSetPreferences()
   const [editing, setEditing] = useState(false)

@@ -14,6 +14,7 @@ from sqlalchemy import ColumnElement, and_, func, literal, or_, select, text, tu
 from humpback import band_members, musicbrainz
 from humpback.api.deps import DbDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
+from humpback.api.routes.libraries import get_connection
 from humpback.api.routes.library.albums import index_entries
 from humpback.api.routes.library.base import ArtistSort, artist_summary, photos_router, router
 from humpback.api.routes.library.parts import (
@@ -33,7 +34,6 @@ from humpback.api.routes.library.parts import (
     _zone,
     about_for,
 )
-from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import (
     AlbumIndexEntry,
     AppearsOnAlbum,
@@ -85,16 +85,16 @@ async def list_artists(
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=60, ge=1, le=200),
 ) -> ArtistPage:
-    us = await get_connection(db, user, library_id)
-    state, cond, where = visible(Artist, user.id, us)
+    conn = await get_connection(db, user, library_id)
+    state, cond, where = visible(Artist, user.id, conn)
     filters: list[ColumnElement[bool]] = list(where)
     if q:
         filters.append(Artist.title.ilike(like_pattern(q), escape="\\"))
     if tag is not None:
-        filters.append(artist_has_tag(us.library_id, tag))
+        filters.append(artist_has_tag(conn.library_id, tag))
 
     if sort == "country":
-        return await _artists_by_country(db, user.id, us, filters, offset, limit)
+        return await _artists_by_country(db, user.id, conn, filters, offset, limit)
 
     orders: dict[str, list[Any]] = {
         "title": [func.lower(func.coalesce(Artist.title_sort, Artist.title))],
@@ -109,7 +109,7 @@ async def list_artists(
         select(func.count()).select_from(Artist).join(state, cond).where(*filters)
     )
     rows = await db.execute(
-        select(Artist, state.user_rating, plays_of(state), album_count(user.id, us))
+        select(Artist, state.user_rating, plays_of(state), album_count(user.id, conn))
         .join(state, cond)
         .where(*filters)
         .order_by(*order, Artist.item_key)
@@ -127,7 +127,7 @@ async def list_artists(
 async def _artists_by_country(
     db: DbDep,
     user_id: int,
-    us: LibraryConnection,
+    conn: LibraryConnection,
     filters: list[ColumnElement[bool]],
     offset: int,
     limit: int,
@@ -135,7 +135,7 @@ async def _artists_by_country(
     """The artists by country, A to Z by its name (those with no country, not known yet, last),
     then by name. A country is Plex's, else MusicBrainz's, which isn't a column, so the order is
     worked out for the whole list (names only) and the page cut from it."""
-    state, cond, _ = visible(Artist, user_id, us)
+    state, cond, _ = visible(Artist, user_id, conn)
     name_order = func.lower(func.coalesce(Artist.title_sort, Artist.title))
     everyone = (
         await db.execute(
@@ -145,7 +145,7 @@ async def _artists_by_country(
             .order_by(name_order, Artist.item_key)
         )
     ).all()
-    found, _pending = await countries_for(db, us.library_id, [ArtistKey(*r) for r in everyone])
+    found, _pending = await countries_for(db, conn.library_id, [ArtistKey(*r) for r in everyone])
     # The name order above is kept within a country (the sort is stable).
     ordered = sorted(
         (r[0] for r in everyone),
@@ -156,7 +156,7 @@ async def _artists_by_country(
     )
     page = ordered[offset : offset + limit]
     rows = await db.execute(
-        select(Artist, state.user_rating, plays_of(state), album_count(user_id, us))
+        select(Artist, state.user_rating, plays_of(state), album_count(user_id, conn))
         .join(state, cond)
         .where(*filters, Artist.item_key.in_(page))
     )
@@ -182,15 +182,15 @@ async def artist_index(
     """Where each letter starts in Library → Artists by name, for the same search and
     filter: its position in the list, and how many artists are under it. Nothing for the
     other sorts (they have no such order)."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     if sort != "title":
         return []
-    state, cond, where = visible(Artist, user.id, us)
+    state, cond, where = visible(Artist, user.id, conn)
     filters: list[ColumnElement[bool]] = list(where)
     if q:
         filters.append(Artist.title.ilike(like_pattern(q), escape="\\"))
     if tag is not None:
-        filters.append(artist_has_tag(us.library_id, tag))
+        filters.append(artist_has_tag(conn.library_id, tag))
     name = func.coalesce(Artist.title_sort, Artist.title)
     rows = await db.execute(
         select(name).join(state, cond).where(*filters).order_by(func.lower(name), Artist.item_key)
@@ -204,8 +204,8 @@ async def artist_neighbours(
 ) -> ArtistNeighboursOut:
     """The artists just before and after this one, by name as the library lists them (to
     step through artist pages)."""
-    us = await get_connection(db, user, library_id)
-    state, cond, where = visible(Artist, user.id, us)
+    conn = await get_connection(db, user, library_id)
+    state, cond, where = visible(Artist, user.id, conn)
     name = func.lower(func.coalesce(Artist.title_sort, Artist.title))
     here = (
         await db.execute(
@@ -241,8 +241,8 @@ async def get_artist_appears_on(
 ) -> AppearsOnOut:
     """Others' albums the artist is on: compilations of several artists, and songs that credit
     them as a guest (in the track artist, or in the title: "Song (feat. Them)")."""
-    us = await get_connection(db, user, library_id)
-    a_state, a_cond, a_where = visible(Artist, user.id, us)
+    conn = await get_connection(db, user, library_id)
+    a_state, a_cond, a_where = visible(Artist, user.id, conn)
     artist = await db.scalar(
         select(Artist).join(a_state, a_cond).where(*a_where, Artist.item_key == item_key)
     )
@@ -258,7 +258,7 @@ async def get_artist_appears_on(
             Track.original_title.ilike(like, escape="\\"),
             Track.title.ilike(like, escape="\\"),
         ]
-    t_state, t_cond, t_where = visible(Track, user.id, us)
+    t_state, t_cond, t_where = visible(Track, user.id, conn)
     rows = (
         await db.execute(
             select(
@@ -284,7 +284,7 @@ async def get_artist_appears_on(
     known = frozenset(
         k
         for k in await db.scalars(
-            select(Artist.name_key).where(Artist.library_id == us.library_id).distinct()
+            select(Artist.name_key).where(Artist.library_id == conn.library_id).distinct()
         )
         if k
     )
@@ -295,7 +295,7 @@ async def get_artist_appears_on(
     if not songs:
         return AppearsOnOut(albums=[])
     summaries = {
-        a.item_key: a for a in await _albums(db, user.id, us, Album.item_key.in_(list(songs)))
+        a.item_key: a for a in await _albums(db, user.id, conn, Album.item_key.in_(list(songs)))
     }
     album_artists = (
         await db.execute(
@@ -307,7 +307,7 @@ async def get_artist_appears_on(
                     Artist.item_key == Album.artist_item_key,
                 ),
             )
-            .where(Album.library_id == us.library_id, Album.item_key.in_(list(songs)))
+            .where(Album.library_id == conn.library_id, Album.item_key.in_(list(songs)))
         )
     ).all()
     albums = [
@@ -333,15 +333,15 @@ async def get_artist_covers(
 ) -> ArtistCoversOut:
     """The artist's covers of other people's songs, and their songs others covered, as Cover
     songs found them in the library."""
-    us = await get_connection(db, user, library_id)
-    a_state, a_cond, a_where = visible(Artist, user.id, us)
+    conn = await get_connection(db, user, library_id)
+    a_state, a_cond, a_where = visible(Artist, user.id, conn)
     artist = await db.scalar(
         select(Artist).join(a_state, a_cond).where(*a_where, Artist.item_key == item_key)
     )
     if artist is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Artist not found")
     key = normalise_artist(artist.title)
-    t_state, t_cond, t_where = visible(Track, user.id, us)
+    t_state, t_cond, t_where = visible(Track, user.id, conn)
     with_album = and_(Album.library_id == Track.library_id, Album.item_key == Track.album_item_key)
     decided = (SongCover.status == "cover", settled())
 
@@ -450,7 +450,7 @@ async def get_artist_covers(
     originals = await _originals(
         db,
         user.id,
-        us,
+        conn,
         {
             (r.SongCover.original_artist, r.SongCover.original_title)
             for r in mine
@@ -512,8 +512,8 @@ async def get_artist_members(
 ) -> BandMembersOut:
     """A band's members, current ones first, with a short Wikipedia summary and photo each.
     Looked up by the worker the first time (and once a month): "looking" until then."""
-    us = await get_connection(db, user, library_id)
-    a_state, a_cond, a_where = visible(Artist, user.id, us)
+    conn = await get_connection(db, user, library_id)
+    a_state, a_cond, a_where = visible(Artist, user.id, conn)
     artist = await db.scalar(
         select(Artist).join(a_state, a_cond).where(*a_where, Artist.item_key == item_key)
     )
@@ -591,11 +591,11 @@ async def get_artist(
     settings: SettingsDep,
     tz: TzQuery = "UTC",
 ) -> ArtistDetail:
-    us = await get_connection(db, user, library_id)
-    state, cond, where = visible(Artist, user.id, us)
+    conn = await get_connection(db, user, library_id)
+    state, cond, where = visible(Artist, user.id, conn)
     row = (
         await db.execute(
-            select(Artist, state.user_rating, plays_of(state), album_count(user.id, us))
+            select(Artist, state.user_rating, plays_of(state), album_count(user.id, conn))
             .join(state, cond)
             .where(*where, Artist.item_key == item_key)
         )
@@ -608,7 +608,7 @@ async def get_artist(
         await db.scalars(
             select(SimilarArtist.name)
             .where(
-                SimilarArtist.library_id == us.library_id,
+                SimilarArtist.library_id == conn.library_id,
                 SimilarArtist.artist_item_key == item_key,
             )
             .order_by(SimilarArtist.position)
@@ -616,7 +616,7 @@ async def get_artist(
     )
     in_library: dict[str, int] = {}
     if names:
-        s2, c2, w2 = visible(Artist, user.id, us)
+        s2, c2, w2 = visible(Artist, user.id, conn)
         matches = await db.execute(
             select(func.lower(Artist.title), Artist.item_key)
             .join(s2, c2)
@@ -625,9 +625,9 @@ async def get_artist(
         in_library = {name: key for name, key in matches.all()}
 
     listens = await stats.item_listens(db, user.id, _zone(tz), {normalise_artist(artist.title)})
-    top_tracks = await _top_tracks(db, user.id, us, item_key)
-    titles = await _title_norms(db, us.library_id, [t.item_key for t in top_tracks])
-    await _with_covers(db, user.id, us, top_tracks)
+    top_tracks = await _top_tracks(db, user.id, conn, item_key)
+    titles = await _title_norms(db, conn.library_id, [t.item_key for t in top_tracks])
+    await _with_covers(db, user.id, conn, top_tracks)
     summary = artist_summary(row)
     summary.plays = max(summary.plays, listens.listens)
     # What fanart.tv has for it, as far as is known (Play's header: drawn only with a picture).
@@ -675,21 +675,21 @@ async def get_artist(
         fanart=fanart,
         country=await artist_country(
             db,
-            us.library_id,
+            conn.library_id,
             ArtistKey(artist.item_key, artist.title, artist.mbid, artist.name_key),
         ),
-        tags=await _tags_for(db, us.library_id, item_key),
+        tags=await _tags_for(db, conn.library_id, item_key),
         similar=[SimilarArtistOut(name=n, item_key=in_library.get(n.lower())) for n in names],
         albums=await _albums_with_lyrics(
             db,
             user,
-            us.library_id,
-            await _albums(db, user.id, us, Album.artist_item_key == item_key),
+            conn.library_id,
+            await _albums(db, user.id, conn, Album.artist_item_key == item_key),
         ),
         top_tracks=await _with_lyrics(
             db,
             user,
-            us.library_id,
+            conn.library_id,
             await _with_seen_live(
                 db, user.id, _with_listens(top_tracks, titles, listens), artist.title
             ),
@@ -757,15 +757,15 @@ async def artist_links(
 ) -> list[ArtistLinksOut]:
     """Islands: the artists with the fewest similar artists in the library (the ones played
     most first); hubs: the most. For Play's home."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     rows = list(
         (
             await db.execute(
                 _ARTIST_LINKS,
                 {
                     "user_id": user.id,
-                    "library_id": us.library_id,
-                    "sections": us.music_section_keys,
+                    "library_id": conn.library_id,
+                    "sections": conn.music_section_keys,
                 },
             )
         ).all()
@@ -792,8 +792,8 @@ async def sounds_like(
     """Artists in the library that sound like this one, closest first, by our own analysis
     (humpback.sonic_artists); none while there's none. (Similar artists, by listeners, are
     the artist's own.)"""
-    us = await get_connection(db, user, library_id)
-    state, cond, where = visible(Artist, user.id, us)
+    conn = await get_connection(db, user, library_id)
+    state, cond, where = visible(Artist, user.id, conn)
     near = await db.execute(
         select(Artist.item_key, Artist.title)
         .join(state, cond)

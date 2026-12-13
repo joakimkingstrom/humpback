@@ -24,7 +24,7 @@ import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
 import { Button, Help, Notice, Spinner } from '../components/ui'
 import { fieldClass } from '../components/looks'
-import { useLibraryServer } from '../components/useLibraryServer'
+import { useLibrary } from '../components/useLibrary'
 import { dialGrid, NO_DIALS, turnedOwnDials, useDials, useOwnDials } from '../dials'
 import { startStation } from '../player/engine'
 import { DJ_ABOUT, DJ_NAMES, OUR_DJS, rulesText, SOURCE_ABOUT, SOURCE_NAMES, sourceText } from '../player/stations'
@@ -52,7 +52,7 @@ const BLANK: RadioStationIn = {
 }
 
 export function StationEditorPage() {
-  const { active, blocker } = useLibraryServer()
+  const { active, blocker } = useLibrary()
   const { id } = useParams()
   const libraryId = active?.id ?? 0
   const stations = useRadioStations(blocker ? null : libraryId)

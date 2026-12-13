@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router'
 import { errorMessage } from '../api/client'
-import { useActiveServer } from '../api/library'
+import { useActiveLibrary } from '../api/library'
 import { useTaste, type TasteKind } from '../api/stats'
 import { ColumnChart, ShareGrid } from '../components/charts'
 import { Segmented } from '../components/Segmented'
@@ -25,7 +25,7 @@ const WORDS: Record<TasteKind, { one: string; many: string }> = {
 /** History → Taste: how your genres (or styles, or moods) and the age of your music changed,
  * year by year. */
 export function TastePage() {
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
   const libraryId = active && active.music_section_keys.length > 0 ? active.id : null
   const [params, setParams] = useSearchParams()
   const kind: TasteKind = params.get('by') === 'style' ? 'style' : params.get('by') === 'mood' ? 'mood' : 'genre'

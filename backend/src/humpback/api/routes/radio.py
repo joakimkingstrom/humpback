@@ -16,8 +16,8 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.routes.libraries import connection_client, get_connection
 from humpback.api.routes.playlist_art import artist_mbid, sample_covers
-from humpback.api.routes.servers import get_connection, server_client
 from humpback.api.schemas import (
     GuestDjIn,
     PlayerSettings,
@@ -77,12 +77,12 @@ UNHEARD_TTL = 600.0
 _unheard: dict[tuple[int, int], tuple[float, int]] = {}
 
 
-async def _unheard_count(db: AsyncSession, us: LibraryConnection, user_id: int) -> int:
-    key = (user_id, us.id)
+async def _unheard_count(db: AsyncSession, conn: LibraryConnection, user_id: int) -> int:
+    key = (user_id, conn.id)
     hit = _unheard.get(key)
     if hit and time.monotonic() - hit[0] < UNHEARD_TTL:
         return hit[1]
-    keys = await long_unheard_keys(db, user_id, us.library_id, us.music_section_keys)
+    keys = await long_unheard_keys(db, user_id, conn.library_id, conn.music_section_keys)
     _unheard[key] = (time.monotonic(), len(keys))
     if len(_unheard) > 256:
         _unheard.pop(next(iter(_unheard)))
@@ -107,22 +107,22 @@ def _spec(body: RadioStationIn) -> dict[str, object]:
     return StationSpec.model_validate(body.model_dump()).model_dump()
 
 
-async def _seed(db: AsyncSession, us: LibraryConnection) -> None:
+async def _seed(db: AsyncSession, conn: LibraryConnection) -> None:
     """The ready-made stations, each given out once (one added later too, after the others)."""
-    given = us.ready_made_given
+    given = conn.ready_made_given
     if given is None:
-        given = FIRST_READY_MADE if us.stations_seeded_at is not None else []
+        given = FIRST_READY_MADE if conn.stations_seeded_at is not None else []
     new = [r for r in READY_MADE if r[0] not in given]
     if not new:
         return
     last = await db.scalar(
-        select(func.max(RadioStation.position)).where(RadioStation.connection_id == us.id)
+        select(func.max(RadioStation.position)).where(RadioStation.connection_id == conn.id)
     )
     start = 0 if last is None else last + 1
     for i, (kind, name, picture, spec, rules) in enumerate(new):
         db.add(
             RadioStation(
-                connection_id=us.id,
+                connection_id=conn.id,
                 name=name,
                 picture=picture,
                 spec=spec.model_dump(),
@@ -131,15 +131,15 @@ async def _seed(db: AsyncSession, us: LibraryConnection) -> None:
                 position=start + i,
             )
         )
-    us.ready_made_given = [r[0] for r in READY_MADE]
-    us.stations_seeded_at = us.stations_seeded_at or dt.datetime.now(dt.UTC)
+    conn.ready_made_given = [r[0] for r in READY_MADE]
+    conn.stations_seeded_at = conn.stations_seeded_at or dt.datetime.now(dt.UTC)
     await db.commit()
 
 
-async def _station(db: AsyncSession, us: LibraryConnection, station_id: int) -> RadioStation:
+async def _station(db: AsyncSession, conn: LibraryConnection, station_id: int) -> RadioStation:
     found = await db.scalar(
         select(RadioStation).where(
-            RadioStation.id == station_id, RadioStation.connection_id == us.id
+            RadioStation.id == station_id, RadioStation.connection_id == conn.id
         )
     )
     if found is None:
@@ -149,12 +149,12 @@ async def _station(db: AsyncSession, us: LibraryConnection, station_id: int) -> 
 
 @router.get("/stations", response_model=list[RadioStationOut])
 async def list_stations(library_id: int, db: DbDep, user: UserDep) -> list[RadioStationOut]:
-    us = await get_connection(db, user, library_id)
-    await _seed(db, us)
+    conn = await get_connection(db, user, library_id)
+    await _seed(db, conn)
     rows = list(
         await db.scalars(
             select(RadioStation)
-            .where(RadioStation.connection_id == us.id)
+            .where(RadioStation.connection_id == conn.id)
             .order_by(RadioStation.position, RadioStation.id)
         )
     )
@@ -162,7 +162,7 @@ async def list_stations(library_id: int, db: DbDep, user: UserDep) -> list[Radio
     unheard = [
         s for s in rows if s.ready_made == "unheard" and s.spec["source"]["kind"] == "unheard"
     ]
-    if unheard and await _unheard_count(db, us, user.id) < LONG_UNHEARD_ENOUGH:
+    if unheard and await _unheard_count(db, conn, user.id) < LONG_UNHEARD_ENOUGH:
         rows = [s for s in rows if s not in unheard]
     return [_out(s) for s in rows]
 
@@ -171,13 +171,13 @@ async def list_stations(library_id: int, db: DbDep, user: UserDep) -> list[Radio
 async def create_station(
     library_id: int, body: RadioStationIn, db: DbDep, user: UserDep
 ) -> RadioStationOut:
-    us = await get_connection(db, user, library_id)
-    await _seed(db, us)
+    conn = await get_connection(db, user, library_id)
+    await _seed(db, conn)
     last = await db.scalar(
-        select(func.max(RadioStation.position)).where(RadioStation.connection_id == us.id)
+        select(func.max(RadioStation.position)).where(RadioStation.connection_id == conn.id)
     )
     station = RadioStation(
-        connection_id=us.id,
+        connection_id=conn.id,
         name=body.name,
         picture=body.picture,
         picture_preset=body.picture_preset,
@@ -195,8 +195,8 @@ async def create_station(
 async def update_station(
     library_id: int, station_id: int, body: RadioStationIn, db: DbDep, user: UserDep
 ) -> RadioStationOut:
-    us = await get_connection(db, user, library_id)
-    station = await _station(db, us, station_id)
+    conn = await get_connection(db, user, library_id)
+    station = await _station(db, conn, station_id)
     station.name = body.name
     station.picture = body.picture
     station.picture_preset = body.picture_preset
@@ -224,13 +224,13 @@ async def station_picture(
 ) -> RawResponse:
     """A station's picture: its name in its playlist image look, in its own colours if it has
     them (drawn once, then kept)."""
-    us = await get_connection(db, user, library_id)
-    station = await _station(db, us, station_id)
+    conn = await get_connection(db, user, library_id)
+    station = await _station(db, conn, station_id)
     preset = (
         await db.get(PlaylistArtPreset, station.picture_preset) if station.picture_preset else None
     )
-    if preset is None or preset.library_id != us.library_id:
-        preset = await images.default_preset(db, us.library_id)
+    if preset is None or preset.library_id != conn.library_id:
+        preset = await images.default_preset(db, conn.library_id)
     style = ArtStyle.model_validate(preset.style)
     if station.picture_colours:
         style = style.model_copy(update={"colors": station.picture_colours})
@@ -245,9 +245,11 @@ async def station_picture(
     covers: list[bytes] = []
     photo: bytes | None = None
     if style.background == "covers":
-        covers = await sample_covers(db, server_client(us, cipher, settings, http), us.library_id)
+        covers = await sample_covers(
+            db, connection_client(conn, cipher, settings, http), conn.library_id
+        )
     elif style.background == "artist":
-        mbid = await artist_mbid(db, us.library_id, None)
+        mbid = await artist_mbid(db, conn.library_id, None)
         urls = await images.artist_photos(db, http, settings, mbid) if mbid else []
         url = images.pick(urls, station.picture)
         photo = await images.picture(http, url) if url else None
@@ -270,8 +272,8 @@ async def station_picture(
 
 @router.delete("/stations/{station_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_station(library_id: int, station_id: int, db: DbDep, user: UserDep) -> Response:
-    us = await get_connection(db, user, library_id)
-    await db.delete(await _station(db, us, station_id))
+    conn = await get_connection(db, user, library_id)
+    await db.delete(await _station(db, conn, station_id))
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -288,19 +290,19 @@ async def next_songs(
 ) -> RadioNextOut:
     """The next songs for a station (sent as it is, so a draft or changed dials play too),
     going on from what it has played."""
-    us = await get_connection(db, user, library_id)
-    client = server_client(us, cipher, settings, http)
+    conn = await get_connection(db, user, library_id)
+    client = connection_client(conn, cipher, settings, http)
     songs = await radio.next_songs(
         db,
         client,
-        us,
+        conn,
         user.id,
         body.station,
         body.history,
         body.count,
         body.elapsed_s,
         bridge=_bridge(user),
-        own=_own(user, db, settings.data_dir, us),
+        own=_own(user, db, settings.data_dir, conn),
     )
     return RadioNextOut(songs=songs)
 
@@ -317,19 +319,19 @@ async def dj_songs(
 ) -> RadioNextOut:
     """A DJ on what's playing (an album, a playlist, tracks): its tracks to go right after the
     one that just started (none when it has nothing to add there)."""
-    us = await get_connection(db, user, library_id)
-    client = server_client(us, cipher, settings, http)
+    conn = await get_connection(db, user, library_id)
+    client = connection_client(conn, cipher, settings, http)
     answer = await guest_dj.guest_songs(
         db,
         client,
-        us,
+        conn,
         user.id,
         body.dj,
         body.after,
         body.next,
         body.avoid,
         bridge=_bridge(user),
-        own=_own(user, db, settings.data_dir, us),
+        own=_own(user, db, settings.data_dir, conn),
     )
     return RadioNextOut(songs=answer.songs, close=answer.close)
 
@@ -340,6 +342,6 @@ def _bridge(user: User) -> tuple[int, int]:
     return prefs.bridge_min, prefs.bridge_max
 
 
-def _own(user: User, db: AsyncSession, data_dir: Path, us: LibraryConnection) -> OwnEars:
+def _own(user: User, db: AsyncSession, data_dir: Path, conn: LibraryConnection) -> OwnEars:
     """Our own analysis for the DJs, answering with what the person can see."""
-    return OwnEars(db, data_dir, us.library_id, user.id)
+    return OwnEars(db, data_dir, conn.library_id, user.id)

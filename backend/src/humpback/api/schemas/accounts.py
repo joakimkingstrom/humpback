@@ -136,7 +136,7 @@ class PinCheckOut(BaseModel):
     user: UserOut | None = None
 
 
-class ServerOut(BaseModel):
+class LibraryOut(BaseModel):
     """A server the current user has connected to Humpback."""
 
     id: int
@@ -159,7 +159,7 @@ class ServerOut(BaseModel):
     )
 
 
-class ServerSharedIn(BaseModel):
+class LibrarySharedIn(BaseModel):
     shown: bool = Field(description="True: everything. False: only your own server's music.")
 
 
@@ -187,7 +187,7 @@ class ProbeOut(BaseModel):
 
 
 class ConnectServerOut(BaseModel):
-    server: ServerOut
+    server: LibraryOut
     probes: list[ProbeOut]
 
 
@@ -201,7 +201,7 @@ class SelectSectionsIn(BaseModel):
     keys: list[str] = Field(max_length=50)
 
 
-class AdminServerOut(BaseModel):
+class AdminLibraryOut(BaseModel):
     id: int
     machine_identifier: str
     name: str
@@ -209,7 +209,7 @@ class AdminServerOut(BaseModel):
     user_count: int
 
 
-class AdminServerIn(BaseModel):
+class AdminLibraryIn(BaseModel):
     approved: bool
 
 
@@ -299,7 +299,7 @@ class NotificationsReadIn(BaseModel):
     ids: list[int] | None = Field(default=None, description="Left out: all of them.")
 
 
-class ProfileServer(BaseModel):
+class ProfileLibrary(BaseModel):
     name: str
     is_owner: bool
 
@@ -310,7 +310,7 @@ class ProfileOut(BaseModel):
     thumb_url: str | None
     is_admin: bool
     joined_at: dt.datetime
-    servers: list[ProfileServer]
+    servers: list[ProfileLibrary]
     scrobbles: int
     first_listen_at: dt.datetime | None
     ratings: int = Field(description="Everything rated: tracks, albums and artists together.")

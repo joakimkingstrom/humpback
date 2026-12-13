@@ -21,8 +21,10 @@ async def test_backgrounds(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
-        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
-        assert us is not None
+        conn = await db.scalar(
+            select(LibraryConnection).where(LibraryConnection.user_id == user_id)
+        )
+        assert conn is not None
         thumbs = {a.item_key: a.thumb for a in await db.scalars(select(Album))}
         # (album, brightness, hue, saturation, lightness)
         for key, brightness, hue, sat, light in (
@@ -32,7 +34,7 @@ async def test_backgrounds(app: FastAPI, plex: FakePlex) -> None:
         ):
             db.add(
                 AlbumColour(
-                    library_id=us.library_id, item_key=key, thumb=thumbs[key], hex="#123456",
+                    library_id=conn.library_id, item_key=key, thumb=thumbs[key], hex="#123456",
                     hue=hue, saturation=sat, lightness=light, brightness=brightness,
                     checked_at=dt.datetime.now(dt.UTC),
                 )
@@ -40,7 +42,7 @@ async def test_backgrounds(app: FastAPI, plex: FakePlex) -> None:
         # A colour worked out for an older cover doesn't count.
         db.add(
             AlbumColour(
-                library_id=us.library_id, item_key=203, thumb="/old", hex="#000000", hue=0,
+                library_id=conn.library_id, item_key=203, thumb="/old", hex="#000000", hue=0,
                 saturation=0, lightness=0.02, brightness=0.02, checked_at=dt.datetime.now(dt.UTC),
             )
         )  # fmt: skip

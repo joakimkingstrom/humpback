@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Tooltip } from '../components/Tooltip'
 import { errorMessage, type Schemas } from '../api/client'
-import { useActiveServer } from '../api/library'
+import { useActiveLibrary } from '../api/library'
 import { ScrobbledMissing } from '../components/ScrobbledMissing'
 import { localTimeZone, useSkipRate, useSkips, useStatsActivity, useStatsOverview, type SkipKind, type TopBy } from '../api/stats'
 import type { ListenFilter } from '../api/listens'
@@ -145,7 +145,7 @@ export function StatsPage() {
   const [params, setParams] = useSearchParams()
   const range = params.get('range') ?? '30d'
   const by: TopBy = params.get('by') === 'time' ? 'time' : 'listens'
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
   const libraryId = active?.id ?? null
   const overview = useStatsOverview(range, libraryId, by)
   const activity = useStatsActivity(range)

@@ -9,7 +9,7 @@ import { LidarrArtistDialog } from '../components/LidarrArtist'
 import { LidarrAddIcon } from '../components/LidarrDownload'
 import { Tooltip } from '../components/Tooltip'
 import { Segmented } from '../components/Segmented'
-import { useLibraryServer } from '../components/useLibraryServer'
+import { useLibrary } from '../components/useLibrary'
 import { Button, Card, Notice, Spinner } from '../components/ui'
 import { formatCount } from '../format'
 
@@ -19,7 +19,7 @@ const BANNERS = 10 // rows with the artist's banner, after the cards
 
 /** Library → Explore → Discover: artists to add to the library. */
 export function DiscoverPage() {
-  const { active, blocker } = useLibraryServer()
+  const { active, blocker } = useLibrary()
   if (blocker) return blocker
   return <Discover libraryId={active!.id} />
 }

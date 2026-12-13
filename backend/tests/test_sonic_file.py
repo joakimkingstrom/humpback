@@ -82,7 +82,7 @@ async def _folder(prefix: str | None = "/m") -> int:
         own = await db.scalar(text("SELECT id FROM libraries WHERE kind = 'own'"))
         if own is not None:
             for statement in (
-                "UPDATE libraries SET plex_path_prefix = '/music', local_path_prefix = '/music'",
+                "UPDATE libraries SET library_path_prefix = '/music', local_path_prefix = '/music'",
                 "UPDATE music_folders SET path = '/music'",
                 "UPDATE tracks SET file_path = replace(file_path, '/m/', '/music/'),"
                 " part_key = replace(part_key, '/m/', '/music/')",
@@ -92,7 +92,7 @@ async def _folder(prefix: str | None = "/m") -> int:
             assert isinstance(own, int)
             return own
         await db.execute(
-            text("UPDATE libraries SET plex_path_prefix = :p, local_path_prefix = '/music'"),
+            text("UPDATE libraries SET library_path_prefix = :p, local_path_prefix = '/music'"),
             {"p": prefix},
         )
         await db.commit()

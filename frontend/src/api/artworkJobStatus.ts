@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useArtworkJobs, type ArtworkJob } from './artwork'
 import { useLatestLyricsLookup } from './files'
-import { useActiveServer } from './library'
+import { useActiveLibrary } from './library'
 
 type Job = { id: number; status: string }
 
@@ -31,7 +31,7 @@ function useBellJob<T extends Job>(newest: T | undefined) {
 
 /** The artwork job running on the active server (for its owner). */
 export function useArtworkJobStatus() {
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
   const owner = active?.is_owner ? active : null
   const jobs = useArtworkJobs(owner?.id ?? 0, Boolean(owner))
   return useBellJob<ArtworkJob>(jobs.data?.[0])
@@ -39,7 +39,7 @@ export function useArtworkJobStatus() {
 
 /** The lyrics lookup running on the active server (for its owner). */
 export function useLyricsJobStatus() {
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
   const owner = active?.is_owner ? active : null
   const latest = useLatestLyricsLookup(owner?.id ?? 0, 'any', Boolean(owner))
   return useBellJob(latest.data ?? undefined)

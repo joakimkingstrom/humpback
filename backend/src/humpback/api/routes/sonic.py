@@ -22,7 +22,7 @@ from humpback import (
 )
 from humpback.api.deps import AdminDep, DbDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
-from humpback.api.routes.servers import get_connection
+from humpback.api.routes.libraries import get_connection
 from humpback.api.schemas import (
     SonicAnalyserIn,
     SonicAnalyserOut,
@@ -161,8 +161,8 @@ async def choose_analyser_settings(
 
 @router.get("", response_model=SonicStatusOut)
 async def sonic_status(library_id: int, db: DbDep, user: UserDep) -> SonicStatusOut:
-    us = await get_connection(db, user, library_id)
-    found = await db.get(SonicImport, us.library_id)
+    conn = await get_connection(db, user, library_id)
+    found = await db.get(SonicImport, conn.library_id)
     if found is None:
         return SonicStatusOut(available=False)
     return SonicStatusOut(
@@ -178,7 +178,7 @@ async def sonic_status(library_id: int, db: DbDep, user: UserDep) -> SonicStatus
             SonicOwnDialNameOut(
                 slug=d.slug, low=d.low, high=d.high, preset=d.slug in sonic_own.PRESETS
             )
-            for d in await sonic_own.dials(db, us.library_id)
+            for d in await sonic_own.dials(db, conn.library_id)
             if (d.state or {}).get("placed")
         ],
     )
@@ -186,8 +186,8 @@ async def sonic_status(library_id: int, db: DbDep, user: UserDep) -> SonicStatus
 
 @router.get("/tracks/{item_key}", response_model=TrackSoundOut)
 async def track_sound(library_id: int, item_key: int, db: DbDep, user: UserDep) -> TrackSoundOut:
-    us = await get_connection(db, user, library_id)
-    state, cond, where = visible(Track, user.id, us)
+    conn = await get_connection(db, user, library_id)
+    state, cond, where = visible(Track, user.id, conn)
     found = await db.scalar(
         select(TrackAnalysis)
         .join(
@@ -212,7 +212,7 @@ async def track_sound(library_id: int, item_key: int, db: DbDep, user: UserDep) 
         instruments=[
             TrackInstrumentOut(name=name, share=share, along=along)
             for name, share, along in await sonic_instruments.in_track(
-                db, us.library_id, found.audio_id
+                db, conn.library_id, found.audio_id
             )
         ],
     )
@@ -231,8 +231,8 @@ async def sounds_like(
     """The library's tracks that sound most like this one, by our own analysis, the nearest
     first; none when the track isn't analysed. `by` picks which of the analysis's sets of
     numbers to compare with."""
-    us = await get_connection(db, user, library_id)
-    state, cond, where = visible(Track, user.id, us)
+    conn = await get_connection(db, user, library_id)
+    state, cond, where = visible(Track, user.id, conn)
     if (
         await db.scalar(
             select(Track.item_key).join(state, cond).where(*where, Track.item_key == item_key)
@@ -242,7 +242,7 @@ async def sounds_like(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Track not found")
     # (Some may be out of this person's sight: more are asked for than shown.)
     near = await sonic_file.sounds_like(
-        db, settings.data_dir, us.library_id, item_key, by, limit * 2
+        db, settings.data_dir, conn.library_id, item_key, by, limit * 2
     )
     scores = dict(near)
     rows = await db.execute(
@@ -292,11 +292,11 @@ async def compare_with_plex(
 ) -> SonicCompareOut:
     """How many of Plex's few nearest tracks are also ours (humpback.sonic_compare),
     overall and by genre, and how much every two of them agree: for the server's owner."""
-    us = await get_connection(db, user, library_id)
-    if not us.is_owner:
+    conn = await get_connection(db, user, library_id)
+    if not conn.is_owner:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the server's owner")
     found = await sonic_compare.compare(
-        db, settings.data_dir, us.library_id, by, depth=depth, sample=sample
+        db, settings.data_dir, conn.library_id, by, depth=depth, sample=sample
     )
     return SonicCompareOut(
         by=by,
@@ -314,10 +314,10 @@ async def compare_with_plex(
 
 
 async def _owner(db: AsyncSession, user: User, library_id: int) -> LibraryConnection:
-    us = await get_connection(db, user, library_id)
-    if not us.is_owner:
+    conn = await get_connection(db, user, library_id)
+    if not conn.is_owner:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the server's owner")
-    return us
+    return conn
 
 
 async def _tracks(db: AsyncSession, library_id: int, keys: list[int]) -> list[SonicRoundTrackOut]:
@@ -363,9 +363,9 @@ async def follow_next(
 ) -> SonicFollowRoundOut | None:
     """A new "which follows better?" round (one left unanswered is dropped); nothing when no
     track has both Plex's nearest tracks and ours."""
-    us = await _owner(db, user, library_id)
+    conn = await _owner(db, user, library_id)
     for _ in range(3):  # (a track of the round may have left the library since)
-        found = await sonic_rounds.next_follow(db, settings.data_dir, user.id, us.library_id, by)
+        found = await sonic_rounds.next_follow(db, settings.data_dir, user.id, conn.library_id, by)
         if found is None:
             return None
         picks = (
@@ -373,7 +373,7 @@ async def follow_next(
             if found.plex_first
             else [found.ours_key, found.plex_key]
         )
-        tracks = await _tracks(db, us.library_id, [found.item_key, *picks])
+        tracks = await _tracks(db, conn.library_id, [found.item_key, *picks])
         if len(tracks) == 3:
             return SonicFollowRoundOut(
                 id=found.id, by=found.kind, track=tracks[0], first=tracks[1], second=tracks[2]
@@ -386,9 +386,9 @@ async def follow_answer(
     library_id: int, round_id: int, body: SonicFollowPickIn, db: DbDep, user: UserDep
 ) -> SonicFollowAnswerOut:
     """Answer a round, and learn which of the two was ours."""
-    us = await _owner(db, user, library_id)
+    conn = await _owner(db, user, library_id)
     found = await db.get(SonicFollowRound, round_id)
-    if found is None or (found.user_id, found.library_id) != (user.id, us.library_id):
+    if found is None or (found.user_id, found.library_id) != (user.id, conn.library_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such round")
     if found.choice is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Already answered")
@@ -406,10 +406,10 @@ async def follow_answer(
 @router.get("/follow", response_model=list[SonicFollowResultOut])
 async def follow_results(library_id: int, db: DbDep, user: UserDep) -> list[SonicFollowResultOut]:
     """Your "which follows better?" answers so far, overall and by the first track's genre."""
-    us = await _owner(db, user, library_id)
-    results = await sonic_rounds.follow_results(db, user.id, us.library_id)
+    conn = await _owner(db, user, library_id)
+    results = await sonic_rounds.follow_results(db, user.id, conn.library_id)
     keys = sorted({key for result in results for _, *both in result.odd for key in both})
-    tracks = {t.item_key: t for t in await _tracks(db, us.library_id, keys)}
+    tracks = {t.item_key: t for t in await _tracks(db, conn.library_id, keys)}
     return [
         SonicFollowResultOut(
             by=result.kind,
@@ -439,10 +439,10 @@ async def follow_results(library_id: int, db: DbDep, user: UserDep) -> list[Soni
 async def follow_start_over(library_id: int, db: DbDep, user: UserDep) -> None:
     """Throw away your "which follows better?" answers (say, ones given while trying it out
     before much was analysed)."""
-    us = await _owner(db, user, library_id)
+    conn = await _owner(db, user, library_id)
     await db.execute(
         delete(SonicFollowRound).where(
-            SonicFollowRound.user_id == user.id, SonicFollowRound.library_id == us.library_id
+            SonicFollowRound.user_id == user.id, SonicFollowRound.library_id == conn.library_id
         )
     )
     await db.commit()
@@ -501,8 +501,8 @@ async def _own_out(db: AsyncSession, library_id: int, dials: list[SonicOwnDial])
 async def own_dials(library_id: int, db: DbDep, user: UserDep) -> list[Any]:
     """The server's own dials: the ones its owner made up, beside soft-to-heavy and
     calm-to-energetic."""
-    us = await _owner(db, user, library_id)
-    return await _own_out(db, us.library_id, await sonic_own.dials(db, us.library_id))
+    conn = await _owner(db, user, library_id)
+    return await _own_out(db, conn.library_id, await sonic_own.dials(db, conn.library_id))
 
 
 @router.post("/dials", response_model=SonicOwnDialOut, status_code=status.HTTP_201_CREATED)
@@ -510,13 +510,13 @@ async def make_own_dial(library_id: int, body: SonicOwnDialIn, db: DbDep, user: 
     """Make a dial: two ends with names, and optionally a few artists that stand for each
     end. With artists at both ends it has a first guess at once (see it with the dial's
     results); rounds then teach it. Its places are worked out within the hour."""
-    us = await _owner(db, user, library_id)
+    conn = await _owner(db, user, library_id)
     low, high = body.low.strip(), body.high.strip()
     if not low or not high or low.lower() == high.lower():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The two ends need two names")
     try:
         made = await sonic_own.create(
-            db, us.library_id, user.id, low, high, body.low_artists, body.high_artists
+            db, conn.library_id, user.id, low, high, body.low_artists, body.high_artists
         )
     except sonic_own.TooMany:
         raise HTTPException(
@@ -526,15 +526,15 @@ async def make_own_dial(library_id: int, body: SonicOwnDialIn, db: DbDep, user: 
     from humpback.worker import enqueue_sonic_settings
 
     await enqueue_sonic_settings()
-    return (await _own_out(db, us.library_id, [made]))[0]
+    return (await _own_out(db, conn.library_id, [made]))[0]
 
 
 @router.delete("/dials/{slug}", status_code=status.HTTP_204_NO_CONTENT)
 async def drop_own_dial(library_id: int, slug: str, db: DbDep, user: UserDep) -> None:
     """Take a dial away, with everyone's answers for it and the tracks' places on it."""
-    us = await _owner(db, user, library_id)
+    conn = await _owner(db, user, library_id)
     try:
-        found = await sonic_own.remove(db, us.library_id, slug)
+        found = await sonic_own.remove(db, conn.library_id, slug)
     except sonic_own.Preset:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Every library has this dial: it can't be taken away"
@@ -554,15 +554,15 @@ async def heavier_next(
     """A new pair for a dial: "which is heavier?", or "which is more energetic?", or more of
     what one of the server's own dials is about (one left unanswered is dropped); nothing
     with fewer than two analysed tracks."""
-    us = await _owner(db, user, library_id)
-    await _dial(db, us.library_id, dial)
+    conn = await _owner(db, user, library_id)
+    await _dial(db, conn.library_id, dial)
     for _ in range(3):
         found = await sonic_rounds.next_heavier(
-            db, settings.data_dir, user.id, us.library_id, dial=dial
+            db, settings.data_dir, user.id, conn.library_id, dial=dial
         )
         if found is None:
             return None
-        tracks = await _tracks(db, us.library_id, [found.a_key, found.b_key])
+        tracks = await _tracks(db, conn.library_id, [found.a_key, found.b_key])
         if len(tracks) == 2:
             return SonicHeavierRoundOut(id=found.id, a=tracks[0], b=tracks[1])
     return None
@@ -572,9 +572,9 @@ async def heavier_next(
 async def heavier_answer(
     library_id: int, round_id: int, body: SonicHeavierPickIn, db: DbDep, user: UserDep
 ) -> None:
-    us = await _owner(db, user, library_id)
+    conn = await _owner(db, user, library_id)
     found = await db.get(SonicHeavierRound, round_id)
-    if found is None or (found.user_id, found.library_id) != (user.id, us.library_id):
+    if found is None or (found.user_id, found.library_id) != (user.id, conn.library_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such round")
     if found.choice is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Already answered")
@@ -587,12 +587,12 @@ async def heavier_start_over(
     library_id: int, db: DbDep, user: UserDep, dial: str = "heavy"
 ) -> None:
     """Throw away your answers for a dial, and with them what it was taught."""
-    us = await _owner(db, user, library_id)
-    await _dial(db, us.library_id, dial)
+    conn = await _owner(db, user, library_id)
+    await _dial(db, conn.library_id, dial)
     await db.execute(
         delete(SonicHeavierRound).where(
             SonicHeavierRound.user_id == user.id,
-            SonicHeavierRound.library_id == us.library_id,
+            SonicHeavierRound.library_id == conn.library_id,
             SonicHeavierRound.dial == dial,
         )
     )
@@ -610,10 +610,12 @@ async def heavier_results(
     """A dial as your answers have taught it: how often it agrees with answers it wasn't
     taught with, the tracks it puts at each end, and whether the library's tracks have their
     places on it yet."""
-    us = await _owner(db, user, library_id)
-    own = await _dial(db, us.library_id, dial)
-    result = await sonic_rounds.heavier_results(db, settings.data_dir, user.id, us.library_id, dial)
-    state = await db.get(SonicImport, us.library_id)
+    conn = await _owner(db, user, library_id)
+    own = await _dial(db, conn.library_id, dial)
+    result = await sonic_rounds.heavier_results(
+        db, settings.data_dir, user.id, conn.library_id, dial
+    )
+    state = await db.get(SonicImport, conn.library_id)
     known = result.dial
     stood = own.state if own else ((state.dials if state else {}) or {}).get(dial, {})
     return SonicHeavierResultOut(
@@ -626,8 +628,8 @@ async def heavier_results(
         needed=sonic_rounds.LEAST,
         sets=[SonicDialSetOut(name=name, agreement=agreement) for name, agreement in known.sets],
         best=known.best,
-        heaviest=await _tracks(db, us.library_id, result.heaviest),
-        softest=await _tracks(db, us.library_id, result.softest),
+        heaviest=await _tracks(db, conn.library_id, result.heaviest),
+        softest=await _tracks(db, conn.library_id, result.softest),
     )
 
 
@@ -638,10 +640,10 @@ async def heavier_results(
 async def instruments(library_id: int, db: DbDep, user: UserDep) -> list[SonicInstrumentOut]:
     """The instruments the analysis listens for, and how many tracks it hears each in (for
     anyone on the server: the instrument rule in playlists and instrument radios)."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     return [
         SonicInstrumentOut(name=name, tracks=tracks)
-        for name, tracks in await sonic_instruments.instruments(db, us.library_id)
+        for name, tracks in await sonic_instruments.instruments(db, conn.library_id)
     ]
 
 
@@ -654,9 +656,9 @@ async def instrument_tracks(
     limit: Annotated[int, Query(ge=1, le=200)] = 40,
 ) -> list[SonicInstrumentTrackOut]:
     """The tracks the analysis hears the most of an instrument in, for checking by ear."""
-    us = await _owner(db, user, library_id)
-    found = await sonic_instruments.tracks(db, us.library_id, name, limit)
-    known = {t.item_key: t for t in await _tracks(db, us.library_id, [k for k, _, _ in found])}
+    conn = await _owner(db, user, library_id)
+    found = await sonic_instruments.tracks(db, conn.library_id, name, limit)
+    known = {t.item_key: t for t in await _tracks(db, conn.library_id, [k for k, _, _ in found])}
     return [
         SonicInstrumentTrackOut(track=known[key], share=share, along=along)
         for key, share, along in found
@@ -677,12 +679,12 @@ async def hear_next(
 ) -> SonicHearRoundOut | None:
     """Ten seconds of a track to say whether the instrument is heard in (one left unanswered
     is dropped); nothing when there's nothing left to ask about."""
-    us = await _owner(db, user, library_id)
+    conn = await _owner(db, user, library_id)
     for _ in range(3):
-        found = await sonic_hear.next_round(db, user.id, us.library_id, name)
+        found = await sonic_hear.next_round(db, user.id, conn.library_id, name)
         if found is None:
             return None
-        tracks = await _tracks(db, us.library_id, [found.item_key])
+        tracks = await _tracks(db, conn.library_id, [found.item_key])
         if tracks:
             return SonicHearRoundOut(
                 id=found.id,
@@ -698,11 +700,11 @@ async def hear_answer(
     library_id: int, name: str, round_id: int, body: SonicHearAnswerIn, db: DbDep, user: UserDep
 ) -> SonicHearAnswerOut:
     """Whether you heard it there; the answer says what the analysis had made of it."""
-    us = await _owner(db, user, library_id)
+    conn = await _owner(db, user, library_id)
     found = await db.get(SonicHearRound, round_id)
     if found is None or (found.user_id, found.library_id, found.name) != (
         user.id,
-        us.library_id,
+        conn.library_id,
         name,
     ):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such round")
@@ -717,8 +719,8 @@ async def hear_answer(
 @router.get("/instruments/{name}/rounds", response_model=SonicHearResultOut)
 async def hear_results(library_id: int, name: str, db: DbDep, user: UserDep) -> SonicHearResultOut:
     """How often the analysis and you agree about an instrument, so far."""
-    us = await _owner(db, user, library_id)
-    tally = await sonic_hear.results(db, user.id, us.library_id, name)
+    conn = await _owner(db, user, library_id)
+    tally = await sonic_hear.results(db, user.id, conn.library_id, name)
     return SonicHearResultOut(
         said_yes=tally.said_yes,
         right_yes=tally.right_yes,
@@ -730,11 +732,11 @@ async def hear_results(library_id: int, name: str, db: DbDep, user: UserDep) -> 
 @router.delete("/instruments/{name}/rounds", status_code=status.HTTP_204_NO_CONTENT)
 async def hear_start_over(library_id: int, name: str, db: DbDep, user: UserDep) -> None:
     """Throw away your answers for an instrument."""
-    us = await _owner(db, user, library_id)
+    conn = await _owner(db, user, library_id)
     await db.execute(
         delete(SonicHearRound).where(
             SonicHearRound.user_id == user.id,
-            SonicHearRound.library_id == us.library_id,
+            SonicHearRound.library_id == conn.library_id,
             SonicHearRound.name == name,
         )
     )

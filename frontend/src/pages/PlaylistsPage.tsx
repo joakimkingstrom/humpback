@@ -48,7 +48,7 @@ import { Tooltip } from '../components/Tooltip'
 import { PlayButton } from '../components/PlayButton'
 import { Badge, Button, Card, Help, Notice, Spinner } from '../components/ui'
 import { buttonClass, fieldClass } from '../components/looks'
-import { useLibraryServer } from '../components/useLibraryServer'
+import { useLibrary } from '../components/useLibrary'
 import { useStoredChoice } from '../storedChoice'
 import { formatCount, formatDuration, formatListeningTime, formatRelative } from '../format'
 
@@ -97,7 +97,7 @@ function scheduleText(schedule: Schedule) {
 // --- list ------------------------------------------------------------------------------------
 
 export function PlaylistsPage() {
-  const { active, blocker } = useLibraryServer()
+  const { active, blocker } = useLibrary()
   return <>{blocker ?? <Playlists libraryId={active!.id} />}</>
 }
 
@@ -706,7 +706,7 @@ function DeleteDialog({ libraryId, playlist, onClose }: { libraryId: number; pla
 /** Library → Playlists → a playlist: its image and details, and every song in it as last
  * built, in its order. */
 export function PlaylistSongsPage() {
-  const { active, blocker } = useLibraryServer()
+  const { active, blocker } = useLibrary()
   const id = Number(useParams().id)
   return blocker ?? <PlaylistSongs libraryId={active!.id} id={id} />
 }
@@ -940,7 +940,7 @@ function PlaylistSongs({ libraryId, id }: { libraryId: number; id: number }) {
 }
 
 export function PlaylistEditorPage() {
-  const { active, blocker } = useLibraryServer()
+  const { active, blocker } = useLibrary()
   const { id } = useParams()
   const playlistId = id && id !== 'new' ? Number(id) : null
   return (

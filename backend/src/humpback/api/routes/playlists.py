@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from humpback import tidal
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
-from humpback.api.routes.servers import get_connection, writing_client
+from humpback.api.routes.libraries import get_connection, writing_client
 from humpback.api.schemas import (
     OtherPlaylistOut,
     PlaylistAddIn,
@@ -87,11 +87,11 @@ def _track(r: Any) -> SeedTrack:
     )
 
 
-def _scope(us: LibraryConnection) -> dict[str, Any]:
+def _scope(conn: LibraryConnection) -> dict[str, Any]:
     return {
-        "user_id": us.user_id,
-        "library_id": us.library_id,
-        "sections": list(us.music_section_keys),
+        "user_id": conn.user_id,
+        "library_id": conn.library_id,
+        "sections": list(conn.music_section_keys),
     }
 
 
@@ -133,9 +133,9 @@ def _out(p: Playlist) -> PlaylistOut:
     )
 
 
-async def _get(db: DbDep, us: LibraryConnection, playlist_id: int) -> Playlist:
+async def _get(db: DbDep, conn: LibraryConnection, playlist_id: int) -> Playlist:
     playlist = await db.scalar(
-        select(Playlist).where(Playlist.id == playlist_id, Playlist.connection_id == us.id)
+        select(Playlist).where(Playlist.id == playlist_id, Playlist.connection_id == conn.id)
     )
     if playlist is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Playlist not found")
@@ -152,8 +152,8 @@ async def search(
     user: UserDep,
     q: Annotated[str, Query(min_length=1, max_length=100)],
 ) -> PlaylistSearchOut:
-    us = await get_connection(db, user, library_id)
-    artists, tracks = await builder.search(db, q=q.strip(), **_scope(us))
+    conn = await get_connection(db, user, library_id)
+    artists, tracks = await builder.search(db, q=q.strip(), **_scope(conn))
     return PlaylistSearchOut(
         artists=[_artist(a) for a in artists], tracks=[_track(t) for t in tracks]
     )
@@ -162,8 +162,8 @@ async def search(
 @router.get("/tag-artists", response_model=list[SeedArtist])
 async def tag_artists(library_id: int, tag_id: int, db: DbDep, user: UserDep) -> list[SeedArtist]:
     """A genre's or mood's top 10 artists, to start a playlist from."""
-    us = await get_connection(db, user, library_id)
-    rows = await builder.top_artists_for_tag(db, tag_id=tag_id, **_scope(us))
+    conn = await get_connection(db, user, library_id)
+    rows = await builder.top_artists_for_tag(db, tag_id=tag_id, **_scope(conn))
     return [_artist(r) for r in rows]
 
 
@@ -179,8 +179,8 @@ async def suggestions(
     tracks: KeyList = [],  # noqa: B006
 ) -> PlaylistSuggestionsOut:
     """Artists similar to the chosen ones, and sonically similar artists and songs."""
-    us = await get_connection(db, user, library_id)
-    scope = _scope(us)
+    conn = await get_connection(db, user, library_id)
+    scope = _scope(conn)
     similar = await builder.similar_artists(db, artists=artists, **scope)
 
     # What sounds like them, by our own analysis: the artists' neighbours (as an artist's
@@ -191,13 +191,13 @@ async def suggestions(
         near = await db.scalars(
             select(SonicNeighbour.neighbour_item_key)
             .where(
-                SonicNeighbour.library_id == us.library_id,
+                SonicNeighbour.library_id == conn.library_id,
                 SonicNeighbour.artist_item_key.in_(artists[:SONIC_SEEDS]),
             )
             .order_by(SonicNeighbour.rank.nulls_last(), SonicNeighbour.neighbour_item_key)
         )
         sonic_artist_keys = [k for k in dict.fromkeys(near) if k not in chosen]
-    ears = OwnEars(db, settings.data_dir, us.library_id, user.id)
+    ears = OwnEars(db, settings.data_dir, conn.library_id, user.id)
     sonic_track_keys: list[int] = []
     for key in tracks[:SONIC_SEEDS]:
         for other in (await ears.nearest(key))[:20]:
@@ -223,8 +223,8 @@ async def suggestions(
 async def preview(
     library_id: int, definition: Definition, db: DbDep, user: UserDep
 ) -> PlaylistPreviewOut:
-    us = await get_connection(db, user, library_id)
-    songs, matched = await select_songs(db, us, definition, random.Random())  # noqa: S311
+    conn = await get_connection(db, user, library_id)
+    songs, matched = await select_songs(db, conn, definition, random.Random())  # noqa: S311
     summary = summarise(songs)
     return PlaylistPreviewOut(
         matched=matched,
@@ -253,9 +253,9 @@ async def preview(
 
 @router.get("", response_model=list[PlaylistOut])
 async def list_playlists(library_id: int, db: DbDep, user: UserDep) -> list[PlaylistOut]:
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     rows = await db.scalars(
-        select(Playlist).where(Playlist.connection_id == us.id).order_by(Playlist.name)
+        select(Playlist).where(Playlist.connection_id == conn.id).order_by(Playlist.name)
     )
     return [_out(p) for p in rows]
 
@@ -273,16 +273,16 @@ async def plex_playlists(
 ) -> list[OtherPlaylistOut]:
     """Your playlists that aren't built by Humpback (those are in the list above): made by
     hand, brought over, or imported from a file or a link."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     ours = set(
         await db.scalars(
             select(Playlist.playlist_key).where(
-                Playlist.connection_id == us.id, Playlist.playlist_key.is_not(None)
+                Playlist.connection_id == conn.id, Playlist.playlist_key.is_not(None)
             )
         )
     )
     try:
-        found = await _client(settings, http, us).audio_playlists()
+        found = await _client(settings, http, conn).audio_playlists()
     except PlaylistError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     except (LibraryError, httpx.HTTPError) as exc:
@@ -312,13 +312,13 @@ async def adopt_playlist(
 ) -> PlaylistOut:
     """Make one of your ordinary playlists one Humpback builds: the same playlist (nothing
     is copied), its tracks kept in their order, to edit like any other."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     if await db.scalar(
-        select(Playlist.id).where(Playlist.connection_id == us.id, Playlist.playlist_key == key)
+        select(Playlist.id).where(Playlist.connection_id == conn.id, Playlist.playlist_key == key)
     ):
         raise HTTPException(status.HTTP_409_CONFLICT, "That playlist is in Humpback already.")
     try:
-        client = _client(settings, http, us)
+        client = _client(settings, http, conn)
         found = next(
             (p for p in await client.audio_playlists() if _int(p.get("ratingKey")) == key), None
         )
@@ -342,9 +342,9 @@ async def adopt_playlist(
             f"That playlist is too long to bring in (at most {MAX_ALWAYS:,} tracks).",
         )
     definition = Definition(tracks=keys, order="listed", limit=None)
-    songs, matched = await select_songs(db, us, definition, random.Random())  # noqa: S311
+    songs, matched = await select_songs(db, conn, definition, random.Random())  # noqa: S311
     playlist = Playlist(
-        connection_id=us.id,
+        connection_id=conn.id,
         name=str(found["title"])[:200],
         description=(found.get("summary") or "").strip() or None,
         definition=definition.model_dump(),
@@ -372,8 +372,8 @@ async def playlist_image(
     library_id: int, playlist_id: int, db: DbDep, user: UserDep, settings: SettingsDep
 ) -> Response:
     """The image last made for the playlist (by Humpback)."""
-    us = await get_connection(db, user, library_id)
-    playlist = await _get(db, us, playlist_id)
+    conn = await get_connection(db, user, library_id)
+    playlist = await _get(db, conn, playlist_id)
     try:
         body = await asyncio.to_thread(images.built_path(settings, playlist.id).read_bytes)
     except OSError as exc:
@@ -388,12 +388,12 @@ async def playlist_songs(
     library_id: int, playlist_id: int, db: DbDep, user: UserDep
 ) -> PlaylistSongsOut:
     """The songs of the last build, in the playlist's order (only those the person can see)."""
-    us = await get_connection(db, user, library_id)
-    playlist = await _get(db, us, playlist_id)
+    conn = await get_connection(db, user, library_id)
+    playlist = await _get(db, conn, playlist_id)
     keys = [int(k) for k in playlist.song_keys or []]
     if not keys:
         return PlaylistSongsOut(songs=[], built=playlist.last_built_at is not None)
-    state, cond, where = visible(Track, user.id, us)
+    state, cond, where = visible(Track, user.id, conn)
     rows = await db.execute(
         select(
             Track,
@@ -434,13 +434,13 @@ async def playlist_songs(
 async def get_playlist(
     library_id: int, playlist_id: int, db: DbDep, user: UserDep
 ) -> PlaylistDetail:
-    us = await get_connection(db, user, library_id)
-    playlist = await _get(db, us, playlist_id)
+    conn = await get_connection(db, user, library_id)
+    playlist = await _get(db, conn, playlist_id)
     definition = playlist.definition or {}
     artist_keys = [int(k) for k in definition.get("artists", [])]
     track_keys = [int(k) for k in definition.get("tracks", [])]
     artists, tracks = await builder.visible_items(
-        db, artist_keys=artist_keys, track_keys=track_keys, **_scope(us)
+        db, artist_keys=artist_keys, track_keys=track_keys, **_scope(conn)
     )
     order_a = {k: i for i, k in enumerate(artist_keys)}
     order_t = {k: i for i, k in enumerate(track_keys)}
@@ -478,8 +478,8 @@ async def create_playlist(
     library_id: int, body: PlaylistIn, db: DbDep, user: UserDep
 ) -> PlaylistOut:
     """Save a playlist and build it (in the background)."""
-    us = await get_connection(db, user, library_id)
-    playlist = Playlist(connection_id=us.id)
+    conn = await get_connection(db, user, library_id)
+    playlist = Playlist(connection_id=conn.id)
     _apply(playlist, body)
     db.add(playlist)
     return await _save_and_build(db, playlist)
@@ -490,8 +490,8 @@ async def update_playlist(
     library_id: int, playlist_id: int, body: PlaylistIn, db: DbDep, user: UserDep
 ) -> PlaylistOut:
     """Change a playlist and rebuild it (its tracks are replaced in place)."""
-    us = await get_connection(db, user, library_id)
-    playlist = await _get(db, us, playlist_id)
+    conn = await get_connection(db, user, library_id)
+    playlist = await _get(db, conn, playlist_id)
     if playlist.status == "running":
         raise HTTPException(status.HTTP_409_CONFLICT, "This playlist is being built; try again.")
     _apply(playlist, body)
@@ -512,11 +512,11 @@ async def add_songs(
     """Add songs to a playlist (the menu's "Add to a playlist"): they go on the end of it in
     Plex now (nothing's rebuilt, so its order stays), and among the songs it always has, so
     a refresh keeps them. Songs it already has, or that you can't see, are left out."""
-    us = await get_connection(db, user, library_id)
-    playlist = await _get(db, us, playlist_id)
+    conn = await get_connection(db, user, library_id)
+    playlist = await _get(db, conn, playlist_id)
     if playlist.status == "running":
         raise HTTPException(status.HTTP_409_CONFLICT, "This playlist is being built; try again.")
-    state, cond, where = visible(Track, user.id, us)
+    state, cond, where = visible(Track, user.id, conn)
     seen = set(
         await db.scalars(
             select(Track.item_key)
@@ -543,13 +543,13 @@ async def add_songs(
     if playlist.playlist_key is None:
         # Not in Plex yet: build it (with them).
         return await _save_and_build(db, playlist)
-    client = writing_client(us, cipher, settings, http)
+    client = writing_client(conn, cipher, settings, http)
     try:
         # (Only those it hasn't got: one may be in it already, by its rules.)
         there = set(await client.playlist_item_keys(playlist.playlist_key))
         if missing := [k for k in new if k not in there]:
             await client.add_to_playlist(
-                playlist.playlist_key, us.server.machine_identifier, missing
+                playlist.playlist_key, conn.server.machine_identifier, missing
             )
     except (LibraryError, httpx.HTTPError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"They couldn't be added: {exc}") from exc
@@ -580,8 +580,8 @@ async def set_songs(
 ) -> PlaylistOut:
     """The tracks of a playlist made by hand, in their new order: how one is taken out or
     moved. (A playlist made from rules is changed by its rules.)"""
-    us = await get_connection(db, user, library_id)
-    playlist = await _get(db, us, playlist_id)
+    conn = await get_connection(db, user, library_id)
+    playlist = await _get(db, conn, playlist_id)
     if playlist.status in ACTIVE:
         raise HTTPException(status.HTTP_409_CONFLICT, "This playlist is being built; try again.")
     if not by_hand(playlist):
@@ -590,7 +590,7 @@ async def set_songs(
             "This playlist is made from its rules: change those instead.",
         )
     wanted = list(dict.fromkeys(body.item_keys))
-    state, cond, where = visible(Track, user.id, us)
+    state, cond, where = visible(Track, user.id, conn)
     seen = set(
         await db.scalars(
             select(Track.item_key).join(state, cond).where(*where, Track.item_key.in_(wanted))
@@ -609,8 +609,8 @@ async def set_songs(
 async def rebuild_playlist(
     library_id: int, playlist_id: int, db: DbDep, user: UserDep
 ) -> PlaylistOut:
-    us = await get_connection(db, user, library_id)
-    playlist = await _get(db, us, playlist_id)
+    conn = await get_connection(db, user, library_id)
+    playlist = await _get(db, conn, playlist_id)
     if playlist.status in ACTIVE:
         return _out(playlist)
     return await _save_and_build(db, playlist)
@@ -630,11 +630,11 @@ async def export_m3u(
 ) -> PlainTextResponse:
     """The songs of the last build as an M3U8 (UTF-8) file, for other players. Paths are as Plex
     sees them, or relative to the music library's root folder."""
-    us = await get_connection(db, user, library_id)
-    playlist = await _get(db, us, playlist_id)
+    conn = await get_connection(db, user, library_id)
+    playlist = await _get(db, conn, playlist_id)
     if not playlist.song_keys:
         raise HTTPException(status.HTTP_409_CONFLICT, "Build the playlist first.")
-    body = await m3u(db, us, playlist, relative=paths == "relative")
+    body = await m3u(db, conn, playlist, relative=paths == "relative")
     name = re.sub(r"[^A-Za-z0-9 ._-]+", "", playlist.name).strip() or "playlist"
     return PlainTextResponse(
         body,
@@ -654,8 +654,8 @@ async def delete_playlist(
     built_too: bool = True,
 ) -> Response:
     """Delete the playlist's rules, and (by default) the playlist they built too."""
-    us = await get_connection(db, user, library_id)
-    playlist = await _get(db, us, playlist_id)
+    conn = await get_connection(db, user, library_id)
+    playlist = await _get(db, conn, playlist_id)
     if built_too:
         try:
             await remove_from_library(db, http, settings, playlist)
@@ -688,7 +688,7 @@ async def preview_import(
 ) -> PlaylistImportPreviewOut:
     """Read a playlist file (CSV such as Exportify's, M3U, JSPF) and match its songs to the
     library on this server. Nothing is made until it's confirmed."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     body = await request.body()
     if len(body) > MAX_FILE:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Files can be up to 5 MB.")
@@ -696,13 +696,13 @@ async def preview_import(
         name, entries = imports.parse(filename, body.decode("utf-8-sig", errors="replace"))
     except imports.PlaylistFileError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    return await _preview(db, user.id, us, name, entries)
+    return await _preview(db, user.id, conn, name, entries)
 
 
 async def _preview(
-    db: DbDep, user_id: int, us: LibraryConnection, name: str | None, entries: list[imports.Entry]
+    db: DbDep, user_id: int, conn: LibraryConnection, name: str | None, entries: list[imports.Entry]
 ) -> PlaylistImportPreviewOut:
-    matches = await imports.match(db, user_id, us, entries)
+    matches = await imports.match(db, user_id, conn, entries)
     songs = [
         PlaylistImportSong(
             index=i,
@@ -733,7 +733,7 @@ async def preview_spotify(
     http: HttpDep,
 ) -> PlaylistImportPreviewOut:
     """Read a public Spotify playlist (its link) and match its songs, like a file."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     app = await get_spotify_app(db, settings)
     if app is None:
         raise HTTPException(
@@ -748,7 +748,7 @@ async def preview_spotify(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     if not entries:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That playlist has no tracks.")
-    return await _preview(db, user.id, us, name, entries)
+    return await _preview(db, user.id, conn, name, entries)
 
 
 @router.post(
@@ -765,7 +765,7 @@ async def preview_tidal(
     http: HttpDep,
 ) -> PlaylistImportPreviewOut:
     """Read a public Tidal playlist (its link) and match its songs, like a file."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     client = await get_tidal_client(db, settings)
     if client is None:
         raise HTTPException(
@@ -778,7 +778,7 @@ async def preview_tidal(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     if not songs:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That playlist has no tracks.")
-    return await _preview(db, user.id, us, name, [imports.Entry(*song) for song in songs])
+    return await _preview(db, user.id, conn, name, [imports.Entry(*song) for song in songs])
 
 
 @router.post(
@@ -796,8 +796,8 @@ async def create_import(
     http: HttpDep,
 ) -> PlaylistImportOut:
     """Make the imported playlist (the person's own), tracks in order."""
-    us = await get_connection(db, user, library_id)
-    state, cond, where = visible(Track, user.id, us)
+    conn = await get_connection(db, user, library_id)
+    state, cond, where = visible(Track, user.id, conn)
     allowed = set(
         await db.scalars(
             select(Track.item_key)
@@ -811,15 +811,15 @@ async def create_import(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "None of those tracks are in the library."
         )
     try:
-        client = _client(settings, http, us)
+        client = _client(settings, http, conn)
         if not isinstance(client, LibraryClient):
             raise HTTPException(status.HTTP_409_CONFLICT, READ_ONLY)
         batches = [keys[i : i + BATCH] for i in range(0, len(keys), BATCH)]
         key = await client.create_playlist(
-            body.name.strip(), us.server.machine_identifier, batches[0]
+            body.name.strip(), conn.server.machine_identifier, batches[0]
         )
         for batch in batches[1:]:
-            await client.add_to_playlist(key, us.server.machine_identifier, batch)
+            await client.add_to_playlist(key, conn.server.machine_identifier, batch)
     except PlaylistError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     except LibraryError as exc:

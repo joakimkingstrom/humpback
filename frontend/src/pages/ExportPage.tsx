@@ -1,11 +1,11 @@
-import { useServers } from '../api/hooks'
+import { useLibraries } from '../api/hooks'
 import { Card, Spinner } from '../components/ui'
 import { buttonClass } from '../components/looks'
 
 const linkButton = buttonClass()
 
 export function LibraryExportCard() {
-  const servers = useServers()
+  const servers = useLibraries()
   if (servers.isPending) return <Spinner />
   const withLibrary = (servers.data ?? []).filter((s) => s.music_section_keys.length > 0)
   return (

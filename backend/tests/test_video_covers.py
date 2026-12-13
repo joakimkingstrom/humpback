@@ -47,9 +47,11 @@ async def test_video_covers(
     (ok / "cover.mp4").write_bytes(b"0123456789" * 10)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
-        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
-        assert us is not None
-        server = await db.get(Library, us.library_id)
+        conn = await db.scalar(
+            select(LibraryConnection).where(LibraryConnection.user_id == user_id)
+        )
+        assert conn is not None
+        server = await db.get(Library, conn.library_id)
         assert server is not None
         # OK Computer's songs in a disc folder under the video; OKNOTOK's elsewhere.
         for key, path in (

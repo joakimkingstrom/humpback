@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { ConnectedServer, FromPlexCard } from './ServersPage'
+import { ConnectedServer, FromPlexCard } from './LibrariesPage'
 
 let admin = false
 let sent: string[] = []

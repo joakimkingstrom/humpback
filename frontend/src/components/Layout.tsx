@@ -29,7 +29,7 @@ import { NowPlayingBar } from './NowPlayingBar'
 import { Shortcuts } from './Shortcuts'
 import { PlaySidebar } from './PlaySidebar'
 import { RememberPlays } from './RememberPlays'
-import { useActiveServer } from '../api/library'
+import { useActiveLibrary } from '../api/library'
 import { QuickMenu } from './QuickMenu'
 import { GetStarted } from './GetStarted'
 import { applyFonts } from '../fonts'
@@ -171,7 +171,7 @@ export function Layout() {
   // (A reload draws the page afresh: see reload.ts.)
   const pageKey = usePageKey()
   const playerSettings = usePlayerSettings()
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
   // The engine follows the fade settings.
   useEffect(
     () =>

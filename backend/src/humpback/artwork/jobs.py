@@ -34,7 +34,7 @@ def utcnow() -> dt.datetime:
     return dt.datetime.now(dt.UTC)
 
 
-async def job_artists(db: AsyncSession, job: ArtworkJob, us: LibraryConnection) -> list[int]:
+async def job_artists(db: AsyncSession, job: ArtworkJob, conn: LibraryConnection) -> list[int]:
     """The artists a job covers: the given keys, or every artist with the given status
     ("all": any) whose name contains `q`, as the Artwork page lists them."""
     keys = job.params.get("item_keys")
@@ -51,7 +51,7 @@ async def job_artists(db: AsyncSession, job: ArtworkJob, us: LibraryConnection) 
         select(Artist.item_key)
         .join(
             UserItemState,
-            (UserItemState.user_id == us.user_id)
+            (UserItemState.user_id == conn.user_id)
             & (UserItemState.library_id == Artist.library_id)
             & (UserItemState.item_key == Artist.item_key),
         )
@@ -61,8 +61,8 @@ async def job_artists(db: AsyncSession, job: ArtworkJob, us: LibraryConnection) 
             & (ArtistArtwork.item_key == Artist.item_key),
         )
         .where(
-            Artist.library_id == us.library_id,
-            Artist.section_key.in_(us.music_section_keys),
+            Artist.library_id == conn.library_id,
+            Artist.section_key.in_(conn.music_section_keys),
             *filters,
         )
         .order_by(func.lower(func.coalesce(Artist.title_sort, Artist.title)))
@@ -75,22 +75,22 @@ async def run_fanart(
     http: httpx.AsyncClient,
     settings: Settings,
     job: ArtworkJob,
-    us: LibraryConnection,
+    conn: LibraryConnection,
 ) -> None:
     """Apply each artist's most-liked fanart.tv logo with the job's transform."""
     api_key, _ = await get_fanart_api_key(db, settings)
     if not api_key:
         raise art.ArtworkError("fanart.tv isn't set up: an admin can add an API key in Settings.")
-    client = client_for(settings, http, us)
+    client = client_for(settings, http, conn)
     transform = Transform.model_validate(job.params.get("transform") or {})
-    keys = await job_artists(db, job, us)
+    keys = await job_artists(db, job, conn)
     stats = {"applied": 0, "no_mbid": 0, "no_logo": 0, "failed": 0, "folder_errors": 0, **job.stats}
     done = int(job.progress.get("done", 0))  # resume after a restart
     job.progress = {"done": done, "total": len(keys)}
     await db.commit()
     for key in keys[done:]:
         await check_stop(db, ArtworkJob, job.id)
-        artist = await db.get(Artist, (us.library_id, key))
+        artist = await db.get(Artist, (conn.library_id, key))
         if artist is not None:
             try:
                 mbid = await art.artist_mbid(db, http, settings, artist)
@@ -109,7 +109,7 @@ async def run_fanart(
                     )
                     before = await undo.remember(db, client, job, "artists", key)
                     applied = await art.apply(
-                        db, http, settings, client, artist, spec, transform, us.user_id
+                        db, http, settings, client, artist, spec, transform, conn.user_id
                     )
                     undo.keep(job, "artists", key, before)
                     stats["applied"] += 1
@@ -130,25 +130,25 @@ async def run_text(
     http: httpx.AsyncClient,
     settings: Settings,
     job: ArtworkJob,
-    us: LibraryConnection,
+    conn: LibraryConnection,
 ) -> None:
     """Give each artist a text logo of their name: in the job's one font and colour, or one
     picked at random from its fonts and colours (the same pick if the job is run again)."""
-    client = client_for(settings, http, us)
+    client = client_for(settings, http, conn)
     transform = Transform.model_validate(job.params.get("transform") or {})
     fonts = [str(f) for f in job.params.get("fonts") or []]
     colours = [str(c) for c in job.params.get("colours") or []]
     case = str(job.params.get("case") or "none")
     if not fonts or not colours:
         raise art.ArtworkError("Choose at least one font and one colour.")
-    keys = await job_artists(db, job, us)
+    keys = await job_artists(db, job, conn)
     stats = {"applied": 0, "failed": 0, "folder_errors": 0, **job.stats}
     done = int(job.progress.get("done", 0))  # resume after a restart
     job.progress = {"done": done, "total": len(keys)}
     await db.commit()
     for key in keys[done:]:
         await check_stop(db, ArtworkJob, job.id)
-        artist = await db.get(Artist, (us.library_id, key))
+        artist = await db.get(Artist, (conn.library_id, key))
         if artist is not None:
             pick = random.Random(f"{job.id}:{key}")  # noqa: S311 - not for security
             try:
@@ -161,7 +161,7 @@ async def run_text(
                 spec = art.SourceSpec(kind="text", text=logo)
                 before = await undo.remember(db, client, job, "artists", key)
                 applied = await art.apply(
-                    db, http, settings, client, artist, spec, transform, us.user_id
+                    db, http, settings, client, artist, spec, transform, conn.user_id
                 )
                 undo.keep(job, "artists", key, before)
                 stats["applied"] += 1
@@ -182,7 +182,7 @@ async def wind_up(
     http: httpx.AsyncClient,
     settings: Settings,
     job: ArtworkJob,
-    us: LibraryConnection | None,
+    conn: LibraryConnection | None,
     stopped: JobStopped,
 ) -> str:
     """Wind a stopped job up (the worker's, or the API's when no worker has it); what to
@@ -192,9 +192,9 @@ async def wind_up(
             await asyncio.to_thread(Path(job.result_path).unlink, missing_ok=True)
         job.result_path = None
         return "Stopped: nothing was exported."
-    if not stopped.cancel or us is None:
+    if not stopped.cancel or conn is None:
         return "Stopped. What it changed so far stays." if job.undo else "Stopped."
-    put = await undo.put_back(db, client_for(settings, http, us), job)
+    put = await undo.put_back(db, client_for(settings, http, conn), job)
     job.undo = {}
     if not put:
         return "Cancelled. It hadn't changed anything yet."
@@ -221,8 +221,8 @@ async def run_job(
     job = await db.get(ArtworkJob, job_id)
     if job is None or job.status != "queued":
         return
-    us = await db.get(LibraryConnection, job.connection_id)
-    if us is None:
+    conn = await db.get(LibraryConnection, job.connection_id)
+    if conn is None:
         return
     now = utcnow()
     job.status = "running"
@@ -231,7 +231,7 @@ async def run_job(
     job.error = None
     await db.commit()
     try:
-        await _runners()[job.kind](db, http, settings, job, us)
+        await _runners()[job.kind](db, http, settings, job, conn)
         job.status = "succeeded"
     except JobStopped as stopped:
         await db.rollback()

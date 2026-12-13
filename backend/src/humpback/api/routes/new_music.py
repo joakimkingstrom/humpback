@@ -7,7 +7,7 @@ from fastapi import APIRouter
 
 from humpback import new_music
 from humpback.api.deps import DbDep, SettingsDep, UserDep
-from humpback.api.routes.artwork import owner_server
+from humpback.api.routes.artwork import owner_connection
 from humpback.api.schemas import NewMusicIn, NewMusicLyricsWrite, NewMusicOut
 from humpback.db.instance import get_fanart_api_key
 from humpback.db.models import Library
@@ -38,8 +38,8 @@ async def _out(
 async def get_new_music(
     library_id: int, db: DbDep, user: UserDep, settings: SettingsDep
 ) -> NewMusicOut:
-    us = await owner_server(db, user, library_id)
-    return await _out(db, settings, us.library_id, await new_music.load(db, us.library_id))
+    conn = await owner_connection(db, user, library_id)
+    return await _out(db, settings, conn.library_id, await new_music.load(db, conn.library_id))
 
 
 @router.put("", response_model=NewMusicOut)
@@ -48,7 +48,7 @@ async def put_new_music(
 ) -> NewMusicOut:
     """Choose what's done for new artists and albums, after each library sync. Only what's
     added from now on counts as new."""
-    us = await owner_server(db, user, library_id)
+    conn = await owner_connection(db, user, library_id)
     value = new_music.NewMusicSettings(
         logos=body.logos,
         covers=body.covers,
@@ -57,6 +57,6 @@ async def put_new_music(
         if body.lyrics_write
         else None,
     )
-    saved = await new_music.save(db, us.library_id, value)
+    saved = await new_music.save(db, conn.library_id, value)
     await db.commit()
-    return await _out(db, settings, us.library_id, saved)
+    return await _out(db, settings, conn.library_id, saved)

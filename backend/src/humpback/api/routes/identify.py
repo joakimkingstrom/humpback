@@ -11,7 +11,7 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from humpback import music_folders
 from humpback.api.deps import DbDep, SettingsDep, UserDep
-from humpback.api.routes.artwork import owner_server
+from humpback.api.routes.artwork import owner_connection
 from humpback.api.routes.files import ACTIVE, _editable, _queue, _scan_out
 from humpback.api.schemas import (
     FileScanOut,
@@ -110,12 +110,12 @@ async def unknown_files(
     in, with what identifying them by sound found: the files of one folder, when asked for
     (`folder`, in the music folder `music_folder` where the library has several), else
     none."""
-    us = await owner_server(db, user, library_id)
+    conn = await owner_connection(db, user, library_id)
     # (Named only where there are several: with one, a folder's path says it all.)
-    named = {f.id: f.name for f in await music_folders.of(db, us.library_id)}
+    named = {f.id: f.name for f in await music_folders.of(db, conn.library_id)}
     if len(named) < 2:
         named = {}
-    conditions = _unknown(us.library_id, kind)
+    conditions = _unknown(conn.library_id, kind)
     total = await db.scalar(select(func.count()).select_from(MediaFile).where(*conditions)) or 0
     in_folder = _folder()
     folders = [
@@ -191,9 +191,9 @@ async def _identify_status(db: DbDep, library_id: int, configured: bool) -> Iden
 async def identify_status(
     library_id: int, db: DbDep, user: UserDep, settings: SettingsDep
 ) -> IdentifyStatusOut:
-    us = await owner_server(db, user, library_id)
+    conn = await owner_connection(db, user, library_id)
     key, _ = await get_acoustid_api_key(db, settings)
-    return await _identify_status(db, us.library_id, key is not None)
+    return await _identify_status(db, conn.library_id, key is not None)
 
 
 @router.post("/identify", response_model=FileScanOut, status_code=status.HTTP_201_CREATED)
@@ -202,16 +202,16 @@ async def start_identify(
 ) -> FileScanOut:
     """Identify files by sound (in the worker): a kind of unknown file, picked files, or an
     album's. Files identified before are only looked up again when asked."""
-    us = await owner_server(db, user, library_id)
+    conn = await owner_connection(db, user, library_id)
     key, _ = await get_acoustid_api_key(db, settings)
     if key is None:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
             "Add an AcoustID application key first (Settings → Services).",
         )
-    query = select(MediaFile).where(MediaFile.library_id == us.library_id)
+    query = select(MediaFile).where(MediaFile.library_id == conn.library_id)
     if body.kind is not None:
-        query = query.where(*_unknown(us.library_id, body.kind))
+        query = query.where(*_unknown(conn.library_id, body.kind))
     elif body.album_key is not None:
         query = query.join(
             Track,
@@ -227,7 +227,7 @@ async def start_identify(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "These files have been identified.")
     active = await db.scalar(
         select(FileScan).where(
-            FileScan.library_id == us.library_id,
+            FileScan.library_id == conn.library_id,
             FileScan.kind == "identify",
             FileScan.status.in_(ACTIVE),
         )
@@ -235,7 +235,7 @@ async def start_identify(
     if active is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Files are being identified already.")
     job = FileScan(
-        library_id=us.library_id,
+        library_id=conn.library_id,
         kind="identify",
         params={"file_ids": ids[:MAX_FILES], "again": body.again},
         status="queued",
@@ -284,8 +284,8 @@ async def identify_preview(
     library_id: int, body: IdentifyApplyIn, db: DbDep, user: UserDep
 ) -> IdentifyPreviewOut:
     """The tags the chosen matches would change (nothing is written)."""
-    us = await owner_server(db, user, library_id)
-    planned = await _plan_identity(db, us.library_id, body)
+    conn = await owner_connection(db, user, library_id)
+    planned = await _plan_identity(db, conn.library_id, body)
     return IdentifyPreviewOut(
         files=[
             IdentifyFileChanges(
@@ -312,8 +312,8 @@ async def identify_apply(
     library_id: int, body: IdentifyApplyIn, db: DbDep, user: UserDep
 ) -> TagChangeSetOut:
     """Write the chosen matches' tags, as one edit (undo it from the history)."""
-    us, server = await _editable(db, user, library_id)
-    planned = await _plan_identity(db, us.library_id, body)
+    conn, server = await _editable(db, user, library_id)
+    planned = await _plan_identity(db, conn.library_id, body)
     if not planned:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "The files already have these tags.")
     changes = [
@@ -346,7 +346,7 @@ async def suggested_releases(
     library_id: int, album_key: int, db: DbDep, user: UserDep
 ) -> list[MbReleaseSummary]:
     """The releases the album's files were identified on (by sound), most files first."""
-    us = await owner_server(db, user, library_id)
+    conn = await owner_connection(db, user, library_id)
     files = list(
         await db.scalars(
             select(MediaFile)
@@ -354,7 +354,7 @@ async def suggested_releases(
                 Track,
                 (Track.library_id == MediaFile.library_id) & (Track.item_key == MediaFile.item_key),
             )
-            .where(MediaFile.library_id == us.library_id, Track.album_item_key == album_key)
+            .where(MediaFile.library_id == conn.library_id, Track.album_item_key == album_key)
         )
     )
     counts = _popular(files)

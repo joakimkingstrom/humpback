@@ -11,8 +11,8 @@ from sqlalchemy import and_, select, true
 
 from humpback import take_in
 from humpback.api.deps import AdminDep, DbDep, UserDep
+from humpback.api.routes.libraries import get_connection
 from humpback.api.routes.library.base import router
-from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import (
     AlbumTracklist,
     CoverOriginalIn,
@@ -43,7 +43,7 @@ def _is_compilation(release_type: str | None, artist: Artist | None) -> bool:
 async def _song_sources(
     db: DbDep,
     user_id: int,
-    us: LibraryConnection,
+    conn: LibraryConnection,
     album: Album,
     tracks: list[Track],
     *,
@@ -53,7 +53,7 @@ async def _song_sources(
     title without "(Live)"- or "(Remastered)"-style suffixes, with how many songs each, oldest
     first; and how many songs weren't found on any. `own_artist` (live albums): the album
     artist's releases. Otherwise (compilations): each song's own artist's."""
-    state, cond, where = visible(Album, user_id, us)
+    state, cond, where = visible(Album, user_id, conn)
     query = (
         select(Track.title, Track.artist_key, Album)
         .join(
@@ -61,7 +61,7 @@ async def _song_sources(
             and_(Album.library_id == Track.library_id, Album.item_key == Track.album_item_key),
         )
         .join(state, cond)
-        .where(*where, Track.library_id == us.library_id, Album.item_key != album.item_key)
+        .where(*where, Track.library_id == conn.library_id, Album.item_key != album.item_key)
     )
     if own_artist:
         if album.artist_item_key is None:
@@ -108,7 +108,7 @@ async def _song_sources(
         for key, title in (
             await db.execute(
                 select(Artist.item_key, Artist.title).where(
-                    Artist.library_id == us.library_id,
+                    Artist.library_id == conn.library_id,
                     Artist.item_key.in_({albums[k].artist_item_key for k in counts} - {None}),
                 )
             )
@@ -147,8 +147,8 @@ async def tracklists(
     labels, in album order:
     the backs of the sleeves in Library → Albums' and the artist page's crate (a song on a
     flipped album's back plays)."""
-    us = await get_connection(db, user, library_id)
-    state, cond, where = visible(Track, user.id, us)
+    conn = await get_connection(db, user, library_id)
+    state, cond, where = visible(Track, user.id, conn)
     rows = await db.execute(
         select(
             Track.album_item_key,
@@ -176,7 +176,7 @@ async def tracklists(
     # (The record label too, for the back.)
     labels = await db.execute(
         select(Album.item_key, Album.studio).where(
-            Album.library_id == us.library_id, Album.item_key.in_(list(found))
+            Album.library_id == conn.library_id, Album.item_key.in_(list(found))
         )
     )
     studios: dict[int, str | None] = {key: studio for key, studio in labels}
@@ -190,12 +190,12 @@ async def tracklists(
 
 
 async def _cover_and_originals(
-    db: DbDep, user: User, us: LibraryConnection, item_key: int, *, any_track: bool = False
+    db: DbDep, user: User, conn: LibraryConnection, item_key: int, *, any_track: bool = False
 ) -> tuple[Track, SongCover | None, str, list[tuple[Track, Album | None, str | None]]]:
     """A cover in the library (`any_track`: or any track, for an admin to mark as one), what
     Cover songs have on it, its song's title, and the library's songs of that title by other
     artists (each artist's oldest release), oldest first."""
-    state, cond, where = visible(Track, user.id, us)
+    state, cond, where = visible(Track, user.id, conn)
     track = await db.scalar(
         select(Track).join(state, cond).where(*where, Track.item_key == item_key)
     )
@@ -290,9 +290,9 @@ async def cover_originals(
     """For a cover: the library's songs with its song's title by other artists, any of which
     an admin can choose as its original (MusicBrainz covers don't name one). Admins get them
     for any track, to mark it as a cover."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     _track, cover, title, songs = await _cover_and_originals(
-        db, user, us, item_key, any_track=user.is_admin
+        db, user, conn, item_key, any_track=user.is_admin
     )
     return _originals_out(title, cover, songs, user)
 
@@ -304,8 +304,10 @@ async def choose_cover_original(
     """Choose a cover's original among the library's songs of its title (admins), or none:
     for everyone, as Cover songs' answers are. Any track can be marked as a cover this way,
     or as not one (`cover`: false); Cover songs leave what's marked by hand."""
-    us = await get_connection(db, user, library_id)
-    track, cover, title, songs = await _cover_and_originals(db, user, us, item_key, any_track=True)
+    conn = await get_connection(db, user, library_id)
+    track, cover, title, songs = await _cover_and_originals(
+        db, user, conn, item_key, any_track=True
+    )
     if not track.artist_key or not track.title_norm:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "This track has no artist")
     if cover is None:
@@ -334,7 +336,7 @@ async def choose_cover_original(
         cover.original_artist_key = picked[0].artist_key
         cover.original_title_norm = picked[0].title_norm
     await db.commit()
-    await take_in.apply_covers(db, us.library_id)
+    await take_in.apply_covers(db, conn.library_id)
     await db.refresh(cover)
     return _originals_out(title, cover, songs, user)
 
@@ -344,12 +346,14 @@ async def forget_cover_mark(
     library_id: int, item_key: int, db: DbDep, user: AdminDep
 ) -> CoverOriginalsOut:
     """Forget a track's cover marked by hand (admins): Cover songs look it up again."""
-    us = await get_connection(db, user, library_id)
-    _track, cover, title, songs = await _cover_and_originals(db, user, us, item_key, any_track=True)
+    conn = await get_connection(db, user, library_id)
+    _track, cover, title, songs = await _cover_and_originals(
+        db, user, conn, item_key, any_track=True
+    )
     if cover is not None and cover.source == MANUAL:
         await db.delete(cover)
         await db.commit()
-        await take_in.apply_covers(db, us.library_id)
+        await take_in.apply_covers(db, conn.library_id)
         cover = None
     return _originals_out(title, cover, songs, user)
 
@@ -360,8 +364,8 @@ async def song_versions(
 ) -> SongVersionsOut:
     """Every release of the song by the same artist: remasters, live, demo and other
     versions (the same title without its bracketed or dashed suffix), oldest first."""
-    us = await get_connection(db, user, library_id)
-    state, cond, where = visible(Track, user.id, us)
+    conn = await get_connection(db, user, library_id)
+    state, cond, where = visible(Track, user.id, conn)
     track = await db.scalar(
         select(Track).join(state, cond).where(*where, Track.item_key == item_key)
     )
@@ -401,7 +405,7 @@ async def song_versions(
     )
     artist = track.original_title
     if artist is None and track.artist_item_key is not None:
-        found = await db.get(Artist, (us.library_id, track.artist_item_key))
+        found = await db.get(Artist, (conn.library_id, track.artist_item_key))
         artist = found.title if found else None
     return SongVersionsOut(
         title=track.title,

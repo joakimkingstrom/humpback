@@ -120,7 +120,7 @@ class Library(TimestampMixin, Base):
     # Saving artist images as artist.jpg in the artist folders (owner setting): Plex's
     # path prefix maps to where the music is mounted in Humpback's containers.
     folder_save: Mapped[bool] = mapped_column(default=False, server_default="false")
-    plex_path_prefix: Mapped[str | None] = mapped_column(Text)
+    library_path_prefix: Mapped[str | None] = mapped_column(Text)
     local_path_prefix: Mapped[str | None] = mapped_column(Text)
     # The worker's last check of the folder mapping (only the worker sees music files):
     # {"requested_at", "checked_at", "root_ok", "problem", "example": {...}}.

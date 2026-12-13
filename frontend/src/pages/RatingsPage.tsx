@@ -6,7 +6,7 @@ import { Artwork } from '../components/library'
 import { Segmented } from '../components/Segmented'
 import { StarRating } from '../components/StarRating'
 import { Badge, Button, Card, Notice, Spinner, UndoIcon } from '../components/ui'
-import { useLibraryServer } from '../components/useLibraryServer'
+import { useLibrary } from '../components/useLibrary'
 import { Tooltip } from '../components/Tooltip'
 import { starsText } from '../swipe'
 import { formatCount, formatDay, formatTime } from '../format'
@@ -32,7 +32,7 @@ function dayLabel(iso: string | null): string {
 }
 
 export function RatingsPage() {
-  const { active, blocker } = useLibraryServer()
+  const { active, blocker } = useLibrary()
   return blocker ?? <RatedList libraryId={active!.id} />
 }
 

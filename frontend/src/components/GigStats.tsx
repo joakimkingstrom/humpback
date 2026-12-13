@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { useGigStats } from '../api/gigs'
-import { useActiveServer } from '../api/library'
+import { useActiveLibrary } from '../api/library'
 import { formatCount } from '../format'
 import { localDate } from '../live'
 import { ColumnChart } from './charts'
@@ -22,7 +22,7 @@ function Tile({ label, value, note }: { label: string; value: string; note?: str
 /** Who, where and when over all the gigs someone went to. */
 export function GigStats() {
   const stats = useGigStats()
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
   const s = stats.data
   if (!s || s.total === 0) return null
   const busiest = s.years.reduce((a, b) => (b.gigs > a.gigs ? b : a), s.years[0])

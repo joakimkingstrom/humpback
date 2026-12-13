@@ -28,7 +28,7 @@ CLOSEST = 5  # a "closest" pick is drawn from this many
 
 
 async def heard_lately(
-    db: AsyncSession, us: LibraryConnection, user_id: int, now: dt.datetime | None = None
+    db: AsyncSession, conn: LibraryConnection, user_id: int, now: dt.datetime | None = None
 ) -> dict[int, float]:
     """The tracks heard in the last fortnight, each with how likely it is to be picked again
     (against 1 for the rest)."""
@@ -42,7 +42,7 @@ async def heard_lately(
     rows = await db.execute(
         select(UserItemState.item_key, last).where(
             UserItemState.user_id == user_id,
-            UserItemState.library_id == us.library_id,
+            UserItemState.library_id == conn.library_id,
             UserItemState.item_type == "track",
             or_(UserItemState.last_viewed_at >= since, UserItemState.last_listened_at >= since),
         )

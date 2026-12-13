@@ -248,16 +248,16 @@ _MATCH = text(
 
 
 async def _match(
-    db: AsyncSession, us: LibraryConnection, artist: str, item_key: int | None, titles: list[str]
+    db: AsyncSession, conn: LibraryConnection, artist: str, item_key: int | None, titles: list[str]
 ) -> dict[str, int]:
     if not titles:
         return {}
     rows = await db.execute(
         _MATCH,
         {
-            "user_id": us.user_id,
-            "library_id": us.library_id,
-            "sections": list(us.music_section_keys),
+            "user_id": conn.user_id,
+            "library_id": conn.library_id,
+            "sections": list(conn.music_section_keys),
             "titles": titles,
             "artist": normalise_artist(artist),
             "artist_item_key": item_key,
@@ -275,7 +275,7 @@ class Matched:
     wanted: int = 0  # different songs in the setlists
 
 
-async def library_songs(db: AsyncSession, us: LibraryConnection, parts: list[Part]) -> Matched:
+async def library_songs(db: AsyncSession, conn: LibraryConnection, parts: list[Part]) -> Matched:
     """The parts' songs in this server's library, in order (each once), and the ones it
     doesn't have."""
     out: list[int] = []
@@ -283,14 +283,14 @@ async def library_songs(db: AsyncSession, us: LibraryConnection, parts: list[Par
     missing: list[tuple[str, str]] = []
     for part in parts:
         titles = [normalise_title(s.name) for s in part.songs]
-        own = await _match(db, us, part.artist, part.item_key, titles)
+        own = await _match(db, conn, part.artist, part.item_key, titles)
         covers: dict[tuple[str, str], int] = {}
         by_original: dict[str, list[str]] = defaultdict(list)
         for song, title in zip(part.songs, titles, strict=True):
             if title not in own and song.cover:
                 by_original[song.cover].append(title)
         for original, wanted in by_original.items():
-            for title, key in (await _match(db, us, original, None, wanted)).items():
+            for title, key in (await _match(db, conn, original, None, wanted)).items():
                 covers[(original, title)] = key
         for song, title in zip(part.songs, titles, strict=True):
             found = own.get(title) or (covers.get((song.cover, title)) if song.cover else None)
@@ -305,15 +305,15 @@ async def library_songs(db: AsyncSession, us: LibraryConnection, parts: list[Par
     return Matched(out, missing, len(seen))
 
 
-async def _best_server(
+async def _best_library(
     db: AsyncSession, servers: list[LibraryConnection], parts: list[Part]
 ) -> tuple[LibraryConnection | None, Matched]:
     """The user's server whose library has the most of the songs."""
     best: tuple[LibraryConnection | None, Matched] = (None, Matched())
-    for us in servers:
-        matched = await library_songs(db, us, parts)
+    for conn in servers:
+        matched = await library_songs(db, conn, parts)
         if best[0] is None or len(matched.keys) > len(best[1].keys):
-            best = (us, matched)
+            best = (conn, matched)
     if not best[1].keys:  # none anywhere: still say how many songs there were
         best = (None, best[1])
     return best
@@ -330,7 +330,7 @@ async def _save(
     kind: str,
     ref: str,
     gig_date: dt.date,
-    us: LibraryConnection | None,
+    conn: LibraryConnection | None,
     matched: Matched,
     name: str,
     description: str,
@@ -348,13 +348,13 @@ async def _save(
         record = GigPlaylist(user_id=user.id, kind=kind, ref=ref, made_at=now, songs=0)
         db.add(record)
     record.gig_date, record.songs, record.refreshed_at = gig_date, len(songs), now
-    if not songs or us is None:
+    if not songs or conn is None:
         await db.flush()
         return
     playlist = await db.get(Playlist, record.playlist_id) if record.playlist_id else None
     if playlist is None:
         art = PlaylistArt(kind="preset", gigs=True, artist_key=headliner)
-        playlist = Playlist(connection_id=us.id, schedule="manual", art=art.model_dump())
+        playlist = Playlist(connection_id=conn.id, schedule="manual", art=art.model_dump())
         db.add(playlist)
         result.made += 1
     else:
@@ -392,7 +392,7 @@ async def _mbids(
     keys = [normalise_artist(n) for n in names]
     rows = await db.execute(
         select(Artist.name_key, Artist.mbid).where(
-            Artist.library_id.in_([us.library_id for us in servers]),
+            Artist.library_id.in_([conn.library_id for conn in servers]),
             Artist.name_key.in_(keys),
             Artist.mbid.is_not(None),
         )
@@ -416,11 +416,11 @@ async def make_gig_playlists(
     if not key:
         return result
     servers = [
-        us
-        for us in await db.scalars(
+        conn
+        for conn in await db.scalars(
             select(LibraryConnection).where(LibraryConnection.user_id == user.id)
         )
-        if us.music_section_keys
+        if conn.music_section_keys
     ]
     if not servers:
         return result
@@ -512,7 +512,7 @@ async def _make_before(
             http, settings, key, a["name"], mbids.get(normalise_artist(a["name"])), today
         )
         parts.append(Part(a["name"], usual, a.get("item_key")))
-    us, matched = await _best_server(db, servers, parts)
+    conn, matched = await _best_library(db, servers, parts)
     show = group[0]
     names = bill_names(list(reversed([a["name"] for a in bill])))  # headliners first
     place = ", ".join(x for x in (show.venue, show.city) if x)
@@ -523,7 +523,7 @@ async def _make_before(
         kind="before",
         ref=record.ref if record else refs[0],
         gig_date=show.start_date,
-        us=us,
+        conn=conn,
         matched=matched,
         headliner=bill[-1].get("item_key") if bill else None,  # headliners last
         name=f"{names} pre-gig playlist",
@@ -559,11 +559,11 @@ async def make_show_playlist(
     if not key:
         raise ShowPlaylistError("setlist.fm isn't set up: an admin can add its API key.")
     servers = [
-        us
-        for us in await db.scalars(
+        conn
+        for conn in await db.scalars(
             select(LibraryConnection).where(LibraryConnection.user_id == user.id)
         )
-        if us.music_section_keys
+        if conn.music_section_keys
     ]
     if not servers:
         raise ShowPlaylistError("Set up a music folder first.")
@@ -659,7 +659,7 @@ async def _after(
             Part(str(s["artist"]), _set_songs(s.get("songs") or []), _item_key(gig, s["artist"]))
             for s in setlists
         ]
-        us, matched = await _best_server(db, servers, parts)
+        conn, matched = await _best_library(db, servers, parts)
         names = bill_names([str(a.get("name")) for a in gig.artists[:MAX_ARTISTS]])
         place = ", ".join(x for x in (gig.venue, gig.city) if x)
         await _save(
@@ -669,7 +669,7 @@ async def _after(
             kind="after",
             ref=str(gig.id),
             gig_date=gig.date,
-            us=us,
+            conn=conn,
             matched=matched,
             headliner=_item_key(gig, str(gig.artists[0].get("name") or "")),
             name=f"{names} post-gig playlist",

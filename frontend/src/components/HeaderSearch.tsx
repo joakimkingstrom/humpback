@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router'
 import type { Schemas } from '../api/client'
-import { useActiveServer, useLibrarySearch } from '../api/library'
+import { useActiveLibrary, useLibrarySearch } from '../api/library'
 import { Artwork } from './library'
 import { menuProps, type MenuTarget } from '../player/quickMenu'
 import { fieldFrame, iconButton } from './looks'
@@ -47,7 +47,7 @@ function useDebounced(value: string, ms: number): string {
 /** The search field and its results (a listbox under it): ↑ ↓ move, Enter opens the one
  * picked (the first when none is), Escape closes. */
 function SearchField({ autoFocus = false, onDone, className = '' }: { autoFocus?: boolean; onDone?: () => void; className?: string }) {
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
   const navigate = useNavigate()
   const id = useId()
   const [text, setText] = useState('')

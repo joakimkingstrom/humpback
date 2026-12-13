@@ -284,12 +284,14 @@ async def test_deleting_old_gig_playlists(
     now = dt.datetime.now(dt.UTC)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
-        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
-        assert user_id is not None and us is not None
+        conn = await db.scalar(
+            select(LibraryConnection).where(LibraryConnection.user_id == user_id)
+        )
+        assert user_id is not None and conn is not None
         ids = {}
         for name, days_ago in (("old", 20), ("recent", 5), ("mine", None)):
             playlist = Playlist(
-                connection_id=us.id,
+                connection_id=conn.id,
                 schedule="manual",
                 name=name,
                 definition=Definition(tracks=[300], order="listed", limit=None).model_dump(),

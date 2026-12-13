@@ -13,7 +13,7 @@ import { Switch } from '../components/Switch'
 import { Tooltip } from '../components/Tooltip'
 import { Button, Card, Help, Notice, Spinner } from '../components/ui'
 import { formatCount, formatRelative } from '../format'
-import { ARTIST_PICTURES, COVER_SIZES, type CoverPx } from './ServersPage'
+import { ARTIST_PICTURES, COVER_SIZES, type CoverPx } from './LibrariesPage'
 
 type Folder = Schemas['MusicFolderOut']
 

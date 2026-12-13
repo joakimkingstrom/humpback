@@ -2,11 +2,11 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
 import { useFilesSummary } from '../api/files'
-import { useImportFromPlex, useLastImport, useMe, useOwnLibrary, useReadOwnLibrary, useServers, type ImportPart } from '../api/hooks'
+import { useImportFromPlex, useLastImport, useMe, useOwnLibrary, useReadOwnLibrary, useLibraries, type ImportPart } from '../api/hooks'
 import { useSyncStatus } from '../api/library'
 import { formatRelative } from '../format'
 import { closeImportWizard, minimiseImportWizard, openImportWizard, useImportWizard } from '../importWizard'
-import { ARTIST_PICTURES, AvailableServers, SectionPicker } from '../pages/ServersPage'
+import { ARTIST_PICTURES, AvailableServers, SectionPicker } from '../pages/LibrariesPage'
 import { Dialog } from './Dialog'
 import { SyncPanel } from './library'
 import { pillClass } from './looks'
@@ -61,7 +61,7 @@ export function ImportWizard() {
 }
 
 function Wizard({ minimised }: { minimised: boolean }) {
-  const servers = useServers()
+  const servers = useLibraries()
   const plex = servers.data?.filter((s) => s.kind !== 'own') ?? []
   const [chosen, setChosen] = useState<number | null>(null)
   const server = plex.find((s) => s.id === chosen) ?? plex[0]
@@ -267,8 +267,8 @@ function Connect({
   choose,
   loading,
 }: {
-  plex: Schemas['ServerOut'][]
-  server: Schemas['ServerOut'] | undefined
+  plex: Schemas['LibraryOut'][]
+  server: Schemas['LibraryOut'] | undefined
   choose: (id: number) => void
   loading: boolean
 }) {

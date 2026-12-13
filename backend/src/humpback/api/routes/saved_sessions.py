@@ -13,7 +13,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import delete, select
 
 from humpback.api.deps import DbDep, UserDep
-from humpback.api.routes.servers import get_connection
+from humpback.api.routes.libraries import get_connection
 from humpback.api.schemas import (
     QueueCreate,
     SavedSessionIn,
@@ -47,7 +47,7 @@ def _out(s: SavedSession) -> SavedSessionOut:
 @router.get("", response_model=list[SavedSessionOut])
 async def list_sessions(library_id: int, db: DbDep, user: UserDep) -> list[SavedSessionOut]:
     """The saved sessions, newest first (older than a week: gone)."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     await db.execute(
         delete(SavedSession).where(
             SavedSession.user_id == user.id, SavedSession.created_at < utcnow() - KEEP
@@ -56,7 +56,7 @@ async def list_sessions(library_id: int, db: DbDep, user: UserDep) -> list[Saved
     await db.commit()
     rows = await db.scalars(
         select(SavedSession)
-        .where(SavedSession.user_id == user.id, SavedSession.connection_id == us.id)
+        .where(SavedSession.user_id == user.id, SavedSession.connection_id == conn.id)
         .order_by(SavedSession.created_at.desc(), SavedSession.id.desc())
     )
     return [_out(s) for s in rows]
@@ -66,10 +66,10 @@ async def list_sessions(library_id: int, db: DbDep, user: UserDep) -> list[Saved
 async def save_session(
     library_id: int, body: SavedSessionIn, db: DbDep, user: UserDep
 ) -> SavedSessionOut:
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     s = SavedSession(
         user_id=user.id,
-        connection_id=us.id,
+        connection_id=conn.id,
         label=body.label,
         source=body.source.model_dump(exclude_none=True) if body.source else None,
         queue_id=body.queue_id,
@@ -83,14 +83,14 @@ async def save_session(
     await db.flush()
     keep = (
         select(SavedSession.id)
-        .where(SavedSession.user_id == user.id, SavedSession.connection_id == us.id)
+        .where(SavedSession.user_id == user.id, SavedSession.connection_id == conn.id)
         .order_by(SavedSession.created_at.desc(), SavedSession.id.desc())
         .limit(MOST)
     )
     await db.execute(
         delete(SavedSession).where(
             SavedSession.user_id == user.id,
-            SavedSession.connection_id == us.id,
+            SavedSession.connection_id == conn.id,
             SavedSession.id.not_in(keep.scalar_subquery()),
         )
     )
@@ -101,12 +101,12 @@ async def save_session(
 @router.delete("/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_session(library_id: int, session_id: int, db: DbDep, user: UserDep) -> None:
     """Forget one (resuming one does too, from the client)."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     result = await db.execute(
         delete(SavedSession).where(
             SavedSession.id == session_id,
             SavedSession.user_id == user.id,
-            SavedSession.connection_id == us.id,
+            SavedSession.connection_id == conn.id,
         )
     )
     await db.commit()

@@ -17,8 +17,8 @@ from fastapi import APIRouter, Path, Query
 from sqlalchemy import and_, case, extract, func, literal, or_, select, text
 
 from humpback.api.deps import DbDep, UserDep
+from humpback.api.routes.libraries import get_connection
 from humpback.api.routes.library.base import artist_summary
-from humpback.api.routes.servers import get_connection
 from humpback.api.schemas import (
     AlbumColourOut,
     ArtistCountriesOut,
@@ -80,11 +80,11 @@ def _months(first: str, last: str) -> list[str]:
 async def library_stats(library_id: int, db: DbDep, user: UserDep) -> LibraryStatsOut:
     """Totals, the library's growth (by when things were added, month by month)
     and albums per decade (by release year)."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     added: dict[str, dict[str, int]] = {}
     totals: dict[str, int] = {}
     for name, model in (("artists", Artist), ("albums", Album), ("tracks", Track)):
-        state, cond, where = visible(model, user.id, us)
+        state, cond, where = visible(model, user.id, conn)
         month = func.date_trunc("month", model.added_at)
         rows = await db.execute(
             select(month, func.count())
@@ -108,7 +108,7 @@ async def library_stats(library_id: int, db: DbDep, user: UserDep) -> LibrarySta
                 running[name] += count
             growth.append(GrowthPoint(month=month_key, **running))
 
-    state, cond, where = visible(Album, user.id, us)
+    state, cond, where = visible(Album, user.id, conn)
     decade = (Album.year // 10) * 10
     rows = await db.execute(
         select(decade, func.count())
@@ -144,8 +144,8 @@ async def released(
 ) -> ReleasedOut:
     """A decade's albums by year, or a year's by month (albums with only a year count as
     "month unknown", month 0), with the year's albums listed."""
-    us = await get_connection(db, user, library_id)
-    state, cond, where = visible(Album, user.id, us)
+    conn = await get_connection(db, user, library_id)
+    state, cond, where = visible(Album, user.id, conn)
     if year is not None:
         month = func.coalesce(extract("month", Album.released), 0)
         rows = await db.execute(
@@ -207,11 +207,11 @@ async def name_words(
     limit: int = Query(default=100, ge=10, le=300),
 ) -> list[WordCount]:
     """The most common words in artist, album or song names (in how many names each is)."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     model: type[Artist] | type[Album] | type[Track] = (
         Artist if kind == "artist" else Album if kind == "album" else Track
     )
-    state, cond, where = visible(model, user.id, us)
+    state, cond, where = visible(model, user.id, conn)
     query = select(model.title).join(state, cond).where(*where)
     if kind == "track":
         # A song released more than once (remasters, compilations) counts once.
@@ -228,18 +228,18 @@ async def name_words(
 
 
 async def _artist_countries(
-    db: DbDep, user_id: int, us: LibraryConnection
+    db: DbDep, user_id: int, conn: LibraryConnection
 ) -> tuple[dict[int, str], int, int]:
     """The visible artists' countries, how many have none (yet) and how many wait for a
     MusicBrainz lookup."""
-    state, cond, where = visible(Artist, user_id, us)
+    state, cond, where = visible(Artist, user_id, conn)
     rows = await db.execute(
         select(Artist.item_key, Artist.title, Artist.mbid, Artist.name_key)
         .join(state, cond)
         .where(*where)
     )
     artists = [ArtistKey(*r) for r in rows.all()]
-    found, pending = await countries_for(db, us.library_id, artists)
+    found, pending = await countries_for(db, conn.library_id, artists)
     return found, len(artists) - len(found), pending
 
 
@@ -247,8 +247,8 @@ async def _artist_countries(
 async def artist_countries(library_id: int, db: DbDep, user: UserDep) -> ArtistCountriesOut:
     """Artists per country: the country the library has for the artist, else MusicBrainz's
     (looked up a few hundred an hour by the worker)."""
-    us = await get_connection(db, user, library_id)
-    found, unknown, pending = await _artist_countries(db, user.id, us)
+    conn = await get_connection(db, user, library_id)
+    found, unknown, pending = await _artist_countries(db, user.id, conn)
     per: dict[str, int] = {}
     for code in found.values():
         per[code] = per.get(code, 0) + 1
@@ -270,14 +270,14 @@ async def country_artists(
     code: str = Path(pattern=r"^[A-Za-z]{2}$"),
 ) -> list[ArtistSummary]:
     """A country's artists, most played first."""
-    us = await get_connection(db, user, library_id)
-    found, _unknown, _pending = await _artist_countries(db, user.id, us)
+    conn = await get_connection(db, user, library_id)
+    found, _unknown, _pending = await _artist_countries(db, user.id, conn)
     keys = [k for k, c in found.items() if c == code.upper()]
     if not keys:
         return []
-    state, cond, where = visible(Artist, user.id, us)
+    state, cond, where = visible(Artist, user.id, conn)
     rows = await db.execute(
-        select(Artist, state.user_rating, plays_of(state), album_count(user.id, us))
+        select(Artist, state.user_rating, plays_of(state), album_count(user.id, conn))
         .join(state, cond)
         .where(*where, Artist.item_key.in_(keys))
         .order_by(plays_of(state).desc(), func.lower(Artist.title))
@@ -290,10 +290,10 @@ ColourName = CoverFamily
 Coloured = tuple[str, float, float, str, int, str, str | None, str | None]
 
 
-async def _coloured(db: DbDep, user_id: int, us: LibraryConnection) -> tuple[list[Coloured], int]:
+async def _coloured(db: DbDep, user_id: int, conn: LibraryConnection) -> tuple[list[Coloured], int]:
     """Visible albums with a cover colour, as (family, hue, lightness, hex, album, artist),
     and how many covers are still to be looked at."""
-    state, cond, where = visible(Album, user_id, us)
+    state, cond, where = visible(Album, user_id, conn)
     owner = Artist.__table__.alias("owner")
     rows = await db.execute(
         select(
@@ -339,8 +339,8 @@ async def _coloured(db: DbDep, user_id: int, us: LibraryConnection) -> tuple[lis
 async def cover_colours(library_id: int, db: DbDep, user: UserDep) -> ColoursOut:
     """Covers' main colours by family (reds to pinks, then white, grey and black), and a
     strip of up to 360 of them in spectrum order."""
-    us = await get_connection(db, user, library_id)
-    coloured, waiting = await _coloured(db, user.id, us)
+    conn = await get_connection(db, user, library_id)
+    coloured, waiting = await _coloured(db, user.id, conn)
     families: dict[str, list[str]] = {}
     for fam, _hue, _light, hex_, *_ in coloured:
         families.setdefault(fam, []).append(hex_)
@@ -366,8 +366,8 @@ async def colour_family(
     name: ColourName,
 ) -> list[AlbumColourOut]:
     """A colour family's covers, in spectrum order (up to 400)."""
-    us = await get_connection(db, user, library_id)
-    coloured, _waiting = await _coloured(db, user.id, us)
+    conn = await get_connection(db, user, library_id)
+    coloured, _waiting = await _coloured(db, user.id, conn)
     return [
         AlbumColourOut(item_key=key, title=title, thumb=thumb, artist_title=artist, hex=hex_)
         for fam, _hue, _light, hex_, key, title, thumb, artist in coloured
@@ -391,13 +391,13 @@ async def backgrounds(
 ) -> list[BackgroundCover]:
     """Covers to show behind the pages, in random order: light ones in light mode and dark
     ones in dark mode, or (colour) those of one colour family."""
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     if mode == "colour":
-        coloured, _waiting = await _coloured(db, user.id, us)
+        coloured, _waiting = await _coloured(db, user.id, conn)
         found = [(key, thumb) for fam, *_rest, key, _t, thumb, _a in coloured if fam == family]
         picked = random.sample(found, min(BACKGROUNDS, len(found)))
-        return await _named(db, us.library_id, [(k, t) for k, t in picked if t])
-    state, cond, where = visible(Album, user.id, us)
+        return await _named(db, conn.library_id, [(k, t) for k, t in picked if t])
+    state, cond, where = visible(Album, user.id, conn)
     light = (
         AlbumColour.brightness >= LIGHT_COVER
         if theme == "light"
@@ -416,7 +416,7 @@ async def backgrounds(
         .order_by(func.random())
         .limit(BACKGROUNDS)
     )
-    return await _named(db, us.library_id, [(k, t) for k, t in rows.all() if t])
+    return await _named(db, conn.library_id, [(k, t) for k, t in rows.all() if t])
 
 
 async def _named(
@@ -460,15 +460,15 @@ SEEN_LIVE_ARTISTS = 10
 async def file_types(library_id: int, db: DbDep, user: UserDep) -> list[FileTypeCount]:
     """The library's songs by type of file (their extension), most first, with
     their size."""
-    us = await get_connection(db, user, library_id)
-    state, cond, where = visible(Track, user.id, us)
+    conn = await get_connection(db, user, library_id)
+    state, cond, where = visible(Track, user.id, conn)
     # (The stored type; one longer than eight characters isn't taken for a file type.)
     extension = func.coalesce(
         case((func.length(Track.file_format) <= 8, Track.file_format)), literal("")
     )
     scanned = (  # one size a song (a song can have more than one file scanned)
         select(MediaFile.item_key, func.max(MediaFile.size).label("size"))
-        .where(MediaFile.library_id == us.library_id, MediaFile.item_key.is_not(None))
+        .where(MediaFile.library_id == conn.library_id, MediaFile.item_key.is_not(None))
         .group_by(MediaFile.item_key)
         .subquery()
     )
@@ -494,8 +494,8 @@ async def seen_live_share(library_id: int, db: DbDep, user: UserDep) -> SeenLive
     setlists), how many of its artists (anyone on a gig's bill), and the artists with the
     highest share of their songs seen live. A song counts when its artist (the song's or
     the album's) played a song of that title at one of their gigs."""
-    us = await get_connection(db, user, library_id)
-    state, cond, where = visible(Track, user.id, us)
+    conn = await get_connection(db, user, library_id)
+    state, cond, where = visible(Track, user.id, conn)
     total = await db.scalar(select(func.count()).select_from(Track).join(state, cond).where(*where))
     per_artist = Counter[int]()
     rows = await db.execute(
@@ -523,7 +523,7 @@ async def seen_live_share(library_id: int, db: DbDep, user: UserDep) -> SeenLive
         billed.update(normalise_artist(str(a.get("name") or "")) for a in bill or [])
         billed.update(normalise_artist(str(s.get("artist") or "")) for s in sets or [])
     billed.discard("")
-    a_state, a_cond, a_where = visible(Artist, user.id, us)
+    a_state, a_cond, a_where = visible(Artist, user.id, conn)
     library_artists = list(await db.scalars(select(Artist).join(a_state, a_cond).where(*a_where)))
     artists_seen = sum(1 for a in library_artists if normalise_artist(a.title or "") in billed)
     counts = {
@@ -593,8 +593,8 @@ async def cover_stats(library_id: int, db: DbDep, user: UserDep) -> CoverStatsOu
     """Cover songs as the library has them: the artists with the most covers, the artists
     others cover most, and the songs with the most covers. Only as complete as the lookups
     (`checked` of `songs`)."""
-    us = await get_connection(db, user, library_id)
-    state, cond, where = visible(Track, user.id, us)
+    conn = await get_connection(db, user, library_id)
+    state, cond, where = visible(Track, user.id, conn)
     link = and_(SongCover.artist_key == Track.artist_key, SongCover.title_norm == Track.title_norm)
     named = (Track.artist_key.is_not(None), Track.artist_key.notin_(NOT_ARTISTS))
 
@@ -680,7 +680,7 @@ async def cover_stats(library_id: int, db: DbDep, user: UserDep) -> CoverStatsOu
         | {k for k, _ in top_covered}
         | {normalise_artist(v["artist"]) for v in top_versions if v["artist"]}
     )
-    a_state, a_cond, a_where = visible(Artist, user.id, us)
+    a_state, a_cond, a_where = visible(Artist, user.id, conn)
     known = {
         key: (rk, title, thumb)
         for key, rk, title, thumb in (

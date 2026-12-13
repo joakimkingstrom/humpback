@@ -5,7 +5,7 @@ import { fitText, useSettled } from '../artStyles'
 import { ArtStyleEditor } from '../components/ArtStyleEditor'
 import { Button, Card, Notice, Spinner } from '../components/ui'
 import { fieldClass } from '../components/looks'
-import { useLibraryServer } from '../components/useLibraryServer'
+import { useLibrary } from '../components/useLibrary'
 
 const OTHER_NAMES = [
   'Chill',
@@ -56,7 +56,7 @@ function Preview({
 /** Settings → Library → Playlist images (server owners): the looks people choose from for
  * their playlists' images, with live previews. */
 export function PlaylistImagesPage() {
-  const { active, blocker } = useLibraryServer()
+  const { active, blocker } = useLibrary()
   if (blocker) return blocker
   if (!active!.is_owner) return <Notice>Only the owner of {active!.name} can change its playlist images.</Notice>
   return <Presets libraryId={active!.id} />

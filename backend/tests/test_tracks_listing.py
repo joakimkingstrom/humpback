@@ -69,7 +69,7 @@ def _old_release_type() -> Any:
 async def reference(
     db: AsyncSession,
     user_id: int,
-    us: LibraryConnection,
+    conn: LibraryConnection,
     *,
     q: str | None = None,
     tag: tuple[int, ...] = (),
@@ -90,7 +90,7 @@ async def reference(
     limit: int = 100,
 ) -> tuple[list[tuple[int, int]], int]:
     """[(track, how many versions its song has)] for the page asked for, and the total."""
-    state, cond, where = visible(Track, user_id, us)
+    state, cond, where = visible(Track, user_id, conn)
     artist = func.coalesce(Track.original_title, Artist.title)
     plays = plays_of(state)
     last_played = func.greatest(state.last_viewed_at, state.last_listened_at)
@@ -125,7 +125,7 @@ async def reference(
         )
     for tag_id in tag:
         tagged = select(ItemTag.item_key).where(
-            ItemTag.library_id == us.library_id, ItemTag.tag_id == tag_id
+            ItemTag.library_id == conn.library_id, ItemTag.tag_id == tag_id
         )
         filters.append(
             or_(
@@ -155,7 +155,7 @@ async def reference(
     elif lyrics is not None:
         filters.append(_has_lyrics(LYRICS_OF[lyrics]))
     if covers is not None:
-        filters.append(_covers_filter(covers, us.library_id))
+        filters.append(_covers_filter(covers, conn.library_id))
 
     song_artist = func.coalesce(Track.artist_key, sql_cast(Track.artist_item_key, Text), "")
     song_title = func.coalesce(Track.title_core, sql_cast(Track.item_key, Text))
@@ -268,8 +268,8 @@ async def reference(
     return [(k, 1) for k in keys], total
 
 
-async def reference_formats(db: AsyncSession, user_id: int, us: LibraryConnection) -> list[str]:
-    state, cond, where = visible(Track, user_id, us)
+async def reference_formats(db: AsyncSession, user_id: int, conn: LibraryConnection) -> list[str]:
+    state, cond, where = visible(Track, user_id, conn)
     rows = await db.execute(
         select(OLD_FORMAT)
         .select_from(Track)
@@ -339,9 +339,9 @@ SUFFIXES = ["", "", "", " (Live)", " - Live at Vega", " [live]", " (Remastered)"
 FILES = [".flac", ".flac", ".mp3", ".M4A", ".ogg", "", None, ".weird.name.opus"]
 
 
-async def build_library(db: AsyncSession, user_id: int, us: LibraryConnection) -> dict[str, Any]:
+async def build_library(db: AsyncSession, user_id: int, conn: LibraryConnection) -> dict[str, Any]:
     """Some 400 tracks in the person's library (and a few they can't see), by the dice."""
-    dice, sid = Dice(), us.library_id
+    dice, sid = Dice(), conn.library_id
     seen = {"last_seen_at": NOW}
     for key, name, sort_name in ARTISTS:
         db.add(
@@ -586,11 +586,11 @@ async def test_the_page_lists_what_the_earlier_query_did(app: FastAPI, plex: Fak
     owner, sid = await owner_with_library(app, plex)
     async with get_sessionmaker()() as db:
         user = (await db.scalars(select(User))).one()
-        us = (await db.scalars(select(LibraryConnection))).one()
-        made = await build_library(db, user.id, us)
+        conn = (await db.scalars(select(LibraryConnection))).one()
+        made = await build_library(db, user.id, conn)
 
-        every = await reference(db, user.id, us, versions="all", limit=1000)
-        songs = await reference(db, user.id, us, limit=1000)
+        every = await reference(db, user.id, conn, versions="all", limit=1000)
+        songs = await reference(db, user.id, conn, limit=1000)
         # The library is what it's meant to be: tracks they can't see, songs with versions.
         assert 350 < every[1] < 425 and songs[1] < every[1] - 100
         assert max(n for _, n in songs[0]) > 5
@@ -598,7 +598,7 @@ async def test_the_page_lists_what_the_earlier_query_did(app: FastAPI, plex: Fak
 
         url = f"/api/libraries/{sid}/library/tracks"
         first = (await owner.get(url)).json()
-        assert first["formats"] == await reference_formats(db, user.id, us)
+        assert first["formats"] == await reference_formats(db, user.id, conn)
         assert first["formats"] == ["flac", "m4a", "mp3", "ogg", "opus"]
         for params in cases(made):
             resp = await owner.get(url, params=params)
@@ -607,7 +607,7 @@ async def test_the_page_lists_what_the_earlier_query_did(app: FastAPI, plex: Fak
             expected, total = await reference(
                 db,
                 user.id,
-                us,
+                conn,
                 **{
                     **params,
                     "tag": tuple(params.get("tag", ())),

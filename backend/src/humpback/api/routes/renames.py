@@ -8,7 +8,7 @@ import datetime as dt
 from fastapi import APIRouter, HTTPException, status
 
 from humpback.api.deps import DbDep, UserDep
-from humpback.api.routes.artwork import owner_server
+from humpback.api.routes.artwork import owner_connection
 from humpback.api.routes.files import _editable, _queue, _scan_out
 from humpback.api.schemas import (
     FileScanOut,
@@ -30,13 +30,13 @@ FRESH_FOR = dt.timedelta(minutes=30)
 @router.post("", response_model=FileScanOut, status_code=status.HTTP_201_CREATED)
 async def plan_renames(library_id: int, body: RenameIn, db: DbDep, user: UserDep) -> FileScanOut:
     """Work out (in the worker) where an album's or an artist's files would go. Nothing moves."""
-    us = await owner_server(db, user, library_id)
+    conn = await owner_connection(db, user, library_id)
     try:
         template = check_template(body.template)
     except TemplateError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     job = FileScan(
-        library_id=us.library_id,
+        library_id=conn.library_id,
         kind="rename",
         params={"scope": body.scope, "key": body.key, "template": template},
         status="queued",
@@ -59,8 +59,8 @@ async def _job(db: DbDep, library_id: int, job_id: int) -> FileScan:
 
 @router.get("/{job_id}", response_model=RenamePlanOut)
 async def rename_plan(library_id: int, job_id: int, db: DbDep, user: UserDep) -> RenamePlanOut:
-    us = await owner_server(db, user, library_id)
-    job = await _job(db, us.library_id, job_id)
+    conn = await owner_connection(db, user, library_id)
+    job = await _job(db, conn.library_id, job_id)
     stats = job.stats or {}
     out = _scan_out(job)
     assert out is not None
@@ -82,8 +82,8 @@ async def rename_plan(library_id: int, job_id: int, db: DbDep, user: UserDep) ->
 @router.post("/{job_id}/apply", response_model=TagChangeSetOut, status_code=status.HTTP_201_CREATED)
 async def apply_renames(library_id: int, job_id: int, db: DbDep, user: UserDep) -> TagChangeSetOut:
     """Make the dry run's moves, as one edit (undo it from the history to move them back)."""
-    us, server = await _editable(db, user, library_id)
-    job = await _job(db, us.library_id, job_id)
+    conn, server = await _editable(db, user, library_id)
+    job = await _job(db, conn.library_id, job_id)
     if job.status != "succeeded":
         raise HTTPException(status.HTTP_409_CONFLICT, "The dry run hasn't finished.")
     if job.params.get("applied_set_id"):
@@ -118,7 +118,7 @@ async def apply_renames(library_id: int, job_id: int, db: DbDep, user: UserDep) 
             for m in moves
         ],
     )
-    job = await _job(db, us.library_id, job_id)
+    job = await _job(db, conn.library_id, job_id)
     job.params = {**job.params, "applied_set_id": out.id}
     await db.commit()
     return out

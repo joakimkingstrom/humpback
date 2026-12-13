@@ -4,7 +4,7 @@ import { useFilesSummary, useLatestLyricsLookup, useLyricsCoverage } from '../ap
 import { Donut, type DonutSlice } from '../components/charts'
 import { LyricsPanel } from '../components/LyricsDialog'
 import { Card, Notice, Spinner } from '../components/ui'
-import { useLibraryServer } from '../components/useLibraryServer'
+import { useLibrary } from '../components/useLibrary'
 import { formatCount, formatShare } from '../format'
 
 function songs(n: number) {
@@ -13,7 +13,7 @@ function songs(n: number) {
 
 /** Library → Edit → Lyrics (server owners): how much of the library has lyrics, and getting more. */
 export function LyricsPage() {
-  const { active, blocker } = useLibraryServer()
+  const { active, blocker } = useLibrary()
   if (blocker) return blocker
   if (!active!.is_owner) return <Notice>Only the server's owner can add lyrics to its music files.</Notice>
   return <Lyrics libraryId={active!.id} />

@@ -401,7 +401,7 @@ async def apply(
     http: httpx.AsyncClient,
     settings: Settings,
     client: AnyClient,
-    us: LibraryConnection,
+    conn: LibraryConnection,
     playlist: Playlist,
     songs: list[Song],
 ) -> None:
@@ -409,7 +409,7 @@ async def apply(
     art = PlaylistArt.model_validate(playlist.art or {})
     if art.kind == "none" or playlist.playlist_key is None:
         return
-    style = await style_for(db, us.library_id, art)
+    style = await style_for(db, conn.library_id, art)
     upload = read_upload(settings, art.upload) if art.kind == "upload" and art.upload else None
     if art.kind == "photo" and art.unsplash is not None:
         upload = await picture(http, art.unsplash.url)
@@ -417,7 +417,7 @@ async def apply(
     artist = art.artist_key or main_artist(songs)
     mbid = None
     if style.background == "artist" and upload is None:
-        mbid = await artist_mbid(db, us.library_id, artist)
+        mbid = await artist_mbid(db, conn.library_id, artist)
     inputs = json.dumps(
         [playlist.playlist_key, playlist.name, style.model_dump(), art.seed, art.kind,
          art.upload, art.name_on_upload, art.photo, thumbs, mbid,

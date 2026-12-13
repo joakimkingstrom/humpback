@@ -26,7 +26,7 @@ DURATION = 240  # every fake track is 4 minutes long
 async def capture() -> list[int]:
     """What the worker does every 5 minutes. Returns the connections it read."""
     async with get_sessionmaker()() as db:
-        ids = [us.id for us in await capture_connections(db)]
+        ids = [conn.id for conn in await capture_connections(db)]
     for us_id in ids:
         await capture_plex_plays.func(connection_id=us_id)
     return ids

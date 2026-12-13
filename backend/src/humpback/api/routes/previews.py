@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
-from humpback.api.routes.servers import get_connection, playing_client
+from humpback.api.routes.libraries import get_connection, playing_client
 from humpback.api.schemas import PreviewOut
 from humpback.db.models import LibraryConnection, Track, User
 from humpback.library.queries import visible
@@ -22,9 +22,9 @@ LATEST_START_MS = 25_000
 
 
 async def visible_track(
-    db: AsyncSession, user: User, us: LibraryConnection, item_key: int
+    db: AsyncSession, user: User, conn: LibraryConnection, item_key: int
 ) -> Track:
-    state, cond, where = visible(Track, user.id, us)
+    state, cond, where = visible(Track, user.id, conn)
     track = await db.scalar(
         select(Track).join(state, cond).where(*where, Track.item_key == item_key)
     )
@@ -51,14 +51,14 @@ def preview_out(library_id: int, item_key: int, clip: Clip) -> PreviewOut:
 async def load_clip(
     db: AsyncSession,
     user: User,
-    us: LibraryConnection,
+    conn: LibraryConnection,
     track: Track,
     settings: SettingsDep,
     http: HttpDep,
     cipher: CipherDep,
 ) -> Clip:
     try:
-        return await get_clip(db, settings, playing_client(us, cipher, settings, http), track)
+        return await get_clip(db, settings, playing_client(conn, cipher, settings, http), track)
     except PreviewError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
 
@@ -79,9 +79,9 @@ async def preview_info(
 ) -> PreviewOut:
     """Prepare a song's preview clip (the first time takes a few seconds) and say where to
     play it from: where the music starts, after any silence."""
-    us = await get_connection(db, user, library_id)
-    track = await visible_track(db, user, us, item_key)
-    clip = await load_clip(db, user, us, track, settings, http, cipher)
+    conn = await get_connection(db, user, library_id)
+    track = await visible_track(db, user, conn, item_key)
+    clip = await load_clip(db, user, conn, track, settings, http, cipher)
     return preview_out(library_id, item_key, clip)
 
 
@@ -100,9 +100,9 @@ async def preview_file(
     cipher: CipherDep,
 ) -> FileResponse:
     """The clip itself (AAC, 40 s), with byte ranges for the audio player."""
-    us = await get_connection(db, user, library_id)
-    track = await visible_track(db, user, us, item_key)
-    clip = await load_clip(db, user, us, track, settings, http, cipher)
+    conn = await get_connection(db, user, library_id)
+    track = await visible_track(db, user, conn, item_key)
+    clip = await load_clip(db, user, conn, track, settings, http, cipher)
     return FileResponse(
         clip.path,
         media_type="audio/mp4",

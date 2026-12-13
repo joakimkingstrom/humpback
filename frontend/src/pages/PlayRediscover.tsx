@@ -5,7 +5,7 @@ import { MoreButton } from '../components/QuickMenu'
 import { RateStars } from '../components/RateStars'
 import { Tooltip } from '../components/Tooltip'
 import { Help, Notice, Spinner } from '../components/ui'
-import { useLibraryServer } from '../components/useLibraryServer'
+import { useLibrary } from '../components/useLibrary'
 import { formatCount, formatDate } from '../format'
 import { setItemRating, start, usePlayer } from '../player/engine'
 import { menuProps, type MenuTarget } from '../player/quickMenu'
@@ -21,7 +21,7 @@ type List = Schemas['RediscoverListOut']
  * the tracks played a lot and rated low too, and hiding.
  */
 export function PlayRediscoverPage() {
-  const { active, blocker } = useLibraryServer()
+  const { active, blocker } = useLibrary()
   if (blocker) return blocker
   return <Lists libraryId={active!.id} />
 }

@@ -35,8 +35,8 @@ async def _connection(db: AsyncSession, library_id: int) -> LibraryConnection | 
             select(LibraryConnection).where(LibraryConnection.library_id == library_id)
         )
     )
-    found = [us for us in found if us.music_section_keys]
-    found.sort(key=lambda us: not us.is_owner)
+    found = [conn for conn in found if conn.music_section_keys]
+    found.sort(key=lambda conn: not conn.is_owner)
     return found[0] if found else None
 
 
@@ -45,14 +45,14 @@ async def scan(
 ) -> int:
     """Ask Plex for each artist's sonic neighbours on one server, and keep them. Returns how
     many links were found."""
-    us = await _connection(db, library_id)
-    if us is None:
+    conn = await _connection(db, library_id)
+    if conn is None:
         return 0
-    client = client_for(settings, http, us)
+    client = client_for(settings, http, conn)
     keys = list(
         await db.scalars(
             select(Artist.item_key).where(
-                Artist.library_id == library_id, Artist.section_key.in_(us.music_section_keys)
+                Artist.library_id == library_id, Artist.section_key.in_(conn.music_section_keys)
             )
         )
     )

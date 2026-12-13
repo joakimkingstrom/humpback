@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useGamePlaylists } from '../api/game'
 import { errorMessage } from '../api/client'
 import { useMe, useSetPreferences } from '../api/hooks'
-import { useActiveServer } from '../api/library'
+import { useActiveLibrary } from '../api/library'
 import { Segmented } from '../components/Segmented'
 import { Select } from '../components/Select'
 import { Button, Card, Notice, Spinner } from '../components/ui'
@@ -21,7 +21,7 @@ export function GameSettingsPage() {
 
 function GameSettingsForm({ initial }: { initial: GameSettings }) {
   const save = useSetPreferences()
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
   const playlists = useGamePlaylists(active?.id ?? null)
   const [form, setForm] = useState<GameSettings>(initial)
   const [saved, setSaved] = useState(false)

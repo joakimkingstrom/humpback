@@ -44,7 +44,7 @@ MODELS: dict[str, Any] = {
 }
 
 
-async def _owns_server(db: DbDep, user: User, library_id: int) -> bool:
+async def _owns_library(db: DbDep, user: User, library_id: int) -> bool:
     return (
         await db.scalar(
             select(LibraryConnection.id).where(
@@ -62,7 +62,7 @@ async def _job(db: DbDep, user: User, kind: str, job_id: int) -> Any:
     allowed = job is not None and (
         job.user_id == user.id
         if kind == "imports"
-        else await _owns_server(db, user, job.library_id)
+        else await _owns_library(db, user, job.library_id)
     )
     if not allowed:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
@@ -163,7 +163,7 @@ async def _wind_up(
             forgotten = await forget_run(db, job)
             return f"Cancelled: what it found for {forgotten} files was forgotten."
         return "Stopped."
-    us = await db.get(LibraryConnection, job.connection_id)
+    conn = await db.get(LibraryConnection, job.connection_id)
     return await artwork_jobs.wind_up(
-        db, http, settings, job, us, JobStopped("cancel" if cancel else "stop")
+        db, http, settings, job, conn, JobStopped("cancel" if cancel else "stop")
     )

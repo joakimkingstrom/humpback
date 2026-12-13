@@ -17,7 +17,7 @@ from sqlalchemy.orm import aliased
 
 from humpback import musicbrainz
 from humpback.api.deps import DbDep, HttpDep, UserDep
-from humpback.api.routes.artwork import owner_server
+from humpback.api.routes.artwork import owner_connection
 from humpback.api.routes.files import _album_files, _mb_error, _mb_plan, differences
 from humpback.api.routes.identify import suggested_releases
 from humpback.api.schemas import (
@@ -75,8 +75,8 @@ async def album_issues(
     """Albums with scanned files, and what's off about them: files whose tags differ from
     Plex's metadata, without a MusicBrainz release ID, missing a title, artist, album or
     track number, or that couldn't be read. Sorted by artist, then year."""
-    us = await owner_server(db, user, library_id)
-    sections = us.music_section_keys
+    conn = await owner_connection(db, user, library_id)
+    sections = conn.music_section_keys
 
     # Each album's genres in Plex, as the album page compares them.
     genres: dict[int, list[str]] = defaultdict(list)
@@ -87,21 +87,23 @@ async def album_issues(
             Album,
             (Album.library_id == ItemTag.library_id) & (Album.item_key == ItemTag.item_key),
         )
-        .where(ItemTag.library_id == us.library_id, Tag.kind == "genre")
+        .where(ItemTag.library_id == conn.library_id, Tag.kind == "genre")
     ):
         genres[key].append(name)
 
     albums = {
         a.item_key: a
         for a in await db.scalars(
-            select(Album).where(Album.library_id == us.library_id, Album.section_key.in_(sections))
+            select(Album).where(
+                Album.library_id == conn.library_id, Album.section_key.in_(sections)
+            )
         )
     }
     artists = dict(
         (
             await db.execute(
                 select(Artist.item_key, Artist.title).where(
-                    Artist.library_id == us.library_id, Artist.section_key.in_(sections)
+                    Artist.library_id == conn.library_id, Artist.section_key.in_(sections)
                 )
             )
         ).all()
@@ -131,7 +133,7 @@ async def album_issues(
             (track_artist.library_id == Track.library_id)
             & (track_artist.item_key == Track.artist_item_key),
         )
-        .where(Track.library_id == us.library_id, Track.section_key.in_(sections))
+        .where(Track.library_id == conn.library_id, Track.section_key.in_(sections))
         .execution_options(yield_per=ROWS_AT_A_TIME)
     )
     async for some in rows.partitions():
@@ -170,7 +172,7 @@ async def album_issues(
         (
             await db.execute(
                 select(SkippedAlbum.item_key, SkippedAlbum.skipped_at).where(
-                    SkippedAlbum.user_id == user.id, SkippedAlbum.library_id == us.library_id
+                    SkippedAlbum.user_id == user.id, SkippedAlbum.library_id == conn.library_id
                 )
             )
         ).all()
@@ -196,7 +198,7 @@ async def album_issues(
 
     not_in_plex = await db.scalar(
         select(func.count()).where(
-            MediaFile.library_id == us.library_id,
+            MediaFile.library_id == conn.library_id,
             MediaFile.item_key.is_(None),
             MediaFile.error.is_(None),
         )
@@ -247,11 +249,11 @@ async def best_release(
     match: every file matched to a track of a release with as many tracks, found by the
     release ID already in the files, by sound (most files), or by a near-certain search.
     Nothing is written."""
-    us = await owner_server(db, user, library_id)
-    album = await db.get(Album, (us.library_id, album_key))
+    conn = await owner_connection(db, user, library_id)
+    album = await db.get(Album, (conn.library_id, album_key))
     if album is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Album not found")
-    files = await _album_files(db, us.library_id, album_key)
+    files = await _album_files(db, conn.library_id, album_key)
     if not files:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, "No scanned files for this album (scan the folder first)."
@@ -281,7 +283,7 @@ async def best_release(
             chosen, source = pick(by_sound, 50), "sound"
         if chosen is None:
             artist = (
-                await db.get(Artist, (us.library_id, album.artist_item_key))
+                await db.get(Artist, (conn.library_id, album.artist_item_key))
                 if album.artist_item_key
                 else None
             )
@@ -297,7 +299,7 @@ async def best_release(
             note="No likely release found on MusicBrainz.",
         )  # fmt: skip
     _release, _files, mapping, planned = await _mb_plan(
-        db, http, us.library_id, album_key, MbApplyIn(release_id=chosen.id)
+        db, http, conn.library_id, album_key, MbApplyIn(release_id=chosen.id)
     )
     matched = sum(1 for t in mapping.values() if t is not None)
     sure = (
@@ -328,11 +330,11 @@ async def best_release(
 async def skip_albums(library_id: int, body: SkipAlbumsIn, db: DbDep, user: UserDep) -> Response:
     """Remember that you looked these albums up and skipped them (now), so the list can
     leave them out for a while."""
-    us = await owner_server(db, user, library_id)
+    conn = await owner_connection(db, user, library_id)
     now = dt.datetime.now(dt.UTC)
     stmt = insert(SkippedAlbum).values(
         [
-            {"user_id": user.id, "library_id": us.library_id, "item_key": k, "skipped_at": now}
+            {"user_id": user.id, "library_id": conn.library_id, "item_key": k, "skipped_at": now}
             for k in sorted(set(body.album_keys))
         ]
     )
@@ -349,11 +351,11 @@ async def skip_albums(library_id: int, body: SkipAlbumsIn, db: DbDep, user: User
 @router.delete("/albums/skipped/{album_key}", status_code=status.HTTP_204_NO_CONTENT)
 async def unskip_album(library_id: int, album_key: int, db: DbDep, user: UserDep) -> Response:
     """Forget that you skipped an album: it's listed again."""
-    us = await owner_server(db, user, library_id)
+    conn = await owner_connection(db, user, library_id)
     await db.execute(
         delete(SkippedAlbum).where(
             SkippedAlbum.user_id == user.id,
-            SkippedAlbum.library_id == us.library_id,
+            SkippedAlbum.library_id == conn.library_id,
             SkippedAlbum.item_key == album_key,
         )
     )

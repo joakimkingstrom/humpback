@@ -117,12 +117,14 @@ async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
     # Lyrics, from the files read for them.
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
-        us = await db.scalar(select(LibraryConnection).where(LibraryConnection.user_id == user_id))
-        assert us is not None
+        conn = await db.scalar(
+            select(LibraryConnection).where(LibraryConnection.user_id == user_id)
+        )
+        assert conn is not None
         for key, kind in ((304, "synced"), (300, None), (301, "word"), (303, "instrumental")):
             db.add(
                 MediaFile(
-                    library_id=us.library_id,
+                    library_id=conn.library_id,
                     path=f"{key}.flac",
                     size=1,
                     mtime=1.0,

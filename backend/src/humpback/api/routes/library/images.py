@@ -8,8 +8,8 @@ from sqlalchemy import literal, select
 
 from humpback import library_images
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.routes.libraries import connection_client, get_connection
 from humpback.api.routes.library.base import IMAGE_PATH, IMAGE_SIZES, router
-from humpback.api.routes.servers import get_connection, server_client
 from humpback.db.models import UserItemState
 from humpback.errors import LibraryError
 
@@ -35,16 +35,16 @@ async def image(
     """
     if not IMAGE_PATH.match(path):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Not a picture's path")
-    us = await get_connection(db, user, library_id)
+    conn = await get_connection(db, user, library_id)
     snapped = next((s for s in IMAGE_SIZES if s >= size), IMAGE_SIZES[-1])
-    client = server_client(us, cipher, settings, http)
+    client = connection_client(conn, cipher, settings, http)
     # A copy kept on disk is served without asking Plex, so only for an item their own
     # account can see (as the mirror has it); anything else is Plex's to decide, as before.
     key = library_images.item_key(path)
     theirs = key is not None and await db.scalar(
         select(literal(True)).where(
             UserItemState.user_id == user.id,
-            UserItemState.library_id == us.library_id,
+            UserItemState.library_id == conn.library_id,
             UserItemState.item_key == key,
         )
     )
@@ -52,7 +52,7 @@ async def image(
     try:
         if theirs:
             content, content_type = await library_images.photo(
-                settings, client, us.library_id, path, snapped
+                settings, client, conn.library_id, path, snapped
             )
         else:
             content, content_type = await client.photo(path, snapped)

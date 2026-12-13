@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import { api, errorMessage, unwrap, type Schemas } from '../api/client'
 import type { GameMode } from '../api/game'
-import { imageUrl, useActiveServer } from '../api/library'
+import { imageUrl, useActiveLibrary } from '../api/library'
 import { localTimeZone } from '../api/stats'
 import { playSample, stopAudio, unlockAudio, useAudio } from '../audio'
 import { DatePicker } from '../components/DatePicker'
@@ -154,7 +154,7 @@ function saveSound(on: boolean) {
 
 /** The full-screen story: one card at a time, coloured by the period's album covers. */
 function RewindStory({ range, onClose }: { range: Range; onClose: () => void }) {
-  const { active } = useActiveServer()
+  const { active } = useActiveLibrary()
   const libraryId = active && active.music_section_keys.length > 0 ? active.id : null
   const rewind = useRewind(range, libraryId)
   const [index, setIndex] = useState(0)
