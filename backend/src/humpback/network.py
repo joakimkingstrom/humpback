@@ -9,9 +9,8 @@ with the network key, and answers what comes through it:
   name, address or own key, which would tie it to the server its paired servers know.
 - Paths in `ROUTES` are handed to the app's own routes in this process, as a request from
   "echo", with cookies, sign-in and forwarding headers dropped, so nothing that came
-  through an echo can pass for a person or for the home network. None yet: the app's routes
-  still answer as the server its paired servers know, until humpback.network's are moved
-  to the network key.
+  through an echo can pass for a person or for the home network: humpback.network's own
+  routes, which answer as the network key.
 - Never music.
 """
 
@@ -33,7 +32,7 @@ from humpback.federation.keys import OurKey
 log = logging.getLogger(__name__)
 
 WELL_KNOWN = "/.well-known/humpback"
-ROUTES: tuple[str, ...] = ()  # the app's paths that answer as the network key (none yet)
+ROUTES: tuple[str, ...] = ("/federation/open/",)  # the app's paths that answer as the network key
 CLIENT = ("echo", 0)  # what a request through an echo comes from, as the app sees it
 JSON = {"content-type": "application/json"}
 DROPPED = {"cookie", "authorization", "forwarded", "x-real-ip", "host", "content-length"}

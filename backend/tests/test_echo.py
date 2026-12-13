@@ -252,9 +252,11 @@ async def test_the_network_container_shows_only_the_network_key_and_hands_on_onl
             "key_id": me.id,
             "supports": ["echo"],
         }
-        # The app's routes answer as the server's own key, so none are handed on yet.
-        assert (await network.serving(http, me)(asked("/federation/open/meet"))).status == 404
-        serve = network.serving(http, me, routes=("/federation/",))
+        # Only humpback.network's routes, which answer as the network key, are handed on:
+        # never what paired servers ask, which answers as the server's own key.
+        serve = network.serving(http, me)
+        assert (await serve(asked("/federation/hello"))).status == 404
+        assert (await serve(asked("/federation/figures"))).status == 404
         got = await serve(asked("/federation/open/meet", "x=1"))
         assert got.status == 200
         assert json.loads(got.body) == {
@@ -266,5 +268,7 @@ async def test_the_network_container_shows_only_the_network_key_and_hands_on_onl
             "body": "hi",
         }
         assert (await serve(asked("/api/me"))).status == 404
-        assert (await serve(asked("/federation/play/abc"))).status == 404
-        assert (await serve(asked("/federation/../api/me"))).status == 404
+        assert (await serve(asked("/federation/open/../play/abc"))).status == 404
+        assert (await serve(asked("/federation/open/../../api/me"))).status == 404
+        everything = network.serving(http, me, routes=("/federation/",))
+        assert (await everything(asked("/federation/play/abc"))).status == 404
