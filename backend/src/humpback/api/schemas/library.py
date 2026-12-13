@@ -788,6 +788,11 @@ class OwnLibraryOut(BaseModel):
         default_factory=dict,
         description="While the folder is being read: how far it has got (done, total, step).",
     )
+    tags_only: bool = Field(
+        default=False,
+        description="The files were read quickly, their tags alone (a first read): their "
+        "covers, lyrics and the folders' pictures are read by the next scan.",
+    )
 
 
 class SonicModelOut(BaseModel):

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { type Schemas } from '../api/client'
-import { useMe, useLibraries, useOwnLibrary, useSetPreferences } from '../api/hooks'
+import { useMe, useLibraries, useOwnLibrary, useReadOwnLibrary, useSetPreferences } from '../api/hooks'
 import { closeGetStarted, useGetStartedAsked, useStepHolds } from '../getStarted'
 import { useImportWizard } from '../importWizard'
 import { FoldersCard } from '../pages/FoldersPage'
@@ -169,6 +169,7 @@ export function GetStarted() {
   const ready = Boolean(servers.data?.some((s) => s.music_section_keys.length > 0))
   const server = servers.data?.find((s) => s.kind === 'own')
   const save = useSetPreferences()
+  const readAll = useReadOwnLibrary()
   const saved = me.data?.preferences?.get_started
   const finished = saved ? saved.done : ready
   const [later, setLater] = useState(() => Boolean(sessionStorage.getItem(LATER)))
@@ -200,6 +201,9 @@ export function GetStarted() {
     if (saved && !saved.done) save.mutate({ get_started: { step: all[i].id, done: false } })
   }
   const close = (done = false) => {
+    // (The first reading was quick, the tags alone: the rest is read now.)
+    const scanning = library.data?.scan_status === 'queued' || library.data?.scan_status === 'running'
+    if (admin && library.data?.tags_only && !scanning) readAll.mutate(null)
     closeGetStarted()
     setOpen(false)
     setAt(0)

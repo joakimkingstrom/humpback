@@ -10,6 +10,7 @@ let servers: unknown[]
 let me: unknown
 let own: Record<string, unknown>
 let put: unknown[]
+let scans: number
 
 beforeEach(() => {
   sessionStorage.clear()
@@ -17,6 +18,7 @@ beforeEach(() => {
   me = { is_admin: false, plex: true }
   own = { folder: null, cover_px: 1000, tracks: 0, folders: [] }
   put = []
+  scans = 0
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request) => {
@@ -30,6 +32,10 @@ beforeEach(() => {
       if (url.pathname === '/api/libraries') return json(servers)
       if (url.pathname === '/api/auth/me') return json(me)
       if (url.pathname === '/api/own-library') return json(own)
+      if (url.pathname === '/api/own-library/scan') {
+        scans += 1
+        return json({ ...own, scan_status: 'queued', tags_only: true })
+      }
       return json([])
     }),
   )
@@ -87,8 +93,8 @@ it('is a run of steps, each one skippable: an admin has them all', async () => {
   expect(screen.getByRole('button', { name: '2. Import data' })).toBeDisabled()
   cleanup()
 
-  // Read, with music in it: on it goes.
-  own = { folder: '/music', cover_px: 1000, tracks: 12, folders: [], scan_status: 'succeeded' }
+  // Read (quickly: the tags alone), with music in it: on it goes.
+  own = { folder: '/music', cover_px: 1000, tracks: 12, folders: [], scan_status: 'succeeded', tags_only: true }
   show()
   await waitFor(() => expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled())
   fireEvent.click(screen.getByRole('button', { name: 'Next' }))
@@ -100,8 +106,11 @@ it('is a run of steps, each one skippable: an admin has them all', async () => {
   fireEvent.click(screen.getByRole('button', { name: '6. Off you go' }))
   expect(screen.getByText('Where things are')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
+  expect(scans).toBe(0)
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))
   expect(screen.queryByRole('dialog')).toBeNull()
+  // Closed: the rest of the files (covers, lyrics, pictures) is read now.
+  await waitFor(() => expect(scans).toBe(1))
 })
 
 it('has only their own steps for someone who isn’t an admin', async () => {

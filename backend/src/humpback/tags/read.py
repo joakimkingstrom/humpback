@@ -46,6 +46,8 @@ TEXT_FIELDS = (
 LIST_FIELDS = ("genre",)
 # Bumped when more fields are read: the next scan re-reads every file once.
 READER = 11
+# A file read quickly, for its tags alone (no cover, no lyrics), is marked -READER: the next
+# full scan reads it again. (Below any version, so neither its cover nor its lyrics count.)
 # The reader version that started describing embedded covers.
 COVERS_READER = 4
 # The fields each reader version added: a file read by an older reader may have them without
@@ -67,7 +69,9 @@ LYRICS_READER = 6
 
 
 def unread_fields(reader: int) -> frozenset[str]:
-    """Fields a file read by this reader version may hold without Humpback knowing."""
+    """Fields a file read by this reader version may hold without Humpback knowing. (Read
+    quickly, its tags alone: the version, negative.)"""
+    reader = abs(reader)
     return frozenset().union(*(fields for version, fields in ADDED.items() if version > reader))
 
 

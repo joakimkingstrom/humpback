@@ -17422,6 +17422,12 @@ export interface components {
             scan_progress?: {
                 [key: string]: unknown;
             };
+            /**
+             * Tags Only
+             * @description The files were read quickly, their tags alone (a first read): their covers, lyrics and the folders' pictures are read by the next scan.
+             * @default false
+             */
+            tags_only: boolean;
         };
         /** OwnPermissionIn */
         OwnPermissionIn: {

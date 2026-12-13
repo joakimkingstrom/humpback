@@ -84,6 +84,7 @@ async def _out(db: AsyncSession, server: Library | None) -> OwnLibraryOut:
         scan_error=scan.error if scan else None,
         scanned_at=scan.finished_at if scan else None,
         scan_progress=scan.progress if scan and scan.status in ACTIVE else {},
+        tags_only=await own_library.read_quickly(db, server.id) is not None,
     )
 
 
@@ -99,12 +100,19 @@ async def _scanning(db: AsyncSession, server: Library) -> bool:
 
 
 async def _scan(db: AsyncSession, server: Library, folder_id: int | None = None) -> None:
-    """Queue a scan of every folder (or of one), unless one is under way."""
+    """Queue a scan of every folder (or of one), unless one is under way. The first is
+    quick: the tags alone, to build the library from (the rest is read by the next)."""
     from humpback.worker import enqueue_file_scan
 
     if await _scanning(db, server):
         return
-    scan = FileScan(library_id=server.id, folder_id=folder_id, status="queued")
+    quick = await own_library.nothing_read(db, server.id)
+    scan = FileScan(
+        library_id=server.id,
+        folder_id=folder_id,
+        status="queued",
+        params={"quick": True} if quick else {},
+    )
     db.add(scan)
     await db.commit()
     await db.refresh(scan)

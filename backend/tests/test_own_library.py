@@ -79,8 +79,9 @@ def folder(tmp_path: Path) -> Path:
     return root
 
 
-async def _scanned(owner: Any) -> dict[str, Any]:
-    """What the worker does with the queued scan."""
+async def _scanned(owner: Any, *, whole: bool = True) -> dict[str, Any]:
+    """What the worker does with the queued scan. A first read is quick (the tags alone):
+    `whole`, the rest is read after it, as when Get started is closed."""
     from humpback.worker import scan_music_files
 
     async with get_sessionmaker()() as db:
@@ -88,6 +89,9 @@ async def _scanned(owner: Any) -> dict[str, Any]:
     for scan_id in queued:
         await scan_music_files.func(scan_id=scan_id)
     found: dict[str, Any] = (await owner.get(URL)).json()
+    if whole and found["tags_only"]:
+        assert (await owner.post(f"{URL}/scan", headers=CSRF)).status_code == 200
+        return await _scanned(owner)
     return found
 
 
@@ -993,8 +997,10 @@ async def test_a_second_folder_makes_one_library(
             False,
         )
         first_id, second_id = first.id, second.id
-        # (The scan it started is of that folder alone.)
+        # (The scan it started is of that folder alone: after the first folder's quick
+        # read and then its full one.)
         assert list(await db.scalars(select(FileScan.folder_id).order_by(FileScan.id))) == [
+            None,
             None,
             second_id,
         ]
@@ -1669,3 +1675,39 @@ async def test_chosen_covers_are_written_as_cover_jpg(
     await write_album_covers.func(library_id=sid)
     last = (await owner.get(URL)).json()["cover_jpg"]
     assert (last["written"], last["same"], last["skipped"]) == (0, 1, 0)
+
+
+@pytest.mark.db
+async def test_the_first_read_is_quick_and_the_rest_follows(
+    app: FastAPI, plex: FakePlex, folder: Path
+) -> None:
+    """The first read is the tags alone, enough to build the library from; the rest (covers,
+    lyrics, pictures) is read by the next scan: asked for when Get started is closed, else
+    the scheduled one's a while later."""
+    from humpback.tags.read import READER
+    from humpback.worker import schedule_due_folder_scans
+
+    owner, _ = await owner_with_library(app, plex)
+    (folder / "Radiohead" / "OK Computer" / "cover.jpg").write_bytes(b"\xff\xd8not much")
+    await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
+    quick = await _scanned(owner, whole=False)
+    assert quick["scan_status"] == "succeeded" and quick["tracks"] > 0
+    assert quick["tags_only"] is True
+    assert {r for (r,) in await _rows("SELECT DISTINCT reader FROM media_files")} == {-READER}
+    assert await _rows("SELECT id FROM folder_images") == []
+    stats = (await _rows("SELECT stats FROM file_scans ORDER BY id"))[0][0]
+    assert "lyrics" not in stats and "images" not in stats and "covers_kept" not in stats
+    # (The quick look has the folders to look at already.)
+    assert (await _rows("SELECT count(*) FROM music_dirs"))[0][0] > 0
+
+    # Not closed: the scheduled scan reads the rest, a while after.
+    now = dt.datetime.now(dt.UTC)
+    assert await schedule_due_folder_scans(now + dt.timedelta(minutes=5)) is None
+    assert await schedule_due_folder_scans(now + own_library.QUICK_WAIT) is not None
+    whole = await _scanned(owner, whole=False)
+    assert whole["tags_only"] is False and whole["tracks"] == quick["tracks"]
+    assert {r for (r,) in await _rows("SELECT DISTINCT reader FROM media_files")} == {READER}
+    assert await _rows("SELECT path FROM folder_images") == [("Radiohead/OK Computer/cover.jpg",)]
+    # And a scan after that is a full one again, not quick.
+    assert (await owner.post(f"{URL}/scan", headers=CSRF)).status_code == 200
+    assert (await _rows("SELECT params FROM file_scans ORDER BY id DESC LIMIT 1"))[0][0] == {}

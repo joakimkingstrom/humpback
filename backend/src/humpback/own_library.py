@@ -43,6 +43,7 @@ from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import (
     Album,
     Artist,
+    FileScan,
     FolderImage,
     ItemTag,
     Library,
@@ -862,6 +863,37 @@ async def cover_px(db: AsyncSession) -> int:
 
 SCAN_EVERY = (1, 6, 24)  # hours between the scheduled scans of a folder
 SCAN_EVERY_DEFAULT = 24
+
+# A first read is quick: the tags alone. The rest (covers, lyrics, pictures) is read once
+# Get started is closed, else by the scheduled scan this long after.
+QUICK_WAIT = dt.timedelta(minutes=30)
+
+
+async def nothing_read(db: AsyncSession, library_id: int) -> bool:
+    """No file of the library's has been read yet: its first read can be a quick one."""
+    return (
+        await db.scalar(select(MediaFile.id).where(MediaFile.library_id == library_id).limit(1))
+    ) is None
+
+
+async def read_quickly(db: AsyncSession, library_id: int) -> dt.datetime | None:
+    """When the files were last read, if some were read quickly (their tags alone) and
+    haven't been read fully since. None: every file has been read fully."""
+    some = await db.scalar(
+        select(MediaFile.id)
+        .where(MediaFile.library_id == library_id, MediaFile.reader < 0)
+        .limit(1)
+    )
+    if some is None:
+        return None
+    last = await db.scalar(
+        select(func.max(FileScan.finished_at)).where(
+            FileScan.library_id == library_id,
+            FileScan.kind == "scan",
+            FileScan.status == "succeeded",
+        )
+    )
+    return last or dt.datetime.now(dt.UTC)
 
 
 async def scan_every(db: AsyncSession) -> int:

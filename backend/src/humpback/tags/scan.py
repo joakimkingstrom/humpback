@@ -279,7 +279,7 @@ async def _scan_nfos(
     return len(nfos)
 
 
-def _read(root: Path, item: Found, data_dir: Path) -> dict[str, Any]:
+def _read(root: Path, item: Found, data_dir: Path, quick: bool = False) -> dict[str, Any]:
     try:
         info = read_file(root / item.path)
     except TagReadError as exc:
@@ -293,6 +293,8 @@ def _read(root: Path, item: Found, data_dir: Path) -> dict[str, Any]:
             "embedded_lyrics": None,
             "error": str(exc),
         }
+    if quick:  # (The tags alone: the cover and the lyrics wait for the full read.)
+        return {**info, "cover": None, "embedded_lyrics": None, "error": None}
     cover = cover_of(root / item.path, data_dir) if info["has_cover"] else None
     try:
         lyrics = of_text(embedded_lyrics.read(root / item.path))
@@ -344,8 +346,10 @@ def lyrics_beside(
     return out
 
 
-def _read_all(root: Path, batch: list[Found], data_dir: Path) -> list[dict[str, Any]]:
-    return [_read(root, f, data_dir) for f in batch]
+def _read_all(
+    root: Path, batch: list[Found], data_dir: Path, quick: bool = False
+) -> list[dict[str, Any]]:
+    return [_read(root, f, data_dir, quick) for f in batch]
 
 
 def _read_images(root: Path, items: list[Found], data_dir: Path) -> list[dict[str, Any]]:
@@ -663,7 +667,11 @@ async def run_scan(db: AsyncSession, scan_id: int) -> None:
             if await asyncio.to_thread(is_empty, root):
                 raise ScanError(f"{root} is empty in the worker container. {MOUNT_HINT}")
         scope = Scope.of(scan.params) if scan.kind == look.KIND else None
-        stats = _summed([await _scan(db, scan, server, place, scope) for place in todo])
+        # (A first read can be quick: the tags alone, to build the library from.)
+        quick = scope is None and bool(scan.params.get("quick"))
+        stats = _summed(
+            [await _scan(db, scan, server, place, scope, quick=quick) for place in todo]
+        )
         if server.kind == own_library.KIND and (scope is None or stats.get("changed")):
             took = _Took()
             from humpback import take_in
@@ -678,10 +686,11 @@ async def run_scan(db: AsyncSession, scan_id: int) -> None:
                 # (What's taken in from lookups and paired servers lies on top of the tags.)
                 await take_in.settle(db, server)
                 took.step("metadata")
-                stats["covers_kept"] = await own_library.keep_covers(
-                    db, server, get_settings().data_dir
-                )
-                took.step("covers")
+                if not quick:
+                    stats["covers_kept"] = await own_library.keep_covers(
+                        db, server, get_settings().data_dir
+                    )
+                    took.step("covers")
                 if await own_library.applied(db) == settings:
                     break
             stats |= took.steps
@@ -724,9 +733,14 @@ async def _scan(
     server: Library,
     place: Place,
     scope: Scope | None = None,
+    *,
+    quick: bool = False,
 ) -> dict[str, int]:
     """Read a folder's files: all of them, or a `scope`'s (what's outside it is left as it
-    is). `changed` in the numbers is how much was found new, changed or gone."""
+    is). `changed` in the numbers is how much was found new, changed or gone. `quick`: the
+    music files' tags alone (marked -READER, so the next full scan reads them again); no
+    lyrics, .nfo files, pictures or videos."""
+    reader = -READER if quick else READER
     folder_id = place.folder_id
     took = _Took()
     root = await asyncio.to_thread(Path(place.root).resolve)
@@ -759,12 +773,19 @@ async def _scan(
     report = _reporter(db, scan, STEPS["files"])
     await report(0, len(files))
 
-    changed = [f for f in files if known.get(f.path) != (f.size, f.mtime, READER)]
+    # (Read quickly before: read again, unless this read is quick too.)
+    changed = [
+        f
+        for f in files
+        if (k := known.get(f.path)) is None
+        or k[:2] != (f.size, f.mtime)
+        or k[2] not in (READER, reader)
+    ]
     stats["unchanged"] = len(files) - len(changed)
     for start in range(0, len(changed), BATCH):
         await report(stats["unchanged"] + stats["read"], len(files))
         batch = changed[start : start + BATCH]
-        read = await asyncio.to_thread(_read_all, root, batch, get_settings().data_dir)
+        read = await asyncio.to_thread(_read_all, root, batch, get_settings().data_dir, quick)
         rows = [
             {
                 "library_id": server.id,
@@ -779,7 +800,7 @@ async def _scan(
                 "has_cover": info["has_cover"],
                 "cover": info["cover"],
                 "embedded_lyrics": info["embedded_lyrics"],
-                "reader": READER,
+                "reader": reader,
                 "error": info["error"],
                 "item_key": tracks.get(place.track_path(f.path)),
             }
@@ -813,6 +834,12 @@ async def _scan(
     stats["removed"] = len(gone)
     tally = {"changed": stats["read"] + len(gone)}
     took.step("files")
+    if quick:
+        if folder_id is not None:
+            await look.keep(db, folder_id, walked.dirs)
+        await _match(db, scan, server, place, tracks, stats)
+        took.step("matching")
+        return stats | took.steps
     # The steps after the tags (on a first scan, the pictures can take a while).
     await _reporter(db, scan, STEPS["lyrics"])(0, 0)
     stats["lyrics"] = await _scan_lyrics(
@@ -834,6 +861,21 @@ async def _scan(
             # Read and found as the library has it: these folders are settled. (After a
             # change they're read once more first, in case files were still arriving.)
             await look.settle(db, folder_id, scan.params)
+    await _match(db, scan, server, place, tracks, stats)
+    took.step("matching")
+    return stats | took.steps | ({"changed": tally["changed"]} if scope is not None else {})
+
+
+async def _match(
+    db: AsyncSession,
+    scan: FileScan,
+    server: Library,
+    place: Place,
+    tracks: Mapping[str | None, int],
+    stats: dict[str, int],
+) -> None:
+    """Matches for the files not matched to Plex's tracks yet (Plex may have new ones)."""
+    folder_id = place.folder_id
     await _reporter(db, scan, STEPS["matching"])(0, 0)
     unmatched = (
         await db.execute(
@@ -858,5 +900,3 @@ async def _scan(
         )
         or 0
     )
-    took.step("matching")
-    return stats | took.steps | ({"changed": tally["changed"]} if scope is not None else {})

@@ -309,6 +309,10 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
                   <span className="text-muted">
                     {now?.scan_status === 'failed' ? (
                       <span className="text-danger">The last reading stopped: {now.scan_error ?? 'unknown error'}</span>
+                    ) : now?.scanned_at && now.tags_only ? (
+                      <Help text="The first reading is quick: the tracks’ tags, which the library is made from. Their covers, lyrics and the folders’ pictures are read next, once Get started is closed.">
+                        {`Tags read ${formatRelative(now.scanned_at)}.`}
+                      </Help>
                     ) : now?.scanned_at ? (
                       `Read ${formatRelative(now.scanned_at)}.`
                     ) : (

@@ -1221,6 +1221,10 @@ async def schedule_due_folder_scans(now: dt.datetime | None = None) -> int | Non
             return None
         every = dt.timedelta(hours=await own_library.scan_every(db))
         due, everything = await music_folders.due(db, own, every, now)
+        # (Read quickly at first, and Get started not closed for a while: the rest now.)
+        quickly = await own_library.read_quickly(db, own.id)
+        if quickly is not None and now - quickly >= own_library.QUICK_WAIT:
+            due, everything = [0], True
         if not due:
             return None
         scan = FileScan(
