@@ -14,6 +14,7 @@ export function Dialog({
   children,
   panelClassName = 'max-h-[90dvh] w-full max-w-2xl',
   fill = false,
+  actions,
 }: {
   title: string
   subtitle?: ReactNode
@@ -27,6 +28,8 @@ export function Dialog({
   /** The contents fill the panel's height (and scroll themselves), rather than the panel
    * scrolling them: for something sized to the window, like choosing a cover. */
   fill?: boolean
+  /** Controls of its own in the header, left of the close button. */
+  actions?: ReactNode
 }) {
   const id = useId()
   const panel = useRef<HTMLDivElement>(null)
@@ -84,6 +87,7 @@ export function Dialog({
             </h2>
             {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
           </div>
+          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
           {onMinimise && (
             <Tooltip content="Put it away: it carries on">
               <button

@@ -1399,7 +1399,6 @@ function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist: HeroA
             artist={a.item_key}
             title={a.title}
             libraryPicture={a.art ? imageUrl(libraryId, a.art, 1600) : null}
-            locked={Boolean(a.fanart?.background_chosen || a.fanart?.logo_chosen)}
             className="flex size-9 items-center justify-center rounded-full bg-black/35 text-white shadow-lg backdrop-blur transition-transform hover:scale-105"
           />
         </span>
@@ -1639,7 +1638,7 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
     <div className={`flex flex-col gap-6 sm:flex-row ${play ? '' : 'mb-8'}`}>
       {/* (Play, when asked for in Settings: no round picture under a header that has the
           artist's picture and logo already.) */}
-      {!(play && hidePicture && heroPicture(a) && a.fanart?.logo && !a.fanart.round_shown) && (
+      {!(play && hidePicture && heroPicture(a) && a.fanart?.logo) && (
         <div className="relative w-40 shrink-0 self-center sm:self-start">
           <ArtistPictureView libraryId={libraryId} artist={a} className="w-full">
             <Artwork libraryId={libraryId} path={a.thumb} title={a.title} size={400} round className="w-full" />
@@ -1667,7 +1666,6 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
                 artist={a.item_key}
                 title={a.title}
                 libraryPicture={a.art ? imageUrl(libraryId, a.art, 1600) : null}
-                locked={Boolean(a.fanart?.background_chosen || a.fanart?.logo_chosen)}
                 className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
               />
             )}

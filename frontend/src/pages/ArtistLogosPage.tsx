@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   useHeaderChoices,
   useHeaderSearch,
@@ -16,7 +17,7 @@ import { HERO_LOGO, heroBase, heroMostZoom, heroPosition, heroStart, heroSteps, 
 import { FilePicker } from '../components/controls'
 import { Dialog } from '../components/Dialog'
 import { Segmented } from '../components/Segmented'
-import { SwitchRow } from '../components/Switch'
+import { Switch } from '../components/Switch'
 import { TextLogoForm } from '../components/TextLogoForm'
 import { Tooltip } from '../components/Tooltip'
 import { fieldClass } from '../components/looks'
@@ -79,15 +80,35 @@ export function PickAgainIcon({ className = 'size-4' }: { className?: string }) 
   )
 }
 
-/** Whether the picture is locked (chosen here) or picked by itself, and the lock to open:
- * as it is, or as it will be once saved. */
-function LockLine({
+/** What the lock says (in its tooltip): whether the picture is locked (chosen here) or
+ * picked by itself, as it is or as it will be once saved. */
+function lockWords(
+  kind: HeaderPicture,
+  locked: boolean,
+  picked: HeaderChoice | undefined,
+  source: string | null,
+  pick: string | undefined,
+  lockable: boolean,
+): string {
+  const what = kind === 'logo' ? 'logo' : 'picture'
+  const own = pickedByItself(kind, pick)
+  if (picked === null) return `Unlocked once saved: ${own.charAt(0).toLowerCase()}${own.slice(1)}`
+  if (picked !== undefined) return picked instanceof File ? `${picked.name}, locked once saved.` : 'The one you picked, locked once saved.'
+  if (!locked) return lockable ? `${own} Lock it to keep the one it has now.` : own
+  const who = source === 'upload' ? 'One you uploaded' : source === 'search' ? 'One you found' : source === 'text' ? 'One you wrote' : 'One you chose'
+  return `${who}, locked: it stays until you unlock it. Unlocked, the ${what} is picked by itself again, and this one stays under Previous versions.`
+}
+
+/** The lock, as a switch: on, the picture chosen here stays until it's switched off; off,
+ * it's picked by itself (and, picked at random, can be picked again). */
+function LockSwitch({
   kind,
   locked,
   picked,
   source,
   pick,
-  onUnlock,
+  shown,
+  onPick,
   onPickAgain,
 }: {
   kind: HeaderPicture
@@ -95,59 +116,42 @@ function LockLine({
   picked: HeaderChoice | undefined
   source: string | null
   pick: string | undefined
-  onUnlock: () => void
-  onPickAgain?: () => void
+  /** fanart.tv's one the header has now, which locking it keeps (null: none to lock). */
+  shown: string | null
+  onPick: (choice: HeaderChoice | undefined) => void
+  onPickAgain: () => void
 }) {
+  const on = picked === null ? false : picked !== undefined ? true : locked
   const what = kind === 'logo' ? 'logo' : 'picture'
-  const own = pickedByItself(kind, pick)
-  if (picked === null)
-    return (
-      <p className="flex items-center gap-2 text-muted">
-        <LockIcon open />
-        Unlocked once saved: {own.charAt(0).toLowerCase() + own.slice(1)}
-      </p>
-    )
-  if (picked !== undefined)
-    return (
-      <p className="flex items-center gap-2 text-muted">
-        <LockIcon />
-        {picked instanceof File ? `${picked.name}, locked once saved.` : `The one you picked, locked once saved.`}
-      </p>
-    )
-  if (!locked)
-    return (
-      <p className="flex items-center gap-2 text-muted">
-        <LockIcon open />
-        {own}
-        {onPickAgain && pick && pick !== 'popular' && (
-          <Tooltip content="Pick another at random">
-            <button
-              type="button"
-              aria-label="Pick another"
-              onClick={onPickAgain}
-              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-2 text-text hover:bg-accent hover:text-on-accent"
-            >
-              <PickAgainIcon />
-            </button>
-          </Tooltip>
-        )}
-      </p>
-    )
   return (
-    <p className="flex items-center gap-2 text-muted">
-      <Tooltip content={`Unlock: the ${what} is picked by itself again. This one stays under Chosen before.`}>
-        <button
-          type="button"
-          aria-label={`Unlock the ${what}`}
-          onClick={onUnlock}
-          className="flex size-8 items-center justify-center rounded-full bg-surface-2 text-text hover:bg-accent hover:text-on-accent"
-        >
-          <LockIcon />
-        </button>
+    <>
+      {!on && picked === undefined && pick && pick !== 'popular' && (
+        <Tooltip content="Pick another at random">
+          <button
+            type="button"
+            aria-label="Pick another"
+            onClick={onPickAgain}
+            className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
+          >
+            <PickAgainIcon />
+          </button>
+        </Tooltip>
+      )}
+      <Tooltip content={lockWords(kind, locked, picked, source, pick, Boolean(shown))}>
+        <span className="flex items-center gap-2 text-muted">
+          <LockIcon open={!on} />
+          <Switch
+            label={`Lock the ${what}`}
+            on={on}
+            disabled={!on && picked !== null && !shown}
+            onChange={(next) => {
+              if (!next) onPick(locked ? null : undefined)
+              else onPick(picked === null ? undefined : (shown ?? undefined))
+            }}
+          />
+        </span>
       </Tooltip>
-      {source === 'upload' ? 'One you uploaded' : source === 'search' ? 'One you found' : 'One you chose'}, locked: it stays until you
-      unlock it.
-    </p>
+    </>
   )
 }
 
@@ -174,7 +178,7 @@ function Versions({
   return (
     <div>
       <p className="mb-2 font-medium">
-        <Help text="Every one chosen here is kept, so you can go back to any of them.">Chosen before</Help>
+        <Help text="Every one chosen here is kept, so you can go back to any of them.">Previous versions</Help>
       </p>
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {versions.map((one) => {
@@ -182,7 +186,7 @@ function Versions({
           const by = one.by ? `, by ${one.by}` : ''
           return (
             <li key={one.id}>
-              <Tooltip content={`${formatDate(one.at)}${by}${now ? ' (now)' : ''}`}>
+              <Tooltip className="w-full" content={`${formatDate(one.at)}${by}${now ? ' (now)' : ''}`}>
                 <button
                   type="button"
                   disabled={!one.kept}
@@ -226,7 +230,6 @@ function Choices({
   onPick: (choice: HeaderChoice) => void
 }) {
   const found = useHeaderChoices(libraryId, artist, kind)
-  const again = usePickHeaderAgain(libraryId, artist)
   const base = `/api/libraries/${libraryId}/library/artists/${artist}/fanart/${kind}`
   const words = WORDS[kind]
   const fit = kind === 'logo' ? 'max-h-full max-w-full object-contain p-3' : 'size-full object-cover'
@@ -237,15 +240,6 @@ function Choices({
   const chosen = picked === undefined ? now.chosen : typeof picked === 'string' ? picked : null
   return (
     <div className="space-y-4 text-sm">
-      <LockLine
-        kind={kind}
-        locked={Boolean(now.chosen)}
-        picked={picked}
-        source={now.chosen ?? null}
-        pick={now.pick}
-        onUnlock={() => onPick(null)}
-        onPickAgain={() => again.mutate()}
-      />
       {now.note && <Notice>{now.note}</Notice>}
       {[
         { heading: 'Most popular', help: 'The ones chosen on most other servers, then the most liked on fanart.tv.', list: now.choices.slice(0, POPULAR) },
@@ -583,6 +577,7 @@ export function ArtistHeaderChooser({
   title,
   libraryPicture,
   onDone,
+  lockSlot,
 }: {
   libraryId: number
   artist: number
@@ -590,6 +585,8 @@ export function ArtistHeaderChooser({
   libraryPicture?: string | null
   /** Saved, or given up: a dialog closes. */
   onDone?: () => void
+  /** Where the lock goes (a dialog's header); without one, it's above the choices. */
+  lockSlot?: HTMLElement | null
 }) {
   const [kind, setKind] = useState<HeaderPicture>('logo')
   // What's picked and not saved yet (undefined: as it is).
@@ -603,8 +600,7 @@ export function ArtistHeaderChooser({
   const pictureFile = useFileUrl(picture instanceof File ? picture : null)
   const logoFile = useFileUrl(logo instanceof File ? logo : null)
   const logoText = useTextLogoUrl(libraryId, artist, logo && typeof logo === 'object' && !(logo instanceof File) && 'text' in logo ? logo.text : null)
-  // Whether the round picture stays on the page under this header (undefined: as it is).
-  const [round, setRound] = useState<boolean | undefined>(undefined)
+  const again = usePickHeaderAgain(libraryId, artist)
   // The picture the header has, whole: one chosen for it, else the library's own, else
   // fanart.tv's. One picked here comes first. (Back to the most liked: seen once saved.)
   const own = libraryPicture && !background.data?.chosen ? libraryPicture : null
@@ -641,29 +637,46 @@ export function ArtistHeaderChooser({
     picture !== undefined || !background.data
       ? AS_IT_IS
       : { spot: background.data.spot ?? null, zoom: background.data.zoom ?? 1, across: background.data.across ?? 0.5 }
-  const changed = logo !== undefined || picture !== undefined || view !== undefined || round !== undefined
+  const changed = logo !== undefined || picture !== undefined || view !== undefined
+  const pick = (choice: HeaderChoice | undefined) => {
+    if (kind === 'logo') return setLogo(choice)
+    setPicture(choice)
+    // (A picture chosen before comes back with the part of it that showed.)
+    setView(choice && typeof choice === 'object' && !(choice instanceof File) && 'version' in choice ? (choice.view ?? undefined) : undefined)
+  }
+  const these = (kind === 'logo' ? logos : background).data
+  const lock = these && !these.note && (
+    <LockSwitch
+      key={kind}
+      kind={kind}
+      locked={Boolean(these.chosen)}
+      picked={kind === 'logo' ? logo : picture}
+      source={these.chosen ?? null}
+      pick={these.pick}
+      // (The library's own picture, which the header has before fanart.tv's, can't be locked.)
+      shown={kind === 'background' && own ? null : (these.shown ?? null)}
+      onPick={pick}
+      onPickAgain={() => again.mutate()}
+    />
+  )
   // (In a dialog the buttons stay under what scrolls; on a page they stick to its foot.)
   return (
     <div className={onDone ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4'}>
       <div className={onDone ? '-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 pb-4' : 'contents'}>
         <HeaderPreview title={title} src={src} logo={logoSrc} view={view ?? kept} onView={setView} />
-        <Segmented
-          label="Which picture"
-          value={kind}
-          options={[
-            ['logo', 'Logo'],
-            ['background', 'Header picture'],
-          ]}
-          onChange={setKind}
-        />
-        {kind === 'logo' && (
-          <SwitchRow
-            label="Keep the round picture on this page"
-            help="For everyone, even those who leave it off under a header with a logo (Settings → Play → Layout): some logos read badly on some pictures."
-            on={round ?? logos.data?.round_shown ?? false}
-            onChange={setRound}
+        <div className="flex items-center justify-between gap-3">
+          <Segmented
+            label="Which picture"
+            value={kind}
+            options={[
+              ['logo', 'Logo'],
+              ['background', 'Header picture'],
+            ]}
+            onChange={setKind}
           />
-        )}
+          {lockSlot === undefined && lock && <div className="flex items-center gap-2">{lock}</div>}
+        </div>
+        {lockSlot && lock && createPortal(lock, lockSlot)}
         <Choices
           key={kind}
           libraryId={libraryId}
@@ -671,12 +684,7 @@ export function ArtistHeaderChooser({
           kind={kind}
           title={title}
           picked={kind === 'logo' ? logo : picture}
-          onPick={(choice) => {
-            if (kind === 'logo') return setLogo(choice)
-            setPicture(choice)
-            // (A picture chosen before comes back with the part of it that showed.)
-            setView(choice && typeof choice === 'object' && !(choice instanceof File) && 'version' in choice ? (choice.view ?? undefined) : undefined)
-          }}
+          onPick={pick}
         />
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
       </div>
@@ -692,7 +700,6 @@ export function ArtistHeaderChooser({
               setLogo(undefined)
               setPicture(undefined)
               setView(undefined)
-              setRound(undefined)
               onDone?.()
             }}
           >
@@ -705,13 +712,12 @@ export function ArtistHeaderChooser({
           onClick={() =>
             save.mutate(
               // (A picture's part is kept after the picture: a new picture starts with none.)
-              { logo, background: picture, view, round },
+              { logo, background: picture, view },
               {
                 onSuccess: () => {
                   setLogo(undefined)
                   setPicture(undefined)
                   setView(undefined)
-                  setRound(undefined)
                   onDone?.()
                 },
               },
@@ -733,31 +739,19 @@ export function ArtistHeaderButton({
   title,
   className,
   libraryPicture,
-  locked = false,
 }: {
   libraryId: number
   artist: number
   title: string
   className: string
   libraryPicture?: string | null
-  /** The picture or the logo was chosen here: it stays until unlocked. */
-  locked?: boolean
 }) {
   const [open, setOpen] = useState(false)
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null)
   return (
     <>
-      <Tooltip content={locked ? 'Choose the header’s picture and logo (chosen here: locked)' : 'Choose the header’s picture and logo'}>
-        <button
-          type="button"
-          aria-label={`Choose ${title}’s header${locked ? ', locked' : ''}`}
-          onClick={() => setOpen(true)}
-          className={`relative ${className}`}
-        >
-          {locked && (
-            <span className="absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-full bg-accent text-on-accent">
-              <LockIcon className="size-2.5" />
-            </span>
-          )}
+      <Tooltip content="Choose the header’s picture and logo">
+        <button type="button" aria-label={`Choose ${title}’s header`} onClick={() => setOpen(true)} className={className}>
           <svg
             viewBox="0 0 24 24"
             className="size-4.5"
@@ -779,6 +773,7 @@ export function ArtistHeaderButton({
           onClose={() => setOpen(false)}
           panelClassName="max-h-[94dvh] w-full max-w-4xl"
           fill
+          actions={<div ref={setSlot} className="flex items-center gap-2" />}
         >
           <ArtistHeaderChooser
             libraryId={libraryId}
@@ -786,6 +781,7 @@ export function ArtistHeaderButton({
             title={title}
             libraryPicture={libraryPicture}
             onDone={() => setOpen(false)}
+            lockSlot={slot}
           />
         </Dialog>
       )}

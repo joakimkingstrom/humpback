@@ -45,11 +45,10 @@ function serve(owner = true, search = true, pick = 'popular') {
           chosen,
           note: null,
           pick,
-          round_shown: false,
+          shown: '11',
         })
       if (call === 'POST /api/libraries/1/library/artists/99/fanart/pick-again') return json(null, 204)
       if (call === 'POST /api/libraries/1/library/artists/99/fanart/text-logo') return new Response(new Blob(['png']), { status: 200 })
-      if (call === 'PUT /api/libraries/1/library/artists/99/fanart/round-shown') return json(null, 204)
       if (call === 'PUT /api/libraries/1/library/artists/99/fanart/logo') {
         chosen = JSON.parse(text).id ?? 'text'
         versions.unshift({ id: versions.length + 1, source: 'fanart', ref: chosen, by: 'joakim', at: '2026-12-13T10:00:00Z', view: null, kept: true })
@@ -104,18 +103,23 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const lock = (what = 'logo') => screen.getByRole('switch', { name: `Lock the ${what}` })
+const saved = () => waitFor(() => expect(screen.queryByText('Not saved yet.')).toBeNull())
+
 const changes = (calls: { call: string; body: unknown }[]) =>
   calls.filter((c) => !c.call.startsWith('GET')).map(({ call, body }) => ({ call, body }))
 
 it('picks a logo, and nothing changes until it’s saved', async () => {
   const calls = serve()
-  // It opens on the logo. The header picture: nothing on fanart.tv for it here, so an upload is offered.
-  expect(await screen.findByText(/The most popular one on fanart.tv, picked by itself/)).toBeInTheDocument()
+  // It opens on the logo, unlocked: picked by itself. The header picture: nothing on
+  // fanart.tv for it here, so an upload is offered, and there's nothing to lock.
+  expect(await screen.findByRole('switch', { name: 'Lock the logo' })).toHaveAttribute('aria-checked', 'false')
   fireEvent.click(screen.getByRole('button', { name: 'Header picture' }))
   expect(await screen.findByText('fanart.tv has no header picture for this artist. You can upload one.')).toBeInTheDocument()
   expect(screen.getByLabelText('Upload a picture')).toBeInTheDocument()
+  expect(lock('picture')).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Logo' }))
-  expect(await screen.findByText(/The most popular one on fanart.tv, picked by itself/)).toBeInTheDocument()
+  expect(await screen.findByRole('switch', { name: 'Lock the logo' })).toHaveAttribute('aria-checked', 'false')
   // The header in small, at its own shape: the picture and the logo over it.
   const logoNow = () => screen.getByRole('img', { name: 'Portishead’s logo' }).getAttribute('src')!
   expect(logoNow()).toMatch(/^\/api\/libraries\/1\/library\/artists\/99\/fanart\/logo\?v=/)
@@ -133,12 +137,19 @@ it('picks a logo, and nothing changes until it’s saved', async () => {
   expect(shape()).not.toBe(standard)
   fireEvent.click(screen.getByRole('button', { name: 'Standard' }))
   expect(shape()).toBe(standard)
-  expect(screen.queryByRole('button', { name: 'Unlock the logo' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+
+  // Locked: the one it has now (fanart.tv's 11) stays, once saved. Switched off again: as it was.
+  fireEvent.click(lock())
+  expect(lock()).toHaveAttribute('aria-checked', 'true')
+  expect(logoNow()).toBe('/api/libraries/1/library/artists/99/fanart/logo/choices/11')
+  fireEvent.click(lock())
+  expect(lock()).toHaveAttribute('aria-checked', 'false')
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
 
   // Picked: shown in the preview, and not kept.
   fireEvent.click(screen.getByRole('button', { name: 'Logo 12, 1 like' }))
-  expect(screen.getByText(/The one you picked, locked once saved/)).toBeInTheDocument()
+  expect(lock()).toHaveAttribute('aria-checked', 'true')
   expect(screen.getByRole('button', { name: 'Logo 12, 1 like' })).toHaveAttribute('aria-pressed', 'true')
   expect(logoNow()).toBe('/api/libraries/1/library/artists/99/fanart/logo/choices/12')
   expect(screen.getByText('Not saved yet.')).toBeInTheDocument()
@@ -151,21 +162,23 @@ it('picks a logo, and nothing changes until it’s saved', async () => {
   // Picked again and saved.
   fireEvent.click(screen.getByRole('button', { name: 'Logo 12, 1 like' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(await screen.findByText(/One you chose, locked/)).toBeInTheDocument()
+  await saved()
+  expect(lock()).toHaveAttribute('aria-checked', 'true')
   expect(changes(calls)).toEqual([{ call: 'PUT /api/libraries/1/library/artists/99/fanart/logo', body: { id: '12' } }])
 
   // An upload that won't do: said when it's saved.
   fireEvent.change(screen.getByLabelText('Upload a logo'), { target: { files: [new File(['x'], 'logo.png', { type: 'image/png' })] } })
-  expect(screen.getByText(/logo.png, locked once saved/)).toBeInTheDocument()
+  expect(lock()).toHaveAttribute('aria-checked', 'true')
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByText(/isn’t see-through/)).toBeInTheDocument()
 
   // Unlocked: picked by itself again, once saved.
   fireEvent.click(screen.getByRole('button', { name: 'Undo changes' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Unlock the logo' }))
-  expect(screen.getByText(/Unlocked once saved/)).toBeInTheDocument()
+  fireEvent.click(lock())
+  expect(lock()).toHaveAttribute('aria-checked', 'false')
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(await screen.findByText(/The most popular one on fanart.tv, picked by itself/)).toBeInTheDocument()
+  await saved()
+  expect(lock()).toHaveAttribute('aria-checked', 'false')
   expect(changes(calls).at(-1)?.call).toBe('DELETE /api/libraries/1/library/artists/99/fanart/logo')
 
   // Nothing chosen is lost: the one chosen before, used again (locked once saved).
@@ -174,7 +187,7 @@ it('picks a logo, and nothing changes until it’s saved', async () => {
   expect(before).toHaveAttribute('aria-pressed', 'true')
   expect(logoNow()).toBe('/api/libraries/1/library/artists/99/fanart/logo/versions/1')
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(await screen.findByText(/One you chose, locked/)).toBeInTheDocument()
+  await saved()
   expect(changes(calls).at(-1)?.call).toBe('POST /api/libraries/1/library/artists/99/fanart/logo/versions/1/use')
 })
 
@@ -218,7 +231,8 @@ it('searches the web for a header picture, zooms in and chooses the part that sh
 
   // Saved: the picture, then what shows of it.
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(await screen.findByText(/One you found, locked/)).toBeInTheDocument()
+  await saved()
+  await waitFor(() => expect(lock('picture')).toHaveAttribute('aria-checked', 'true'))
   expect(changes(calls)).toEqual([
     { call: 'PUT /api/libraries/1/library/artists/99/fanart/background', body: { token: 'tok-1' } },
     { call: 'PUT /api/libraries/1/library/artists/99/fanart/background/spot', body: { spot: 1, zoom: 2, across: 0.75 } },
@@ -239,8 +253,7 @@ it('searches the web for a header picture, zooms in and chooses the part that sh
 
 it('picks another at random, under random popular', async () => {
   const calls = serve(true, true, 'random')
-  expect(await screen.findByText(/One of the five most popular on fanart.tv, picked at random and kept until it’s picked again/)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Pick another' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Pick another' }))
   await waitFor(() => expect(changes(calls)).toEqual([{ call: 'POST /api/libraries/1/library/artists/99/fanart/pick-again', body: '' }]))
 })
 
@@ -251,22 +264,24 @@ it('says when the web can’t be searched', async () => {
   expect(screen.queryByLabelText('Search the web for pictures')).toBeNull()
 })
 
-it('writes a text logo and keeps the round picture on the page', async () => {
+it('writes a text logo', async () => {
   const calls = serve()
-  fireEvent.click(await screen.findByRole('switch', { name: 'Keep the round picture on this page' }))
-  // The artist's name, previewed in a font this server offers, then saved with the switch.
+  await screen.findByRole('switch', { name: 'Lock the logo' })
+  // The artist's name, previewed in a font this server offers, then saved.
   fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'PORTISHEAD' } })
   await waitFor(() =>
     expect(calls.find((c) => c.call.endsWith('/fanart/text-logo'))?.body).toMatchObject({ text: 'PORTISHEAD', rows: 1 }),
   )
+  // With a shadow under it.
+  fireEvent.click(screen.getByRole('switch', { name: 'Shadow' }))
+  await waitFor(() => expect(calls.findLast((c) => c.call.endsWith('/fanart/text-logo'))?.body).toMatchObject({ shadow: true }))
   expect(changes(calls).filter((c) => !c.call.endsWith('/text-logo'))).toEqual([])
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() =>
     expect(changes(calls).filter((c) => !c.call.endsWith('/text-logo'))).toEqual([
-      { call: 'PUT /api/libraries/1/library/artists/99/fanart/round-shown', body: { shown: true } },
       {
         call: 'PUT /api/libraries/1/library/artists/99/fanart/logo',
-        body: { text: expect.objectContaining({ text: 'PORTISHEAD' }) },
+        body: { text: expect.objectContaining({ text: 'PORTISHEAD', shadow: true }) },
       },
     ]),
   )

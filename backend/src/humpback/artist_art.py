@@ -344,6 +344,22 @@ def _still(
     return pid if PICTURE_ID.fullmatch(pid) else None
 
 
+def shown(
+    settings: Settings, mbid: str | None, kind: Kind, found: list[dict[str, Any]]
+) -> str | None:
+    """Which of fanart.tv's pictures shows where nobody chose: the one last picked at random
+    (random popular, shuffle), else the most popular."""
+    ids = [str(one["id"]) for one in found]
+    if mbid:
+        try:
+            said = json.loads(_picked(settings, mbid, kind).read_text())
+        except OSError, ValueError:
+            said = None
+        if isinstance(said, dict) and str(said.get("id")) in ids:
+            return str(said["id"])
+    return ids[0] if ids else None
+
+
 async def pick_again(
     db: AsyncSession, http: httpx.AsyncClient, settings: Settings, artist: Artist
 ) -> None:
@@ -841,32 +857,6 @@ async def choose_text(
     mbid = await _mbid(db, http, settings, artist)
     await _keep(settings, mbid, "logo", await text_logo(db, http, settings, spec), TEXT)
     await record(db, settings, mbid, "logo", user_id)
-
-
-def _round_shown(settings: Settings, mbid: str) -> Path:
-    return folder(settings) / f"{mbid}.round"
-
-
-def round_shown(settings: Settings, mbid: str | None) -> bool:
-    """The artist's round picture stays on its page even for those who leave it off under a
-    header with a logo (some logos read badly on some pictures)."""
-    return bool(mbid) and _round_shown(settings, str(mbid)).is_file()
-
-
-async def round_shown_for(
-    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, artist: Artist
-) -> bool:
-    return round_shown(settings, await _mbid(db, http, settings, artist))
-
-
-async def show_round(
-    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, artist: Artist, shown: bool
-) -> None:
-    mbid = await _mbid(db, http, settings, artist)
-    if shown:
-        await asyncio.to_thread(discover_art.save, _round_shown(settings, mbid), b"")
-    else:
-        await asyncio.to_thread(_round_shown(settings, mbid).unlink, missing_ok=True)
 
 
 async def unchoose(

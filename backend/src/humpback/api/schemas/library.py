@@ -1101,11 +1101,6 @@ class ArtistFanartOut(BaseModel):
     logo_chosen: bool = Field(
         default=False, description="The owner chose the logo: it stays until unlocked."
     )
-    round_shown: bool = Field(
-        default=False,
-        description="The round picture stays on the page even for those who leave it off "
-        "under a header with a logo.",
-    )
     version: int = Field(
         default=0,
         description="Changes when the header picture or the logo does: for their addresses.",

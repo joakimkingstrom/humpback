@@ -660,7 +660,6 @@ async def get_artist(
             logo=artist_art.chosen(settings, mbid, "logo"),
             background_chosen=picked,
             logo_chosen=artist_art.chosen(settings, mbid, "logo"),
-            round_shown=artist_art.round_shown(settings, mbid),
             version=artist_art.version(settings, mbid),
             spot=artist_art.spot_of(settings, mbid)[0],
         )
@@ -671,7 +670,6 @@ async def get_artist(
                 **seen,
                 background_chosen=artist_art.chosen(settings, mbid, "background"),
                 logo_chosen=artist_art.chosen(settings, mbid, "logo"),
-                round_shown=artist_art.round_shown(settings, mbid),
                 version=artist_art.version(settings, mbid),
                 spot=artist_art.spot_of(settings, mbid)[0],
             )

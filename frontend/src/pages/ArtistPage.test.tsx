@@ -542,10 +542,10 @@ describe('Artist page', () => {
     owner = true
     // Explore: by the name.
     renderArtist()
-    // (Locked: a picture chosen here, which stays until it's unlocked.)
-    fireEvent.click(await screen.findByRole('button', { name: 'Choose Portishead’s header, locked' }))
+    // (Locked: a picture chosen here, which stays until it's unlocked; the lock in the dialog's header.)
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose Portishead’s header' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Header picture' }))
-    expect(await screen.findByText(/One you uploaded, locked/)).toBeInTheDocument()
+    expect(await screen.findByRole('switch', { name: 'Lock the picture' })).toHaveAttribute('aria-checked', 'true')
     cleanup()
     // Play: in the header, which shows the chosen picture, not the library's.
     localStorage.setItem('humpback-play-mode', '1')

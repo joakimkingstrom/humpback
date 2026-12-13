@@ -4861,27 +4861,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/library/artists/{item_key}/fanart/round-shown": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Show Artist Round
-         * @description Keep the artist's round picture on its page even for those who leave it off under a
-         *     header with a logo, or not. The server's owner only.
-         */
-        put: operations["show_artist_round_api_libraries__library_id__library_artists__item_key__fanart_round_shown_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/libraries/{library_id}/library/artists/{item_key}/fanart/pick-again": {
         parameters: {
             query?: never;
@@ -10915,12 +10894,6 @@ export interface components {
              */
             logo_chosen: boolean;
             /**
-             * Round Shown
-             * @description The round picture stays on the page even for those who leave it off under a header with a logo.
-             * @default false
-             */
-            round_shown: boolean;
-            /**
              * Version
              * @description Changes when the header picture or the logo does: for their addresses.
              * @default 0
@@ -11647,11 +11620,10 @@ export interface components {
              */
             pick: string;
             /**
-             * Round Shown
-             * @description The round picture stays on the page even for those who leave it off under a header with a logo.
-             * @default false
+             * Shown
+             * @description Which of fanart.tv's shows where nobody chose (the one picked at random, else the most popular): what locking it keeps.
              */
-            round_shown: boolean;
+            shown?: string | null;
             /**
              * Zoom
              * @description A header picture: how far it's zoomed in.
@@ -19777,11 +19749,6 @@ export interface components {
              */
             shortest: number;
         };
-        /** RoundShownIn */
-        RoundShownIn: {
-            /** Shown */
-            shown: boolean;
-        };
         /**
          * RoundVersionOut
          * @description A round picture made for the artist here, kept.
@@ -22101,6 +22068,11 @@ export interface components {
              * @enum {string}
              */
             case: "none" | "upper" | "lower";
+            /**
+             * Shadow
+             * @default false
+             */
+            shadow: boolean;
         };
         /**
          * ThemeDefinition
@@ -31881,40 +31853,6 @@ export interface operations {
                 content: {
                     "image/png": unknown;
                 };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    show_artist_round_api_libraries__library_id__library_artists__item_key__fanart_round_shown_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                library_id: number;
-                item_key: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RoundShownIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Validation Error */
             422: {

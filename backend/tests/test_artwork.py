@@ -84,6 +84,7 @@ def test_text_logo(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
         text.TextLogo(text="x", font="../../etc/passwd")
 
 
+
 # --- safe fetcher ---------------------------------------------------------------------------
 
 
@@ -512,7 +513,7 @@ def counts_picked(counts: list[tuple[str, int, Any]]) -> list[tuple[str, Any]]:
 
 
 @pytest.mark.db
-async def test_a_text_logo_in_the_header_and_the_round_picture_kept(
+async def test_a_text_logo_in_the_header(
     app: FastAPI,
     plex: FakePlex,
     web: respx.MockRouter,
@@ -553,14 +554,6 @@ async def test_a_text_logo_in_the_header_and_the_round_picture_kept(
     versions = (await owner.get(f"{url}/fanart/logo/versions")).json()
     assert [v["source"] for v in versions["versions"]] == ["text"]
     assert artist_art.own_choices(get_settings()) == {}
-
-    # The round picture kept on the page, whatever each person's layout says.
-    assert artist["fanart"]["round_shown"] is False
-    put = await owner.put(f"{url}/fanart/round-shown", json={"shown": True}, headers=CSRF)
-    assert put.status_code == 204
-    assert (await owner.get(url)).json()["fanart"]["round_shown"] is True
-    await owner.put(f"{url}/fanart/round-shown", json={"shown": False}, headers=CSRF)
-    assert (await owner.get(url)).json()["fanart"]["round_shown"] is False
 
 
 @pytest.mark.db

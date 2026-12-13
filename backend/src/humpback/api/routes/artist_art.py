@@ -51,10 +51,10 @@ class ChoicesOut(BaseModel):
         description="How it's picked where nobody chose: popular, random (of the most popular, "
         "kept until picked again) or shuffle (any of fanart.tv's, as often as set).",
     )
-    round_shown: bool = Field(
-        default=False,
-        description="The round picture stays on the page even for those who leave it off "
-        "under a header with a logo.",
+    shown: str | None = Field(
+        default=None,
+        description="Which of fanart.tv's shows where nobody chose (the one picked at random, "
+        "else the most popular): what locking it keeps.",
     )
     zoom: float = Field(default=1.0, description="A header picture: how far it's zoomed in.")
     across: float = Field(
@@ -69,10 +69,6 @@ class ChoiceIn(BaseModel):
     id: str | None = Field(default=None, pattern=artist_art.PICTURE_ID.pattern)
     token: str | None = Field(default=None, max_length=4096)
     text: TextLogo | None = None
-
-
-class RoundShownIn(BaseModel):
-    shown: bool
 
 
 class SpotIn(BaseModel):
@@ -125,23 +121,6 @@ async def preview_text_logo(
     return RawResponse(png, media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
-@router.put("/{item_key}/fanart/round-shown", status_code=status.HTTP_204_NO_CONTENT)
-async def show_artist_round(
-    library_id: int,
-    item_key: int,
-    body: RoundShownIn,
-    db: DbDep,
-    user: UserDep,
-    settings: SettingsDep,
-    http: HttpDep,
-) -> None:
-    """Keep the artist's round picture on its page even for those who leave it off under a
-    header with a logo, or not. The server's owner only."""
-    conn = await owner_connection(db, user, library_id)
-    artist = await get_artist(db, user, conn, item_key)
-    await artist_art.show_round(db, http, settings, artist, body.shown)
-
-
 @router.post("/{item_key}/fanart/pick-again", status_code=status.HTTP_204_NO_CONTENT)
 async def pick_artist_fanart_again(
     library_id: int,
@@ -179,15 +158,12 @@ async def artist_fanart_choices(
         and "search" not in await get_cover_sources_off(db)
     )
     pick = await own_library.picture_pick(db)
-    shown = await artist_art.round_shown_for(db, http, settings, artist)
     try:
         found, chosen = await artist_art.choices(db, http, settings, artist, kind)
     except artist_art.NoChoice as exc:
-        return ChoicesOut(
-            choices=[], chosen=None, note=str(exc), search=search, pick=pick, round_shown=shown
-        )
-    mbid = artist.mbid if kind == "background" else None
-    if kind == "background" and not mbid:
+        return ChoicesOut(choices=[], chosen=None, note=str(exc), search=search, pick=pick)
+    mbid = artist.mbid
+    if not mbid:
         try:
             mbid = await artist_art._mbid(db, http, settings, artist)
         except artist_art.NoChoice:
@@ -197,7 +173,7 @@ async def artist_fanart_choices(
         choices=[ChoiceOut(**one) for one in found],
         chosen=chosen,
         pick=pick,
-        round_shown=shown,
+        shown=artist_art.shown(settings, mbid, kind, found),
         spot=view[0],
         search=search,
         zoom=view[1],

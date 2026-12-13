@@ -94,14 +94,7 @@ export function useSaveHeader(libraryId: number, artist: number) {
       )
   }
   return useMutation({
-    mutationFn: async (to: { logo?: HeaderChoice; background?: HeaderChoice; view?: HeaderView; round?: boolean }) => {
-      if (to.round !== undefined)
-        await unwrap(
-          api.PUT('/api/libraries/{library_id}/library/artists/{item_key}/fanart/round-shown', {
-            params: { path: { library_id: libraryId, item_key: artist } },
-            body: { shown: to.round },
-          }),
-        )
+    mutationFn: async (to: { logo?: HeaderChoice; background?: HeaderChoice; view?: HeaderView }) => {
       if (to.logo !== undefined) await put('logo', to.logo)
       if (to.background !== undefined) await put('background', to.background)
       if (to.view !== undefined)
