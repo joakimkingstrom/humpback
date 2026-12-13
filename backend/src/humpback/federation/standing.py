@@ -324,6 +324,11 @@ async def _keep(
                 full.discard(key)
         await db.flush()
     named = hashlib.sha256(body.encode()).hexdigest()
+    # One lookup answered two ways, to this server: proof that it lies (it's stopped).
+    from humpback.federation import proofs  # (built on this)
+
+    if await proofs.within(db, server, body, signature, given, now):
+        return 0
     rows = []
     for claim in given:
         if claim.key in full:
@@ -810,18 +815,25 @@ class _Doubt(BaseModel):
 
 
 async def doubts_to_tell(db: AsyncSession, now: dt.datetime | None = None) -> list[dict[str, str]]:
-    """The mismatches this server's own checks found lately: the key, and whose answer it
-    was. The newest first. Only ever first-hand: a doubt heard isn't passed on."""
+    """The mismatches this server's own checks found lately: the key, whose answer it was
+    and the pack it came in. The newest first. Only ever first-hand: a doubt heard isn't
+    passed on."""
     now = now or utcnow()
     since = (now - dt.timedelta(days=DOUBT_DAYS)).isoformat()
-    found: list[tuple[str, str, str]] = []
+    found: list[tuple[str, str, str, str]] = []
     for server in await db.scalars(select(OpenServer).where(OpenServer.mismatches > 0)):
         for one in server.evidence or []:
             at, key = str(one.get("at") or ""), str(one.get("key") or "")
+            pack = str(one.get("pack") or "")
             if at >= since and claims.KEY.match(key):
-                found.append((at, key, server.key_id))
+                found.append((at, key, server.key_id, pack))
     found.sort(reverse=True)
-    return [{"key": key, "maker": maker} for _, key, maker in found[:DOUBTS]]
+    # (With the pack the answer came in, kept as evidence: a server holding another answer
+    # of the maker's to the same lookup can ask for it, and may find proof: proofs.heard.)
+    return [
+        {"key": key, "maker": maker, **({"pack": pack} if len(pack) == 64 else {})}
+        for _, key, maker, pack in found[:DOUBTS]
+    ]
 
 
 async def doubted(db: AsyncSession, teller: OpenServer, told: list[Any]) -> int:

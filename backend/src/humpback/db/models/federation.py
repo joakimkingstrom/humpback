@@ -40,6 +40,7 @@ __all__ = [
     "NetworkText",
     "OpenClaim",
     "OpenPicture",
+    "OpenProof",
     "OpenServer",
     "Peer",
     "PeerExchange",
@@ -476,6 +477,27 @@ class CensusRecord(Base):
     signature: Mapped[str] = mapped_column(Text)
     made_at: Mapped[dt.datetime]
     received_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class OpenProof(Base):
+    """Proof that a server of the open network lies: two packs it signed that give different
+    answers to one lookup of the source (the same key, the same `fetched`). Both packs are
+    kept (`ClaimPack`, flagged), so the proof can be passed on and checked by anyone
+    (humpback.federation.proofs)."""
+
+    __tablename__ = "open_proofs"
+    __table_args__ = (UniqueConstraint("maker", "key", name="uq_open_proofs"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    maker: Mapped[str] = mapped_column(
+        ForeignKey("open_servers.key_id", ondelete="CASCADE"), index=True
+    )
+    key: Mapped[str] = mapped_column(String(60))
+    pack_a: Mapped[str] = mapped_column(String(64))
+    pack_b: Mapped[str] = mapped_column(String(64))
+    found_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    # The server that told of it (None: found here).
+    heard_from: Mapped[str | None] = mapped_column(String(32))
 
 
 class CensusHeard(Base):

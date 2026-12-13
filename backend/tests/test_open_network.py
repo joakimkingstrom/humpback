@@ -59,6 +59,7 @@ class Other:
         self.met = 0
         self.sees: str | None = None  # how it says it sees the server asking (`you`)
         self.doubts: list[dict[str, str]] = []
+        self.proofs: list[dict[str, Any]] = []  # proofs it tells of at a meeting
         self.census: dict[str, str] | None = None
         self.map: dict[str, str] | None = None
         self.gigs: dict[str, str] | None = None
@@ -203,6 +204,7 @@ class Other:
                 "servers": self.tells,
                 "doubts": self.doubts,
                 **({"you": self.sees} if self.sees else {}),
+                **({"proofs": self.proofs} if self.proofs else {}),
             },
         )
 

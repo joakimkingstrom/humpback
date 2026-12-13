@@ -719,7 +719,7 @@ async def meet(
     nothing of it is kept. The answer: a few of this server's neighbours. BadSignature when
     it isn't signed as it should be; Busy when there's no place this round, or the day's
     budget is spent; standing.Stopped when the asker was stopped or blocked here."""
-    from humpback.federation import standing  # (built on this)
+    from humpback.federation import proofs, standing  # (built on this)
 
     rng = rng or random.Random()  # noqa: S311 (which neighbours to name, not a secret)
     signer, _ = asker(me, method=method, path=path, query=query, body=body, headers=headers)
@@ -745,6 +745,8 @@ async def meet(
         ],
         # Answers this server's own checks found wrong lately: for the asker to check too.
         "doubts": await standing.doubts_to_tell(db),
+        # Proof that servers lie, from two packs each signed: for anyone to check.
+        "proofs": await proofs.to_tell(db),
         # How this server sees the asker, in a word.
         "you": standing.status(row) if row is not None else "new",
     }
@@ -764,6 +766,7 @@ class _Met(BaseModel):
     key_id: str = Field(pattern=KEY_ID.pattern)
     servers: list[_Told] = Field(default_factory=list, max_length=rounds.PASSED_ON)
     doubts: list[Any] = Field(default_factory=list)  # (read one by one: standing.doubted)
+    proofs: list[Any] = Field(default_factory=list)  # (read one by one: proofs.heard)
     you: str | None = Field(default=None, max_length=20)
 
 
@@ -933,6 +936,7 @@ async def round_(
         open_dials,
         open_pictures,
         popularity,
+        proofs,
         records,
         said,
         standing,
@@ -952,6 +956,8 @@ async def round_(
         told = met.servers
         out["answered"] += 1
         await standing.doubted(db, by_id[key_id], met.doubts)
+        # Proofs told of, and doubts that may make one with an answer held here.
+        await proofs.heard(db, http, settings, me, by_id[key_id], met.doubts, met.proofs)
         # Its records and the ones it passes on: the figures, the map, the gigs.
         out["records"] += await records.exchange(db, http, settings, me, by_id[key_id])
         out["taken"] += await standing.take(db, http, settings, me, by_id[key_id], want, rng)
