@@ -330,7 +330,10 @@ class OpenSaidOut(BaseModel):
     give: bool
     take: bool
     said: int = Field(description="Artists and albums other servers have said something of.")
-    given: int = Field(description="What this server says itself: keys it would give.")
+    given: int = Field(
+        description="What this server says itself: the artists and albums it would give "
+        "something for (each once)."
+    )
     wanted: int = Field(description="What this library has a use for.")
     filled: dict[str, int] = Field(description="Items filled from what's agreed, by kind.")
     needed: int = Field(description="Servers on unrelated networks that must say a name.")

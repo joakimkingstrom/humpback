@@ -212,3 +212,30 @@ async def test_names_several_servers_say_are_filled_in(
     put = await owner.put(URL, json={"give": False, "take": False}, headers=CSRF)
     assert put.status_code == 200 and (put.json()["give"], put.json()["take"]) == (False, False)
     assert (await ask(1)).status_code == 404
+
+
+async def test_what_this_server_says_counts_each_artist_and_album_once(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One artist may say similar artists, styles and moods: it's one artist all the same."""
+
+    async def mine(db: Any, own: Any) -> dict[str, list[str]]:
+        return {
+            f"similar/{PORTISHEAD}": ["Tricky"], f"styles/{PORTISHEAD}": ["Trip Hop"],
+            f"moods/{PORTISHEAD}": ["Dark"], f"styles/{RADIOHEAD}": ["Art Rock"],
+        }  # fmt: skip
+
+    class Own:
+        id = 0  # (no such library: nothing filled)
+
+    async def find(db: Any) -> Own:
+        return Own()
+
+    async def nothing(db: Any, own: Any) -> dict[str, list[int]]:
+        return {}
+
+    monkeypatch.setattr(said, "mine", mine)
+    monkeypatch.setattr(said, "wanted", nothing)
+    monkeypatch.setattr(said.own_library, "find", find)
+    async with get_sessionmaker()() as db:
+        assert (await said.overview(db))["given"] == 2

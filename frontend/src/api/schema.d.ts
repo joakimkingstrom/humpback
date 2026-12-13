@@ -16863,7 +16863,7 @@ export interface components {
             said: number;
             /**
              * Given
-             * @description What this server says itself: keys it would give.
+             * @description What this server says itself: the artists and albums it would give something for (each once).
              */
             given: number;
             /**

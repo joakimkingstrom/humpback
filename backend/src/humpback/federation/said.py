@@ -557,7 +557,10 @@ async def overview(db: AsyncSession) -> dict[str, Any]:
     return {
         **await switches(db),
         "said": (await db.scalar(select(func.count(func.distinct(Said.key)))) or 0),
-        "given": len(await mine(db, own)) if own is not None else 0,
+        # (Artists and albums, each once: one may say similar artists, styles and moods.)
+        "given": len({key.split("/", 1)[1] for key in await mine(db, own)})
+        if own is not None
+        else 0,
         "wanted": len(await wanted(db, own)) if own is not None else 0,
         "filled": {**filled, "popularity": await _popular(db)},
         "needed": standing.AGREE,

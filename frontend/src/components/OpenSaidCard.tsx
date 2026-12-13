@@ -45,7 +45,7 @@ export function OpenSaidCard({ className = '' }: { className?: string }) {
         <SwitchRow
           label="Say what this server has"
           help="The similar artists, styles and moods of artists and albums here, and how popular its tracks are, by their MusicBrainz IDs: what came with the library, never what was filled in from other servers."
-          note={`${formatCount(now.given)} artists and albums`}
+          note={`${formatCount(now.given)} ${now.given === 1 ? 'artist or album has' : 'artists and albums have'} something to give`}
           on={now.give}
           onChange={(on) => set.mutate({ give: on })}
           disabled={set.isPending}
