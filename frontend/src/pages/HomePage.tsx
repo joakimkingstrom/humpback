@@ -22,7 +22,7 @@ export function HomePage() {
 
   return (
     <>
-      <PageTitle help="Your music at a glance.">Hi {me?.username}</PageTitle>
+      <PageTitle>Hi {me?.username}</PageTitle>
 
       {needsLibrary && (
         <div className="mb-4">
