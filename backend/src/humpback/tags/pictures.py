@@ -14,6 +14,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import io
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -301,7 +302,9 @@ def thumbnail(data_dir: Path, data: bytes, digest: str | None = None) -> str:
         except PictureError:
             return digest
         path.parent.mkdir(parents=True, exist_ok=True)
-        write_whole(path, small)
+        # (Its own temporary name: a scan reads many files at once, and an album's tracks
+        # share their cover.)
+        write_whole(path, small, path.with_name(f"{path.name}.{threading.get_ident()}.part"))
     return digest
 
 

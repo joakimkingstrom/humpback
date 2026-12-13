@@ -16,6 +16,7 @@ import os
 import shutil
 import time
 from collections.abc import Awaitable, Callable, Collection, Iterator, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -63,6 +64,10 @@ from humpback.tags.read import (
 log = logging.getLogger(__name__)
 
 BATCH = 200
+# Files read at once. On a network share each file waits on the server a few times (its
+# tags are at its start, and an MP3's sometimes at its end too), so reading one at a time
+# leaves the disks idle: 16 at once read about three times as fast over NFS.
+READERS = 16
 # What a scan is doing, for its progress.
 STEPS = {
     "files": "Music files",
@@ -349,7 +354,8 @@ def lyrics_beside(
 def _read_all(
     root: Path, batch: list[Found], data_dir: Path, quick: bool = False
 ) -> list[dict[str, Any]]:
-    return [_read(root, f, data_dir, quick) for f in batch]
+    with ThreadPoolExecutor(READERS) as pool:
+        return list(pool.map(lambda f: _read(root, f, data_dir, quick), batch))
 
 
 def _read_images(root: Path, items: list[Found], data_dir: Path) -> list[dict[str, Any]]:
