@@ -230,6 +230,8 @@ function Choices({
   onPick: (choice: HeaderChoice) => void
 }) {
   const found = useHeaderChoices(libraryId, artist, kind)
+  // Whether the text logo's editor is open (closed till Custom is pressed).
+  const [writing, setWriting] = useState(false)
   const base = `/api/libraries/${libraryId}/library/artists/${artist}/fanart/${kind}`
   const words = WORDS[kind]
   const fit = kind === 'logo' ? 'max-h-full max-w-full object-contain p-3' : 'size-full object-cover'
@@ -297,13 +299,13 @@ function Choices({
         </div>
       )}
       {kind === 'logo' && (
-        <div className="space-y-2">
-          <p className="font-medium">
-            <Help text="A logo of the artist’s name in one of this server’s fonts. It stays on this server: only fanart.tv’s are counted on others.">
-              Write one
-            </Help>
-          </p>
-          <TextLogoForm title={title} onChange={(text) => onPick({ text })} />
+        <div className="space-y-3">
+          <Tooltip content="Write a logo: the artist’s name in one of this server’s fonts. It stays on this server: only fanart.tv’s are counted on others.">
+            <Button aria-expanded={writing} onClick={() => setWriting(!writing)}>
+              Custom
+            </Button>
+          </Tooltip>
+          {writing && <TextLogoForm title={title} onChange={(text) => onPick({ text })} />}
         </div>
       )}
       <FilePicker accept={words.accept} label={words.upload} hint={words.hint} onFile={onPick} />

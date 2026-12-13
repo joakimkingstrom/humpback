@@ -267,6 +267,9 @@ it('says when the web can’t be searched', async () => {
 it('writes a text logo', async () => {
   const calls = serve()
   await screen.findByRole('switch', { name: 'Lock the logo' })
+  // (The editor opens with Custom, and shows the artist's name at once.)
+  expect(screen.queryByLabelText('Text')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Custom' }))
   // The artist's name, previewed in a font this server offers, then saved.
   fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'PORTISHEAD' } })
   await waitFor(() =>

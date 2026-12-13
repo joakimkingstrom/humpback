@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useFonts } from '../api/artwork'
 import type { Schemas } from '../api/client'
 import { ColorPicker } from './controls'
@@ -8,7 +8,8 @@ import { Select } from './Select'
 import { Switch } from './Switch'
 
 /** A text logo: the words, how many lines, the case, the colour, a shadow and a font this server
- * offers. Each change is passed on (not while the text is empty). */
+ * offers. It's passed on as it starts (once the fonts are known), then at each change (not
+ * while the text is empty). */
 export function TextLogoForm({ title, onChange }: { title: string; onChange: (text: Schemas['TextLogo']) => void }) {
   const fonts = useFonts()
   const ids = useId()
@@ -28,6 +29,13 @@ export function TextLogoForm({ title, onChange }: { title: string; onChange: (te
     setSpec(next)
     if (next.text.trim()) onChange(next)
   }
+  // (Shown at once, as it starts: there's no button to preview it.)
+  const started = useRef(false)
+  useEffect(() => {
+    if (started.current || !fonts.isSuccess || !spec.text.trim()) return
+    started.current = true
+    onChange({ ...spec, font })
+  }, [fonts.isSuccess, font, spec, onChange])
   const field = `w-full ${fieldClass}`
   // (The settings beside the fonts on a wide window, so the row needn't scroll.)
   return (
@@ -74,12 +82,6 @@ export function TextLogoForm({ title, onChange }: { title: string; onChange: (te
             Shadow
           </span>
           <Switch labelledBy={`${ids}-shadow`} on={spec.shadow ?? false} onChange={(shadow) => update({ shadow })} />
-        </div>
-        <div className="sm:col-span-3">
-          <button type="button" className="text-sm text-accent" onClick={() => update({})}>
-            Preview this text
-          </button>
-          <p className="mt-1 text-xs text-muted">Fonts are downloaded from Google Fonts the first time they're used.</p>
         </div>
       </div>
       <div>
