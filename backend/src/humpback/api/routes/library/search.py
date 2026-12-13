@@ -10,10 +10,12 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import aliased
 
 from humpback.api.deps import DbDep, UserDep
+from humpback.api.routes.auth import load_preferences
 from humpback.api.routes.libraries import get_connection
 from humpback.api.routes.library.base import router
 from humpback.api.schemas import LibrarySearchOut, SearchHit
 from humpback.db.models import Album, Artist, Track
+from humpback.federation.shared import SECTION
 from humpback.library.queries import like_pattern, visible
 
 SEARCH_EACH = 6  # results of each kind
@@ -25,10 +27,17 @@ async def search_library(
     db: DbDep,
     user: UserDep,
     q: Annotated[str, Query(min_length=1, max_length=200)],
+    shared: bool | None = None,
 ) -> LibrarySearchOut:
     """Artists, albums and songs whose names contain the text (names starting with it first,
-    then the most popular), for the header's search."""
+    then the most popular), for the header's search. Friends' libraries are looked in with
+    `shared` (not given: as the person's preference says, only their own music to start
+    with); in one friend's library on its own, that's what's looked in."""
     conn = await get_connection(db, user, library_id)
+    if shared is None:
+        shared = load_preferences(user).search_shared
+    # (Only ours: what's in our own sections, the albums and artists both have among it.)
+    ours = not shared and conn.shared_peer_id is None
     like = like_pattern(q.strip())
     starts = f"{like[1:]}"  # the text, then anything
 
@@ -40,12 +49,15 @@ async def search_library(
             column,
         )
 
+    def own(model: Any) -> tuple[Any, ...]:
+        return (model.section_key != SECTION,) if ours else ()
+
     a_state, a_cond, a_where = visible(Artist, user.id, conn)
     artists = (
         await db.scalars(
             select(Artist)
             .join(a_state, a_cond)
-            .where(*a_where, Artist.title.ilike(like, escape="\\"))
+            .where(*a_where, *own(Artist), Artist.title.ilike(like, escape="\\"))
             .order_by(*ranked(Artist.title, Artist.popularity))
             .limit(SEARCH_EACH)
         )
@@ -63,7 +75,7 @@ async def search_library(
                     owner.item_key == Album.artist_item_key,
                 ),
             )
-            .where(*al_where, Album.title.ilike(like, escape="\\"))
+            .where(*al_where, *own(Album), Album.title.ilike(like, escape="\\"))
             .order_by(*ranked(Album.title, Album.popularity))
             .limit(SEARCH_EACH)
         )
@@ -91,7 +103,7 @@ async def search_library(
                     song_album.item_key == Track.album_item_key,
                 ),
             )
-            .where(*t_where, Track.title.ilike(like, escape="\\"))
+            .where(*t_where, *own(Track), Track.title.ilike(like, escape="\\"))
             .order_by(Track.artist_key, Track.title_norm, Track.popularity.desc().nulls_last())
             .limit(200)
         )

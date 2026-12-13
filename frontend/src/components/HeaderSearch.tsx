@@ -5,6 +5,8 @@ import { useActiveLibrary, useLibrarySearch } from '../api/library'
 import { Artwork } from './library'
 import { menuProps, type MenuTarget } from '../player/quickMenu'
 import { fieldFrame, iconButton } from './looks'
+import { SwitchRow } from './Switch'
+import { useMe } from '../api/hooks'
 
 type Hit = Schemas['SearchHit'] & { kind: 'artist' | 'album' | 'song' }
 
@@ -55,7 +57,13 @@ function SearchField({ autoFocus = false, onDone, className = '' }: { autoFocus?
   const [at, setAt] = useState(0)
   const root = useRef<HTMLDivElement>(null)
   const q = useDebounced(text.trim(), 200)
-  const found = useLibrarySearch(active?.id ?? null, q)
+  // With friends' libraries as part of this one: only your own music to start with (as your
+  // preference says), friends' too when ticked, for as long as the page is open.
+  const widenable = active?.shared === 'all' && active.shared_friend == null
+  const preferred = useMe().data?.preferences?.search_shared ?? false
+  const [widened, setWidened] = useState<boolean | null>(null)
+  const friendsToo = widened ?? preferred
+  const found = useLibrarySearch(active?.id ?? null, q, widenable ? friendsToo : undefined)
   const hits: Hit[] = found.data ? GROUPS.flatMap(([key, kind]) => found.data![key].map((h) => ({ ...h, kind }))) : []
   const shown = open && q.length > 0 && text.trim().length > 0
 
@@ -113,66 +121,68 @@ function SearchField({ autoFocus = false, onDone, className = '' }: { autoFocus?
         className={`w-full ${fieldFrame} px-3 py-1.5 text-sm`}
       />
       {shown && (
-        <div
-          id={`${id}-list`}
-          role="listbox"
-          aria-label="Search results"
-          className="absolute right-0 top-full z-30 mt-2 max-h-[70vh] w-full min-w-72 overflow-y-auto rounded-2xl border border-border bg-surface p-2 text-sm shadow-lg"
-        >
-          {found.isPending ? (
-            <p className="px-2 py-1.5 text-muted">Searching…</p>
-          ) : hits.length === 0 ? (
-            <p className="px-2 py-1.5 text-muted">Nothing called that.</p>
-          ) : (
-            GROUPS.map(([key, kind, label]) => {
-              const group = hits.filter((h) => h.kind === kind)
-              if (group.length === 0) return null
-              return (
-                <div key={key} role="group" aria-label={label}>
-                  <p className="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-muted">{label}</p>
-                  {group.map((hit) => {
-                    const i = hits.indexOf(hit)
-                    const menu = active ? menuProps(targetOf(hit, active.id)) : null
-                    return (
-                      <div
-                        key={`${kind}-${hit.item_key}`}
-                        id={`${id}-${i}`}
-                        role="option"
-                        aria-selected={i === at}
-                        data-click="open"
-                        {...menu}
-                        onContextMenu={(e) => {
-                          menu?.onContextMenu(e)
-                          setOpen(false)
-                        }}
-                        onPointerDown={(e) => {
-                          e.preventDefault()
-                          menu?.onPointerDown(e)
-                        }}
-                        onClick={() => go(hit)}
-                        onPointerEnter={() => setAt(i)}
-                        className={`flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 ${i === at ? 'bg-surface-2' : ''}`}
-                      >
-                        {active && (
-                          <Artwork
-                            libraryId={active.id}
-                            path={hit.thumb}
-                            title={hit.title}
-                            size={96}
-                            round={kind === 'artist'}
-                            className="size-8 shrink-0"
-                          />
-                        )}
-                        <span className="min-w-0">
-                          <span className="block truncate">{hit.title}</span>
-                          {hit.subtitle && <span className="block truncate text-xs text-muted">{hit.subtitle}</span>}
-                        </span>
-                      </div>
-                    )
-                  })}
-                </div>
-              )
-            })
+        <div className="absolute right-0 top-full z-30 mt-2 flex max-h-[70vh] w-full min-w-72 flex-col rounded-2xl border border-border bg-surface text-sm shadow-lg">
+          <div id={`${id}-list`} role="listbox" aria-label="Search results" className="min-h-0 overflow-y-auto p-2">
+            {found.isPending ? (
+              <p className="px-2 py-1.5 text-muted">Searching…</p>
+            ) : hits.length === 0 ? (
+              <p className="px-2 py-1.5 text-muted">Nothing called that.</p>
+            ) : (
+              GROUPS.map(([key, kind, label]) => {
+                const group = hits.filter((h) => h.kind === kind)
+                if (group.length === 0) return null
+                return (
+                  <div key={key} role="group" aria-label={label}>
+                    <p className="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-muted">{label}</p>
+                    {group.map((hit) => {
+                      const i = hits.indexOf(hit)
+                      const menu = active ? menuProps(targetOf(hit, active.id)) : null
+                      return (
+                        <div
+                          key={`${kind}-${hit.item_key}`}
+                          id={`${id}-${i}`}
+                          role="option"
+                          aria-selected={i === at}
+                          data-click="open"
+                          {...menu}
+                          onContextMenu={(e) => {
+                            menu?.onContextMenu(e)
+                            setOpen(false)
+                          }}
+                          onPointerDown={(e) => {
+                            e.preventDefault()
+                            menu?.onPointerDown(e)
+                          }}
+                          onClick={() => go(hit)}
+                          onPointerEnter={() => setAt(i)}
+                          className={`flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 ${i === at ? 'bg-surface-2' : ''}`}
+                        >
+                          {active && (
+                            <Artwork
+                              libraryId={active.id}
+                              path={hit.thumb}
+                              title={hit.title}
+                              size={96}
+                              round={kind === 'artist'}
+                              className="size-8 shrink-0"
+                            />
+                          )}
+                          <span className="min-w-0">
+                            <span className="block truncate">{hit.title}</span>
+                            {hit.subtitle && <span className="block truncate text-xs text-muted">{hit.subtitle}</span>}
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )
+              })
+            )}
+          </div>
+          {widenable && (
+            <div className="border-t border-border px-4 py-2.5 text-xs">
+              <SwitchRow label="Friends’ libraries too" on={friendsToo} onChange={setWidened} />
+            </div>
           )}
         </div>
       )}

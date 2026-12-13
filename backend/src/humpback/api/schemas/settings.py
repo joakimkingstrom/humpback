@@ -466,6 +466,11 @@ class Preferences(BaseModel):
         default=False,
         description="A play button on song rows (album and artist pages): a 40-second preview.",
     )
+    search_shared: bool = Field(
+        default=False,
+        description="The header's search looks in the libraries friends share too (else only "
+        "this server's own music, until ticked).",
+    )
     ignore_articles: bool = Field(
         default=False,
         description='Artists sorted and filed without a leading article ("The Beatles" under '

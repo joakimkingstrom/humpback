@@ -1272,7 +1272,9 @@ export interface paths {
         /**
          * Search Library
          * @description Artists, albums and songs whose names contain the text (names starting with it first,
-         *     then the most popular), for the header's search.
+         *     then the most popular), for the header's search. Friends' libraries are looked in with
+         *     `shared` (not given: as the person's preference says, only their own music to start
+         *     with); in one friend's library on its own, that's what's looked in.
          */
         get: operations["search_library_api_libraries__library_id__library_search_get"];
         put?: never;
@@ -18602,6 +18604,12 @@ export interface components {
              */
             track_previews: boolean;
             /**
+             * Search Shared
+             * @description The header's search looks in the libraries friends share too (else only this server's own music, until ticked).
+             * @default false
+             */
+            search_shared: boolean;
+            /**
              * Ignore Articles
              * @description Artists sorted and filed without a leading article ("The Beatles" under B), in English, German, French, Spanish, Italian and Dutch.
              * @default false
@@ -25322,6 +25330,7 @@ export interface operations {
         parameters: {
             query: {
                 q: string;
+                shared?: boolean | null;
             };
             header?: never;
             path: {

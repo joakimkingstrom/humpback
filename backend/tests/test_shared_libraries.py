@@ -379,6 +379,22 @@ async def test_a_friends_library_becomes_part_of_ones_own(
     )
     assert everything.json()["shared_friend"] is None
     assert "Dummy" in await _titles(owner, mine, "albums")
+
+    # The header's search: only one's own music to start with; friends' when asked, or
+    # when the person prefers it.
+    async def searched(**params: Any) -> list[str]:
+        got = await owner.get(
+            f"/api/libraries/{mine}/library/search", params={"q": "Björk", **params}
+        )
+        assert got.status_code == 200, got.text
+        return [a["title"] for a in got.json()["artists"]]
+
+    assert await searched() == []
+    assert await searched(shared=True) == ["Björk"]
+    prefs = (await owner.get("/api/auth/me")).json()["preferences"]
+    await owner.put("/api/auth/me/preferences", json={**prefs, "search_shared": True}, headers=CSRF)
+    assert await searched() == ["Björk"]
+    assert await searched(shared=False) == []
     # Not the friend's: it wasn't shared with them.
     nothing = await friend.put(
         f"/api/libraries/{theirs}/shared", json={"shown": False}, headers=CSRF

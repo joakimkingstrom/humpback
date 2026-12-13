@@ -1,7 +1,9 @@
 import { errorMessage } from '../api/client'
 import { useAcceptShared, useLeaveShared, useRefreshShared, useSharedLibraries, type SharedLibrary } from '../api/federation'
 import { formatCount, formatRelative } from '../format'
+import { useMe, useSetPreferences } from '../api/hooks'
 import { useConfirm } from './Confirm'
+import { SwitchRow } from './Switch'
 import { Badge, Button, Card, Notice } from './ui'
 
 /** What a server calls its library unless its admin named it: nothing to tell anyone. */
@@ -30,6 +32,8 @@ export function SharedWithYouCard() {
   const leave = useLeaveShared()
   const refresh = useRefreshShared()
   const [ask, asking] = useConfirm()
+  const prefs = useMe().data?.preferences
+  const save = useSetPreferences()
   const libraries = mine.data?.libraries
   if (!libraries?.length) return null
   const failed = accept.error ?? leave.error ?? refresh.error
@@ -88,6 +92,15 @@ export function SharedWithYouCard() {
           </li>
         ))}
       </ul>
+      {libraries.some((l) => l.accepted) && (
+        <SwitchRow
+          className="border-t border-border pt-3 text-sm"
+          label="Search friends’ libraries too"
+          help="The header’s search, to start with: off, it looks in your own music only, and a switch under its results looks in friends’ libraries too."
+          on={prefs?.search_shared ?? false}
+          onChange={(search_shared) => save.mutate({ search_shared })}
+        />
+      )}
       {failed && <Notice tone="error">{errorMessage(failed)}</Notice>}
       {asking}
     </Card>
