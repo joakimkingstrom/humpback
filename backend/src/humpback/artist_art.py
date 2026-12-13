@@ -31,6 +31,7 @@ import datetime as dt
 import logging
 import re
 import time
+import uuid
 from pathlib import Path
 from typing import Any, Literal
 
@@ -56,6 +57,8 @@ FANART: dict[Kind, tuple[tuple[str, ...], int]] = {
     "logo": (("hdmusiclogo", "musiclogo"), 800),
 }
 LOOK_AGAIN = dt.timedelta(days=30)
+# (For the IDs of artists without a MusicBrainz ID: see `stand_in`.)
+STAND_IN = uuid.UUID("6f0c2a54-8f0e-5d1b-9a47-3b1f5c0d7e21")
 MAX_BYTES = 15 * 1024 * 1024
 WIDE = 16 / 9  # a header picture is never taller for its width than this
 MIN_WIDTH = 1000  # a header picture is at least this wide: found ones, and when zoomed in
@@ -148,9 +151,13 @@ def _fresh(marker: Path) -> bool:
 
 
 def known(settings: Settings, mbid: str | None) -> dict[Kind, bool] | None:
-    """What fanart.tv has for the artist, from what's been fetched already (None: it hasn't
-    been asked yet, or not lately): nothing is fetched here."""
-    if not mbid or not musicbrainz.MBID.fullmatch(mbid) or not _fresh(_checked(settings, mbid)):
+    """Which header pictures the artist has, from what's been fetched or chosen already
+    (None: fanart.tv hasn't been asked yet, or not lately, and nothing is chosen): nothing is
+    fetched here."""
+    if not mbid or not musicbrainz.MBID.fullmatch(mbid):
+        return None
+    # (What the owner chose is known whether or not fanart.tv has been asked lately.)
+    if not _fresh(_checked(settings, mbid)) and not any(chosen(settings, mbid, k) for k in FANART):
         return None
     return {kind: path(settings, mbid, kind).is_file() for kind in FANART}
 
@@ -158,21 +165,18 @@ def known(settings: Settings, mbid: str | None) -> dict[Kind, bool] | None:
 async def picture(
     db: AsyncSession, http: httpx.AsyncClient, settings: Settings, artist: Artist, kind: Kind
 ) -> bytes | None:
-    """The artist's background or logo from fanart.tv (None: no API key, no MusicBrainz ID,
-    or fanart.tv has none)."""
+    """The artist's background or logo: the one chosen for it, else fanart.tv's most liked
+    (None: neither; fanart.tv is asked only with an API key and a MusicBrainz ID)."""
     api_key, _ = await get_fanart_api_key(db, settings)
-    if not api_key:
-        return None
-    mbid = await artwork.artist_mbid(db, http, settings, artist)
-    if not mbid or not musicbrainz.MBID.fullmatch(mbid):
-        return None
+    mbid = await _mbid(db, http, settings, artist)
     # Nothing of the database is held from here on: fanart.tv can take ten seconds to answer,
     # and artists stepped through one after another would otherwise use up every connection
     # (and everything else on the page would wait for one).
     await db.commit()
-    async with _locks.setdefault(mbid, asyncio.Lock()):
-        if not _fresh(_checked(settings, mbid)):
-            await _look_up(http, settings, api_key, mbid)
+    if api_key and mbid != stand_in(artist):
+        async with _locks.setdefault(mbid, asyncio.Lock()):
+            if not _fresh(_checked(settings, mbid)):
+                await _look_up(http, settings, api_key, mbid)
     try:
         return await asyncio.to_thread(path(settings, mbid, kind).read_bytes)
     except OSError:
@@ -207,14 +211,37 @@ async def _look_up(http: httpx.AsyncClient, settings: Settings, api_key: str, mb
 WHAT: dict[Kind, str] = {"background": "header picture", "logo": "logo"}
 
 
+def stand_in(artist: Artist) -> str:
+    """What an artist without a MusicBrainz ID has its pictures kept under: an ID of this
+    library's own, made from the artist's place in it. fanart.tv is never asked about it."""
+    return str(uuid.uuid5(STAND_IN, f"{artist.library_id}:{artist.item_key}"))
+
+
+def key_of(artist: Artist, mbid: str | None) -> str:
+    """What the artist's pictures are kept under: its MusicBrainz ID, else its stand-in."""
+    return mbid if mbid and musicbrainz.MBID.fullmatch(mbid) else stand_in(artist)
+
+
+def _move_over(settings: Settings, artist: Artist, mbid: str) -> None:
+    """An artist that had no MusicBrainz ID has one now: what was chosen for it comes along."""
+    old = stand_in(artist)
+    for file in folder(settings).glob(f"{old}*"):
+        target = file.with_name(mbid + file.name[len(old) :])
+        if target.exists():
+            file.unlink(missing_ok=True)
+        else:
+            file.replace(target)
+
+
 async def _mbid(
     db: AsyncSession, http: httpx.AsyncClient, settings: Settings, artist: Artist
 ) -> str:
+    """What the artist's pictures are kept under (see `key_of`)."""
     mbid = await artwork.artist_mbid(db, http, settings, artist)
     if not mbid or not musicbrainz.MBID.fullmatch(mbid):
-        raise NoChoice(
-            "This artist has no MusicBrainz ID, so there's nowhere to keep a picture for it."
-        )
+        return stand_in(artist)
+    if any(_chosen(settings, stand_in(artist), kind).is_file() for kind in FANART):
+        await asyncio.to_thread(_move_over, settings, artist, mbid)
     return mbid
 
 
@@ -243,7 +270,7 @@ async def choices(
     api_key, _ = await get_fanart_api_key(db, settings)
     mbid = await _mbid(db, http, settings, artist)
     listed: list[dict[str, Any]] = []
-    if api_key:
+    if api_key and mbid != stand_in(artist):
         try:
             listed = _listed(await discover_art.fanart_data(http, settings, api_key, mbid), kind)
         except SourceError as exc:

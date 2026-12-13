@@ -638,10 +638,18 @@ async def get_artist(
     if not mbid:
         found = await db.get(ArtistArtwork, (artist.library_id, artist.item_key))
         mbid = found.mbid if found else None
-    if not (await get_fanart_api_key(db, settings))[0]:
-        # (Which part of the picture shows goes for the library's own picture too.)
+    real = bool(mbid)
+    mbid = artist_art.key_of(artist, mbid)
+    if not real or not (await get_fanart_api_key(db, settings))[0]:
+        # Nothing to ask fanart.tv: only what the owner chose for the artist. (Which part of
+        # the picture shows goes for the library's own picture too.)
+        picked = artist_art.chosen(settings, mbid, "background")
         fanart = ArtistFanartOut(
-            background=False, logo=False, spot=artist_art.spot_of(settings, mbid)[0]
+            background=picked,
+            logo=artist_art.chosen(settings, mbid, "logo"),
+            background_chosen=picked,
+            version=artist_art.version(settings, mbid),
+            spot=artist_art.spot_of(settings, mbid)[0],
         )
     else:
         seen = artist_art.known(settings, mbid)

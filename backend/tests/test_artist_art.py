@@ -336,3 +336,53 @@ async def test_the_owner_chooses_an_artists_logo(
     assert (await owner.delete(f"{url}/logo", headers=CSRF)).status_code == 204
     assert (await owner.get(f"{url}/logo")).content == first.content
     assert (await owner.get(f"{url}/logo/choices")).json()["chosen"] is None
+
+
+async def test_an_artist_without_a_musicbrainz_id_keeps_uploads(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No fanart.tv key and no MusicBrainz ID: an uploaded header picture and logo are kept
+    under an ID of the library's own, shown, and come along when the artist gets an ID."""
+    from humpback.artwork import sources
+
+    async def nobody(*_: object, **__: object) -> None:
+        return None
+
+    monkeypatch.setattr(sources, "musicbrainz_artist_id", nobody)
+    owner, sid = await owner_with_own_library(app)
+    async with get_sessionmaker()() as db:
+        key = await db.scalar(select(Artist.item_key).where(Artist.title == "Radiohead"))
+        await db.execute(update(Artist).where(Artist.item_key == key).values(mbid=None))
+        await db.commit()
+    url = f"/api/libraries/{sid}/library/artists/{key}/fanart"
+    raw = {**CSRF, "content-type": "application/octet-stream"}
+
+    assert (await owner.get(f"{url}/background")).status_code == 404
+    page = (await owner.get(f"/api/libraries/{sid}/library/artists/{key}")).json()
+    assert page["fanart"] == {
+        "background": False,
+        "logo": False,
+        "background_chosen": False,
+        "version": 0,
+        "spot": None,
+    }
+
+    done = await owner.post(f"{url}/background", content=picture("JPEG", (1920, 1080)), headers=raw)
+    assert done.status_code == 204, done.text
+    done = await owner.post(f"{url}/logo", content=_logo(clear=True), headers=raw)
+    assert done.status_code == 204, done.text
+    assert (await owner.get(f"{url}/background")).status_code == 200
+    assert (await owner.get(f"{url}/logo")).status_code == 200
+    chosen = (await owner.get(f"{url}/background/choices")).json()
+    assert chosen["chosen"] == "upload" and chosen["note"] is None
+    page = (await owner.get(f"/api/libraries/{sid}/library/artists/{key}")).json()
+    assert page["fanart"]["background"] and page["fanart"]["logo"]
+    assert page["fanart"]["background_chosen"] and page["fanart"]["version"] > 0
+
+    # It gets a MusicBrainz ID: what was chosen is kept under that from then on.
+    async with get_sessionmaker()() as db:
+        await db.execute(update(Artist).where(Artist.item_key == key).values(mbid=RADIOHEAD))
+        await db.commit()
+    assert (await owner.get(f"{url}/background")).status_code == 200
+    assert artist_art.chosen(get_settings(), RADIOHEAD, "background")
+    assert artist_art.chosen(get_settings(), RADIOHEAD, "logo")
