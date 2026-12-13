@@ -873,9 +873,19 @@ QUICK_WAIT = dt.timedelta(minutes=30)
 
 
 async def nothing_read(db: AsyncSession, library_id: int) -> bool:
-    """No file of the library's has been read yet: its first read can be a quick one."""
+    """No scan of the library's has finished yet: its first read can be a quick one. (Not "no
+    file read": a first scan cut short, by Stop or a restart, has read some, and the one after
+    it is still the first to build the library.)"""
     return (
-        await db.scalar(select(MediaFile.id).where(MediaFile.library_id == library_id).limit(1))
+        await db.scalar(
+            select(FileScan.id)
+            .where(
+                FileScan.library_id == library_id,
+                FileScan.kind == "scan",
+                FileScan.status == "succeeded",
+            )
+            .limit(1)
+        )
     ) is None
 
 

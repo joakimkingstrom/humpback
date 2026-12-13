@@ -1679,6 +1679,25 @@ async def test_chosen_covers_are_written_as_cover_jpg(
 
 
 @pytest.mark.db
+async def test_a_first_read_cut_short_is_followed_by_a_quick_one(
+    app: FastAPI, plex: FakePlex, folder: Path
+) -> None:
+    """Stopped, or the worker restarted, after some files were read: the scan after it is still
+    the first to build the library, so it's quick too."""
+    owner, _ = await owner_with_library(app, plex)
+    await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
+    await _scanned(owner, whole=False)
+    async with get_sessionmaker()() as db:
+        await db.execute(text("UPDATE file_scans SET status = 'failed'"))
+        await db.commit()
+    assert (await _rows("SELECT count(*) FROM media_files"))[0][0] > 0
+    assert (await owner.post(f"{URL}/scan", headers=CSRF)).status_code == 200
+    assert (await _rows("SELECT params FROM file_scans ORDER BY id DESC LIMIT 1"))[0][0] == {
+        "quick": True
+    }
+
+
+@pytest.mark.db
 async def test_the_first_read_is_quick_and_the_rest_follows(
     app: FastAPI, plex: FakePlex, folder: Path
 ) -> None:
