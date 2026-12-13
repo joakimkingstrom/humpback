@@ -5,8 +5,9 @@ import { ColorPicker } from './controls'
 import { FontPicker } from './FontPicker'
 import { fieldClass } from './looks'
 import { Select } from './Select'
+import { Switch } from './Switch'
 
-/** A text logo: the words, how many lines, the case, the colour and a font this server
+/** A text logo: the words, how many lines, the case, the colour, a shadow and a font this server
  * offers. Each change is passed on (not while the text is empty). */
 export function TextLogoForm({ title, onChange }: { title: string; onChange: (text: Schemas['TextLogo']) => void }) {
   const fonts = useFonts()
@@ -17,6 +18,7 @@ export function TextLogoForm({ title, onChange }: { title: string; onChange: (te
     rows: 1,
     color: '#ffffff',
     case: 'none',
+    shadow: false,
   })
   // Admins choose the fonts: fall back to the first one if the default isn't offered.
   const offered = (fonts.data ?? []).flatMap((g) => g.fonts)
@@ -66,6 +68,12 @@ export function TextLogoForm({ title, onChange }: { title: string; onChange: (te
         <div>
           <span className="mb-1 block text-sm font-medium">Colour</span>
           <ColorPicker label="Text colour" value={spec.color ?? '#ffffff'} onChange={(color) => update({ color })} />
+        </div>
+        <div>
+          <span id={`${ids}-shadow`} className="mb-1 block text-sm font-medium">
+            Shadow
+          </span>
+          <Switch labelledBy={`${ids}-shadow`} on={spec.shadow ?? false} onChange={(shadow) => update({ shadow })} />
         </div>
         <div className="sm:col-span-3">
           <button type="button" className="text-sm text-accent" onClick={() => update({})}>

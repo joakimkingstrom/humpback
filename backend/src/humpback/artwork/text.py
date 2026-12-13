@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Literal
 
 import httpx
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from pydantic import BaseModel, Field, field_validator
 
 from humpback.artwork.images import hex_rgb
@@ -41,6 +41,10 @@ FONT_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ]{0,63}$")
 GOOGLE_CSS = "https://fonts.googleapis.com/css2"
 FONT_SIZE = 400
 LINE_GAP = 50
+# A shadow under the text (at FONT_SIZE): how far down and right, how soft, how dark.
+SHADOW_OFFSET = 14
+SHADOW_BLUR = 12
+SHADOW_ALPHA = 0.8
 
 _locks: dict[str, asyncio.Lock] = {}
 
@@ -55,6 +59,7 @@ class TextLogo(BaseModel):
     rows: int = Field(default=1, ge=1, le=4)
     color: str = "#ffffff"
     case: Literal["none", "upper", "lower"] = "none"
+    shadow: bool = False
 
     @field_validator("font")
     @classmethod
@@ -165,9 +170,23 @@ def render_text(spec: TextLogo, font_file: Path) -> Image.Image:
     combined = Image.new("RGBA", (width, height))
     y = 0
     for img in rendered:
-        combined.paste(img, ((width - img.width) // 2, y), img)
+        combined.alpha_composite(img, ((width - img.width) // 2, y))
         y += img.height + LINE_GAP
-    return combined
+    return _shadowed(combined) if spec.shadow else combined
+
+
+def _shadowed(img: Image.Image) -> Image.Image:
+    """The text over a soft dark shadow, a little down and to the right, with room for it."""
+    pad = SHADOW_BLUR * 3 + SHADOW_OFFSET
+    size = (img.width + 2 * pad, img.height + 2 * pad)
+    mask = Image.new("L", size, 0)
+    mask.paste(img.getchannel("A"), (pad + SHADOW_OFFSET, pad + SHADOW_OFFSET))
+    mask = mask.filter(ImageFilter.GaussianBlur(SHADOW_BLUR))
+    mask = mask.point(lambda v: int(v * SHADOW_ALPHA))
+    out = Image.new("RGBA", size, (0, 0, 0, 255))
+    out.putalpha(mask)
+    out.alpha_composite(img, (pad, pad))
+    return out
 
 
 PREVIEW_SIZE = 72

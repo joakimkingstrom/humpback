@@ -84,6 +84,18 @@ def test_text_logo(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
         text.TextLogo(text="x", font="../../etc/passwd")
 
 
+def test_text_logo_with_a_shadow(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+    bundled = ImageFont.load_default(400)
+    monkeypatch.setattr(text.ImageFont, "truetype", lambda *_a, **_k: bundled)
+    plain = text.render_text(text.TextLogo(text="Air", font="Anton"), tmp_path / "x.ttf")
+    spec = text.TextLogo(text="Air", font="Anton", shadow=True)
+    shaded = text.render_text(spec, tmp_path / "x.ttf")
+    # Room for the shadow round it, still see-through at the edges, and dark somewhere.
+    assert shaded.width > plain.width and shaded.height > plain.height
+    assert shaded.getpixel((0, 0))[3] == 0  # type: ignore[index]
+    dark = [p for p in shaded.getdata() if p[3] > 60 and max(p[:3]) < 40]
+    assert dark
+
 
 # --- safe fetcher ---------------------------------------------------------------------------
 
