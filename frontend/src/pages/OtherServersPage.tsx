@@ -1,5 +1,3 @@
-import networkLogoDark from '../assets/network/humpback-network-oneline-dark.svg?url'
-import networkLogoLight from '../assets/network/humpback-network-oneline-light.svg?url'
 import { useState } from 'react'
 import { errorMessage } from '../api/client'
 import {
@@ -27,7 +25,6 @@ import { OpenTextsCard } from '../components/OpenTextsCard'
 import { SharedGigsCard } from '../components/SharedGigsCard'
 import { OpenNetworkCard } from '../components/OpenNetworkCard'
 import { ToCopy } from '../components/ToCopy'
-import { Tooltip } from '../components/Tooltip'
 import { Badge, Button, Card, Help, Notice, Spinner } from '../components/ui'
 import { formatBytes, formatCount, formatRelative, formatTime } from '../format'
 
@@ -378,20 +375,6 @@ function Paired({ peer, canShare, full }: { peer: Peer; canShare: boolean; full:
   )
 }
 
-/** The network's own logo (three whales nose to tail), as its brand licence has it: unchanged. */
-function NetworkLogo() {
-  return (
-    <div className="grid w-full place-items-center">
-      <Tooltip content="Humpback servers working together. There’s no central service, and everything one server asks of another is signed.">
-        <span tabIndex={0}>
-          <img src={networkLogoDark} alt="Humpback network" className="logo-on-dark h-16 w-auto" />
-          <img src={networkLogoLight} alt="Humpback network" className="logo-on-light h-16 w-auto" />
-        </span>
-      </Tooltip>
-    </div>
-  )
-}
-
 /**
  * Settings → humpback.network → General (admins): this server as others see it, the open
  * network and its figures.
@@ -403,7 +386,6 @@ export function OtherServersPage() {
   const now = found.data
   return (
     <div className="space-y-4">
-      <NetworkLogo />
       <div className={cardGrid}>
         <ThisServer name={now.name} address={now.address} keyId={now.key_id} reachable={now.reachable} />
         <OpenNetworkCard className="lg:col-span-2" />

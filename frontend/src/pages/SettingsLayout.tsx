@@ -64,6 +64,7 @@ import {
 } from './ListeningSettingsPage'
 import { MetadataSettingsPage } from './MetadataSettingsPage'
 import { NewMusicCard } from './NewMusicSettingsPage'
+import { NetworkLogo } from '../components/NetworkLogo'
 import { OtherServersPage, SharingPage } from './OtherServersPage'
 import { PlaylistImagesPage } from './PlaylistImagesPage'
 import { ProfilePage } from './ProfilePage'
@@ -266,6 +267,14 @@ function OtherServices() {
 }
 
 /** Each page's content, by its address after /settings/. */
+/** A humpback.network page: the network's logo over it. */
+const network = (page: ReactNode) => (
+  <div className="space-y-4">
+    <NetworkLogo />
+    {page}
+  </div>
+)
+
 const VIEWS: Record<string, () => ReactNode> = {
   'common/library/folders': () => <Folders />,
   'common/library/merges': () => <Merges />,
@@ -278,9 +287,9 @@ const VIEWS: Record<string, () => ReactNode> = {
   'common/sonic/dials': () => <SonicPart part="dials" />,
   'common/sonic/instruments': () => <SonicPart part="instruments" />,
   'common/users': () => <Users />,
-  'common/network/general': () => <OtherServersPage />,
-  'common/network/metadata': () => <MetadataSettingsPage />,
-  'common/network/sharing': () => <SharingPage />,
+  'common/network/general': () => network(<OtherServersPage />),
+  'common/network/metadata': () => network(<MetadataSettingsPage />),
+  'common/network/sharing': () => network(<SharingPage />),
   'common/services/music': () => (
     <Stack>
       <Columns left={<MusicBrainzContactCard />} right={<AcoustIdKeyCard />} />
