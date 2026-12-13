@@ -291,6 +291,8 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
         id: 1,
         machine_identifier: 'x',
         name: 'Home',
+        kind: 'own',
+        shared: 'none',
         is_owner: true,
         approved: true,
         connection_kind: 'local',
