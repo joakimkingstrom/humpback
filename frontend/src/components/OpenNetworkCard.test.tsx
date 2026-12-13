@@ -20,6 +20,7 @@ const other = {
   standing: false,
   status: 'checking',
   stopped_at: null as string | null,
+  blocked_at: null as string | null,
   problem: null as string | null,
 }
 const liar = {
@@ -45,6 +46,9 @@ function serve(start: { on: boolean; can: boolean }) {
     trial: false,
     mb_a_day: 100,
     used_mb: 3.4,
+    requests_a_day: 50000,
+    used_requests: 1234,
+    starting_list: { url: null as string | null, read_at: null as string | null, servers: 0, problem: null },
   }
   const calls: { call: string; body?: unknown }[] = []
   vi.stubGlobal(
@@ -54,7 +58,15 @@ function serve(start: { on: boolean; can: boolean }) {
       const body = input.method === 'GET' ? undefined : await input.json().catch(() => undefined)
       calls.push({ call, body })
       if (call === 'PUT /api/federation/open') state.on = body.on
-      if (call === 'PUT /api/federation/open/budget') state.mb_a_day = body.mb_a_day
+      if (call === 'PUT /api/federation/open/budget') Object.assign(state, body)
+      if (call === 'PUT /api/federation/open/starting-list')
+        state.starting_list = { url: body.url || null, read_at: '2026-12-13T01:00:00Z', servers: 7, problem: null }
+      if (call === `POST /api/federation/open/servers/${'a'.repeat(32)}/block`)
+        state.servers = state.servers.map((s) =>
+          s.name === 'Other' ? { ...s, status: 'blocked', blocked_at: '2026-12-13T01:00:00Z', stopped_at: '2026-12-13T01:00:00Z' } : s,
+        )
+      if (call === `DELETE /api/federation/open/servers/${'a'.repeat(32)}/block`)
+        state.servers = state.servers.map((s) => (s.name === 'Other' ? other : s))
       if (call === 'DELETE /api/federation/open/servers') {
         state.servers = []
         state.known = 0
@@ -115,6 +127,20 @@ it('is off until it’s turned on, and says what taking part makes known', async
   expect(screen.getByText('Being checked')).toBeInTheDocument()
   expect(screen.getByText('Stopped')).toBeInTheDocument()
   expect(screen.getByText(/weren’t what the source says\. Nothing more is asked of it/)).toBeInTheDocument()
+  expect(screen.getByText(/1,234 so far today/)).toBeInTheDocument()
+
+  // Blocked, asked about first, and unblocked.
+  fireEvent.click(screen.getByRole('button', { name: 'Block Other' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Block it' }))
+  expect(await screen.findByText('Blocked')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Unblock Other' }))
+  await waitFor(() => expect(screen.queryByText('Blocked')).not.toBeInTheDocument())
+
+  // A starting list to read from.
+  fireEvent.change(screen.getByLabelText('Starting list'), { target: { value: 'https://example.org/servers.json' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByText(/7 servers listed, read/)).toBeInTheDocument()
+  expect(calls.find((c) => c.call === 'PUT /api/federation/open/starting-list')?.body).toEqual({ url: 'https://example.org/servers.json' })
 
   // Turning it off keeps them, for turning it on again; forgetting is asked for, and asked about.
   fireEvent.click(part)

@@ -165,9 +165,25 @@ export function useOpenTexts(enabled: boolean) {
 export const useSetOpenTexts = () =>
   useChange((body: { give?: boolean; take?: boolean }) => unwrap(api.PUT('/api/federation/texts', { body })))
 
-/** How many megabytes a day this server gives servers of humpback.network. */
+/** The day's budget for everything this server does with humpback.network: megabytes (given
+ * and taken together) and requests (asked and answered together). */
 export const useSetOpenBudget = () =>
-  useChange((megabytes: number) => unwrap(api.PUT('/api/federation/open/budget', { body: { mb_a_day: megabytes } })))
+  useChange((body: { mb_a_day?: number; requests_a_day?: number }) => unwrap(api.PUT('/api/federation/open/budget', { body })))
+
+/** Where the starting list is read from ('' or null: it isn't). */
+export const useSetStartingList = () => useChange((url: string) => unwrap(api.PUT('/api/federation/open/starting-list', { body: { url } })))
+
+/** Block a server this one knows of, or unblock it. */
+export const useBlockOpenServer = () =>
+  useChange(({ keyId, blocked }: { keyId: string; blocked: boolean }) =>
+    blocked
+      ? unwrap(api.POST('/api/federation/open/servers/{key_id}/block', { params: { path: { key_id: keyId } } }))
+      : unwrap(api.DELETE('/api/federation/open/servers/{key_id}/block', { params: { path: { key_id: keyId } } })),
+  )
+
+/** Block the server at an address, met or not. */
+export const useBlockOpenAddress = () =>
+  useChange((address: string) => unwrap(api.POST('/api/federation/open/blocked', { body: { address } })))
 
 /** Forget the servers of humpback.network this one learnt of (only while it's off). */
 export const useForgetOpenServers = () => useChange(() => unwrap(api.DELETE('/api/federation/open/servers')))

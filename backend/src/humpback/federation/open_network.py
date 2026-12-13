@@ -23,7 +23,17 @@ fetched over https, on the public internet, with no redirects followed: another 
 can't point this one at the home network.
 
 **Getting in.** An admin gives the address of one server that takes part; a paired server
-that takes part counts too. (A published list to start from comes later.)
+that takes part counts too; and a starting list, a file anyone may publish listing servers
+that take part, is read once a day while this server has room for neighbours and nobody
+else to ask (`STARTING_LIST`; its address is the admin's to give, none by default).
+
+**Blocking.** An admin may block a server: it's stopped as one whose answers kept being
+wrong is (no neighbour, asked nothing, answered nothing, what it gave taken out), but by
+choice, so it can be unblocked. A server can be blocked by its address before it's met.
+
+**One budget.** Everything this server does with the open network, asking and answering,
+counts against one budget a day: megabytes both ways together, and requests. With the
+day's spent it asks nobody and answers "busy, try later" until the next day (UTC).
 
 **What they may give each other** is answers from the source, believed only as far as the
 giving server has earned: humpback.federation.standing.
@@ -77,8 +87,17 @@ places = rounds.Places()
 
 BUDGET_KEY = "open_network.budget"
 USED_KEY = "open_network.used"
-MB_A_DAY = 1000  # what this server gives servers of the open network a day, unless changed
+MB_A_DAY = 1000  # megabytes a day, given and taken together, unless changed
 MOST_MB = 100_000
+REQUESTS_A_DAY = 50_000  # requests a day, asked and answered together, unless changed
+MOST_REQUESTS = 1_000_000
+STARTING_KEY = "open_network.starting_list"
+# Where the starting list is read from unless the admin gives another: nobody publishes one
+# yet, so none.
+STARTING_LIST: str | None = None
+STARTING_MOST = 200  # servers read from a starting list
+STARTING_BYTES = 200_000
+BLOCKED = "Blocked by this server's admin."
 
 
 def trial() -> bool:
@@ -99,46 +118,144 @@ def can(settings: Settings) -> bool:
     return settings.app_url.startswith("https://") or settings.open_network_trial
 
 
-async def mb_a_day(db: AsyncSession) -> int:
-    kept = await get_instance_value(db, BUDGET_KEY)
+def _bounded(value: Any, default: int, most: int) -> int:
     try:
-        return min(max(int(kept["mb_a_day"]), 0), MOST_MB) if isinstance(kept, dict) else MB_A_DAY
-    except KeyError, TypeError, ValueError:
-        return MB_A_DAY
+        return min(max(int(value), 0), most)
+    except TypeError, ValueError:
+        return default
+
+
+async def budget(db: AsyncSession) -> tuple[int, int]:
+    """The day's budget: megabytes (given and taken together) and requests (asked and
+    answered together)."""
+    kept = await get_instance_value(db, BUDGET_KEY)
+    kept = kept if isinstance(kept, dict) else {}
+    return (
+        _bounded(kept.get("mb_a_day", MB_A_DAY), MB_A_DAY, MOST_MB),
+        _bounded(kept.get("requests_a_day", REQUESTS_A_DAY), REQUESTS_A_DAY, MOST_REQUESTS),
+    )
+
+
+async def mb_a_day(db: AsyncSession) -> int:
+    return (await budget(db))[0]
+
+
+async def set_budget(
+    db: AsyncSession, megabytes: int | None = None, requests: int | None = None
+) -> tuple[int, int]:
+    """Change either half of the day's budget (None: as it is)."""
+    mb, asks = await budget(db)
+    mb = mb if megabytes is None else _bounded(megabytes, mb, MOST_MB)
+    asks = asks if requests is None else _bounded(requests, asks, MOST_REQUESTS)
+    await put_instance_value(db, BUDGET_KEY, {"mb_a_day": mb, "requests_a_day": asks})
+    return mb, asks
 
 
 async def set_mb_a_day(db: AsyncSession, megabytes: int) -> int:
-    megabytes = min(max(int(megabytes), 0), MOST_MB)
-    await put_instance_value(db, BUDGET_KEY, {"mb_a_day": megabytes})
-    return megabytes
+    return (await set_budget(db, megabytes=megabytes))[0]
+
+
+async def _used(db: AsyncSession, now: dt.datetime) -> dict[str, int]:
+    kept = await get_instance_value(db, USED_KEY)
+    if not isinstance(kept, dict) or kept.get("day") != now.date().isoformat():
+        return {"given": 0, "taken": 0, "requests": 0}
+    # (Before the one budget, only what was given was counted, as "bytes".)
+    given = kept.get("given", kept.get("bytes", 0))
+    return {
+        "given": _bounded(given, 0, 2**62),
+        "taken": _bounded(kept.get("taken", 0), 0, 2**62),
+        "requests": _bounded(kept.get("requests", 0), 0, 2**62),
+    }
 
 
 async def used_today(db: AsyncSession, now: dt.datetime | None = None) -> int:
-    """Bytes given to servers of the open network so far today (UTC)."""
-    kept = await get_instance_value(db, USED_KEY)
-    today = (now or utcnow()).date().isoformat()
-    if isinstance(kept, dict) and kept.get("day") == today:
-        try:
-            return int(kept.get("bytes") or 0)
-        except TypeError, ValueError:
-            return 0
-    return 0
+    """Bytes given to and taken from servers of the open network so far today (UTC)."""
+    used = await _used(db, now or utcnow())
+    return used["given"] + used["taken"]
 
 
-async def spend(db: AsyncSession, size: int, now: dt.datetime | None = None) -> None:
-    """Count what was just given against today's budget. (Counted loosely when several
-    answers go out at once: it's a budget, not a meter.)"""
+async def requests_today(db: AsyncSession, now: dt.datetime | None = None) -> int:
+    """Requests asked of and answered for servers of the open network so far today."""
+    return (await _used(db, now or utcnow()))["requests"]
+
+
+async def spend(
+    db: AsyncSession,
+    size: int,
+    now: dt.datetime | None = None,
+    *,
+    taken: int = 0,
+    requests: int = 1,
+) -> None:
+    """Count against today's budget: `size` bytes given, `taken` bytes taken, `requests`
+    requests (an answer given is one). Counted loosely when several go at once: it's a
+    budget, not a meter."""
     now = now or utcnow()
-    used = await used_today(db, now)
-    await put_instance_value(db, USED_KEY, {"day": now.date().isoformat(), "bytes": used + size})
+    used = await _used(db, now)
+    await put_instance_value(
+        db,
+        USED_KEY,
+        {
+            "day": now.date().isoformat(),
+            "given": used["given"] + size,
+            "taken": used["taken"] + taken,
+            "requests": used["requests"] + requests,
+        },
+    )
 
 
 async def left_today(db: AsyncSession, now: dt.datetime | None = None) -> tuple[bool, float]:
-    """Whether there's budget left today, and the seconds until tomorrow's."""
+    """Whether there's budget left today (both halves), and the seconds until tomorrow's."""
     now = now or utcnow()
     tomorrow = dt.datetime.combine(now.date() + dt.timedelta(days=1), dt.time(), now.tzinfo)
-    most = await mb_a_day(db) * 1_000_000
-    return await used_today(db, now) < most, (tomorrow - now).total_seconds()
+    mb, asks = await budget(db)
+    used = await _used(db, now)
+    room = used["given"] + used["taken"] < mb * 1_000_000 and used["requests"] < asks
+    return room, (tomorrow - now).total_seconds()
+
+
+# What this server's own requests to the open network's servers took, since last counted
+# (the round adds it to the day's: `count_asked`).
+_asked = {"bytes": 0, "requests": 0}
+
+
+class _CountedStream(httpx.AsyncByteStream):
+    def __init__(self, inner: Any) -> None:
+        self._inner = inner
+
+    async def __aiter__(self) -> Any:
+        async for chunk in self._inner:
+            _asked["bytes"] += len(chunk)
+            yield chunk
+
+    async def aclose(self) -> None:
+        await self._inner.aclose()
+
+
+class Counted(httpx.AsyncBaseTransport):
+    """A transport that counts what goes through it: each request, what it sent and what
+    came back."""
+
+    def __init__(self, inner: httpx.AsyncBaseTransport) -> None:
+        self._inner = inner
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        _asked["requests"] += 1
+        _asked["bytes"] += len(request.content)
+        response = await self._inner.handle_async_request(request)
+        response.stream = _CountedStream(response.stream)
+        return response
+
+    async def aclose(self) -> None:
+        await self._inner.aclose()
+
+
+async def count_asked(db: AsyncSession, now: dt.datetime | None = None) -> None:
+    """Add what this server's own requests took to the day's budget."""
+    took, asks = _asked["bytes"], _asked["requests"]
+    _asked["bytes"] = _asked["requests"] = 0
+    if took or asks:
+        await spend(db, 0, now, taken=took, requests=asks)
 
 
 async def is_on(db: AsyncSession) -> bool:
@@ -156,9 +273,131 @@ async def set_on(db: AsyncSession, on: bool) -> None:
 
 
 async def forget(db: AsyncSession) -> int:
-    """Forget every server learnt of: how many there were."""
-    found = await db.execute(delete(OpenServer).returning(OpenServer.key_id))
+    """Forget every server learnt of: how many there were. The blocked ones are kept, so
+    they stay blocked."""
+    found = await db.execute(
+        delete(OpenServer).where(OpenServer.blocked_at.is_(None)).returning(OpenServer.key_id)
+    )
     return len(found.all())
+
+
+async def block(db: AsyncSession, server: OpenServer, now: dt.datetime | None = None) -> None:
+    """Block a server: stopped as one whose answers kept being wrong is, what it gave
+    taken out, but by this server's admin. The caller commits."""
+    from humpback.federation import standing
+
+    now = now or utcnow()
+    if server.stopped_at is None:
+        await standing.stop(db, server, now)
+        server.problem = BLOCKED
+    server.blocked_at = now
+    server.neighbour = False
+
+
+async def block_address(
+    db: AsyncSession, http: httpx.AsyncClient, me: OurKey, address: str
+) -> OpenServer:
+    """Block the server at an address, met or not (its key is what's blocked: an address
+    can change hands). The caller commits. PairingError says why not."""
+    name, where, public = await find(http, address, taking_part=False)
+    found = signing.key_id(public)
+    if found == me.id:
+        raise PairingError("That's this server itself.")
+    row = await db.get(OpenServer, found)
+    if row is None:
+        row = OpenServer(key_id=found, public_key=signing.b64(public), name=name, address=where)
+        db.add(row)
+        await db.flush()
+    await block(db, row)
+    return row
+
+
+def unblock(server: OpenServer) -> None:
+    """Undo a block. One that was stopped for its answers before it was blocked stays
+    stopped."""
+    server.blocked_at = None
+    if server.problem == BLOCKED:
+        server.stopped_at, server.problem, server.silent = None, None, 0
+
+
+# --- the starting list ----------------------------------------------------------------------
+
+
+async def starting_list(db: AsyncSession) -> dict[str, Any]:
+    """Where the starting list is read from, and what was read: {url, read_at, servers,
+    problem}."""
+    kept = await get_instance_value(db, STARTING_KEY)
+    kept = kept if isinstance(kept, dict) else {}
+    return {
+        "url": kept.get("url", STARTING_LIST),
+        "read_at": kept.get("read_at"),
+        "servers": [s for s in kept.get("servers") or [] if isinstance(s, dict)],
+        "problem": kept.get("problem"),
+    }
+
+
+async def set_starting_list(db: AsyncSession, url: str | None) -> dict[str, Any]:
+    """Read the starting list from another address (None or "": from none). What was read
+    from the old one is forgotten."""
+    url = (url or "").strip() or None
+    if url is not None:
+        url = good_address(url) if urlsplit(url).path in ("", "/") else _good_url(url)
+    await put_instance_value(db, STARTING_KEY, {"url": url})
+    return await starting_list(db)
+
+
+def _good_url(value: str) -> str:
+    """A file's address on the public internet: https, a host (trials: any)."""
+    parts = urlsplit(value.strip())
+    if parts.scheme != "https" and not trial():
+        raise PairingError("A starting list has an https:// address.")
+    if not parts.hostname or parts.username or parts.password:
+        raise PairingError("That isn't an address.")
+    return value.strip()
+
+
+class _Start(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    address: str = Field(max_length=500)
+    key_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+
+
+class _Starting(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    servers: list[_Start] = Field(max_length=10_000)
+
+
+async def _read_starting(db: AsyncSession, http: httpx.AsyncClient) -> list[dict[str, Any]]:
+    """The starting list's servers: read again when a day old, else as read."""
+    kept = await starting_list(db)
+    url = kept["url"]
+    if not url:
+        return []
+    read_at = kept["read_at"]
+    if read_at and utcnow() - dt.datetime.fromisoformat(read_at) < dt.timedelta(days=1):
+        return list(kept["servers"])
+    servers: list[dict[str, Any]] = []
+    problem = None
+    try:
+        got = await http.get(url)
+        got.raise_for_status()
+        if len(got.content) > STARTING_BYTES:
+            raise ValueError("too long")
+        listed = _Starting.model_validate(got.json()).servers[:STARTING_MOST]
+        for one in listed:
+            try:
+                servers.append(one.model_dump() | {"address": good_address(one.address)})
+            except PairingError:
+                continue  # (not an address to ask: left out)
+    except (httpx.HTTPError, ValueError, ValidationError) as exc:
+        problem = f"It couldn't be read: {type(exc).__name__}."
+        log.info("open network: the starting list: %s", exc)
+    await put_instance_value(
+        db,
+        STARTING_KEY,
+        {"url": url, "read_at": utcnow().isoformat(), "servers": servers, "problem": problem},
+    )
+    return servers
 
 
 def good_address(value: str) -> str:
@@ -187,21 +426,24 @@ def client() -> httpx.AsyncClient:
     if trial():
         log.warning("open network: a trial (OPEN_NETWORK_TRIAL): private addresses are asked")
         return httpx.AsyncClient(
+            transport=Counted(httpx.AsyncHTTPTransport()),
             headers={"User-Agent": f"Humpback/{__version__}"},
             timeout=pairing.TIMEOUT,
             follow_redirects=False,
         )
     return httpx.AsyncClient(
-        transport=fetch.GuardedTransport(_public_host),
+        transport=Counted(fetch.GuardedTransport(_public_host)),
         headers={"User-Agent": f"Humpback/{__version__}"},
         timeout=pairing.TIMEOUT,
         follow_redirects=False,
     )
 
 
-async def find(http: httpx.AsyncClient, address: str) -> tuple[str, str, bytes]:
-    """What the server at an address says of itself, if it takes part: (name, address,
-    public key). PairingError otherwise."""
+async def find(
+    http: httpx.AsyncClient, address: str, *, taking_part: bool = True
+) -> tuple[str, str, bytes]:
+    """What the server at an address says of itself, if it takes part (or at all, with
+    `taking_part` False): (name, address, public key). PairingError otherwise."""
     where = good_address(address)
     host = urlsplit(where).hostname
     try:
@@ -216,7 +458,7 @@ async def find(http: httpx.AsyncClient, address: str) -> tuple[str, str, bytes]:
     except (httpx.HTTPError, ValueError) as exc:
         raise PairingError(f"{host} didn't answer as a Humpback server.") from exc
     supports = said.get("supports")
-    if not isinstance(supports, list) or OPEN not in supports:
+    if taking_part and (not isinstance(supports, list) or OPEN not in supports):
         raise PairingError(f"{name} doesn't take part in humpback.network.")
     return name, where, public
 
@@ -304,16 +546,24 @@ async def meet(
     """Another server of the open network asks to compare notes. Its request is signed with
     the key it sends, so it has that key; nothing else it says of itself is taken, and
     nothing of it is kept. The answer: a few of this server's neighbours. BadSignature when
-    it isn't signed as it should be; Busy when there's no place this round."""
+    it isn't signed as it should be; Busy when there's no place this round, or the day's
+    budget is spent; standing.Stopped when the asker was stopped or blocked here."""
+    from humpback.federation import standing  # (built on this)
+
     rng = rng or random.Random()  # noqa: S311 (which neighbours to name, not a secret)
     signer, _ = asker(me, method=method, path=path, query=query, body=body, headers=headers)
+    row = await db.get(OpenServer, signer)
+    if row is not None and row.stopped_at is not None:
+        raise standing.Stopped
+    room, until = await left_today(db)
+    if not room:
+        raise Busy(until)
     mine = await _neighbours(db)
     at = now if now is not None else utcnow().timestamp()
     if not places.take(signer, any(n.key_id == signer for n in mine), at):
         raise Busy(places.again_in(at))
     reached = [n for n in mine if n.last_reached_at is not None and n.key_id != signer]
-    from humpback.federation import standing  # (built on this)
-
+    await spend(db, 0)
     # (Its records, and those it passes on, are asked for after: humpback.federation.records.)
     return {
         "name": await keys.name(db, settings),
@@ -414,8 +664,17 @@ async def _fill(db: AsyncSession, http: httpx.AsyncClient, me: OurKey, rng: rand
         friend = rng.choice(friends)
         try:
             await add(db, http, me, friend.address, key_id=friend.key_id)
+            return
         except PairingError as exc:
             log.debug("open network: %s", exc)
+    # Nobody else to ask: one from the starting list this server doesn't know yet.
+    listed = [s for s in await _read_starting(db, http) if (s.get("key_id") or "") not in known]
+    if listed:
+        start = rng.choice(listed)
+        try:
+            await add(db, http, me, start["address"], key_id=start.get("key_id"))
+        except PairingError as exc:
+            log.debug("open network: the starting list: %s", exc)
 
 
 async def round_(
@@ -433,6 +692,9 @@ async def round_(
         "records": 0, "analysis": 0, "said": 0, "texts": 0,
     }  # fmt: skip
     if not await is_on(db):
+        return out
+    # The day's budget spent: nobody is asked until tomorrow.
+    if not (await left_today(db))[0]:
         return out
     mine = await _neighbours(db)
     if len(mine) < rounds.NEIGHBOURS:
@@ -507,6 +769,7 @@ async def round_(
             .limit(count - MOST_KNOWN)
         )
         await db.execute(delete(OpenServer).where(OpenServer.key_id.in_(old)))
+    await count_asked(db)
     await db.commit()
     return out
 

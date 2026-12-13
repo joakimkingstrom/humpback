@@ -157,6 +157,8 @@ def status(server: OpenServer, now: dt.datetime | None = None) -> str:
     `long_standing` (standing for `LONG_DAYS`); `standing`; `checking` (some of its answers
     have been checked); `new`. It's this server's own view: there is no rank for all."""
     now = now or utcnow()
+    if server.blocked_at is not None:
+        return "blocked"
     if server.stopped_at is not None:
         return "stopped"
     since = (now - dt.timedelta(days=RECENT_DAYS)).isoformat()

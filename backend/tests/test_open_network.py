@@ -261,6 +261,8 @@ async def test_its_off_until_an_admin_turns_it_on(app: FastAPI, plex: FakePlex) 
     assert now == {
         "on": False, "can": False, "known": 0, "servers": [], "agreed": 0, "established": 0,
         "trial": False, "mb_a_day": open_network.MB_A_DAY, "used_mb": 0.0,
+        "requests_a_day": open_network.REQUESTS_A_DAY, "used_requests": 0,
+        "starting_list": {"url": None, "read_at": None, "servers": 0, "problem": None},
     }  # fmt: skip
     # Taking part needs an https address of this server's own (the tests' is http).
     refused = await owner.put(f"{URL}/open", json={"on": True}, headers=CSRF)
@@ -462,3 +464,136 @@ def test_a_servers_round_falls_in_one_minute_in_five() -> None:
         assert sum(1 for mine, _ in turns if mine) == 2
         assert all(0 <= wait < 60 for _, wait in turns)
     assert open_network.turn("0000012b" + "0" * 24, 4) == (True, 59.0)  # 299 seconds in
+
+
+async def test_an_admin_blocks_a_server_and_can_unblock_it(app: FastAPI, plex: FakePlex) -> None:
+    """Blocked is stopped by choice: no neighbour, asked nothing, answered nothing; it can be
+    unblocked, and forgetting the servers learnt of keeps it blocked."""
+    owner, _, _ = await _paired(app, plex)
+    await _on()
+    me = await _me()
+    settings = get_settings()
+    bad, good, stranger = Other("Bad"), Other("Good"), Other("Stranger")
+    async with get_sessionmaker()() as db, _net(bad, good) as http:
+        await open_network.add(db, http, me, bad.address)
+        await open_network.add(db, http, me, good.address)
+        await db.commit()
+    blocked = await owner.post(f"{URL}/open/servers/{bad.id}/block", headers=CSRF)
+    assert blocked.status_code == 200, blocked.text
+    shown = {s["name"]: s for s in blocked.json()["servers"]}
+    assert shown["Bad"]["status"] == "blocked" and shown["Bad"]["blocked_at"]
+    assert shown["Bad"]["problem"] == open_network.BLOCKED and not shown["Bad"]["neighbour"]
+    # It's asked nothing in a round, and what it asks is answered with nothing.
+    async with get_sessionmaker()() as db, _net(bad, good) as http:
+        await open_network.round_(db, http, settings, me, random.Random(1))  # noqa: S311
+    assert bad.met == 0 and good.met == 1
+    said = (await owner.get("/.well-known/humpback")).json()
+    body, headers = _ask(bad, said["key_id"])
+    assert (await owner.post(MEET, content=body, headers=headers)).status_code == 403
+    # A server not met yet can be blocked by its address.
+    async with _net(stranger) as http:
+        from humpback.federation import open_network as on
+
+        real = on.client
+        on.client = lambda: _net(stranger)  # type: ignore[assignment]
+        try:
+            by_address = await owner.post(
+                f"{URL}/open/blocked", json={"address": stranger.address}, headers=CSRF
+            )
+        finally:
+            on.client = real  # type: ignore[assignment]
+        del http
+    assert by_address.status_code == 200, by_address.text
+    assert {s["name"]: s["status"] for s in by_address.json()["servers"]}["Stranger"] == "blocked"
+    # Forgotten while off: the blocked ones stay.
+    await _off()
+    gone = await owner.delete(f"{URL}/open/servers", headers=CSRF)
+    assert set(await _known()) == {"Bad", "Stranger"} and gone.json()["known"] == 2
+    # Unblocked: it can be met again.
+    await _on()
+    back = await owner.delete(f"{URL}/open/servers/{bad.id}/block", headers=CSRF)
+    assert back.status_code == 200
+    row = (await _known())["Bad"]
+    assert row.blocked_at is None and row.stopped_at is None and row.problem is None
+    assert (
+        await owner.delete(f"{URL}/open/servers/{bad.id}/block", headers=CSRF)
+    ).status_code == 404
+
+
+async def test_with_nobody_to_ask_a_server_starts_from_the_starting_list(
+    app: FastAPI, plex: FakePlex
+) -> None:
+    """The starting list is read once a day, only while there's room and nobody else to
+    ask, and a server found there is taken up like any other."""
+    owner, _, _ = await _paired(app, plex)
+    await _on()
+    me = await _me()
+    settings = get_settings()
+    listed = Other("Listed")
+    lists = 0
+
+    class Lister(Other):
+        def handle(self, request: httpx.Request) -> httpx.Response:
+            nonlocal lists
+            if request.url.path == "/start.json":
+                lists += 1
+                return httpx.Response(
+                    200, json={"servers": [listed.told(), {"address": "not one"}], "x": 1}
+                )
+            return super().handle(request)
+
+    publisher = Lister("Publisher", takes_part=False)
+    bad = await owner.put(
+        f"{URL}/open/starting-list",
+        json={"url": "http://publisher.example/start.json"},
+        headers=CSRF,
+    )
+    assert bad.status_code == 422
+    put = await owner.put(
+        f"{URL}/open/starting-list",
+        json={"url": "https://publisher.example/start.json"},
+        headers=CSRF,
+    )
+    assert put.json()["starting_list"]["url"] == "https://publisher.example/start.json"
+    # (Paired servers that take part come first: here, the paired one doesn't.)
+    async with get_sessionmaker()() as db, _net(listed, publisher) as http:
+        await open_network.round_(db, http, settings, me, random.Random(1))  # noqa: S311
+        await open_network.round_(db, http, settings, me, random.Random(2))  # noqa: S311
+    assert lists == 1 and (await _known())["Listed"].neighbour
+    now = (await owner.get(f"{URL}/open")).json()["starting_list"]
+    assert now["servers"] == 1 and now["read_at"] and now["problem"] is None
+    # None again: nothing is read.
+    off = await owner.put(f"{URL}/open/starting-list", json={"url": ""}, headers=CSRF)
+    assert off.json()["starting_list"]["url"] is None
+
+
+async def test_what_this_server_asks_counts_against_the_days_budget(
+    app: FastAPI, plex: FakePlex
+) -> None:
+    """Requests this server makes, and what they send and bring back, are counted; with the
+    day's spent it asks nobody."""
+    await _paired(app, plex)
+    await _on()
+    me = await _me()
+    settings = get_settings()
+    other = Other("Other")
+    by_host = {"other.example": other}
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.host not in by_host:
+            raise httpx.ConnectError("nobody there", request=request)
+        return by_host[request.url.host].handle(request)
+
+    counted = httpx.AsyncClient(transport=open_network.Counted(httpx.MockTransport(handle)))
+    async with get_sessionmaker()() as db, counted as http:
+        await open_network.add(db, http, me, other.address)
+        await db.commit()
+        await open_network.round_(db, http, settings, me, random.Random(1))  # noqa: S311
+        asked = await open_network.requests_today(db)
+        assert asked >= 2 and await open_network.used_today(db) > 100
+        # None a day: nobody is asked.
+        await open_network.set_budget(db, requests=0)
+        await db.commit()
+        met = other.met
+        await open_network.round_(db, http, settings, me, random.Random(1))  # noqa: S311
+        assert other.met == met

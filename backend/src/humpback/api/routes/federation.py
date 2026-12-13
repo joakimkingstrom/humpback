@@ -47,6 +47,8 @@ from humpback.api.schemas import (
     PeerOut,
     ServerNameIn,
     SharedGigsOut,
+    StartingListIn,
+    StartingListOut,
 )
 from humpback.db.models import AgreedClaim, OpenServer, Peer, PeerGrant, PeerInvite
 from humpback.federation import (
@@ -222,12 +224,16 @@ async def open_meet(
         )
     except BadSignature as exc:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed as it should be") from exc
+    except standing.Stopped as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not answered") from exc
     except open_network.Busy as exc:
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
             "Busy this round",
             headers={"Retry-After": str(max(1, math.ceil(exc.again_in)))},
         ) from exc
+    finally:
+        await db.commit()  # (the answer counts against the day's budget)
 
 
 @peers.get("/hello")
@@ -557,14 +563,24 @@ async def _open_out(db: DbDep, settings: SettingsDep) -> OpenNetworkOut:
             await db.execute(select(AgreedClaim.level, func.count()).group_by(AgreedClaim.level))
         ).all()
     )
+    mb, asks = await open_network.budget(db)
+    start = await open_network.starting_list(db)
     return OpenNetworkOut(
         agreed=sum(levels.values()),
         established=levels.get(standing.ESTABLISHED, 0),
         on=await open_network.is_on(db),
         can=open_network.can(settings),
         trial=settings.open_network_trial,
-        mb_a_day=await open_network.mb_a_day(db),
+        mb_a_day=mb,
         used_mb=round(await open_network.used_today(db) / 1_000_000, 1),
+        requests_a_day=asks,
+        used_requests=await open_network.requests_today(db),
+        starting_list=StartingListOut(
+            url=start["url"],
+            read_at=start["read_at"],
+            servers=len(start["servers"]),
+            problem=start["problem"],
+        ),
         known=await db.scalar(select(func.count()).select_from(OpenServer)) or 0,
         servers=[
             OpenServerOut(
@@ -580,6 +596,7 @@ async def _open_out(db: DbDep, settings: SettingsDep) -> OpenNetworkOut:
                 standing=standing.has_standing(row),
                 status=standing.status(row),
                 stopped_at=row.stopped_at,
+                blocked_at=row.blocked_at,
                 problem=row.problem,
             )
             for row in rows
@@ -732,9 +749,67 @@ async def map_change(
 async def open_budget(
     body: OpenBudgetIn, db: DbDep, settings: SettingsDep, _: AdminDep
 ) -> OpenNetworkOut:
-    """How much this server gives servers of the open network a day, in megabytes. Past it
-    they're told to try later, until the next day (UTC). 0: it gives nothing."""
-    await open_network.set_mb_a_day(db, body.mb_a_day)
+    """The day's budget for everything this server does with the open network: megabytes,
+    given and taken together, and requests, asked and answered together. Past either, it
+    asks nobody and tells others to try later, until the next day (UTC). 0: none. A half
+    left out stays as it is."""
+    await open_network.set_budget(db, body.mb_a_day, body.requests_a_day)
+    await db.commit()
+    return await _open_out(db, settings)
+
+
+@router.put("/open/starting-list", response_model=OpenNetworkOut)
+async def open_starting_list(
+    body: StartingListIn, db: DbDep, settings: SettingsDep, _: AdminDep
+) -> OpenNetworkOut:
+    """Where the starting list is read from (none: it isn't): a file listing servers that
+    take part, `{"servers": [{"address": ..., "key_id": ...}]}`, read once a day while this
+    server has room for neighbours and nobody else to ask."""
+    try:
+        await open_network.set_starting_list(db, body.url)
+    except PairingError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    await db.commit()
+    return await _open_out(db, settings)
+
+
+@router.post("/open/servers/{key_id}/block", response_model=OpenNetworkOut)
+async def open_block(key_id: str, db: DbDep, settings: SettingsDep, _: AdminDep) -> OpenNetworkOut:
+    """Block a server this one knows of: nothing more is asked of it or answered to it, and
+    what it gave is taken out. It can be unblocked."""
+    row = await db.get(OpenServer, key_id)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such server")
+    await open_network.block(db, row)
+    await db.commit()
+    return await _open_out(db, settings)
+
+
+@router.delete("/open/servers/{key_id}/block", response_model=OpenNetworkOut)
+async def open_unblock(
+    key_id: str, db: DbDep, settings: SettingsDep, _: AdminDep
+) -> OpenNetworkOut:
+    """Unblock a server (one stopped for its answers before it was blocked stays stopped)."""
+    row = await db.get(OpenServer, key_id)
+    if row is None or row.blocked_at is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such server blocked")
+    open_network.unblock(row)
+    await db.commit()
+    return await _open_out(db, settings)
+
+
+@router.post("/open/blocked", response_model=OpenNetworkOut)
+async def open_block_address(
+    body: OpenServerIn, db: DbDep, settings: SettingsDep, cipher: CipherDep, _: AdminDep
+) -> OpenNetworkOut:
+    """Block the server at an address, met or not: its key is what's blocked."""
+    me = await keys.ours(db, cipher)
+    try:
+        async with open_network.client() as guarded:
+            await open_network.block_address(db, guarded, me, body.address)
+    except PairingError as exc:
+        await db.rollback()
+        raise _failed(exc) from exc
     await db.commit()
     return await _open_out(db, settings)
 

@@ -655,6 +655,11 @@ async def test_the_days_budget_for_the_open_network(app: FastAPI, plex: FakePlex
     assert bad.status_code == 422
     put = await owner.put(f"{URL}/open/budget", json={"mb_a_day": 5}, headers=CSRF)
     assert put.json()["mb_a_day"] == 5 and (await ask()).status_code == 200
+    # Requests count too: none a day is none answered (the megabytes stay as they were).
+    put = await owner.put(f"{URL}/open/budget", json={"requests_a_day": 0}, headers=CSRF)
+    assert (put.json()["mb_a_day"], put.json()["requests_a_day"]) == (5, 0)
+    assert put.json()["used_requests"] >= 2
+    assert (await ask()).status_code == 429
 
 
 async def test_a_trial_lets_private_addresses_take_part(monkeypatch: pytest.MonkeyPatch) -> None:

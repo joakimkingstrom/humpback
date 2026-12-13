@@ -8656,11 +8656,80 @@ export interface paths {
         get?: never;
         /**
          * Open Budget
-         * @description How much this server gives servers of the open network a day, in megabytes. Past it
-         *     they're told to try later, until the next day (UTC). 0: it gives nothing.
+         * @description The day's budget for everything this server does with the open network: megabytes,
+         *     given and taken together, and requests, asked and answered together. Past either, it
+         *     asks nobody and tells others to try later, until the next day (UTC). 0: none. A half
+         *     left out stays as it is.
          */
         put: operations["open_budget_api_federation_open_budget_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/federation/open/starting-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Open Starting List
+         * @description Where the starting list is read from (none: it isn't): a file listing servers that
+         *     take part, `{"servers": [{"address": ..., "key_id": ...}]}`, read once a day while this
+         *     server has room for neighbours and nobody else to ask.
+         */
+        put: operations["open_starting_list_api_federation_open_starting_list_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/federation/open/servers/{key_id}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Block
+         * @description Block a server this one knows of: nothing more is asked of it or answered to it, and
+         *     what it gave is taken out. It can be unblocked.
+         */
+        post: operations["open_block_api_federation_open_servers__key_id__block_post"];
+        /**
+         * Open Unblock
+         * @description Unblock a server (one stopped for its answers before it was blocked stays stopped).
+         */
+        delete: operations["open_unblock_api_federation_open_servers__key_id__block_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/federation/open/blocked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Block Address
+         * @description Block the server at an address, met or not: its key is what's blocked.
+         */
+        post: operations["open_block_address_api_federation_open_blocked_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15970,7 +16039,9 @@ export interface components {
         /** OpenBudgetIn */
         OpenBudgetIn: {
             /** Mb A Day */
-            mb_a_day: number;
+            mb_a_day?: number | null;
+            /** Requests A Day */
+            requests_a_day?: number | null;
         };
         /** OpenNetworkIn */
         OpenNetworkIn: {
@@ -16016,14 +16087,27 @@ export interface components {
             trial: boolean;
             /**
              * Mb A Day
-             * @description Megabytes given to the open network's servers a day.
+             * @description Megabytes a day, given and taken together.
              */
             mb_a_day: number;
             /**
              * Used Mb
-             * @description Of those, given so far today (UTC).
+             * @description Of those, used so far today (UTC).
              */
             used_mb: number;
+            /**
+             * Requests A Day
+             * @description Requests a day, asked and answered together.
+             * @default 50000
+             */
+            requests_a_day: number;
+            /**
+             * Used Requests
+             * @description Of those, used so far today (UTC).
+             * @default 0
+             */
+            used_requests: number;
+            starting_list?: components["schemas"]["StartingListOut"] | null;
         };
         /**
          * OpenSaidOut
@@ -16115,12 +16199,17 @@ export interface components {
              * @description How far this server trusts it, in a word, from what it has seen of it.
              * @enum {string}
              */
-            status: "new" | "checking" | "standing" | "long_standing" | "doubted" | "stopped";
+            status: "new" | "checking" | "standing" | "long_standing" | "doubted" | "stopped" | "blocked";
             /**
              * Stopped At
              * @description Too many didn't match: left out.
              */
             stopped_at: string | null;
+            /**
+             * Blocked At
+             * @description This server's admin blocked it (stopped by choice).
+             */
+            blocked_at?: string | null;
             /** Problem */
             problem: string | null;
         };
@@ -20447,6 +20536,32 @@ export interface components {
         SpotifyImportIn: {
             /** Url */
             url: string;
+        };
+        /** StartingListIn */
+        StartingListIn: {
+            /** Url */
+            url?: string | null;
+        };
+        /**
+         * StartingListOut
+         * @description A list of servers that take part, read once a day while there's nobody else to ask.
+         */
+        StartingListOut: {
+            /**
+             * Url
+             * @description Where it's read from; none: it isn't.
+             */
+            url: string | null;
+            /** Read At */
+            read_at?: string | null;
+            /**
+             * Servers
+             * @description Servers it listed when last read.
+             * @default 0
+             */
+            servers: number;
+            /** Problem */
+            problem?: string | null;
         };
         /**
          * StationRules
@@ -37588,6 +37703,134 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OpenBudgetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenNetworkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_starting_list_api_federation_open_starting_list_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartingListIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenNetworkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_block_api_federation_open_servers__key_id__block_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenNetworkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_unblock_api_federation_open_servers__key_id__block_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenNetworkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_block_address_api_federation_open_blocked_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenServerIn"];
             };
         };
         responses: {

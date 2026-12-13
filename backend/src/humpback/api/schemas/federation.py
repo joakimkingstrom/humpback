@@ -155,11 +155,23 @@ class OpenServerOut(BaseModel):
     mismatches: int = Field(description="Those that didn't match.")
     near: int = Field(description="Those off by a spelling, an accent or a date's exactness.")
     standing: bool = Field(description="Enough matched, over long enough, to have standing.")
-    status: Literal["new", "checking", "standing", "long_standing", "doubted", "stopped"] = Field(
-        description="How far this server trusts it, in a word, from what it has seen of it."
-    )
+    status: Literal[
+        "new", "checking", "standing", "long_standing", "doubted", "stopped", "blocked"
+    ] = Field(description="How far this server trusts it, in a word, from what it has seen of it.")
     stopped_at: dt.datetime | None = Field(description="Too many didn't match: left out.")
+    blocked_at: dt.datetime | None = Field(
+        default=None, description="This server's admin blocked it (stopped by choice)."
+    )
     problem: str | None
+
+
+class StartingListOut(BaseModel):
+    """A list of servers that take part, read once a day while there's nobody else to ask."""
+
+    url: str | None = Field(description="Where it's read from; none: it isn't.")
+    read_at: dt.datetime | None = None
+    servers: int = Field(default=0, description="Servers it listed when last read.")
+    problem: str | None = None
 
 
 class OpenNetworkOut(BaseModel):
@@ -172,8 +184,13 @@ class OpenNetworkOut(BaseModel):
     agreed: int = Field(description="Answers three servers with standing agree on.")
     established: int = Field(description="Of those, held widely and long enough to fill blanks.")
     trial: bool = Field(description="OPEN_NETWORK_TRIAL is set: private addresses take part.")
-    mb_a_day: int = Field(description="Megabytes given to the open network's servers a day.")
-    used_mb: float = Field(description="Of those, given so far today (UTC).")
+    mb_a_day: int = Field(description="Megabytes a day, given and taken together.")
+    used_mb: float = Field(description="Of those, used so far today (UTC).")
+    requests_a_day: int = Field(
+        default=50_000, description="Requests a day, asked and answered together."
+    )
+    used_requests: int = Field(default=0, description="Of those, used so far today (UTC).")
+    starting_list: StartingListOut | None = None
 
 
 class CensusOut(BaseModel):
@@ -288,7 +305,12 @@ class MapOut(BaseModel):
 
 
 class OpenBudgetIn(BaseModel):
-    mb_a_day: int = Field(ge=0, le=100_000)
+    mb_a_day: int | None = Field(default=None, ge=0, le=100_000)
+    requests_a_day: int | None = Field(default=None, ge=0, le=1_000_000)
+
+
+class StartingListIn(BaseModel):
+    url: str | None = Field(default=None, max_length=500)
 
 
 class OpenNetworkIn(BaseModel):
