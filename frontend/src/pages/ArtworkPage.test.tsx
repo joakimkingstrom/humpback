@@ -198,7 +198,7 @@ describe('ArtworkPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'SD logo · 2 likes, made on 3 other servers' }))
     await vi.waitFor(() => expect(screen.getByRole('checkbox', { name: 'Invert' })).toBeChecked())
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Chosen before' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Previous versions' }))
     expect(await screen.findByRole('button', { name: /Made .*, by owner, now/ })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: /^Made .*, by owner$/ }))
     await vi.waitFor(() =>

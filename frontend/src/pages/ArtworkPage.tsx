@@ -66,7 +66,7 @@ const TABS: [Tab, string][] = [
   ['search', 'Search'],
   ['upload', 'Upload'],
   ['text', 'Text'],
-  ['before', 'Chosen before'],
+  ['before', 'Previous versions'],
 ]
 const DEFAULT_TRANSFORM: Transform = {
   fit: true,
@@ -513,7 +513,7 @@ function LockLine({ libraryId, artist }: { libraryId: number; artist: Artist }) 
   return (
     <div className="mt-3 text-sm text-muted">
       <p className="flex items-center gap-2">
-        <Tooltip content="Unlock: the library’s own picture is shown again. This one stays under Chosen before.">
+        <Tooltip content="Unlock: the library’s own picture is shown again. This one stays under Previous versions.">
           <button
             type="button"
             aria-label="Unlock the picture"
@@ -547,7 +547,7 @@ function RoundVersions({ libraryId, artist, onUsed }: { libraryId: number; artis
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       {use.isError && <Notice tone="error">{errorMessage(use.error)}</Notice>}
-      <ResultStrip label="Chosen before">
+      <ResultStrip label="Previous versions">
         {versions.map((one) => {
           const now = current === one.id
           const by = one.by ? `, by ${one.by}` : ''
