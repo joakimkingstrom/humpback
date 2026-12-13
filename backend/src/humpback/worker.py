@@ -540,17 +540,20 @@ async def enqueue_take_metadata() -> None:
 async def take_from_friends(timestamp: int | None = None) -> None:
     """Hourly, and when taking is turned on or off for a paired server: what's asked of the
     paired servers it's taken from: the sound analysis of the library's recordings nothing
-    has analysed yet (humpback.federation.friends_analysis), and their word on similar
+    has analysed yet (humpback.federation.friends_analysis), their word on similar
     artists, styles, moods and popularity where the library has none
-    (humpback.federation.friends_words), filled in where it's wanted."""
+    (humpback.federation.friends_words), filled in where it's wanted, and the texts and
+    albums' ratings the library has none of (humpback.federation.friends_texts), a few of
+    the texts then held up against the source."""
     from humpback.db.models import Peer
-    from humpback.federation import friends, friends_analysis, friends_words, keys
+    from humpback.federation import friends, friends_analysis, friends_texts, friends_words, keys
     from humpback.federation import popularity as popularity_
     from humpback.federation import said as said_
+    from humpback.federation import texts as texts_
     from humpback.security.crypto import token_cipher
 
     settings = get_settings()
-    taken = said = 0
+    taken = said = written = 0
     async with (
         get_sessionmaker()() as db,
         httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
@@ -569,8 +572,19 @@ async def take_from_friends(timestamp: int | None = None) -> None:
         filled = await said_.apply(db)
         numbered = await popularity_.apply(db)
         await db.commit()
+        for peer_id in await friends.taking(db, friends.TEXTS):
+            peer = await db.get(Peer, peer_id)
+            if peer is not None:
+                written += await friends_texts.take(db, http, me, peer)
+        judged, stopped = await texts_.check(db, http, paired=True)
     if taken:
         log.info("Analysis from paired servers: %d tracks", taken)
+    if written or judged or stopped:
+        log.info(
+            "Texts and ratings from paired servers: %d put in, %d held up against the source, "
+            "stopped: %s",
+            written, judged, ", ".join(stopped) or "none",
+        )  # fmt: skip
     if said or any(filled.values()) or numbered:
         log.info(
             "Paired servers' word: %d keys taken; filled %s, popularity of %d tracks",

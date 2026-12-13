@@ -310,6 +310,7 @@ const EXCHANGED: Record<
     giveHelp: string
     held: (n: number) => string
     offered: (n: number) => string
+    checked: string
     out: (name: string, n: number) => { title: string; body: string }
   }
 > = {
@@ -322,6 +323,7 @@ const EXCHANGED: Record<
       'It may ask what your analyser worked out about recordings it has too: measurements, styles and the numbers tracks are compared by. Never the music, and only what was analysed here.',
     held: (n) => `${tracks(n)} ${n === 1 ? 'goes' : 'go'} by its analysis`,
     offered: (n) => `it has analysed ${formatCount(n)} recordings`,
+    checked: 'checked against yours',
     out: (name, n) => ({
       title: `Stop taking ${name}’s analysis?`,
       body: `${tracks(n)} ${n === 1 ? 'has' : 'have'} no analysis again until your own analyser, or another server, gets to ${n === 1 ? 'it' : 'them'}.`,
@@ -335,9 +337,24 @@ const EXCHANGED: Record<
     giveHelp: 'It may ask for your library’s own similar artists, styles, moods and popularity: never what was filled in from elsewhere.',
     held: (n) => `${formatCount(n)} filled in from what it says`,
     offered: (n) => `it has ${formatCount(n)} to give`,
+    checked: 'checked',
     out: (name, n) => ({
       title: `Stop taking what ${name} says?`,
       body: `What it filled in (${formatCount(n)}) is taken out, and filled in again only from what other servers say.`,
+    }),
+  },
+  texts: {
+    take: (name) => `Take ${name}’s biographies, reviews and ratings`,
+    takeHelp:
+      'What sources like Wikipedia have written about artists and albums, and how sources rate albums, where your library has none yet. Used before what humpback.network agrees on, and never given on as yours. The other server learns which artists and albums those are. A few texts an hour are held up against the source: when too many aren’t the same, all it gave is taken out.',
+    give: 'Give it your biographies, reviews and ratings',
+    giveHelp: 'It may ask for the texts and ratings your server looked up itself: never what came from elsewhere.',
+    held: (n) => `${formatCount(n)} ${n === 1 ? 'text or rating' : 'texts and ratings'} from it`,
+    offered: (n) => `it has ${formatCount(n)} to give`,
+    checked: 'held up against the source',
+    out: (name, n) => ({
+      title: `Stop taking ${name}’s biographies, reviews and ratings?`,
+      body: `What it gave (${formatCount(n)}) is taken out, until the sources are asked here or another server gives ${n === 1 ? 'it' : 'them'}.`,
     }),
   },
 }
@@ -359,7 +376,7 @@ function Exchange({ peer, now }: { peer: Peer; now: Exchanged }) {
   else if (now.take) {
     const parts = [words.held(now.held)]
     if (now.offered > 0) parts.push(words.offered(now.offered))
-    if (now.checked > 0) parts.push(`${formatCount(now.checked)} checked against yours, ${formatCount(now.mismatches)} not right`)
+    if (now.checked > 0) parts.push(`${formatCount(now.checked)} ${words.checked}, ${formatCount(now.mismatches)} not right`)
     note = parts.join(' · ')
   }
   return (

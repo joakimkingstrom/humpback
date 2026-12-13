@@ -144,6 +144,7 @@ async def look_up(db: AsyncSession, http: httpx.AsyncClient, mbid: str) -> int:
             values["error"] = str(exc)
             log.info("Ratings of album %s: %s", mbid, exc)
         values["network"] = False  # (looked up here: this server's own, from now on)
+        values["given_by"] = None
         keep = {"error": values["error"], "checked_at": now} if values["error"] else values
         await db.execute(
             insert(AlbumRating)

@@ -334,9 +334,13 @@ class AlbumRating(Base):
     url: Mapped[str | None] = mapped_column(Text)
     checked_at: Mapped[dt.datetime]
     error: Mapped[str | None] = mapped_column(Text)
-    # From what servers of the open network agree on, not asked of the source here
-    # (humpback.federation.album_ratings): never passed on as this server's own.
+    # From what servers of the open network agree on, or from a paired server, not asked
+    # of the source here (humpback.federation.album_ratings, .friends_texts): never passed
+    # on as this server's own.
     network: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # The paired server that gave it ("peer:<id>", humpback.federation.friends.giver);
+    # none where the open network agreed on it.
+    given_by: Mapped[str | None] = mapped_column(String(32), index=True)
 
 
 class AboutText(Base):
@@ -356,9 +360,13 @@ class AboutText(Base):
     licence: Mapped[str | None] = mapped_column(String(40))
     checked_at: Mapped[dt.datetime]
     error: Mapped[str | None] = mapped_column(Text)
-    # Taken from the open network, where servers with standing agree on it, and not yet
-    # held up against the source by this server (humpback.federation.texts).
+    # Taken from the open network, where servers with standing agree on it, or from a
+    # paired server, and not yet held up against the source by this server
+    # (humpback.federation.texts, .friends_texts).
     network: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # The paired server that gave it ("peer:<id>", humpback.federation.friends.giver);
+    # none where the open network agreed on it.
+    given_by: Mapped[str | None] = mapped_column(String(32), index=True)
     # SHA-256 of the page's address and the text (humpback.about.digest): what servers compare.
     sha256: Mapped[str | None] = mapped_column(String(64))
 

@@ -36,19 +36,21 @@ URL = "/api/federation"
 
 
 class Friend:
-    """Away's own word, as it gives it to the app."""
+    """What Away gives of a kind that goes by keys (its own word, unless told otherwise), as
+    it gives it to the app."""
 
-    def __init__(self, away: Away, plex: FakePlex, says: dict[str, Any]) -> None:
+    def __init__(
+        self, away: Away, plex: FakePlex, says: dict[str, Any], kind: Any = friends_words
+    ) -> None:
         self.away = away
         self.says = says
+        self.signs: bytes = kind.SIGNS
         self.asked: list[list[str]] = []
         self.summaries = 0
         self.sign_with = away.private
         at = away.address
-        plex.router.get(url__startswith=f"{at}{friends_words.SUMMARY_PATH}").mock(
-            side_effect=self._summary
-        )
-        plex.router.post(f"{at}{friends_words.PACK_PATH}").mock(side_effect=self._pack)
+        plex.router.get(url__startswith=f"{at}{kind.SUMMARY_PATH}").mock(side_effect=self._summary)
+        plex.router.post(f"{at}{kind.PACK_PATH}").mock(side_effect=self._pack)
 
     def _summary(self, request: httpx.Request) -> httpx.Response:
         assert self.away.home is not None
@@ -80,7 +82,7 @@ class Friend:
             "items": [[key, self.says[key]] for key in keys if key in self.says],
         }
         body = json.dumps(pack, sort_keys=True, separators=(",", ":"))
-        signature = signing.b64(self.sign_with.sign(friends_words.SIGNS + body.encode()))
+        signature = signing.b64(self.sign_with.sign(self.signs + body.encode()))
         return httpx.Response(200, json={"pack": body, "signature": signature})
 
 
@@ -115,14 +117,16 @@ async def _numbers(sid: int) -> dict[str, int | None]:
         return {str(mbid): n for mbid, n in rows}
 
 
-async def _switch(owner: httpx.AsyncClient, peer: int, **switches: bool) -> dict[str, Any]:
-    put = await owner.put(f"{URL}/pairings/{peer}/exchange/said", json=switches, headers=CSRF)
+async def _switch(
+    owner: httpx.AsyncClient, peer: int, kind: str = "said", **switches: bool
+) -> dict[str, Any]:
+    put = await owner.put(f"{URL}/pairings/{peer}/exchange/{kind}", json=switches, headers=CSRF)
     assert put.status_code == 200, put.text
-    return _kind(put.json())
+    return _kind(put.json(), kind)
 
 
-def _kind(peer: dict[str, Any]) -> dict[str, Any]:
-    return dict(next(kind for kind in peer["exchange"] if kind["kind"] == "said"))
+def _kind(peer: dict[str, Any], kind: str = "said") -> dict[str, Any]:
+    return dict(next(one for one in peer["exchange"] if one["kind"] == kind))
 
 
 async def _taken() -> None:

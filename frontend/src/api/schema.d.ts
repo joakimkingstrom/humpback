@@ -10037,6 +10037,11 @@ export interface components {
              * @default false
              */
             network: boolean;
+            /**
+             * Friend
+             * @description The paired server that gave it, not looked up here.
+             */
+            friend?: string | null;
         };
         /** AlbumSoundOut */
         AlbumSoundOut: {
@@ -16960,9 +16965,10 @@ export interface components {
         PeerExchangeOut: {
             /**
              * Kind
+             * @description analysis: the sound analysis; said: similar artists, styles, moods and popularity; texts: biographies, reviews and albums' ratings.
              * @enum {string}
              */
-            kind: "analysis" | "said";
+            kind: "analysis" | "said" | "texts";
             /**
              * Take
              * @description This server takes it from that one (off until turned on).

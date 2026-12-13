@@ -11,7 +11,8 @@ It goes by the same two switches as texts (humpback.federation.texts: biographie
 reviews). An album taken this way isn't asked of the source until its rating would be due
 again, which is the point: the sources are spared. A rating that came from the network is
 marked (`album_ratings.network`) and never said on as this server's own; one this server
-looks up itself later replaces it.
+looks up itself later replaces it. One a paired server gave (humpback.federation.
+friends_texts) comes first: what the network agrees on doesn't replace it.
 """
 
 from __future__ import annotations
@@ -334,6 +335,8 @@ async def apply(db: AsyncSession, now: dt.datetime | None = None) -> int:
         had = mine.get((mbid, source))
         if had is not None and not had.network and had.rating is not None:
             continue  # (looked up here: this server's own word stands)
+        if had is not None and had.given_by is not None:
+            continue  # (a paired server's comes first)
         if (
             had is not None
             and had.network
@@ -341,7 +344,7 @@ async def apply(db: AsyncSession, now: dt.datetime | None = None) -> int:
         ):
             continue
         values = {"rating": rating, "votes": votes, "url": url, "checked_at": now,
-                  "error": None, "network": True}  # fmt: skip
+                  "error": None, "network": True, "given_by": None}  # fmt: skip
         await db.execute(
             insert(AlbumRating)
             .values(mbid=mbid, source=source, **values)
@@ -366,7 +369,9 @@ async def filled(db: AsyncSession) -> int:
     """How many ratings here are the network's (for the card)."""
     return (
         await db.scalar(
-            select(func.count()).select_from(AlbumRating).where(AlbumRating.network.is_(True))
+            select(func.count())
+            .select_from(AlbumRating)
+            .where(AlbumRating.network.is_(True), AlbumRating.given_by.is_(None))
         )
         or 0
     )

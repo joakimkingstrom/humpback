@@ -451,8 +451,8 @@ async def _fetch(
         if pair not in want or server.key_id not in backers:
             continue
         held = await db.get(AboutText, pair)
-        if held is not None and (not held.network or held.sha256 == sha):
-            continue
+        if held is not None and (not held.network or held.sha256 == sha or held.given_by):
+            continue  # (its own, the same, or a paired server's: that comes first)
         due[pair] = (revision, sha, language)
         if len(due) >= TEXTS:
             break
@@ -481,6 +481,7 @@ async def _fetch(
             "language": wanted_[2],
             "licence": kept,
             "network": True,
+            "given_by": None,
             "checked_at": now,
             "error": None,
         }
@@ -497,11 +498,17 @@ async def _fetch(
 # --- checking ---------------------------------------------------------------------------------
 
 
-async def check(db: AsyncSession, http: httpx.AsyncClient) -> tuple[int, list[str]]:
+async def check(
+    db: AsyncSession, http: httpx.AsyncClient, *, paired: bool = False
+) -> tuple[int, list[str]]:
     """Hold a few texts from the network up against the source: this server asks it
-    itself. Where the page is still at the revision listed, the text has to be the same;
-    then it counts for the servers that listed it, otherwise against them. Returns how
-    many were judged and the servers stopped. Commits as it goes."""
+    itself (`paired`: texts paired servers gave, humpback.federation.friends_texts). Where
+    the page is still at the revision listed or given, the text has to be the same; then
+    it counts for the servers that listed it and the paired server that gave it, otherwise
+    against them. Returns how many were judged and the servers stopped. Commits as it
+    goes."""
+    from humpback.federation import friends_texts
+
     judged, stopped = 0, []
     # Only from sources this server asks itself: the others stay as they came.
     asks = {kind: await about.asked(db, kind) for kind in ("artist", "album")}
@@ -510,6 +517,7 @@ async def check(db: AsyncSession, http: httpx.AsyncClient) -> tuple[int, list[st
             select(AboutText)
             .where(
                 AboutText.network.is_(True),
+                AboutText.given_by.is_not(None) if paired else AboutText.given_by.is_(None),
                 or_(
                     *(
                         AboutText.key.startswith(f"{kind}/") & AboutText.source.in_(sources)
@@ -528,6 +536,7 @@ async def check(db: AsyncSession, http: httpx.AsyncClient) -> tuple[int, list[st
         if match is None:
             continue
         key, source, revision = held.key, held.source, held.revision
+        given_by, given = held.given_by, held.sha256
         kind: about.Kind = "album" if match.group(1) == "album" else "artist"
         ours = await about.look_up(db, http, kind, match.group(2), source)  # (commits)
         if ours.error or ours.network:
@@ -554,6 +563,12 @@ async def check(db: AsyncSession, http: httpx.AsyncClient) -> tuple[int, list[st
                 evidence = {"key": f"{source}:{key}", "said": listing.sha256, "found": ours.sha256}
                 if await standing.found_wrong(db, server, evidence, now):
                     stopped.append(server.name)
+            if given_by is not None:
+                who = await friends_texts.judge(
+                    db, given_by, f"{source}:{key}", given, ours.sha256, now
+                )
+                if who is not None:
+                    stopped.append(who)
         # (The source's own answer is here now: what others list of it isn't needed.)
         await db.execute(
             delete(NetworkText).where(NetworkText.key == key, NetworkText.source == source)
@@ -594,7 +609,11 @@ async def overview(db: AsyncSession) -> dict[str, Any]:
         "given": await db.scalar(count.where(*_ours())) or 0,
         "wanted": len(await wanted(db, own)) if own is not None else 0,
         "taken": await db.scalar(
-            count.where(AboutText.network.is_(True), AboutText.text.is_not(None))
+            count.where(
+                AboutText.network.is_(True),
+                AboutText.given_by.is_(None),
+                AboutText.text.is_not(None),
+            )
         )
         or 0,
         "needed": standing.AGREE,

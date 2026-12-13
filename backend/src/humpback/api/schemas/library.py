@@ -1105,6 +1105,9 @@ class AlbumRatingOut(BaseModel):
         default=False,
         description="From what servers of humpback.network agree on, not looked up here.",
     )
+    friend: str | None = Field(
+        default=None, description="The paired server that gave it, not looked up here."
+    )
 
 
 class ArtistDetail(ArtistSummary):

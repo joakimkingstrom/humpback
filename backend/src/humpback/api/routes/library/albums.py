@@ -40,7 +40,7 @@ from humpback.api.schemas import (
     RecentItem,
     TagAlbum,
 )
-from humpback.db.models import Album, Artist, LibraryConnection, Track
+from humpback.db.models import Album, Artist, LibraryConnection, Peer, Track
 from humpback.history import stats
 from humpback.library.queries import album_has_tag, like_pattern, plays_of, visible
 from humpback.sync.parse import normalise_artist, normalise_title
@@ -436,18 +436,32 @@ async def _ratings(db: DbDep, mbid: str | None, *, asked: bool) -> list[AlbumRat
     """How sources rate the album; the worker is asked to look when that's due (`asked`:
     it has been already, for the album's text)."""
     from humpback import about, album_ratings, musicbrainz, worker
+    from humpback.federation import friends
 
     if not mbid or not musicbrainz.MBID.fullmatch(mbid):
         return []
     if not asked and await album_ratings.due(db, mbid, dt.datetime.now(dt.UTC)):
         await worker.enqueue_about("album", mbid)
+    held = await album_ratings.held(db, mbid)
+    given = {p for r in held if r.given_by and (p := friends.peer_of(r.given_by)) is not None}
+    names = (
+        {
+            friends.giver(peer_id): name
+            for peer_id, name in await db.execute(
+                select(Peer.id, Peer.name).where(Peer.id.in_(given))
+            )
+        }
+        if given
+        else {}
+    )
     return [
         AlbumRatingOut(
             source=about.NAMES.get(r.source, r.source),
             rating=r.rating or 0.0,
             votes=r.votes or 0,
             url=r.url,
-            network=r.network,
+            network=r.network and r.given_by is None,
+            friend=names.get(r.given_by or ""),
         )
-        for r in await album_ratings.held(db, mbid)
+        for r in held
     ]

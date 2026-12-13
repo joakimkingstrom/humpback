@@ -232,6 +232,7 @@ async def test_other_sources_and_their_order(
             "votes": 12,
             "url": f"https://critiquebrainz.org/release-group/{GROUP}",
             "network": False,
+            "friend": None,
         }
     ]
 

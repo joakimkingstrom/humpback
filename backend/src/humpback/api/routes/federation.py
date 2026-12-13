@@ -58,6 +58,7 @@ from humpback.federation import (
     census,
     friends,
     friends_analysis,
+    friends_texts,
     friends_words,
     gigs,
     keys,
@@ -336,6 +337,29 @@ async def said_pack(who: FromDep, db: DbDep) -> dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Not a list of keys") from exc
     except friends_words.NotGiven as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not given") from exc
+
+
+@peers.get("/texts/summary")
+async def texts_summary(
+    who: FromDep,
+    db: DbDep,
+    known: Annotated[str | None, Query(pattern=r"^[0-9a-f]{64}$")] = None,
+) -> dict[str, Any]:
+    """The texts this server fetched itself and the albums' ratings it looked up itself,
+    as a summary a paired server looks in before asking (humpback.federation.
+    friends_texts). Empty when it isn't given that one."""
+    return await friends_texts.summary(db, who.peer, known)
+
+
+@peers.post("/texts")
+async def texts_pack(who: FromDep, db: DbDep) -> dict[str, Any]:
+    """A signed pack of the texts and ratings asked for (those this server has of its own)."""
+    try:
+        return await friends_texts.pack(db, who.me, who.peer, who.body)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Not a list of keys") from exc
+    except friends_texts.NotGiven as exc:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not given") from exc
 
 

@@ -241,6 +241,27 @@ it('takes what a paired server says about artists and albums, each kind on its o
   expect(calls.some((c) => c.call === 'PUT /api/federation/pairings/7/exchange/analysis')).toBe(false)
 })
 
+it('takes a paired server’s biographies, reviews and ratings, held up against the source', async () => {
+  const calls = serve(true, true, { ...away, exchange: [analysis, { ...analysis, kind: 'said' }, { ...analysis, kind: 'texts' }] })
+  const take = await screen.findByRole('switch', { name: 'Take Away’s biographies, reviews and ratings' })
+  expect(screen.getByRole('switch', { name: 'Give it your biographies, reviews and ratings' })).toHaveAttribute('aria-checked', 'true')
+  fireEvent.click(take)
+  expect(
+    await screen.findByText('1,200 texts and ratings from it · it has 5,000 to give · 40 held up against the source, 1 not right'),
+  ).toBeInTheDocument()
+  expect(calls.find((c) => c.call === 'PUT /api/federation/pairings/7/exchange/texts')?.body).toEqual({ take: true, give: null })
+
+  // Turned off: asked first, since what it gave is taken out.
+  fireEvent.click(screen.getByRole('switch', { name: 'Take Away’s biographies, reviews and ratings' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Stop taking Away’s biographies, reviews and ratings?' })
+  expect(within(dialog).getByText(/What it gave \(1,200\) is taken out/)).toBeInTheDocument()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Stop taking it' }))
+  await waitFor(() =>
+    expect(screen.getByRole('switch', { name: 'Take Away’s biographies, reviews and ratings' })).toHaveAttribute('aria-checked', 'false'),
+  )
+  expect(calls.some((c) => c.call === 'PUT /api/federation/pairings/7/exchange/said')).toBe(false)
+})
+
 it('says when a paired server’s analysis was stopped', async () => {
   serve(true, true, {
     ...away,

@@ -298,6 +298,7 @@ async def look_up(
         "error": None,
         "checked_at": now,
         "network": False,  # this server's own asking
+        "given_by": None,
         "sha256": None,
     }
     try:

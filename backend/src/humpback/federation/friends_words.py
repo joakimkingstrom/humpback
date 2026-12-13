@@ -25,8 +25,6 @@ step.
 
 from __future__ import annotations
 
-import base64
-import binascii
 import datetime as dt
 import hashlib
 import json
@@ -36,8 +34,6 @@ import statistics
 from typing import Annotated, Any
 
 import httpx
-from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -50,13 +46,12 @@ from humpback.db.models import (
     Library,
     NetworkFilled,
     Peer,
-    PeerExchange,
     SimilarArtist,
     Tag,
     Track,
 )
 from humpback.db.models.base import utcnow
-from humpback.federation import friends, metadata, popularity, said, signing
+from humpback.federation import friends, metadata, popularity, said
 from humpback.federation.keys import OurKey
 from humpback.federation.pairing import PairingError
 from humpback.sync.popularity import recompute_popularity
@@ -73,7 +68,6 @@ KEY = re.compile(
 )
 PAGE = 1000  # keys to a pack
 PAGES = 20  # packs asked of one paired server an hour
-MOST_PACK = 8_000_000  # characters of a pack, at most
 AGAIN_DAYS = 7  # before what a summary may hold is asked for again
 
 
@@ -116,11 +110,6 @@ async def wanted(db: AsyncSession, own: Library) -> set[str]:
 # --- giving -----------------------------------------------------------------------------------
 
 
-def _version(items: dict[str, Any]) -> str:
-    text = json.dumps(sorted(items.items()), separators=(",", ":"))
-    return hashlib.sha256(text.encode()).hexdigest()
-
-
 async def _given(db: AsyncSession, asker: Peer) -> dict[str, Any]:
     if not await friends.gives(db, asker.id, friends.SAID):
         return {}
@@ -132,17 +121,7 @@ async def summary(db: AsyncSession, asker: Peer, known: str | None) -> dict[str,
     """This server's summary for a paired server: the keys it has its own word for (`known`:
     the version the asker has already, when nothing has changed since). Empty when giving to
     that server is off."""
-    items = await _given(db, asker)
-    now = _version(items)
-    if known == now:
-        return {"version": now, "same": True}
-    return {
-        "version": now,
-        "same": False,
-        "count": len(items),
-        "hashes": metadata.HASHES,
-        "bits": base64.b64encode(metadata.summarise(sorted(items))).decode(),
-    }
+    return friends.keys_summary(await _given(db, asker), known)
 
 
 class _Keys(BaseModel):
@@ -161,34 +140,14 @@ async def pack(db: AsyncSession, me: OurKey, asker: Peer, body: bytes) -> dict[s
     if not await friends.gives(db, asker.id, friends.SAID):
         raise NotGiven
     items = await _given(db, asker)
-    text = json.dumps(
-        {
-            "from": me.id,
-            "made": utcnow().isoformat(),
-            "items": [[key, items[key]] for key in dict.fromkeys(asked.keys) if key in items],
-        },
-        sort_keys=True,
-        separators=(",", ":"),
-    )
-    return {"pack": text, "signature": signing.b64(me.private.sign(SIGNS + text.encode()))}
+    given = [[key, items[key]] for key in dict.fromkeys(asked.keys) if key in items]
+    return friends.signed_pack(me, SIGNS, given)
 
 
 # --- taking -----------------------------------------------------------------------------------
 
 
-class _SummaryIn(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    version: str = Field(pattern=r"^[0-9a-f]{64}$")
-    same: bool = False
-    count: int = Field(default=0, ge=0, le=100_000_000)
-    hashes: int = Field(default=0, ge=0, le=32)
-    bits: str = Field(default="", max_length=metadata.MOST_SUMMARY * 2)
-
-
-class _PackIn(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    signer: str = Field(alias="from", max_length=64)
-    made: str = Field(max_length=40)
+class _PackIn(friends.PackIn):
     items: list[tuple[str, Any]] = Field(max_length=PAGE)
 
 
@@ -201,50 +160,6 @@ def read(key: str, value: Any) -> Any:
     if not isinstance(value, list):
         return None
     return said._names([name for name in value if isinstance(name, str)]) or None
-
-
-async def _summary(http: httpx.AsyncClient, me: OurKey, peer: Peer, row: PeerExchange) -> bool:
-    """The paired server's summary, fetched again when it has changed. Whether it had."""
-    query = f"known={row.summary_version}" if row.summary_version and row.summary else ""
-    unreadable = PairingError(f"{peer.name} gave a summary that can't be read.")
-    try:
-        got = _SummaryIn.model_validate(
-            await metadata._ask(http, me, peer, SUMMARY_PATH, query=query)
-        )
-        bits = base64.b64decode(got.bits, validate=True)
-    except (ValidationError, binascii.Error) as exc:
-        raise unreadable from exc
-    if got.same and row.summary:
-        return False
-    if len(bits) > metadata.MOST_SUMMARY or (got.count and (not bits or got.hashes < 1)):
-        raise unreadable
-    row.summary = bits if got.count else None
-    row.summary_hashes, row.summary_version = got.hashes, got.version
-    row.said = {"count": got.count}
-    return True
-
-
-def _read_pack(peer: Peer, answer: Any) -> _PackIn:
-    """A pack as a paired server gave it, once the signature is the server's own and it
-    reads as it should. Raises PairingError otherwise."""
-    unreadable = PairingError(f"{peer.name} gave a pack that can't be read.")
-    if not isinstance(answer, dict):
-        raise unreadable
-    body, signature = answer.get("pack"), answer.get("signature")
-    if not isinstance(body, str) or not isinstance(signature, str) or len(body) > MOST_PACK:
-        raise unreadable
-    try:
-        public = Ed25519PublicKey.from_public_bytes(signing.unb64(peer.public_key))
-        public.verify(signing.unb64(signature), SIGNS + body.encode())
-    except (InvalidSignature, ValueError, binascii.Error) as exc:
-        raise PairingError(f"{peer.name} gave a pack it hadn't signed.") from exc
-    try:
-        read_ = _PackIn.model_validate_json(body)
-    except ValidationError as exc:
-        raise unreadable from exc
-    if read_.signer != peer.key_id:
-        raise unreadable
-    return read_
 
 
 async def _keep(db: AsyncSession, peer_id: int, asked: list[str], given: _PackIn) -> int:
@@ -278,14 +193,6 @@ async def _keep(db: AsyncSession, peer_id: int, asked: list[str], given: _PackIn
     return len(rows)
 
 
-def _due(asked: dict[str, Any], which: int, again: dt.datetime) -> bool:
-    had = asked.get(f"s{which}")
-    try:
-        return had is None or dt.datetime.fromisoformat(str(had)) < again
-    except ValueError:
-        return True
-
-
 async def take(db: AsyncSession, http: httpx.AsyncClient, me: OurKey, peer: Peer) -> int:
     """Ask a paired server for its word on the keys this library has a use for, those its
     summary may hold. Returns how many keys it said something for. A problem is kept on the
@@ -297,7 +204,7 @@ async def take(db: AsyncSession, http: httpx.AsyncClient, me: OurKey, peer: Peer
     peer_id, name = peer.id, peer.name
     kept = 0
     try:
-        changed = await _summary(http, me, peer, row)
+        changed = await friends.fetch_summary(http, me, peer, row, SUMMARY_PATH)
         bits, hashes = row.summary, row.summary_hashes
         if changed:
             # (What the new summary says it no longer has goes.)
@@ -324,14 +231,15 @@ async def take(db: AsyncSession, http: httpx.AsyncClient, me: OurKey, peer: Peer
             for key in await wanted(db, own)
             if metadata.may_hold(bits, hashes, key)
         )
-        maybe = [(b, key) for b, key in maybe if _due(asked, b, again)]
+        maybe = [(b, key) for b, key in maybe if friends.due(asked, f"s{b}", again)]
         sent = 0
         for start in range(0, min(len(maybe), PAGES * PAGE), PAGE):
             part = [key for _, key in maybe[start : start + PAGE]]
             answer = await metadata._ask(
                 http, me, peer, PACK_PATH, body=json.dumps({"keys": part}).encode()
             )
-            kept += await _keep(db, peer_id, part, _read_pack(peer, answer))
+            given = friends.read_pack(peer, answer, SIGNS, _PackIn)
+            kept += await _keep(db, peer_id, part, given)
             sent = start + len(part)
             await db.commit()
         left = {b for b, _ in maybe[sent:]}

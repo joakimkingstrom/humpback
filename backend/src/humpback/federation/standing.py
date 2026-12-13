@@ -506,6 +506,7 @@ async def stop(db: AsyncSession, server: OpenServer, now: dt.datetime) -> None:
     await db.execute(
         delete(AlbumRating).where(
             AlbumRating.network.is_(True),
+            AlbumRating.given_by.is_(None),
             AlbumRating.mbid.in_(
                 select(NetworkAlbumRating.mbid).where(NetworkAlbumRating.server == server.key_id)
             ),

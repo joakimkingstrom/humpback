@@ -3,9 +3,12 @@ time (KINDS). For each pairing and each kind: whether this server takes it from 
 (off until an admin turns it on), whether it gives it to that one (on until an admin turns
 it off), what that server says it has, and how what it gave has checked out here.
 
-The kinds: the sound analysis (humpback.federation.friends_analysis), and what no source
-can be asked about: similar artists, styles, moods and popularity
-(humpback.federation.friends_words).
+The kinds: the sound analysis (humpback.federation.friends_analysis); what no source can
+be asked about: similar artists, styles, moods and popularity
+(humpback.federation.friends_words); and what sources have written about artists and
+albums and how they rate albums (humpback.federation.friends_texts). The last two go by
+keys: a summary of those a server gives, then signed packs of the ones asked for
+(`keys_summary`, `fetch_summary`, `signed_pack`, `read_pack`).
 
 What a paired server gave is kept under `giver(peer_id)`, where the open network's is
 kept under the giving server's key: so it outlasts the paired server changing its key,
@@ -16,23 +19,41 @@ ends (`forget_all`).
 
 from __future__ import annotations
 
+import base64
+import binascii
 import datetime as dt
+import hashlib
+import json
 from pathlib import Path
 from typing import Any
 
+import httpx
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback.db.models import NetworkAnalysis, PeerExchange
-from humpback.federation import metadata
+from humpback.db.models import NetworkAnalysis, Peer, PeerExchange
+from humpback.db.models.base import utcnow
+from humpback.federation import metadata, signing
+from humpback.federation.keys import OurKey
+from humpback.federation.pairing import PairingError
 
 ANALYSIS = "analysis"
 SAID = "said"  # similar artists, styles, moods and popularity
-KINDS = (ANALYSIS, SAID)
+TEXTS = "texts"  # biographies, reviews and albums' ratings
+KINDS = (ANALYSIS, SAID, TEXTS)
 GIVER = "peer:"
 STOP_AT = metadata.STOP_AT  # mismatches before a server can be stopped...
 STOP_SHARE = metadata.STOP_SHARE  # ...when they're more than this share of what was checked
 MOST_EVIDENCE = metadata.MOST_EVIDENCE
+MOST_PACK = 8_000_000  # characters of a pack, at most
+# What turned out wrong, for the problem shown when taking stops.
+WRONG = {
+    ANALYSIS: "tracks checked weren't what it said they sound like",
+    TEXTS: "texts held up against the source weren't what the source has",
+}
 
 
 def giver(peer_id: int) -> str:
@@ -109,6 +130,10 @@ async def forget(db: AsyncSession, data_dir: Path, peer_id: int, kind: str) -> i
         from humpback.federation import friends_words
 
         return await friends_words.forget(db, peer_id)
+    if kind == TEXTS:
+        from humpback.federation import friends_texts
+
+        return await friends_texts.forget(db, peer_id)
     return 0
 
 
@@ -157,9 +182,10 @@ def found_wrong(row: PeerExchange, evidence: dict[str, Any], now: dt.datetime) -
         return False
     if row.mismatches >= STOP_AT and row.mismatches > row.checked * STOP_SHARE:
         row.stopped_at = now
+        wrong = WRONG.get(row.kind, "things checked were wrong")
         row.problem = (
-            f"{row.mismatches} of the {row.checked} tracks checked weren't what it said they "
-            "sound like. What it gave is taken out, and nothing more is taken from it."
+            f"{row.mismatches} of the {row.checked} {wrong}. What it gave is taken out, and "
+            "nothing more is taken from it."
         )
         row.summary = row.summary_version = None
         row.asked = {}
@@ -182,6 +208,10 @@ async def held(db: AsyncSession, peer_id: int, kind: str) -> int:
         from humpback.federation import friends_words
 
         return await friends_words.filled(db, peer_id)
+    if kind == TEXTS:
+        from humpback.federation import friends_texts
+
+        return await friends_texts.held(db, peer_id)
     return 0
 
 
@@ -211,3 +241,104 @@ async def overview(db: AsyncSession, peer_id: int) -> list[dict[str, Any]]:
             }
         )
     return out
+
+
+# --- the kinds that go by keys: summaries and signed packs ----------------------------------
+
+
+def keys_summary(items: dict[str, Any], known: str | None) -> dict[str, Any]:
+    """A summary of the keys a server gives a paired server (a Bloom filter, as for metadata:
+    humpback.federation.metadata.summarise), with a version that changes whenever anything
+    given does (`items`: key → what changes with it). `known`: the version the asker has,
+    when nothing has changed since."""
+    text = json.dumps(sorted(items.items()), separators=(",", ":"))
+    version = hashlib.sha256(text.encode()).hexdigest()
+    if known == version:
+        return {"version": version, "same": True}
+    return {
+        "version": version,
+        "same": False,
+        "count": len(items),
+        "hashes": metadata.HASHES,
+        "bits": base64.b64encode(metadata.summarise(sorted(items))).decode(),
+    }
+
+
+class SummaryIn(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    version: str = Field(pattern=r"^[0-9a-f]{64}$")
+    same: bool = False
+    count: int = Field(default=0, ge=0, le=100_000_000)
+    hashes: int = Field(default=0, ge=0, le=32)
+    bits: str = Field(default="", max_length=metadata.MOST_SUMMARY * 2)
+
+
+async def fetch_summary(
+    http: httpx.AsyncClient, me: OurKey, peer: Peer, row: PeerExchange, path: str
+) -> bool:
+    """A paired server's summary of a kind, fetched again when it has changed (kept on
+    `row`). Whether it had. Raises PairingError when it can't be read."""
+    query = f"known={row.summary_version}" if row.summary_version and row.summary else ""
+    unreadable = PairingError(f"{peer.name} gave a summary that can't be read.")
+    try:
+        got = SummaryIn.model_validate(await metadata._ask(http, me, peer, path, query=query))
+        bits = base64.b64decode(got.bits, validate=True)
+    except (ValidationError, binascii.Error) as exc:
+        raise unreadable from exc
+    if got.same and row.summary:
+        return False
+    if len(bits) > metadata.MOST_SUMMARY or (got.count and (not bits or got.hashes < 1)):
+        raise unreadable
+    row.summary = bits if got.count else None
+    row.summary_hashes, row.summary_version = got.hashes, got.version
+    row.said = {"count": got.count}
+    return True
+
+
+def signed_pack(me: OurKey, signs: bytes, items: list[list[Any]]) -> dict[str, Any]:
+    """A pack for a paired server: one text, signed over `signs` and the text."""
+    text = json.dumps(
+        {"from": me.id, "made": utcnow().isoformat(), "items": items},
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return {"pack": text, "signature": signing.b64(me.private.sign(signs + text.encode()))}
+
+
+class PackIn(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    signer: str = Field(alias="from", max_length=64)
+    made: str = Field(max_length=40)
+    items: list[tuple[str, Any]]
+
+
+def read_pack[Pack: PackIn](peer: Peer, answer: Any, signs: bytes, model: type[Pack]) -> Pack:
+    """A pack as a paired server gave it, once the signature is the server's own (over
+    `signs` and the text) and it reads as `model`. Raises PairingError otherwise."""
+    unreadable = PairingError(f"{peer.name} gave a pack that can't be read.")
+    if not isinstance(answer, dict):
+        raise unreadable
+    body, signature = answer.get("pack"), answer.get("signature")
+    if not isinstance(body, str) or not isinstance(signature, str) or len(body) > MOST_PACK:
+        raise unreadable
+    try:
+        public = Ed25519PublicKey.from_public_bytes(signing.unb64(peer.public_key))
+        public.verify(signing.unb64(signature), signs + body.encode())
+    except (InvalidSignature, ValueError, binascii.Error) as exc:
+        raise PairingError(f"{peer.name} gave a pack it hadn't signed.") from exc
+    try:
+        read_ = model.model_validate_json(body)
+    except ValidationError as exc:
+        raise unreadable from exc
+    if read_.signer != peer.key_id:
+        raise unreadable
+    return read_
+
+
+def due(asked: dict[str, Any], name: str, again: dt.datetime) -> bool:
+    """Whether a bucket (`name` in a PeerExchange's `asked`) is to be asked for again."""
+    had = asked.get(name)
+    try:
+        return had is None or dt.datetime.fromisoformat(str(had)) < again
+    except ValueError:
+        return True
