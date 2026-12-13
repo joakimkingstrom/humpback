@@ -373,6 +373,7 @@ class SonicOwnDialNameOut(BaseModel):
     slug: str
     low: str
     high: str
+    preset: bool = Field(False, description="One every library has, not one the owner made.")
 
 
 class SonicStatusOut(BaseModel):
@@ -822,6 +823,7 @@ class SonicOwnDialOut(BaseModel):
     slug: str = Field(description="What the rounds and the rules know it by.")
     low: str
     high: str
+    preset: bool = Field(False, description="One every library has: it can't be taken away.")
     low_artists: list[SonicDialArtistOut]
     high_artists: list[SonicDialArtistOut]
     examples: int = Field(description="Tracks it started from, both ends together.")

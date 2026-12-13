@@ -229,6 +229,33 @@ const DIALS: Record<'heavy' | 'energy', DialWords> = {
     bottom: '…and the calmest',
   },
 }
+/** The ready-made dials' rounds, in words (the rest of what they are comes from the server). */
+const PRESET_WORDS: Record<string, DialWords> = {
+  bright: {
+    question: 'Which is brighter?',
+    about: 'Two tracks of any kind; say which is brighter: lighter, airier, more open. The other is the darker one.',
+    name: 'dark-to-bright',
+    more: 'Brighter',
+    top: 'The brightest in the whole library',
+    bottom: '…and the darkest',
+  },
+  electronic: {
+    question: 'Which is more electronic?',
+    about: 'Two tracks of any kind; say which is more electronic: synths, drum machines, programmed sounds rather than played instruments.',
+    name: 'acoustic-to-electronic',
+    more: 'More electronic',
+    top: 'The most electronic in the whole library',
+    bottom: '…and the most acoustic',
+  },
+  happy: {
+    question: 'Which is happier?',
+    about: 'Two tracks of any kind; say which is happier by what it sounds like, whatever the words are about.',
+    name: 'sad-to-happy',
+    more: 'Happier',
+    top: 'The happiest in the whole library',
+    bottom: '…and the saddest',
+  },
+}
 const CLIP_SECONDS = 20
 /** The most dials of its own a server has, and artists that stand for one end of one. */
 const MOST_DIALS = 8
@@ -379,6 +406,7 @@ export function SonicPart({ part }: { part: SonicPartName }) {
         {(['heavy', 'energy'] as const).map((d) => (
           <Heavier key={d} libraryId={active.id} dial={d} words={DIALS[d]} title={DIALS[d].question} collapsible={`sonic-train-${d}`} />
         ))}
+        <Presets libraryId={active.id} />
       </div>
     )
   if (part === 'dials')
@@ -663,6 +691,31 @@ function EndArtists({
   )
 }
 
+/** The three ready-made dials beside the two above: taught the same way. */
+function Presets({ libraryId }: { libraryId: number }) {
+  const dials = useOwnDials(libraryId)
+  return (
+    <>
+      {dials.isError && <Notice tone="error">{errorMessage(dials.error)}</Notice>}
+      {(dials.data ?? [])
+        .filter((d) => d.preset)
+        .map((d) => {
+          const words = PRESET_WORDS[d.slug] ?? ownWords(d)
+          return (
+            <Heavier
+              key={d.slug}
+              libraryId={libraryId}
+              dial={d.slug}
+              words={words}
+              title={words.question}
+              collapsible={`sonic-train-${d.slug}`}
+            />
+          )
+        })}
+    </>
+  )
+}
+
 /** What one of the server's own dials asks, in words. */
 function ownWords(dial: OwnDial): DialWords {
   const [low, high] = [dial.low.toLowerCase(), dial.high.toLowerCase()]
@@ -688,7 +741,7 @@ function OwnDials({ libraryId }: { libraryId: number }) {
   const [lowArtists, setLowArtists] = useState<PickedArtist[]>([])
   const [highArtists, setHighArtists] = useState<PickedArtist[]>([])
   const taken = new Set([...lowArtists, ...highArtists].map((a) => a.key))
-  const made = dials.data ?? []
+  const made = (dials.data ?? []).filter((d) => !d.preset)
   const ready = low.trim() !== '' && high.trim() !== '' && low.trim().toLowerCase() !== high.trim().toLowerCase()
   const ends = [
     { id: 'low', label: 'One end', hint: 'Dark', value: low, set: setLow, artists: lowArtists, setArtists: setLowArtists },
@@ -697,7 +750,7 @@ function OwnDials({ libraryId }: { libraryId: number }) {
   return (
     <>
       <Card
-        help="Make up a dial: name its two ends, and give each a few artists that sound like it if you like. With artists at both ends it has a first guess straight away; without, it gets one from the two names within a couple of hours. Your answers then teach it properly, as with the two on Model training."
+        help="Make up a dial: name its two ends, and give each a few artists that sound like it if you like. With artists at both ends it has a first guess straight away; without, it gets one from the two names within a couple of hours. Your answers then teach it properly, as with the ones on Dials presets."
         title="Dials of your own"
       >
         {dials.isError && <Notice tone="error">{errorMessage(dials.error)}</Notice>}

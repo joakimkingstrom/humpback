@@ -9,6 +9,10 @@ It can be started off from examples: a few artists that stand for each end. Some
 analysed tracks are kept as the dial's examples, and count as answers nobody gave ("each of
 these is more so than each of those"). That makes a first guess at once, before any round;
 real answers then teach it properly, and say how good it is.
+
+Three come ready-made with every library (PRESETS): dark to bright, acoustic to electronic,
+sad to happy. They're dials like the owner's own, with slugs that stay the same everywhere,
+start from the words at their ends, can't be taken away, and don't count towards MOST.
 """
 
 from __future__ import annotations
@@ -16,10 +20,17 @@ from __future__ import annotations
 import secrets
 
 from sqlalchemy import delete, func, select, text
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.db.models import SonicHeavierRound, SonicOwnDial, Track, TrackAnalysis
 
+# The dials every library has beside soft-to-heavy and calm-to-energetic: slug → its two ends.
+PRESETS: dict[str, tuple[str, str]] = {
+    "bright": ("Dark", "Bright"),
+    "electronic": ("Acoustic", "Electronic"),
+    "happy": ("Sad", "Happy"),
+}
 # The most dials a server has (what they're used in has to stay usable).
 MOST = 8
 # The most tracks that stand for one end (each pairs with each of the other end's).
@@ -29,6 +40,10 @@ ARTISTS = 10
 
 class TooMany(Exception):
     """The server has all the dials it can have."""
+
+
+class Preset(Exception):
+    """The dial is one every library has: it stays."""
 
 
 async def _examples(db: AsyncSession, library_id: int, artists: list[int]) -> list[str]:
@@ -62,12 +77,43 @@ async def _examples(db: AsyncSession, library_id: int, artists: list[int]) -> li
     return out
 
 
+async def _presets(db: AsyncSession, library_id: int) -> None:
+    """See that the library has the ready-made dials (it gets them the first time anything
+    asks for its dials)."""
+    made = await db.execute(
+        insert(SonicOwnDial)
+        .values(
+            [
+                {
+                    "library_id": library_id,
+                    "slug": slug,
+                    "low": low,
+                    "high": high,
+                    "low_artists": [],
+                    "high_artists": [],
+                    "low_examples": [],
+                    "high_examples": [],
+                    "state": {},
+                }
+                for slug, (low, high) in PRESETS.items()
+            ]
+        )
+        .on_conflict_do_nothing(index_elements=["library_id", "slug"])
+        .returning(SonicOwnDial.id)
+    )
+    if made.all():
+        await db.commit()
+
+
 async def dials(db: AsyncSession, library_id: int) -> list[SonicOwnDial]:
+    """The library's dials beside the two fixed ones: the ready-made ones first, then the
+    owner's own."""
+    await _presets(db, library_id)
     return list(
         await db.scalars(
             select(SonicOwnDial)
             .where(SonicOwnDial.library_id == library_id)
-            .order_by(SonicOwnDial.id)
+            .order_by(SonicOwnDial.slug.not_in(PRESETS), SonicOwnDial.id)
         )
     )
 
@@ -90,7 +136,7 @@ async def create(
 ) -> SonicOwnDial:
     """A new dial. Examples only count when both ends have some (one end alone says nothing
     about which way the dial runs). Raises TooMany."""
-    if len(await dials(db, library_id)) >= MOST:
+    if len([d for d in await dials(db, library_id) if d.slug not in PRESETS]) >= MOST:
         raise TooMany
     low_examples = await _examples(db, library_id, low_artists[:ARTISTS])
     high_examples = await _examples(db, library_id, high_artists[:ARTISTS])
@@ -118,7 +164,10 @@ async def create(
 
 
 async def remove(db: AsyncSession, library_id: int, slug: str) -> bool:
-    """Take a dial away, with everyone's answers for it and the tracks' places on it."""
+    """Take a dial away, with everyone's answers for it and the tracks' places on it.
+    Raises Preset for one every library has."""
+    if slug in PRESETS:
+        raise Preset
     dial = await find(db, library_id, slug)
     if dial is None:
         return False

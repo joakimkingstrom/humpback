@@ -34,11 +34,19 @@ export function useDials(libraryId: number | undefined, value: Partial<DialValue
 
 export type OwnDialInfo = { slug: string; label: string; positions: string[] }
 
-/** The server's own dials (made on the Sonic page) that are in use, as dials to turn: each
- * from its two ends' names. */
+/** The ready-made dials (every library has them), in words of their own. */
+const PRESETS: Record<string, Omit<OwnDialInfo, 'slug'>> = {
+  bright: { label: 'Brightness', positions: ['Very dark', 'Darker', 'Any', 'Brighter', 'Very bright'] },
+  electronic: { label: 'Electronic', positions: ['Very acoustic', 'More acoustic', 'Any', 'More electronic', 'Very electronic'] },
+  happy: { label: 'Mood', positions: ['Very sad', 'Sadder', 'Any', 'Happier', 'Very happy'] },
+}
+
+/** The dials beside the fixed ones that are in use, as dials to turn: the ready-made ones, and
+ * the server's own (made on the Sonic page), each from its two ends' names. */
 export function useOwnDials(libraryId: number | undefined): OwnDialInfo[] {
   const made = useSonicStatus(libraryId).data?.own_dials ?? []
   return made.map((d) => {
+    if (d.preset && PRESETS[d.slug]) return { slug: d.slug, ...PRESETS[d.slug] }
     const [l, h] = [d.low.toLowerCase(), d.high.toLowerCase()]
     return { slug: d.slug, label: `${d.low} to ${h}`, positions: [`Very ${l}`, `More ${l}`, 'Any', `More ${h}`, `Very ${h}`] }
   })

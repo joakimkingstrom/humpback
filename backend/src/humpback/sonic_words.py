@@ -23,6 +23,7 @@ import numpy as np
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from humpback import sonic_own
 from humpback.db.models import SonicOwnDial
 
 KIND = "dial"
@@ -36,11 +37,14 @@ TEMPLATES = ("{}", "{} music", "a {} song", "music that sounds {}", "a {} track"
 
 
 async def ends(db: AsyncSession) -> dict[str, tuple[str, str]]:
-    """Every dial's two ends, in words: the two everyone has, and each server's own (by
-    slug)."""
+    """Every dial's two ends, in words: the ones everyone has (the two fixed and the
+    ready-made), and each server's own (by slug)."""
     out = dict(FIXED)
+    out |= {slug: (low.lower(), high.lower()) for slug, (low, high) in sonic_own.PRESETS.items()}
     for slug, low, high in await db.execute(
-        select(SonicOwnDial.slug, SonicOwnDial.low, SonicOwnDial.high).order_by(SonicOwnDial.id)
+        select(SonicOwnDial.slug, SonicOwnDial.low, SonicOwnDial.high)
+        .where(SonicOwnDial.slug.not_in(sonic_own.PRESETS))
+        .order_by(SonicOwnDial.id)
     ):
         out[slug] = (low.strip().lower(), high.strip().lower())
     return out

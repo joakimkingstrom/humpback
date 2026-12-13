@@ -11,7 +11,7 @@ import numpy as np
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from humpback import sonic_dials, sonic_file, sonic_settings, sonic_words
+from humpback import sonic_dials, sonic_file, sonic_own, sonic_settings, sonic_words
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from tests.fakes import FakePlex
@@ -161,10 +161,15 @@ async def test_a_dials_first_guess_from_the_words_at_its_ends(
     asked = json.loads((tmp_path / "words.json").read_text())["dial"]
     assert asked["heavy|low|0"] == "soft" and asked["heavy|high|1"] == "heavy music"
     assert asked["energy|high|4"] == "a energetic track"
-    assert len(asked) == 2 * 2 * len(sonic_words.TEMPLATES)
+    assert asked["happy|low|1"] == "sad music" and asked["electronic|high|0"] == "electronic"
+    assert len(asked) == 5 * 2 * len(sonic_words.TEMPLATES)
     # Not worked out yet: no guess, no places.
     async with get_sessionmaker()() as db:
-        assert await sonic_dials.place(db, data_dir, library_id) == {"heavy": 0, "energy": 0}
+        assert await sonic_dials.place(db, data_dir, library_id) == {
+            "heavy": 0,
+            "energy": 0,
+            **dict.fromkeys(sonic_own.PRESETS, 0),
+        }
 
     # The analyser has worked out heavy's (soft sounds like Lucky, heavy like Paranoid Android).
     con = sqlite3.connect(path)

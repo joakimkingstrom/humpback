@@ -239,7 +239,11 @@ async def test_tracks_get_their_place_on_a_dial(
     monkeypatch.setattr(sonic_rounds, "taught", taught)
     data_dir = get_settings().data_dir
     async with get_sessionmaker()() as db:
-        assert await sonic_dials.place(db, data_dir, library_id) == {"heavy": 5, "energy": 0}
+        assert await sonic_dials.place(db, data_dir, library_id) == {
+            "heavy": 5,
+            "energy": 0,
+            **dict.fromkeys(sonic_own.PRESETS, 0),  # (the ready-made ones: no words yet)
+        }
         places = dict(
             (
                 await db.execute(
@@ -414,7 +418,14 @@ async def test_a_dial_of_your_own(app: FastAPI, plex: FakePlex, tmp_path: Path) 
     owner, sid = await owner_with_own_library(app)
     library_id = await _analysed(plex, tmp_path, {})
     url = f"/api/libraries/{sid}/sonic"
-    assert (await owner.get(f"{url}/dials")).json() == []
+    # (Three come ready-made with every library, and stay.)
+    ready = (await owner.get(f"{url}/dials")).json()
+    assert [(d["slug"], d["low"], d["high"], d["preset"]) for d in ready] == [
+        ("bright", "Dark", "Bright", True),
+        ("electronic", "Acoustic", "Electronic", True),
+        ("happy", "Sad", "Happy", True),
+    ]
+    assert (await owner.delete(f"{url}/dials/happy", headers=CSRF)).status_code == 409
     same = {"low": "Dark", "high": " dark "}
     assert (await post(owner, f"{url}/dials", json=same)).status_code == 422
 
@@ -446,10 +457,11 @@ async def test_a_dial_of_your_own(app: FastAPI, plex: FakePlex, tmp_path: Path) 
     # (Secret Song sounds just like Paranoid Android, so they share a place.)
     assert len(places) == 5 and places[300] == places[305]
     assert places[304] < min(places[301], places[303])
-    assert (await owner.get(f"{url}/dials")).json()[0]["placed"] == 5
+    mine = [d for d in (await owner.get(f"{url}/dials")).json() if not d["preset"]]
+    assert [d["placed"] for d in mine] == [5]
     # In use: the playlist builder's dials have it from the status (anyone's, not the owner's).
     assert (await owner.get(url)).json()["own_dials"] == [
-        {"slug": slug, "low": "Dark", "high": "Bright"}
+        {"slug": slug, "low": "Dark", "high": "Bright", "preset": False}
     ]
 
     # It has rounds of its own, asked of any kind of music.
@@ -475,7 +487,8 @@ async def test_a_dial_of_your_own(app: FastAPI, plex: FakePlex, tmp_path: Path) 
     # Taken away: its answers and the tracks' places go with it.
     assert (await owner.delete(f"{url}/dials/{slug}", headers=CSRF)).status_code == 204
     assert (await owner.delete(f"{url}/dials/{slug}", headers=CSRF)).status_code == 404
-    assert len((await owner.get(f"{url}/dials")).json()) == sonic_own.MOST - 1
+    left = (await owner.get(f"{url}/dials")).json()
+    assert len([d for d in left if not d["preset"]]) == sonic_own.MOST - 1
     async with get_sessionmaker()() as db:
         assert await db.scalar(text("SELECT count(*) FROM sonic_heavier_rounds")) == 0
         assert (

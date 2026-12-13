@@ -20121,6 +20121,12 @@ export interface components {
             low: string;
             /** High */
             high: string;
+            /**
+             * Preset
+             * @description One every library has, not one the owner made.
+             * @default false
+             */
+            preset: boolean;
         };
         /** SonicOwnDialOut */
         SonicOwnDialOut: {
@@ -20133,6 +20139,12 @@ export interface components {
             low: string;
             /** High */
             high: string;
+            /**
+             * Preset
+             * @description One every library has: it can't be taken away.
+             * @default false
+             */
+            preset: boolean;
             /** Low Artists */
             low_artists: components["schemas"]["SonicDialArtistOut"][];
             /** High Artists */

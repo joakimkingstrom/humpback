@@ -175,7 +175,9 @@ async def sonic_status(library_id: int, db: DbDep, user: UserDep) -> SonicStatus
         problem=found.problem,
         dials=[d for d in sonic_rounds.DIALS if ((found.dials or {}).get(d) or {}).get("placed")],
         own_dials=[
-            SonicOwnDialNameOut(slug=d.slug, low=d.low, high=d.high)
+            SonicOwnDialNameOut(
+                slug=d.slug, low=d.low, high=d.high, preset=d.slug in sonic_own.PRESETS
+            )
             for d in await sonic_own.dials(db, us.library_id)
             if (d.state or {}).get("placed")
         ],
@@ -480,6 +482,7 @@ async def _own_out(db: AsyncSession, library_id: int, dials: list[SonicOwnDial])
             slug=d.slug,
             low=d.low,
             high=d.high,
+            preset=d.slug in sonic_own.PRESETS,
             low_artists=artists(d.low_artists),
             high_artists=artists(d.high_artists),
             examples=len(d.low_examples) + len(d.high_examples),
@@ -530,7 +533,13 @@ async def make_own_dial(library_id: int, body: SonicOwnDialIn, db: DbDep, user: 
 async def drop_own_dial(library_id: int, slug: str, db: DbDep, user: UserDep) -> None:
     """Take a dial away, with everyone's answers for it and the tracks' places on it."""
     us = await _owner(db, user, library_id)
-    if not await sonic_own.remove(db, us.library_id, slug):
+    try:
+        found = await sonic_own.remove(db, us.library_id, slug)
+    except sonic_own.Preset:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Every library has this dial: it can't be taken away"
+        ) from None
+    if not found:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such dial")
 
 

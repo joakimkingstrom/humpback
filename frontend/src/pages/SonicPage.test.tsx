@@ -297,6 +297,33 @@ it('asks which is more energetic, for the other dial', async () => {
   expect(posted.filter((p) => p.path === '/api/libraries/1/sonic/heavier/next?dial=heavy')).toHaveLength(0)
 })
 
+it('has the ready-made dials beside the two, taught the same way and not among your own', async () => {
+  own = [
+    {
+      slug: 'happy',
+      low: 'Sad',
+      high: 'Happy',
+      preset: true,
+      low_artists: [],
+      high_artists: [],
+      examples: 0,
+      answers: 0,
+      placed: 0,
+      agreement: null,
+      guess: false,
+    },
+  ]
+  show()
+  const title = await screen.findByText('Which is happier?')
+  const card = title.closest('section')!
+  fireEvent.click(title)
+  fireEvent.click(within(card).getByRole('button', { name: 'Start' }))
+  expect(await within(card).findByText('Portishead · Glory Box')).toBeInTheDocument()
+  expect(within(card).getAllByRole('button', { name: 'Happier' })).toHaveLength(2)
+  expect(posted.filter((p) => p.path === '/api/libraries/1/sonic/heavier/next?dial=happy')).toHaveLength(1)
+  expect(screen.queryByRole('button', { name: 'Delete the Sad to Happy dial' })).not.toBeInTheDocument()
+})
+
 it('says when a dial is a first guess from the words at its ends', async () => {
   dial = { ...dial, guess: true, guess_from: 'words', placed: 1000, answers: 0, decided: 0, heaviest: [track(300, 'Radiohead', 'Lucky')] }
   show()
