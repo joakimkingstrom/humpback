@@ -821,7 +821,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
         {
           kind: 'number_one',
           year: 2006,
-          text: 'Walk on the Mild Side',
+          text: 'Monday Evening',
           artist: ARTISTS[0],
           chart: 'billboard',
           link: null,

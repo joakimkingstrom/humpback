@@ -19,7 +19,7 @@ afterEach(() => {
 const item = {
   item_id: 1,
   item_key: 300,
-  title: 'Walk on the Mild Side',
+  title: 'Monday Evening',
   artist: 'Satin Tube',
   album: 'Grate Slowly and See',
   thumb: null,
@@ -52,7 +52,7 @@ it('shows what the player plays, then karaoke, as the player tells it', async ()
       }),
     )
   say({})
-  expect(await screen.findByText('Walk on the Mild Side')).toBeTruthy()
+  expect(await screen.findByText('Monday Evening')).toBeTruthy()
   expect(screen.getByText('Satin Tube · Grate Slowly and See')).toBeTruthy()
   say({ karaoke: { mode: 'karaoke', lines, byWord: false, nudge: 0, size: 1 } })
   expect(await screen.findByText('Took the long way round')).toBeTruthy()

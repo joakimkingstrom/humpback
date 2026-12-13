@@ -483,7 +483,7 @@ const RAW: [string, string, number, string, string[], keyof typeof COVERS][] = [
     1967,
     'Art Rock',
     [
-      'Walk on the Mild Side',
+      'Monday Evening',
       'Sunday Afternoon',
       'Waiting for My Plumber',
       'Pale Green Eyes',
@@ -690,6 +690,6 @@ export const LYRICS = [
   'Bought a zucchini and a brand new mop',
   'Nobody hurried and nobody fell',
   'The kettle was singing, the cat sang as well',
-  'Hey babe, take a walk on the mild side',
+  'Monday evening, nothing much on',
   "Mind the puddles, there's plenty of time",
 ]
