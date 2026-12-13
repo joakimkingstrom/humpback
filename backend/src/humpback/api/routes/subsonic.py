@@ -25,11 +25,12 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import app_passwords, own_library, own_playlists, own_plays, sonic_file
+from humpback import app_passwords, own_library, own_playlists, own_plays, sharing, sonic_file
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep
 from humpback.api.middleware import RateLimiter
 from humpback.api.ratelimit import _client_key
 from humpback.api.routes import shared_libraries
+from humpback.api.routes import sharing as sharing_routes
 from humpback.api.routes.auth import load_preferences
 from humpback.api.routes.player import _file_lyrics, stream_converted, stream_file
 from humpback.api.routes.previews import visible_track
@@ -37,11 +38,15 @@ from humpback.config import Settings
 from humpback.db import release
 from humpback.db.models import (
     Album,
+    AppPlayQueue,
     Artist,
+    Bookmark,
     FileScan,
     ItemTag,
     LibraryConnection,
     OwnPlaylist,
+    OwnQueue,
+    ShareLink,
     Tag,
     Track,
     TrackAnalysis,
@@ -58,7 +63,7 @@ from humpback.player.guest_dj import evenly
 from humpback.player.own_ears import KIND, OwnEars
 from humpback.plex.server import client_for
 from humpback.ratings.service import NotRateable, set_rating
-from humpback.security.crypto import TokenCipher, token_cipher
+from humpback.security.crypto import DecryptionError, TokenCipher, token_cipher
 from humpback.subsonic import shapes
 from humpback.subsonic.respond import Failed, answer
 from humpback.subsonic.shapes import STAR, Reader, ident, parse, sort_key, stamp
@@ -69,6 +74,7 @@ router = APIRouter(prefix="/rest", include_in_schema=False)
 EXTENSIONS = [
     {"name": "apiKeyAuthentication", "versions": [1]},
     {"name": "formPost", "versions": [1]},
+    {"name": "indexBasedQueue", "versions": [1]},
     {"name": "songLyrics", "versions": [1]},
     {"name": "sonicSimilarity", "versions": [1]},
 ]
@@ -87,6 +93,7 @@ class Call:
     params: dict[str, list[str]]
     user: User
     conn: LibraryConnection
+    cipher: TokenCipher
 
     @property
     def reader(self) -> Reader:
@@ -223,7 +230,7 @@ async def call(
         if handler is None:
             raise Failed(0, f"Humpback doesn't do {name}.")
         conn = await _connection(db, user)
-        out = await handler(Call(request, db, settings, http, params, user, conn))
+        out = await handler(Call(request, db, settings, http, params, user, conn, cipher))
     except Failed as failed:
         return answer(None, fmt, callback, failed)
     except HTTPException as exc:
@@ -301,11 +308,6 @@ async def now_playing(c: Call) -> dict[str, Any]:
     return {"nowPlaying": {}}
 
 
-@method("getBookmarks")
-async def bookmarks(c: Call) -> dict[str, Any]:
-    return {"bookmarks": {}}
-
-
 @method("getPodcasts", "getNewestPodcasts")
 async def podcasts(c: Call) -> dict[str, Any]:
     return {"podcasts": {}}
@@ -314,16 +316,6 @@ async def podcasts(c: Call) -> dict[str, Any]:
 @method("getInternetRadioStations")
 async def radio_stations(c: Call) -> dict[str, Any]:
     return {"internetRadioStations": {}}
-
-
-@method("getShares")
-async def shares(c: Call) -> dict[str, Any]:
-    return {"shares": {}}
-
-
-@method("getPlayQueue")
-async def play_queue(c: Call) -> None:
-    return None  # (none saved: the protocol's answer for that is an empty one)
 
 
 # --- browsing -------------------------------------------------------------------------------
@@ -863,6 +855,254 @@ async def update_playlist(c: Call) -> None:
 async def delete_playlist(c: Call) -> None:
     _, key = parse(c.need("id"), "playlist")
     await own_playlists.delete(c.db, c.library_id, c.user.id, key, c.settings.data_dir)
+    await c.db.commit()
+
+
+# --- the play queue, bookmarks and shares -------------------------------------------------------
+
+
+async def _the_queue(c: Call) -> tuple[list[int], int | None, int, dt.datetime, str] | None:
+    """The queue to carry on with: the one an app saved, or the one last played in Humpback's
+    own player if that's newer. Its tracks, which is playing (an index), how far into it, when
+    and by what. None: neither."""
+    saved = await c.db.get(AppPlayQueue, (c.user.id, c.library_id))
+    own = await c.db.scalar(
+        select(OwnQueue)
+        .where(OwnQueue.user_id == c.user.id, OwnQueue.library_id == c.library_id)
+        .order_by(OwnQueue.used_at.desc())
+        .limit(1)
+    )
+    if own is not None and own.items and (saved is None or own.used_at > saved.changed_at):
+        playing = own.playing or {}
+        item = playing.get("item", own.selected_item_id)
+        ids = [int(i) for i, _ in own.items]
+        at = ids.index(item) if item in ids else None
+        position = int(playing.get("at_ms") or 0) if at is not None else 0
+        return [int(t) for _, t in own.items], at, position, own.used_at, "Humpback"
+    if saved is None:
+        return None
+    keys = [int(k) for k in saved.item_keys]
+    return keys, saved.current, saved.position_ms, saved.changed_at, saved.changed_by or ""
+
+
+async def _queue_answer(c: Call, by_index: bool) -> dict[str, Any] | None:
+    found = await _the_queue(c)
+    if found is None:
+        return None  # (none saved: the protocol's answer for that is an empty one)
+    keys, at, position, changed, by = found
+    songs = await shapes.songs_by_keys(c.reader, keys)
+    # (Tracks gone since are left out: the playing one is found again among the rest.)
+    seen = {song["id"] for song in songs}
+    if at is not None and 0 <= at < len(keys) and f"tr-{keys[at]}" in seen:
+        at = sum(1 for k in keys[:at] if f"tr-{k}" in seen)
+    else:
+        at = None
+    out: dict[str, Any] = {
+        "entry": songs,
+        "position": position if at is not None else 0,
+        "username": c.user.username,
+        "changed": stamp(changed),
+        "changedBy": by,
+    }
+    if by_index:
+        out["currentIndex"] = at
+        return {"playQueueByIndex": out}
+    out["current"] = songs[at]["id"] if at is not None else None
+    return {"playQueue": out}
+
+
+async def _save_queue(c: Call, keys: list[int], at: int | None) -> None:
+    position = c.number("position", 0)
+    if not keys:  # (an empty queue: what was saved is let go)
+        saved = await c.db.get(AppPlayQueue, (c.user.id, c.library_id))
+        if saved is not None:
+            await c.db.delete(saved)
+        await c.db.commit()
+        return
+    if at is not None and not 0 <= at < len(keys):
+        raise Failed(10, "currentIndex is outside the queue")
+    row = await c.db.get(AppPlayQueue, (c.user.id, c.library_id))
+    if row is None:
+        row = AppPlayQueue(user_id=c.user.id, library_id=c.library_id)
+        c.db.add(row)
+    row.item_keys = keys
+    row.current = at
+    row.position_ms = position
+    row.changed_by = (c.get("c") or "")[:100] or None
+    row.changed_at = utcnow()
+    await c.db.commit()
+
+
+@method("getPlayQueue")
+async def play_queue(c: Call) -> dict[str, Any] | None:
+    return await _queue_answer(c, by_index=False)
+
+
+@method("getPlayQueueByIndex")
+async def play_queue_by_index(c: Call) -> dict[str, Any] | None:
+    return await _queue_answer(c, by_index=True)
+
+
+@method("savePlayQueue")
+async def save_play_queue(c: Call) -> None:
+    keys = _tracks(c.every("id"))
+    current = c.get("current")
+    at = None
+    if current and keys:
+        playing = parse(current, "track")[1]
+        if playing not in keys:
+            raise Failed(10, "current isn't in the queue")
+        at = keys.index(playing)
+    await _save_queue(c, keys, at)
+
+
+@method("savePlayQueueByIndex")
+async def save_play_queue_by_index(c: Call) -> None:
+    keys = _tracks(c.every("id"))
+    index = c.get("currentIndex")
+    await _save_queue(c, keys, c.number("currentIndex", 0) if index not in (None, "") else None)
+
+
+@method("getBookmarks")
+async def bookmarks(c: Call) -> dict[str, Any]:
+    rows = list(
+        await c.db.scalars(
+            select(Bookmark)
+            .where(Bookmark.user_id == c.user.id, Bookmark.library_id == c.library_id)
+            .order_by(Bookmark.changed_at.desc())
+        )
+    )
+    songs = {s["id"]: s for s in await shapes.songs_by_keys(c.reader, [r.item_key for r in rows])}
+    return {
+        "bookmarks": {
+            "bookmark": [
+                {
+                    "position": row.position_ms,
+                    "username": c.user.username,
+                    "comment": row.comment,
+                    "created": stamp(row.created_at),
+                    "changed": stamp(row.changed_at),
+                    "entry": songs[f"tr-{row.item_key}"],
+                }
+                for row in rows
+                if f"tr-{row.item_key}" in songs
+            ]
+        }
+    }
+
+
+@method("createBookmark")
+async def create_bookmark(c: Call) -> None:
+    """A place in a track to come back to (one a track: a new one takes its place)."""
+    _, key = parse(c.need("id"), "track")
+    await _song(c, key)  # (one the person can see)
+    position = c.number("position", 0)
+    row = await c.db.get(Bookmark, (c.user.id, c.library_id, key))
+    if row is None:
+        row = Bookmark(user_id=c.user.id, library_id=c.library_id, item_key=key)
+        c.db.add(row)
+    row.position_ms = position
+    row.comment = c.get("comment") or None
+    row.changed_at = utcnow()
+    await c.db.commit()
+
+
+@method("deleteBookmark")
+async def delete_bookmark(c: Call) -> None:
+    _, key = parse(c.need("id"), "track")
+    row = await c.db.get(Bookmark, (c.user.id, c.library_id, key))
+    if row is not None:
+        await c.db.delete(row)
+        await c.db.commit()
+
+
+def _expiry(c: Call) -> dt.datetime | None:
+    """`expires` (milliseconds since 1970), or None: never."""
+    ms = c.number("expires", 0)
+    return dt.datetime.fromtimestamp(ms / 1000, dt.UTC) if ms else None
+
+
+async def _links_on(c: Call) -> sharing.SharingSettings:
+    if not await sharing_routes.links_on(c.db, c.settings):
+        raise Failed(50, "Public links are off on this server.")
+    return await sharing.get_settings(c.db)
+
+
+async def _share(c: Call, link: ShareLink, chosen: sharing.SharingSettings) -> dict[str, Any]:
+    try:
+        url = sharing_routes.link_address(
+            chosen, c.settings, sharing.open_token(c.cipher, link.token_enc)
+        )
+    except DecryptionError:
+        url = None
+    tracks = await sharing_routes.shared_tracks(c.db, link, c.conn)
+    return {
+        "id": str(link.id),
+        "url": url,
+        "description": link.title,
+        "username": c.user.username,
+        "created": stamp(link.created_at),
+        "expires": stamp(link.expires_at),
+        "lastVisited": stamp(link.last_opened_at),
+        "visitCount": link.opens,
+        "entry": await shapes.songs_by_keys(c.reader, [t.item_key for t in tracks]),
+    }
+
+
+async def _my_share(c: Call) -> ShareLink:
+    value = c.need("id")
+    link = await c.db.get(ShareLink, int(value)) if value.isdigit() else None
+    if link is None or link.user_id != c.user.id or link.revoked_at is not None:
+        raise Failed(70, "No such share")
+    return link
+
+
+@method("getShares")
+async def shares(c: Call) -> dict[str, Any]:
+    """The person's public links still working (Humpback's own: Settings → You → Links)."""
+    chosen = await _links_on(c)
+    now = dt.datetime.now(dt.UTC)
+    links = await c.db.scalars(
+        select(ShareLink)
+        .where(
+            ShareLink.user_id == c.user.id,
+            ShareLink.connection_id == c.conn.id,
+            ShareLink.revoked_at.is_(None),
+            ShareLink.expires_at.is_(None) | (ShareLink.expires_at > now),
+        )
+        .order_by(ShareLink.created_at.desc())
+    )
+    return {"shares": {"share": [await _share(c, link, chosen) for link in links.all()]}}
+
+
+@method("createShare")
+async def create_share(c: Call) -> dict[str, Any]:
+    """A public link to one album or one track (Humpback's links are of one thing; the
+    description isn't kept: a link is called what it shares)."""
+    chosen = await _links_on(c)
+    ids = c.every("id")
+    if len(ids) != 1:
+        raise Failed(0, "Humpback shares one album or one track at a time.")
+    kind, key = parse(ids[0], "track", "album")
+    link = await sharing_routes.link_to(c.db, c.user, c.conn, kind, key, _expiry(c), c.cipher)
+    await c.db.commit()
+    return {"shares": {"share": [await _share(c, link, chosen)]}}
+
+
+@method("updateShare")
+async def update_share(c: Call) -> None:
+    """When it ends (the description isn't kept)."""
+    await _links_on(c)
+    link = await _my_share(c)
+    if c.get("expires") is not None:
+        link.expires_at = _expiry(c)
+    await c.db.commit()
+
+
+@method("deleteShare")
+async def delete_share(c: Call) -> None:
+    link = await _my_share(c)
+    link.revoked_at = utcnow()
     await c.db.commit()
 
 

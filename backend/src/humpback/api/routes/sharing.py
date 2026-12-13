@@ -168,18 +168,12 @@ async def make_share(
         songs = await mix_songs(db, user, conn, body.kind, body.songs, body.look.side_a)
         picture = await mix_picture(body.picture) if body.picture else None
         title, subtitle = body.look.title, body.look.note or None
-    elif body.kind == "album":
-        state, cond, where = visible(Album, user.id, conn)
-        album = await db.scalar(
-            select(Album).join(state, cond).where(*where, Album.item_key == body.item_key)
-        )
-        if album is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "Album not found")
-        title, subtitle = album.title, await _artist(db, conn.library_id, album.artist_item_key)
     else:
-        track = await visible_track(db, user, conn, body.item_key)
-        title = track.title
-        subtitle = track.original_title or await _artist(db, conn.library_id, track.artist_item_key)
+        link = await link_to(
+            db, user, conn, body.kind, body.item_key, sharing.expires_at(body.expiry), cipher
+        )
+        await db.commit()
+        return _share_out(link, user.username, cipher)
     token = sharing.new_token()
     link = ShareLink(
         token_hash=sharing.token_hash(token),
@@ -198,6 +192,57 @@ async def make_share(
     db.add(link)
     await db.commit()
     return _share_out(link, user.username, cipher)
+
+
+async def links_on(db: AsyncSession, settings: Settings) -> bool:
+    """Public links are on (and the app has an https address for them)."""
+    return _out(settings, await sharing.get_settings(db)).enabled
+
+
+def link_address(db_settings: sharing.SharingSettings, settings: Settings, token: str) -> str:
+    """A link's address, on the address chosen for links."""
+    address = _out(settings, db_settings).address or ""
+    return f"{address.rstrip('/')}/s/{token}"
+
+
+async def link_to(
+    db: AsyncSession,
+    user: User,
+    conn: LibraryConnection,
+    kind: str,
+    item_key: int,
+    expires_at: dt.datetime | None,
+    cipher: TokenCipher,
+) -> ShareLink:
+    """A new public link to an album or a track the person can see (added, not committed).
+    404 when there's none such."""
+    if kind == "album":
+        state, cond, where = visible(Album, user.id, conn)
+        album = await db.scalar(
+            select(Album).join(state, cond).where(*where, Album.item_key == item_key)
+        )
+        if album is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Album not found")
+        title, subtitle = album.title, await _artist(db, conn.library_id, album.artist_item_key)
+    else:
+        track = await visible_track(db, user, conn, item_key)
+        title = track.title
+        subtitle = track.original_title or await _artist(db, conn.library_id, track.artist_item_key)
+    token = sharing.new_token()
+    link = ShareLink(
+        token_hash=sharing.token_hash(token),
+        token_enc=sharing.seal_token(cipher, token),
+        user_id=user.id,
+        connection_id=conn.id,
+        kind="album" if kind == "album" else "song",
+        item_key=item_key,
+        title=title,
+        subtitle=subtitle,
+        expires_at=expires_at,
+    )
+    db.add(link)
+    await db.flush()
+    return link
 
 
 async def mix_songs(
@@ -332,7 +377,7 @@ async def _live(
     return link, conn
 
 
-async def _tracks(db: AsyncSession, link: ShareLink, conn: LibraryConnection) -> list[Track]:
+async def shared_tracks(db: AsyncSession, link: ShareLink, conn: LibraryConnection) -> list[Track]:
     """Its songs, as its maker can see them (an album's in order, a mix's as it was made)."""
     state, cond, where = visible(Track, link.user_id, conn)
     if link.songs is not None:
@@ -356,7 +401,7 @@ async def public_share(
     token: str, request: Request, response: Response, db: DbDep, settings: SettingsDep
 ) -> PublicShareOut:
     link, conn = await _live(db, settings, token)
-    tracks = await _tracks(db, link, conn)
+    tracks = await shared_tracks(db, link, conn)
     if not tracks:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This link doesn't work any more")
     # Opened: for its maker's numbers (who by country, not by address).
@@ -510,7 +555,7 @@ async def public_stream(
     bandwidth a day."""
     link, conn = await _live(db, settings, token)
     limits = await sharing.get_settings(db)
-    tracks = await _tracks(db, link, conn)
+    tracks = await shared_tracks(db, link, conn)
     if not 0 <= n < len(tracks):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such track")
     if sharing.over_bandwidth(link, limits.bandwidth_mb):

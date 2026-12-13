@@ -155,6 +155,40 @@ class OwnQueue(Base):
     used_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
 
 
+class AppPlayQueue(Base):
+    """The play queue an app saved over the Subsonic API (savePlayQueue): one a person, to
+    carry on with on another device. Humpback's own player keeps its queues as OwnQueues."""
+
+    __tablename__ = "app_play_queues"
+    __table_args__ = (PrimaryKeyConstraint("user_id", "library_id"),)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    # The tracks in the order they play (one may be in it twice), which is playing (its place
+    # in them), and how far into it.
+    item_keys: Mapped[list[Any]] = mapped_column(JSONB, default=list)
+    current: Mapped[int | None] = mapped_column(BigInteger)
+    position_ms: Mapped[int] = mapped_column(BigInteger, default=0)
+    changed_by: Mapped[str | None] = mapped_column(String(100))  # the app that saved it
+    changed_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
+
+
+class Bookmark(Base):
+    """A place in a track to come back to (the Subsonic API's bookmarks: for audiobooks and
+    long mixes), with a note."""
+
+    __tablename__ = "bookmarks"
+    __table_args__ = (PrimaryKeyConstraint("user_id", "library_id", "item_key"),)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    item_key: Mapped[int] = mapped_column(BigInteger)
+    position_ms: Mapped[int] = mapped_column(BigInteger)
+    comment: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
+    changed_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
+
+
 class Collection(Base):
     """A collection: albums, artists or tracks of a library picked by hand, in an order,
     made in the app (humpback.own_collections). Everyone using the library sees it; its

@@ -333,6 +333,108 @@ async def test_playlists_are_each_persons_own(
     assert (await rest.failed("getPlaylist", id=playlist["id"]))["code"] == 70
 
 
+async def test_the_play_queue_carries_on_from_one_device_to_another(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    import datetime as dt
+
+    from humpback.db.models import OwnQueue, User
+
+    owner, _, sid = await _library(app, plex, folder)
+    rest = Rest(owner, *await _app_password(owner))
+    keys = await _keys(sid)
+    karma, glory, android = (
+        f"tr-{keys[t]}" for t in ("Karma Police", "Glory Box", "Paranoid Android")
+    )
+    assert "playQueue" not in await rest.ok("getPlayQueue")  # (nothing saved yet)
+
+    await rest.ok("savePlayQueue", id=[karma, glory, karma], current=glory, position=81_000)
+    queue = (await rest.ok("getPlayQueue"))["playQueue"]
+    assert [e["id"] for e in queue["entry"]] == [karma, glory, karma]
+    assert (queue["current"], queue["position"], queue["changedBy"]) == (glory, 81_000, "tests")
+    by_index = (await rest.ok("getPlayQueueByIndex"))["playQueueByIndex"]
+    assert (by_index["currentIndex"], by_index["position"]) == (1, 81_000)
+    await rest.ok("savePlayQueueByIndex", id=[karma, glory, karma], currentIndex=2, position=5)
+    assert (await rest.ok("getPlayQueueByIndex"))["playQueueByIndex"]["currentIndex"] == 2
+    assert (await rest.failed("savePlayQueueByIndex", id=[karma], currentIndex=3))["code"] == 10
+
+    # Played on in Humpback's own player since: that's the one to carry on with.
+    async with get_sessionmaker()() as db:
+        owner_id = await db.scalar(select(User.id).limit(1))
+        assert owner_id is not None
+        db.add(
+            OwnQueue(
+                library_id=sid,
+                user_id=owner_id,
+                items=[[1, keys["Paranoid Android"]], [2, keys["Karma Police"]]],
+                selected_item_id=2,
+                playing={"item": 2, "track": keys["Karma Police"], "at_ms": 12_000},
+                used_at=dt.datetime.now(dt.UTC) + dt.timedelta(minutes=1),
+            )
+        )
+        await db.commit()
+    queue = (await rest.ok("getPlayQueue"))["playQueue"]
+    assert [e["id"] for e in queue["entry"]] == [android, karma]
+    assert (queue["current"], queue["position"], queue["changedBy"]) == (karma, 12_000, "Humpback")
+
+
+async def test_bookmarks(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    owner, _, sid = await _library(app, plex, folder)
+    rest = Rest(owner, *await _app_password(owner))
+    glory = f"tr-{(await _keys(sid))['Glory Box']}"
+    assert (await rest.ok("getBookmarks"))["bookmarks"].get("bookmark", []) == []
+    await rest.ok("createBookmark", id=glory, position=95_000, comment="The drop")
+    await rest.ok("createBookmark", id=glory, position=120_000)  # (one a track)
+    marks = (await rest.ok("getBookmarks"))["bookmarks"]["bookmark"]
+    assert [(m["entry"]["id"], m["position"], m.get("comment")) for m in marks] == [
+        (glory, 120_000, None)
+    ]
+    assert (await rest.failed("createBookmark", id="tr-999999", position=1))["code"] == 70
+    await rest.ok("deleteBookmark", id=glory)
+    assert (await rest.ok("getBookmarks"))["bookmarks"].get("bookmark", []) == []
+
+
+async def test_shares_are_humpbacks_public_links(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    from humpback import origins
+
+    owner, _, sid = await _library(app, plex, folder)
+    rest = Rest(owner, *await _app_password(owner))
+    keys = await _keys(sid)
+    glory = f"tr-{keys['Glory Box']}"
+    assert (await rest.failed("getShares"))["code"] == 50  # (public links are off)
+    origins.add("https://music.example.org")
+    try:
+        on = {"enabled": True, "expiry": "never", "bandwidth_mb": 2000}
+        assert (await owner.put("/api/admin/sharing", json=on, headers=CSRF)).status_code == 200
+        made = (await rest.ok("createShare", id=glory, expires=4_102_444_800_000))["shares"]
+        share = made["share"][0]
+        assert share["url"].startswith("https://music.example.org/s/")
+        assert share["description"] == "Glory Box" and share["expires"].startswith("2100-01-01")
+        assert [e["id"] for e in share["entry"]] == [glory]
+        # The same link in Humpback's own list, and the other way round.
+        assert [s["title"] for s in (await owner.get("/api/shares")).json()] == ["Glory Box"]
+        listed = (await rest.ok("getShares"))["shares"]["share"]
+        assert [s["id"] for s in listed] == [share["id"]]
+        assert (await rest.failed("createShare", id=[glory, glory]))["code"] == 0
+        await rest.ok("updateShare", id=share["id"], expires=0)
+        assert "expires" not in (await rest.ok("getShares"))["shares"]["share"][0]
+        await rest.ok("deleteShare", id=share["id"])
+        assert (await rest.ok("getShares"))["shares"].get("share", []) == []
+        assert (await owner.get("/api/shares")).json() == []
+    finally:
+        origins.forget()
+
+
 async def test_without_a_music_folder_theres_nothing_for_other_apps(
     app: FastAPI, plex: FakePlex
 ) -> None:
