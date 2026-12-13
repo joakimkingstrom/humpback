@@ -42,7 +42,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import GigRecord, LiveSharing, LiveShow, OpenServer
 from humpback.db.models.base import utcnow
-from humpback.federation import signing, standing
+from humpback.federation import keys, open_network, signing, standing
 from humpback.federation.keys import OurKey
 from humpback.live.events import Event, Performer
 from humpback.sync.parse import normalise_artist
@@ -160,7 +160,7 @@ async def make(db: AsyncSession, me: OurKey, now: dt.datetime | None = None) -> 
     gigs = await shared(db, now.date()) if await is_on(db) else []
     # The same as the one kept, and that one made lately: it stands (other servers hold
     # it already, and would only be given it again).
-    had = await get_instance_value(db, OWN_KEY)
+    had = await get_instance_value(db, keys.slot(OWN_KEY, me))
     if isinstance(had, dict) and had.get("from") == me.id and isinstance(had.get("record"), str):
         try:
             same = json.loads(had["record"]).get("gigs") == gigs
@@ -169,7 +169,7 @@ async def make(db: AsyncSession, me: OurKey, now: dt.datetime | None = None) -> 
             same = recent = False
         if same and recent:
             had = {**had, "looked": now.isoformat()}
-            await put_instance_value(db, OWN_KEY, had)
+            await put_instance_value(db, keys.slot(OWN_KEY, me), had)
             return had
     body = json.dumps(
         {"from": me.id, "made": now.isoformat(), "gigs": gigs},
@@ -185,7 +185,7 @@ async def make(db: AsyncSession, me: OurKey, now: dt.datetime | None = None) -> 
         "from": me.id,
         "gigs": len(gigs),
     }
-    await put_instance_value(db, OWN_KEY, kept)
+    await put_instance_value(db, keys.slot(OWN_KEY, me), kept)
     return kept
 
 
@@ -193,7 +193,7 @@ async def own(db: AsyncSession, me: OurKey, now: dt.datetime | None = None) -> d
     """This server's record: the one kept, looked at again when that was an hour ago, it
     was made with another key, or somebody changed what they share (`changed`)."""
     now = now or utcnow()
-    kept = await get_instance_value(db, OWN_KEY)
+    kept = await get_instance_value(db, keys.slot(OWN_KEY, me))
     if isinstance(kept, dict) and kept.get("from") == me.id and isinstance(kept.get("record"), str):
         try:
             looked = dt.datetime.fromisoformat(str(kept.get("looked", kept.get("made"))))
@@ -206,15 +206,16 @@ async def own(db: AsyncSession, me: OurKey, now: dt.datetime | None = None) -> d
 
 async def changed(db: AsyncSession) -> None:
     """Somebody here changed what they share (or the admin, whether anything is): the
-    record is looked at again at the next round."""
-    kept = await get_instance_value(db, OWN_KEY)
-    await put_instance_value(db, OWN_KEY, {**kept, "looked": ""} if isinstance(kept, dict) else {})
+    record is looked at again at the next round (both keys' records)."""
+    for name in keys.slots(OWN_KEY):
+        kept = await get_instance_value(db, name)
+        await put_instance_value(db, name, {**kept, "looked": ""} if isinstance(kept, dict) else {})
 
 
 async def to_give(db: AsyncSession, me: OurKey) -> dict[str, str] | None:
     """What a server that meets this one is given: the record as last made (the worker
     makes it, each round: `own`). With sharing turned off that's a record with no gigs."""
-    kept = await get_instance_value(db, OWN_KEY)
+    kept = await get_instance_value(db, keys.slot(OWN_KEY, me))
     if not isinstance(kept, dict) or kept.get("from") != me.id:
         return None
     if not isinstance(kept.get("record"), str):
@@ -323,6 +324,7 @@ async def _held(db: AsyncSession, now: dt.datetime) -> tuple[list[tuple[str, _Re
 
     paired = await friends_gigs.records(db, now)
     asked = {key_id for key_id, _ in paired}
+    asked |= await open_network.also_met(db, asked)
     return [*paired, *((key, record) for key, record in records if key not in asked)], waiting
 
 

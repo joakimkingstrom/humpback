@@ -394,7 +394,6 @@ async def test_this_server_gives_its_own_analysis(
     )
     async with get_sessionmaker()() as db:
         await sonic_file.read(db, tmp_path / "sonic.db", get_settings().data_dir)
-    said = (await owner.get("/.well-known/humpback")).json()
     me = await _me()
     asker = Other("Asker")
 
@@ -405,7 +404,7 @@ async def test_this_server_gives_its_own_analysis(
         ).encode()  # fmt: skip
         headers = signing.sign(
             asker.private, asker.id, method="POST", path=open_analysis.PATH, body=body,
-            to=said["key_id"],
+            to=me.id,
         )  # fmt: skip
         open_network.places = open_network.rounds.Places()
         return await owner.post(

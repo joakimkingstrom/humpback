@@ -152,7 +152,7 @@ async def test_ratings_several_servers_say_alike_are_used(
         ).encode()  # fmt: skip
         headers = signing.sign(
             asker.private, asker.id, method="POST", path=album_ratings.PATH, body=body,
-            to=said_["key_id"],
+            to=said_["network"]["key_id"],
         )  # fmt: skip
         open_network.places = open_network.rounds.Places()
         return await owner.post(

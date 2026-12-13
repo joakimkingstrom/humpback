@@ -21,7 +21,7 @@ from humpback.db import get_sessionmaker
 from humpback.db.instance import put_instance_value
 from humpback.db.models import MapRecord, OpenServer
 from humpback.db.models.base import utcnow
-from humpback.federation import open_network, signing, standing, world_map
+from humpback.federation import keys, open_network, signing, standing, world_map
 from tests.fakes import CSRF, FakePlex
 from tests.test_federation import URL, _paired
 from tests.test_open_network import Other, _me, _net, _on
@@ -169,7 +169,7 @@ async def test_shapes_of_servers_met_make_the_map(
     mine = _record(me, _shares(c10=0.5))
     async with get_sessionmaker()() as db:
         await put_instance_value(
-            db, world_map.OWN_KEY,
+            db, keys.slot(world_map.OWN_KEY, me),
             mine | {"from": me.id, "made": utcnow().isoformat(), "albums": 400, "tracks": 4000},
         )  # fmt: skip
         await db.commit()

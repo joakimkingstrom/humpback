@@ -95,7 +95,6 @@ async def test_a_record_reaches_this_server_by_way_of_another(app: FastAPI, plex
 
 async def test_this_server_passes_on_what_it_would_show(app: FastAPI, plex: FakePlex) -> None:
     owner, _, _ = await _paired(app, plex)
-    said = (await owner.get("/.well-known/humpback")).json()
     me = await _me()
     asker, trusted, new = Other("Asker"), Other("Trusted"), Other("New")
 
@@ -106,7 +105,7 @@ async def test_this_server_passes_on_what_it_would_show(app: FastAPI, plex: Fake
         ).encode()  # fmt: skip
         headers = signing.sign(
             asker.private, asker.id, method="POST", path=records.PATH, body=body,
-            to=said["key_id"],
+            to=me.id,
         )  # fmt: skip
         return body, {**headers, "content-type": "application/json"}
 

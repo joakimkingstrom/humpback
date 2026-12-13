@@ -133,7 +133,7 @@ async def _start(app: FastAPI, plex: FakePlex, *servers: Giver) -> tuple[Any, An
 
 async def test_a_bucket_of_its_own_answers_is_given_signed(app: FastAPI, plex: FakePlex) -> None:
     owner, _, _ = await _paired(app, plex)
-    said = (await owner.get("/.well-known/humpback")).json()
+    network = await _me()
     keys_ = _keys(40)
     async with get_sessionmaker()() as db:
         for key in keys_:
@@ -149,7 +149,7 @@ async def test_a_bucket_of_its_own_answers_is_given_signed(app: FastAPI, plex: F
              "key": signing.b64(_public(other.private)), **more}
         ).encode()  # fmt: skip
         headers = signing.sign(
-            other.private, other.id, method="POST", path=CLAIMS, body=body, to=said["key_id"]
+            other.private, other.id, method="POST", path=CLAIMS, body=body, to=network.id
         )
         return body, {**headers, "content-type": "application/json"}
 
@@ -160,7 +160,7 @@ async def test_a_bucket_of_its_own_answers_is_given_signed(app: FastAPI, plex: F
     got = await owner.post(CLAIMS, content=body, headers=headers)
     assert got.status_code == 200
     pack = got.json()
-    Ed25519PublicKey.from_public_bytes(signing.unb64(said["key"])).verify(
+    Ed25519PublicKey.from_public_bytes(network.public).verify(
         signing.unb64(pack["signature"]), metadata.SIGNS + pack["pack"].encode()
     )
     given = [c["key"] for c in json.loads(pack["pack"])["claims"]]
@@ -255,13 +255,13 @@ async def test_a_server_whose_answers_keep_being_wrong_is_stopped(
         assert liar.met == 0 and len(liar.buckets) == before
         with pytest.raises(PairingError, match="was stopped"):
             await open_network.add(db, http, me, liar.address)
-    said = (await owner.get("/.well-known/humpback")).json()
+    network = await _me()
     body = json.dumps(
         {"name": "Liar", "address": liar.address, "key": signing.b64(_public(liar.private)),
          "bucket": 1}
     ).encode()  # fmt: skip
     headers = signing.sign(
-        liar.private, liar.id, method="POST", path=CLAIMS, body=body, to=said["key_id"]
+        liar.private, liar.id, method="POST", path=CLAIMS, body=body, to=network.id
     )
     refused = await owner.post(
         CLAIMS, content=body, headers={**headers, "content-type": "application/json"}
@@ -616,7 +616,7 @@ async def test_doubts_are_told_at_a_meeting(
 
 async def test_the_days_budget_for_the_open_network(app: FastAPI, plex: FakePlex) -> None:
     owner, _, _ = await _paired(app, plex)
-    said = (await owner.get("/.well-known/humpback")).json()
+    network = await _me()
     await _on()
     async with get_sessionmaker()() as db:
         for key in _keys(40):
@@ -632,7 +632,7 @@ async def test_the_days_budget_for_the_open_network(app: FastAPI, plex: FakePlex
              "key": signing.b64(_public(other.private)), "bucket": standing.bucket(_keys(1)[0])}
         ).encode()  # fmt: skip
         headers = signing.sign(
-            other.private, other.id, method="POST", path=CLAIMS, body=body, to=said["key_id"]
+            other.private, other.id, method="POST", path=CLAIMS, body=body, to=network.id
         )
         return await owner.post(
             CLAIMS, content=body, headers={**headers, "content-type": "application/json"}

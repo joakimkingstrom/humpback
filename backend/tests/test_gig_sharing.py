@@ -198,7 +198,9 @@ async def test_each_person_chooses_what_they_share(app: FastAPI, plex: FakePlex)
     off = await owner.put("/api/federation/gigs", json={"on": False}, headers=CSRF)
     assert off.status_code == 200
     assert (off.json()["on"], off.json()["given"], off.json()["people"]) == (False, 0, 1)
-    # (A record with no gigs goes out, to take the last one's place where that had got to.)
+    # (A record with no gigs goes out, to take the last one's place where that had got to:
+    # made again at the next round.)
+    assert await given() == []
     async with get_sessionmaker()() as db:
         emptied = await gigs.to_give(db, me)
     assert emptied is not None and json.loads(emptied["record"])["gigs"] == []

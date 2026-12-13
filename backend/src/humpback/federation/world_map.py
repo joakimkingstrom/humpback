@@ -47,7 +47,7 @@ from humpback import own_library, sonic_file
 from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import MapRecord, OpenServer, Track, TrackAnalysis
 from humpback.db.models.base import utcnow
-from humpback.federation import signing, standing
+from humpback.federation import keys, open_network, signing, standing
 from humpback.federation.keys import OurKey
 
 log = logging.getLogger(__name__)
@@ -232,7 +232,7 @@ async def make(
                 "record": body,
                 "signature": signing.b64(me.private.sign(SIGNS + body.encode())),
             }
-    await put_instance_value(db, OWN_KEY, kept)
+    await put_instance_value(db, keys.slot(OWN_KEY, me), kept)
     return kept
 
 
@@ -242,7 +242,7 @@ async def own(
     """This server's record: the one kept, made again when it's a day old (or was made
     with another key, or for another world)."""
     now = now or utcnow()
-    kept = await get_instance_value(db, OWN_KEY)
+    kept = await get_instance_value(db, keys.slot(OWN_KEY, me))
     if isinstance(kept, dict) and kept.get("from") == me.id:
         try:
             made = dt.datetime.fromisoformat(str(kept.get("made")))
@@ -260,7 +260,7 @@ async def to_give(db: AsyncSession, me: OurKey) -> dict[str, str] | None:
     makes it, each round: `own`), unless its admin said no or there is none."""
     if not await is_on(db):
         return None
-    kept = await get_instance_value(db, OWN_KEY)
+    kept = await get_instance_value(db, keys.slot(OWN_KEY, me))
     if not isinstance(kept, dict) or kept.get("from") != me.id:
         return None
     if not isinstance(kept.get("record"), str):
@@ -389,6 +389,7 @@ async def overview(db: AsyncSession, me: OurKey, data_dir: Path) -> dict[str, An
         if shape[0].world == here.id and len(shape[1]) == here.cells
     ]
     asked = {key_id for key_id, _ in paired}
+    asked |= await open_network.also_met(db, asked)
     servers = list(await db.scalars(select(OpenServer)))
     trusted = {s.key_id for s in servers if standing.has_standing(s, now)}
     others, waiting = [shape[1] / FULL for _, shape in paired], 0

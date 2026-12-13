@@ -17,10 +17,11 @@ from sqlalchemy import select
 from humpback.artwork import fetch
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
-from humpback.db.models import OpenServer
+from humpback.db.models import OpenServer, Peer
 from humpback.db.models.base import utcnow
 from humpback.federation import (
     album_ratings,
+    census,
     keys,
     open_analysis,
     open_dials,
@@ -43,10 +44,13 @@ MEET = open_network.MEET
 class Other:
     """A server of the open network, as this one finds it."""
 
-    def __init__(self, name: str, *, takes_part: bool = True) -> None:
+    def __init__(self, name: str, *, takes_part: bool = True, own: bool = False) -> None:
         self.name = name
         self.address = f"https://{name.lower()}.example"
-        self.private = Ed25519PrivateKey.generate()
+        self.private = Ed25519PrivateKey.generate()  # (the key it takes part with)
+        # With `own`, a key of its own for paired servers besides, shown as `key` with this
+        # one as `network` (as Humpback does); else the one key is both.
+        self.own = Ed25519PrivateKey.generate() if own else None
         self.takes_part = takes_part
         self.tells: list[dict[str, str]] = []
         self.answer = 200
@@ -96,9 +100,14 @@ class Other:
                 json={
                     "name": self.name,
                     "address": self.address,
-                    "key": signing.b64(_public(self.private)),
-                    "key_id": self.id,
+                    "key": signing.b64(_public(self.own or self.private)),
+                    "key_id": signing.key_id(_public(self.own or self.private)),
                     "supports": ["pairing", *(["open"] if self.takes_part else [])],
+                    **(
+                        {"network": {"key": signing.b64(_public(self.private)), "key_id": self.id}}
+                        if self.own
+                        else {}
+                    ),
                 },
             )
         if request.url.path == "/federation/open/claims":
@@ -242,7 +251,7 @@ def _fresh_round() -> None:
 
 async def _me() -> keys.OurKey:
     async with get_sessionmaker()() as db:
-        me = await keys.ours(db, token_cipher(get_settings()))
+        me = await keys.network(db, token_cipher(get_settings()))
         await db.commit()
         return me
 
@@ -276,9 +285,9 @@ def _ask(other: Other, home: str, **more: Any) -> tuple[bytes, dict[str, str]]:
 async def test_its_off_until_an_admin_turns_it_on(app: FastAPI, plex: FakePlex) -> None:
     owner, _, _ = await _paired(app, plex)
     said = (await owner.get("/.well-known/humpback")).json()
-    assert "open" not in said["supports"]
+    assert "open" not in said["supports"] and "network" not in said
     other = Other("Other")
-    body, headers = _ask(other, said["key_id"])
+    body, headers = _ask(other, (await _me()).id)
     assert (await owner.post(MEET, content=body, headers=headers)).status_code == 404
     now = (await owner.get(f"{URL}/open")).json()
     assert now == {
@@ -294,7 +303,12 @@ async def test_its_off_until_an_admin_turns_it_on(app: FastAPI, plex: FakePlex) 
     assert add.status_code == 409
 
     await _on()
-    assert "open" in (await owner.get("/.well-known/humpback")).json()["supports"]
+    said = (await owner.get("/.well-known/humpback")).json()
+    assert "open" in said["supports"]
+    # Taking part, it shows the key it takes part with: not the one its paired servers know.
+    network = await _me()
+    assert said["network"] == {"key": signing.b64(network.public), "key_id": network.id}
+    assert said["key_id"] != network.id
     assert (await owner.get(f"{URL}/open")).json()["on"] is True
 
 
@@ -511,7 +525,7 @@ async def test_an_admin_blocks_a_server_and_can_unblock_it(app: FastAPI, plex: F
         await open_network.round_(db, http, settings, me, random.Random(1))  # noqa: S311
     assert bad.met == 0 and good.met == 1
     said = (await owner.get("/.well-known/humpback")).json()
-    body, headers = _ask(bad, said["key_id"])
+    body, headers = _ask(bad, said["network"]["key_id"])
     assert (await owner.post(MEET, content=body, headers=headers)).status_code == 403
     # A server not met yet can be blocked by its address.
     async with _net(stranger) as http:
@@ -620,3 +634,44 @@ async def test_what_this_server_asks_counts_against_the_days_budget(
         met = other.met
         await open_network.round_(db, http, settings, me, random.Random(1))  # noqa: S311
         assert other.met == met
+
+
+async def test_a_server_takes_part_with_its_network_key(app: FastAPI, plex: FakePlex) -> None:
+    await _paired(app, plex)
+    await _on()
+    me = await _me()
+    cipher = token_cipher(get_settings())
+    other = Other("Other", own=True)
+    assert other.own is not None
+    own_id = signing.key_id(_public(other.own))
+    async with _net(other) as http, get_sessionmaker()() as db:
+        # Known by the key it takes part with, never the one its paired servers know.
+        row = await open_network.add(db, http, me, other.address)
+        assert row.key_id == other.id != own_id
+        await db.rollback()
+        # Found as a paired server: by its own key, then known by its network key.
+        with pytest.raises(PairingError):
+            await open_network.add(db, http, me, other.address, paired=other.id)
+        row = await open_network.add(db, http, me, other.address, paired=own_id)
+        assert row.key_id == other.id
+        # Paired and met, it's the one server: met at the address it's paired at.
+        db.add(
+            Peer(
+                name=other.name, address=other.address, key_id=own_id,
+                public_key=signing.b64(_public(other.own)),
+            )
+        )  # fmt: skip
+        await db.flush()
+        assert await open_network.also_met(db, {own_id}) == {other.id}
+        assert await open_network.also_met(db, {"f" * 32}) == set()
+        await db.rollback()
+        # Its records are signed apart for each key, and neither takes the other's place.
+        ours = await keys.ours(db, cipher)
+        for_paired = await census.own(db, ours)
+        for_network = await census.own(db, me)
+        assert json.loads(for_paired["record"])["from"] == ours.id != me.id
+        assert json.loads(for_network["record"])["from"] == me.id
+        assert (await census.own(db, ours))["record"] == for_paired["record"]
+        await census.set_on(db, True)
+        given = await census.to_give(db, me)
+        assert given is not None and given["record"] == for_network["record"]

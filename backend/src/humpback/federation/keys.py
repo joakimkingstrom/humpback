@@ -157,6 +157,18 @@ def box_signed(public: bytes, box_public: bytes, signature: bytes) -> bool:
     return len(box_public) == 32
 
 
+def slot(name: str, me: OurKey) -> str:
+    """Where a record this server signs itself is kept: one for each of its keys, so the
+    one for humpback.network and the one for paired servers don't take each other's
+    place."""
+    return slots(name)[1] if isinstance(me, NetworkKey) else name
+
+
+def slots(name: str) -> tuple[str, str]:
+    """Both places a record is kept: the own key's, then the network key's."""
+    return name, f"{name}:network"
+
+
 async def change(db: AsyncSession, cipher: TokenCipher) -> tuple[OurKey, OurKey]:
     """A new key in place of the server's: (the old one, the new one). The old one's
     signature over the new is kept with it. The caller commits."""

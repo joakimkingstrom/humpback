@@ -187,7 +187,7 @@ async def test_names_several_servers_say_are_filled_in(
         ).encode()  # fmt: skip
         headers = signing.sign(
             asker.private, asker.id, method="POST", path=said.PATH, body=body,
-            to=said_["key_id"],
+            to=said_["network"]["key_id"],
         )  # fmt: skip
         open_network.places = open_network.rounds.Places()
         return await owner.post(

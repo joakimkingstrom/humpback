@@ -194,7 +194,7 @@ async def test_texts_several_servers_give_alike_are_taken_and_checked(
         ).encode()  # fmt: skip
         headers = signing.sign(
             asker.private, asker.id, method="POST", path=texts.PATH, body=body,
-            to=said_["key_id"],
+            to=said_["network"]["key_id"],
         )  # fmt: skip
         open_network.places = open_network.rounds.Places()
         return await owner.post(

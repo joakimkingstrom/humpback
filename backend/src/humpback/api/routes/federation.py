@@ -94,10 +94,12 @@ MAX_BODY = 64 * 1024
 @well_known.get(pairing.WELL_KNOWN)
 async def describe(db: DbDep, settings: SettingsDep, cipher: CipherDep) -> dict[str, Any]:
     """What this server says of itself to another: its name, where it is, and its public key
-    (with the key before it, vouching for this one, when it's been changed)."""
+    (with the key before it, vouching for this one, when it's been changed). While it takes
+    part in humpback.network, also the key it's known by there."""
     said = await pairing.described(db, settings, cipher)
     if await open_network.is_on(db):
         said["supports"] = [*said["supports"], open_network.OPEN]
+        said["network"] = open_network.network_said(await keys.network(db, cipher))
     await db.commit()  # (the key is made the first time it's asked for)
     return said
 
@@ -221,7 +223,7 @@ async def open_meet(
     if not await open_network.is_on(db):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
     body = await _body(request)
-    me = await keys.ours(db, cipher)
+    me = await keys.network(db, cipher)
     try:
         return await open_network.meet(
             db,
@@ -464,7 +466,7 @@ async def open_records(request: Request, db: DbDep, cipher: CipherDep) -> dict[s
     if not await open_network.is_on(db):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
     body = await _body(request)
-    me = await keys.ours(db, cipher)
+    me = await keys.network(db, cipher)
     try:
         out = await records.give(
             db,
@@ -499,7 +501,7 @@ async def open_claims(request: Request, db: DbDep, cipher: CipherDep) -> dict[st
     if not await open_network.is_on(db):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
     body = await _body(request)
-    me = await keys.ours(db, cipher)
+    me = await keys.network(db, cipher)
     try:
         out = await standing.give(
             db,
@@ -537,7 +539,7 @@ async def open_analysis_give(
     if not await open_network.is_on(db):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
     body = await _body(request)
-    me = await keys.ours(db, cipher)
+    me = await keys.network(db, cipher)
     try:
         out = await open_analysis.give(
             db,
@@ -575,7 +577,7 @@ async def open_said_give(request: Request, db: DbDep, cipher: CipherDep) -> dict
     if not await open_network.is_on(db):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
     body = await _body(request)
-    me = await keys.ours(db, cipher)
+    me = await keys.network(db, cipher)
     try:
         out = await said.give(
             db,
@@ -612,7 +614,7 @@ async def open_popularity_give(request: Request, db: DbDep, cipher: CipherDep) -
     if not await open_network.is_on(db):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
     body = await _body(request)
-    me = await keys.ours(db, cipher)
+    me = await keys.network(db, cipher)
     try:
         out = await popularity.give(
             db,
@@ -649,7 +651,7 @@ async def open_ratings_give(request: Request, db: DbDep, cipher: CipherDep) -> d
     if not await open_network.is_on(db):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
     body = await _body(request)
-    me = await keys.ours(db, cipher)
+    me = await keys.network(db, cipher)
     try:
         out = await network_ratings.give(
             db,
@@ -685,7 +687,7 @@ async def open_dials_give(request: Request, db: DbDep, cipher: CipherDep) -> dic
     if not await open_network.is_on(db):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
     body = await _body(request)
-    me = await keys.ours(db, cipher)
+    me = await keys.network(db, cipher)
     try:
         out = await open_dials.give(
             db,
@@ -719,7 +721,7 @@ async def open_texts_give(request: Request, db: DbDep, cipher: CipherDep) -> dic
     if not await open_network.is_on(db):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
     body = await _body(request)
-    me = await keys.ours(db, cipher)
+    me = await keys.network(db, cipher)
     try:
         out = await texts.give(
             db,
@@ -808,7 +810,7 @@ async def open_overview(db: DbDep, settings: SettingsDep, _: AdminDep) -> OpenNe
 
 @router.put("/open", response_model=OpenNetworkOut)
 async def open_change(
-    body: OpenNetworkIn, db: DbDep, settings: SettingsDep, _: AdminDep
+    body: OpenNetworkIn, db: DbDep, settings: SettingsDep, cipher: CipherDep, _: AdminDep
 ) -> OpenNetworkOut:
     """Take part in the open network, or stop. Stopping keeps the servers learnt of, for
     when it's turned on again. Taking part makes this server's address known to servers
@@ -818,6 +820,8 @@ async def open_change(
             status.HTTP_409_CONFLICT, "Taking part needs an https address for this server."
         )
     await open_network.set_on(db, body.on)
+    if body.on:
+        await keys.network(db, cipher)  # (the key it takes part with, made now)
     await db.commit()
     return await _open_out(db, settings)
 
@@ -876,11 +880,19 @@ async def open_analysis_change(
     )
 
 
+async def _records_key(db: DbDep, cipher: CipherDep) -> OurKey:
+    """The key the admin's own records are shown as made with: the network key while this
+    server takes part in humpback.network (the records it gives there), else its own."""
+    if await open_network.is_on(db):
+        return await keys.network(db, cipher)
+    return await keys.ours(db, cipher)
+
+
 @router.get("/census", response_model=CensusOut)
 async def census_overview(db: DbDep, cipher: CipherDep, _: AdminDep) -> CensusOut:
     """The network's figures as this server can add them up: from its own record and the
     records of servers it has met."""
-    me = await keys.ours(db, cipher)
+    me = await _records_key(db, cipher)
     out = CensusOut(**await census.overview(db, me))
     await db.commit()
     return out
@@ -891,7 +903,7 @@ async def census_change(body: CensusIn, db: DbDep, cipher: CipherDep, _: AdminDe
     """Be counted in the network's figures, or not: whether this server gives its record
     (counts and sketches, never what its library holds) to servers it meets."""
     await census.set_on(db, body.on)
-    me = await keys.ours(db, cipher)
+    me = await _records_key(db, cipher)
     out = CensusOut(**await census.overview(db, me))
     await db.commit()
     return out
@@ -901,7 +913,7 @@ async def census_change(body: CensusIn, db: DbDep, cipher: CipherDep, _: AdminDe
 async def shared_gigs(db: DbDep, cipher: CipherDep, _: AdminDep) -> SharedGigsOut:
     """Gigs between servers: how many this server gives out for its people, and how many
     it holds from servers with standing here."""
-    me = await keys.ours(db, cipher)
+    me = await _records_key(db, cipher)
     out = SharedGigsOut(**await gigs.overview(db, me))
     await db.commit()
     return out
@@ -915,7 +927,7 @@ async def shared_gigs_change(
     everybody's own choices."""
     await gigs.set_on(db, body.on)
     await gigs.changed(db)  # (off: a record with no gigs takes the last one's place)
-    me = await keys.ours(db, cipher)
+    me = await _records_key(db, cipher)
     out = SharedGigsOut(**await gigs.overview(db, me))
     await db.commit()
     return out
@@ -926,7 +938,7 @@ async def map_overview(db: DbDep, settings: SettingsDep, cipher: CipherDep, _: A
     """The network's map as this server sees it: which kinds of music the servers with
     standing here have well more of than this library. Worked out here; nothing of it is
     sent anywhere."""
-    me = await keys.ours(db, cipher)
+    me = await _records_key(db, cipher)
     out = MapOut(**await world_map.overview(db, me, settings.data_dir))
     await db.commit()
     return out
@@ -939,7 +951,7 @@ async def map_change(
     """Give this library's shape to servers it meets, or not: what share of its albums
     falls in each part of the map, never which albums."""
     await world_map.set_on(db, body.on)
-    me = await keys.ours(db, cipher)
+    me = await _records_key(db, cipher)
     out = MapOut(**await world_map.overview(db, me, settings.data_dir))
     await db.commit()
     return out
@@ -1003,7 +1015,7 @@ async def open_block_address(
     body: OpenServerIn, db: DbDep, settings: SettingsDep, cipher: CipherDep, _: AdminDep
 ) -> OpenNetworkOut:
     """Block the server at an address, met or not: its key is what's blocked."""
-    me = await keys.ours(db, cipher)
+    me = await keys.network(db, cipher)
     try:
         async with open_network.client() as guarded:
             await open_network.block_address(db, guarded, me, body.address)
@@ -1032,7 +1044,7 @@ async def open_add(
     """A way in: the address of a server that takes part."""
     if not await open_network.is_on(db):
         raise HTTPException(status.HTTP_409_CONFLICT, "Turn humpback.network on first.")
-    me = await keys.ours(db, cipher)
+    me = await keys.network(db, cipher)
     try:
         async with open_network.client() as guarded:
             await open_network.add(db, guarded, me, body.address)

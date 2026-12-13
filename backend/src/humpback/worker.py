@@ -431,7 +431,7 @@ async def open_network_round(timestamp: int) -> None:
     async with get_sessionmaker()() as db:
         if not await open_network.is_on(db):
             return
-        me = await keys.ours(db, token_cipher(settings))
+        me = await keys.network(db, token_cipher(settings))
         await db.commit()
         mine, wait = open_network.turn(me.id, timestamp // 60)
         if not mine:

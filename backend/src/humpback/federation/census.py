@@ -55,7 +55,7 @@ from humpback.db.models import (
     Track,
 )
 from humpback.db.models.base import utcnow
-from humpback.federation import open_network, signing, standing
+from humpback.federation import keys, open_network, signing, standing
 from humpback.federation.keys import OurKey
 
 log = logging.getLogger(__name__)
@@ -198,7 +198,7 @@ async def make(db: AsyncSession, me: OurKey, now: dt.datetime | None = None) -> 
         "signature": signing.b64(me.private.sign(SIGNS + body.encode())),
         "made": now.isoformat(),
     }
-    await put_instance_value(db, OWN_KEY, kept)
+    await put_instance_value(db, keys.slot(OWN_KEY, me), kept)
     return kept
 
 
@@ -206,7 +206,7 @@ async def own(db: AsyncSession, me: OurKey, now: dt.datetime | None = None) -> d
     """This server's record: the one kept, made again when it's an hour old (or was made
     with another key)."""
     now = now or utcnow()
-    kept = await get_instance_value(db, OWN_KEY)
+    kept = await get_instance_value(db, keys.slot(OWN_KEY, me))
     if isinstance(kept, dict) and isinstance(kept.get("record"), str):
         try:
             made = dt.datetime.fromisoformat(str(kept.get("made")))
@@ -222,7 +222,7 @@ async def to_give(db: AsyncSession, me: OurKey) -> dict[str, str] | None:
     makes it, each round: `own`), unless it isn't counted."""
     if not await is_on(db):
         return None
-    kept = await get_instance_value(db, OWN_KEY)
+    kept = await get_instance_value(db, keys.slot(OWN_KEY, me))
     if not isinstance(kept, dict) or not isinstance(kept.get("record"), str):
         return None
     try:
@@ -314,6 +314,7 @@ async def overview(db: AsyncSession, me: OurKey) -> dict[str, Any]:
     assert mine is not None
     paired = await friends_figures.records(db, now, "census")
     asked = {key_id for key_id, _ in paired}
+    asked |= await open_network.also_met(db, asked)
     records = [mine, *(found for _, found in paired)]
     servers = list(await db.scalars(select(OpenServer)))
     trusted = {s.key_id for s in servers if standing.has_standing(s, now)}

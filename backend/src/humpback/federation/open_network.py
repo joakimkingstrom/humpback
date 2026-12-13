@@ -12,6 +12,12 @@ it sends along. A key's id is made from the key, so the request proves which ser
 without the two having met. The answer names a few of the answering server's own
 neighbours, by address and key id.
 
+**Its own key.** A server takes part with a key of its own for the network
+(humpback.federation.keys.network), never the one its paired servers know it by: what it
+asks and answers here is signed with that key, and the records it gives are. While it takes
+part, what it publishes of itself carries that key too, as `network`; through an echo
+(humpback.network) the network key is the only key it shows.
+
 **Who a server keeps.** About eight neighbours. It learns of servers only from the ones it
 chose to ask, and makes a neighbour of one only after finding it at the address given, with
 the key named, saying it takes part. It never keeps anything of a server that merely asked
@@ -439,11 +445,31 @@ def client() -> httpx.AsyncClient:
     )
 
 
+def network_said(me: OurKey) -> dict[str, str]:
+    """The key this server takes part with, as `network` in what it publishes of itself."""
+    return {"key": signing.b64(me.public), "key_id": me.id}
+
+
+def _network_key(said: dict[str, Any], public: bytes) -> bytes:
+    """The key a server takes part with: `network`'s, or (through an echo, where the
+    network key is the only one shown) its key."""
+    network = said.get("network")
+    if network is None:
+        return public
+    if not isinstance(network, dict):
+        raise ValueError("not a network key")
+    found = signing.unb64(str(network.get("key")))
+    if len(found) != 32 or network.get("key_id") != signing.key_id(found):
+        raise ValueError("not a network key")
+    return found
+
+
 async def find(
-    http: httpx.AsyncClient, address: str, *, taking_part: bool = True
+    http: httpx.AsyncClient, address: str, *, taking_part: bool = True, paired: str | None = None
 ) -> tuple[str, str, bytes]:
     """What the server at an address says of itself, if it takes part (or at all, with
-    `taking_part` False): (name, address, public key). PairingError otherwise."""
+    `taking_part` False): (name, address, the key it takes part with). With `paired`, only
+    if its own key (the one it's paired by) has that id. PairingError otherwise."""
     where = good_address(address)
     host = urlsplit(where).hostname
     try:
@@ -454,9 +480,12 @@ async def find(
         said = got.json()
         if not isinstance(said, dict):
             raise ValueError("not an object")
-        name, _, public = pairing._checked({**said, "address": where})
-    except (httpx.HTTPError, ValueError) as exc:
+        name, _, own = pairing._checked({**said, "address": where})
+        public = _network_key(said, own)
+    except (httpx.HTTPError, ValueError, BadSignature) as exc:
         raise PairingError(f"{host} didn't answer as a Humpback server.") from exc
+    if paired is not None and signing.key_id(own) != paired:
+        raise PairingError(f"{name} has another key than the one it's paired by.")
     supports = said.get("supports")
     if taking_part and (not isinstance(supports, list) or OPEN not in supports):
         raise PairingError(f"{name} doesn't take part in humpback.network.")
@@ -470,12 +499,14 @@ async def add(
     address: str,
     *,
     key_id: str | None = None,
+    paired: str | None = None,
     told_by: str | None = None,
     neighbour: bool = True,
 ) -> OpenServer:
-    """Get to know the server at an address (and only if it has the key named, when one
-    is). The caller commits. PairingError says why not."""
-    name, where, public = await find(http, address)
+    """Get to know the server at an address (and only if it takes part with the key named,
+    when one is, or is the paired server with the key id `paired`). The caller commits.
+    PairingError says why not."""
+    name, where, public = await find(http, address, paired=paired)
     found = signing.key_id(public)
     if key_id is not None and found != key_id:
         raise PairingError(f"{name} has another key than the one named.")
@@ -490,6 +521,16 @@ async def add(
     row.name, row.address, row.neighbour = name, where, neighbour
     row.silent, row.busy_until = 0, None
     return row
+
+
+async def also_met(db: AsyncSession, paired: set[str]) -> set[str]:
+    """The keys paired servers (named by the keys they're paired by) were met by on
+    humpback.network, where they take part with keys of their own: the servers met at their
+    addresses. A server both paired and met is then counted once."""
+    if not paired:
+        return set()
+    at = select(Peer.address).where(Peer.key_id.in_(paired))
+    return set(await db.scalars(select(OpenServer.key_id).where(OpenServer.address.in_(at))))
 
 
 async def _neighbours(db: AsyncSession) -> list[OpenServer]:
@@ -655,15 +696,18 @@ async def _fill(db: AsyncSession, http: httpx.AsyncClient, me: OurKey, rng: rand
         rng.choice(spare).neighbour = True
         return
     known = set(await db.scalars(select(OpenServer.key_id)))
+    # (A paired server takes part with another key than the one it's paired by: one known
+    # here already is known at its address.)
+    known_at = set(await db.scalars(select(OpenServer.address)))
     friends = [
         peer
         for peer in await db.scalars(select(Peer).order_by(Peer.id))
-        if peer.key_id not in known and (peer.address.startswith("https://") or trial())
+        if peer.address not in known_at and (peer.address.startswith("https://") or trial())
     ]
     if friends:
         friend = rng.choice(friends)
         try:
-            await add(db, http, me, friend.address, key_id=friend.key_id)
+            await add(db, http, me, friend.address, paired=friend.key_id)
             return
         except PairingError as exc:
             log.debug("open network: %s", exc)
