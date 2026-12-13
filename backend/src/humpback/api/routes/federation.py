@@ -58,6 +58,7 @@ from humpback.federation import (
     census,
     friends,
     friends_analysis,
+    friends_words,
     gigs,
     keys,
     open_analysis,
@@ -282,9 +283,10 @@ async def ended(who: FromDep, db: DbDep, settings: SettingsDep) -> None:
         await shared.settle(db)  # (what it shared with people here goes with it)
         await db.commit()
         log.info("%s ended the pairing", peer.name)
-        from humpback.worker import enqueue_retake_metadata
+        from humpback.worker import enqueue_retake_metadata, enqueue_take_from_friends
 
         await enqueue_retake_metadata()
+        await enqueue_take_from_friends()
 
 
 @peers.get("/analysis/summary")
@@ -311,6 +313,29 @@ async def analysis_recordings(who: FromDep, db: DbDep, settings: SettingsDep) ->
             status.HTTP_422_UNPROCESSABLE_CONTENT, "Not a list of recordings"
         ) from exc
     except friends_analysis.NotGiven as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not given") from exc
+
+
+@peers.get("/said/summary")
+async def said_summary(
+    who: FromDep,
+    db: DbDep,
+    known: Annotated[str | None, Query(pattern=r"^[0-9a-f]{64}$")] = None,
+) -> dict[str, Any]:
+    """The keys this server has its own word for (similar artists, styles and moods of
+    artists and albums, and recordings' popularity), as a summary a paired server looks in
+    before asking (humpback.federation.friends_words). Empty when it isn't given that one."""
+    return await friends_words.summary(db, who.peer, known)
+
+
+@peers.post("/said")
+async def said_pack(who: FromDep, db: DbDep) -> dict[str, Any]:
+    """A signed pack of this server's own word for the keys asked for (those it has)."""
+    try:
+        return await friends_words.pack(db, who.me, who.peer, who.body)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Not a list of keys") from exc
+    except friends_words.NotGiven as exc:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not given") from exc
 
 
@@ -1015,15 +1040,16 @@ async def change_pairing(peer_id: int, body: PeerChange, db: DbDep, _: AdminDep)
 async def change_exchange(
     peer_id: int, kind: str, body: PeerExchangeIn, db: DbDep, settings: SettingsDep, _: AdminDep
 ) -> PeerOut:
-    """Take a kind (the sound analysis) from a paired server, or not: turned off, what it
-    gave is taken out; turned on again after it was stopped, a fresh start. And give it to
-    that server, or not."""
+    """Take a kind (the sound analysis; similar artists, styles, moods and popularity) from
+    a paired server, or not: turned off, what it gave is taken out; turned on again after it
+    was stopped, a fresh start. And give it to that server, or not."""
     if kind not in friends.KINDS:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Nothing of that kind is given")
     peer = await _peer(db, peer_id)
     await friends.set_switches(db, settings.data_dir, peer_id, kind, take=body.take, give=body.give)
     await db.commit()
-    if body.take:
+    if body.take is not None:
+        # (Taken now, or what's left filled in where it was taken out.)
         from humpback.worker import enqueue_take_from_friends
 
         await enqueue_take_from_friends()
@@ -1044,9 +1070,10 @@ async def end_pairing(
     shared.forget_links(peer_id)
     await db.commit()
     # (So does the metadata it gave: the library is gone through again without it.)
-    from humpback.worker import enqueue_retake_metadata
+    from humpback.worker import enqueue_retake_metadata, enqueue_take_from_friends
 
     await enqueue_retake_metadata()
+    await enqueue_take_from_friends()
 
 
 @router.post("/pairings/{peer_id}/hello", response_model=HelloOut)

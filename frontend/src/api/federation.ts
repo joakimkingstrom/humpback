@@ -42,10 +42,11 @@ export const useLimitPairing = () =>
     ),
   )
 
-/** What a paired server and this one give each other besides their libraries (so far the sound
- * analysis): take it from that server or not (what it gave is taken out), give it or not. */
+/** What a paired server and this one give each other besides their libraries (the sound analysis;
+ * similar artists, styles, moods and popularity): take it from that server or not (what it gave
+ * is taken out), give it or not. */
 export const useSetExchange = () =>
-  useChange(({ id, kind, take, give }: { id: number; kind: 'analysis'; take?: boolean; give?: boolean }) =>
+  useChange(({ id, kind, take, give }: { id: number; kind: Schemas['PeerExchangeOut']['kind']; take?: boolean; give?: boolean }) =>
     unwrap(
       api.PUT('/api/federation/pairings/{peer_id}/exchange/{kind}', {
         params: { path: { peer_id: id, kind } },

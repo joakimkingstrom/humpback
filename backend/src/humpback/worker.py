@@ -538,15 +538,19 @@ async def enqueue_take_metadata() -> None:
 @app.periodic(cron="52 * * * *", periodic_id="take-from-friends")
 @app.task(queue="maintenance", queueing_lock="take-from-friends")
 async def take_from_friends(timestamp: int | None = None) -> None:
-    """Hourly, and when taking is turned on for a paired server: the sound analysis of the
-    library's recordings nothing has analysed yet, asked of the paired servers it's taken
-    from (humpback.federation.friends_analysis)."""
+    """Hourly, and when taking is turned on or off for a paired server: what's asked of the
+    paired servers it's taken from: the sound analysis of the library's recordings nothing
+    has analysed yet (humpback.federation.friends_analysis), and their word on similar
+    artists, styles, moods and popularity where the library has none
+    (humpback.federation.friends_words), filled in where it's wanted."""
     from humpback.db.models import Peer
-    from humpback.federation import friends, friends_analysis, keys
+    from humpback.federation import friends, friends_analysis, friends_words, keys
+    from humpback.federation import popularity as popularity_
+    from humpback.federation import said as said_
     from humpback.security.crypto import token_cipher
 
     settings = get_settings()
-    taken = 0
+    taken = said = 0
     async with (
         get_sessionmaker()() as db,
         httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
@@ -557,8 +561,21 @@ async def take_from_friends(timestamp: int | None = None) -> None:
             peer = await db.get(Peer, peer_id)
             if peer is not None:
                 taken += await friends_analysis.take(db, http, settings.data_dir, me, peer)
+        for peer_id in await friends.taking(db, friends.SAID):
+            peer = await db.get(Peer, peer_id)
+            if peer is not None:
+                said += await friends_words.take(db, http, me, peer)
+        await friends_words.tidy(db)
+        filled = await said_.apply(db)
+        numbered = await popularity_.apply(db)
+        await db.commit()
     if taken:
         log.info("Analysis from paired servers: %d tracks", taken)
+    if said or any(filled.values()) or numbered:
+        log.info(
+            "Paired servers' word: %d keys taken; filled %s, popularity of %d tracks",
+            said, filled, numbered,
+        )  # fmt: skip
 
 
 async def enqueue_take_from_friends() -> None:

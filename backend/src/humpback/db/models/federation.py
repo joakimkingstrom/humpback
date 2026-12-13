@@ -25,6 +25,7 @@ from humpback.db.models.base import Base
 
 __all__ = [
     "CensusRecord",
+    "FriendWord",
     "GigRecord",
     "MapRecord",
     "NetworkAlbumRating",
@@ -400,6 +401,24 @@ class NetworkFilled(Base):
         String(16), primary_key=True
     )  # similar | styles | moods | popularity
     filled_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    # Who it's filled by: None, the open network's agreement; a paired server's
+    # (humpback.federation.friends.giver), taken out with what that server gave.
+    given_by: Mapped[str | None] = mapped_column(String(32), index=True)
+
+
+class FriendWord(Base):
+    """What a paired server says about something no source can be asked about
+    (humpback.federation.friends_words): for a key (`similar/<mbid>`, `styles/…`,
+    `moods/…`, `popularity/<mbid>`), its value as it last said it. Goes with the pairing."""
+
+    __tablename__ = "friend_words"
+
+    peer_id: Mapped[int] = mapped_column(
+        ForeignKey("peers.id", ondelete="CASCADE"), primary_key=True
+    )
+    key: Mapped[str] = mapped_column(String(120), primary_key=True, index=True)
+    value: Mapped[Any] = mapped_column(JSONB)
+    got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 
 class CensusRecord(Base):

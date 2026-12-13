@@ -117,8 +117,11 @@ class Giver:
 async def _switch(owner: httpx.AsyncClient, peer: int, **switches: bool) -> dict[str, Any]:
     put = await owner.put(f"{URL}/pairings/{peer}/exchange/analysis", json=switches, headers=CSRF)
     assert put.status_code == 200, put.text
-    (kind,) = put.json()["exchange"]
-    return dict(kind)
+    return _kind(put.json())
+
+
+def _kind(peer: dict[str, Any]) -> dict[str, Any]:
+    return dict(next(kind for kind in peer["exchange"] if kind["kind"] == "analysis"))
 
 
 async def _taken() -> None:
@@ -239,7 +242,7 @@ async def test_a_paired_servers_analysis_is_taken_checked_and_taken_out(
     )
 
     # Given, but not taken until an admin says so.
-    (kind,) = (await owner.get(URL)).json()["peers"][0]["exchange"]
+    kind = _kind((await owner.get(URL)).json()["peers"][0])
     assert (kind["kind"], kind["take"], kind["give"], kind["held"]) == ("analysis", False, True, 0)
     await _taken()
     assert giver.summaries == 0
@@ -260,7 +263,7 @@ async def test_a_paired_servers_analysis_is_taken_checked_and_taken_out(
         own = await open_analysis.own_library.find(db)
         assert own is not None
         assert await open_analysis.ours(db, get_settings().data_dir, own) == (1, MODELS)
-    (kind,) = (await owner.get(URL)).json()["peers"][0]["exchange"]
+    kind = _kind((await owner.get(URL)).json()["peers"][0])
     assert (kind["offered"], kind["held"], kind["problem"]) == (5, 3, None)
     assert kind["taken_at"] is not None
     # The open network's card doesn't count it as the open network's.
@@ -319,7 +322,7 @@ async def test_a_paired_servers_analysis_is_taken_checked_and_taken_out(
     summaries = giver.summaries
     await _taken()
     assert giver.summaries == summaries
-    (kind,) = (await owner.get(URL)).json()["peers"][0]["exchange"]
+    kind = _kind((await owner.get(URL)).json()["peers"][0])
     assert kind["stopped_at"] is not None and kind["take"] is True
 
 
@@ -378,7 +381,7 @@ async def test_a_pack_it_didnt_sign_is_refused(
     await _taken()
     assert len(giver.asked) == 1
     assert await _rows(sid) == {}
-    (kind,) = (await owner.get(URL)).json()["peers"][0]["exchange"]
+    kind = _kind((await owner.get(URL)).json()["peers"][0])
     assert kind["problem"] == "Away gave analysis it hadn't signed."
 
     # One that analyses another way than this server isn't asked at all.
@@ -388,5 +391,5 @@ async def test_a_pack_it_didnt_sign_is_refused(
         await db.commit()
     await _taken()
     assert len(giver.asked) == 1
-    (kind,) = (await owner.get(URL)).json()["peers"][0]["exchange"]
+    kind = _kind((await owner.get(URL)).json()["peers"][0])
     assert "another way" in kind["problem"]

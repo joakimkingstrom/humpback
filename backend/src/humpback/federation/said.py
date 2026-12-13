@@ -34,7 +34,7 @@ from typing import Any
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from sqlalchemy import delete, func, select, tuple_
+from sqlalchemy import delete, func, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -141,10 +141,15 @@ async def _held(db: AsyncSession, own: Library) -> dict[str, dict[int, list[str]
 
 
 async def _filled(db: AsyncSession, own: Library) -> set[tuple[int, str]]:
+    return set(await _filled_by(db, own))
+
+
+async def _filled_by(db: AsyncSession, own: Library) -> dict[tuple[int, str], str | None]:
+    """What was filled from elsewhere, and by whom (None: the open network's agreement)."""
     return {
-        (key, kind)
-        for key, kind in await db.execute(
-            select(NetworkFilled.item_key, NetworkFilled.kind).where(
+        (key, kind): by
+        for key, kind, by in await db.execute(
+            select(NetworkFilled.item_key, NetworkFilled.kind, NetworkFilled.given_by).where(
                 NetworkFilled.library_id == own.id
             )
         )
@@ -402,17 +407,26 @@ async def agreed(db: AsyncSession, now: dt.datetime | None = None) -> dict[str, 
 
 
 async def apply(db: AsyncSession, now: dt.datetime | None = None) -> dict[str, int]:
-    """Put what's agreed on the artists and albums here that have none of their own, and
-    keep up those filled before. Returns how many items were changed, by kind. The caller
+    """Put what paired servers say (humpback.federation.friends_words), else what the open
+    network agrees on, on the artists and albums here that have none of their own, and keep
+    up those filled before. Returns how many items were changed, by kind. The caller
     commits."""
+    from humpback.federation import friends_words
+
     out = dict.fromkeys(KINDS, 0)
     own = await own_library.find(db)
-    if own is None or not (await switches(db))["take"]:
+    if own is None:
         return out
-    found = await agreed(db, now)
+    network = (await switches(db))["take"] and await open_network.is_on(db)
+    found: dict[str, Any] = {
+        key: (names, None) for key, names in (await agreed(db, now) if network else {}).items()
+    }
+    found |= await friends_words.by_friends(db)
+    if not found:
+        return out
     want = await wanted(db, own)
     held = await _held(db, own)
-    filled = await _filled(db, own)
+    filled = await _filled_by(db, own)
     tag_ids: dict[tuple[str, str], int] = {}
 
     async def tag(kind: str, name: str) -> int:
@@ -430,11 +444,11 @@ async def apply(db: AsyncSession, now: dt.datetime | None = None) -> dict[str, i
 
     for key, items in want.items():
         kind = key.split("/")[0]
-        names = found.get(key)
+        if key not in found:
+            continue  # (nothing agreed, now: what was filled stays as it is)
+        names, by = found[key]
         for item in items:
             was = (item, kind) in filled
-            if names is None:
-                continue  # (nothing agreed, now: what was filled stays as it is)
             has = held[kind].get(item, [])
             same = (
                 has == names
@@ -442,7 +456,17 @@ async def apply(db: AsyncSession, now: dt.datetime | None = None) -> dict[str, i
                 else sorted(fold(n) for n in has) == sorted(fold(n) for n in names)
             )
             if was and same:
-                continue  # (as it was filled: nothing to do)
+                if filled[(item, kind)] != by:
+                    await db.execute(
+                        update(NetworkFilled)
+                        .where(
+                            NetworkFilled.library_id == own.id,
+                            NetworkFilled.item_key == item,
+                            NetworkFilled.kind == kind,
+                        )
+                        .values(given_by=by)
+                    )
+                continue  # (as it was filled: nothing more to do)
             if kind == SIMILAR:
                 await db.execute(
                     delete(SimilarArtist).where(
@@ -473,10 +497,14 @@ async def apply(db: AsyncSession, now: dt.datetime | None = None) -> dict[str, i
                     .values([{"library_id": own.id, "item_key": item, "tag_id": i} for i in ids])
                     .on_conflict_do_nothing()
                 )
+            mark = insert(NetworkFilled).values(
+                library_id=own.id, item_key=item, kind=kind, given_by=by
+            )
             await db.execute(
-                insert(NetworkFilled)
-                .values(library_id=own.id, item_key=item, kind=kind)
-                .on_conflict_do_nothing()
+                mark.on_conflict_do_update(
+                    index_elements=["library_id", "item_key", "kind"],
+                    set_={"given_by": mark.excluded.given_by},
+                )
             )
             out[kind] += 1
     await db.flush()

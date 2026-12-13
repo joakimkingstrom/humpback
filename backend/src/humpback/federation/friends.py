@@ -3,7 +3,9 @@ time (KINDS). For each pairing and each kind: whether this server takes it from 
 (off until an admin turns it on), whether it gives it to that one (on until an admin turns
 it off), what that server says it has, and how what it gave has checked out here.
 
-So far the one kind is the sound analysis (humpback.federation.friends_analysis).
+The kinds: the sound analysis (humpback.federation.friends_analysis), and what no source
+can be asked about: similar artists, styles, moods and popularity
+(humpback.federation.friends_words).
 
 What a paired server gave is kept under `giver(peer_id)`, where the open network's is
 kept under the giving server's key: so it outlasts the paired server changing its key,
@@ -25,7 +27,8 @@ from humpback.db.models import NetworkAnalysis, PeerExchange
 from humpback.federation import metadata
 
 ANALYSIS = "analysis"
-KINDS = (ANALYSIS,)
+SAID = "said"  # similar artists, styles, moods and popularity
+KINDS = (ANALYSIS, SAID)
 GIVER = "peer:"
 STOP_AT = metadata.STOP_AT  # mismatches before a server can be stopped...
 STOP_SHARE = metadata.STOP_SHARE  # ...when they're more than this share of what was checked
@@ -102,6 +105,10 @@ async def forget(db: AsyncSession, data_dir: Path, peer_id: int, kind: str) -> i
         from humpback.federation import open_analysis
 
         return await open_analysis.forget(db, data_dir, giver(peer_id))
+    if kind == SAID:
+        from humpback.federation import friends_words
+
+        return await friends_words.forget(db, peer_id)
     return 0
 
 
@@ -171,6 +178,10 @@ async def held(db: AsyncSession, peer_id: int, kind: str) -> int:
             )
             or 0
         )
+    if kind == SAID:
+        from humpback.federation import friends_words
+
+        return await friends_words.filled(db, peer_id)
     return 0
 
 

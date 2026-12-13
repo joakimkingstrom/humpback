@@ -296,54 +296,99 @@ function Sharing({ peer, full }: { peer: Peer; full: boolean }) {
   )
 }
 
-/** The sound analysis between this server and a paired one: whether each gives the other what its
- * analyser worked out, and how what the other gave has checked out here. */
-function Analysis({ peer }: { peer: Peer }) {
+type Exchanged = NonNullable<Peer['exchange']>[number]
+
+const tracks = (n: number) => `${formatCount(n)} ${n === 1 ? 'track' : 'tracks'}`
+
+/** Each kind paired servers give each other, in words. */
+const EXCHANGED: Record<
+  Exchanged['kind'],
+  {
+    take: (name: string) => string
+    takeHelp: string
+    give: string
+    giveHelp: string
+    held: (n: number) => string
+    offered: (n: number) => string
+    out: (name: string, n: number) => { title: string; body: string }
+  }
+> = {
+  analysis: {
+    take: (name) => `Take ${name}’s analysis`,
+    takeHelp:
+      'For recordings your library has that nothing has analysed yet: sounds like, radios, the dials and levelling work before your own analyser gets there, or with none at all. The other server learns which recordings those are. Your own analyser’s results take its place as it gets to the tracks, and what it gave is checked against them: when too much isn’t right, it’s all taken out.',
+    give: 'Give it your analysis',
+    giveHelp:
+      'It may ask what your analyser worked out about recordings it has too: measurements, styles and the numbers tracks are compared by. Never the music, and only what was analysed here.',
+    held: (n) => `${tracks(n)} ${n === 1 ? 'goes' : 'go'} by its analysis`,
+    offered: (n) => `it has analysed ${formatCount(n)} recordings`,
+    out: (name, n) => ({
+      title: `Stop taking ${name}’s analysis?`,
+      body: `${tracks(n)} ${n === 1 ? 'has' : 'have'} no analysis again until your own analyser, or another server, gets to ${n === 1 ? 'it' : 'them'}.`,
+    }),
+  },
+  said: {
+    take: (name) => `Take ${name}’s similar artists, styles and moods`,
+    takeHelp:
+      'What no source can be asked about: the similar artists, styles and moods of artists and albums, and how popular tracks are. Used only where your library has none of its own, and never given on as yours. The other server learns which artists, albums and tracks those are. Turned off, what it filled in is taken out.',
+    give: 'Give it your similar artists, styles and moods',
+    giveHelp: 'It may ask for your library’s own similar artists, styles, moods and popularity: never what was filled in from elsewhere.',
+    held: (n) => `${formatCount(n)} filled in from what it says`,
+    offered: (n) => `it has ${formatCount(n)} to give`,
+    out: (name, n) => ({
+      title: `Stop taking what ${name} says?`,
+      body: `What it filled in (${formatCount(n)}) is taken out, and filled in again only from what other servers say.`,
+    }),
+  },
+}
+
+/** One kind between this server and a paired one: whether each gives the other its own, and
+ * how what the other gave is used and has checked out here. */
+function Exchange({ peer, now }: { peer: Peer; now: Exchanged }) {
   const set = useSetExchange()
   const [ask, asking] = useConfirm()
-  const now = peer.exchange?.find((kind) => kind.kind === 'analysis')
-  if (!now) return null
+  const words = EXCHANGED[now.kind]
   const stopped = Boolean(now.stopped_at)
-  const change = (body: { take?: boolean; give?: boolean }) => set.mutate({ id: peer.id, kind: 'analysis', ...body })
+  const change = (body: { take?: boolean; give?: boolean }) => set.mutate({ id: peer.id, kind: now.kind, ...body })
   const take = (on: boolean) => {
     if (on || now.held === 0) change({ take: on })
-    else
-      ask({
-        title: `Stop taking ${peer.name}’s analysis?`,
-        body: `${formatCount(now.held)} ${now.held === 1 ? 'track has' : 'tracks have'} no analysis again until your own analyser, or another server, gets to ${now.held === 1 ? 'it' : 'them'}.`,
-        yes: 'Stop taking it',
-        danger: true,
-        then: () => change({ take: false }),
-      })
+    else ask({ ...words.out(peer.name, now.held), yes: 'Stop taking it', danger: true, then: () => change({ take: false }) })
   }
   let note: string | null = null
   if (stopped) note = `Stopped ${formatRelative(now.stopped_at!)}: nothing more is taken from it.`
   else if (now.take) {
-    const parts = [`${formatCount(now.held)} ${now.held === 1 ? 'track goes' : 'tracks go'} by its analysis`]
-    if (now.offered > 0) parts.push(`it has analysed ${formatCount(now.offered)} recordings`)
+    const parts = [words.held(now.held)]
+    if (now.offered > 0) parts.push(words.offered(now.offered))
     if (now.checked > 0) parts.push(`${formatCount(now.checked)} checked against yours, ${formatCount(now.mismatches)} not right`)
     note = parts.join(' · ')
   }
   return (
-    <div className="space-y-2 rounded-lg border border-border bg-surface-2/40 p-3">
+    <div className="space-y-2 py-3">
       <SwitchRow
-        label={`Take ${peer.name}’s analysis`}
-        help="For recordings your library has that nothing has analysed yet: sounds like, radios, the dials and levelling work before your own analyser gets there, or with none at all. The other server learns which recordings those are. Your own analyser’s results take its place as it gets to the tracks, and what it gave is checked against them: when too much isn’t right, it’s all taken out."
+        label={words.take(peer.name)}
+        help={words.takeHelp}
         note={note}
         on={now.take && !stopped}
         onChange={take}
         disabled={set.isPending}
       />
-      <SwitchRow
-        label="Give it yours"
-        help="It may ask what your analyser worked out about recordings it has too: measurements, styles and the numbers tracks are compared by. Never the music, and only what was analysed here."
-        on={now.give}
-        onChange={(on) => change({ give: on })}
-        disabled={set.isPending}
-      />
+      <SwitchRow label={words.give} help={words.giveHelp} on={now.give} onChange={(on) => change({ give: on })} disabled={set.isPending} />
       {now.problem && <Notice tone={stopped ? 'error' : 'warn'}>{now.problem}</Notice>}
       {set.isError && <Notice tone="error">{errorMessage(set.error)}</Notice>}
       {asking}
+    </div>
+  )
+}
+
+/** What this server and a paired one give each other besides their libraries, kind by kind. */
+function Exchanges({ peer }: { peer: Peer }) {
+  const kinds = (peer.exchange ?? []).filter((kind) => kind.kind in EXCHANGED)
+  if (kinds.length === 0) return null
+  return (
+    <div className="divide-y divide-border rounded-lg border border-border bg-surface-2/40 px-3">
+      {kinds.map((now) => (
+        <Exchange key={now.kind} peer={peer} now={now} />
+      ))}
     </div>
   )
 }
@@ -417,7 +462,7 @@ function Paired({ peer, canShare, full }: { peer: Peer; canShare: boolean; full:
           </Button>
         )}
       </form>
-      {canShare && <Analysis peer={peer} />}
+      {canShare && <Exchanges peer={peer} />}
       {canShare && <Sharing peer={peer} full={full} />}
       {hello.data && <Notice tone={hello.data.ok ? undefined : 'warn'}>{hello.data.detail}</Notice>}
       {(hello.isError || end.isError || limit.isError) && (

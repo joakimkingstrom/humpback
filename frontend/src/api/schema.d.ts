@@ -8947,9 +8947,9 @@ export interface paths {
         get?: never;
         /**
          * Change Exchange
-         * @description Take a kind (the sound analysis) from a paired server, or not: turned off, what it
-         *     gave is taken out; turned on again after it was stopped, a fresh start. And give it to
-         *     that server, or not.
+         * @description Take a kind (the sound analysis; similar artists, styles, moods and popularity) from
+         *     a paired server, or not: turned off, what it gave is taken out; turned on again after it
+         *     was stopped, a fresh start. And give it to that server, or not.
          */
         put: operations["change_exchange_api_federation_pairings__peer_id__exchange__kind__put"];
         post?: never;
@@ -16960,9 +16960,9 @@ export interface components {
         PeerExchangeOut: {
             /**
              * Kind
-             * @constant
+             * @enum {string}
              */
-            kind: "analysis";
+            kind: "analysis" | "said";
             /**
              * Take
              * @description This server takes it from that one (off until turned on).

@@ -287,13 +287,25 @@ async def agreed(db: AsyncSession, now: dt.datetime | None = None) -> dict[str, 
 
 
 async def apply(db: AsyncSession, now: dt.datetime | None = None) -> int:
-    """Give our tracks with no number of their own the agreed one, and keep up those
-    filled before; the albums' and artists' follow from their tracks. Returns how many
-    tracks changed. The caller commits."""
+    """Give our tracks with no number of their own what paired servers say
+    (humpback.federation.friends_words), else the agreed one, and keep up those filled
+    before; the albums' and artists' follow from their tracks. Returns how many tracks
+    changed. The caller commits."""
+    from humpback.federation import friends_words
+
     own = await own_library.find(db)
-    if own is None or not (await said.switches(db))["take"]:
+    if own is None:
         return 0
-    found = await agreed(db, now)
+    network = (await said.switches(db))["take"] and await open_network.is_on(db)
+    found: dict[str, tuple[int, str | None]] = {
+        mbid: (number, None) for mbid, number in (await agreed(db, now) if network else {}).items()
+    }
+    prefix = f"{KIND}/"
+    found |= {
+        key.removeprefix(prefix): (value, by)
+        for key, (value, by) in (await friends_words.by_friends(db)).items()
+        if key.startswith(prefix)
+    }
     if not found:
         return 0
     changes: list[dict[str, int]] = []
@@ -305,16 +317,19 @@ async def apply(db: AsyncSession, now: dt.datetime | None = None) -> int:
             Track.popularity.is_(None) | Track.item_key.in_(_filled(own)),
         )
     ):
-        value = found.get(str(mbid))
-        if value is None:
+        if str(mbid) not in found:
             continue
-        if has is None:
-            marks.append({"library_id": own.id, "item_key": key, "kind": KIND})
+        value, by = found[str(mbid)]
+        marks.append({"library_id": own.id, "item_key": key, "kind": KIND, "given_by": by})
         if has != value:
             changes.append({"key": key, "value": value})
     for start in range(0, len(marks), 5000):
+        mark = insert(NetworkFilled).values(marks[start : start + 5000])
         await db.execute(
-            insert(NetworkFilled).values(marks[start : start + 5000]).on_conflict_do_nothing()
+            mark.on_conflict_do_update(
+                index_elements=["library_id", "item_key", "kind"],
+                set_={"given_by": mark.excluded.given_by},
+            )
         )
     if changes:
         conn = await db.connection()
