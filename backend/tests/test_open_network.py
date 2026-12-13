@@ -143,7 +143,7 @@ class Other:
                 self.texts_asked.append(said_["bucket"])
                 items = [
                     [key, source, "en", revision, texts.digest(url, text), len(text)]
-                    for (key, source), (revision, url, text) in sorted(self.writes.items())
+                    for (key, source), (revision, url, text, *_) in sorted(self.writes.items())
                     if texts.bucket(key) == said_["bucket"]
                 ]
                 return httpx.Response(200, json={"items": items})

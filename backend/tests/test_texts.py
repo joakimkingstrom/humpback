@@ -206,7 +206,7 @@ async def test_texts_several_servers_give_alike_are_taken_and_checked(
         [BAND, WIKI, "en", "100", texts.digest(BAND_PAGE, BAND_TEXT), len(BAND_TEXT)]
     ]
     given = (await ask(want=[[BAND, WIKI], [RECORD, WIKI]])).json()["texts"]
-    assert given == [[BAND, WIKI, "100", BAND_PAGE, BAND_TEXT]]
+    assert given == [[BAND, WIKI, "100", BAND_PAGE, BAND_TEXT, "CC BY-SA 4.0"]]
     assert (await ask()).status_code == 400
     assert (await owner.get(URL)).json()["given"] == 1
 
@@ -235,3 +235,86 @@ async def test_texts_several_servers_give_alike_are_taken_and_checked(
     put = await owner.put(URL, json={"give": False, "take": False}, headers=CSRF)
     assert put.status_code == 200 and (put.json()["give"], put.json()["take"]) == (False, False)
     assert (await ask(bucket=1)).status_code == 404
+
+
+async def test_texts_from_more_sources(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Discogs (no revision), CritiqueBrainz (the review's own licence) and Last.fm (taken
+    even without a key here, since then the network is the only way to have it)."""
+    owner, _mine, sid = await _library(app, plex, folder)
+    await _on()
+    me = await _me()
+    async with get_sessionmaker()() as db:
+        await db.execute(text("UPDATE artists SET summary = NULL"))
+        await db.execute(text("UPDATE albums SET summary = NULL"))
+        await db.commit()
+    dg, cb, fm = about.DISCOGS, about.CRITIQUEBRAINZ, about.LASTFM
+    profile = "https://www.discogs.com/artist/3840"
+    review = "https://critiquebrainz.org/review/11111111-2222-4333-8444-555555555555"
+    wiki_fm = "https://www.last.fm/music/Radiohead/OK+Computer/+wiki"
+    one, two, three = Other("One"), Other("Two"), Other("Three")
+    alike = {
+        (BAND, dg): ("", profile, "English rock band.", "CC0"),
+        (RECORD, cb): ("2024-01-02", review, "A fine record.", "CC BY-SA 3.0"),
+        (RECORD, fm): ("01 Jan 2010", wiki_fm, "Their third album.", "CC BY-SA"),
+        # A page somewhere else entirely is never taken, nor a licence that isn't one.
+        (OTHER, dg): ("", "https://example.com/x", "Elsewhere.", "CC0"),
+    }
+    one.writes = dict(alike)
+    two.writes = dict(alike)
+    three.writes = alike | {(BAND, dg): ("", profile, "An older profile.", "CC0")}
+    one.writes[(RECORD, cb)] = ("2024-01-02", review, "A fine record.", "All rights reserved")
+    two.writes[(RECORD, cb)] = ("2024-01-02", review, "A fine record.", "All rights reserved")
+    others = (one, two, three)
+    nets = {o.address: f"10.{n}.0.0/16" for n, o in enumerate(others)}
+
+    async def network_of(address: str) -> str | None:
+        return nets.get(address)
+
+    monkeypatch.setattr(standing, "network_of", network_of)
+    async with get_sessionmaker()() as db, _net(*others) as http:
+        for other in others:
+            await open_network.add(db, http, me, other.address)
+        await db.commit()
+    for other in others:
+        await _stands(other)
+
+    # Discogs: two networks give one text, one another, and there's no revision to tell
+    # which is newer. Three don't agree, so nothing; a fourth network makes it.
+    four = Other("Four")
+    four.writes = dict(alike)
+    nets[four.address] = "10.8.0.0/16"
+    async with get_sessionmaker()() as db, _net(four) as http:
+        await open_network.add(db, http, me, four.address)
+        await db.commit()
+    await _stands(four)
+    await _takes((one, two, three, four), me)
+
+    async def held(key: str, source: str) -> AboutText | None:
+        async with get_sessionmaker()() as db:
+            return await db.get(AboutText, (key, source))
+
+    band = await held(BAND, dg)
+    assert band is not None and band.network and band.text == "English rock band."
+    assert (band.revision, band.url, band.licence) == (None, profile, "CC0")
+    lastfm = await held(RECORD, fm)
+    assert lastfm is not None and (lastfm.revision, lastfm.licence) == ("01 Jan 2010", "CC BY-SA")
+    # CritiqueBrainz: two servers give it with no licence it could be shown under, so it
+    # is taken from one that gives the review's own.
+    record = await held(RECORD, cb)
+    assert record is not None and record.licence == "CC BY-SA 3.0"
+    assert await held(OTHER, dg) is None
+
+    # A source switched off here isn't wanted at all.
+    put = await owner.put(
+        "/api/admin/about-sources", json={"order": [], "off": ["discogs"]}, headers=CSRF
+    )
+    assert put.status_code == 200
+    async with get_sessionmaker()() as db:
+        own = await texts.own_library.find(db)
+        assert own is not None
+        assert not any(source == dg for _, source in await texts.wanted(db, own))

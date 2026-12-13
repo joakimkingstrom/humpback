@@ -1,6 +1,7 @@
 """What's written about artists and albums, shared over the open network.
 
-A text (humpback.about: Wikipedia's lead section, so far) costs a server several requests
+A text (humpback.about: Wikipedia's lead section, Last.fm's biographies and album texts,
+Discogs's artist profiles, CritiqueBrainz's album reviews) costs a server several requests
 to sources that ask to be asked slowly. So servers pass on the ones they fetched
 themselves, and a text is **shown only where several servers with standing give the very
 same one** (humpback.federation.standing.AGREE of them, on unrelated networks): the same
@@ -16,10 +17,12 @@ page, the same revision, the same letters. One server's word puts nothing on a p
 - **Agreeing** (`agreed`): the same revision and the same hash from servers on AGREE
   unrelated networks. Where servers with standing give different texts for one revision,
   somebody is wrong, and nothing is agreed for that key.
-- **Checking** (`check`, hourly, a few): this server asks the source itself. Where the
-  page is still at that revision the text must be the same to the letter: then it counts
-  for every server that listed it, and otherwise against them (the stopping rules). Either
-  way the source's answer is this server's own from then on.
+- **Checking** (`check`, hourly, a few): this server asks the source itself, if it asks
+  that source at all (Last.fm needs a key). Where the page is still at that revision the
+  text must be the same to the letter: then it counts for every server that listed it,
+  and otherwise against them (the stopping rules). Discogs gives no revision, so its texts
+  are never judged, only replaced. Either way the source's answer is this server's own
+  from then on.
 - **Only texts a server fetched itself are given**, never one it took from the network.
 """
 
@@ -35,7 +38,7 @@ from typing import Any
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from sqlalchemy import delete, func, select, tuple_
+from sqlalchemy import delete, false, func, or_, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -51,8 +54,22 @@ log = logging.getLogger(__name__)
 
 PATH = "/federation/open/texts"
 KEY = re.compile(r"^(artist|album)/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$")
-# The sources whose texts are passed on, and where their pages are.
-PAGES = {about.WIKIPEDIA: re.compile(r"^https://en\.wikipedia\.org/wiki/[^\s]{1,300}$")}
+# The sources whose texts are passed on, and where their pages are: only these, so no
+# server can send a listener anywhere.
+PAGES = {
+    about.WIKIPEDIA: re.compile(r"^https://en\.wikipedia\.org/wiki/[^\s]{1,300}$"),
+    about.LASTFM: re.compile(r"^https://www\.last\.fm/music/[^\s]{1,400}/\+wiki$"),
+    about.DISCOGS: re.compile(r"^https://www\.discogs\.com/artist/\d{1,12}$"),
+    about.CRITIQUEBRAINZ: re.compile(r"^https://critiquebrainz\.org/review/[0-9a-f-]{36}$"),
+}
+# Each source's licence; CritiqueBrainz's is the review's own, one of the Creative Commons.
+LICENCES: dict[str, str | None] = {
+    about.WIKIPEDIA: about.LICENCE,
+    about.LASTFM: "CC BY-SA",
+    about.DISCOGS: "CC0",
+    about.CRITIQUEBRAINZ: None,
+}
+CC = re.compile(r"^CC BY(-NC)?(-SA|-ND)? \d\.\d$")
 SETTINGS_KEY = "open_texts"
 PAGE = 1000  # keys listed in an answer
 TEXTS = 20  # texts in an answer
@@ -61,7 +78,20 @@ AGAIN_DAYS = 7  # before a bucket is asked of the same server again
 CHECKS = 3  # texts held up against the source in a run
 READ_AT_MOST = 2_000_000
 HEX = re.compile(r"^[0-9a-f]{64}$")
-REVISION = re.compile(r"^[0-9]{1,20}$")
+# A revision as the source gives it: Wikipedia's number, a date; empty where it gives none.
+REVISION = re.compile(r"^[ -~]{0,40}$")
+
+
+def licence(source: str, given: str | None) -> str | None:
+    """The licence a text from another server is kept with: the source's, or for
+    CritiqueBrainz the one given if it's a Creative Commons licence. None: not taken."""
+    if source == about.CRITIQUEBRAINZ:
+        return given if given and CC.match(given) else None
+    return LICENCES.get(source)
+
+
+def _newest(revision: str) -> tuple[int, str]:
+    return (int(revision) if revision.isdigit() else 0, revision)
 
 
 def bucket(key: str) -> int:
@@ -93,10 +123,12 @@ async def set_switches(db: AsyncSession, give: bool | None, take: bool | None) -
 # --- what this library has a use for ----------------------------------------------------------
 
 
-async def wanted(db: AsyncSession, own: Library) -> set[str]:
-    """The keys this library has a use for: its artists and albums with a MusicBrainz ID
-    and no text of their own, which this server hasn't asked the source about itself."""
-    out: set[str] = set()
+async def wanted(db: AsyncSession, own: Library) -> set[tuple[str, str]]:
+    """The keys and sources this library has a use for: its artists and albums with a
+    MusicBrainz ID and no text of their own, from each source not switched off here that
+    this server hasn't asked about them itself."""
+    _, off = await about.order(db)
+    keys_: set[str] = set()
     for model, kind in ((Artist, "artist"), (Album, "album")):
         for (mbid,) in await db.execute(
             select(model.mbid).where(
@@ -107,9 +139,17 @@ async def wanted(db: AsyncSession, own: Library) -> set[str]:
             )
         ):
             if KEY.match(f"{kind}/{mbid}"):
-                out.add(f"{kind}/{mbid}")
-    asked = await db.scalars(select(AboutText.key).where(AboutText.network.is_(False)))
-    return out - set(asked)
+                keys_.add(f"{kind}/{mbid}")
+    out = {
+        (key, source)
+        for key in keys_
+        for source in PAGES
+        if source not in off and key.split("/")[0] in about.ABOUT[source]
+    }
+    asked = await db.execute(
+        select(AboutText.key, AboutText.source).where(AboutText.network.is_(False))
+    )
+    return out - {(k, s) for k, s in asked}
 
 
 def _ours() -> Any:
@@ -118,7 +158,7 @@ def _ours() -> Any:
         AboutText.network.is_(False),
         AboutText.text.is_not(None),
         AboutText.sha256.is_not(None),
-        AboutText.revision.is_not(None),
+        AboutText.url.is_not(None),
         AboutText.source.in_(list(PAGES)),
     )
 
@@ -180,7 +220,7 @@ async def give(
                 AboutText.key,
                 AboutText.source,
                 AboutText.language,
-                AboutText.revision,
+                func.coalesce(AboutText.revision, ""),
                 AboutText.sha256,
                 func.length(AboutText.text),
             )
@@ -196,7 +236,9 @@ async def give(
                 *_ours(), tuple_(AboutText.key, AboutText.source).in_(pairs or [("", "")])
             )
         )
-        out = {"texts": [[t.key, t.source, t.revision, t.url, t.text] for t in found]}
+        out = {
+            "texts": [[t.key, t.source, t.revision or "", t.url, t.text, t.licence] for t in found]
+        }
     await open_network.spend(db, len(json.dumps(out)))
     return out
 
@@ -211,7 +253,10 @@ class _Listed(BaseModel):
 
 class _Texts(BaseModel):
     model_config = ConfigDict(extra="ignore")
-    texts: list[tuple[str, str, str, str | None, str]] = Field(max_length=TEXTS)
+    # (key, source, revision, page, text, and the licence: older servers leave it out.)
+    texts: list[
+        tuple[str, str, str, str | None, str] | tuple[str, str, str, str | None, str, str | None]
+    ] = Field(max_length=TEXTS)
 
 
 async def _post(
@@ -276,7 +321,7 @@ async def take(
             return True
 
     counts: dict[int, int] = {}
-    for key in want:
+    for key, _ in want:
         counts[bucket(key)] = counts.get(bucket(key), 0) + 1
     open_ = [b for b in counts if due(b)]
     if open_:
@@ -291,7 +336,12 @@ async def take(
 
 
 async def _list(
-    db: AsyncSession, server: OpenServer, which: int, got: bytes, want: set[str], now: dt.datetime
+    db: AsyncSession,
+    server: OpenServer,
+    which: int,
+    got: bytes,
+    want: set[tuple[str, str]],
+    now: dt.datetime,
 ) -> None:
     """Keep what a server lists in a bucket, for the keys this library has a use for."""
     try:
@@ -301,7 +351,7 @@ async def _list(
     seen: set[tuple[str, str]] = set()
     for key, source, language, revision, sha, length in listed:
         if (
-            key not in want
+            (key, source) not in want
             or (key, source) in seen
             or source not in PAGES
             or bucket(key) != which
@@ -336,7 +386,8 @@ async def _list(
 async def agreed(db: AsyncSession, now: dt.datetime | None = None) -> dict[tuple[str, str], Any]:
     """What servers with standing agree on: (key, source) → (revision, hash, language, the
     servers that list it). The same revision and hash from AGREE unrelated networks; the
-    newest revision when several are; nothing where a revision has two texts."""
+    newest revision when several are; nothing where a revision has two texts. A source
+    that gives no revision (Discogs): the text most networks give."""
     now = now or utcnow()
     servers = {
         s.key_id: s
@@ -362,9 +413,9 @@ async def agreed(db: AsyncSession, now: dt.datetime | None = None) -> dict[tuple
         for row in rows:
             hashes.setdefault(row.revision, set()).add(row.sha256)
             who.setdefault((row.revision, row.sha256), []).append(row)
-        if any(len(given) > 1 for given in hashes.values()):
+        if any(len(given) > 1 for revision, given in hashes.items() if revision):
             continue  # one revision, two texts: somebody is wrong
-        best: tuple[int, str, str] | None = None
+        best: tuple[tuple[int, str, int], str, str] | None = None
         for (revision, sha), backers in who.items():
             networks: set[str] = set()
             for row in backers:
@@ -373,8 +424,10 @@ async def agreed(db: AsyncSession, now: dt.datetime | None = None) -> dict[tuple
                 net = nets[row.server]
                 if net is not None:
                     networks.add(net)
-            if len(networks) >= standing.AGREE and (best is None or int(revision) > best[0]):
-                best = (int(revision), revision, sha)
+            # (The newest revision; where there is none, the text most networks give.)
+            rank = (*_newest(revision), len(networks))
+            if len(networks) >= standing.AGREE and (best is None or rank > best[0]):
+                best = (rank, revision, sha)
         if best is not None:
             backers = who[(best[1], best[2])]
             out[pair] = (best[1], best[2], backers[0].language, [r.server for r in backers])
@@ -388,14 +441,14 @@ async def _fetch(
     name: str,
     me: OurKey,
     server: OpenServer,
-    want: set[str],
+    want: set[tuple[str, str]],
     now: dt.datetime,
 ) -> int:
     """Ask a server for the agreed texts it lists and this server doesn't hold yet."""
     found = await agreed(db, now)
     due: dict[tuple[str, str], tuple[str, str, str]] = {}
     for pair, (revision, sha, language, backers) in found.items():
-        if pair[0] not in want or server.key_id not in backers:
+        if pair not in want or server.key_id not in backers:
             continue
         held = await db.get(AboutText, pair)
         if held is not None and (not held.network or held.sha256 == sha):
@@ -411,19 +464,22 @@ async def _fetch(
     except ValidationError:
         return 0
     put = 0
-    for key, source, revision, url, text in texts:
+    for key, source, revision, url, text, *more in texts:
         wanted_ = due.pop((key, source), None)
         if wanted_ is None or revision != wanted_[0] or digest(url, text) != wanted_[1]:
             continue  # (not what was agreed on)
         if not url or not PAGES[source].match(url) or not 0 < len(text) <= about.MOST:
             continue
+        kept = licence(source, more[0] if more else None)
+        if kept is None:
+            continue  # (no licence it can be shown under)
         values = {
             "text": text,
             "url": url,
-            "revision": revision,
+            "revision": revision or None,
             "sha256": wanted_[1],
             "language": wanted_[2],
-            "licence": about.LICENCE,
+            "licence": kept,
             "network": True,
             "checked_at": now,
             "error": None,
@@ -447,10 +503,22 @@ async def check(db: AsyncSession, http: httpx.AsyncClient) -> tuple[int, list[st
     then it counts for the servers that listed it, otherwise against them. Returns how
     many were judged and the servers stopped. Commits as it goes."""
     judged, stopped = 0, []
+    # Only from sources this server asks itself: the others stay as they came.
+    asks = {kind: await about.asked(db, kind) for kind in ("artist", "album")}
     rows = list(
         await db.scalars(
             select(AboutText)
-            .where(AboutText.network.is_(True), AboutText.source == about.WIKIPEDIA)
+            .where(
+                AboutText.network.is_(True),
+                or_(
+                    *(
+                        AboutText.key.startswith(f"{kind}/") & AboutText.source.in_(sources)
+                        for kind, sources in asks.items()
+                        if sources
+                    ),
+                    false(),
+                ),
+            )
             .order_by(AboutText.checked_at)
             .limit(CHECKS)
         )
@@ -461,7 +529,7 @@ async def check(db: AsyncSession, http: httpx.AsyncClient) -> tuple[int, list[st
             continue
         key, source, revision = held.key, held.source, held.revision
         kind: about.Kind = "album" if match.group(1) == "album" else "artist"
-        ours = await about.look_up(db, http, kind, match.group(2))  # (commits)
+        ours = await about.look_up(db, http, kind, match.group(2), source)  # (commits)
         if ours.error or ours.network:
             continue  # (the source couldn't be asked: another time)
         now = utcnow()
@@ -470,7 +538,7 @@ async def check(db: AsyncSession, http: httpx.AsyncClient) -> tuple[int, list[st
                 select(NetworkText).where(NetworkText.key == key, NetworkText.source == source)
             )
         )
-        if ours.revision is not None and ours.revision == revision:
+        if ours.revision and ours.revision == revision:
             judged += 1
             for listing in listings:
                 if listing.revision != revision:
@@ -498,10 +566,16 @@ async def tidy(db: AsyncSession) -> None:
     """Listings of keys this library no longer has a use for go. The caller commits."""
     own = await own_library.find(db)
     want = await wanted(db, own) if own is not None else set()
-    gone = {key for key in await db.scalars(select(NetworkText.key).distinct()) if key not in want}
+    gone = sorted(
+        (key, source)
+        for key, source in await db.execute(select(NetworkText.key, NetworkText.source).distinct())
+        if (key, source) not in want
+    )
     for start in range(0, len(gone), 5000):
         await db.execute(
-            delete(NetworkText).where(NetworkText.key.in_(sorted(gone)[start : start + 5000]))
+            delete(NetworkText).where(
+                tuple_(NetworkText.key, NetworkText.source).in_(gone[start : start + 5000])
+            )
         )
 
 

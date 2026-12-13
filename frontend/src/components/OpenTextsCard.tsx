@@ -21,7 +21,7 @@ export function OpenTextsCard({ className = '' }: { className?: string }) {
   return (
     <Card
       title="Biographies, reviews and ratings"
-      help={`What Wikipedia has written about an artist or album takes several requests to look up. Servers pass on the texts they looked up themselves, and one is used here only when servers on ${formatCount(now.needed)} unrelated networks, each with standing here, give the very same text of the same revision of the page. A few an hour are then looked up here too, to see that they were right. How CritiqueBrainz and Discogs rate an album goes the same way, used when those servers' ratings are close.`}
+      help={`What Wikipedia, Last.fm, Discogs and CritiqueBrainz have written about an artist or album takes several requests to look up. Servers pass on the texts they looked up themselves, and one is used here only when servers on ${formatCount(now.needed)} unrelated networks, each with standing here, give the very same text of the same revision of the page. A few an hour are then looked up here too, to see that they were right, from the sources this server asks itself. How CritiqueBrainz and Discogs rate an album goes the same way, used when those servers' ratings are close.`}
       className={className}
     >
       <div className="space-y-3 text-sm">
@@ -44,7 +44,7 @@ export function OpenTextsCard({ className = '' }: { className?: string }) {
         />
         <SwitchRow
           label="Give the texts and ratings this server looked up"
-          help="From Wikipedia (CC BY-SA), with the page each is from. And the ratings from CritiqueBrainz and Discogs. Never a text taken from another server, one brought over from Plex or one written here."
+          help="From Wikipedia, Last.fm, Discogs and CritiqueBrainz, with the page each is from and its licence. And the ratings from CritiqueBrainz and Discogs. Never a text taken from another server, one brought over from Plex or one written here."
           note={`${formatCount(now.given)} so far`}
           on={now.give}
           onChange={(on) => set.mutate({ give: on })}
