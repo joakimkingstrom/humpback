@@ -65,7 +65,7 @@ import { PlaylistImagesPage } from './PlaylistImagesPage'
 import { ProfilePage } from './ProfilePage'
 import { FoldersCard, PicturesCard } from './FoldersPage'
 import { AvailableServers, ConnectedServer, FromPlexCard, ImportEntry, OwnFolderCard } from './LibrariesPage'
-import { AddFonts, ArtworkCard, FanartKeyCard, LibrarySettings, OfferedFonts, PlexSyncCard, UnknownFilesCard } from './SettingsPage'
+import { AddFonts, ArtworkCard, FanartKeyCard, LibrarySettings, OfferedFonts, PlexSyncCard } from './SettingsPage'
 import { Appearance, Fades, Playing, PlayLayout, Radios } from './SettingsTabs'
 import { SonicPart } from './SonicPage'
 import { TailscalePage } from './TailscalePage'
@@ -109,12 +109,6 @@ function Merges() {
   const { active } = useActiveLibrary()
   if (!active) return null
   return <MergedCard libraryId={active.id} />
-}
-
-function Unknown() {
-  const { active } = useActiveLibrary()
-  if (!active) return null
-  return <UnknownFilesCard libraryId={active.id} />
 }
 
 /** Common → Library → Tools: the covers in the files, and logo packs. (What changes the
@@ -285,7 +279,6 @@ const network = (page: ReactNode) => (
 const VIEWS: Record<string, () => ReactNode> = {
   'common/library/folders': () => <Folders />,
   'common/library/merges': () => <Merges />,
-  'common/library/unknown': () => <Unknown />,
   'common/library/tuning': () => <LibrarySettings />,
   'common/library/tools': () => <Tools />,
   'common/sonic/general': () => <SonicPart part="general" />,

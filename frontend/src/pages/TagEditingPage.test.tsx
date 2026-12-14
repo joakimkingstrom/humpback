@@ -356,6 +356,7 @@ describe('Tag editing', () => {
           <Routes>
             <Route path="/library/edit/tags" element={<TagEditingPage />} />
             <Route path="/library/edit/tags/history" element={<TagEditingPage />} />
+            <Route path="/library/edit/tags/unknown" element={<TagEditingPage />} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>,
@@ -389,6 +390,12 @@ describe('Tag editing', () => {
     expect(screen.getByRole('button', { name: 'Tools' })).toBeInTheDocument()
     const asked = fetchMock.mock.calls.map(([r]) => new URL((r as Request).url)).find((u) => u.pathname.endsWith('/files/changes'))!
     expect(asked.search).toBe('') // (the whole library's)
+
+    // The unknown files, beside them.
+    fireEvent.click(screen.getByRole('button', { name: 'Unknown files' }))
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Unknown files' })).toHaveAttribute('aria-pressed', 'true'))
+    expect(screen.queryByText('Written automatically: genres (2 files)')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tools' })).toBeInTheDocument()
   })
 
   it('edits an artist’s tags from Explore, in a dialog', async () => {

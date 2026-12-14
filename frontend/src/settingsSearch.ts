@@ -42,11 +42,6 @@ export const TABS: Tab[] = [
                 keywords: 'merged merge artists albums listed twice duplicates same take back split',
               },
               {
-                slug: 'unknown',
-                label: 'Unknown files',
-                keywords: 'unknown files identify AcoustID fingerprint untagged',
-              },
-              {
                 slug: 'tuning',
                 label: 'Tuning',
                 who: 'admin',
@@ -470,8 +465,9 @@ const MOVED: Record<string, string> = {
   'fonts/add': 'explore/fonts/google',
   files: 'common/library/folders',
   'files/scan': 'common/library/folders',
-  'files/unknown': 'common/library/unknown',
-  'common/library/scans': 'common/library/unknown',
+  'files/unknown': '/library/edit/tags/unknown',
+  'common/library/scans': '/library/edit/tags/unknown',
+  'common/library/unknown': '/library/edit/tags/unknown',
   'files/history': '/library/edit/tags/history',
   'common/library/history': '/library/edit/tags/history',
   'new-music': 'common/library/folders',

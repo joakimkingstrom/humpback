@@ -124,7 +124,7 @@ describe('Settings', () => {
     const mine = settingsTabs({ owner: true, admin: false, plex: false, news: false })
     const common = mine[0].groups.flatMap((g) => g.pages)
     expect(common.map((p) => p.slug)).toEqual(['library'])
-    expect(common[0].parts!.map((p) => p.slug)).toEqual(['folders', 'unknown', 'tools'])
+    expect(common[0].parts!.map((p) => p.slug)).toEqual(['folders', 'tools'])
     expect(settingsTabs({ owner: false, admin: false, plex: true, news: false })[0].groups[0].pages.map((p) => p.slug)).toEqual(['plex'])
   })
 
@@ -163,8 +163,6 @@ describe('Settings', () => {
       ['player/playing/sound', 'play/player/audio'],
       ['services/musicbrainz', 'common/services/music'],
       ['export/logos', 'common/library/tools'],
-      ['files/unknown', 'common/library/unknown'],
-      ['common/library/scans', 'common/library/unknown'],
       ['other-servers', 'common/network/general'],
       ['about', 'about/about'],
       ['jobs', 'about/jobs'],
@@ -176,6 +174,9 @@ describe('Settings', () => {
       const then = findSettings(tabs, now)
       expect('to' in then ? findSettings(tabs, then.to.slice('/settings/'.length)) : then).toHaveProperty('page')
     }
+    // Unknown files moved out of Settings, to the tag editor.
+    for (const old of ['files/unknown', 'common/library/scans', 'common/library/unknown'])
+      expect(findSettings(tabs, old)).toEqual({ to: '/library/edit/tags/unknown' })
   })
 
   it('has every page’s name once within its tab, and an address of its own', () => {

@@ -28,6 +28,7 @@ import { SoundQualityDialog } from '../components/SoundQualityDialog'
 import { LyricsDialog } from '../components/LyricsDialog'
 import { Artwork } from '../components/library'
 import { Select } from '../components/Select'
+import { UnknownFilesCard } from './SettingsPage'
 import { Tooltip } from '../components/Tooltip'
 import { Badge, Button, Notice, Spinner } from '../components/ui'
 import { fieldClass, fieldFrame } from '../components/looks'
@@ -38,7 +39,7 @@ import { storedTemplate, storeTemplate } from '../renameTemplate'
 const PAGE = 50
 
 const ISSUES: { value: AlbumIssue; label: string }[] = [
-  { value: 'any', label: 'Anything to look at' },
+  { value: 'any', label: 'All issues' },
   { value: 'differs', label: 'Differs from the library' },
   { value: 'no_mbid', label: 'No MusicBrainz ID' },
   { value: 'missing', label: 'Missing tags' },
@@ -61,14 +62,16 @@ const FIELD_NAMES: Record<string, string> = {
 type Action = 'musicbrainz' | 'rename' | 'lyrics' | 'duplicates' | 'quality' | 'pictures' | 'covers'
 
 /** Library → Edit → Tags (server owners): the files' tags, chosen by album or folder and
- * edited; its History (/library/edit/tags/history) beside it, and the Tools for the whole
- * library in a menu. */
+ * edited; its History (/library/edit/tags/history) and the unknown files
+ * (/library/edit/tags/unknown) beside it, and the Tools for the whole library in a menu. */
 export function TagEditingPage() {
   const { active, blocker } = useLibrary()
-  const history = useLocation().pathname.replace(/\/$/, '').endsWith('/history')
+  const path = useLocation().pathname.replace(/\/$/, '')
   if (blocker) return blocker
   if (!active!.is_owner) return <Notice>Only the server's owner can edit its files' tags.</Notice>
-  return history ? <TagEditingHistory libraryId={active!.id} /> : <TagEditing libraryId={active!.id} />
+  if (path.endsWith('/history')) return <TagEditingHistory libraryId={active!.id} />
+  if (path.endsWith('/unknown')) return <TagEditingUnknown libraryId={active!.id} />
+  return <TagEditing libraryId={active!.id} />
 }
 
 function TagEditing({ libraryId }: { libraryId: number }) {
@@ -230,9 +233,9 @@ function TagEditing({ libraryId }: { libraryId: number }) {
               {(page.data?.not_in_plex ?? 0) > 0 && (
                 <p className="text-xs text-muted">
                   {formatCount(page.data!.not_in_plex)} {page.data!.not_in_plex === 1 ? "file isn't" : "files aren't"} in the library at
-                  all: identify them by sound on{' '}
-                  <Link to="/settings/common/library/scans" className="text-accent hover:underline">
-                    Settings → Library → Scans
+                  all: identify them by sound under{' '}
+                  <Link to="/library/edit/tags/unknown" className="text-accent hover:underline">
+                    Unknown files
                   </Link>
                   .
                 </p>
@@ -350,8 +353,16 @@ function TagEditing({ libraryId }: { libraryId: number }) {
 
 type Tool = 'duplicates' | 'quality' | 'pictures' | 'covers'
 
-/** Above the editor and its history: which of the two, and the Tools for the whole library. */
-function Top({ tab, onTool }: { tab: 'tags' | 'history'; onTool: (tool: Tool) => void }) {
+type Tab = 'tags' | 'history' | 'unknown'
+const TAB_PATH: Record<Tab, string> = {
+  tags: '/library/edit/tags',
+  history: '/library/edit/tags/history',
+  unknown: '/library/edit/tags/unknown',
+}
+
+/** Above the editor, its history, and the unknown files: which of them, and the Tools for the
+ * whole library. */
+function Top({ tab, onTool }: { tab: Tab; onTool: (tool: Tool) => void }) {
   const navigate = useNavigate()
   const admin = Boolean(useMe().data?.is_admin)
   const tools: MenuItem[] = [
@@ -365,14 +376,18 @@ function Top({ tab, onTool }: { tab: 'tags' | 'history'; onTool: (tool: Tool) =>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <Segmented
         label="Show"
-        size="sm"
         value={tab}
-        onChange={(t) => navigate(t === 'history' ? '/library/edit/tags/history' : '/library/edit/tags')}
+        onChange={(t) => navigate(TAB_PATH[t])}
         options={[
           ['tags', 'Editor'],
           ['history', 'History'],
+          ['unknown', 'Unknown files'],
         ]}
-        tips={{ history: 'Everything written to the files, newest first: each edit can be undone, as a whole or change by change.' }}
+        tips={{
+          history: 'Everything written to the files, newest first: each edit can be undone, as a whole or change by change.',
+          unknown:
+            'Files the library can’t place, missing their tags: identify them by their sound (AcoustID and MusicBrainz), then write their tags.',
+        }}
       />
       <MenuButton label="Tools" items={tools} />
     </div>
@@ -388,6 +403,26 @@ function TagEditingHistory({ libraryId }: { libraryId: number }) {
     <div className="space-y-4">
       <Top tab="history" onTool={setAction} />
       <TagHistory libraryId={libraryId} empty />
+      {action === 'quality' && <SoundQualityDialog libraryId={libraryId} onClose={() => setAction(null)} />}
+      {action === 'duplicates' && <DuplicatesDialog libraryId={libraryId} canWrite={canWrite} onClose={() => setAction(null)} />}
+      {action === 'pictures' && <PicturesToDiskDialog onClose={() => setAction(null)} />}
+      {action === 'covers' && <CoverTagsDialog libraryId={libraryId} canWrite={canWrite} onClose={() => setAction(null)} />}
+    </div>
+  )
+}
+
+/** Library → Edit → Tags → Unknown files: files the library can't place, identified by sound. */
+function TagEditingUnknown({ libraryId }: { libraryId: number }) {
+  const [action, setAction] = useState<Tool | null>(null)
+  const summary = useFilesSummary(libraryId)
+  const canWrite = Boolean(summary.data?.tag_editing)
+  return (
+    <div className="space-y-4">
+      <Top tab="unknown" onTool={setAction} />
+      <UnknownFilesCard libraryId={libraryId} />
+      {summary.data && (!summary.data.mapped || !summary.data.files) && (
+        <p className="text-sm text-muted">No files have been read yet: the music folder is set on Settings → Library → Folders.</p>
+      )}
       {action === 'quality' && <SoundQualityDialog libraryId={libraryId} onClose={() => setAction(null)} />}
       {action === 'duplicates' && <DuplicatesDialog libraryId={libraryId} canWrite={canWrite} onClose={() => setAction(null)} />}
       {action === 'pictures' && <PicturesToDiskDialog onClose={() => setAction(null)} />}
