@@ -113,6 +113,11 @@ class PeerExchange(Base):
     # again, and what it gave is taken out.
     stopped_at: Mapped[dt.datetime | None]
     problem: Mapped[str | None] = mapped_column(Text)
+    # The last time taking it went through, and what was still to be asked for then (what
+    # this library has a use for that its summary may hold, not asked for lately): 0 when
+    # all of it was.
+    looked_at: Mapped[dt.datetime | None]
+    to_ask: Mapped[int | None]
 
 
 class PeerInvite(Base):

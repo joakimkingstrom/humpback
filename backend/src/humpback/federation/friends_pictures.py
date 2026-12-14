@@ -238,6 +238,7 @@ async def take(db: AsyncSession, http: httpx.AsyncClient, me: OurKey, peer: Peer
                 )
         if not bits:
             row.problem = None
+            row.to_ask, row.looked_at = 0, utcnow()
             await db.commit()
             return 0
         now = utcnow()
@@ -268,6 +269,7 @@ async def take(db: AsyncSession, http: httpx.AsyncClient, me: OurKey, peer: Peer
             row.taken += kept
             row.taken_at = utcnow()
         row.problem = None
+        row.to_ask, row.looked_at = len(maybe) - sent, utcnow()
     except PairingError as exc:
         await db.rollback()
         row = await friends.state(db, peer_id, KIND)

@@ -29,6 +29,14 @@ class PeerExchangeOut(BaseModel):
         "is taken until an admin turns it on again."
     )
     problem: str | None
+    looked_at: dt.datetime | None = Field(
+        default=None, description="The last time taking it went through (None: not yet)."
+    )
+    to_ask: int | None = Field(
+        default=None,
+        description="What was still to be asked for then: what this library has a use for "
+        "that its summary may hold, not asked for lately (0: all of it was).",
+    )
 
 
 class PeerExchangeIn(BaseModel):

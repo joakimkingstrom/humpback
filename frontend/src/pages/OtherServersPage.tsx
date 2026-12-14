@@ -421,6 +421,36 @@ const EXCHANGED: Record<
   },
 }
 
+/** Each kind in a few words, for how a pairing is doing. */
+const KIND_NAME: Record<Exchanged['kind'], string> = {
+  analysis: 'analysis',
+  said: 'similar artists, styles and moods',
+  texts: 'biographies, reviews and ratings',
+  dials: 'dials',
+  gigs: 'gigs',
+  figures: 'figures',
+  pictures: 'artists’ pictures',
+}
+
+/** How taking from a paired server is doing, all kinds together, in a line: what went
+ * wrong first, then what's still being copied, then whether it's all here. */
+function pairingStatus(peer: Peer): { text: string; tone: 'ok' | 'busy' | 'warn' | 'error' | 'quiet' } {
+  const kinds = peer.exchange ?? []
+  const stopped = kinds.filter((kind) => kind.take && kind.stopped_at)
+  if (stopped.length > 0)
+    return { text: `Stopped taking its ${stopped.map((kind) => KIND_NAME[kind.kind]).join(', ')}: too much wasn’t right`, tone: 'error' }
+  const taking = kinds.filter((kind) => kind.take && !kind.stopped_at)
+  if (taking.length === 0) return { text: 'Takes nothing from it', tone: 'quiet' }
+  const failing = taking.find((kind) => kind.problem)
+  if (failing) return { text: `Couldn’t take its ${KIND_NAME[failing.kind]}: ${failing.problem}`, tone: 'warn' }
+  const left = taking.reduce((sum, kind) => sum + (kind.to_ask ?? 0), 0)
+  if (left > 0) return { text: `Copying what’s useful here: ${formatCount(left)} still to ask for`, tone: 'busy' }
+  if (taking.some((kind) => !kind.looked_at)) return { text: 'Starts copying within the hour', tone: 'busy' }
+  return { text: 'Up to date: all that’s useful here is copied', tone: 'ok' }
+}
+
+const STATUS_TONE = { ok: 'text-accent', busy: 'text-text', warn: 'text-warn', error: 'text-danger', quiet: 'text-muted' }
+
 /** One kind between this server and a paired one: whether each gives the other its own, and
  * how what the other gave is used and has checked out here. */
 function Exchange({ peer, now }: { peer: Peer; now: Exchanged }) {
@@ -482,6 +512,7 @@ function Paired({ peer, canShare, full }: { peer: Peer; canShare: boolean; full:
   const wanted = wholeNumber(typed, 100_000)
   // (Closed at first: what it gives and takes, and who it's shared with, open below.)
   const [open, toggle] = useCardOpen(`paired-${peer.id}`)
+  const status = pairingStatus(peer)
   return (
     <li className="space-y-2 py-3 text-sm">
       <div className="flex flex-wrap items-center gap-3">
@@ -493,6 +524,7 @@ function Paired({ peer, canShare, full }: { peer: Peer; canShare: boolean; full:
             </button>
             <Badge>{peer.invited ? 'Used your link' : 'You used its link'}</Badge>
           </span>
+          <span className={`block text-xs font-medium ${STATUS_TONE[status.tone]}`}>{status.text}</span>
           <span className="block break-all text-xs text-muted">{peer.address}</span>
           <span className="block text-xs text-muted">
             Paired {new Date(peer.created_at).toLocaleDateString()}

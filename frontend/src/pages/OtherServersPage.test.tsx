@@ -370,3 +370,31 @@ it('offers no sharing where there’s no library of this server’s own', async 
   expect(screen.queryByText(/Share your library/)).not.toBeInTheDocument()
   expect(screen.queryByRole('switch', { name: 'Take Away’s analysis' })).not.toBeInTheDocument()
 })
+
+it('says how taking from a paired server is doing, also while it’s closed', async () => {
+  const at = new Date().toISOString()
+  const said = { ...analysis, kind: 'said' as const }
+  const cases: [object[], string][] = [
+    [[analysis], 'Takes nothing from it'],
+    [[{ ...analysis, take: true }], 'Starts copying within the hour'],
+    [
+      [
+        { ...analysis, take: true, looked_at: at, to_ask: 1200 },
+        { ...said, take: true, looked_at: at, to_ask: 34 },
+      ],
+      'Copying what’s useful here: 1,234 still to ask for',
+    ],
+    [[{ ...analysis, take: true, looked_at: at, to_ask: 0 }], 'Up to date: all that’s useful here is copied'],
+    [
+      [{ ...said, take: true, looked_at: at, to_ask: 5, problem: 'It didn’t answer.' }],
+      'Couldn’t take its similar artists, styles and moods: It didn’t answer.',
+    ],
+    [[{ ...analysis, take: true, stopped_at: at }], 'Stopped taking its analysis: too much wasn’t right'],
+  ]
+  for (const [exchange, said_] of cases) {
+    serve(true, true, { ...away, exchange }, false)
+    expect(await screen.findByText(said_)).toBeInTheDocument()
+    cleanup()
+    vi.unstubAllGlobals()
+  }
+})

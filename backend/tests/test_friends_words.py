@@ -224,6 +224,7 @@ async def test_a_paired_servers_word_fills_what_the_library_lacks(
     # Not taken until an admin says so.
     kind = _kind((await owner.get(URL)).json()["peers"][0])
     assert (kind["take"], kind["give"], kind["held"]) == (False, True, 0)
+    assert (kind["looked_at"], kind["to_ask"]) == (None, None)
     await _taken()
     assert friend.summaries == 0
 
@@ -244,6 +245,8 @@ async def test_a_paired_servers_word_fills_what_the_library_lacks(
     assert by[(artists["Radiohead"], "similar")] == friends.giver(peer)
     kind = _kind((await owner.get(URL)).json()["peers"][0])
     assert (kind["held"], kind["offered"], kind["problem"]) == (4, 7, None)
+    # (Everything it may have of use here was asked for: nothing is left.)
+    assert kind["looked_at"] is not None and kind["to_ask"] == 0
 
     # What was filled from it isn't given on as this server's own.
     got = await away.ask("POST", friends_words.PACK_PATH, {"keys": [f"similar/{RADIOHEAD}"]})
@@ -255,7 +258,7 @@ async def test_a_paired_servers_word_fills_what_the_library_lacks(
 
     # Not taken any more: what it filled is taken out.
     kind = await _switch(owner, peer, take=False)
-    assert (kind["take"], kind["held"]) == (False, 0)
+    assert (kind["take"], kind["held"], kind["looked_at"], kind["to_ask"]) == (False, 0, None, None)
     assert await _similar(sid, artists["Radiohead"]) == []
     assert ("OK Computer", "Art Rock") not in await _tags(sid, "style")
     assert await _numbers(sid) == {A: None, B: 777}
@@ -270,6 +273,37 @@ async def test_a_paired_servers_word_fills_what_the_library_lacks(
     assert (await away.ask("DELETE", "/federation/pairing")).status_code == 204
     assert await _numbers(sid) == {A: None, B: 777}
     assert await _similar(sid, artists["Radiohead"]) == []
+
+
+async def test_what_is_still_to_be_asked_for_is_kept(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """More than an hour's asking: what was left is kept, for how the pairing is doing, and
+    asked for the next hour."""
+    owner, _mine, _sid = await _library(app, plex, folder)
+    away, peer = await _pair(owner, plex)
+    Friend(
+        away,
+        plex,
+        {
+            f"similar/{RADIOHEAD}": ["Thom Yorke"],
+            f"styles/{OK_COMPUTER}": ["Art Rock"],
+            f"moods/{OK_COMPUTER}": ["Melancholy"],
+            f"popularity/{A}": 1200,
+        },
+    )
+    monkeypatch.setattr(friends_words, "PAGE", 1)
+    monkeypatch.setattr(friends_words, "PAGES", 2)
+    await _switch(owner, peer, take=True)
+    await _taken()
+    kind = _kind((await owner.get(URL)).json()["peers"][0])
+    assert (kind["held"], kind["to_ask"]) == (2, 1)
+    await _taken()
+    kind = _kind((await owner.get(URL)).json()["peers"][0])
+    assert kind["held"] > 2 and kind["to_ask"] == 0
 
 
 async def test_a_pack_it_didnt_sign_is_refused(

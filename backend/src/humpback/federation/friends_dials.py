@@ -130,6 +130,7 @@ async def take(
             row.taken_at = now
         row.said = {"count": len(given.items), "dials": found}
         row.problem = None
+        row.to_ask, row.looked_at = 0, utcnow()
         kept = len(found)
     except PairingError as exc:
         await db.rollback()

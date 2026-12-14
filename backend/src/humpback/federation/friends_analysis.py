@@ -252,6 +252,7 @@ async def take(
         first = KINDS[0]
         if not way or not row.summary or first not in way["models"]:
             row.problem = None
+            row.to_ask, row.looked_at = 0, utcnow()
             await db.commit()
             return 0
         if version and (way["version"] != version or way["models"][first] != models.get(first)):
@@ -312,6 +313,7 @@ async def take(
             row.taken += kept
             row.taken_at = utcnow()
         row.problem = None
+        row.to_ask, row.looked_at = len(maybe) - sent, utcnow()
     except PairingError as exc:
         await db.rollback()
         row = await friends.state(db, peer_id, friends.ANALYSIS)

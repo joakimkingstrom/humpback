@@ -17902,6 +17902,16 @@ export interface components {
             stopped_at: string | null;
             /** Problem */
             problem: string | null;
+            /**
+             * Looked At
+             * @description The last time taking it went through (None: not yet).
+             */
+            looked_at?: string | null;
+            /**
+             * To Ask
+             * @description What was still to be asked for then: what this library has a use for that its summary may hold, not asked for lately (0: all of it was).
+             */
+            to_ask?: number | null;
         };
         /** PeerGrantIn */
         PeerGrantIn: {

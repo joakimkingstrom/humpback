@@ -173,9 +173,11 @@ async def set_switches(
         row.take, row.stopped_at, row.problem = True, None, None
         row.checked = row.mismatches = 0
         row.asked = {}
+        row.looked_at = row.to_ask = None
     elif take is False:
         row.take = False
         row.taken, row.taken_at = 0, None
+        row.looked_at = row.to_ask = None
         row.summary = row.summary_version = None
         row.said, row.asked = {}, {}
         await forget(db, data_dir, peer_id, kind)
@@ -267,6 +269,8 @@ async def overview(db: AsyncSession, peer_id: int) -> list[dict[str, Any]]:
                 "mismatches": row.mismatches if row is not None else 0,
                 "stopped_at": row.stopped_at if row is not None else None,
                 "problem": row.problem if row is not None else None,
+                "looked_at": row.looked_at if row is not None else None,
+                "to_ask": row.to_ask if row is not None else None,
             }
         )
     return out

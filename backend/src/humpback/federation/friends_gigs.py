@@ -125,6 +125,7 @@ async def take(db: AsyncSession, http: httpx.AsyncClient, me: OurKey, peer: Peer
             row.taken_at = now
             kept = count
         row.problem = None
+        row.to_ask, row.looked_at = 0, utcnow()
     except PairingError as exc:
         await db.rollback()
         row = await friends.state(db, peer_id, friends.GIGS)
