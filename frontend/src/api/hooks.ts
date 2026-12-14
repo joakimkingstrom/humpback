@@ -134,6 +134,23 @@ export function useSetOwnSettings() {
   })
 }
 
+/** Where this server is, for plays at home on the listens map (admins). */
+export function useHomeAddress() {
+  return useQuery({
+    queryKey: ['own-library', 'home-address'],
+    queryFn: () => unwrap(api.GET('/api/own-library/home-address')),
+  })
+}
+
+/** Set the address by hand, or (null) go back to looking it up. */
+export function useSetHomeAddress() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (address: string | null) => unwrap(api.PUT('/api/own-library/home-address', { body: { address } })),
+    onSuccess: (data) => qc.setQueryData(['own-library', 'home-address'], data),
+  })
+}
+
 /** How an artist's header picture and logo are picked where nobody here chose them. */
 export function useSetPicturePick() {
   const qc = useQueryClient()

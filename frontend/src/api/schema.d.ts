@@ -6627,6 +6627,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/own-library/home-address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Home Address Now
+         * @description Where this server is: its public address, and the place it's in.
+         */
+        get: operations["home_address_now_api_own_library_home_address_get"];
+        /**
+         * Set Home Address
+         * @description Set the address by hand (it then isn't looked up), or go back to looking it up (none
+         *     given: looked up straight away).
+         */
+        put: operations["set_home_address_api_own_library_home_address_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/app-passwords": {
         parameters: {
             query?: never;
@@ -13954,6 +13979,40 @@ export interface components {
             key: string;
             /** Name */
             name: string;
+        };
+        /** HomeAddressIn */
+        HomeAddressIn: {
+            /**
+             * Address
+             * @description A public IP address; None: look it up.
+             */
+            address?: string | null;
+        };
+        /**
+         * HomeAddressOut
+         * @description Where this server is, for placing plays on the home network on the listens map.
+         */
+        HomeAddressOut: {
+            /**
+             * Address
+             * @description The address used: the admin's, else looked up.
+             */
+            address: string | null;
+            /**
+             * Manual
+             * @description An admin set it: it isn't looked up.
+             */
+            manual: boolean;
+            /**
+             * Place
+             * @description Where that is, as the IP database says.
+             */
+            place?: string | null;
+            /**
+             * Looked Up At
+             * @description When it was last looked up.
+             */
+            looked_up_at?: string | null;
         };
         /**
          * HomeBox
@@ -35562,6 +35621,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OwnImportLastOut"] | null;
+                };
+            };
+        };
+    };
+    home_address_now_api_own_library_home_address_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeAddressOut"];
+                };
+            };
+        };
+    };
+    set_home_address_api_own_library_home_address_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HomeAddressIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeAddressOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

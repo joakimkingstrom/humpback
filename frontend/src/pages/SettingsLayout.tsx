@@ -16,6 +16,7 @@ import { DataThistleCard } from '../components/DataThistleCard'
 import { GigExportCard, GigImportCard } from '../components/GigTransfer'
 import { InvitesCard } from '../components/InvitesCard'
 import { JamBaseKeyCard } from '../components/JamBaseKeyCard'
+import { HomeAddressCard } from '../components/HomeAddressCard'
 import { LastFmKeyCard } from '../components/LastFmKeyCard'
 import { LidarrCard } from '../components/LidarrCard'
 import { LogoPackExport, LogoPackImport } from '../components/LogoPacks'
@@ -249,7 +250,15 @@ function OtherServices() {
   return (
     <Stack>
       <NewsAdminCard />
-      <Columns left={<LastFmKeyCard />} right={active?.is_owner && <LidarrCard />} />
+      <Columns
+        left={<LastFmKeyCard />}
+        right={
+          <>
+            {active?.is_owner && <LidarrCard />}
+            <HomeAddressCard />
+          </>
+        }
+      />
     </Stack>
   )
 }

@@ -155,8 +155,10 @@ export const TABS: Tab[] = [
               {
                 slug: 'other',
                 label: 'Other',
-                about: 'Music news for Play’s news widgets, Last.fm for scrobbling and popularity, and Lidarr for adding music.',
-                keywords: 'music news feeds RSS Last.fm API key shared secret Lidarr download monitor',
+                about:
+                  'Music news for Play’s news widgets, Last.fm for scrobbling and popularity, Lidarr for adding music, and where this server is, for plays at home on the map.',
+                keywords:
+                  'music news feeds RSS Last.fm API key shared secret Lidarr download monitor where this server is public IP address home network map location ipify VPN',
               },
             ],
           },

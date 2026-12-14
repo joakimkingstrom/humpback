@@ -56,6 +56,7 @@ HOSTS: dict[str, str] = {
     "jambase.com": "jambase",
     "datathistle.com": "datathistle",
     "unsplash.com": "unsplash",
+    "ipify.org": "ipify",
 }
 
 

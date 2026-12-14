@@ -2,8 +2,8 @@
 stats per area.
 
 Only plays the player reported as they played have an address; imported scrobbles don't.
-Plays on the home network are placed where the server is (its public address, from
-plex.tv).
+Plays on the home network are placed where the server is (its public address: looked up
+or set by an admin, humpback.history.home_address; from plex.tv for a Plex server).
 """
 
 from __future__ import annotations

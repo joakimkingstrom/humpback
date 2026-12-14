@@ -445,3 +445,60 @@ async def last_import(db: DbDep, _: AdminDep) -> OwnImportLastOut | None:
     artists' pictures have all been fetched since."""
     last = await own_import.remembered(db)
     return OwnImportLastOut.model_validate(last) if last else None
+
+
+# --- where this server is (humpback.history.home_address) ---------------------------------
+
+
+class HomeAddressOut(BaseModel):
+    """Where this server is, for placing plays on the home network on the listens map."""
+
+    address: str | None = Field(description="The address used: the admin's, else looked up.")
+    manual: bool = Field(description="An admin set it: it isn't looked up.")
+    place: str | None = Field(default=None, description="Where that is, as the IP database says.")
+    looked_up_at: str | None = Field(default=None, description="When it was last looked up.")
+
+
+class HomeAddressIn(BaseModel):
+    address: str | None = Field(
+        default=None, max_length=64, description="A public IP address; None: look it up."
+    )
+
+
+async def _home(db: AsyncSession, settings: SettingsDep) -> HomeAddressOut:
+    from humpback.history import home_address
+    from humpback.history.geo import geo_lookup
+
+    state = await home_address.kept(db)
+    address = state.get("manual") or state.get("found")
+    place = geo_lookup(settings).place(address) if address else None
+    return HomeAddressOut(
+        address=address,
+        manual=bool(state.get("manual")),
+        place=place.text if place else None,
+        looked_up_at=state.get("at"),
+    )
+
+
+@router.get("/home-address", response_model=HomeAddressOut)
+async def home_address_now(db: DbDep, settings: SettingsDep, _: AdminDep) -> HomeAddressOut:
+    """Where this server is: its public address, and the place it's in."""
+    return await _home(db, settings)
+
+
+@router.put("/home-address", response_model=HomeAddressOut)
+async def set_home_address(
+    body: HomeAddressIn, db: DbDep, settings: SettingsDep, http: HttpDep, _: AdminDep
+) -> HomeAddressOut:
+    """Set the address by hand (it then isn't looked up), or go back to looking it up (none
+    given: looked up straight away)."""
+    from humpback.history import home_address
+
+    try:
+        await home_address.set_manual(db, body.address)
+    except home_address.NotAnAddress as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    await db.commit()
+    if not body.address:
+        await home_address.refresh(db, http, now=True)
+    return await _home(db, settings)

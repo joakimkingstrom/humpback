@@ -38,6 +38,7 @@ from humpback.db.models import (
     TagChangeSet,
     UserSectionSync,
 )
+from humpback.history import home_address
 from humpback.history.geo import update_database as update_geoip_database
 from humpback.history.lastfm_import import run_lastfm_import
 from humpback.history.listen_counts import refresh_listen_counts
@@ -1040,6 +1041,7 @@ async def update_geoip(timestamp: int) -> None:
         # Places for the listens map: the servers' own locations (for home-network plays),
         # then any plays not placed yet.
         await refresh_public_addresses(db, http, settings)
+        await home_address.refresh(db, http)
         await fill_places(db, settings)
 
 
