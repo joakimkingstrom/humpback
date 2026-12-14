@@ -55,6 +55,20 @@ const best: Record<number, unknown> = {
     note: '1 of 12 files didn’t match a track.',
   },
 }
+const editorFile = (id: number, title: string, path: string) => ({
+  file_id: id,
+  folder_id: 1,
+  path: `Radiohead/OK Computer/${path}`,
+  format: path.endsWith('.mp3') ? 'mp3' : 'flac',
+  duration_ms: 284_000,
+  item_key: 300 + id,
+  error: null,
+  read_only: false,
+  family: path.endsWith('.mp3') ? 'id3' : 'vorbis',
+  known: { title: [title], artist: ['Radiohead'], album: ['OK Computer'], genre: ['Rock'], mood: id === 1 ? ['Calm'] : ['Tense'] },
+  other: id === 1 ? { REPLAYGAIN_TRACK_GAIN: ['-6.1 dB'] } : { 'TXXX:REPLAYGAIN_TRACK_GAIN': ['-5.0 dB'] },
+  complete: true,
+})
 let fetchMock: ReturnType<typeof vi.fn>
 let kidASkipped = false
 
@@ -134,6 +148,34 @@ beforeEach(() => {
             created_at: new Date().toISOString(),
             applied_at: null,
             total: 40,
+            counts: {},
+            undoable: 0,
+            changes: [],
+          },
+          201,
+        )
+      case '/api/libraries/1/files/editor/folders':
+        return url.searchParams.get('folder_id')
+          ? json({ folders: [{ folder_id: 1, path: 'Radiohead', name: 'Radiohead', files: 2, read_only: false }], files: 0 })
+          : json({ folders: [{ folder_id: 1, path: '', name: '/music', files: 2, read_only: false }], files: 0 })
+      case '/api/libraries/1/files/editor/selection':
+        return json({
+          files: [editorFile(1, 'Airbag', '01 Airbag.flac'), editorFile(2, 'Paranoid Android', '02 Paranoid Android.mp3')],
+          more: false,
+          unread: 0,
+        })
+      case '/api/libraries/1/files/edits':
+        return json(
+          {
+            id: 10,
+            kind: 'edit',
+            description: 'x',
+            status: 'queued',
+            error: null,
+            user: 'me',
+            created_at: new Date().toISOString(),
+            applied_at: null,
+            total: 3,
             counts: {},
             undoable: 0,
             changes: [],
@@ -231,5 +273,53 @@ describe('Tag editing', () => {
     expect(localStorage.getItem('tag-editing-hide-skipped')).toBe('off')
     fireEvent.click(screen.getByRole('button', { name: 'Stop skipping Kid A' }))
     await vi.waitFor(() => expect(screen.queryByText(/Skipped 3 days ago/)).not.toBeInTheDocument())
+  })
+
+  it('edits every tag of a folder’s files, Picard-like', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={['/library/edit/tags']}>
+          <Routes>
+            <Route path="/library/edit/tags" element={<TagEditingPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText(/Choose albums or folders/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Folders' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Radiohead/ }))
+    const tags = await screen.findByRole('region', { name: 'Tags' })
+    // Shared values shown; different ones said to differ. Other tags across formats are one row.
+    expect(await within(tags).findByLabelText('Album')).toHaveValue('OK Computer')
+    expect(within(tags).getByLabelText('Mood')).toHaveValue('')
+    expect(within(tags).getByLabelText('Mood')).toHaveAttribute('placeholder', '(different values)')
+    expect(within(tags).getByLabelText('REPLAYGAIN_TRACK_GAIN')).toHaveAttribute('placeholder', '(different values)')
+    expect(within(tags).getByText('Editing all 2 files')).toBeInTheDocument()
+
+    // One value for both; genres as a list; then one file on its own gets its own title.
+    fireEvent.change(within(tags).getByLabelText('Mood'), { target: { value: 'Restless ' } })
+    expect(within(tags).getByLabelText('Mood')).toHaveValue('Restless ') // (as typed)
+    fireEvent.change(within(tags).getByLabelText('Genre'), { target: { value: 'Rock; Alternative' } })
+    fireEvent.click(within(tags).getByRole('button', { name: /Paranoid Android/ }))
+    expect(within(tags).getByText('Editing 1 of 2 files')).toBeInTheDocument()
+    fireEvent.change(within(tags).getByLabelText('Title'), { target: { value: 'Paranoid Android (Live)' } })
+    fireEvent.click(within(tags).getByRole('button', { name: 'Review 5 changes' }))
+    const review = await screen.findByRole('dialog', { name: 'Write these changes to the files?' })
+    fireEvent.click(within(review).getByRole('button', { name: 'Write 5 changes' }))
+    await screen.findByText('Editing 1 of 2 files')
+    const post = fetchMock.mock.calls.find(([r]) => new URL((r as Request).url).pathname.endsWith('/files/edits'))!
+    const body = await (post[0] as Request).clone().json()
+    expect(body.changes).toEqual(
+      expect.arrayContaining([
+        { file_id: 1, field: 'mood', value: 'Restless' },
+        { file_id: 2, field: 'mood', value: 'Restless' },
+        { file_id: 1, field: 'genre', value: ['Rock', 'Alternative'] },
+        { file_id: 2, field: 'genre', value: ['Rock', 'Alternative'] },
+        { file_id: 2, field: 'title', value: 'Paranoid Android (Live)' },
+      ]),
+    )
+    expect(body.changes).toHaveLength(5)
+    const chosen = fetchMock.mock.calls.find(([r]) => new URL((r as Request).url).pathname.endsWith('/editor/selection'))!
+    expect(await (chosen[0] as Request).clone().json()).toEqual({ folders: [{ folder_id: 1, path: 'Radiohead', deep: true }] })
   })
 })

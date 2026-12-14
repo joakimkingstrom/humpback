@@ -47,12 +47,14 @@ async def test_folders_selections_and_every_tag(app: FastAPI, music: Path) -> No
         return out
 
     # A folder with those inside it, or only its own; an album; files by id.
-    deep = await chosen(folder={"folder_id": root["folder_id"], "path": "extra"})
+    deep = await chosen(folders=[{"folder_id": root["folder_id"], "path": "extra"}])
     assert [f["path"] for f in deep["files"]] == ["extra/deeper/b_side.flac", "extra/demo.mp3"]
     b_side = deep["files"][0]
     assert b_side["complete"] is True and b_side["family"] == "vorbis"
     assert b_side["known"]["title"] == ["B-side"] and b_side["known"]["mood"] == ["Calm"]
-    shallow = await chosen(folder={"folder_id": root["folder_id"], "path": "extra", "deep": False})
+    shallow = await chosen(
+        folders=[{"folder_id": root["folder_id"], "path": "extra", "deep": False}]
+    )
     assert [f["path"] for f in shallow["files"]] == ["extra/demo.mp3"]
     album = await chosen(album_keys=[200])
     assert sorted(f["path"] for f in album["files"]) == ["300.flac", "301.flac"]

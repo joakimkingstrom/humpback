@@ -660,7 +660,7 @@ class EditorFolderIn(BaseModel):
 
 
 class EditorSelectionIn(BaseModel):
-    folder: EditorFolderIn | None = None
+    folders: list[EditorFolderIn] = Field(default_factory=list, max_length=50)
     album_keys: list[int] = Field(default_factory=list, max_length=500)
     artist_keys: list[int] = Field(default_factory=list, max_length=100)
     file_ids: list[int] = Field(default_factory=list, max_length=5000)

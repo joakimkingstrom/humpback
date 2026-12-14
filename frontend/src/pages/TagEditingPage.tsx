@@ -13,7 +13,11 @@ import {
   type MbBest,
   type RenamePlan,
 } from '../api/files'
+import { folderKey, useEditorSelection, type EditorFolder, type EditorSelection } from '../api/editor'
 import { Dialog } from '../components/Dialog'
+import { FolderTree } from '../components/FolderTree'
+import { Segmented } from '../components/Segmented'
+import { TagTable } from '../components/TagTable'
 import { DuplicatesDialog } from '../components/DuplicatesDialog'
 import { SoundQualityDialog } from '../components/SoundQualityDialog'
 import { LyricsDialog } from '../components/LyricsDialog'
@@ -70,6 +74,17 @@ function TagEditing({ libraryId }: { libraryId: number }) {
   const page = useAlbumIssues(libraryId, issue, q, offset, PAGE, skippedWithin)
   const refreshList = useRefreshFiles(libraryId)
   const [selected, setSelected] = useState<Map<number, AlbumIssues>>(new Map())
+  const [view, setView] = useState<'albums' | 'folders'>('albums')
+  const [folders, setFolders] = useState<Map<string, EditorFolder>>(new Map())
+  const chooseFolder = (folder: EditorFolder, add: boolean) =>
+    setFolders((f) => {
+      const key = folderKey(folder)
+      if (!add) return f.size === 1 && f.has(key) ? new Map() : new Map([[key, folder]])
+      const next = new Map(f)
+      if (next.has(key)) next.delete(key)
+      else next.set(key, folder)
+      return next
+    })
   const [action, setAction] = useState<Action | null>(null)
   const [batch, setBatch] = useState(0) // a new MusicBrainz dialog for the next albums
   // Albums offered in MusicBrainz dialogs here: the next batch is albums not offered yet.
@@ -159,110 +174,144 @@ function TagEditing({ libraryId }: { libraryId: number }) {
           .
         </Notice>
       )}
-      <div className="flex flex-wrap gap-2">
-        <Select
-          label="Show"
-          value={issue}
-          onChange={(v) => {
-            setIssue(v)
-            setOffset(0)
-          }}
-          options={ISSUES.map((o) => ({
-            value: o.value,
-            label:
-              o.value === 'all'
-                ? `${o.label} (${formatCount(page.data?.albums ?? 0)})`
-                : `${o.label} (${formatCount(counts[o.value] ?? 0)})`,
-          }))}
-        />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value)
-            setOffset(0)
-          }}
-          placeholder="Search albums and artists"
-          aria-label="Search albums and artists"
-          className={`min-w-0 flex-1 basis-56 ${fieldClass}`}
-        />
-      </div>
-      <label className="flex items-center gap-2 text-sm text-muted">
-        <input
-          type="checkbox"
-          checked={hideSkipped}
-          onChange={(e) => {
-            setHideSkipped(e.target.checked)
-            setOffset(0)
-          }}
-        />
-        Hide albums skipped in the last {SKIPPED_DAYS} days
-        {hideSkipped && (page.data?.skipped_hidden ?? 0) > 0 && ` (${formatCount(page.data!.skipped_hidden)} hidden)`}
-      </label>
-      {(page.data?.not_in_plex ?? 0) > 0 && (
-        <p className="text-xs text-muted">
-          {formatCount(page.data!.not_in_plex)} {page.data!.not_in_plex === 1 ? "file isn't" : "files aren't"} in the library at all:
-          identify them by sound on{' '}
-          <Link to="/settings/common/library/scans" className="text-accent hover:underline">
-            Settings → Library → Scans
-          </Link>
-          .
-        </p>
-      )}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(20rem,26rem)_1fr]">
+        <div className="min-w-0 space-y-4">
+          <Segmented
+            label="Choose by"
+            value={view}
+            onChange={setView}
+            options={[
+              ['albums', 'Albums'],
+              ['folders', 'Folders'],
+            ]}
+          />
+          {view === 'folders' ? (
+            <FolderTree libraryId={libraryId} chosen={new Set(folders.keys())} onChoose={chooseFolder} />
+          ) : (
+            <>
+              <div className="flex flex-wrap gap-2">
+                <Select
+                  label="Show"
+                  value={issue}
+                  onChange={(v) => {
+                    setIssue(v)
+                    setOffset(0)
+                  }}
+                  options={ISSUES.map((o) => ({
+                    value: o.value,
+                    label:
+                      o.value === 'all'
+                        ? `${o.label} (${formatCount(page.data?.albums ?? 0)})`
+                        : `${o.label} (${formatCount(counts[o.value] ?? 0)})`,
+                  }))}
+                />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value)
+                    setOffset(0)
+                  }}
+                  placeholder="Search albums and artists"
+                  aria-label="Search albums and artists"
+                  className={`min-w-0 flex-1 basis-56 ${fieldClass}`}
+                />
+              </div>
+              <label className="flex items-center gap-2 text-sm text-muted">
+                <input
+                  type="checkbox"
+                  checked={hideSkipped}
+                  onChange={(e) => {
+                    setHideSkipped(e.target.checked)
+                    setOffset(0)
+                  }}
+                />
+                Hide albums skipped in the last {SKIPPED_DAYS} days
+                {hideSkipped && (page.data?.skipped_hidden ?? 0) > 0 && ` (${formatCount(page.data!.skipped_hidden)} hidden)`}
+              </label>
+              {(page.data?.not_in_plex ?? 0) > 0 && (
+                <p className="text-xs text-muted">
+                  {formatCount(page.data!.not_in_plex)} {page.data!.not_in_plex === 1 ? "file isn't" : "files aren't"} in the library at
+                  all: identify them by sound on{' '}
+                  <Link to="/settings/common/library/scans" className="text-accent hover:underline">
+                    Settings → Library → Scans
+                  </Link>
+                  .
+                </p>
+              )}
 
-      {page.isPending ? (
-        <Spinner />
-      ) : page.isError ? (
-        <Notice tone="error">{errorMessage(page.error)}</Notice>
-      ) : items.length === 0 ? (
-        <p className="text-sm text-muted">
-          {hiddenHere > 0
-            ? 'Every album on this page has been fixed.'
-            : issue === 'any' && !q
-              ? 'Every album looks fine.'
-              : 'No albums match.'}
-        </p>
-      ) : (
-        <>
-          <div className="flex items-center justify-between gap-3 text-xs text-muted">
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={allOnPage} onChange={togglePage} />
-              Select all on this page
-            </label>
-            <span>
-              {hiddenHere > 0 && `${formatCount(hiddenHere)} just fixed, hidden · `}
-              {formatCount(offset + 1)}–{formatCount(offset + all.length)} of {formatCount(page.data.total)}
-            </span>
-          </div>
-          <ul className="divide-y divide-border rounded-xl border border-border bg-surface">
-            {items.map((a) => (
-              <AlbumRow
-                key={a.item_key}
-                libraryId={libraryId}
-                album={a}
-                checked={selected.has(a.item_key)}
-                onToggle={() => toggle(a)}
-                onUnskip={async () => {
-                  await bulk.unskipAlbum(libraryId, a.item_key)
-                  await refreshList()
-                }}
-              />
-            ))}
-          </ul>
-          {page.data.total > PAGE && (
-            <div className="flex justify-center gap-2">
-              <Button variant="ghost" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>
-                Previous
-              </Button>
-              <Button variant="ghost" disabled={offset + PAGE >= page.data.total} onClick={() => setOffset(offset + PAGE)}>
-                Next
-              </Button>
-            </div>
+              {page.isPending ? (
+                <Spinner />
+              ) : page.isError ? (
+                <Notice tone="error">{errorMessage(page.error)}</Notice>
+              ) : items.length === 0 ? (
+                <p className="text-sm text-muted">
+                  {hiddenHere > 0
+                    ? 'Every album on this page has been fixed.'
+                    : issue === 'any' && !q
+                      ? 'Every album looks fine.'
+                      : 'No albums match.'}
+                </p>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between gap-3 text-xs text-muted">
+                    <label className="flex items-center gap-2">
+                      <input type="checkbox" checked={allOnPage} onChange={togglePage} />
+                      Select all on this page
+                    </label>
+                    <span>
+                      {hiddenHere > 0 && `${formatCount(hiddenHere)} just fixed, hidden · `}
+                      {formatCount(offset + 1)}–{formatCount(offset + all.length)} of {formatCount(page.data.total)}
+                    </span>
+                  </div>
+                  <ul className="divide-y divide-border rounded-xl border border-border bg-surface">
+                    {items.map((a) => (
+                      <AlbumRow
+                        key={a.item_key}
+                        libraryId={libraryId}
+                        album={a}
+                        checked={selected.has(a.item_key)}
+                        onToggle={() => toggle(a)}
+                        onUnskip={async () => {
+                          await bulk.unskipAlbum(libraryId, a.item_key)
+                          await refreshList()
+                        }}
+                      />
+                    ))}
+                  </ul>
+                  {page.data.total > PAGE && (
+                    <div className="flex justify-center gap-2">
+                      <Button variant="ghost" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>
+                        Previous
+                      </Button>
+                      <Button variant="ghost" disabled={offset + PAGE >= page.data.total} onClick={() => setOffset(offset + PAGE)}>
+                        Next
+                      </Button>
+                    </div>
+                  )}
+                </>
+              )}
+            </>
           )}
-        </>
-      )}
+        </div>
+        <section aria-label="Tags" className="min-w-0 rounded-xl border border-border bg-surface p-4">
+          <ChosenTags
+            libraryId={libraryId}
+            canWrite={canWrite}
+            selection={
+              view === 'folders'
+                ? folders.size
+                  ? { folders: [...folders.values()].map((f) => ({ folder_id: f.folder_id, path: f.path, deep: true })) }
+                  : null
+                : chosen.length
+                  ? { album_keys: chosen.map((a) => a.item_key) }
+                  : null
+            }
+          />
+        </section>
+      </div>
 
-      {chosen.length > 0 && (
+      {view === 'albums' && chosen.length > 0 && (
         <div className="sticky bottom-20 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface p-3 shadow-lg md:bottom-4">
           <span className="mr-auto text-sm font-medium">
             {formatCount(chosen.length)} {chosen.length === 1 ? 'album' : 'albums'} selected
@@ -295,6 +344,30 @@ function TagEditing({ libraryId }: { libraryId: number }) {
       )}
       {action === 'quality' && <SoundQualityDialog libraryId={libraryId} onClose={() => setAction(null)} />}
       {action === 'duplicates' && <DuplicatesDialog libraryId={libraryId} canWrite={canWrite} onClose={() => setAction(null)} />}
+    </div>
+  )
+}
+
+/** The tags of what's chosen on the left: every tag of its files, to edit. */
+function ChosenTags({ libraryId, canWrite, selection }: { libraryId: number; canWrite: boolean; selection: EditorSelection | null }) {
+  const found = useEditorSelection(libraryId, selection)
+  if (selection === null) return <p className="text-sm text-muted">Choose albums or folders on the left to see every tag in their files.</p>
+  if (found.isPending) return <Spinner />
+  if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
+  const { files, unread, more } = found.data
+  return (
+    <div className="space-y-3">
+      {unread > 0 && (
+        <p className="flex items-center gap-2 text-sm text-muted" role="status">
+          <Spinner small /> Reading every tag of {formatCount(unread)} {unread === 1 ? 'file' : 'files'}…
+        </p>
+      )}
+      {more && <Notice>Only the first {formatCount(files.length)} files are here: choose fewer to see the rest.</Notice>}
+      {files.length === 0 ? (
+        <p className="text-sm text-muted">No music files here.</p>
+      ) : (
+        <TagTable key={JSON.stringify(selection)} libraryId={libraryId} files={files} canWrite={canWrite} />
+      )}
     </div>
   )
 }

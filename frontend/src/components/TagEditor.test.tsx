@@ -120,7 +120,7 @@ describe('Editing tags', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Edit tags' }))
     // Fix one song's artist and set the year for the whole album.
     fireEvent.change(screen.getByLabelText('Artist of Paranoid Android'), { target: { value: 'Radiohead' } })
-    fireEvent.change(screen.getByLabelText(/^Year/), { target: { value: '1997-05-21' } })
+    fireEvent.change(screen.getByLabelText(/^Date/), { target: { value: '1997-05-21' } })
     fireEvent.click(screen.getByRole('button', { name: 'Review 3 changes' }))
     const dialog = await screen.findByRole('dialog', { name: 'Write these changes to the files?' })
     expect(within(dialog).getAllByText('1997-05-21')).toHaveLength(2)

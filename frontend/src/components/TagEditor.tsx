@@ -183,7 +183,7 @@ export function TagEditor({ libraryId, tracks, onClose }: { libraryId: number; t
   )
 }
 
-function ReviewDialog({
+export function ReviewDialog({
   libraryId,
   changes,
   onClose,
@@ -214,7 +214,9 @@ function ReviewDialog({
               <ul className="mt-1 space-y-0.5">
                 {fileChanges.map((c) => (
                   <li key={c.field} className="flex flex-wrap gap-x-2">
-                    <span className="w-24 shrink-0 text-muted">{FIELD_LABELS[c.field]}</span>
+                    <span className="w-24 shrink-0 truncate text-muted" title={fieldLabel(c.field)}>
+                      {fieldLabel(c.field)}
+                    </span>
                     <span className="text-danger line-through decoration-1">{showValue(c.old)}</span>
                     <span aria-hidden>→</span>
                     <span className="font-medium text-ok">{showValue(c.value)}</span>

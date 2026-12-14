@@ -128,18 +128,18 @@ def _scanned(tags: dict[str, Any]) -> dict[str, list[str]]:
 async def selection(
     library_id: int, body: EditorSelectionIn, db: DbDep, user: UserDep
 ) -> EditorSelectionOut:
-    """The files chosen, with their tags: a folder's (and those in it, with `deep`), albums',
+    """The files chosen, with their tags: folders' (and those in them, with `deep`), albums',
     artists' (the files that are their tracks), or files by id. In folder and path order."""
     server = await _server(db, user, library_id)
     shut = await music_folders.locked(db, server)
     conditions: list[Any] = []
-    if body.folder is not None:
-        prefix = body.folder.path.strip("/")
+    for folder in body.folders:
+        prefix = folder.path.strip("/")
         prefix = f"{prefix}/" if prefix else ""
-        in_folder = [MediaFile.folder_id == body.folder.folder_id]
+        in_folder = [MediaFile.folder_id == folder.folder_id]
         if prefix:
             in_folder.append(MediaFile.path.like(_starting(prefix), escape="\\"))
-        if not body.folder.deep:
+        if not folder.deep:
             in_folder.append(func.strpos(func.substr(MediaFile.path, len(prefix) + 1), "/") == 0)
         conditions.append(and_(*in_folder))
     tracks = []

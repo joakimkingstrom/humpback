@@ -9,7 +9,7 @@ export const FIELD_LABELS: Record<TagField, string> = {
   artist: 'Artist',
   album: 'Album',
   albumartist: 'Album artist',
-  date: 'Year',
+  date: 'Date',
   genre: 'Genre',
   tracknumber: 'Track',
   discnumber: 'Disc',
@@ -45,8 +45,65 @@ const MORE_LABELS: Record<string, string> = {
   lyrics: 'Lyrics',
 }
 
+/** The tag editor's other fields, by Picard's names (backend tags/native.py). */
+const EDITOR_LABELS: Record<string, string> = {
+  subtitle: 'Subtitle',
+  discsubtitle: 'Disc subtitle',
+  lyricist: 'Lyricist',
+  conductor: 'Conductor',
+  arranger: 'Arranger',
+  asin: 'ASIN',
+  isrc: 'ISRC',
+  musicbrainz_albumtype: 'Release type',
+  musicbrainz_albumstatus: 'Release status',
+  media: 'Media',
+  compilation: 'Compilation',
+  language: 'Language',
+  script: 'Script',
+  grouping: 'Grouping',
+  mood: 'Mood',
+  bpm: 'BPM',
+  initialkey: 'Key',
+  comment: 'Comment',
+  copyright: 'Copyright',
+  encodedby: 'Encoded by',
+  website: 'Website',
+  artistsort: 'Artist sort name',
+  albumartistsort: 'Album artist sort name',
+  albumsort: 'Album sort name',
+  titlesort: 'Title sort name',
+  composersort: 'Composer sort name',
+  musicbrainz_workid: 'MusicBrainz work ID',
+  musicbrainz_discid: 'MusicBrainz disc ID',
+  acoustid_id: 'AcoustID',
+}
+
+/** Every field the tag editor knows, in the order it lists them. */
+export const EDITOR_FIELDS: string[] = [
+  'title', 'artist', 'album', 'albumartist', 'date', 'originaldate', 'genre', 'tracknumber',
+  'discnumber', 'subtitle', 'discsubtitle', 'composer', 'lyricist', 'conductor', 'arranger',
+  'originalartist', 'label', 'catalognumber', 'barcode', 'asin', 'isrc', 'releasecountry',
+  'musicbrainz_albumtype', 'musicbrainz_albumstatus', 'media', 'compilation', 'language',
+  'script', 'grouping', 'mood', 'bpm', 'initialkey', 'comment', 'copyright', 'encodedby',
+  'website', 'rating', 'artistsort', 'albumartistsort', 'albumsort', 'titlesort',
+  'composersort', 'musicbrainz_trackid', 'musicbrainz_releasetrackid', 'musicbrainz_albumid',
+  'musicbrainz_artistid', 'musicbrainz_albumartistid', 'musicbrainz_releasegroupid',
+  'musicbrainz_workid', 'musicbrainz_discid', 'musicbrainz_originalartistid', 'acoustid_id',
+] // prettier-ignore
+
+/** Always listed in the tag editor, even when no file has them. */
+export const EDITOR_ALWAYS: string[] = ['title', 'artist', 'album', 'albumartist', 'date', 'genre', 'tracknumber', 'discnumber']
+
+export const OTHER = 'other:'
+
 export function fieldLabel(field: string): string {
-  return FIELD_LABELS[field as TagField] ?? MORE_LABELS[field] ?? field
+  if (field.startsWith(OTHER)) return field.slice(OTHER.length)
+  return FIELD_LABELS[field as TagField] ?? EDITOR_LABELS[field] ?? MORE_LABELS[field] ?? field
+}
+
+/** Fields that hold several values (genres, and any other tag): typed with "; " between. */
+export function listField(field: string): boolean {
+  return field === 'genre' || field.startsWith(OTHER)
 }
 
 /** Fields set for the whole album at once, and per song. */

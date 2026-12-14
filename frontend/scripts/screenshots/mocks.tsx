@@ -951,6 +951,82 @@ if (DEMO) {
     return (addL as (...a: unknown[]) => void).call(this, t, ...rest)
   } as typeof addL
 }
+// Library → Edit → Tags: the music folder as folders, and every tag of an album's files.
+const editorFile = (a: number, n: number) => {
+  const album = MUSIC[a]
+  const name = `${String(n + 1).padStart(2, '0')} ${album.tracks[n]}.flac`
+  return {
+    file_id: a * 100 + n + 1,
+    folder_id: 1,
+    path: `${album.artist}/${album.title} (${album.year})/${name}`,
+    format: 'flac',
+    duration_ms: 180_000 + ((a * 37 + n * 53) % 140) * 1000,
+    item_key: 1000 + a * 100 + n,
+    error: null,
+    read_only: false,
+    family: 'vorbis',
+    known: {
+      title: [album.tracks[n]],
+      artist: [album.artist],
+      album: [album.title],
+      albumartist: [album.artist],
+      date: [String(album.year)],
+      genre: [album.genre],
+      tracknumber: [`${n + 1}/${album.tracks.length}`],
+      discnumber: ['1/1'],
+      label: ['Hamster Wheel Records'],
+      ...(n % 3 === 0 ? { mood: ['Upbeat'] } : n % 3 === 1 ? { mood: ['Calm'] } : {}),
+      musicbrainz_albumid: [`0b9a${a}1c4e-5d2f-4a7b-9c3e-${String(1000 + a).padStart(12, '0')}`],
+    },
+    other: {
+      REPLAYGAIN_TRACK_GAIN: [`-${(5 + ((a + n) % 5) * 0.7).toFixed(2)} dB`],
+      REPLAYGAIN_ALBUM_GAIN: [`-${(6 + (a % 4) * 0.5).toFixed(2)} dB`],
+      ENCODER: ['FLAC 1.4.3'],
+    },
+    complete: true,
+  }
+}
+routes.push(
+  [/^\/api\/libraries\/1\/files\/summary$/, 'GET', () => ({ mapped: true, tag_editing: true, files: 4812, matched: 4812, errors: 0, active: null, last: null })],
+  [
+    /^\/api\/libraries\/1\/files\/albums$/,
+    'GET',
+    () => ({
+      items: MUSIC.slice(0, 12).map((a, i) => ({ item_key: 200 + i, title: a.title, year: a.year, thumb: `/cover/${a.title}`, artist_item_key: 100 + i, artist_title: a.artist, files: a.tracks.length, differs: 0, differing_fields: [], no_mbid: i % 3 ? 0 : a.tracks.length, missing: i % 4 ? 0 : 1, errors: 0, skipped_at: null })),
+      total: 12,
+      offset: 0,
+      limit: 50,
+      albums: N,
+      counts: { any: 12, differs: 0, no_mbid: 4, missing: 3, errors: 0 },
+      not_in_plex: 0,
+      skipped_hidden: 0,
+    }),
+  ],
+  [
+    /^\/api\/libraries\/1\/files\/editor\/folders$/,
+    'GET',
+    (_b, u) => {
+      const path = u.searchParams.get('path') ?? ''
+      if (!u.searchParams.get('folder_id')) return { folders: [{ folder_id: 1, path: '', name: '/music', files: 4812, read_only: false }], files: 0 }
+      if (!path) {
+        const artists = [...new Set(MUSIC.map((m) => m.artist))].sort()
+        return { folders: artists.map((artist) => ({ folder_id: 1, path: artist, name: artist, files: MUSIC.filter((m) => m.artist === artist).reduce((t, m) => t + m.tracks.length, 0), read_only: false })), files: 0 }
+      }
+      const albums = MUSIC.filter((m) => m.artist === path)
+      return { folders: albums.map((m) => ({ folder_id: 1, path: `${path}/${m.title} (${m.year})`, name: `${m.title} (${m.year})`, files: m.tracks.length, read_only: false })), files: 0 }
+    },
+  ],
+  [
+    /^\/api\/libraries\/1\/files\/editor\/selection$/,
+    'POST',
+    (b) => {
+      const ask = b as { album_keys?: number[]; folders?: { path: string }[] }
+      const albums = new Set<number>((ask.album_keys ?? []).map((k) => k - 200))
+      for (const f of ask.folders ?? []) MUSIC.forEach((m, i) => `${m.artist}/${m.title} (${m.year})`.startsWith(f.path) && albums.add(i))
+      return { files: [...albums].flatMap((a) => MUSIC[a].tracks.map((_t, n) => editorFile(a, n))), more: false, unread: 0 }
+    },
+  ],
+)
 routes.push(...exploreRoutes)
 const realFetch = window.fetch
 window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {

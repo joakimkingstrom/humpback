@@ -90,6 +90,7 @@ export function useTagHistory(libraryId: number, filter: { album?: number; artis
         void qc.invalidateQueries({ queryKey: [...filesKeys.all(libraryId), 'album'] })
         void qc.invalidateQueries({ queryKey: [...filesKeys.all(libraryId), 'unknown'] })
         void qc.invalidateQueries({ queryKey: [...filesKeys.all(libraryId), 'artwork-summary'] })
+        void qc.invalidateQueries({ queryKey: [...filesKeys.all(libraryId), 'editor'] })
       }
       return data
     },
