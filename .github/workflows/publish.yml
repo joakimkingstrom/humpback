@@ -98,8 +98,8 @@ jobs:
             type=raw,value=staging-${{ steps.commit.outputs.short }},enable=${{ github.event.workflow_run.head_branch == 'staging' }}
           labels: |
             org.opencontainers.image.title=Humpback
-            org.opencontainers.image.description=Self-hosted helper app for Plex and Plexamp music libraries
-            org.opencontainers.image.licenses=GPL-3.0-or-later
+            org.opencontainers.image.description=A self-hosted music server and player
+            org.opencontainers.image.licenses=AGPL-3.0-or-later
             org.opencontainers.image.version=${{ steps.version.outputs.version }}
             org.opencontainers.image.revision=${{ steps.commit.outputs.sha }}
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -131,6 +131,7 @@ jobs:
           labels: |
             org.opencontainers.image.title=humpback-sonic
             org.opencontainers.image.description=Sonic analysis for a music library, kept in an open SQLite file
+            org.opencontainers.image.licenses=AGPL-3.0-or-later
             org.opencontainers.image.version=${{ steps.version.outputs.version }}
             org.opencontainers.image.revision=${{ steps.commit.outputs.sha }}
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0

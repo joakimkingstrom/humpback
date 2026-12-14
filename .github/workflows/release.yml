@@ -130,7 +130,7 @@ jobs:
           fi
 
       # The API's description, attached to the release: the website's API reference is drawn
-      # from the latest release's (plekstender-website fetches it as it builds).
+      # from the latest release's (for an API reference to be drawn from).
       - name: The API at that commit
         if: steps.notes.outputs.released != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
