@@ -1,13 +1,10 @@
 import { Link, Navigate, NavLink, Outlet, useLocation, useParams } from 'react-router'
 import { usePlayMode } from '../player/mode'
 import { useActiveLibrary } from '../api/library'
-import { useShowShared } from '../api/hooks'
-import { useSharedLibraries } from '../api/federation'
-import { Select } from '../components/Select'
+import { WhoseMusic } from '../components/WhoseMusic'
 import { TabNav } from '../components/TabNav'
 import { NewButton } from '../components/NewButton'
 import { PageTitle } from '../components/ui'
-import type { Schemas } from '../api/client'
 
 /** A page under Library, Edit or Explore. `help`: what it's for, a tooltip on its name. */
 type LibraryPageLink = { to: string; label: string; end?: boolean; owners?: boolean; help?: string }
@@ -72,37 +69,6 @@ const LIBRARY_GROUPS: LibraryGroup[] = [
     ],
   },
 ]
-
-/** With libraries shared with you: everything as one library, only your own music, or one
- * friend's library on its own. */
-function SharedView({ server }: { server: Schemas['LibraryOut'] }) {
-  const show = useShowShared(server.id)
-  const shared = useSharedLibraries()
-  if (!server.shared || server.shared === 'none') return null
-  const friends = (shared.data?.libraries ?? []).filter((l) => l.accepted)
-  const current = server.shared === 'mine' ? 'mine' : server.shared_friend != null ? `friend-${server.shared_friend}` : 'all'
-  // (The choice shows at once; the answer settles it.)
-  const asked = show.variables
-  const value = show.isPending && asked ? (!asked.shown ? 'mine' : asked.friend != null ? `friend-${asked.friend}` : 'all') : current
-  return (
-    <Select
-      label="Whose music"
-      size="sm"
-      value={value}
-      options={[
-        { value: 'all', label: 'Everything' },
-        { value: 'mine', label: 'Only mine' },
-        ...friends.map((f) => ({ value: `friend-${f.peer_id}`, label: f.server, group: 'Friends' })),
-      ]}
-      onChange={(v) => {
-        if (v === value) return
-        if (v === 'all') show.mutate({ shown: true })
-        else if (v === 'mine') show.mutate({ shown: false })
-        else show.mutate({ shown: true, friend: Number(v.slice('friend-'.length)) })
-      }}
-    />
-  )
-}
 
 /** Library: three main tabs (Library, Edit, Explore) with the server picker at the end of their
  * row, and the chosen one's pages on a row of their own below. No page title: the header's
@@ -169,7 +135,7 @@ export function LibraryLayout() {
           </nav>
           {active && (
             <div className="mb-1.5 flex shrink-0 items-center gap-2">
-              <SharedView server={active} />
+              <WhoseMusic server={active} />
             </div>
           )}
         </div>

@@ -16,6 +16,7 @@ import { useRoomForBackgrounds } from '../motion'
 import { CoverBackground } from './CoverBackground'
 import { ThemeMenu } from './ThemeMenu'
 import { AppNavButtons, SwipeArrow } from './AppNav'
+import { HeaderWhoseMusic } from './WhoseMusic'
 import { HeaderSearch } from './HeaderSearch'
 import { iconButton } from './looks'
 import { usePageKey } from '../reload'
@@ -365,6 +366,7 @@ export function Layout() {
           {/* (The search takes what room there is, up to a point.) */}
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
             {play && <GoBack />}
+            {play && <HeaderWhoseMusic />}
             <HeaderSearch />
             <ModeSwitch play={play} />
             <ThemeMenu />
