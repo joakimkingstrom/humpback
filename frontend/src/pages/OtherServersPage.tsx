@@ -61,24 +61,19 @@ function ThisServer({ name, address, keyId, reachable }: { name: string; address
             Save
           </Button>
         </form>
-        <dl className="space-y-1 text-muted">
-          <div className="flex flex-wrap gap-2">
-            <dt className="w-16 shrink-0">Address</dt>
-            <dd className="min-w-0 break-all text-text">{address}</dd>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <dt className="w-16 shrink-0">Key</dt>
-            <dd className="min-w-0 font-mono text-xs text-text">{inFours(keyId)}</dd>
-          </div>
-        </dl>
-        {!reachable && (
-          <Notice tone="warn">
-            This address isn’t https. A link made here only works for a server that can reach this address as it is (on the same network or
-            tailnet). You can always use another server’s link instead: that needs only their address to be reachable.
-          </Notice>
-        )}
-        <div className="border-t border-border pt-3">
+        <div className="flex items-center gap-3">
+          <dl className="min-w-0 flex-1 space-y-1 text-muted">
+            <div className="flex flex-wrap gap-2">
+              <dt className="w-16 shrink-0">Address</dt>
+              <dd className="min-w-0 break-all text-text">{address}</dd>
+            </div>
+            <div className="flex items-baseline gap-2">
+              <dt className="w-16 shrink-0">Key</dt>
+              <dd className="min-w-0 font-mono text-xs text-text">{inFours(keyId)}</dd>
+            </div>
+          </dl>
           <Button
+            className="shrink-0"
             busy={change.isPending}
             onClick={() =>
               ask({
@@ -92,6 +87,12 @@ function ThisServer({ name, address, keyId, reachable }: { name: string; address
             Change the key
           </Button>
         </div>
+        {!reachable && (
+          <Notice tone="warn">
+            This address isn’t https. A link made here only works for a server that can reach this address as it is (on the same network or
+            tailnet). You can always use another server’s link instead: that needs only their address to be reachable.
+          </Notice>
+        )}
         {change.data && (
           <Notice>
             The key is changed. {change.data.told.length > 0 && `Told: ${change.data.told.join(', ')}. `}

@@ -74,7 +74,7 @@ async def described(db: AsyncSession, settings: Settings, cipher: TokenCipher) -
     key = await keys.ours(db, cipher)
     return {
         "humpback": __version__,
-        "name": await keys.name(db, settings),
+        "name": await keys.name(db),
         "address": settings.app_url,
         "key": b64(key.public),
         "key_id": key.id,
@@ -190,7 +190,7 @@ async def redeem(
     body = json.dumps(
         {
             "token": token,
-            "name": await keys.name(db, settings),
+            "name": await keys.name(db),
             "address": settings.app_url,
             "key": b64(me.public),
         }

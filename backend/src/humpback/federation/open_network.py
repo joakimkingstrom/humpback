@@ -151,7 +151,7 @@ async def us(db: AsyncSession, settings: Settings, me: OurKey) -> dict[str, str]
     if settings.buoy_url and await through_buoy(db):
         return {"address": buoy.address(settings.buoy_url, me.id), "key": signing.b64(me.public)}
     return {
-        "name": await keys.name(db, settings),
+        "name": await keys.name(db),
         "address": settings.app_url,
         "key": signing.b64(me.public),
     }

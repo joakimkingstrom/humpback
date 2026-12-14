@@ -222,7 +222,7 @@ async def pair(
         raise HTTPException(status.HTTP_403_FORBIDDEN, str(exc)) from exc
     await db.commit()
     log.info("Paired with %s (%s), with a link made here", peer.name, peer.address)
-    return {"name": await keys.name(db, settings), "key_id": me.id}
+    return {"name": await keys.name(db), "key_id": me.id}
 
 
 @peers.post("/open/meet")
@@ -266,7 +266,7 @@ async def hello(who: FromDep, db: DbDep, settings: SettingsDep) -> dict[str, Any
     do here."""
     may = await pairing.grants(db, who.peer.id, who.person) if who.person else []
     return {
-        "name": await keys.name(db, settings),
+        "name": await keys.name(db),
         "you": who.peer.name,
         "person": who.person,
         "may": [grant.what for grant in may],
@@ -479,7 +479,7 @@ async def overview(
     waiting = await pairing.invites(db)
     known = list(await db.scalars(select(Peer).order_by(Peer.name, Peer.id)))
     out = FederationOut(
-        name=await keys.name(db, settings),
+        name=await keys.name(db),
         address=settings.app_url,
         key_id=key.id,
         reachable=settings.app_url.startswith("https://"),

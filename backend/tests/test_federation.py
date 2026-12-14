@@ -159,7 +159,7 @@ async def _paired(app: FastAPI, plex: FakePlex) -> tuple[httpx.AsyncClient, Away
 async def test_a_server_says_who_it_is(app: FastAPI, plex: FakePlex) -> None:
     owner, _ = await owner_with_own_library(app)
     said = (await owner.get("/.well-known/humpback")).json()
-    assert said["name"] == "testserver" and said["address"] == HOME
+    assert said["name"] == "owner's Humpback" and said["address"] == HOME
     assert len(unb64(said["key"])) == 32 and said["key_id"] == key_id(unb64(said["key"]))
     assert said["previous"] is None
     # The same key every time; the admin sees it too, and names the server.
@@ -197,7 +197,7 @@ async def test_pairing_with_a_link_made_here_and_signed_requests(
     # Signed, it's known; and for one of its people, what they may do here.
     got = await away.ask("GET", "/federation/hello")
     assert got.status_code == 200, got.text
-    assert got.json() == {"name": "testserver", "you": "Away", "person": None, "may": []}
+    assert got.json() == {"name": "owner's Humpback", "you": "Away", "person": None, "may": []}
     grant = await owner.post(
         f"{URL}/pairings/{peer['id']}/grants",
         json={"person": "anna"},
@@ -279,7 +279,7 @@ async def test_pairing_with_another_servers_link(app: FastAPI, plex: FakePlex) -
     )  # fmt: skip
     # What Away was sent: this server's name, address and key, signed with that key.
     sent = away.asked[-1][2]
-    assert (sent["name"], sent["address"]) == ("testserver", HOME)
+    assert (sent["name"], sent["address"]) == ("owner's Humpback", HOME)
     assert key_id(unb64(sent["key"])) == (await owner.get(URL)).json()["key_id"]
     # Its own link is for the other server.
     own = (await owner.post(f"{URL}/invites", json={}, headers=CSRF)).json()["link"]

@@ -15,7 +15,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import urlsplit
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
@@ -24,9 +23,8 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback.config import Settings
 from humpback.db.instance import _get, _put
-from humpback.db.models import InstanceSetting
+from humpback.db.models import InstanceSetting, User
 from humpback.federation.signing import b64, key_id, unb64
 from humpback.security.crypto import TokenCipher
 
@@ -195,10 +193,19 @@ def follows(old_public: bytes, new_public: bytes, proof: str) -> bool:
     return True
 
 
-async def name(db: AsyncSession, settings: Settings) -> str:
-    """What this server is called by others: the admin's choice, else its address's host."""
+async def name(db: AsyncSession) -> str:
+    """What this server is called by others: the admin's choice, else "<owner>'s Humpback".
+
+    The owner is the first admin, the one who set the server up; never the address, which
+    others shouldn't learn from a name.
+    """
     kept = await _get(db, NAME) or {}
-    return str(kept.get("name") or urlsplit(settings.app_url).hostname or "Humpback")[:120]
+    if kept.get("name"):
+        return str(kept["name"])[:120]
+    owner = await db.scalar(
+        select(User.username).where(User.is_admin.is_(True)).order_by(User.id).limit(1)
+    )
+    return f"{owner}'s Humpback"[:120] if owner else "Humpback"
 
 
 async def rename(db: AsyncSession, new: str) -> None:

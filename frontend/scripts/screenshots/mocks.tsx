@@ -1076,6 +1076,22 @@ routes.push(
       starting_list: { url: null, read_at: null, servers: 0, problem: null },
     }),
   ],
+  // Settings → humpback.network → General: this server, and those it's paired with.
+  [
+    /^\/api\/federation$/,
+    'GET',
+    () => ({
+      name: "Alex's Humpback",
+      address: 'https://music.example.org',
+      key_id: 'k3f9a2c7d1e84b6f0a5c9e2d7b3f1a8c',
+      reachable: true,
+      peers: [],
+      invites: [],
+      shared_with: [],
+      most_people: 20,
+      has_library: true,
+    }),
+  ],
   // Edit → Tags → History: what's been written to the files.
   [
     /^\/api\/libraries\/1\/files\/changes$/,
