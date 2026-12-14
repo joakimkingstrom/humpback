@@ -5,9 +5,9 @@
   </picture>
 </h1>
 
-A self-hosted music server and player, for a folder of music of your own or alongside your Plex & Plexamp library. A player of its own, with radios and DJs; mix tapes and CDs to give someone as a link; fast rating; your listening history with stats; playlists with rules; new releases, requests and gigs; and tools for artwork, tags and lyrics. Several people can use one instance, each with their own Plex account.
+A self-hosted music server and player for your own folders of music. A player of its own, with radios and DJs; mix tapes and CDs to give someone as a link; fast rating; your listening history with stats; playlists with rules; new releases, requests and gigs; and tools for artwork, tags and lyrics. Several people can use one instance, each with an account of their own.
 
-**Documentation, every feature, the services it uses, and the API reference: [plekstender.com](https://plekstender.com).**
+**Documentation, every feature, the services it uses, and the API reference: [gethumpback.app](https://gethumpback.app).**
 
 > [!WARNING]
 > Humpback is in active development, and things can change quickly, sometimes several versions in one day. Before you update, read the [release notes](https://github.com/joakimkingstrom/humpback/releases), and take regular [backups](#backups).
@@ -21,13 +21,13 @@ A self-hosted music server and player, for a folder of music of your own or alon
 - **Friends' libraries**: pair two Humpback servers, and share a library with named people on the other: it becomes part of theirs, and plays straight from yours.
 - **Metadata, your way**: genres, release dates, labels, release types, countries and band members from MusicBrainz, and from friends' servers so each thing is looked up once. You choose field by field: never, fill blanks, suggest or replace. Titles are only ever suggested, and your files aren't changed.
 - **Mix tapes and CDs**: record one for someone, with a note and a picture, and send it as a link they open in the browser.
-- **Rate**: swipe cards on a phone, fifteen at a time on a computer, or play Guess the intro. Ratings go to Plex.
-- **History**: every Plex play, plus Last.fm and ListenBrainz, with stats, a map, streaks, Rediscover and Rewind; scrobbling onwards.
-- **Playlists** with rules, saved to Plex, refreshing themselves; imports from files, Spotify and Tidal.
+- **Rate**: swipe cards on a phone, fifteen at a time on a computer, or play Guess the intro. Ratings are yours, on every track, album and artist.
+- **History**: every play, plus what you bring from Last.fm and ListenBrainz, with stats, a map, streaks, Rediscover and Rewind; scrobbling onwards.
+- **Playlists** with rules, refreshing themselves; imports from files, Spotify and Tidal.
 - **New music and gigs**: releases from the artists you follow, what's missing, requests (with Lidarr), and gigs near you.
 - **Artwork and music files**: artist logos, album covers, tags, lyrics, renames and duplicates, all previewed and undoable.
 
-All of it is described on the [website](https://plekstender.com).
+All of it is described on the [website](https://gethumpback.app).
 
 | | |
 | --- | --- |
@@ -44,7 +44,7 @@ cp .env.example .env
 docker compose up -d
 ```
 
-Open `APP_URL` and make your account: a name and a password. The first account becomes the instance admin. To make sure that's you, it has to enter the **setup code** the web app writes to its log while there's no account (`docker compose logs frontend`; a new code at each start until the instance is claimed). `INITIAL_ADMIN` can also limit it to one name. Everyone after joins by an invite link an admin makes. Then connect a Plex server and choose its music library.
+Open `APP_URL` and make your account: a name and a password. The first account becomes the instance admin. To make sure that's you, it has to enter the **setup code** the web app writes to its log while there's no account (`docker compose logs frontend`; a new code at each start until the instance is claimed). `INITIAL_ADMIN` can also limit it to one name. Everyone after joins by an invite link an admin makes. Then Get started asks where your music is: set `MUSIC_MOUNT` in `.env` to your music folder first (see the comments in `.env.example`).
 
 Services:
 
@@ -53,11 +53,13 @@ Services:
 | `db` | Postgres 18 |
 | `db-init` | Applies database migrations, then exits |
 | `frontend` | The web app and its API (port 8080) |
-| `worker` | Background jobs |
+| `worker` | Background jobs, and the scans of your music folders |
+| `media` | Reads the music files for the web app, mounted read-only |
 | `searxng` | Optional (`--profile search`): image search for artist logos, internal only |
 | `traefik` | Optional (`--profile traefik`): HTTPS reverse proxy with Let's Encrypt |
 | `tailscale` | Optional (`--profile tailscale`): Humpback on your tailnet over HTTPS, and on the internet with Funnel |
-| `sonic` | Optional (`--profile sonic`): sonic analysis of the music folder (`humpback-sonic`, see `analyser/`), which it only reads. Its results are measured against Plex’s in Settings → Sonic analysis (for the server’s owner); nothing else in the app uses them yet |
+| `echo` | Takes part in humpback.network, when that's switched on in Settings |
+| `sonic` | Optional (`--profile sonic`): sonic analysis of your music (`humpback-sonic`, see `analyser/`), which it only reads |
 
 The optional ones start with `--profile <name>` (`search`, `traefik`, `tailscale`, `sonic`). To have a plain `docker compose up -d` start them too, list them in `.env`:
 
@@ -82,9 +84,9 @@ Open your Humpback address in Safari and choose **Share → Add to Home Screen**
 
 ### Optional services
 
-Humpback needs only Plex. Last.fm, ListenBrainz, fanart.tv, Tidal, Spotify, AcoustID, JamBase, Ticketmaster, setlist.fm, Data Thistle, Unsplash, Lidarr, SearXNG and Tailscale are each optional: their keys go in **Settings → Services** or `.env` (see the comments in `.env.example`). What each is for, what it needs and what's sent to it is on the website: [Services it uses](https://plekstender.com/services/).
+Humpback needs only a folder of music. Last.fm, ListenBrainz, fanart.tv, Tidal, Spotify, AcoustID, JamBase, Ticketmaster, setlist.fm, Data Thistle, Unsplash, Lidarr, SearXNG and Tailscale are each optional: their keys go in **Settings → Services** or `.env` (see the comments in `.env.example`). What each is for, what it needs and what's sent to it is on the website: [Services it uses](https://gethumpback.app/services/).
 
-To read and edit your music files' tags, find lyrics, or save `artist.jpg` next to your music, set `MUSIC_MOUNT` in `.env` to your music folder: it's mounted read-write in the **worker** container only.
+Your music folder (`MUSIC_MOUNT`, and `MUSIC_MOUNT_2` and `MUSIC_MOUNT_3` for more) is mounted read-write in the **worker** container only, so that it can edit tags and save lyrics and pictures beside your music when you allow that for a folder; everywhere else it's read-only.
 
 ### Backups
 
@@ -103,17 +105,15 @@ Back up regularly, and before every update:
   docker run --rm -v humpback_data:/data:ro -v "$PWD":/backup alpine tar czf /backup/humpback-data.tgz -C /data .
   ```
 
-- **Your music files**, if you've allowed Humpback to change them (Settings → Library → Scans). Every change can be undone from Tag history, but that isn't a backup.
+- **Your music files**, if you've allowed Humpback to change them (a folder's settings, in Settings → Library → Folders). Every change can be undone from Tag history, but that isn't a backup.
 
 ### Who can sign in
 
-On Settings → Admin, choose one of:
+Everyone has an account of their own: a name and a password, with passkeys and a sign-in provider of your own (OpenID Connect, set up in Settings → Users) as other ways in. New people join only by an invite link an admin makes.
 
-- **Approved servers** (default): people with access to a Plex server you've approved, such as friends you share your server with.
-- **Allowlist**: only the Plex usernames or emails you list.
-- **Open**: any Plex account.
+### Coming from Plex
 
-Plex tokens are stored encrypted with a key derived from `APP_SECRET_KEY` and are never sent to the browser.
+Get started can bring a Plex library over once: ratings, play counts, playlists, radio stations, and what Plex knows of your artists and albums (admins bring everything; anyone else their own ratings and plays). Nothing else needs Plex.
 
 ## Development
 
@@ -154,7 +154,7 @@ More for developers in [`docs/`](docs): [architecture](docs/architecture.md), [h
 
 Screenshots (for the website and this README) come from the app with its API mocked: made-up music and drawn covers, never a real library. `cd frontend && npm run screenshots` takes them into `frontend/screenshots-out/` (it needs Chrome; set `CHROME` to its path elsewhere than macOS). The mocks are in `frontend/scripts/screenshots/mocks.tsx`.
 
-A pull request that changes a feature comes with one to [plekstender-website](https://github.com/joakimkingstrom/plekstender-website) for its docs.
+A pull request that changes a feature comes with an update to the [website](https://gethumpback.app)'s docs.
 
 ### Versions and releases
 
