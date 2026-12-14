@@ -227,7 +227,7 @@ export function useMusicFolder() {
 export type ImportPart = NonNullable<Schemas['OwnImportIn']['parts']>[number]
 
 /** Bring things over from a Plex server's library to the own one: the parts chosen (ratings,
- * play counts, playlists, radio stations, artists' pictures). */
+ * play counts, playlists, artists' pictures and the rest). */
 export function useImportFromPlex() {
   const qc = useQueryClient()
   return useMutation({
