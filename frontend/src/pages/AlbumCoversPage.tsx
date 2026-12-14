@@ -1,4 +1,4 @@
-import { useDeferredValue, useState } from 'react'
+import { useDeferredValue, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import {
   useAlbumCovers,
@@ -117,7 +117,23 @@ function useKept<T extends string | number>(key: string, initial: T, allowed: re
 export function AlbumCovers({ libraryId }: { libraryId: number }) {
   const [show, setShow] = useState<CoverFilter>('needs')
   const [query, setQuery] = useState('')
-  const [lowPx, setLowPx] = useKept<LowPx>('cover-low-px', 600, LOW_LIMITS)
+  const me = useMe()
+  const savePreferences = useSetPreferences()
+  // Kept on the account (paired servers' covers replace ones under it), and in this browser
+  // from before that.
+  const [keptLow, keepLow] = useKept<LowPx>('cover-low-px', 600, LOW_LIMITS)
+  const savedLow = (me.data?.preferences?.cover_low_px ?? null) as LowPx | null
+  const lowPx = savedLow ?? keptLow
+  const setLowPx = (px: LowPx) => {
+    keepLow(px)
+    savePreferences.mutate({ cover_low_px: px })
+  }
+  const moved = useRef(false)
+  useEffect(() => {
+    if (moved.current || !me.data || savedLow !== null || keptLow === 600) return
+    moved.current = true
+    savePreferences.mutate({ cover_low_px: keptLow })
+  }, [me.data, savedLow, keptLow, savePreferences])
   const [chosenSort, setSort] = useKept<CoverSort | 'auto'>('cover-sort', 'auto', ['auto', 'smallest', 'added', 'changed', 'name'])
   const sort: CoverSort = chosenSort === 'auto' ? (show === 'all' ? 'name' : 'smallest') : chosenSort
   const [selected, setSelected] = useState<AlbumCover | null>(null)

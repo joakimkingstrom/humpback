@@ -19306,6 +19306,11 @@ export interface components {
              */
             cover_tabs?: ("deezer" | "itunes" | "coverartarchive" | "tidal" | "fanart" | "search" | "upload")[];
             /**
+             * Cover Low Px
+             * @description Album covers: low resolution is under this many pixels on the shorter side (None: not chosen, 600). Covers under it are replaced by a bigger one from a paired server album covers are taken from (the highest of the library's owners).
+             */
+            cover_low_px?: (600 | 1000 | 1500) | null;
+            /**
              * Square Covers
              * @description Album covers: crop a cover chosen by hand to a square, unless unticked (best matches always are).
              * @default false

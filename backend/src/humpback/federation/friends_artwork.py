@@ -11,7 +11,8 @@ Directly between paired servers, never through a buoy, never to anyone else.
   found by the image search, and covers that came from another server are never given.
 - **Taking** (off until an admin turns it on for a paired server): every hour, for the
   albums this library has, kept as that server's covers (`friend_covers`). Albums with no
-  cover here get one straight away (`fill`): the picture is fetched, checked to be one, and
+  cover here, or one under the owners' low-resolution limit, get a bigger one straight
+  away (`fill`): the picture is fetched, checked to be one, and
   kept as a cover chosen here would be. For the rest, the paired server's cover
   is one more source on Album covers and for the best matches
   (humpback.artwork.covers), under the server's name.
@@ -32,14 +33,23 @@ from typing import Annotated, Any
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
-from sqlalchemy import delete, func, select
+from sqlalchemy import and_, case, delete, false, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import own_library
 from humpback.config import Settings
 from humpback.db.instance import get_instance_value, put_instance_value
-from humpback.db.models import Album, AlbumCover, FriendCover, Library, OwnChosenPicture, Peer
+from humpback.db.models import (
+    Album,
+    AlbumCover,
+    FriendCover,
+    Library,
+    LibraryConnection,
+    OwnChosenPicture,
+    Peer,
+    User,
+)
 from humpback.db.models.base import utcnow
 from humpback.federation import friends, metadata, pairing, signing
 from humpback.federation.keys import OurKey
@@ -386,9 +396,26 @@ async def offered(db: AsyncSession, mbid: str | None) -> list[tuple[Peer, Friend
     return sorted(found, key=lambda pc: (-min(pc[1].width, pc[1].height), pc[0].id))
 
 
+async def low_px(db: AsyncSession, own: Library) -> int:
+    """Below how many pixels on its shorter side a cover is low resolution here: the highest
+    limit an owner of the library chose on Album covers (600 when nobody has)."""
+    from humpback.api.schemas.artwork import LOW_RESOLUTIONS
+    from humpback.artwork.covers import LOW
+
+    chosen = await db.scalars(
+        select(User.preferences)
+        .join(LibraryConnection, LibraryConnection.user_id == User.id)
+        .where(LibraryConnection.library_id == own.id, LibraryConnection.is_owner.is_(True))
+    )
+    limits = [p.get("cover_low_px") for p in chosen if isinstance(p, dict)]
+    return max([LOW, *(int(n) for n in limits if n in LOW_RESOLUTIONS)])
+
+
 async def fill(db: AsyncSession, http: httpx.AsyncClient, settings: Settings, me: OurKey) -> int:
-    """Albums with no cover here, that a paired server this is taken from gives one for,
-    given it (the biggest): kept as a cover chosen here is. How many. Commits."""
+    """Albums with no cover here, or one under the owners' low-resolution limit (`low_px`),
+    that a paired server this is taken from gives a bigger cover for, given it (the
+    biggest): kept as a cover chosen here is. Covers marked as fine as they are stay, and
+    those not measured yet wait. How many. Commits."""
     from humpback import own_pictures
     from humpback.artwork import covers
 
@@ -396,20 +423,46 @@ async def fill(db: AsyncSession, http: httpx.AsyncClient, settings: Settings, me
     peers = await friends.taking(db, KIND)
     if own is None or not peers:
         return 0
-    albums = list(
-        await db.scalars(
-            select(Album)
-            .where(
-                Album.library_id == own.id,
-                Album.thumb.is_(None),
-                Album.mbid.in_(select(FriendCover.mbid).where(FriendCover.peer_id.in_(peers))),
-            )
-            .limit(FILL_AN_HOUR)
+    low = await low_px(db, own)
+    measured = and_(
+        AlbumCover.thumb == Album.thumb,
+        AlbumCover.checked_at.is_not(None),
+        func.coalesce(AlbumCover.kept, false()).is_(False),
+    )
+    # How big the cover there is on its shorter side (0: none, or one that can't be read).
+    shorter = case(
+        (Album.thumb.is_(None), 0),
+        else_=func.coalesce(func.least(AlbumCover.width, AlbumCover.height), 0),
+    )
+    bigger = (
+        select(FriendCover.mbid)
+        .where(
+            FriendCover.mbid == Album.mbid,
+            FriendCover.peer_id.in_(peers),
+            func.least(FriendCover.width, FriendCover.height) > shorter,
         )
+        .exists()
+    )
+    rows = await db.execute(
+        select(Album, shorter)
+        .outerjoin(
+            AlbumCover,
+            (AlbumCover.library_id == Album.library_id) & (AlbumCover.item_key == Album.item_key),
+        )
+        .where(
+            Album.library_id == own.id,
+            Album.mbid.is_not(None),
+            or_(Album.thumb.is_(None), and_(measured, shorter < low)),
+            bigger,
+        )
+        .order_by(shorter, Album.item_key)
+        .limit(FILL_AN_HOUR)
     )
     done = 0
-    for album in albums:
+    for album, there in rows.tuples().all():
         for peer, cover in await offered(db, album.mbid):
+            if min(cover.width, cover.height) <= there:
+                continue
             try:
                 data = await fetch(http, me, peer, cover.picture)
                 jpeg, size = covers.cover_jpeg(data)

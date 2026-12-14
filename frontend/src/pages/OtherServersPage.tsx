@@ -459,7 +459,7 @@ const EXCHANGED: Record<
     amount: (n) => `${formatCount(n)} ${n === 1 ? 'cover' : 'covers'}`,
     take: (name) => `Request ${name}’s album covers`,
     takeHelp: (name) =>
-      `Covers ${name} chose from sources like the Cover Art Archive, Deezer, and iTunes, for albums your library has. Albums with no cover here get one straight away, kept as if you’d chosen it. ${name} learns which albums they are. At most 5 MB a cover.`,
+      `Covers ${name} chose from sources like the Cover Art Archive, Deezer, and iTunes, for albums your library has. Albums with no cover here, or one under your low-resolution limit on Album covers, get a bigger one straight away, kept as if you’d chosen it. Covers marked as fine stay. ${name} learns which albums they are. At most 5 MB a cover.`,
     give: 'Share your album covers',
     giveHelp:
       'Shares the covers chosen here from a source, and the pictures themselves, for albums with a MusicBrainz ID. Uploads, pictures found through image search, and covers from other servers are never shared.',

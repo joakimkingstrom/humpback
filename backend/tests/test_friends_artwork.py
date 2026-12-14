@@ -18,7 +18,7 @@ from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.models import Album, AlbumCover, FriendCover
 from humpback.federation import friends_artwork
-from tests.fakes import FakePlex
+from tests.fakes import CSRF, FakePlex
 from tests.test_album_covers import jpeg
 from tests.test_friends_words import URL, Friend, _kind, _switch, _taken
 from tests.test_own_library import folder  # noqa: F401 - a fixture
@@ -122,6 +122,74 @@ async def test_an_album_with_no_cover_is_given_a_paired_servers(
     assert (kind["take"], kind["held"]) == (False, 0)
     assert await _held() == set()
     assert (await _cover(sid))[:2] == (thumb, f"friend:{peer}")
+
+
+async def _measured(sid: int, width: int, *, kept: bool = False) -> str:
+    """OK Computer with a cover of its own, measured: `width` square."""
+    album = await _album(sid)
+    async with get_sessionmaker()() as db:
+        album = await db.merge(album)
+        thumb = await own_pictures.choose(
+            db, get_settings().data_dir, album, jpeg(width, width, "maroon")
+        )
+        await covers._save_size(
+            db, sid, album.item_key, thumb, (width, width), dt.datetime.now(dt.UTC),
+            source="upload", kept=kept,
+        )  # fmt: skip
+        await db.commit()
+    return thumb
+
+
+async def test_a_low_resolution_cover_is_filled_too(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    owner, _mine, sid = await _library(app, plex, folder)
+    away, peer = await _pair(owner, plex)
+    says = {
+        f"covers/{OK_COMPUTER}": {
+            "picture": PICTURE, "width": 1400, "height": 1400, "source": "deezer",
+        },
+    }  # fmt: skip
+    Friend(away, plex, says, kind=friends_artwork)
+    fetched: list[httpx.Request] = []
+
+    def picture(request: httpx.Request) -> httpx.Response:
+        fetched.append(request)
+        return httpx.Response(200, content=jpeg(1400, 1400), headers={"content-type": "image/jpeg"})
+
+    plex.router.get(f"{away.address}{friends_artwork.PICTURE_PATH}/{PICTURE}").mock(
+        side_effect=picture
+    )
+    await _switch(owner, peer, "artwork", take=True)
+
+    # 800 pixels is fine under the 600 limit: kept.
+    mine = await _measured(sid, 800)
+    await _taken()
+    assert (await _cover(sid))[:2] == (mine, "upload")
+    assert fetched == []
+
+    # Marked as fine as it is: kept, whatever its size.
+    mine = await _measured(sid, 300, kept=True)
+    await _taken()
+    assert (await _cover(sid))[:2] == (mine, "upload")
+    assert fetched == []
+
+    # Under the owner's limit (1000), and the paired server's is bigger: replaced.
+    mine = await _measured(sid, 800)
+    put = await owner.put("/api/auth/me/preferences", json={"cover_low_px": 1000}, headers=CSRF)
+    assert put.status_code == 200, put.text
+    await _taken()
+    thumb, source, width = await _cover(sid)
+    assert thumb != mine and (source, width) == (f"friend:{peer}", 1400)
+    assert len(fetched) == 1
+
+    # Not when the paired server's is no bigger.
+    put = await owner.put("/api/auth/me/preferences", json={"cover_low_px": 1500}, headers=CSRF)
+    assert put.status_code == 200, put.text
+    await _taken()
+    assert len(fetched) == 1
 
 
 async def test_only_covers_chosen_from_a_source_are_given(

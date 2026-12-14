@@ -493,6 +493,12 @@ class Preferences(BaseModel):
         max_length=8,
         description="Album covers: the sources' tabs in this order (others after them).",
     )
+    cover_low_px: Literal[600, 1000, 1500] | None = Field(
+        default=None,
+        description="Album covers: low resolution is under this many pixels on the shorter "
+        "side (None: not chosen, 600). Covers under it are replaced by a bigger one from a "
+        "paired server album covers are taken from (the highest of the library's owners).",
+    )
     square_covers: bool = Field(
         default=False,
         description="Album covers: crop a cover chosen by hand to a square, unless unticked "
