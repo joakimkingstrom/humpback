@@ -139,10 +139,10 @@ services:
     # level, the most played first) is written beside them, so it's mounted read-write.
     volumes:
       - data:/data
-      - ${MUSIC_MOUNT:-no-music}:/music:ro
+      - ${MUSIC_MOUNT:-no-music}:/music
       # (More music folders: MUSIC_MOUNT_2 and MUSIC_MOUNT_3, then added in Settings.)
-      - ${MUSIC_MOUNT_2:-no-music-2}:/music2:ro
-      - ${MUSIC_MOUNT_3:-no-music-3}:/music3:ro
+      - ${MUSIC_MOUNT_2:-no-music-2}:/music2
+      - ${MUSIC_MOUNT_3:-no-music-3}:/music3
       - sonic:/sonic
     depends_on:
       db-init:
