@@ -14,6 +14,7 @@ import { formatCount, formatRelative } from '../format'
 import { useConfirm } from './Confirm'
 import { Stepper } from './controls'
 import { fieldClass, iconButton } from './looks'
+import { NetworkLogo } from './NetworkLogo'
 import { SwitchRow } from './Switch'
 import { Tooltip } from './Tooltip'
 import { Badge, Button, Card, Help, Notice, Spinner } from './ui'
@@ -74,7 +75,7 @@ function UnblockIcon() {
  * believed. Turning it off keeps the servers it learnt of, for turning it on again;
  * forgetting them is a button of its own.
  */
-export function OpenNetworkCard({ className = '' }: { className?: string }) {
+export function OpenNetworkCard({ className = '', logo = false }: { className?: string; logo?: boolean }) {
   const found = useOpenNetwork()
   const set = useSetOpenNetwork()
   const add = useAddOpenServer()
@@ -92,24 +93,30 @@ export function OpenNetworkCard({ className = '' }: { className?: string }) {
   return (
     <Card title="humpback.network" className={className}>
       <div className="space-y-3 text-sm">
-        <SwitchRow
-          label="Take part in humpback.network"
-          help={`Humpback servers that find each other without being paired, so that what one has looked up the others needn’t. Your library is never shared this way, and nothing these servers say is believed without being checked. ${
-            now.through_echo
-              ? 'Through the echo, servers nobody here has paired with know this one by its network key alone: never its address or name.'
-              : 'Taking part makes this server’s address and name known to servers nobody here has paired with.'
-          } Turning it off keeps the servers it learnt of, for when it’s turned on again.`}
-          on={now.on}
-          onChange={(on) => set.mutate({ on })}
-          disabled={set.isPending || (!now.on && !now.can)}
-        />
-        <SwitchRow
-          label="Reached through the echo"
-          help={`Other servers reach this one through the echo${now.echo ? ` (${now.echo})` : ''}, which passes on sealed messages it can’t read: they never learn this server’s address or name, and no port needs opening. Off: they reach it at its own address, which taking part then makes known, with its name.`}
-          on={now.through_echo}
-          onChange={(through_echo) => set.mutate({ through_echo })}
-          disabled={set.isPending}
-        />
+        <div className="flex items-center gap-6">
+          <div className="min-w-0 flex-1 space-y-3">
+            <SwitchRow
+              label="Take part in humpback.network"
+              help={`Humpback servers that find each other without being paired, so that what one has looked up the others needn’t. Your library is never shared this way, and nothing these servers say is believed without being checked. ${
+                now.through_echo
+                  ? 'Through the echo, servers nobody here has paired with know this one by its network key alone: never its address or name.'
+                  : 'Taking part makes this server’s address and name known to servers nobody here has paired with.'
+              } Turning it off keeps the servers it learnt of, for when it’s turned on again.`}
+              on={now.on}
+              onChange={(on) => set.mutate({ on })}
+              disabled={set.isPending || (!now.on && !now.can)}
+            />
+            <SwitchRow
+              label="Reached through the echo"
+              help={`Other servers reach this one through the echo${now.echo ? ` (${now.echo})` : ''}, which passes on sealed messages it can’t read: they never learn this server’s address or name, and no port needs opening. Off: they reach it at its own address, which taking part then makes known, with its name.`}
+              on={now.through_echo}
+              onChange={(through_echo) => set.mutate({ through_echo })}
+              disabled={set.isPending}
+            />
+          </div>
+          {/* (Raised beside the title, where nothing's clickable; left out on a phone.) */}
+          {logo && <NetworkLogo className="hidden shrink-0 place-items-center sm:-mt-12 sm:grid" />}
+        </div>
         {now.on && now.echo_address && (
           <p className="text-muted">
             <Help text="Give it to the admin of another server that takes part, so theirs can find this one.">

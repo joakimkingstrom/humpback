@@ -1052,6 +1052,30 @@ routes.push(
       }
     },
   ],
+  // Settings → humpback.network (and Get started's network step): taking part, through the echo.
+  [
+    /^\/api\/federation\/open$/,
+    'GET',
+    () => ({
+      on: true,
+      can: true,
+      container: true,
+      through_echo: true,
+      echo: 'echo.humpback.network',
+      echo_address: 'echo://echo.humpback.network/de7edd73c25f3c175e7740582a777b0b',
+      waiting: { addresses: [], problem: null },
+      known: 0,
+      servers: [],
+      agreed: 0,
+      established: 0,
+      trial: false,
+      mb_a_day: 1000,
+      used_mb: 0,
+      requests_a_day: 50000,
+      used_requests: 0,
+      starting_list: { url: null, read_at: null, servers: 0, problem: null },
+    }),
+  ],
   // Edit → Tags → History: what's been written to the files.
   [
     /^\/api\/libraries\/1\/files\/changes$/,

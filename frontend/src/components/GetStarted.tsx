@@ -123,7 +123,7 @@ function steps(admin: boolean, own: Own): Step[] {
       name: 'The network',
       about:
         'Humpback servers can help each other: what one has looked up, the others needn’t. Taking part is your choice, and can be changed in Settings → humpback.network.',
-      body: <OpenNetworkCard />,
+      body: <OpenNetworkCard logo />,
     },
     {
       id: 'done',

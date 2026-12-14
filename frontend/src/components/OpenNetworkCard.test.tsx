@@ -40,7 +40,7 @@ const liar = {
   sees_us_at: null,
 }
 
-function serve(start: { on: boolean; can: boolean; through_echo?: boolean }) {
+function serve(start: { on: boolean; can: boolean; through_echo?: boolean }, logo = false) {
   const state = {
     through_echo: false,
     echo: 'echo.humpback.network',
@@ -97,7 +97,7 @@ function serve(start: { on: boolean; can: boolean; through_echo?: boolean }) {
   )
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <OpenNetworkCard />
+      <OpenNetworkCard logo={logo} />
     </QueryClientProvider>,
   )
   return calls
@@ -167,6 +167,14 @@ it('is off until it’s turned on, and says what taking part makes known', async
   fireEvent.click(screen.getAllByRole('button', { name: 'Forget them' }).at(-1)!)
   await waitFor(() => expect(screen.queryByText(/remembered from when this was on/)).not.toBeInTheDocument())
   expect(calls.some((c) => c.call === 'DELETE /api/federation/open/servers')).toBe(true)
+})
+
+it('has the network’s logo beside it in Get started, a link to its site', async () => {
+  serve({ on: false, can: true }, true)
+  expect(await screen.findByRole('link', { name: 'Humpback network (humpback.network)' })).toHaveAttribute(
+    'href',
+    'https://humpback.network',
+  )
 })
 
 it('can’t be turned on without an https address of the server’s own', async () => {
