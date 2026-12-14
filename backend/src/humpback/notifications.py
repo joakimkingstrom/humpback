@@ -27,6 +27,7 @@ LEVELS = {"info": 0, "warning": 1, "error": 2}
 PROBLEM_STATES = frozenset({"warning", "error"})
 NEW_GIGS = "gigs:new:"  # + user id
 DID_YOU_GO = "gigs:went:"  # + user id + ":" + the gig (a Live gig's id)
+PAIRING_ENDED = "pairing:ended:"  # + the pairing's id (for admins)
 
 
 @dataclass(frozen=True)
@@ -222,3 +223,23 @@ async def notify_new_gigs(
         await db.execute(
             delete(NotificationState).where(NotificationState.notification_id == note.id)
         )
+
+
+async def pairing_ended(db: AsyncSession, peer_id: int, name: str, now: dt.datetime) -> None:
+    """A paired server ended the pairing from its side: the admins here are told, rather
+    than it just disappearing from Other servers. The caller commits."""
+    await raise_problem(
+        db,
+        Problem(
+            key=f"{PAIRING_ENDED}{peer_id}",
+            user_id=None,
+            level="warning",
+            title=f"{name} ended the pairing",
+            detail=(
+                f"What {name} shared, its libraries and metadata, is no longer here. To pair "
+                "again, either server can send a new invite link."
+            ),
+            link="/settings/common/network/general",
+        ),
+        now,
+    )

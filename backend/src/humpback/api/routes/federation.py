@@ -9,6 +9,7 @@ token). `router` is the admin's, at /api/federation.
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import logging
 import math
@@ -19,7 +20,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import func, select
 
-from humpback import own_library
+from humpback import notifications, own_library
 from humpback.api.deps import AdminDep, CipherDep, DbDep, HttpDep, SettingsDep
 from humpback.api.middleware import RateLimiter
 from humpback.api.ratelimit import rate_limit
@@ -296,12 +297,14 @@ async def ended(who: FromDep, db: DbDep, settings: SettingsDep) -> None:
     """The paired server has ended the pairing: it's ended here too, and what it gave goes."""
     peer = await db.get(Peer, who.peer.id)
     if peer is not None:
+        peer_id, name = peer.id, peer.name
         await friends.forget_all(db, settings.data_dir, peer.id)
         await db.delete(peer)
         await db.flush()
         await shared.settle(db)  # (what it shared with people here goes with it)
+        await notifications.pairing_ended(db, peer_id, name, dt.datetime.now(dt.UTC))
         await db.commit()
-        log.info("%s ended the pairing", peer.name)
+        log.info("%s ended the pairing", name)
         from humpback.worker import enqueue_retake_metadata, enqueue_take_from_friends
 
         await enqueue_retake_metadata()

@@ -264,12 +264,24 @@ async def test_revoking_is_instant(app: FastAPI, plex: FakePlex) -> None:
     assert (await away.ask("GET", "/federation/hello")).status_code == 401
     assert (await owner.get(URL)).json()["peers"] == []
 
-    # The other way round: Away ends it, and it's ended here.
+    async def ended_notes() -> list[dict[str, Any]]:
+        items = (await owner.get("/api/notifications")).json()["items"]
+        return [n for n in items if n["title"].endswith("ended the pairing")]
+
+    assert await ended_notes() == []  # (ended here: nothing to tell)
+
+    # The other way round: Away ends it, and it's ended here, and the admins are told.
     owner2_link = (await owner.post(f"{URL}/invites", json={}, headers=CSRF)).json()["link"]
     assert (await away.pair_with(owner2_link)).status_code == 200
+    (paired,) = (await owner.get(URL)).json()["peers"]
     assert (await away.ask("DELETE", "/federation/pairing")).status_code == 204
     assert (await owner.get(URL)).json()["peers"] == []
     assert (await away.ask("GET", "/federation/hello")).status_code == 401
+    (note,) = await ended_notes()
+    assert note["title"] == f"{paired['name']} ended the pairing"
+    assert (note["level"], note["instance"], note["link"]) == (
+        "warning", True, "/settings/common/network/general",
+    )  # fmt: skip
 
 
 async def test_pairing_with_another_servers_link(app: FastAPI, plex: FakePlex) -> None:
