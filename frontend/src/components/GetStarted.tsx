@@ -112,21 +112,21 @@ function steps(admin: boolean, own: Own): Step[] {
     },
     admin && {
       id: 'analysis',
-      name: 'The analysis',
+      name: 'Sonic analysis',
       about:
         'Humpback’s analyser processes every track, so the DJs and radios know what to play next and smooth fades work. It runs in its own container (started with the sonic profile), and a large library takes a long time. A quick pass comes first to get the DJs and radios going, then a more thorough pass improves them.',
       body: <Analyser />,
     },
     admin && {
       id: 'network',
-      name: 'The network',
+      name: 'humpback.network',
       about:
         'Humpback servers can help each other: what one has looked up, the others needn’t. Taking part is your choice, and can be changed in Settings → humpback.network.',
       body: <OpenNetworkCard logo />,
     },
     {
       id: 'done',
-      name: 'Off you go',
+      name: 'Finished',
       about: 'That’s the setting up. All of it is in Settings too, whenever you want to change it.',
       body: (
         <div className={cardGrid}>

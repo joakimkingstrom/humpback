@@ -89,9 +89,9 @@ it('is a run of steps, each one skippable: an admin has them all', async () => {
       '1. Your music',
       '2. Import data',
       '3. Import scrobbles',
-      '4. The analysis',
-      '5. The network',
-      '6. Off you go',
+      '4. Sonic analysis',
+      '5. humpback.network',
+      '6. Finished',
     ]),
   )
   expect(screen.getByRole('button', { name: '1. Your music' }).getAttribute('aria-current')).toBe('step')
@@ -114,7 +114,7 @@ it('is a run of steps, each one skippable: an admin has them all', async () => {
 
   // Straight to the end, which asks whether to start the analysis (it waits till then);
   // Done closes it.
-  fireEvent.click(screen.getByRole('button', { name: '6. Off you go' }))
+  fireEvent.click(screen.getByRole('button', { name: '6. Finished' }))
   expect(await screen.findByText('Where things are')).toBeTruthy()
   fireEvent.click(await screen.findByRole('button', { name: 'Start it' }))
   await waitFor(() => expect(analyser.on).toBe(true))
@@ -134,7 +134,7 @@ it('has only their own steps for someone who isn’t an admin', async () => {
     '1. Your music',
     '2. Import data',
     '3. Import scrobbles',
-    '4. Off you go',
+    '4. Finished',
   ])
 })
 
@@ -191,7 +191,7 @@ it('picks up where it was left, even with the library there, till Done', async (
   // Each step it goes to is kept.
   fireEvent.click(screen.getByRole('button', { name: 'Next' }))
   await waitFor(() => expect(put.at(-1)).toMatchObject({ get_started: { step: 'analysis', done: false } }))
-  fireEvent.click(screen.getByRole('button', { name: '6. Off you go' }))
+  fireEvent.click(screen.getByRole('button', { name: '6. Finished' }))
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))
   await waitFor(() => expect(put.at(-1)).toMatchObject({ get_started: { done: true } }))
   expect(screen.queryByRole('dialog')).toBeNull()
