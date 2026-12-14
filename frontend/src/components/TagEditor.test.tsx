@@ -95,7 +95,7 @@ describe('Editing tags', () => {
   })
   afterEach(() => localStorage.clear())
 
-  it('edits, reviews and writes; then undoes from the history', async () => {
+  it('opens the tag editor for the album; then undoes from the history', async () => {
     const fetch = vi.fn(async (input: Request) => {
       const url = new URL(input.url)
       const json = (body: unknown, status = 200) =>
@@ -105,6 +105,27 @@ describe('Editing tags', () => {
       if (url.pathname === '/api/libraries/1/files/summary')
         return json({ mapped: true, tag_editing: true, files: 2, matched: 2, errors: 0, active: null, last: null })
       if (url.pathname === '/api/libraries/1/files/changes') return json(history)
+      if (url.pathname === '/api/libraries/1/files/editor/selection')
+        return json({
+          files: [
+            {
+              file_id: 11,
+              folder_id: 1,
+              path: 'Radiohead/OK Computer/01 Airbag.flac',
+              format: 'flac',
+              duration_ms: 284_000,
+              item_key: 300,
+              error: null,
+              read_only: false,
+              family: 'vorbis',
+              known: { title: ['Airbag'], album: ['OK Computer'] },
+              other: {},
+              complete: true,
+            },
+          ],
+          more: false,
+          unread: 0,
+        })
       if (url.pathname === '/api/libraries/1/files/edits' || url.pathname === '/api/libraries/1/files/undo')
         return json({ ...history[0], id: 8, status: 'queued', changes: [] }, 201)
       return json({ detail: 'Not found' }, 404)
@@ -117,26 +138,13 @@ describe('Editing tags', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     )
+    // Every tag of the album's files, in the editor's dialog.
     fireEvent.click(await screen.findByRole('button', { name: 'Edit tags' }))
-    // Fix one song's artist and set the year for the whole album.
-    fireEvent.change(screen.getByLabelText('Artist of Paranoid Android'), { target: { value: 'Radiohead' } })
-    fireEvent.change(screen.getByLabelText(/^Date/), { target: { value: '1997-05-21' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Review 3 changes' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Write these changes to the files?' })
-    expect(within(dialog).getAllByText('1997-05-21')).toHaveLength(2)
-    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Year and artist' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Write 3 changes' }))
-    await vi.waitFor(async () => {
-      const post = fetch.mock.calls.find(([r]) => new URL(r.url).pathname.endsWith('/files/edits'))
-      expect(await post![0].clone().json()).toEqual({
-        description: 'Year and artist',
-        changes: [
-          { file_id: 11, field: 'date', value: '1997-05-21' },
-          { file_id: 12, field: 'date', value: '1997-05-21' },
-          { file_id: 12, field: 'artist', value: 'Radiohead' },
-        ],
-      })
-    })
+    const editor = await screen.findByRole('dialog', { name: 'Edit tags: OK Computer' })
+    expect(await within(editor).findByLabelText('Title')).toHaveValue('Airbag')
+    const chosen = fetch.mock.calls.find(([r]) => new URL(r.url).pathname.endsWith('/editor/selection'))!
+    expect(await chosen[0].clone().json()).toEqual({ album_keys: [200] })
+    fireEvent.click(within(editor).getByRole('button', { name: /close/i }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     // The history: undo the written change (the skipped one can't be picked).
@@ -154,49 +162,6 @@ describe('Editing tags', () => {
     await vi.waitFor(async () => {
       const post = fetch.mock.calls.find(([r]) => new URL(r.url).pathname.endsWith('/files/undo'))
       expect(await post![0].clone().json()).toEqual({ set_id: 7 })
-    })
-  })
-
-  it('edits the release details and per-song composer under More fields', async () => {
-    const fetch = vi.fn(async (input: Request) => {
-      const url = new URL(input.url)
-      const json = (body: unknown, status = 200) =>
-        new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-      if (url.pathname === '/api/libraries/1/files/albums/200')
-        return json({
-          scanned: true,
-          tracks: [row(300, 11, 'Airbag', 1, { label: 'Parlophone' }), row(301, 12, 'Paranoid Android', 2, { label: 'Parlophone' })],
-        })
-      if (url.pathname === '/api/libraries/1/files/summary')
-        return json({ mapped: true, tag_editing: true, files: 2, matched: 2, errors: 0, active: null, last: null })
-      if (url.pathname === '/api/libraries/1/files/changes') return json([])
-      if (url.pathname === '/api/libraries/1/files/edits') return json({ ...history[0], id: 8, status: 'queued', changes: [] }, 201)
-      return json({ detail: 'Not found' }, 404)
-    })
-    vi.stubGlobal('fetch', fetch)
-    render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <MemoryRouter>
-          <AlbumFiles libraryId={1} albumKey={200} />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit tags' }))
-    expect(screen.queryByLabelText('Label')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /^More fields/ }))
-    expect(screen.getByLabelText('Label')).toHaveValue('Parlophone')
-    fireEvent.change(screen.getByLabelText('Catalogue number'), { target: { value: 'NODATA 02' } })
-    fireEvent.change(screen.getByLabelText('Composer of Airbag'), { target: { value: 'Thom Yorke' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Review 3 changes' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Write these changes to the files?' })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Write 3 changes' }))
-    await vi.waitFor(async () => {
-      const post = fetch.mock.calls.find(([r]) => new URL(r.url).pathname.endsWith('/files/edits'))
-      expect((await post![0].clone().json()).changes).toEqual([
-        { file_id: 11, field: 'catalognumber', value: 'NODATA 02' },
-        { file_id: 11, field: 'composer', value: 'Thom Yorke' },
-        { file_id: 12, field: 'catalognumber', value: 'NODATA 02' },
-      ])
     })
   })
 })

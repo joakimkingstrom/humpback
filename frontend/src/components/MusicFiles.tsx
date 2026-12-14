@@ -7,7 +7,8 @@ import { AlbumArtworkCard } from './FileArtwork'
 import { JobStop } from './JobStop'
 import { AlbumNfo } from './NfoCards'
 import { RenameFiles } from './RenameFiles'
-import { TagEditor, TagHistory } from './TagEditor'
+import { EditTagsDialog } from './EditTagsDialog'
+import { TagHistory } from './TagEditor'
 import { formatCount, formatDuration } from '../format'
 import { Tooltip } from './Tooltip'
 import { Button, Card } from './ui'
@@ -125,7 +126,7 @@ export function AlbumFiles({ libraryId, albumKey }: { libraryId: number; albumKe
           scanned ? (
             <span className="flex items-center gap-3">
               <span className="text-xs text-muted">{differ}</span>
-              {withFiles.length > 0 && !editing && (
+              {withFiles.length > 0 && (
                 <>
                   <Button variant="secondary" size="sm" onClick={() => setLookup({})}>
                     MusicBrainz…
@@ -135,7 +136,7 @@ export function AlbumFiles({ libraryId, albumKey }: { libraryId: number; albumKe
                   </Button>
                 </>
               )}
-              {canEdit && !editing && (
+              {canEdit && (
                 <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
                   Edit tags
                 </Button>
@@ -144,9 +145,15 @@ export function AlbumFiles({ libraryId, albumKey }: { libraryId: number; albumKe
           ) : undefined
         }
       >
-        {editing ? (
-          <TagEditor libraryId={libraryId} tracks={tracks} onClose={() => setEditing(false)} />
-        ) : !scanned ? (
+        {editing && (
+          <EditTagsDialog
+            libraryId={libraryId}
+            title={String(tracks[0]?.plex.album ?? 'the album')}
+            selection={{ album_keys: [albumKey] }}
+            onClose={() => setEditing(false)}
+          />
+        )}
+        {!scanned ? (
           <p className="text-sm text-muted">
             Scan your music folder (
             <Link to="/settings/common/library/folders" className="text-accent underline">

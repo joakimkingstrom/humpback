@@ -667,6 +667,21 @@ class EditorSelectionIn(BaseModel):
     file_ids: list[int] = Field(default_factory=list, max_length=5000)
 
 
+class EditorFillFileOut(BaseModel):
+    file_id: int
+    values: dict[str, str | list[str]] = Field(
+        description="By field: what the library has, where the file's tag says otherwise."
+    )
+
+
+class EditorFillOut(BaseModel):
+    files: list[EditorFillFileOut]
+    fields: list[str] = Field(description="Every field filled in, in the order to list them.")
+    identity: list[str] = Field(
+        description="Of those, the ones saying which track, album and artist a file is."
+    )
+
+
 class EditorFileOut(BaseModel):
     file_id: int
     folder_id: int | None

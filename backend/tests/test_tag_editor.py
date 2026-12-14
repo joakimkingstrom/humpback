@@ -79,3 +79,68 @@ async def test_folders_selections_and_every_tag(app: FastAPI, music: Path) -> No
     assert (await owner.post(f"{base}/read", json={"file_ids": ids}, headers=CSRF)).json() == {
         "queued": 0
     }
+
+
+@pytest.mark.db
+async def test_filling_in_what_the_library_knows(app: FastAPI, music: Path) -> None:  # noqa: F811
+    from sqlalchemy import select
+
+    from humpback.db.models import Album, ItemTag, Tag, Track, User, UserItemState
+
+    owner, sid = await owner_with_files(app, music)
+    base = f"/api/libraries/{sid}/files/editor"
+    # What's been taken in on top of the tags (a label, a genre, a release type, whose song
+    # one is), and the owner's rating of a track.
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            update(Album)
+            .where(Album.library_id == sid, Album.item_key == 200)
+            .values(studio="Parlophone", release_type="Album")
+        )
+        await db.execute(
+            update(Track)
+            .where(Track.library_id == sid, Track.item_key == 301)
+            .values(cover_of="Someone Else")
+        )
+        tag = Tag(library_id=sid, kind="genre", name="Alternative")
+        db.add(tag)
+        await db.flush()
+        rock = await db.scalar(
+            select(Tag.id).where(Tag.library_id == sid, Tag.kind == "genre", Tag.name == "Rock")
+        )
+        assert rock is not None
+        db.add(ItemTag(library_id=sid, item_key=200, tag_id=tag.id))
+        user_id = await db.scalar(select(User.id).order_by(User.id).limit(1))
+        assert user_id is not None
+        await db.execute(
+            update(UserItemState)
+            .where(
+                UserItemState.user_id == user_id,
+                UserItemState.library_id == sid,
+                UserItemState.item_key == 300,
+            )
+            .values(user_rating=8.0)
+        )
+        await db.commit()
+
+    got = await owner.post(f"{base}/fill", json={"album_keys": [200]}, headers=CSRF)
+    assert got.status_code == 200, got.text
+    out = got.json()
+    assert "title" in out["identity"] and "label" not in out["identity"]
+    paths = {
+        f["file_id"]: f["path"]
+        for f in (
+            await owner.post(f"{base}/selection", json={"album_keys": [200]}, headers=CSRF)
+        ).json()["files"]
+    }
+    offered = {paths[f["file_id"]]: f["values"] for f in out["files"]}
+    # Only what the files don't say already: "2/12" is track 2, the date is the album's, and
+    # "Album" (what an album is when nothing has said) isn't offered.
+    assert offered == {
+        "300.flac": {"genre": ["Alternative", "Rock"], "label": "Parlophone", "rating": "80"},
+        "301.flac": {
+            "genre": ["Alternative", "Rock"],
+            "label": "Parlophone",
+            "originalartist": "Someone Else",
+        },
+    }

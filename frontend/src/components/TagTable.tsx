@@ -3,6 +3,7 @@ import type { EditorFile } from '../api/editor'
 import { formatCount, formatDuration } from '../format'
 import { EDITOR_ALWAYS, EDITOR_FIELDS, OTHER, fieldLabel, listField, sameValue, songName, type PlannedChange, type TagValue } from '../tags'
 import { Select } from './Select'
+import { FillFromLibrary } from './FillFromLibrary'
 import { ReviewDialog } from './TagEditor'
 import { Tooltip } from './Tooltip'
 import { Button, Notice } from './ui'
@@ -74,6 +75,7 @@ export function TagTable({ libraryId, files, canWrite }: { libraryId: number; fi
   const [naming, setNaming] = useState(false)
   const [newName, setNewName] = useState('')
   const [reviewing, setReviewing] = useState(false)
+  const [filling, setFilling] = useState(false)
   // What's typed in each row as it was typed (spaces and semicolons included), for the files
   // picked when it was typed.
   const [texts, setTexts] = useState<Record<string, string>>({})
@@ -310,6 +312,11 @@ export function TagTable({ libraryId, files, canWrite }: { libraryId: number; fi
         <Button variant="primary" disabled={changes.length === 0} onClick={() => setReviewing(true)}>
           Review {changes.length || ''} {changes.length === 1 ? 'change' : 'changes'}
         </Button>
+        {!readOnly && (
+          <Tooltip content="What Humpback knows that the tags don’t say: genres, dates, labels, whose song a cover is, MusicBrainz IDs, your ratings">
+            <Button onClick={() => setFilling(true)}>Fill in from the library</Button>
+          </Tooltip>
+        )}
         {changes.length > 0 && (
           <Button
             variant="ghost"
@@ -362,6 +369,23 @@ export function TagTable({ libraryId, files, canWrite }: { libraryId: number; fi
         )}
       </div>
 
+      {filling && (
+        <FillFromLibrary
+          libraryId={libraryId}
+          chosen={focused}
+          current={value}
+          onClose={() => setFilling(false)}
+          onFill={(filled) => {
+            setFilling(false)
+            setTexts({})
+            setDrafts((d) => {
+              const next = { ...d }
+              for (const [id, values] of Object.entries(filled)) next[Number(id)] = { ...next[Number(id)], ...values }
+              return next
+            })
+          }}
+        />
+      )}
       {reviewing && (
         <ReviewDialog
           libraryId={libraryId}

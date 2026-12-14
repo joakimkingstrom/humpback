@@ -4257,6 +4257,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/files/editor/fill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fill In
+         * @description What the library knows about the files chosen that their tags don't say, field by
+         *     field (ratings: yours). Nothing is written: the editor offers these as changes.
+         */
+        post: operations["fill_in_api_libraries__library_id__files_editor_fill_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/files/editor/read": {
         parameters: {
             query?: never;
@@ -12651,6 +12672,33 @@ export interface components {
              * @description Every tag was read (false: only the scan's fields so far; ask for the rest with /editor/read).
              */
             complete: boolean;
+        };
+        /** EditorFillFileOut */
+        EditorFillFileOut: {
+            /** File Id */
+            file_id: number;
+            /**
+             * Values
+             * @description By field: what the library has, where the file's tag says otherwise.
+             */
+            values: {
+                [key: string]: string | string[];
+            };
+        };
+        /** EditorFillOut */
+        EditorFillOut: {
+            /** Files */
+            files: components["schemas"]["EditorFillFileOut"][];
+            /**
+             * Fields
+             * @description Every field filled in, in the order to list them.
+             */
+            fields: string[];
+            /**
+             * Identity
+             * @description Of those, the ones saying which track, album and artist a file is.
+             */
+            identity: string[];
         };
         /** EditorFolderIn */
         EditorFolderIn: {
@@ -31034,6 +31082,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EditorSelectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fill_in_api_libraries__library_id__files_editor_fill_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditorSelectionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditorFillOut"];
                 };
             };
             /** @description Validation Error */

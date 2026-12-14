@@ -1026,6 +1026,32 @@ routes.push(
       return { files: [...albums].flatMap((a) => MUSIC[a].tracks.map((_t, n) => editorFile(a, n))), more: false, unread: 0 }
     },
   ],
+  [
+    /^\/api\/libraries\/1\/files\/editor\/fill$/,
+    'POST',
+    (b) => {
+      // What the library knows: a second genre, whose song the third one
+      // covers, the artist's MusicBrainz ID and the owner's ratings of some tracks.
+      const ids = (b as { file_ids?: number[] }).file_ids ?? []
+      return {
+        files: ids.map((id) => {
+          const a = Math.floor(id / 100)
+          const n = (id % 100) - 1
+          return {
+            file_id: id,
+            values: {
+              genre: [MUSIC[a]?.genre ?? 'Pop', 'Indie'],
+              musicbrainz_artistid: `5c2d${a}e4f-8a1b-4c3d-9e2f-${String(2000 + a).padStart(12, '0')}`,
+              ...(n === 2 ? { originalartist: 'Stationary Pebbles' } : {}),
+              ...(n % 2 === 0 ? { rating: String(60 + (n % 5) * 10) } : {}),
+            },
+          }
+        }),
+        fields: ['title', 'date', 'genre', 'originalartist', 'musicbrainz_artistid', 'rating'],
+        identity: ['title', 'musicbrainz_artistid'],
+      }
+    },
+  ],
 )
 routes.push(...exploreRoutes)
 const realFetch = window.fetch

@@ -52,3 +52,22 @@ export function useEditorSelection(libraryId: number, selection: EditorSelection
     refetchInterval: (query) => ((query.state.data?.unread ?? 0) > 0 ? 1500 : false),
   })
 }
+
+export type EditorFill = Schemas['EditorFillOut']
+
+/** What the library knows about these files that their tags don't say (asked once a dialog
+ * opens; not kept, as the tags may change under it). */
+export function useEditorFill(libraryId: number, fileIds: number[]) {
+  return useQuery({
+    queryKey: [...editorKey(libraryId), 'fill', fileIds],
+    queryFn: () =>
+      unwrap(
+        api.POST('/api/libraries/{library_id}/files/editor/fill', {
+          params: { path: { library_id: libraryId } },
+          body: { file_ids: fileIds },
+        }),
+      ),
+    gcTime: 0,
+    staleTime: 0,
+  })
+}

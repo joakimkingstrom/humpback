@@ -15,6 +15,8 @@ from humpback.api.deps import DbDep, UserDep
 from humpback.api.routes.artwork import owner_connection
 from humpback.api.schemas import (
     EditorFileOut,
+    EditorFillFileOut,
+    EditorFillOut,
     EditorFolderOut,
     EditorFoldersOut,
     EditorReadIn,
@@ -23,6 +25,7 @@ from humpback.api.schemas import (
     EditorSelectionOut,
 )
 from humpback.db.models import Library, MediaFile, Track
+from humpback.tags import fill
 from humpback.tags.read import LIST_FIELDS, TEXT_FIELDS
 from humpback.worker import enqueue_every_tag
 
@@ -124,14 +127,10 @@ def _scanned(tags: dict[str, Any]) -> dict[str, list[str]]:
     return out
 
 
-@router.post("/selection", response_model=EditorSelectionOut)
-async def selection(
-    library_id: int, body: EditorSelectionIn, db: DbDep, user: UserDep
-) -> EditorSelectionOut:
-    """The files chosen, with their tags: folders' (and those in them, with `deep`), albums',
-    artists' (the files that are their tracks), tracks' or files by id. In folder and path order."""
-    server = await _server(db, user, library_id)
-    shut = await music_folders.locked(db, server)
+async def _chosen(
+    db: DbDep, server: Library, body: EditorSelectionIn
+) -> tuple[list[MediaFile], bool]:
+    """The files chosen (at most MOST), in folder and path order, and whether there are more."""
     conditions: list[Any] = []
     for folder in body.folders:
         prefix = folder.path.strip("/")
@@ -168,7 +167,18 @@ async def selection(
         )
     )
     more = len(files) > MOST
-    files = files[:MOST]
+    return files[:MOST], more
+
+
+@router.post("/selection", response_model=EditorSelectionOut)
+async def selection(
+    library_id: int, body: EditorSelectionIn, db: DbDep, user: UserDep
+) -> EditorSelectionOut:
+    """The files chosen, with their tags: folders' (and those in them, with `deep`), albums',
+    artists' (the files that are their tracks), tracks' or files by id. In folder and path order."""
+    server = await _server(db, user, library_id)
+    shut = await music_folders.locked(db, server)
+    files, more = await _chosen(db, server, body)
     out = []
     for media in files:
         every = media.all_tags
@@ -190,6 +200,22 @@ async def selection(
         )
     return EditorSelectionOut(
         files=out, more=more, unread=sum(1 for f in out if not f.complete and not f.error)
+    )
+
+
+@router.post("/fill", response_model=EditorFillOut)
+async def fill_in(
+    library_id: int, body: EditorSelectionIn, db: DbDep, user: UserDep
+) -> EditorFillOut:
+    """What the library knows about the files chosen that their tags don't say, field by
+    field (ratings: yours). Nothing is written: the editor offers these as changes."""
+    server = await _server(db, user, library_id)
+    files, _more = await _chosen(db, server, body)
+    offered = await fill.offers(db, server.id, files, user.id)
+    return EditorFillOut(
+        files=[EditorFillFileOut(file_id=k, values=v) for k, v in offered.items()],
+        fields=list(fill.FIELDS),
+        identity=sorted(fill.IDENTITY),
     )
 
 

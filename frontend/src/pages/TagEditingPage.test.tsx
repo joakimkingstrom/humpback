@@ -165,6 +165,12 @@ beforeEach(() => {
           more: false,
           unread: 0,
         })
+      case '/api/libraries/1/files/editor/fill':
+        return json({
+          files: [1, 2].map((id) => ({ file_id: id, values: { label: 'Parlophone', genre: ['Alternative', 'Rock'] } })),
+          fields: ['title', 'genre', 'label'],
+          identity: ['title'],
+        })
       case '/api/libraries/1/files/edits':
         return json(
           {
@@ -336,6 +342,20 @@ describe('Tag editing', () => {
     expect(within(dialog).getByText('Editing all 2 files')).toBeInTheDocument()
     const chosen = fetchMock.mock.calls.find(([r]) => new URL((r as Request).url).pathname.endsWith('/editor/selection'))!
     expect(await (chosen[0] as Request).clone().json()).toEqual({ artist_keys: [100] })
+
+    // What the library knows: an empty label filled in, the genres only when asked to.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Fill in from the library' }))
+    const fill = await screen.findByRole('dialog', { name: 'Fill in from the library' })
+    expect(await within(fill).findByText('empty in 2 files')).toBeInTheDocument()
+    expect(within(fill).getByText('different in 2 files')).toBeInTheDocument()
+    expect(within(fill).getByRole('button', { name: 'Fill in 2 tags' })).toBeEnabled()
+    fireEvent.click(within(fill).getByRole('button', { name: 'Overwrite' }))
+    fireEvent.click(within(fill).getByRole('button', { name: 'Fill in 4 tags' }))
+    expect(screen.queryByRole('dialog', { name: 'Fill in from the library' })).not.toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Label')).toHaveValue('Parlophone')
+    expect(within(dialog).getByLabelText('Genre')).toHaveValue('Alternative; Rock')
+    expect(within(dialog).getByRole('button', { name: 'Review 4 changes' })).toBeEnabled()
+
     fireEvent.click(within(dialog).getByRole('button', { name: /close/i }))
     expect(onClose).toHaveBeenCalled()
   })
