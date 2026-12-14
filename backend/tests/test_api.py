@@ -233,6 +233,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "today_charts": ["billboard", "uk", "se"],
         "get_started": {"step": None, "done": False},
         "tour_offered": False,
+        "search_shared": False,
     }
     saved = await owner.put("/api/auth/me/preferences", json={"accent": "#3e63dd"}, headers=CSRF)
     assert saved.status_code == 200
@@ -320,6 +321,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "today_charts": ["billboard", "uk", "se"],
         "get_started": None,
         "tour_offered": None,
+        "search_shared": False,
     }
     # Another browser: a new session for the same account sees it.
     again = client_for(app)
