@@ -22,6 +22,7 @@ import { LidarrCard } from '../components/LidarrCard'
 import { LogoPackExport, LogoPackImport } from '../components/LogoPacks'
 import { cardGrid } from '../components/looks'
 import { MusicBrainzContactCard } from '../components/MusicBrainzContactCard'
+import { useMusicBrainzContact } from '../api/musicbrainz'
 import { MusicPermissionsCard } from '../components/MusicPermissionsCard'
 import { NewsAdminCard, YourNewsFeedsCard } from '../components/News'
 import { PasskeysCard } from '../components/PasskeysCard'
@@ -70,6 +71,7 @@ import { Appearance, Fades, Playing, PlayLayout, Radios } from './SettingsTabs'
 import { SonicPart } from './SonicPage'
 import { TailscalePage } from './TailscalePage'
 import { useLibraries } from '../api/hooks'
+import { useCoverSongsSettings } from '../api/coverSongs'
 
 /** What came back from connecting Last.fm (`?lastfm=` on return from last.fm). */
 const LASTFM_RESULT: Record<string, { tone?: 'error'; text: string }> = {
@@ -242,6 +244,38 @@ function OtherServices() {
   )
 }
 
+/** Common → Services → Music: the sources the library is looked up with, each added when
+ * wanted, and beside them where biographies and reviews come from. */
+function MusicServices() {
+  const musicBrainz = useMusicBrainzContact()
+  const covers = useCoverSongsSettings()
+  if (musicBrainz.isPending || covers.isPending) return <Spinner />
+  return (
+    <Sources
+      what="to look the library up with"
+      below={<AboutSourcesCard />}
+      sources={[
+        {
+          id: 'musicbrainz',
+          name: 'MusicBrainz',
+          about:
+            'Releases, artists, and band members. Needed for covers, new releases, and identifying files: it’s asked nothing until it has a contact for you.',
+          card: <MusicBrainzContactCard />,
+          configured: Boolean(musicBrainz.data?.source),
+        },
+        { id: 'acoustid', name: 'AcoustID', about: 'Identifying files by what they sound like.', card: <AcoustIdKeyCard /> },
+        {
+          id: 'secondhandsongs',
+          name: 'SecondHandSongs',
+          about: 'Which tracks are covers, and of whose tracks.',
+          card: <CoverSongsCard />,
+          configured: Boolean(covers.data?.enabled),
+        },
+      ]}
+    />
+  )
+}
+
 /** Each page's content, by its address after /settings/. */
 /** A humpback.network page: the network's logo over it. */
 const network = (page: ReactNode) => (
@@ -264,13 +298,7 @@ const VIEWS: Record<string, () => ReactNode> = {
   'common/network/general': () => network(<OtherServersPage />),
   'common/network/metadata': () => network(<MetadataSettingsPage />),
   'common/network/sharing': () => network(<SharingPage />),
-  'common/services/music': () => (
-    <Stack>
-      <Columns left={<MusicBrainzContactCard />} right={<AcoustIdKeyCard />} />
-      <CoverSongsCard />
-      <AboutSourcesCard />
-    </Stack>
-  ),
+  'common/services/music': () => <MusicServices />,
   'common/services/artwork': () => (
     <Sources
       what="to find artist logos and album covers"

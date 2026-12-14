@@ -1,22 +1,17 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, errorMessage, unwrap } from '../api/client'
+import { errorMessage } from '../api/client'
+import { useMusicBrainzContact, useSetMusicBrainzContact } from '../api/musicbrainz'
 import { Button, Card, Notice, Spinner } from './ui'
 import { fieldClass } from './looks'
 import { ServiceUse } from './ServiceUse'
 
-const KEY = ['admin', 'musicbrainz'] as const
 // An email address or a web page (what the server accepts).
 const VALID = /^(?:[^\s@()]+@[^\s@()]+\.[^\s@()]+|https?:\/\/[^\s()]+)$/
 
 /** The contact sent to MusicBrainz with every request (admins). */
 export function MusicBrainzContactCard() {
-  const qc = useQueryClient()
-  const current = useQuery({ queryKey: KEY, queryFn: () => unwrap(api.GET('/api/admin/musicbrainz')) })
-  const save = useMutation({
-    mutationFn: (contact: string | null) => unwrap(api.PUT('/api/admin/musicbrainz', { body: { contact } })),
-    onSuccess: (data) => qc.setQueryData(KEY, data),
-  })
+  const current = useMusicBrainzContact()
+  const save = useSetMusicBrainzContact()
   const [value, setValue] = useState('')
   const [saved, setSaved] = useState(false)
   const trimmed = value.trim()
