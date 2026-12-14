@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
-import { useFilesSummary } from '../api/files'
 import {
   useImportFromPlex,
   useLastImport,
@@ -21,15 +20,13 @@ import { ARTIST_PICTURES, AvailableServers, SectionPicker } from '../pages/Libra
 import { Dialog } from './Dialog'
 import { SyncPanel } from './library'
 import { pillClass } from './looks'
-import { PlexSync } from './PlexSync'
-import { PlexFiles } from './PlexFiles'
 import { Select } from './Select'
 import { Button, Help, Notice, ProgressBar, Spinner } from './ui'
 
 /**
  * Bringing things over from Plex, as a run of steps in a window of its own: connect the
- * server, pick its music and let it sync, bring over what's chosen of everyone's ratings,
- * play counts, playlists and radio stations, and watch the artists' pictures come. It's done once or
+ * server, pick its music and let it sync, import what's chosen of everyone's ratings,
+ * play counts, playlists and the rest, and watch the artists' pictures come. It's done once or
  * twice in a Humpback's life, so it isn't a page of Settings: it's opened from the music
  * folder's card (and from Get started), can be put away as a pill at the bottom of the
  * window while a sync or the pictures take their time, and picks up where it was, since
@@ -39,16 +36,17 @@ import { Button, Help, Notice, ProgressBar, Spinner } from './ui'
  * would be a choice before these steps, with steps of its own.)
  */
 
-const STEPS = ['Your Plex server', 'Its music', 'Bring it over', 'Done'] as const
+const STEPS = ['Your Plex server', 'Its music', 'Import', 'Done'] as const
 
 const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
 
-/** What can come over, each on or off. */
-const PARTS: { id: ImportPart; label: string; about: string }[] = [
-  { id: 'ratings', label: 'Ratings', about: 'Everyone’s stars. A rating made here since is kept.' },
-  { id: 'plays', label: 'Play counts', about: 'How often each track was played and skipped, and when last.' },
-  { id: 'playlists', label: 'Playlists', about: 'Read from Plex now. One whose name someone already has here is left alone.' },
-  { id: 'stations', label: 'Radio stations', about: 'The stations people made in Humpback from this Plex library.' },
+/** What can come over, each on or off (`about`: its tooltip, where it needs one). (Radio
+ * stations made in Humpback on the Plex library can come over too, but the import is done
+ * first thing, before there are any: they're not offered.) */
+const PARTS: { id: ImportPart; label: string; about?: string }[] = [
+  { id: 'ratings', label: 'Ratings' },
+  { id: 'plays', label: 'Play counts' },
+  { id: 'playlists', label: 'Playlists', about: 'Any smart playlists will be imported as static playlists.' },
   { id: 'similar', label: 'Similar artists', about: 'Who Plex says each artist is similar to, for their pages.' },
   {
     id: 'about',
@@ -102,7 +100,7 @@ function usePlexImport(onBrought?: () => void) {
 
   const working = bring.isPending || syncing || fetching
   const doing = bring.isPending
-    ? 'bringing things over'
+    ? 'importing'
     : syncing
       ? 'Plex is syncing'
       : fetching
@@ -128,14 +126,14 @@ function usePlexImport(onBrought?: () => void) {
     server ? (
       <div key="bring" className="space-y-4 text-sm">
         <p className="text-muted">
-          Choose what comes over from {server.name} to the music folder&rsquo;s library. Tracks are matched by their files, or by artist,
+          Choose what to import from {server.name} into the music folder&rsquo;s library. Tracks are matched by their files, or by artist,
           album and title. Nothing is taken away on either side, so it can be done again.
         </p>
         {library.isPending ? (
           <Spinner small />
         ) : !own?.folder ? (
           <Notice tone="warn">
-            There&rsquo;s no music folder&rsquo;s library to bring things to yet. Set it up in{' '}
+            There&rsquo;s no music folder&rsquo;s library to import into yet. Set it up in{' '}
             <Link to="/settings/common/library/folders" onClick={minimiseImportWizard} className="text-accent underline">
               Settings → Library → Folders
             </Link>
@@ -143,17 +141,13 @@ function usePlexImport(onBrought?: () => void) {
           </Notice>
         ) : (
           <>
-            <PlexTags libraryId={server.id} />
             <FolderRead own={own} reading={reading} />
             <fieldset className="space-y-2">
               <legend className="mb-2 font-medium">What comes over</legend>
               {PARTS.map((p) => (
                 <label key={p.id} className="flex items-start gap-2">
                   <input type="checkbox" className="mt-0.5" checked={parts.has(p.id)} onChange={() => togglePart(p.id)} />
-                  <span>
-                    {p.label}
-                    <span className="block text-xs text-muted">{p.about}</span>
-                  </span>
+                  {p.about ? <Help text={p.about}>{p.label}</Help> : <span>{p.label}</span>}
                 </label>
               ))}
             </fieldset>
@@ -173,13 +167,13 @@ function usePlexImport(onBrought?: () => void) {
               disabled={reading || own.tracks === 0 || !synced || parts.size === 0}
               onClick={() => bring.mutate({ libraryId: server.id, parts: ALL.filter((p) => parts.has(p)) }, { onSuccess: onBrought })}
             >
-              {came ? 'Bring it over again' : `Bring it over from ${server.name}`}
+              {came ? 'Import again' : `Import from ${server.name}`}
             </Button>
             {!synced && <p className="text-muted">Once {server.name} has been synced (the step before this).</p>}
             {synced && !reading && own.tracks === 0 && (
               <p className="text-muted">Once the folder has been read: there are no tracks here yet.</p>
             )}
-            {parts.size === 0 && <p className="text-muted">Nothing is chosen to bring over.</p>}
+            {parts.size === 0 && <p className="text-muted">Nothing is chosen to import.</p>}
             {bring.isError && <Notice tone="error">{errorMessage(bring.error)}</Notice>}
           </>
         )}
@@ -208,7 +202,7 @@ function usePlexImport(onBrought?: () => void) {
           <p className="text-muted">There were no artist pictures left to fetch.</p>
         )}
         <p className="text-muted">
-          That&rsquo;s all of it. It can be done again whenever there&rsquo;s more in Plex to bring, from Settings → Plex.
+          That&rsquo;s all of it. It can be done again whenever there&rsquo;s more in Plex to import, from Settings → Library → Tools.
         </p>
       </div>
     ) : null,
@@ -232,7 +226,7 @@ function Wizard({ minimised }: { minimised: boolean }) {
   return (
     <Dialog
       title="Import from Plex"
-      subtitle="Choose which of everyone’s ratings, play counts, playlists, radio stations, similar artists, styles, moods, release types, and artist pictures to import into the Humpback library."
+      subtitle="Choose which of everyone’s ratings, play counts, playlists, similar artists, styles, moods, release types, and artist pictures to import into the Humpback library."
       onClose={minimiseImportWizard}
       panelClassName="max-h-[90dvh] w-full max-w-2xl"
     >
@@ -275,7 +269,7 @@ function Wizard({ minimised }: { minimised: boolean }) {
  * Get started's Next held while Plex syncs or things are brought over. */
 export function PlexImportSteps() {
   const { reached, bodies, syncing, bringing } = usePlexImport()
-  useHoldStep('bring', bringing ? 'Wait till it’s been brought over.' : syncing ? 'Wait till Plex has synced (or stop the sync).' : null)
+  useHoldStep('bring', bringing ? 'Wait till the import has finished.' : syncing ? 'Wait till Plex has synced (or stop the sync).' : null)
   return (
     <div className="space-y-5">
       {bodies.slice(0, reached + 1).map((body, i) =>
@@ -306,10 +300,8 @@ function Connect({
     <div className="space-y-4 text-sm">
       {plex.length > 0 ? (
         <div className="space-y-2">
-          <p className="text-muted">
-            {plex.length === 1 ? 'Connected, and the one to bring things over from:' : 'Bring things over from:'}
-          </p>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="The Plex server to bring things over from">
+          <p className="text-muted">{plex.length === 1 ? 'Connected, and the one to import from:' : 'Import from:'}</p>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="The Plex server to import from">
             {plex.map((s) => (
               <button
                 key={s.id}
@@ -345,7 +337,6 @@ function brought(came: Came): string {
       asked(came, 'ratings') && count(came.ratings, 'rating'),
       asked(came, 'plays') && count(came.played, 'play count'),
       asked(came, 'playlists') && count(came.playlists, 'playlist'),
-      asked(came, 'stations') && count(came.stations, 'radio station'),
       asked(came, 'similar') && `similar artists for ${count(came.similar ?? 0, 'artist')}`,
       asked(came, 'about') &&
         `styles, moods, a release type, a biography or a review for ${count(came.about ?? 0, 'album or artist', 'albums and artists')}`,
@@ -390,35 +381,6 @@ function FolderRead({ own, reading }: { own: Schemas['OwnLibraryOut']; reading: 
       <Button size="sm" busy={read.isPending} onClick={() => read.mutate(null)}>
         Re-scan
       </Button>
-    </div>
-  )
-}
-
-/** Plex's tags (titles, artists, albums, genres…) written into the files: the same tool as in
- * Settings, tucked away until asked for. It needs the Plex library's folder known here and
- * its files read: set up here where it isn't. */
-function PlexTags({ libraryId }: { libraryId: number }) {
-  const summary = useFilesSummary(libraryId)
-  const [open, setOpen] = useState(false)
-  if (!summary.data) return null
-  const ready = summary.data.mapped && summary.data.files > 0
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <span>
-          <span className="block font-medium">
-            <Help text="Titles, artists, albums, genres, and other tags edited in Plex, where the files differ. Do this first, then re-scan the folder.">
-              Plex&rsquo;s tags, into the files
-            </Help>
-          </span>
-        </span>
-        <Button size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? 'Hide' : ready ? 'Choose tags' : 'Set up'}
-        </Button>
-      </div>
-      {/* (Not set up yet: where Plex's folder is here, its files read, changing them allowed. Then the tags.) */}
-      {open && (!ready || !summary.data.tag_editing) && <PlexFiles libraryId={libraryId} />}
-      {open && ready && <PlexSync libraryId={libraryId} scope="library" canWrite={summary.data.tag_editing} />}
     </div>
   )
 }

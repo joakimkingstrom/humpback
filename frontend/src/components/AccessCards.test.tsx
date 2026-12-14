@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { AccessSettingsCard, LinkedSignInsCard, OidcSettingsCard } from './AccessCards'
+import { AccessSettingsCard, LinkedSignInsCard, OidcSettingsCard, SignInProviders } from './AccessCards'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
@@ -122,4 +122,25 @@ it('sets up the sign-in provider, keeping the secret unless a new one is entered
   expect(await screen.findByPlaceholderText('Kept: leave empty to keep it')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Turn off' }))
   await waitFor(() => expect(bodies.at(-1)).toEqual({ issuer: null }))
+})
+
+it('has Cloudflare Access, and a provider only once one is added', async () => {
+  const oidc = { issuer: null, client_id: null, has_secret: false, name: null, from_env: false, redirect_uri: 'https://m.example.com/cb' }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: Request) =>
+      json(new URL(input.url).pathname.includes('/oidc/') ? oidc : { team: null, aud: null, from_env: false, here: null }),
+    ),
+  )
+  render(wrap(<SignInProviders />))
+  const add = (await screen.findByRole('heading', { name: 'Add new OIDC provider' })).closest('section')!
+  expect(screen.getByRole('heading', { name: 'Cloudflare Access' })).toBeInTheDocument()
+  expect(screen.queryByLabelText('Issuer')).toBeNull()
+  fireEvent.click(within(add).getByRole('button', { name: 'Add Keycloak' }))
+  // Its card, named, with what a Keycloak issuer looks like; one provider at a time.
+  expect(await screen.findByRole('heading', { name: 'Keycloak' })).toBeInTheDocument()
+  expect(screen.getByLabelText('Name on the button')).toHaveValue('Keycloak')
+  expect(screen.getByLabelText('Issuer')).toHaveAttribute('placeholder', 'https://auth.example.com/realms/myrealm')
+  expect(within(add).queryByRole('button')).toBeNull()
+  expect(within(add).getByText(/one sign-in provider at a time/)).toBeInTheDocument()
 })

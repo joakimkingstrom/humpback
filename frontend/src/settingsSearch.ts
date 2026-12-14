@@ -50,7 +50,8 @@ export const TABS: Tab[] = [
               {
                 slug: 'tools',
                 label: 'Tools',
-                keywords: 'album artwork in the files embed covers shrink logo packs artist logos share',
+                keywords:
+                  "album artwork in the files embed covers shrink logo packs artist logos share Plex import ratings play counts playlists similar artists styles moods pictures connect disconnect Plex's metadata into the files folder",
               },
             ],
           },
@@ -84,8 +85,21 @@ export const TABS: Tab[] = [
             slug: 'users',
             label: 'Users & access',
             who: 'admin',
-            keywords:
-              'admins users invites invite user link achievements music requests add limits quota Lidarr Cloudflare Access team domain audience tag AUD sign in single sign-on',
+            parts: [
+              {
+                slug: 'general',
+                label: 'General',
+                keywords: 'admins users invites invite user link achievements music requests add limits quota Lidarr servers approved Plex',
+              },
+              {
+                slug: 'oidc',
+                label: 'OIDC',
+                about:
+                  'Signing in with an OpenID Connect provider (Authentik, Keycloak, Pocket ID and the like), and Cloudflare Access in front of Humpback.',
+                keywords:
+                  'OIDC OpenID Connect sign-in provider single sign-on SSO Authentik Keycloak Pocket ID issuer client ID secret redirect Cloudflare Access team domain audience tag AUD',
+              },
+            ],
           },
           {
             slug: 'network',
@@ -163,15 +177,6 @@ export const TABS: Tab[] = [
             label: 'Tailscale',
             who: 'admin',
             keywords: 'tailnet remote access HTTPS certificate Serve Funnel internet ts.net',
-          },
-          {
-            slug: 'plex',
-            label: 'Plex',
-            who: 'plex',
-            about:
-              'Humpback started as a Plex companion. With its own music folder it no longer needs Plex: this page is for servers that are still connected, and for importing from them.',
-            keywords:
-              "Plex server connect reconnect disconnect music library sync servers Plex's metadata into the files import bring over",
           },
         ],
       },
@@ -453,12 +458,13 @@ const MOVED: Record<string, string> = {
   'services/covers': 'common/services/music',
   'services/files': 'common/services/music',
   'services/musicbrainz': 'common/services/music',
-  users: 'common/users',
+  users: 'common/users/general',
   export: 'you/data/scrobbles',
   'export/history': 'you/data/scrobbles',
   'export/library': 'you/data/library',
   'export/gigs': 'you/data/gigs',
   'export/logos': 'common/library/tools',
+  'common/plex': 'common/library/tools',
   artwork: 'explore/fonts/installed',
   fonts: 'explore/fonts/installed',
   'fonts/offered': 'explore/fonts/installed',

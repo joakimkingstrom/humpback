@@ -5,7 +5,7 @@ import { useMe, useLibraries, useOwnLibrary, useReadOwnLibrary, useSetPreference
 import { closeGetStarted, setGetStartedWaiting, useGetStartedAsked, useStepHolds } from '../getStarted'
 import { useImportWizard } from '../importWizard'
 import { FoldersCard } from '../pages/FoldersPage'
-import { ConnectedServer, FromPlexCard, OwnFolderCard, OwnLibraryCard } from '../pages/LibrariesPage'
+import { FromPlexCard, OwnFolderCard, OwnLibraryCard } from '../pages/LibrariesPage'
 import { Dialog } from './Dialog'
 import { PlexImportSteps } from './ImportWizard'
 import { pillClass, cardGrid } from './looks'
@@ -67,17 +67,6 @@ function Music({ admin, own }: { admin: boolean; own: Own }) {
 }
 
 /** Someone who isn't an admin: their own ratings and plays, from a Plex server of theirs. */
-function MineFromPlex() {
-  const plex = (useLibraries().data ?? []).filter((s) => s.kind !== 'own')
-  if (plex.length === 0) return <FromPlexCard />
-  return (
-    <div className="space-y-4">
-      {plex.map((server) => (
-        <ConnectedServer key={server.id} server={server} />
-      ))}
-    </div>
-  )
-}
 
 function steps(admin: boolean, own: Own): Step[] {
   const all: (Step | false)[] = [
@@ -100,7 +89,7 @@ function steps(admin: boolean, own: Own): Step[] {
           <PlexImportSteps />
         </Card>
       ) : (
-        <MineFromPlex />
+        <FromPlexCard />
       ),
     },
     {

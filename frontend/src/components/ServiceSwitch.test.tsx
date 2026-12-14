@@ -93,3 +93,37 @@ it('has only Add new source when nothing is set up and nothing is always there',
   ).toEqual(['Add fanart.tv', 'Add Tidal'])
   expect(screen.queryByRole('switch')).toBeNull()
 })
+
+it('goes by a source’s own settings where it has them, and keeps the add card on the right with what’s below it', async () => {
+  const { container } = render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <Sources
+        what="to look the library up with"
+        below={<Card title="Biographies">Below.</Card>}
+        sources={[
+          {
+            id: 'musicbrainz',
+            name: 'MusicBrainz',
+            about: 'Releases.',
+            card: <Card title="MusicBrainz contact">Its contact.</Card>,
+            configured: false,
+          },
+          { id: 'covers', name: 'SecondHandSongs', about: 'Covers.', card: <Card title="Cover tracks">On.</Card>, configured: false },
+        ]}
+      />
+    </QueryClientProvider>,
+  )
+  const add = (await screen.findByRole('heading', { name: 'Add new source' })).closest('section')!
+  // Nothing set up: no cards, the left column left empty, the add card and what's below on the right.
+  expect(screen.queryByRole('heading', { name: 'MusicBrainz contact' })).toBeNull()
+  const [left, right] = Array.from(container.firstElementChild!.children)
+  expect(left.textContent).toBe('')
+  expect(
+    within(right as HTMLElement)
+      .getAllByRole('heading')
+      .map((h) => h.textContent),
+  ).toEqual(['Add new source', 'Biographies'])
+  fireEvent.click(within(add).getByRole('button', { name: 'Add MusicBrainz' }))
+  expect(within(left as HTMLElement).getByRole('heading', { name: 'MusicBrainz contact' })).toBeInTheDocument()
+  expect(within(add).getByRole('button', { name: 'Add SecondHandSongs' })).toBeInTheDocument()
+})

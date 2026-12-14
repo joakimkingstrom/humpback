@@ -22,10 +22,11 @@ import { LidarrCard } from '../components/LidarrCard'
 import { LogoPackExport, LogoPackImport } from '../components/LogoPacks'
 import { cardGrid } from '../components/looks'
 import { MusicBrainzContactCard } from '../components/MusicBrainzContactCard'
+import { useMusicBrainzContact } from '../api/musicbrainz'
 import { MusicPermissionsCard } from '../components/MusicPermissionsCard'
 import { NewsAdminCard, YourNewsFeedsCard } from '../components/News'
 import { PasskeysCard } from '../components/PasskeysCard'
-import { AccessSettingsCard, LinkedSignInsCard, OidcSettingsCard } from '../components/AccessCards'
+import { LinkedSignInsCard, SignInProviders } from '../components/AccessCards'
 import { PasswordCard } from '../components/PasswordCard'
 import { AddScrobbleServiceCard, ScrobbleTargetsCard, type ScrobbleAgain } from '../components/ScrobbleServicesCard'
 import { Select } from '../components/Select'
@@ -64,12 +65,13 @@ import { OtherServersPage, SharingPage } from './OtherServersPage'
 import { PlaylistImagesPage } from './PlaylistImagesPage'
 import { ProfilePage } from './ProfilePage'
 import { FoldersCard, PicturesCard } from './FoldersPage'
-import { AvailableServers, ConnectedServer, FromPlexCard, ImportEntry, OwnFolderCard } from './LibrariesPage'
+import { FromPlexCard, OwnFolderCard, PlexImportCard } from './LibrariesPage'
 import { AddFonts, ArtworkCard, FanartKeyCard, LibrarySettings, OfferedFonts, PlexSyncCard } from './SettingsPage'
 import { Appearance, Fades, Playing, PlayLayout, Radios } from './SettingsTabs'
 import { SonicPart } from './SonicPage'
 import { TailscalePage } from './TailscalePage'
 import { useLibraries } from '../api/hooks'
+import { useCoverSongsSettings } from '../api/coverSongs'
 
 /** What came back from connecting Last.fm (`?lastfm=` on return from last.fm). */
 const LASTFM_RESULT: Record<string, { tone?: 'error'; text: string }> = {
@@ -111,30 +113,43 @@ function Merges() {
   return <MergedCard libraryId={active.id} />
 }
 
-/** Common → Library → Tools: the covers in the files, and logo packs. (What changes the
- * files' tags, pictures to disk and the history are in the tag editor: Library → Edit → Tags.) */
+/** Common → Library → Tools: the covers in the files, and logo packs; for admins, importing
+ * from Plex, and (with a Plex server of theirs connected) Plex's metadata into the files.
+ * (What changes the files' tags, pictures to disk and the history are in the tag editor:
+ * Library → Edit → Tags.) */
 function Tools() {
   const { active } = useActiveLibrary()
+  const admin = Boolean(useMe().data?.is_admin)
+  const source = (useLibraries().data ?? []).find((server) => server.kind !== 'own' && server.is_owner)
   if (!active) return null
   return (
     <Stack>
       <Columns
-        left={<ArtworkCard libraryId={active.id} />}
+        left={
+          <>
+            <ArtworkCard libraryId={active.id} />
+            {admin && <PlexImportCard />}
+          </>
+        }
         right={
-          <Card help="The artist logos you’ve chosen, to move to another server or to share." title="Logo packs">
-            <div className="space-y-6">
-              <LogoPackImport libraryId={active.id} plain />
-              <LogoPackExport libraryId={active.id} plain />
-            </div>
-          </Card>
+          <>
+            <Card help="The artist logos you’ve chosen, to move to another server or to share." title="Logo packs">
+              <div className="space-y-6">
+                <LogoPackImport libraryId={active.id} plain />
+                <LogoPackExport libraryId={active.id} plain />
+              </div>
+            </Card>
+            {admin && source && <PlexSyncCard libraryId={source.id} />}
+          </>
         }
       />
     </Stack>
   )
 }
 
-/** Common → Users & access: the people here, then what they may ask for and whether
- * achievements are on. */
+/** Common → Users & access → General: the people here, then what they may ask for, whether
+ * achievements are on, and (with Plex servers connected) which servers they may use. (Signing
+ * in from outside is on Users & access → OIDC.) */
 function Users() {
   const me = useMe().data
   if (!me) return null
@@ -149,46 +164,7 @@ function Users() {
         right={
           <>
             <AchievementsCard />
-            <AccessSettingsCard />
-            <OidcSettingsCard />
-          </>
-        }
-      />
-    </Stack>
-  )
-}
-
-/** Common → Plex: the Plex servers connected and yours to connect, beside what's taken from
- * Plex (its metadata into the files, and everything the import brings over). */
-function Plex() {
-  const servers = useLibraries()
-  const admin = Boolean(useMe().data?.is_admin)
-  const plex = (servers.data ?? []).filter((server) => server.kind !== 'own')
-  const source = plex.find((server) => server.is_owner)
-  return (
-    <Stack>
-      <Columns
-        left={
-          <>
-            <Card title="Your Plex servers">
-              <AvailableServers />
-            </Card>
-            {plex.map((server) => (
-              <ConnectedServer key={server.id} server={server} />
-            ))}
-          </>
-        }
-        right={
-          <>
-            {admin && (
-              <Card title="Import from Plex">
-                <div className="text-sm [&>div]:border-0 [&>div]:pt-0">
-                  <ImportEntry />
-                </div>
-              </Card>
-            )}
-            {source && <PlexSyncCard libraryId={source.id} />}
-            {admin && <ServersCard />}
+            <ServersCard />
           </>
         }
       />
@@ -267,6 +243,38 @@ function OtherServices() {
   )
 }
 
+/** Common → Services → Music: the sources the library is looked up with, each added when
+ * wanted, and beside them where biographies and reviews come from. */
+function MusicServices() {
+  const musicBrainz = useMusicBrainzContact()
+  const covers = useCoverSongsSettings()
+  if (musicBrainz.isPending || covers.isPending) return <Spinner />
+  return (
+    <Sources
+      what="to look the library up with"
+      below={<AboutSourcesCard />}
+      sources={[
+        {
+          id: 'musicbrainz',
+          name: 'MusicBrainz',
+          about:
+            'Releases, artists, and band members. Needed for covers, new releases, and identifying files: it’s asked nothing until it has a contact for you.',
+          card: <MusicBrainzContactCard />,
+          configured: Boolean(musicBrainz.data?.source),
+        },
+        { id: 'acoustid', name: 'AcoustID', about: 'Identifying files by what they sound like.', card: <AcoustIdKeyCard /> },
+        {
+          id: 'secondhandsongs',
+          name: 'SecondHandSongs',
+          about: 'Which tracks are covers, and of whose tracks.',
+          card: <CoverSongsCard />,
+          configured: Boolean(covers.data?.enabled),
+        },
+      ]}
+    />
+  )
+}
+
 /** Each page's content, by its address after /settings/. */
 /** A humpback.network page: the network's logo over it. */
 const network = (page: ReactNode) => (
@@ -285,17 +293,12 @@ const VIEWS: Record<string, () => ReactNode> = {
   'common/sonic/training': () => <SonicPart part="training" />,
   'common/sonic/dials': () => <SonicPart part="dials" />,
   'common/sonic/instruments': () => <SonicPart part="instruments" />,
-  'common/users': () => <Users />,
+  'common/users/general': () => <Users />,
+  'common/users/oidc': () => <SignInProviders />,
   'common/network/general': () => network(<OtherServersPage />),
   'common/network/metadata': () => network(<MetadataSettingsPage />),
   'common/network/sharing': () => network(<SharingPage />),
-  'common/services/music': () => (
-    <Stack>
-      <Columns left={<MusicBrainzContactCard />} right={<AcoustIdKeyCard />} />
-      <CoverSongsCard />
-      <AboutSourcesCard />
-    </Stack>
-  ),
+  'common/services/music': () => <MusicServices />,
   'common/services/artwork': () => (
     <Sources
       what="to find artist logos and album covers"
@@ -333,7 +336,6 @@ const VIEWS: Record<string, () => ReactNode> = {
   ),
   'common/services/other': () => <OtherServices />,
   'common/tailscale': () => <TailscalePage />,
-  'common/plex': () => <Plex />,
   'explore/playlist-images/general': () => <PlaylistImagesPage />,
   'explore/playlist-images/services': () => <Columns left={<UnsplashKeyCard />} right={null} />,
   'explore/fonts/installed': () => <OfferedFonts />,

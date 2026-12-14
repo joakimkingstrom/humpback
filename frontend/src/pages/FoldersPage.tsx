@@ -473,7 +473,7 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
           <span id="own-picture-pick">
             <span className="block font-medium">
               <Help text="For artists without a chosen header picture, logo or round picture (round pictures only for artists without their own, in the files or created here). Most popular: the one chosen on most other servers, otherwise (for headers) fanart.tv’s most liked. Random popular: one of the five most popular, chosen at random and kept until the next pick, here or in the artist’s editor. Shuffle: any of them, chosen again as often as you set (round pictures at most hourly).">
-                Pictures not chosen here
+                Pictures from other Humpbacks
               </Help>
             </span>
           </span>

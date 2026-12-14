@@ -1,6 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
 import { Tooltip } from '../components/Tooltip'
 import { errorMessage, type Schemas } from '../api/client'
 import { usePlexSignIn } from '../auth/plexSignIn'
@@ -150,13 +149,6 @@ export function ConnectedServer({ server }: { server: Schemas['LibraryOut'] }) {
         <div className="mt-5 space-y-4 border-t border-border pt-4">
           <h3 className="text-sm font-semibold">Library sync</h3>
           <SyncPanel libraryId={server.id} />
-          <p className="text-sm text-muted">
-            Export this library with your ratings and plays from{' '}
-            <Link to="/settings/you/data/library" className="text-accent underline">
-              Export &amp; import
-            </Link>
-            .
-          </p>
           {!admin && <BringMine libraryId={server.id} />}
         </div>
       )}
@@ -307,7 +299,7 @@ export function ImportEntry() {
         <span className="block text-muted">
           {last
             ? `${formatRelative(last.at)}${last.pictures_done ? '' : ', and the artists’ pictures are still being fetched'}.`
-            : 'Everyone’s ratings, play counts, playlists, radio stations, and artist pictures can be imported.'}
+            : 'Everyone’s ratings, play counts, playlists, and artist pictures can be imported.'}
         </span>
       </span>
       <Button onClick={openImportWizard}>{last ? 'Import again' : 'Import from Plex'}</Button>
@@ -353,30 +345,76 @@ function ConnectPlex() {
   )
 }
 
-/** You → Export & import, for people who aren't admins: the way in to bringing their own
- * ratings and plays over from Plex (their Plex account, then the server; once one is
- * connected, the rest is on Settings → Plex, which they then have). */
+/** You → Export & import (and Get started), for people who aren't admins: bringing their own
+ * ratings and plays over from Plex. Their Plex account, then the server; once one's
+ * connected, its card, to pick its music, sync it and import from it. (An admin imports
+ * everyone's, from Library → Tools.) */
 export function FromPlexCard() {
   const me = useMe().data
-  const connected = (useLibraries().data ?? []).some((s) => s.kind !== 'own')
+  const plex = (useLibraries().data ?? []).filter((s) => s.kind !== 'own')
   if (!me || me.is_admin) return null
+  if (plex.length > 0)
+    return (
+      <div className="space-y-4">
+        {plex.map((server) => (
+          <ConnectedServer key={server.id} server={server} />
+        ))}
+      </div>
+    )
   return (
     <Card title="From Plex">
       <p className="mb-3 text-sm text-muted">
         Your ratings and play counts in Plex can be imported into the library here. Connect your Plex account and the server they&rsquo;re
         on, then import them.
       </p>
-      {connected ? (
-        <p className="text-sm">
-          A Plex server is connected:{' '}
-          <Link to="/settings/common/plex" className="text-accent underline">
-            import them on the Plex page
-          </Link>
-          .
-        </p>
-      ) : (
-        <AvailableServers />
-      )}
+      <AvailableServers />
+    </Card>
+  )
+}
+
+/** Library → Tools (admins): importing from Plex, and the Plex servers connected for it, each
+ * to disconnect once it's done with. */
+export function PlexImportCard() {
+  const plex = (useLibraries().data ?? []).filter((s) => s.kind !== 'own')
+  const disconnect = useDisconnectServer()
+  const [ask, asking] = useConfirm()
+  return (
+    <Card title="Import from Plex">
+      <div className="space-y-4 text-sm">
+        <div className="[&>div]:border-0 [&>div]:pt-0">
+          <ImportEntry />
+        </div>
+        {plex.length > 0 && (
+          <ul className="divide-y divide-border border-t border-border" aria-label="Plex servers connected">
+            {plex.map((server) => (
+              <li key={server.id} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span className="font-medium">{server.name}</span>
+                  {server.is_owner && <Badge tone="accent">Owner</Badge>}
+                </span>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  busy={disconnect.isPending && disconnect.variables === server.id}
+                  onClick={() =>
+                    ask({
+                      title: `Disconnect ${server.name}?`,
+                      body: 'Humpback stops using this server. What was imported from it stays.',
+                      yes: 'Disconnect',
+                      danger: true,
+                      then: () => disconnect.mutate(server.id),
+                    })
+                  }
+                >
+                  Disconnect
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {disconnect.isError && <Notice tone="error">{errorMessage(disconnect.error)}</Notice>}
+        {asking}
+      </div>
     </Card>
   )
 }
