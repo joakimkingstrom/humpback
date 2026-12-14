@@ -6458,8 +6458,8 @@ export interface paths {
         put?: never;
         /**
          * Add Folder
-         * @description Another music folder for the library, read straight away. It joins the same library:
-         *     an artist with albums in two folders is one artist.
+         * @description Another music folder for the library, read straight away, or after the scan under
+         *     way. It joins the same library: an artist with albums in two folders is one artist.
          */
         post: operations["add_folder_api_own_library_folders_post"];
         delete?: never;

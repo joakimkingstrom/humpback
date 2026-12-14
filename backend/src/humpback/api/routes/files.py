@@ -100,7 +100,11 @@ async def files_summary(library_id: int, db: DbDep, user: UserDep) -> FilesSumma
         files=counts[0],
         matched=counts[1],
         errors=counts[2],
-        active=_scan_out(next((s for s in recent if s.status in ACTIVE), None)),
+        # (The one being read, rather than one waiting behind it.)
+        active=_scan_out(
+            next((s for s in recent if s.status == "running"), None)
+            or next((s for s in recent if s.status in ACTIVE), None)
+        ),
         last=_scan_out(next((s for s in recent if s.status not in ACTIVE), None)),
     )
 

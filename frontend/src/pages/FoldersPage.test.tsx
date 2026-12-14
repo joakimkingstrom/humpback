@@ -151,6 +151,19 @@ it('lists the folders, adds one, reads one again and takes one out', async () =>
   ])
 })
 
+it('adds another folder while the first is being read', async () => {
+  status = 'running'
+  show()
+  expect(await screen.findByText(/^Reading…/)).toBeTruthy()
+  // (Re-scanning waits, adding another doesn't: its scan follows.)
+  expect(screen.getByRole('button', { name: 'Scan /music again' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Add new folder' }))
+  fireEvent.change(screen.getByLabelText('The new folder, as the worker sees it'), { target: { value: '/more' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  expect(await screen.findByText('/more')).toBeTruthy()
+  expect(asked).toEqual(['POST /api/own-library/folders'])
+})
+
 it('allows changing a folder’s files from its settings', async () => {
   show()
   fireEvent.click(await screen.findByRole('button', { name: 'Settings for /music' }))

@@ -983,9 +983,6 @@ async def test_a_second_folder_makes_one_library(
         assert refused.status_code == 422, bad
     added = await owner.post(f"{URL}/folders", json={"path": str(more)}, headers=CSRF)
     assert added.status_code == 201, added.text
-    # (It's being read: nothing else is added or taken out meanwhile.)
-    busy = await owner.post(f"{URL}/folders", json={"path": "/elsewhere"}, headers=CSRF)
-    assert busy.status_code == 409
     async with get_sessionmaker()() as db:
         own = await own_library.find(db)
         assert own is not None
@@ -1043,6 +1040,55 @@ async def test_a_second_folder_makes_one_library(
     assert (await owner.post(f"{URL}/folders/0/scan", headers=CSRF)).status_code == 404
     await owner.post(f"{URL}/folders/{first_id}/scan", headers=CSRF)
     assert (await _scanned(owner))["tracks"] == 5
+
+
+@pytest.mark.db
+async def test_a_folder_added_during_a_scan_is_read_after_it(
+    app: FastAPI, plex: FakePlex, folder: Path, tmp_path: Path
+) -> None:
+    """Get started: another folder can be added while the first is being read. Its own scan
+    waits for that one (one that hasn't started yet reads it anyway)."""
+    owner, _ = await owner_with_library(app, plex)
+    await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
+    more = tmp_path / "more"
+    make_audio(more / "Portishead" / "Third" / "01 Silence.flac")
+    tag_flac(more / "Portishead" / "Third" / "01 Silence.flac", title="Silence", **DUMMY)
+    other = tmp_path / "other"
+    make_audio(other / "Portishead" / "Roseland" / "01 Humming.flac")
+    tag_flac(other / "Portishead" / "Roseland" / "01 Humming.flac", title="Humming", **DUMMY)
+
+    async def scans() -> list[Any]:
+        return await _rows("SELECT folder_id, status FROM file_scans ORDER BY id")
+
+    async def mark(sql: str) -> None:
+        async with get_sessionmaker()() as db:
+            await db.execute(text(sql))
+            await db.commit()
+
+    # Not started yet: it reads the new folder too.
+    added = await owner.post(f"{URL}/folders", json={"path": str(other)}, headers=CSRF)
+    assert added.status_code == 201, added.text
+    assert await scans() == [(None, "queued")]
+    # Under way: the new folder's scan waits behind it.
+    await mark("UPDATE file_scans SET status = 'running'")
+    added = await owner.post(f"{URL}/folders", json={"path": str(more)}, headers=CSRF)
+    assert added.status_code == 201, added.text
+    two = added.json()["folders"][-1]["id"]
+    assert await scans() == [(None, "running"), (two, "queued")]
+    library = (await owner.get(URL)).json()
+    assert library["scan_status"] == "queued"
+    sid = next(s["id"] for s in (await owner.get("/api/libraries")).json() if s["kind"] == "own")
+    summary = (await owner.get(f"/api/libraries/{sid}/files/summary")).json()
+    assert summary["active"]["status"] == "running"
+
+    await mark("UPDATE file_scans SET status = 'queued' WHERE folder_id IS NULL")
+    found = await _scanned(owner)
+    assert found["scan_status"] == "succeeded"
+    titles = await _rows(
+        "SELECT t.title FROM tracks t JOIN libraries s ON s.id = t.library_id"
+        " WHERE s.kind = 'own' AND t.title IN ('Silence', 'Humming')"
+    )
+    assert sorted(t for (t,) in titles) == ["Humming", "Silence"]
 
 
 @pytest.mark.db

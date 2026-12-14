@@ -100,12 +100,28 @@ async def _scanning(db: AsyncSession, server: Library) -> bool:
     return active is not None
 
 
-async def _scan(db: AsyncSession, server: Library, folder_id: int | None = None) -> None:
-    """Queue a scan of every folder (or of one), unless one is under way. The first is
-    quick: the tags alone, to build the library from (the rest is read by the next)."""
+async def _scan(
+    db: AsyncSession, server: Library, folder_id: int | None = None, *, behind: bool = False
+) -> None:
+    """Queue a scan of every folder (or of one), unless one is under way; `behind`, it waits
+    for that one instead (the worker reads one at a time). The first is quick: the tags
+    alone, to build the library from (the rest is read by the next)."""
     from humpback.worker import enqueue_file_scan
 
-    if await _scanning(db, server):
+    if behind:
+        # (A scan of every folder that hasn't started yet reads this one too.)
+        if await db.scalar(
+            select(FileScan.id)
+            .where(
+                FileScan.library_id == server.id,
+                FileScan.kind == "scan",
+                FileScan.status == "queued",
+                FileScan.folder_id.is_(None),
+            )
+            .limit(1)
+        ):
+            return
+    elif await _scanning(db, server):
         return
     quick = await own_library.nothing_read(db, server.id)
     scan = FileScan(
@@ -235,18 +251,16 @@ async def write_album_covers(db: DbDep, _: AdminDep) -> OwnLibraryOut:
 
 @router.post("/folders", response_model=OwnLibraryOut, status_code=status.HTTP_201_CREATED)
 async def add_folder(body: MusicFolderIn, db: DbDep, _: AdminDep) -> OwnLibraryOut:
-    """Another music folder for the library, read straight away. It joins the same library:
-    an artist with albums in two folders is one artist."""
+    """Another music folder for the library, read straight away, or after the scan under
+    way. It joins the same library: an artist with albums in two folders is one artist."""
     server = await _library(db)
-    if await _scanning(db, server):
-        raise HTTPException(status.HTTP_409_CONFLICT, "Wait for the scan to finish first.")
     try:
         folder = await music_folders.add(db, server, body.path, body.name)
     except music_folders.NotAFolder as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     folder_id = folder.id
     await db.commit()
-    await _scan(db, server, folder_id)
+    await _scan(db, server, folder_id, behind=True)
     return await _out(db, server)
 
 

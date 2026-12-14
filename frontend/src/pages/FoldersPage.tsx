@@ -177,7 +177,7 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
       title="Folders"
       action={
         folders.length > 0 && (
-          <Button size="sm" aria-expanded={adding} onClick={() => setAdding((on) => !on)} disabled={busy && !adding}>
+          <Button size="sm" aria-expanded={adding} onClick={() => setAdding((on) => !on)}>
             Add new folder
           </Button>
         )
@@ -306,7 +306,7 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
                       className={`w-full font-mono ${fieldClass}`}
                     />
                   </Tooltip>
-                  <Button type="submit" variant="primary" disabled={!fits || busy} busy={change.isPending}>
+                  <Button type="submit" variant="primary" disabled={!fits} busy={change.isPending}>
                     Add
                   </Button>
                 </form>
