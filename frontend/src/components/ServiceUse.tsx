@@ -10,7 +10,7 @@ export function ServiceUse({ service, className = '' }: { service: string; class
   return (
     <p className={`text-xs text-muted ${className}`}>
       {now && now.requests > 0
-        ? `Last 30 days: ${formatCount(now.requests)} ${now.requests === 1 ? 'request' : 'requests'} · ${formatBytes(now.bytes)} back${now.last_at ? ` · last request ${formatRelative(now.last_at)}` : ''}`
+        ? `Last 30 days: ${formatCount(now.requests)} ${now.requests === 1 ? 'request' : 'requests'} · ${formatBytes(now.bytes)}${now.last_at ? ` · last request ${formatRelative(now.last_at)}` : ''}`
         : 'Not asked in the last 30 days'}
     </p>
   )

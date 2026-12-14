@@ -27,6 +27,6 @@ it('says how much a service was asked in the last 30 days, and when last', async
       <ServiceUse service="tidal" />
     </QueryClientProvider>,
   )
-  expect(await screen.findByText(/^Last 30 days: 1,234 requests · 52 MB back · last request 5 minutes ago$/)).toBeInTheDocument()
+  expect(await screen.findByText(/^Last 30 days: 1,234 requests · 52 MB · last request 5 minutes ago$/)).toBeInTheDocument()
   expect(screen.getByText('Not asked in the last 30 days')).toBeInTheDocument()
 })
