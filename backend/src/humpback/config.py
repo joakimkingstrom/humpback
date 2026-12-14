@@ -99,7 +99,8 @@ class Settings(BaseSettings):
     # humpback-sonic's results file (analyser/; compose's `sonic` profile writes it to a volume the
     # worker mounts read-only). Nothing is read when it isn't there.
     sonic_db: Path = Path("/sonic/sonic.db")
-    # ffmpeg for song previews; by default the one bundled with the imageio-ffmpeg package.
+    # ffmpeg for previews, levels and transcoding: the images set it to their own (a build
+    # with only what Humpback uses); else the development one or what PATH has.
     ffmpeg_path: str | None = None
     # Identifying music files by sound: Chromaprint's fpcalc (in the Docker image) and an
     # AcoustID application key (or set on Settings → Services by an admin; that wins).

@@ -14,10 +14,10 @@ from mutagen.easyid3 import EasyID3
 from mutagen.flac import FLAC
 
 from humpback.config import get_settings
-from humpback.previews import ffmpeg_exe
 from humpback.tags.read import read_file
 from tests.fakes import CSRF, FakePlex, sign_in
 from tests.own import owner_with_files, owner_with_own_library
+from tests.sound_files import full_ffmpeg
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
 
@@ -25,7 +25,7 @@ def make_audio(path: Path, fmt: str = "flac") -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(  # noqa: S603 - test fixture, fixed arguments
         [
-            ffmpeg_exe(get_settings()),
+            full_ffmpeg(),
             "-hide_banner", "-loglevel", "error",
             "-f", "lavfi", "-i", "sine=frequency=440:duration=1",
             "-c:a", "flac" if fmt == "flac" else "libmp3lame" if fmt == "mp3" else "aac",
