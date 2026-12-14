@@ -5,7 +5,8 @@ in numbers: for its admin to decide what to take, before taking any of it.
   recordings analysed, the artists it has similar artists for, the texts and ratings, the
   dials its listeners taught well enough, the upcoming gigs, the figures and library shape
   it lets go out, and the artists' pictures chosen (a header picture and a round one are
-  two). None for a kind it doesn't give that server.
+  two), and the people with an account here when that server may see who they are. None
+  for a kind it doesn't give that server.
 - **Taking** (`ask`): every hour, whatever is taken, kept on the pairing (`Peer.offer`).
 """
 
@@ -16,11 +17,12 @@ import logging
 from typing import Any
 
 import httpx
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import round_art
 from humpback.config import Settings
-from humpback.db.models import Peer
+from humpback.db.models import Peer, User
 from humpback.db.models.base import utcnow
 from humpback.federation import (
     friends,
@@ -41,6 +43,12 @@ log = logging.getLogger(__name__)
 
 PATH = "/federation/offer"
 
+# Not a kind of metadata: who has an account here, shown to a paired server when its admin
+# lets it see them (Peer.shows_people), so its admin can share its library by picking.
+PEOPLE = "people"
+
+OFFERED = (*friends.KINDS, PEOPLE)
+
 
 def _upcoming(record: str, today: dt.date) -> int:
     found = gigs.read(record)
@@ -52,7 +60,7 @@ def _upcoming(record: str, today: dt.date) -> int:
 async def mine(db: AsyncSession, settings: Settings, me: OurKey, asker: Peer) -> dict[str, Any]:
     """How much of each kind this server gives the asking one (None: it doesn't give it).
     The caller commits."""
-    out: dict[str, int | None] = dict.fromkeys(friends.KINDS)
+    out: dict[str, int | None] = dict.fromkeys(OFFERED)
     if await friends.gives(db, asker.id, friends.ANALYSIS):
         summary = await friends_analysis.summary(db, settings.data_dir, asker, None)
         out[friends.ANALYSIS] = int(summary.get("count") or 0)
@@ -75,6 +83,8 @@ async def mine(db: AsyncSession, settings: Settings, me: OurKey, asker: Peer) ->
             int("background" in choice or "logo" in choice) + int(round_art.KIND in choice)
             for choice in items.values()
         )
+    if asker.shows_people:
+        out[PEOPLE] = int(await db.scalar(select(func.count()).select_from(User)) or 0)
     return out
 
 
@@ -83,7 +93,7 @@ def read(answer: Any) -> dict[str, int | None]:
     if not isinstance(answer, dict):
         raise ValueError("not an offer")
     out: dict[str, int | None] = {}
-    for kind in friends.KINDS:
+    for kind in OFFERED:
         if kind not in answer:
             continue
         value = answer[kind]

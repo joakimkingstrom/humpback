@@ -397,7 +397,8 @@ it('says when a paired server’s analysis was stopped', async () => {
 
 it('offers no sharing where there’s no library of this server’s own', async () => {
   serve(true, false, { ...away, exchange: [analysis] })
-  expect(await screen.findByText('Away')).toBeInTheDocument()
+  // Usernames can still be shared; no metadata, and no library.
+  expect(await screen.findByText('User accounts')).toBeInTheDocument()
   expect(screen.queryByText(/Share your library/)).not.toBeInTheDocument()
   expect(screen.queryByRole('switch', { name: 'Take Away’s analysis' })).not.toBeInTheDocument()
 })
@@ -413,7 +414,7 @@ it('says how taking from a paired server is doing, also while it’s closed', as
         { ...analysis, take: true, looked_at: at, to_ask: 1200 },
         { ...said, take: true, looked_at: at, to_ask: 34 },
       ],
-      'Copying what’s useful here: 1,234 still to ask for',
+      'Copying data…',
     ],
     [[{ ...analysis, take: true, looked_at: at, to_ask: 0 }], 'Up to date: all that’s useful here is copied'],
     [
@@ -441,8 +442,9 @@ it('picks someone at a paired server that shows who’s there, and shows who’s
   fireEvent.click(screen.getByRole('button', { name: 'Share' }))
   await waitFor(() => expect(calls.find((c) => c.call === 'POST /api/federation/pairings/7/grants')?.body).toEqual({ person: 'Bob' }))
 
-  // Its own people's names are shown to it only once switched on here.
-  const shows = screen.getByRole('switch', { name: 'Show it who has an account here' })
+  // Usernames here are shared with it only once switched on: under any preset.
+  expect(screen.getByRole('button', { name: 'Nothing' })).toHaveAttribute('aria-pressed', 'true')
+  const shows = screen.getByRole('switch', { name: 'Share usernames with Away' })
   expect(shows).toHaveAttribute('aria-checked', 'false')
   fireEvent.click(shows)
   await waitFor(() =>

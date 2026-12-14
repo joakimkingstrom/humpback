@@ -1283,7 +1283,7 @@ async def change_exchanges(
     peer_id: int, body: PeerExchangeIn, db: DbDep, settings: SettingsDep, _: AdminDep
 ) -> PeerOut:
     """Take every kind from a paired server or none, and give it every kind or none, at
-    once (as each kind's own switches do)."""
+    once (as each kind's own switches do). Who has an account here has a switch of its own."""
     peer = await _peer(db, peer_id)
     for kind in friends.KINDS:
         await friends.set_switches(

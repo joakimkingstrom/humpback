@@ -38,9 +38,14 @@ async def test_what_is_on_offer_goes_by_what_is_given(
 
     monkeypatch.setattr(friends_pictures, "_given", given)
     said = (await _get(away, "/federation/offer")).json()
-    assert set(said) == set(friends.KINDS)
+    assert set(said) == set(friends_offer.OFFERED)
     assert said["pictures"] == 4
-    assert all(isinstance(n, int) for n in said.values())
+    assert all(isinstance(said[kind], int) for kind in friends.KINDS)
+    # Who has an account here only once that server may see them.
+    assert said["people"] is None
+    shown = await owner.patch(f"{URL}/pairings/{peer}", json={"shows_people": True}, headers=CSRF)
+    assert shown.status_code == 200
+    assert (await _get(away, "/federation/offer")).json()["people"] >= 1
 
     # What isn't given to it isn't on offer.
     turned = await owner.put(
@@ -56,6 +61,7 @@ def test_an_offer_is_read_strictly() -> None:
         "said": None,
     }
     assert friends_offer.read({"gigs": -3, "pictures": 10**12}) == {"gigs": 0, "pictures": 10**9}
+    assert friends_offer.read({"people": 3, "strangers": 4}) == {"people": 3}
     with pytest.raises(ValueError):
         friends_offer.read(["analysis"])
 
@@ -79,5 +85,8 @@ async def test_what_it_has_on_offer_is_kept_and_every_kind_switched_at_once(
     )
     assert both.status_code == 200
     assert {(k["take"], k["give"]) for k in both.json()["exchange"]} == {(True, False)}
-    none = await owner.put(f"{URL}/pairings/{peer}/exchange", json={"take": False}, headers=CSRF)
+    none = await owner.put(
+        f"{URL}/pairings/{peer}/exchange", json={"take": False, "give": False}, headers=CSRF
+    )
     assert {(k["take"], k["give"]) for k in none.json()["exchange"]} == {(False, False)}
+    assert none.json()["shows_people"] is not True  # (its own switch)

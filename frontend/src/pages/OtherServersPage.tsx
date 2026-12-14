@@ -30,7 +30,7 @@ import { SharedGigsCard } from '../components/SharedGigsCard'
 import { OpenNetworkCard } from '../components/OpenNetworkCard'
 import { Select } from '../components/Select'
 import { Segmented } from '../components/Segmented'
-import { Switch, SwitchRow } from '../components/Switch'
+import { Switch } from '../components/Switch'
 import { ToCopy } from '../components/ToCopy'
 import { Badge, Button, Card, Columns, FoldChevron, Help, Notice, Spinner } from '../components/ui'
 import { useCardOpen } from '../components/cardOpen'
@@ -469,7 +469,7 @@ const KIND_NAME: Record<Exchanged['kind'], string> = {
 
 /** How taking from a paired server is doing, all kinds together, in a line: what went
  * wrong first, then what's still being copied, then whether it's all here. */
-function pairingStatus(peer: Peer): { text: string; tone: 'ok' | 'busy' | 'warn' | 'error' | 'quiet' } {
+function pairingStatus(peer: Peer): { text: string; tone: 'ok' | 'busy' | 'warn' | 'error' | 'quiet'; help?: string } {
   const kinds = peer.exchange ?? []
   const stopped = kinds.filter((kind) => kind.take && kind.stopped_at)
   if (stopped.length > 0)
@@ -479,7 +479,7 @@ function pairingStatus(peer: Peer): { text: string; tone: 'ok' | 'busy' | 'warn'
   const failing = taking.find((kind) => kind.problem)
   if (failing) return { text: `Couldn’t take its ${KIND_NAME[failing.kind]}: ${failing.problem}`, tone: 'warn' }
   const left = taking.reduce((sum, kind) => sum + (kind.to_ask ?? 0), 0)
-  if (left > 0) return { text: `Copying what’s useful here: ${formatCount(left)} still to ask for`, tone: 'busy' }
+  if (left > 0) return { text: 'Copying data…', tone: 'busy', help: `${formatCount(left)} still to request` }
   if (taking.some((kind) => !kind.looked_at)) return { text: 'Starts copying within the hour', tone: 'busy' }
   return { text: 'Up to date: all that’s useful here is copied', tone: 'ok' }
 }
@@ -498,15 +498,18 @@ const MODES: [Mode, string][] = [
 ]
 
 const MODE_TIPS: Partial<Record<Mode, string>> = {
-  nothing: 'Neither gives the other anything besides your libraries.',
-  both: 'Give it everything below, and take everything it gives.',
-  share: 'Give it everything below; take nothing from it.',
-  request: 'Take everything it gives; give it nothing.',
-  custom: 'Each kind by itself, with the switches in the table.',
+  nothing: 'Share and request nothing besides libraries.',
+  both: 'Share everything below, and request everything on offer.',
+  share: 'Share everything below, and request nothing.',
+  request: 'Request everything on offer, and share nothing.',
+  custom: 'Choose each row with its switches.',
 }
 
-/** Which preset the switches are at (custom: none of them). */
+/** Which preset the switches are at (custom: none of them). User accounts have a switch
+ * of their own, outside the presets. */
 function modeOf(kinds: Exchanged[]): Mode {
+  // (With no metadata to exchange, there's nothing to share or request.)
+  if (kinds.length === 0) return 'nothing'
   const takes = kinds.every((kind) => kind.take)
   const gives = kinds.every((kind) => kind.give)
   const takesNone = kinds.every((kind) => !kind.take)
@@ -520,15 +523,18 @@ function modeOf(kinds: Exchanged[]): Mode {
 
 /** What a paired server has on offer, kind by kind, and what goes each way: all together with
  * the presets, or each by itself (Custom), with the switches in the table. */
-function Exchanges({ peer }: { peer: Peer }) {
+function Exchanges({ peer, canShare }: { peer: Peer; canShare: boolean }) {
   const set = useSetExchange()
   const setAll = useSetAllExchanges()
+  const limit = useLimitPairing()
   const [ask, asking] = useConfirm()
   const [custom, setCustom] = useState(false)
-  const kinds = (peer.exchange ?? []).filter((kind) => kind.kind in EXCHANGED)
-  if (kinds.length === 0) return null
+  // (Metadata only with a library of this server's own; user accounts always.)
+  const kinds = canShare ? (peer.exchange ?? []).filter((kind) => kind.kind in EXCHANGED) : []
+  const showsPeople = peer.shows_people ?? false
   const mode = custom ? 'custom' : modeOf(kinds)
-  const busy = set.isPending || setAll.isPending
+  const busy = set.isPending || setAll.isPending || limit.isPending
+  const people = peer.offer ? peer.offer.people : undefined
   const held = kinds.reduce((sum, kind) => sum + (kind.take ? kind.held : 0), 0)
   const choose = (next: Mode) => {
     if (next === 'custom') return setCustom(true)
@@ -611,6 +617,31 @@ function Exchanges({ peer }: { peer: Peer }) {
               </tr>
             )
           })}
+          <tr>
+            <td className="py-2 pr-3 align-top">
+              <Help
+                text={`Share usernames with ${peer.name}. Admins there can then pick who to share a library with instead of typing names. When off, ${peer.name} can only check whether a username exists.`}
+              >
+                User accounts
+              </Help>
+            </td>
+            <td className="py-2 pr-3 align-top">
+              {people === null
+                ? 'Not shared with you'
+                : people !== undefined
+                  ? `${formatCount(people)} ${people === 1 ? 'account' : 'accounts'}`
+                  : '—'}
+            </td>
+            <td className="py-2 text-center align-top">
+              <Switch
+                on={showsPeople}
+                onChange={(on) => limit.mutate({ id: peer.id, showsPeople: on })}
+                label={`Share usernames with ${peer.name}`}
+                disabled={limit.isPending}
+              />
+            </td>
+            <td className="py-2" />
+          </tr>
         </tbody>
       </table>
       {kinds
@@ -620,7 +651,9 @@ function Exchanges({ peer }: { peer: Peer }) {
             {EXCHANGED[now.kind].row}: {now.problem}
           </Notice>
         ))}
-      {(set.isError || setAll.isError) && <Notice tone="error">{errorMessage(set.error ?? setAll.error)}</Notice>}
+      {(set.isError || setAll.isError || limit.isError) && (
+        <Notice tone="error">{errorMessage(set.error ?? setAll.error ?? limit.error)}</Notice>
+      )}
       {asking}
     </div>
   )
@@ -648,10 +681,13 @@ function Paired({ peer, canShare, full }: { peer: Peer; canShare: boolean; full:
             </button>
             <Badge>{peer.invited ? 'Used your link' : 'You used its link'}</Badge>
           </span>
-          <span className={`block text-xs font-medium ${STATUS_TONE[status.tone]}`}>{status.text}</span>
           <span className="block break-all text-xs text-muted">{peer.address}</span>
           <span className="block text-xs text-muted">
             Paired {new Date(peer.created_at).toLocaleDateString()}
+            {' · '}
+            <span className={`font-medium ${STATUS_TONE[status.tone]}`}>
+              {status.help ? <Help text={status.help}>{status.text}</Help> : status.text}
+            </span>
             {peer.last_heard_at ? ` · last heard from ${formatRelative(peer.last_heard_at)}` : ' · not heard from yet'}
             {peer.key_changed_at ? ` · its key changed ${formatRelative(peer.key_changed_at)}` : ''}
             {peer.reply_ms != null ? ` · answers in about ${formatCount(peer.reply_ms)} ms` : ''}
@@ -704,14 +740,7 @@ function Paired({ peer, canShare, full }: { peer: Peer; canShare: boolean; full:
               </Button>
             )}
           </form>
-          <SwitchRow
-            label="Show it who has an account here"
-            help={`Lets ${peer.name} pick from the names your people sign in with, when it shares its library with them, instead of typing them. Off, it can still ask whether a name it was given is here, and nothing else.`}
-            on={peer.shows_people ?? false}
-            onChange={(on) => limit.mutate({ id: peer.id, showsPeople: on })}
-            disabled={limit.isPending}
-          />
-          {canShare && <Exchanges peer={peer} />}
+          <Exchanges peer={peer} canShare={canShare} />
           {canShare && <Sharing peer={peer} full={full} />}
         </>
       )}
