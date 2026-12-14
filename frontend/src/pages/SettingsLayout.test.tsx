@@ -50,6 +50,9 @@ beforeEach(() => {
             : []),
         ])
       if (url.pathname === '/api/news/mine') return json({ enabled: false, feeds: [] })
+      if (url.pathname === '/api/admin/services') return json([])
+      if (url.pathname === '/api/admin/lidarr') return json({ configured: false })
+      if (url.pathname === '/api/news/admin') return json({ enabled: false, feeds: [] })
       return json({})
     }),
   )
@@ -128,6 +131,17 @@ describe('Settings', () => {
     expect(screen.getByRole('button', { name: 'Disconnect' })).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Common settings' })
     expect(within(nav).queryByRole('link', { name: 'Plex' })).toBeNull()
+  })
+
+  it('has Last.fm and Lidarr added on Services → Other when wanted, news folded above', async () => {
+    renderAt('/settings/common/services/other')
+    const add = (await screen.findByRole('heading', { name: 'Add new source' })).closest('section')!
+    expect(screen.getByRole('button', { name: 'Music news', expanded: false })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Where this server is' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Lidarr' })).toBeNull()
+    expect(within(add).getByRole('button', { name: 'Add Last.fm API' })).toBeInTheDocument()
+    fireEvent.click(within(add).getByRole('button', { name: 'Add Lidarr' }))
+    expect(await screen.findByRole('heading', { name: 'Lidarr' })).toBeInTheDocument()
   })
 
   it('keeps the owner’s and the admins’ pages to them', async () => {
