@@ -1431,7 +1431,7 @@ function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist: HeroA
           </button>
         </Tooltip>
       )}
-      <div className="absolute inset-x-5 bottom-5 flex items-center justify-between gap-4">
+      <div className="absolute inset-x-5 bottom-5 flex items-end justify-between gap-4">
         {logo ? (
           <img
             src={`${fanart}/logo${stamp}`}
