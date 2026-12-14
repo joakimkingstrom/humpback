@@ -1,7 +1,7 @@
 name: Release
 
-# Runs by itself after each image published from main (a merge into main: CI, then "Publish
-# image", then this), and can be run by hand (Actions -> Release -> Run workflow), with notes,
+# Runs by itself after each set of images published from main (a merge into main: CI, then
+# "Publish images", then this), and can be run by hand (Actions -> Release -> Run workflow), with notes,
 # for the newest image built from main. It doesn't build anything: it names a build that's
 # already published.
 # - A GitHub release v<version> at that commit. Its notes are the description of the pull
@@ -9,7 +9,8 @@ name: Release
 #   who run Humpback), then, folded, the commits since the last release (dependency
 #   updates separately); anything written in "notes" comes first. See
 #   .github/scripts/release-notes.sh.
-# - The image tag `stable`, moved to that build, for setups that follow releases only.
+# - The image tag `stable`, moved to that build (on each of its images), for setups that
+#   follow releases only.
 # To go to 0.2 or 1.0, change the version in backend/pyproject.toml first.
 on:
   workflow_dispatch:
@@ -19,7 +20,7 @@ on:
         required: false
         default: ""
   workflow_run: # zizmor: ignore[dangerous-triggers] main's commits only, checked below; no code from the run is used
-    workflows: [Publish image]
+    workflows: [Publish images]
     types: [completed]
     branches: [main]
 
@@ -53,12 +54,13 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # The newest published build: main's newest commit that has an image (main may be a
+      # The newest published build: main's newest commit that has images (main may be a
       # commit or two ahead of the last build, while CI runs or after a combined push). After
-      # a publish, the build it just published.
+      # a publish, the build it just published. (Found by the web app's image: a publish
+      # that finished tagged all four.)
       - id: build
         env:
-          IMAGE: ghcr.io/${{ github.repository_owner }}/humpback
+          IMAGE: ghcr.io/${{ github.repository_owner }}/humpback-web
           PUBLISHED: ${{ github.event.workflow_run.head_sha }}
         run: |
           # Only ever main's own commits (workflow_run can be set off from other branches).
@@ -111,23 +113,16 @@ jobs:
           bash "$RUNNER_TEMP/release-notes.sh" "$previous" "$SHA" "$VERSION" > notes.md
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Tag the image `stable`
+      - name: Tag the images `stable`
         if: steps.notes.outputs.released != 'true'
         env:
-          IMAGE: ghcr.io/${{ github.repository_owner }}/humpback
-          VERSION: ${{ steps.build.outputs.version }}
-        run: docker buildx imagetools create --tag "$IMAGE:stable" "$IMAGE:$VERSION"
-
-      # The analyser's image too, when this build has one (builds from before it don't).
-      - name: Tag the analyser's image `stable`
-        if: steps.notes.outputs.released != 'true'
-        env:
-          IMAGE: ghcr.io/${{ github.repository_owner }}/humpback-sonic
+          OWNER: ghcr.io/${{ github.repository_owner }}
           VERSION: ${{ steps.build.outputs.version }}
         run: |
-          if docker buildx imagetools inspect "$IMAGE:$VERSION" > /dev/null 2>&1; then
-            docker buildx imagetools create --tag "$IMAGE:stable" "$IMAGE:$VERSION"
-          fi
+          for image in web worker media sonic; do
+            docker buildx imagetools create --tag "$OWNER/humpback-$image:stable" \
+              "$OWNER/humpback-$image:$VERSION"
+          done
 
       # The API's description, attached to the release: the website's API reference is drawn
       # from the latest release's (for an API reference to be drawn from).
