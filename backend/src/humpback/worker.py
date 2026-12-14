@@ -1373,6 +1373,19 @@ async def apply_tag_changes(set_id: int) -> None:
         await run_tag_change_set(db, http, get_settings(), set_id)
 
 
+@app.task(queue="files")
+async def read_every_tag(library_id: int, file_ids: list[int]) -> None:
+    from humpback.tags.editor import read_every_tag as read
+
+    async with get_sessionmaker()() as db:
+        await read(db, library_id, file_ids)
+
+
+async def enqueue_every_tag(library_id: int, file_ids: list[int]) -> None:
+    """Every tag of the files the tag editor has open, read for it (not a scan: no lock)."""
+    await read_every_tag.defer_async(library_id=library_id, file_ids=file_ids)
+
+
 async def enqueue_tag_changes(change_set: TagChangeSet) -> None:
     """Apply an edit. One file job per server at a time (scans and edits don't overlap)."""
     try:

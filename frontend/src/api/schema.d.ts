@@ -4215,6 +4215,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/files/editor/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Folders
+         * @description The folders in one: with no folder named, the music folders themselves. Made from the
+         *     files the scan found (a folder with no music in it isn't listed).
+         */
+        get: operations["folders_api_libraries__library_id__files_editor_folders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/files/editor/selection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Selection
+         * @description The files chosen, with their tags: a folder's (and those in it, with `deep`), albums',
+         *     artists' (the files that are their tracks), or files by id. In folder and path order.
+         */
+        post: operations["selection_api_libraries__library_id__files_editor_selection_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/files/editor/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read
+         * @description Have the worker read every tag of these files (those whose every tag isn't read yet:
+         *     files the scan read before it kept them all). Ask for the selection again to see them.
+         */
+        post: operations["read_api_libraries__library_id__files_editor_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/files/renames": {
         parameters: {
             query?: never;
@@ -12545,6 +12608,132 @@ export interface components {
             fingerprint_error: string | null;
             /** Applied Set Id */
             applied_set_id: number | null;
+        };
+        /** EditorFileOut */
+        EditorFileOut: {
+            /** File Id */
+            file_id: number;
+            /** Folder Id */
+            folder_id: number | null;
+            /** Path */
+            path: string;
+            /** Format */
+            format: string | null;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** Item Key */
+            item_key: number | null;
+            /** Error */
+            error: string | null;
+            /** Read Only */
+            read_only: boolean;
+            /**
+             * Family
+             * @description id3, mp4, vorbis, ape or asf (None: not read).
+             */
+            family: string | null;
+            /**
+             * Known
+             * @description The fields the editor knows, by name.
+             */
+            known: {
+                [key: string]: string[];
+            };
+            /**
+             * Other
+             * @description Every other tag, by the file's own key.
+             */
+            other: {
+                [key: string]: string[];
+            };
+            /**
+             * Complete
+             * @description Every tag was read (false: only the scan's fields so far; ask for the rest with /editor/read).
+             */
+            complete: boolean;
+        };
+        /** EditorFolderIn */
+        EditorFolderIn: {
+            /** Folder Id */
+            folder_id: number | null;
+            /**
+             * Path
+             * @default
+             */
+            path: string;
+            /**
+             * Deep
+             * @description Every folder inside it too.
+             * @default true
+             */
+            deep: boolean;
+        };
+        /** EditorFolderOut */
+        EditorFolderOut: {
+            /** Folder Id */
+            folder_id: number | null;
+            /**
+             * Path
+             * @description Inside its music folder ("": the music folder itself).
+             */
+            path: string;
+            /** Name */
+            name: string;
+            /**
+             * Files
+             * @description Music files in it and every folder inside it.
+             */
+            files: number;
+            /**
+             * Read Only
+             * @default false
+             */
+            read_only: boolean;
+        };
+        /** EditorFoldersOut */
+        EditorFoldersOut: {
+            /** Folders */
+            folders: components["schemas"]["EditorFolderOut"][];
+            /**
+             * Files
+             * @description Music files in this folder itself (not those inside).
+             */
+            files: number;
+        };
+        /** EditorReadIn */
+        EditorReadIn: {
+            /** File Ids */
+            file_ids: number[];
+        };
+        /** EditorReadOut */
+        EditorReadOut: {
+            /** Queued */
+            queued: number;
+        };
+        /** EditorSelectionIn */
+        EditorSelectionIn: {
+            folder?: components["schemas"]["EditorFolderIn"] | null;
+            /** Album Keys */
+            album_keys?: number[];
+            /** Artist Keys */
+            artist_keys?: number[];
+            /** File Ids */
+            file_ids?: number[];
+        };
+        /** EditorSelectionOut */
+        EditorSelectionOut: {
+            /** Files */
+            files: components["schemas"]["EditorFileOut"][];
+            /**
+             * More
+             * @description There are more files than were sent.
+             */
+            more: boolean;
+            /**
+             * Unread
+             * @description Files whose every tag hasn't been read yet.
+             */
+            unread: number;
         };
         /** EmbedCoverIn */
         EmbedCoverIn: {
@@ -30774,6 +30963,110 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    folders_api_libraries__library_id__files_editor_folders_get: {
+        parameters: {
+            query?: {
+                folder_id?: number | null;
+                path?: string;
+            };
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditorFoldersOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    selection_api_libraries__library_id__files_editor_selection_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditorSelectionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditorSelectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_api_libraries__library_id__files_editor_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditorReadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditorReadOut"];
+                };
             };
             /** @description Validation Error */
             422: {

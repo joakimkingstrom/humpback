@@ -635,3 +635,64 @@ class MbBestOut(BaseModel):
 
 class SkipAlbumsIn(BaseModel):
     album_keys: list[int] = Field(min_length=1, max_length=500)
+
+
+# --- the tag editor (Library → Edit → Tags) ------------------------------------------------
+
+
+class EditorFolderOut(BaseModel):
+    folder_id: int | None
+    path: str = Field(description='Inside its music folder ("": the music folder itself).')
+    name: str
+    files: int = Field(description="Music files in it and every folder inside it.")
+    read_only: bool = False
+
+
+class EditorFoldersOut(BaseModel):
+    folders: list[EditorFolderOut]
+    files: int = Field(description="Music files in this folder itself (not those inside).")
+
+
+class EditorFolderIn(BaseModel):
+    folder_id: int | None
+    path: str = Field(default="", max_length=4000)
+    deep: bool = Field(default=True, description="Every folder inside it too.")
+
+
+class EditorSelectionIn(BaseModel):
+    folder: EditorFolderIn | None = None
+    album_keys: list[int] = Field(default_factory=list, max_length=500)
+    artist_keys: list[int] = Field(default_factory=list, max_length=100)
+    file_ids: list[int] = Field(default_factory=list, max_length=5000)
+
+
+class EditorFileOut(BaseModel):
+    file_id: int
+    folder_id: int | None
+    path: str
+    format: str | None
+    duration_ms: int | None
+    item_key: int | None
+    error: str | None
+    read_only: bool
+    family: str | None = Field(description="id3, mp4, vorbis, ape or asf (None: not read).")
+    known: dict[str, list[str]] = Field(description="The fields the editor knows, by name.")
+    other: dict[str, list[str]] = Field(description="Every other tag, by the file's own key.")
+    complete: bool = Field(
+        description="Every tag was read (false: only the scan's fields so far; ask for the "
+        "rest with /editor/read)."
+    )
+
+
+class EditorSelectionOut(BaseModel):
+    files: list[EditorFileOut]
+    more: bool = Field(description="There are more files than were sent.")
+    unread: int = Field(description="Files whose every tag hasn't been read yet.")
+
+
+class EditorReadIn(BaseModel):
+    file_ids: list[int] = Field(min_length=1, max_length=5000)
+
+
+class EditorReadOut(BaseModel):
+    queued: int

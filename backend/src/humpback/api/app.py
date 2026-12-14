@@ -72,6 +72,7 @@ from humpback.api.routes import (
     subsonic,
     sync,
     tag_editing,
+    tag_editor,
     today,
     tracks,
 )
@@ -221,6 +222,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         file_artwork,
         identify,
         tag_editing,
+        tag_editor,
         renames,
         lyrics,
         mixes,
