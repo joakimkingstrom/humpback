@@ -40,7 +40,8 @@ from humpback.db.instance import (
     get_fanart_api_key,
     get_tidal_client,
 )
-from humpback.db.models import Album, AlbumCover, Artist, LibraryConnection, User
+from humpback.db.models import Album, AlbumCover, Artist, LibraryConnection, Peer, User
+from humpback.federation import friends, friends_artwork
 from humpback.library.queries import like_pattern, visible
 from humpback.plex.server import AnyClient
 from humpback.worker import enqueue_cover_sizes
@@ -194,11 +195,25 @@ async def list_covers(
         else (*smallest, *by_name)
     )
     rows = await db.execute(query.order_by(*order).offset(offset).limit(limit))
-    return AlbumCoverPage(items=[_listed(*row) for row in rows.all()], total=total, counts=counts)
+    names = await _servers(db)
+    items = [_listed(*row, servers=names) for row in rows.all()]
+    return AlbumCoverPage(items=items, total=total, counts=counts)
+
+
+async def _servers(db: DbDep) -> dict[str, str]:
+    """Paired servers' names, by the source a cover from one is saved with (`friend:<id>`)."""
+    rows = await db.execute(select(Peer.id, Peer.name))
+    return {f"{friends_artwork.FROM}{pid}": name for pid, name in rows}
 
 
 def _listed(
-    album: Album, artist: str | None, cover: AlbumCover | None, state: str, kept: bool
+    album: Album,
+    artist: str | None,
+    cover: AlbumCover | None,
+    state: str,
+    kept: bool,
+    *,
+    servers: dict[str, str],
 ) -> AlbumCoverOut:
     """An album and its cover, as the list shows them (no size until it's measured)."""
     return AlbumCoverOut(
@@ -212,6 +227,7 @@ def _listed(
         state=state,
         kept=bool(kept),
         source=cover.source if cover else None,
+        source_name=servers.get(cover.source or "") if cover else None,
         applied_at=cover.applied_at if cover else None,
         added_at=album.added_at,
     )
@@ -221,7 +237,9 @@ async def _cover_row(db: DbDep, album: Album) -> AlbumCover:
     return await covers.cover_row(db, album)
 
 
-def _cover_out(album: Album, artist: str | None, row: AlbumCover) -> AlbumCoverOut:
+def _cover_out(
+    album: Album, artist: str | None, row: AlbumCover, servers: dict[str, str]
+) -> AlbumCoverOut:
     size = (row.width or 0, row.height or 0)
     return AlbumCoverOut(
         item_key=album.item_key,
@@ -234,6 +252,7 @@ def _cover_out(album: Album, artist: str | None, row: AlbumCover) -> AlbumCoverO
         state="missing" if not row.width else "low" if min(size) < LOW else "ok",
         kept=bool(row.kept),
         source=row.source,
+        source_name=servers.get(row.source or ""),
         applied_at=row.applied_at,
     )
 
@@ -250,7 +269,7 @@ async def cover_sources(
 ) -> CoverSourcesOut:
     """The sources that can be used here: the open ones unless an admin turned them off;
     Tidal and fanart.tv once an admin has set them up (checked when saved); web search
-    while SearXNG answers."""
+    while SearXNG answers; paired servers while album covers are taken from one."""
     await owner_connection(db, user, library_id)
     off = await get_cover_sources_off(db)
     found: list[CoverSource] = [s for s in ("deezer", "itunes", "coverartarchive") if s not in off]
@@ -258,6 +277,8 @@ async def cover_sources(
         found.append("tidal")
     if (await get_fanart_api_key(db, settings))[0]:
         found.append("fanart")
+    if await friends.taking(db, friends_artwork.KIND):
+        found.append("servers")
     if (
         "search" not in off
         and settings.searxng_url
@@ -301,7 +322,7 @@ async def get_cover(library_id: int, item_key: int, db: DbDep, user: UserDep) ->
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Album not found")
     if row[3] == "unchecked":
         await enqueue_cover_sizes()  # measure it now rather than at the next sweep
-    return _listed(*row)
+    return _listed(*row, servers=await _servers(db))
 
 
 @router.get("/{item_key}/candidates", response_model=CandidatesOut)
@@ -359,6 +380,15 @@ async def candidates(
             note = None if found else "iTunes found nothing by that name."
             # Asked for at 3000 px, Apple sends its original when that's smaller: how big.
             await covers.measure_candidates(http, found, limit=15)
+        elif source == "servers":
+            if not album.mbid:
+                note = (
+                    "Paired servers' covers go by the album's MusicBrainz ID, and this one "
+                    "has none."
+                )
+            else:
+                found = await friends_artwork.candidates(db, album.mbid)
+                note = None if found else "No paired server has a cover for this album."
         elif source == "tidal":
             client = await get_tidal_client(db, settings)
             if client is None:
@@ -381,6 +411,7 @@ async def candidates(
 
 
 async def _render(
+    db: DbDep,
     body: CoverRenderIn,
     album: Album,
     settings: SettingsDep,
@@ -409,9 +440,9 @@ async def _render(
             ref = art.unsign_ref(settings, spec.token or "")
         except art.ArtworkError as exc:
             raise CoverError(str(exc)) from exc
-        data = await covers.image_bytes(http, client, ref)
+        data = await covers.picture_bytes(db, http, settings, client, ref)
         source = covers.source_of(ref)
-        url = None if ref.startswith("library:") else ref
+        url = None if ref.startswith(("library:", friends_artwork.FROM)) else ref
     jpeg, size = covers.cover_jpeg(data, body.square)
     return jpeg, size, source, url
 
@@ -437,7 +468,7 @@ async def preview(
     album, _ = await _album(db, user, conn, item_key)
     try:
         jpeg, (w, h), _, _ = await _render(
-            body, album, settings, http, connection_client(conn, cipher, settings, http)
+            db, body, album, settings, http, connection_client(conn, cipher, settings, http)
         )
     except CoverError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
@@ -469,11 +500,11 @@ async def apply(
     album, artist = await _album(db, user, conn, item_key)
     client = connection_client(conn, cipher, settings, http)
     try:
-        jpeg, size, source, url = await _render(body, album, settings, http, client)
+        jpeg, size, source, url = await _render(db, body, album, settings, http, client)
         row = await covers.apply(db, client, album, jpeg, size, source, url, user.id)
     except CoverError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    return _cover_out(album, artist, row)
+    return _cover_out(album, artist, row, await _servers(db))
 
 
 @router.post(
@@ -490,8 +521,8 @@ async def apply_best(
     http: HttpDep,
     cipher: CipherDep,
 ) -> AlbumBestOut:
-    """The best match saved to Plex: the biggest cover of this very album (same title and
-    artist) on Deezer, iTunes, Tidal and the Cover Art Archive, at least 1000 x 1000."""
+    """The best match saved: the biggest cover of this very album (same title and artist) on
+    Deezer, iTunes, Tidal, the Cover Art Archive, and paired servers, at least 1000 x 1000."""
     conn = await owner_connection(db, user, library_id)
     album, artist = await _album(db, user, conn, item_key)
     try:
@@ -506,7 +537,7 @@ async def apply_best(
     match = result.match
     return AlbumBestOut(
         outcome=result.outcome,
-        cover=_cover_out(album, artist, result.cover) if result.cover else None,
+        cover=_cover_out(album, artist, result.cover, await _servers(db)) if result.cover else None,
         source=match.source if match else None,
         width=match.size[0] if match else None,
         height=match.size[1] if match else None,

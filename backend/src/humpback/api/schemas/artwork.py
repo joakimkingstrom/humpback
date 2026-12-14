@@ -230,7 +230,13 @@ class AlbumCoverOut(BaseModel):
         "shorter side; unchecked: not measured yet."
     )
     kept: bool = Field(description="Marked as fine as it is: left out of the lists to improve.")
-    source: str | None
+    source: str | None = Field(
+        description="Where the cover came from: a source, library, upload, or friend:<id> (a "
+        "paired server's, named in source_name)."
+    )
+    source_name: str | None = Field(
+        default=None, description="The paired server the cover came from, by its name."
+    )
     applied_at: dt.datetime | None
     added_at: dt.datetime | None = Field(default=None, description="Added to the library.")
 
@@ -324,7 +330,7 @@ class BestCoversJobIn(BaseModel):
     sources: list[BestCoverSource] | None = Field(
         default=None,
         min_length=1,
-        max_length=4,
+        max_length=5,
         description="Where matches may come from; None: the user's preference.",
     )
 

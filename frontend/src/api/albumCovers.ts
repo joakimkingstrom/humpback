@@ -12,7 +12,7 @@ export type CoverFilter = NonNullable<
 // Low resolution: under this many pixels on the shorter side.
 export type LowPx = 600 | 1000 | 1500
 export type CoverSort = 'name' | 'added' | 'changed' | 'smallest'
-export type CoverSource = 'coverartarchive' | 'deezer' | 'itunes' | 'tidal' | 'fanart' | 'search'
+export type CoverSource = 'coverartarchive' | 'deezer' | 'itunes' | 'tidal' | 'fanart' | 'search' | 'servers'
 
 const keys = {
   all: (libraryId: number) => ['servers', libraryId, 'artwork', 'albums'] as const,

@@ -4819,7 +4819,7 @@ export interface paths {
          * Cover Sources
          * @description The sources that can be used here: the open ones unless an admin turned them off;
          *     Tidal and fanart.tv once an admin has set them up (checked when saved); web search
-         *     while SearXNG answers.
+         *     while SearXNG answers; paired servers while album covers are taken from one.
          */
         get: operations["cover_sources_api_libraries__library_id__artwork_albums_sources_get"];
         put?: never;
@@ -4921,8 +4921,8 @@ export interface paths {
         put?: never;
         /**
          * Apply Best
-         * @description The best match saved to Plex: the biggest cover of this very album (same title and
-         *     artist) on Deezer, iTunes, Tidal and the Cover Art Archive, at least 1000 x 1000.
+         * @description The best match saved: the biggest cover of this very album (same title and artist) on
+         *     Deezer, iTunes, Tidal, the Cover Art Archive, and paired servers, at least 1000 x 1000.
          */
         post: operations["apply_best_api_libraries__library_id__artwork_albums__item_key__best_post"];
         delete?: never;
@@ -10486,8 +10486,16 @@ export interface components {
              * @description Marked as fine as it is: left out of the lists to improve.
              */
             kept: boolean;
-            /** Source */
+            /**
+             * Source
+             * @description Where the cover came from: a source, library, upload, or friend:<id> (a paired server's, named in source_name).
+             */
             source: string | null;
+            /**
+             * Source Name
+             * @description The paired server the cover came from, by its name.
+             */
+            source_name?: string | null;
             /** Applied At */
             applied_at: string | null;
             /**
@@ -11733,7 +11741,7 @@ export interface components {
              * Sources
              * @description Where matches may come from; None: the user's preference.
              */
-            sources?: ("deezer" | "itunes" | "tidal" | "coverartarchive")[] | null;
+            sources?: ("deezer" | "itunes" | "tidal" | "coverartarchive" | "servers")[] | null;
         };
         /** CandidateOut */
         CandidateOut: {
@@ -12431,7 +12439,7 @@ export interface components {
         /** CoverSourcesOut */
         CoverSourcesOut: {
             /** Sources */
-            sources: ("coverartarchive" | "deezer" | "itunes" | "tidal" | "fanart" | "search")[];
+            sources: ("coverartarchive" | "deezer" | "itunes" | "tidal" | "fanart" | "search" | "servers")[];
             /**
              * Upload
              * @description A picture of one's own can be uploaded.
@@ -19294,17 +19302,17 @@ export interface components {
              * @default deezer
              * @enum {string}
              */
-            cover_source: "deezer" | "itunes" | "coverartarchive" | "tidal" | "fanart" | "search";
+            cover_source: "deezer" | "itunes" | "coverartarchive" | "tidal" | "fanart" | "search" | "servers";
             /**
              * Best Cover Sources
-             * @description Album covers: where a best match may come from.
+             * @description Album covers: where a best match may come from (servers: paired servers).
              */
-            best_cover_sources?: ("deezer" | "itunes" | "tidal" | "coverartarchive")[];
+            best_cover_sources?: ("deezer" | "itunes" | "tidal" | "coverartarchive" | "servers")[];
             /**
              * Cover Tabs
              * @description Album covers: the sources' tabs in this order (others after them).
              */
-            cover_tabs?: ("deezer" | "itunes" | "coverartarchive" | "tidal" | "fanart" | "search" | "upload")[];
+            cover_tabs?: ("deezer" | "itunes" | "coverartarchive" | "tidal" | "fanart" | "search" | "upload" | "servers")[];
             /**
              * Cover Low Px
              * @description Album covers: low resolution is under this many pixels on the shorter side (None: not chosen, 600). Covers under it are replaced by a bigger one from a paired server album covers are taken from (the highest of the library's owners).
@@ -32738,7 +32746,7 @@ export interface operations {
     candidates_api_libraries__library_id__artwork_albums__item_key__candidates_get: {
         parameters: {
             query: {
-                source: "coverartarchive" | "deezer" | "itunes" | "tidal" | "fanart" | "search";
+                source: "coverartarchive" | "deezer" | "itunes" | "tidal" | "fanart" | "search" | "servers";
                 /** @description Web search: own words. */
                 q?: string | null;
             };

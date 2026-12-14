@@ -192,6 +192,85 @@ async def test_a_low_resolution_cover_is_filled_too(
     assert len(fetched) == 1
 
 
+async def test_a_paired_servers_cover_is_offered_on_album_covers(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    owner, mine, sid = await _library(app, plex, folder)
+    away, peer = await _pair(owner, plex)
+    name = (await owner.get(URL)).json()["peers"][0]["name"]
+    says = {
+        f"covers/{OK_COMPUTER}": {
+            "picture": PICTURE, "width": 1400, "height": 1400, "source": "deezer",
+        },
+    }  # fmt: skip
+    Friend(away, plex, says, kind=friends_artwork)
+    fetched: list[httpx.Request] = []
+
+    def picture(request: httpx.Request) -> httpx.Response:
+        fetched.append(request)
+        return httpx.Response(200, content=jpeg(1400, 1400), headers={"content-type": "image/jpeg"})
+
+    plex.router.get(f"{away.address}{friends_artwork.PICTURE_PATH}/{PICTURE}").mock(
+        side_effect=picture
+    )
+    base = f"/api/libraries/{mine}/artwork/albums"
+    album = await _album(sid)
+    candidates = f"{base}/{album.item_key}/candidates"
+    # A good cover of its own: not replaced, only offered.
+    await _measured(sid, 1200)
+    assert "servers" not in (await owner.get(f"{base}/sources")).json()["sources"]
+    await _switch(owner, peer, "artwork", take=True)
+    await _taken()
+    assert fetched == []
+    assert "servers" in (await owner.get(f"{base}/sources")).json()["sources"]
+
+    got = await owner.get(candidates, params={"source": "servers"})
+    assert got.status_code == 200, got.text
+    (one,) = got.json()["candidates"]
+    assert (one["label"], one["width"], one["height"]) == (name, 1400, 1400)
+    assert (await owner.get(one["thumb"])).status_code == 200
+    assert len(fetched) == 1
+
+    # One more source for the best match.
+    async with get_sessionmaker()() as db:
+        row = await covers.cover_row(db, album)
+        ref = covers.AlbumRef(album.title, "Radiohead", album.mbid)
+        async with httpx.AsyncClient() as http:
+            match, problems = await covers.best_match(
+                db, http, get_settings(), None, row, ref, ("servers",)
+            )
+    assert match is not None and problems == []
+    assert (match.source, match.size, match.candidate.label) == ("servers", (1400, 1400), name)
+
+    # Saved: from that server, by its name.
+    applied = await owner.post(
+        f"{base}/{album.item_key}/apply",
+        json={"source": {"kind": "candidate", "token": one["token"]}},
+        headers=CSRF,
+    )
+    assert applied.status_code == 200, applied.text
+    assert (applied.json()["source"], applied.json()["source_name"]) == (f"friend:{peer}", name)
+    assert len(fetched) == 2
+    listed = await owner.get(base, params={"show": "all"})
+    assert {(a["source"], a["source_name"]) for a in listed.json()["items"]} >= {
+        (f"friend:{peer}", name)
+    }
+
+    # Not taken any more: not offered, and what was offered can't be fetched.
+    await _switch(owner, peer, "artwork", take=False)
+    assert "servers" not in (await owner.get(f"{base}/sources")).json()["sources"]
+    assert (await owner.get(candidates, params={"source": "servers"})).json()["candidates"] == []
+    again = await owner.post(
+        f"{base}/{album.item_key}/apply",
+        json={"source": {"kind": "candidate", "token": one["token"]}},
+        headers=CSRF,
+    )
+    assert again.status_code == 422
+    assert len(fetched) == 2
+
+
 async def test_only_covers_chosen_from_a_source_are_given(
     app: FastAPI,
     plex: FakePlex,

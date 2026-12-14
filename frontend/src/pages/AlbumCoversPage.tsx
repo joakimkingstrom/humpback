@@ -50,6 +50,7 @@ const TABS: [Tab, string][] = [
   ['coverartarchive', 'Cover Art Archive'],
   ['tidal', 'Tidal'],
   ['fanart', 'fanart.tv'],
+  ['servers', 'Paired servers'],
   ['search', 'Web search'],
   ['upload', 'Upload'],
 ]
@@ -60,6 +61,7 @@ const SOURCE_NAME: Record<string, string> = {
   itunes: 'iTunes',
   tidal: 'Tidal',
   fanart: 'fanart.tv',
+  servers: 'a paired server',
   library: 'the library',
   search: 'web search',
   upload: 'an upload',
@@ -536,7 +538,7 @@ export function CoverEditor({
         {album.applied_at && (
           <p className="mt-2 text-xs text-muted">
             Last changed {formatRelative(album.applied_at)}
-            {album.source && ` (from ${SOURCE_NAME[album.source] ?? album.source})`}.
+            {album.source && ` (from ${album.source_name ?? SOURCE_NAME[album.source] ?? album.source})`}.
           </p>
         )}
         <p className="mt-3 text-xs text-muted">Saved for everyone using the library. Covers over 3000 pixels are scaled down.</p>
@@ -595,7 +597,8 @@ export function CoverEditor({
 const BEST_RULE = 'the same album by the same artist, at least 1000 × 1000'
 
 function bestText(out: BestOutcome): string {
-  const found = out.source ? `${SOURCE_NAME[out.source] ?? out.source}, ${size(out.width, out.height)}` : ''
+  const from = out.cover?.source_name ?? (out.source ? (SOURCE_NAME[out.source] ?? out.source) : null)
+  const found = from ? `${from}, ${size(out.width, out.height)}` : ''
   if (out.outcome === 'applied') return `Saved the best match (${found}).`
   if (out.outcome === 'already') return `The current cover is already as large as the best match (${found}).`
   return `No match found: nothing on Deezer, iTunes, Tidal or the Cover Art Archive is ${BEST_RULE}.`
@@ -607,6 +610,7 @@ const BEST_SOURCES: [BestSource, string][] = [
   ['itunes', 'iTunes'],
   ['tidal', 'Tidal'],
   ['coverartarchive', 'Cover Art Archive'],
+  ['servers', 'Paired servers'],
 ]
 
 // Needing nothing set up: what's offered until the server says which are usable.
@@ -777,7 +781,9 @@ function CoverGrid({
         <p>
           {source === 'search'
             ? 'Searching the web…'
-            : `Looking on ${source === 'coverartarchive' ? 'the Cover Art Archive' : SOURCE_NAME[source]}…`}
+            : source === 'servers'
+              ? 'Asking paired servers…'
+              : `Looking on ${source === 'coverartarchive' ? 'the Cover Art Archive' : SOURCE_NAME[source]}…`}
         </p>
       </div>
     )

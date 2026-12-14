@@ -425,6 +425,16 @@ def _popular(count: tuple[int, dict[str, Any] | None] | None) -> dict[str, Any]:
         return {"servers": servers}
 
 
+async def _friend_bytes(db: DbDep, http: HttpDep, cipher: CipherDep, ref: str) -> bytes:
+    from humpback.federation import friends_artwork
+    from humpback.federation.pairing import PairingError
+
+    try:
+        return await friends_artwork.ref_bytes(db, http, cipher, ref)
+    except PairingError as exc:
+        raise art.ArtworkError(str(exc)) from exc
+
+
 @router.get(
     "/image",
     response_class=RawResponse,
@@ -454,7 +464,10 @@ async def candidate_image(
             continue
         try:
             ref = art.unsign_ref(settings, token)
-            data = await art.ref_bytes(http, client, ref, snapped)
+            if ref.startswith("friend:"):  # a paired server's cover (Album covers)
+                data = await _friend_bytes(db, http, cipher, ref)
+            else:
+                data = await art.ref_bytes(http, client, ref, snapped)
             body, content_type = await asyncio.to_thread(images.thumbnail, data, snapped)
             break
         except (art.ArtworkError, ImageError) as exc:

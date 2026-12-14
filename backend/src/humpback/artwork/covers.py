@@ -4,7 +4,9 @@ ones come from, and saving one.
 Sources, all open: the Cover Art Archive (MusicBrainz), Deezer's and Apple's (iTunes) public
 search, fanart.tv (the instance's key), Tidal (a free developer app's client ID and secret)
 and web search. Nothing about the person is sent: only the artist and
-album names (or the album's MusicBrainz ID).
+album names (or the album's MusicBrainz ID). And paired servers this takes album covers
+from: the covers they chose from these sources, by the album's MusicBrainz ID
+(humpback.federation.friends_artwork).
 """
 
 from __future__ import annotations
@@ -39,7 +41,9 @@ from humpback.sync.parse import normalise_artist, normalise_title
 
 log = logging.getLogger(__name__)
 
-CoverSource = Literal["coverartarchive", "deezer", "itunes", "tidal", "fanart", "search"]
+CoverSource = Literal[
+    "coverartarchive", "deezer", "itunes", "tidal", "fanart", "search", "servers"
+]  # fmt: skip
 LOW = 600  # px on the shorter side: below this a cover looks soft on a big screen
 MAX_SIDE = 3000  # bigger covers are scaled down to this when saved
 MAX_BYTES = 40 * 1024 * 1024
@@ -477,8 +481,8 @@ async def fanart_covers(
 MEASURE_CANDIDATES = 6  # at once
 BEST_MIN = 1000  # px on the shorter side, for a best match
 BEST_SQUARE = 1.05  # longer side / shorter side, at most (a little is cropped away)
-BEST_ORDER = ("itunes", "tidal", "coverartarchive", "deezer")  # when sizes are equal
-BEST_SOURCES = ("deezer", "itunes", "tidal", "coverartarchive")
+BEST_ORDER = ("itunes", "tidal", "coverartarchive", "deezer", "servers")  # when sizes are equal
+BEST_SOURCES = ("deezer", "itunes", "tidal", "coverartarchive", "servers")
 
 
 async def measure_candidates(
@@ -521,9 +525,9 @@ async def best_match(
     album: AlbumRef,
     use: Sequence[str] = BEST_SOURCES,
 ) -> tuple[BestMatch | None, list[str]]:
-    """The biggest cover of this very album on Deezer, iTunes, Tidal and the Cover Art
-    Archive (those in `use`) that is at least BEST_MIN square. Also says which sources
-    couldn't be asked."""
+    """The biggest cover of this very album on Deezer, iTunes, Tidal, the Cover Art Archive,
+    and paired servers (`servers`: by the album's MusicBrainz ID; those in `use`) that is at
+    least BEST_MIN square. Also says which sources couldn't be asked."""
     problems: list[str] = []
 
     async def caa() -> list[Candidate]:
@@ -553,6 +557,12 @@ async def best_match(
         first = next((c for c in result if name == "coverartarchive" or c.extra.get("match")), None)
         if first is not None:
             picked.append(BestMatch(first, name))
+    if "servers" in use:
+        from humpback.federation import friends_artwork
+
+        offered = await friends_artwork.candidates(db, album.mbid)
+        if offered:
+            picked.append(BestMatch(offered[0], "servers"))
     await measure_candidates(http, [p.candidate for p in picked])
 
     def good(p: BestMatch) -> bool:
@@ -565,9 +575,11 @@ async def best_match(
 
 
 def source_of(ref: str) -> str:
-    """Which source an image came from, by its address."""
+    """Which source an image came from, by its address (a paired server's: `friend:<id>`)."""
     if ref.startswith("library:"):
         return "library"
+    if ref.startswith("friend:"):
+        return ref.split("/", 1)[0]
     host = ref.split("/")[2] if "//" in ref else ""
     for needle, name in (
         ("coverartarchive.org", "coverartarchive"),
@@ -598,6 +610,22 @@ async def image_bytes(http: httpx.AsyncClient, client: AnyClient, ref: str) -> b
         return data
     except (FetchError, LibraryError) as exc:
         raise CoverError(str(exc) or "The image couldn't be downloaded.") from exc
+
+
+async def picture_bytes(
+    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, client: AnyClient, ref: str
+) -> bytes:
+    """The full image behind a reference, a paired server's cover included (`friend:`)."""
+    if not ref.startswith("friend:"):
+        return await image_bytes(http, client, ref)
+    from humpback.federation import friends_artwork
+    from humpback.federation.pairing import PairingError
+    from humpback.security.crypto import token_cipher
+
+    try:
+        return await friends_artwork.ref_bytes(db, http, token_cipher(settings), ref)
+    except PairingError as exc:
+        raise CoverError(str(exc)) from exc
 
 
 def cover_jpeg(data: bytes, square: bool = False) -> tuple[bytes, tuple[int, int]]:
@@ -711,9 +739,13 @@ async def apply_best(
     measured = row.thumb == album.thumb and row.width and row.height
     if measured and min(row.width or 0, row.height or 0) >= min(match.size):
         return BestOutcome("already", match, row, problems)
-    data = await image_bytes(http, client, match.candidate.url)
+    ref = match.candidate.url
+    data = await picture_bytes(db, http, settings, client, ref)
     jpeg, size = cover_jpeg(data, square=match.size[0] != match.size[1])
-    saved = await apply(db, client, album, jpeg, size, match.source, match.candidate.url, user_id)
+    # A paired server's: saved as from that server (`friend:<id>`), with no address.
+    friend = ref.startswith("friend:")
+    source, url = (source_of(ref), None) if friend else (match.source, ref)
+    saved = await apply(db, client, album, jpeg, size, source, url, user_id)
     return BestOutcome("applied", match, saved, problems)
 
 

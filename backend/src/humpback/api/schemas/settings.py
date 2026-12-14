@@ -31,11 +31,13 @@ class GameSettings(BaseModel):
     )
 
 
-BestCoverSource = Literal["deezer", "itunes", "tidal", "coverartarchive"]
+BestCoverSource = Literal["deezer", "itunes", "tidal", "coverartarchive", "servers"]
 CoverTab = Literal[
-    "deezer", "itunes", "coverartarchive", "tidal", "fanart", "search", "upload"
+    "deezer", "itunes", "coverartarchive", "tidal", "fanart", "search", "upload", "servers"
 ]  # fmt: skip
-BEST_COVER_SOURCES: tuple[BestCoverSource, ...] = ("deezer", "itunes", "tidal", "coverartarchive")
+BEST_COVER_SOURCES: tuple[BestCoverSource, ...] = (
+    "deezer", "itunes", "tidal", "coverartarchive", "servers"
+)  # fmt: skip
 
 
 ReleaseKind = Literal["album", "ep", "single", "live", "compilation", "other"]
@@ -479,14 +481,14 @@ class Preferences(BaseModel):
     instance_notifications: bool = Field(
         default=True, description="Admins: notifications about this Humpback's services."
     )
-    cover_source: Literal["deezer", "itunes", "coverartarchive", "tidal", "fanart", "search"] = (
-        Field(default="deezer", description="Album covers: the source an album opens on.")
-    )
+    cover_source: Literal[
+        "deezer", "itunes", "coverartarchive", "tidal", "fanart", "search", "servers"
+    ] = Field(default="deezer", description="Album covers: the source an album opens on.")
     best_cover_sources: list[BestCoverSource] = Field(
         default_factory=lambda: list(BEST_COVER_SOURCES),
         min_length=1,
-        max_length=4,
-        description="Album covers: where a best match may come from.",
+        max_length=5,
+        description="Album covers: where a best match may come from (servers: paired servers).",
     )
     cover_tabs: list[CoverTab] = Field(
         default_factory=list,

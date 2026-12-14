@@ -300,6 +300,33 @@ describe('Album covers', () => {
   })
 })
 
+it('offers paired servers’ covers, and names the server a cover came from', async () => {
+  usable = ['deezer', 'itunes', 'coverartarchive', 'servers']
+  Object.assign(oknotok, { source: 'friend:3', source_name: 'Away', applied_at: '2026-12-14T12:00:00Z' })
+  try {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <AlbumCovers libraryId={1} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: /OK Computer OKNOTOK/ }))
+    await vi.waitFor(() =>
+      expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+        'Deezer',
+        'iTunes',
+        'Cover Art Archive',
+        'Paired servers',
+        'Upload',
+      ]),
+    )
+    expect(screen.getByText(/\(from Away\)/)).toBeInTheDocument()
+  } finally {
+    Object.assign(oknotok, { source: null, source_name: undefined, applied_at: null })
+  }
+})
+
 it('counts covers as low resolution from 600, 1000 or 1500 px, and sorts the newest first', async () => {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -320,6 +347,11 @@ it('counts covers as low resolution from 600, 1000 or 1500 px, and sorts the new
   await vi.waitFor(() => expect(last().get('sort')).toBe('added'))
   // Kept for the next visit.
   expect([localStorage.getItem('cover-low-px'), localStorage.getItem('cover-sort')]).toEqual(['1000', 'added'])
+  // The limit on the account too: paired servers' covers replace the ones under it.
+  await vi.waitFor(async () => {
+    const [put] = requests('/api/auth/me/preferences').at(-1) ?? []
+    expect(await (put as Request).clone().json()).toMatchObject({ cover_low_px: 1000 })
+  })
   fireEvent.click(screen.getByRole('button', { name: /^Sort/ }))
   fireEvent.click(screen.getByRole('option', { name: 'Recently changed' }))
   await vi.waitFor(() => expect(last().get('sort')).toBe('changed'))

@@ -38,6 +38,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import own_library
+from humpback.artwork.sources import Candidate
 from humpback.config import Settings
 from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import (
@@ -51,9 +52,10 @@ from humpback.db.models import (
     User,
 )
 from humpback.db.models.base import utcnow
-from humpback.federation import friends, metadata, pairing, signing
+from humpback.federation import friends, keys, metadata, pairing, signing
 from humpback.federation.keys import OurKey
 from humpback.federation.pairing import PairingError
+from humpback.security.crypto import TokenCipher
 from humpback.tags.pictures import cover_file
 
 log = logging.getLogger(__name__)
@@ -69,6 +71,7 @@ PICTURE_ID = re.compile(r"^[0-9a-f]{40}$")
 # Covers chosen from these are given: what anyone could fetch from the source again.
 SOURCES = ("coverartarchive", "deezer", "itunes", "tidal", "fanart")
 FROM = "friend:"  # an AlbumCover's source for one that came from a paired server: `friend:<id>`
+REF = re.compile(r"^friend:(\d+)/([0-9a-f]{40})$")  # a cover on Album covers: ref()
 MOST_BYTES = 5 * 1024 * 1024  # a picture, at most (a 3,000-pixel JPEG)
 A_DAY = 500  # pictures given to one paired server a day
 GIVEN_KEY = "friends_artwork.given"
@@ -480,6 +483,51 @@ async def fill(db: AsyncSession, http: httpx.AsyncClient, settings: Settings, me
             done += 1
             break
     return done
+
+
+# --- on Album covers --------------------------------------------------------------------------
+
+
+def ref(peer_id: int, picture_id: str) -> str:
+    """A paired server's cover as a reference (signed before it goes to the app)."""
+    return f"{FROM}{peer_id}/{picture_id}"
+
+
+async def candidates(db: AsyncSession, mbid: str | None) -> list[Candidate]:
+    """The covers paired servers this is taken from give for an album, as candidates on
+    Album covers and for the best match: under the server's name, biggest first."""
+    return [
+        Candidate(
+            url=ref(peer.id, cover.picture),
+            label=peer.name,
+            width=cover.width,
+            height=cover.height,
+            extra={"match": True, "source": cover.source},
+        )
+        for peer, cover in await offered(db, mbid)
+    ]
+
+
+async def ref_bytes(
+    db: AsyncSession, http: httpx.AsyncClient, cipher: TokenCipher, wanted: str
+) -> bytes:
+    """The picture behind a reference to a paired server's cover, while it's still taken
+    from and still gives it. PairingError otherwise."""
+    found = REF.match(wanted)
+    if found is None:
+        raise PairingError("Not a paired server's cover.")
+    peer_id, picture_id = int(found[1]), found[2]
+    if peer_id not in await friends.taking(db, KIND):
+        raise PairingError("Album covers aren't taken from that server any more.")
+    given = await db.scalar(
+        select(FriendCover.mbid)
+        .where(FriendCover.peer_id == peer_id, FriendCover.picture == picture_id)
+        .limit(1)
+    )
+    peer = await db.get(Peer, peer_id)
+    if given is None or peer is None:
+        raise PairingError("That server doesn't give that cover any more.")
+    return await fetch(http, await keys.ours(db, cipher), peer, picture_id)
 
 
 # --- letting go -------------------------------------------------------------------------------

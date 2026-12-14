@@ -340,7 +340,7 @@ async def test_best_match(
     # The sources to use, and the one albums open on, are the user's preferences.
     me = (await owner.get("/api/auth/me")).json()["preferences"]
     assert (me["cover_source"], me["best_cover_sources"]) == (
-        "deezer", ["deezer", "itunes", "tidal", "coverartarchive"],
+        "deezer", ["deezer", "itunes", "tidal", "coverartarchive", "servers"],
     )  # fmt: skip
     prefs = {**me, "cover_source": "itunes", "best_cover_sources": ["deezer", "coverartarchive"]}
     saved = await owner.put("/api/auth/me/preferences", json=prefs, headers=CSRF)
