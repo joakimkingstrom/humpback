@@ -222,7 +222,8 @@ async def _websocket(url: str, headers: dict[str, str]) -> Socket:
 
 def connecting_headers(me: NetworkKey, url: str) -> dict[str, str]:
     """The connecting request's headers: signed with the network key, its public key and
-    its signed box key along."""
+    its signed box key along, and asking to be introduced to others (the echo container is
+    only connected while this server takes part)."""
     parts = urlsplit(url)
     return {
         **signing.sign(
@@ -231,6 +232,7 @@ def connecting_headers(me: NetworkKey, url: str) -> dict[str, str]:
         "humpback-key": signing.b64(me.public),
         "humpback-box-key": signing.b64(me.box_public),
         "humpback-box-signature": signing.b64(me.box_signature),
+        "humpback-open": "1",
     }
 
 
@@ -248,6 +250,7 @@ class Link:
         self._number = secrets.randbelow(1 << 32)
         self._asked: dict[tuple[str, int], asyncio.Future[Answer]] = {}
         self._looked: dict[str, asyncio.Future[Found | None]] = {}
+        self._introduced: asyncio.Future[list[Found]] | None = None
         self._known: dict[str, Found] = {}
         self._tasks: set[asyncio.Task[None]] = set()
 
@@ -282,6 +285,9 @@ class Link:
             self.socket = None
             self._known.clear()
             pending: list[asyncio.Future[Any]] = [*self._asked.values(), *self._looked.values()]
+            if self._introduced is not None:
+                pending.append(self._introduced)
+                self._introduced = None
             for waiting in pending:
                 if not waiting.done():
                     waiting.set_exception(BuoyError("the buoy went away"))
@@ -331,6 +337,16 @@ class Link:
             await self.socket.send(json.dumps({"look": key_id}))
         return await asyncio.wait_for(asyncio.shield(waiting), LOOK_TIMEOUT)
 
+    async def introduce(self) -> list[Found]:
+        """Up to three servers that take part, as the buoy introduces them, their keys
+        checked; picked again each time (spec page 13)."""
+        if self.socket is None:
+            raise BuoyError("not connected to the buoy")
+        if self._introduced is None:
+            self._introduced = asyncio.get_running_loop().create_future()
+            await self.socket.send(json.dumps({"introduce": {}}))
+        return await asyncio.wait_for(asyncio.shield(self._introduced), LOOK_TIMEOUT)
+
     async def ask(
         self, key_id: str, method: str, path: str, query: str, headers: dict[str, str], body: bytes
     ) -> Answer:
@@ -366,22 +382,19 @@ class Link:
             return
         if isinstance(found := said.get("found"), dict):
             key_id = str(found.get("key_id"))
-            try:
-                public, box = signing.unb64(str(found["key"])), signing.unb64(str(found["box"]))
-                signature = signing.unb64(str(found["box_signature"]))
-            except KeyError, signing.BadSignature:
-                public = box = signature = b""
-            good = signing.key_id(public) == key_id and box_signed(public, box, signature)
-            if good:
-                group = found.get("group")
-                group = group if isinstance(group, str) and len(group) <= 64 else None
-                self._known[key_id] = Found(key_id, public, box, group)
+            checked = self._check(found)
             waiting = self._looked.pop(key_id, None)
             if waiting is not None and not waiting.done():
-                if good:
-                    waiting.set_result(self._known[key_id])
+                if checked is not None:
+                    waiting.set_result(checked)
                 else:
                     waiting.set_exception(BuoyError("the buoy gave keys that don't hold together"))
+        elif isinstance(introduced := said.get("introduced"), list):
+            # (one whose keys don't hold together is left out)
+            met = [c for one in introduced[:3] if isinstance(one, dict) if (c := self._check(one))]
+            waiting_for, self._introduced = self._introduced, None
+            if waiting_for is not None and not waiting_for.done():
+                waiting_for.set_result([one for one in met if one.key_id != self.me.id])
         elif isinstance(away := said.get("away"), str):
             self._known.pop(away, None)
             waiting = self._looked.pop(away, None)
@@ -398,6 +411,26 @@ class Link:
             looked = self._looked.pop(str(to), None) if number is None else None
             if looked is not None and not looked.done():
                 looked.set_exception(BuoyError(f"the buoy refused it: {why}"))
+            if to is None and number is None and self._introduced is not None:
+                waiting_for, self._introduced = self._introduced, None
+                if not waiting_for.done():
+                    waiting_for.set_exception(BuoyError(f"the buoy refused it: {why}"))
+
+    def _check(self, found: dict[str, Any]) -> Found | None:
+        """A server as the buoy gave it, kept when its keys hold together: its key hashes
+        to its key id, and its box key is signed by it."""
+        key_id = str(found.get("key_id"))
+        try:
+            public, box = signing.unb64(str(found["key"])), signing.unb64(str(found["box"]))
+            signature = signing.unb64(str(found["box_signature"]))
+        except KeyError, signing.BadSignature:
+            return None
+        if signing.key_id(public) != key_id or not box_signed(public, box, signature):
+            return None
+        group = found.get("group")
+        group = group if isinstance(group, str) and len(group) <= 64 else None
+        self._known[key_id] = Found(key_id, public, box, group)
+        return self._known[key_id]
 
     def _message(self, message: bytes) -> None:
         assert self.me.box is not None

@@ -8,7 +8,6 @@ import {
   useOpenNetwork,
   useSetOpenBudget,
   useSetOpenNetwork,
-  useSetStartingList,
 } from '../api/federation'
 import { formatCount, formatRelative } from '../format'
 import { useConfirm } from './Confirm'
@@ -83,10 +82,8 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
   const budget = useSetOpenBudget()
   const block = useBlockOpenServer()
   const blockAddress = useBlockOpenAddress()
-  const starting = useSetStartingList()
   const [ask, asking] = useConfirm()
   const [address, setAddress] = useState('')
-  const [listTyped, setList] = useState<string | null>(null)
   if (found.isPending) return <Spinner />
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
   const now = found.data
@@ -298,7 +295,7 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
             >
               <label className="min-w-0 flex-1">
                 <span className="mb-1 block font-medium">
-                  <Help text="A paired server that takes part is found by itself. To start from another, give its address, or its buoy address (buoy://…) if it takes part through the buoy.">
+                  <Help text="Paired servers that take part are found automatically, and the buoy introduces others while there’s room for more neighbours. To add a server yourself, enter its address, or its buoy address (buoy://…) if it takes part through a buoy.">
                     A server that takes part
                   </Help>
                 </span>
@@ -330,41 +327,6 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
             )}
             {now.waiting?.problem && <Notice tone="warn">{now.waiting.problem}</Notice>}
             {blockAddress.isError && <Notice tone="error">{errorMessage(blockAddress.error)}</Notice>}
-            <form
-              className="flex flex-wrap items-end gap-2"
-              onSubmit={(e) => {
-                e.preventDefault()
-                starting.mutate((listTyped ?? '').trim(), { onSuccess: () => setList(null) })
-              }}
-            >
-              <label className="min-w-0 flex-1">
-                <span className="mb-1 block font-medium">
-                  <Help text="A file anyone can publish, listing servers that take part. It’s read once a day, only while this server has room for more neighbours and nobody else to ask. Leave it empty to read none.">
-                    Starting list
-                  </Help>
-                </span>
-                <input
-                  value={listTyped ?? now.starting_list?.url ?? ''}
-                  onChange={(e) => setList(e.target.value)}
-                  maxLength={500}
-                  placeholder="https://example.org/humpback-servers.json"
-                  className={`w-full ${fieldClass}`}
-                />
-                {now.starting_list?.url && (
-                  <span className="mt-1 block text-xs text-muted">
-                    {now.starting_list.problem
-                      ? now.starting_list.problem
-                      : now.starting_list.read_at
-                        ? `${formatCount(now.starting_list.servers)} ${now.starting_list.servers === 1 ? 'server' : 'servers'} listed, read ${formatRelative(now.starting_list.read_at)}`
-                        : 'Not read yet: it is when there’s nobody else to ask.'}
-                  </span>
-                )}
-              </label>
-              <Button type="submit" busy={starting.isPending} disabled={listTyped === null}>
-                Save
-              </Button>
-            </form>
-            {starting.isError && <Notice tone="error">{errorMessage(starting.error)}</Notice>}
             {block.isError && <Notice tone="error">{errorMessage(block.error)}</Notice>}
           </>
         )}

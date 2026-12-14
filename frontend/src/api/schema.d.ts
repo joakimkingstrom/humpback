@@ -9249,28 +9249,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/federation/open/starting-list": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Open Starting List
-         * @description Where the starting list is read from (none: it isn't): a file listing servers that
-         *     take part, `{"servers": [{"address": ..., "key_id": ...}]}`, read once a day while this
-         *     server has room for neighbours and nobody else to ask.
-         */
-        put: operations["open_starting_list_api_federation_open_starting_list_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/federation/open/servers/{key_id}/block": {
         parameters: {
             query?: never;
@@ -9456,7 +9434,7 @@ export interface paths {
         /**
          * Change Exchanges
          * @description Take every kind from a paired server or none, and give it every kind or none, at
-         *     once (as each kind's own switches do).
+         *     once (as each kind's own switches do). Who has an account here has a switch of its own.
          */
         put: operations["change_exchanges_api_federation_pairings__peer_id__exchange_put"];
         post?: never;
@@ -17205,7 +17183,6 @@ export interface components {
              * @default 0
              */
             used_requests: number;
-            starting_list?: components["schemas"]["StartingListOut"] | null;
         };
         /**
          * OpenPicturesOut
@@ -21934,32 +21911,6 @@ export interface components {
         SpotifyImportIn: {
             /** Url */
             url: string;
-        };
-        /** StartingListIn */
-        StartingListIn: {
-            /** Url */
-            url?: string | null;
-        };
-        /**
-         * StartingListOut
-         * @description A list of servers that take part, read once a day while there's nobody else to ask.
-         */
-        StartingListOut: {
-            /**
-             * Url
-             * @description Where it's read from; none: it isn't.
-             */
-            url: string | null;
-            /** Read At */
-            read_at?: string | null;
-            /**
-             * Servers
-             * @description Servers it listed when last read.
-             * @default 0
-             */
-            servers: number;
-            /** Problem */
-            problem?: string | null;
         };
         /**
          * StationRules
@@ -40327,39 +40278,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OpenBudgetIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OpenNetworkOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    open_starting_list_api_federation_open_starting_list_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StartingListIn"];
             };
         };
         responses: {

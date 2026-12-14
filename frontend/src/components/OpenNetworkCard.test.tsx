@@ -56,7 +56,6 @@ function serve(start: { on: boolean; can: boolean; through_buoy?: boolean }, log
     used_mb: 3.4,
     requests_a_day: 50000,
     used_requests: 1234,
-    starting_list: { url: null as string | null, read_at: null as string | null, servers: 0, problem: null },
   }
   const calls: { call: string; body?: unknown }[] = []
   vi.stubGlobal(
@@ -71,8 +70,6 @@ function serve(start: { on: boolean; can: boolean; through_buoy?: boolean }, log
         state.buoy_address = state.on && state.through_buoy ? `buoy://buoy.humpback.network/${'c'.repeat(32)}` : null
       }
       if (call === 'PUT /api/federation/open/budget') Object.assign(state, body)
-      if (call === 'PUT /api/federation/open/starting-list')
-        state.starting_list = { url: body.url || null, read_at: '2026-12-13T01:00:00Z', servers: 7, problem: null }
       if (call === `POST /api/federation/open/servers/${'a'.repeat(32)}/block`)
         state.servers = state.servers.map((s) =>
           s.name === 'Other' ? { ...s, status: 'blocked', blocked_at: '2026-12-13T01:00:00Z', stopped_at: '2026-12-13T01:00:00Z' } : s,
@@ -151,12 +148,6 @@ it('is off until it’s turned on, and says what taking part makes known', async
   expect(await screen.findByText('Blocked')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Unblock Other' }))
   await waitFor(() => expect(screen.queryByText('Blocked')).not.toBeInTheDocument())
-
-  // A starting list to read from.
-  fireEvent.change(screen.getByLabelText('Starting list'), { target: { value: 'https://example.org/servers.json' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(await screen.findByText(/7 servers listed, read/)).toBeInTheDocument()
-  expect(calls.find((c) => c.call === 'PUT /api/federation/open/starting-list')?.body).toEqual({ url: 'https://example.org/servers.json' })
 
   // Turning it off keeps them, for turning it on again; forgetting is asked for, and asked about.
   fireEvent.click(part)

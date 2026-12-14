@@ -217,9 +217,6 @@ export const useSetOpenPictures = () =>
 export const useSetOpenBudget = () =>
   useChange((body: { mb_a_day?: number; requests_a_day?: number }) => unwrap(api.PUT('/api/federation/open/budget', { body })))
 
-/** Where the starting list is read from ('' or null: it isn't). */
-export const useSetStartingList = () => useChange((url: string) => unwrap(api.PUT('/api/federation/open/starting-list', { body: { url } })))
-
 /** Block a server this one knows of, or unblock it. */
 export const useBlockOpenServer = () =>
   useChange(({ keyId, blocked }: { keyId: string; blocked: boolean }) =>

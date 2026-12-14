@@ -28,10 +28,10 @@ neighbours; "busy, try later" to the rest. Addresses learnt from others are only
 fetched over https, on the public internet, with no redirects followed: another server
 can't point this one at the home network.
 
-**Getting in.** An admin gives the address of one server that takes part; a paired server
-that takes part counts too; and a starting list, a file anyone may publish listing servers
-that take part, is read once a day while this server has room for neighbours and nobody
-else to ask (`STARTING_LIST`; its address is the admin's to give, none by default).
+**Getting in.** While this server has room for neighbours, its buoy introduces up to three
+servers that take part, picked again each time it's asked (spec page 13). A paired server
+that takes part counts too, and so does an address an admin enters. Each is only a server
+to try: it's taken up by the same rules as any other.
 
 **Blocking.** An admin may block a server: it's stopped as one whose answers kept being
 wrong is (no neighbour, asked nothing, answered nothing, what it gave taken out), but by
@@ -112,12 +112,6 @@ MOST_REQUESTS = 1_000_000
 # Of the day's budget, the share (percent) answers to servers without standing may spend:
 # the rest is kept for this server's own asking and for servers with standing.
 STRANGERS_SHARE = 75
-STARTING_KEY = "open_network.starting_list"
-# Where the starting list is read from unless the admin gives another: nobody publishes one
-# yet, so none.
-STARTING_LIST: str | None = None
-STARTING_MOST = 200  # servers read from a starting list
-STARTING_BYTES = 200_000
 BLOCKED = "Blocked by this server's admin."
 # What a server may say of how it sees the one asking (a stopped one is answered 403).
 SEEN_AS = ("new", "checking", "standing", "long_standing", "doubted")
@@ -420,86 +414,6 @@ def unblock(server: OpenServer) -> None:
     server.blocked_at = None
     if server.problem == BLOCKED:
         server.stopped_at, server.problem, server.silent = None, None, 0
-
-
-# --- the starting list ----------------------------------------------------------------------
-
-
-async def starting_list(db: AsyncSession) -> dict[str, Any]:
-    """Where the starting list is read from, and what was read: {url, read_at, servers,
-    problem}."""
-    kept = await get_instance_value(db, STARTING_KEY)
-    kept = kept if isinstance(kept, dict) else {}
-    return {
-        "url": kept.get("url", STARTING_LIST),
-        "read_at": kept.get("read_at"),
-        "servers": [s for s in kept.get("servers") or [] if isinstance(s, dict)],
-        "problem": kept.get("problem"),
-    }
-
-
-async def set_starting_list(db: AsyncSession, url: str | None) -> dict[str, Any]:
-    """Read the starting list from another address (None or "": from none). What was read
-    from the old one is forgotten."""
-    url = (url or "").strip() or None
-    if url is not None:
-        url = good_address(url) if urlsplit(url).path in ("", "/") else _good_url(url)
-    await put_instance_value(db, STARTING_KEY, {"url": url})
-    return await starting_list(db)
-
-
-def _good_url(value: str) -> str:
-    """A file's address on the public internet: https, a host (trials: any)."""
-    parts = urlsplit(value.strip())
-    if parts.scheme != "https" and not trial():
-        raise PairingError("A starting list has an https:// address.")
-    if not parts.hostname or parts.username or parts.password:
-        raise PairingError("That isn't an address.")
-    return value.strip()
-
-
-class _Start(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    address: str = Field(max_length=500)
-    key_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
-
-
-class _Starting(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    servers: list[_Start] = Field(max_length=10_000)
-
-
-async def _read_starting(db: AsyncSession, http: httpx.AsyncClient) -> list[dict[str, Any]]:
-    """The starting list's servers: read again when a day old, else as read."""
-    kept = await starting_list(db)
-    url = kept["url"]
-    if not url:
-        return []
-    read_at = kept["read_at"]
-    if read_at and utcnow() - dt.datetime.fromisoformat(read_at) < dt.timedelta(days=1):
-        return list(kept["servers"])
-    servers: list[dict[str, Any]] = []
-    problem = None
-    try:
-        got = await http.get(url)
-        got.raise_for_status()
-        if len(got.content) > STARTING_BYTES:
-            raise ValueError("too long")
-        listed = _Starting.model_validate(got.json()).servers[:STARTING_MOST]
-        for one in listed:
-            try:
-                servers.append(one.model_dump() | {"address": good_address(one.address)})
-            except PairingError:
-                continue  # (not an address to ask: left out)
-    except (httpx.HTTPError, ValueError, ValidationError) as exc:
-        problem = f"It couldn't be read: {type(exc).__name__}."
-        log.info("open network: the starting list: %s", exc)
-    await put_instance_value(
-        db,
-        STARTING_KEY,
-        {"url": url, "read_at": utcnow().isoformat(), "servers": servers, "problem": problem},
-    )
-    return servers
 
 
 def good_address(value: str) -> str:
@@ -860,7 +774,7 @@ async def _add_waiting(db: AsyncSession, http: httpx.AsyncClient, me: OurKey) ->
 
 async def _fill(db: AsyncSession, http: httpx.AsyncClient, me: OurKey, rng: random.Random) -> None:
     """With room for more neighbours: one this server knows of already, else a paired
-    server that takes part (one looked at a round)."""
+    server that takes part, else one its buoy introduces (one taken up a round)."""
     spare = list(
         await db.scalars(
             select(OpenServer).where(
@@ -889,14 +803,22 @@ async def _fill(db: AsyncSession, http: httpx.AsyncClient, me: OurKey, rng: rand
             return
         except PairingError as exc:
             log.debug("open network: %s", exc)
-    # Nobody else to ask: one from the starting list this server doesn't know yet.
-    listed = [s for s in await _read_starting(db, http) if (s.get("key_id") or "") not in known]
-    if listed:
-        start = rng.choice(listed)
+    # Nobody else to ask: the buoy introduces servers this one doesn't know yet.
+    link = buoy.connected
+    if link is None:
+        return
+    try:
+        introduced = [one for one in await link.introduce() if one.key_id not in known]
+    except buoy.BuoyError as exc:
+        log.debug("open network: the buoy's introductions: %s", exc)
+        return
+    rng.shuffle(introduced)
+    for one in introduced:
         try:
-            await add(db, http, me, start["address"], key_id=start.get("key_id"))
+            await add(db, http, me, buoy.address(link.url, one.key_id), key_id=one.key_id)
+            return
         except PairingError as exc:
-            log.debug("open network: the starting list: %s", exc)
+            log.debug("open network: an introduced server: %s", exc)
 
 
 async def round_(

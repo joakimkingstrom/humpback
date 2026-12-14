@@ -235,15 +235,6 @@ class OpenServerOut(BaseModel):
     sees_us_at: dt.datetime | None = None
 
 
-class StartingListOut(BaseModel):
-    """A list of servers that take part, read once a day while there's nobody else to ask."""
-
-    url: str | None = Field(description="Where it's read from; none: it isn't.")
-    read_at: dt.datetime | None = None
-    servers: int = Field(default=0, description="Servers it listed when last read.")
-    problem: str | None = None
-
-
 class OpenWaitingOut(BaseModel):
     """Buoy addresses given here, waiting for the echo container's next round."""
 
@@ -285,7 +276,6 @@ class OpenNetworkOut(BaseModel):
         default=50_000, description="Requests a day, asked and answered together."
     )
     used_requests: int = Field(default=0, description="Of those, used so far today (UTC).")
-    starting_list: StartingListOut | None = None
 
 
 class CensusOut(BaseModel):
@@ -456,10 +446,6 @@ class MapOut(BaseModel):
 class OpenBudgetIn(BaseModel):
     mb_a_day: int | None = Field(default=None, ge=0, le=100_000)
     requests_a_day: int | None = Field(default=None, ge=0, le=1_000_000)
-
-
-class StartingListIn(BaseModel):
-    url: str | None = Field(default=None, max_length=500)
 
 
 class OpenNetworkIn(BaseModel):

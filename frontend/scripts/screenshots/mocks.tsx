@@ -1073,7 +1073,6 @@ routes.push(
       used_mb: 0,
       requests_a_day: 50000,
       used_requests: 0,
-      starting_list: { url: null, read_at: null, servers: 0, problem: null },
     }),
   ],
   // Settings → Services: how much each was asked in the last 30 days.

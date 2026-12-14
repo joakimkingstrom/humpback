@@ -53,8 +53,6 @@ from humpback.api.schemas import (
     PeerPeopleOut,
     ServerNameIn,
     SharedGigsOut,
-    StartingListIn,
-    StartingListOut,
 )
 from humpback.db.models import AgreedClaim, OpenServer, Peer, PeerGrant, PeerInvite
 from humpback.federation import album_ratings as network_ratings
@@ -883,7 +881,6 @@ async def _open_out(db: DbDep, settings: SettingsDep) -> OpenNetworkOut:
         ).all()
     )
     mb, asks = await open_network.budget(db)
-    start = await open_network.starting_list(db)
     through = await open_network.through_buoy(db)
     network_id = await keys.network_id(db)
     return OpenNetworkOut(
@@ -903,12 +900,6 @@ async def _open_out(db: DbDep, settings: SettingsDep) -> OpenNetworkOut:
         used_mb=round(await open_network.used_today(db) / 1_000_000, 1),
         requests_a_day=asks,
         used_requests=await open_network.requests_today(db),
-        starting_list=StartingListOut(
-            url=start["url"],
-            read_at=start["read_at"],
-            servers=len(start["servers"]),
-            problem=start["problem"],
-        ),
         known=await db.scalar(select(func.count()).select_from(OpenServer)) or 0,
         servers=[
             OpenServerOut(
@@ -1127,21 +1118,6 @@ async def open_budget(
     asks nobody and tells others to try later, until the next day (UTC). 0: none. A half
     left out stays as it is."""
     await open_network.set_budget(db, body.mb_a_day, body.requests_a_day)
-    await db.commit()
-    return await _open_out(db, settings)
-
-
-@router.put("/open/starting-list", response_model=OpenNetworkOut)
-async def open_starting_list(
-    body: StartingListIn, db: DbDep, settings: SettingsDep, _: AdminDep
-) -> OpenNetworkOut:
-    """Where the starting list is read from (none: it isn't): a file listing servers that
-    take part, `{"servers": [{"address": ..., "key_id": ...}]}`, read once a day while this
-    server has room for neighbours and nobody else to ask."""
-    try:
-        await open_network.set_starting_list(db, body.url)
-    except PairingError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     await db.commit()
     return await _open_out(db, settings)
 

@@ -77,6 +77,7 @@ class Hub:
         public = signing.unb64(headers["humpback-key"])
         key_id = signing.key_id(public)
         assert headers["humpback-to"] == "buoy"
+        assert headers["humpback-open"] == "1"  # (it asks to be introduced)
         assert keys.box_signed(
             public,
             signing.unb64(headers["humpback-box-key"]),
@@ -98,7 +99,16 @@ class Hub:
     def route(self, sender: str, message: str | bytes) -> None:
         line = self.lines[sender]
         if isinstance(message, str):
-            look = json.loads(message)["look"]
+            said = json.loads(message)
+            if "introduce" in said:
+                others = [
+                    {**self.keys[key], **({"box": self.forged[key]} if key in self.forged else {})}
+                    for key in self.lines
+                    if key != sender
+                ]
+                line.inbox.put_nowait(json.dumps({"introduced": others[:3]}))
+                return
+            look = said["look"]
             if look in self.lines:
                 found = dict(self.keys[look])
                 if look in self.forged:
@@ -182,6 +192,24 @@ async def test_a_server_that_isnt_there_and_one_whose_keys_dont_hold_together() 
         await asking.look(b.id)
     listening_a.cancel()
     listening_b.cancel()
+
+
+async def test_the_buoy_introduces_others_their_keys_checked() -> None:
+    hub = Hub()
+    a, b, c = made(), made(), made()
+    asking, listening_a = await linked(hub, a)
+    _, listening_b = await linked(hub, b)
+    assert await asking.introduce() != []
+    (met,) = await asking.introduce()  # (never the one asking)
+    assert met.key_id == b.id and met.group == "0123456789abcdef"
+    _, listening_c = await linked(hub, c)
+    hub.forged[b.id] = signing.b64(made().box_public)  # left out: its keys don't hold together
+    assert [one.key_id for one in await asking.introduce()] == [c.id]
+    # Introduced, it can be asked straight away.
+    answer = await asking.ask(c.id, "GET", "/federation/x", "", {}, b"")
+    assert answer.status == 200
+    for listening in (listening_a, listening_b, listening_c):
+        listening.cancel()
 
 
 async def test_says_when_the_server_went_away_between_looking_and_asking() -> None:
@@ -327,9 +355,12 @@ async def test_the_admin_is_told_when_the_network_container_isnt_running(app: Fa
         await db.rollback()
 
 
+@pytest.mark.parametrize("given", [True, False], ids=["address given", "introduced"])
 async def test_a_server_takes_part_through_the_buoy_by_its_network_key_alone(
-    app: FastAPI, plex: FakePlex
+    app: FastAPI, plex: FakePlex, given: bool
 ) -> None:
+    """Another server through the buoy, at the address an admin gives, or introduced by the
+    buoy when there's nobody else to ask."""
     import random
 
     from humpback.federation import open_network
@@ -381,9 +412,10 @@ async def test_a_server_takes_part_through_the_buoy_by_its_network_key_alone(
         # The admin gives its buoy address: the web app can't reach the buoy, so the network
         # container looks it up at its next round.
         at = buoy.address(settings.buoy_url, other.id)
-        given = await owner.post(f"{URL}/open/servers", json={"address": at}, headers=CSRF)
-        assert given.status_code == 200, given.text
-        assert given.json()["waiting"]["addresses"] == [at]
+        if given:
+            put = await owner.post(f"{URL}/open/servers", json={"address": at}, headers=CSRF)
+            assert put.status_code == 200, put.text
+            assert put.json()["waiting"]["addresses"] == [at]
         buoy.connected = here
         async with get_sessionmaker()() as db, open_network.client() as http:
             await open_network.round_(db, http, settings, me, random.Random(1))  # noqa: S311

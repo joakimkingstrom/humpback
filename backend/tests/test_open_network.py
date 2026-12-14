@@ -317,7 +317,6 @@ async def test_its_off_until_an_admin_turns_it_on(app: FastAPI, plex: FakePlex) 
         "on": False, "can": True, "known": 0, "servers": [], "agreed": 0, "established": 0,
         "trial": False, "container": False, "mb_a_day": open_network.MB_A_DAY, "used_mb": 0.0,
         "requests_a_day": open_network.REQUESTS_A_DAY, "used_requests": 0,
-        "starting_list": {"url": None, "read_at": None, "servers": 0, "problem": None},
         # (Through the buoy unless the admin chooses otherwise.)
         "through_buoy": True, "buoy": "buoy.humpback.network",
         "buoy_address": f"buoy://buoy.humpback.network/{(await _me()).id}",
@@ -614,53 +613,6 @@ async def test_an_admin_blocks_a_server_and_can_unblock_it(app: FastAPI, plex: F
     assert (
         await owner.delete(f"{URL}/open/servers/{bad.id}/block", headers=CSRF)
     ).status_code == 404
-
-
-async def test_with_nobody_to_ask_a_server_starts_from_the_starting_list(
-    app: FastAPI, plex: FakePlex
-) -> None:
-    """The starting list is read once a day, only while there's room and nobody else to
-    ask, and a server found there is taken up like any other."""
-    owner, _, _ = await _paired(app, plex)
-    await _on()
-    me = await _me()
-    settings = get_settings()
-    listed = Other("Listed")
-    lists = 0
-
-    class Lister(Other):
-        def handle(self, request: httpx.Request) -> httpx.Response:
-            nonlocal lists
-            if request.url.path == "/start.json":
-                lists += 1
-                return httpx.Response(
-                    200, json={"servers": [listed.told(), {"address": "not one"}], "x": 1}
-                )
-            return super().handle(request)
-
-    publisher = Lister("Publisher", takes_part=False)
-    bad = await owner.put(
-        f"{URL}/open/starting-list",
-        json={"url": "http://publisher.example/start.json"},
-        headers=CSRF,
-    )
-    assert bad.status_code == 422
-    put = await owner.put(
-        f"{URL}/open/starting-list",
-        json={"url": "https://publisher.example/start.json"},
-        headers=CSRF,
-    )
-    assert put.json()["starting_list"]["url"] == "https://publisher.example/start.json"
-    # (Paired servers that take part come first: here, the paired one doesn't.)
-    async with get_sessionmaker()() as db, _net(listed, publisher) as http:
-        await open_network.round_(db, http, settings, me, random.Random(1))  # noqa: S311
-        await open_network.round_(db, http, settings, me, random.Random(2))  # noqa: S311
-    assert lists == 1 and (await _known())["Listed"].neighbour
-    now = (await owner.get(f"{URL}/open")).json()["starting_list"]
-    assert now["servers"] == 1 and now["read_at"] and now["problem"] is None
-    # None again: nothing is read.
-    off = await owner.put(f"{URL}/open/starting-list", json={"url": ""}, headers=CSRF)
-    assert off.json()["starting_list"]["url"] is None
 
 
 async def test_what_this_server_asks_counts_against_the_days_budget(
