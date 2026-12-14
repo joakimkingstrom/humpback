@@ -50,6 +50,7 @@ from humpback.api.schemas import (
     PeerInviteIn,
     PeerInviteOut,
     PeerOut,
+    PeerPeopleOut,
     ServerNameIn,
     SharedGigsOut,
     StartingListIn,
@@ -1253,13 +1254,15 @@ async def pair_with(
 
 @router.patch("/pairings/{peer_id}", response_model=PeerOut)
 async def change_pairing(peer_id: int, body: PeerChange, db: DbDep, _: AdminDep) -> PeerOut:
-    """How many requests an hour the paired server is answered, and how much music each of
-    its people may be sent in a day."""
+    """How many requests an hour the paired server is answered, how much music each of its
+    people may be sent in a day, and whether it may see the names of this server's people."""
     peer = await _peer(db, peer_id)
     if body.requests_per_hour is not None:
         peer.requests_per_hour = body.requests_per_hour
     if body.stream_mb_per_day is not None:
         peer.stream_mb_per_day = body.stream_mb_per_day
+    if body.shows_people is not None:
+        peer.shows_people = body.shows_people
     await db.commit()
     await db.refresh(peer)
     return await _peer_out(db, peer)
@@ -1385,8 +1388,14 @@ async def grant(
     """Share this server's library with one of that server's people, by their name there.
     With at most ten people in all."""
     peer = await _peer(db, peer_id)
+    person = body.person.strip()
+    known = await shared.known_person(http, await keys.ours(db, cipher), peer, person)
+    if known is False:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, f"No one at {peer.name} signs in as {person}."
+        )
     try:
-        row = await serving.share(db, peer_id, body.person, admin.id)
+        row = await serving.share(db, peer_id, person, admin.id)
     except serving.TooMany as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     await db.commit()
@@ -1394,6 +1403,18 @@ async def grant(
     out = _grant_out(row)
     await _tell(db, http, cipher, peer)
     return out
+
+
+@router.get("/pairings/{peer_id}/people", response_model=PeerPeopleOut)
+async def their_people(
+    peer_id: int, db: DbDep, http: HttpDep, cipher: CipherDep, _: AdminDep
+) -> PeerPeopleOut:
+    """The names that server's people sign in with there, to share this library with them by
+    picking: when it shows them to this server (else `listed` is false)."""
+    peer = await _peer(db, peer_id)
+    names = await shared.their_people(http, await keys.ours(db, cipher), peer)
+    await db.commit()
+    return PeerPeopleOut(listed=names is not None, people=names or [])
 
 
 @router.delete("/pairings/{peer_id}/grants/{grant_id}", status_code=status.HTTP_204_NO_CONTENT)

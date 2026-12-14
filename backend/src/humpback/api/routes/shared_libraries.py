@@ -19,7 +19,7 @@ from typing import Annotated, Any, Literal
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse, StreamingResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import own_library
@@ -58,6 +58,30 @@ async def shares(who: FromDep, db: DbDep) -> dict[str, Any]:
             )
         ],
     }
+
+
+@serve.get("/people")
+async def people(who: FromDep, db: DbDep) -> dict[str, Any]:
+    """The names this server's people sign in with, for the asking server's admin to share
+    its library with them by picking: only when an admin here lets that server see them."""
+    if not who.peer.shows_people:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This server doesn't show who's here")
+    names = await db.scalars(
+        select(User.username).order_by(func.lower(User.username)).limit(shared.MOST_PEOPLE)
+    )
+    return {"people": list(names)}
+
+
+@serve.get("/people/known")
+async def person_known(
+    who: FromDep, db: DbDep, name: Annotated[str, Query(min_length=1, max_length=255)]
+) -> dict[str, bool]:
+    """Whether someone here signs in with this name (case aside, as a share is matched), so
+    the asking server's admin can't share with a name nobody has."""
+    found = await db.scalar(
+        select(User.id).where(func.lower(User.username) == name.strip().lower()).limit(1)
+    )
+    return {"known": found is not None}
 
 
 async def _granted(db: AsyncSession, who: Any) -> PeerGrant:

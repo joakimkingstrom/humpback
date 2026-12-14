@@ -1086,6 +1086,9 @@ routes.push(
       { service: 'coverartarchive', requests: 912, bytes: 1_200_000_000, last_at: new Date(Date.now() - 7_200_000).toISOString() },
     ],
   ],
+  // Settings → humpback.network → Sharing: a paired server's people, and who it's shared with.
+  [/^\/api\/federation\/pairings\/1\/people$/, 'GET', () => ({ listed: true, people: ['anna', 'Bob', 'carl'] })],
+  [/^\/api\/federation\/pairings\/1\/grants$/, 'GET', () => []],
   // Settings → humpback.network → General: this server, and those it's paired with.
   [
     /^\/api\/federation$/,

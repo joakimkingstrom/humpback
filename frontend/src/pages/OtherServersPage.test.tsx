@@ -64,7 +64,16 @@ function serve(reachable = true, hasLibrary = false, peer: object = away, open =
       if (call === 'POST /api/federation/pairings')
         return json({ detail: 'The server that answered has another key than the link names.' }, 422)
       if (call === 'POST /api/federation/pairings/7/hello') return json({ ok: true, detail: 'Away knows this server as Home.' })
-      if (call === 'PATCH /api/federation/pairings/7') return json({ ...away, requests_per_hour: body.requests_per_hour })
+      if (call === 'PATCH /api/federation/pairings/7') {
+        if (body.shows_people != null) state.peers = [{ ...(state.peers[0] as object), shows_people: body.shows_people }]
+        return json({ ...away, requests_per_hour: body.requests_per_hour })
+      }
+      if (call === 'GET /api/federation/pairings/7/people')
+        return json(
+          (peer as { listsPeople?: boolean }).listsPeople
+            ? { listed: true, people: ['anna', 'Bob', 'carl'] }
+            : { listed: false, people: [] },
+        )
       const changed = call.match(/^PUT \/api\/federation\/pairings\/7\/exchange\/(\w+)$/)
       if (changed) {
         const kinds = (state.peers[0] as { exchange: { kind: string }[] }).exchange.map((was) => {
@@ -188,6 +197,7 @@ it('checks, limits and ends a pairing', async () => {
     expect(calls.find((c) => c.call === 'PATCH /api/federation/pairings/7')?.body).toEqual({
       requests_per_hour: 60,
       stream_mb_per_day: null,
+      shows_people: null,
     }),
   )
 
@@ -229,6 +239,7 @@ it('shares the library with a named person at a paired server, and stops', async
     expect(calls.find((c) => c.call === 'PATCH /api/federation/pairings/7')?.body).toEqual({
       requests_per_hour: null,
       stream_mb_per_day: 500,
+      shows_people: null,
     }),
   )
 
@@ -397,4 +408,24 @@ it('says how taking from a paired server is doing, also while it’s closed', as
     cleanup()
     vi.unstubAllGlobals()
   }
+})
+
+it('picks someone at a paired server that shows who’s there, and shows who’s here only once allowed', async () => {
+  const calls = serve(true, true, { ...away, exchange: [], listsPeople: true })
+  // Picked from its names, less those it's shared with already (anna).
+  const pick = await screen.findByRole('button', { name: 'Someone at Away to share with' })
+  expect(screen.queryByLabelText('Someone at Away to share with', { selector: 'input' })).not.toBeInTheDocument()
+  fireEvent.click(pick)
+  expect(screen.queryByRole('option', { name: 'anna' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('option', { name: 'Bob' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+  await waitFor(() => expect(calls.find((c) => c.call === 'POST /api/federation/pairings/7/grants')?.body).toEqual({ person: 'Bob' }))
+
+  // Its own people's names are shown to it only once switched on here.
+  const shows = screen.getByRole('switch', { name: 'Show it who has an account here' })
+  expect(shows).toHaveAttribute('aria-checked', 'false')
+  fireEvent.click(shows)
+  await waitFor(() =>
+    expect(calls.find((c) => c.body && (c.body as { shows_people?: boolean }).shows_people)?.body).toMatchObject({ shows_people: true }),
+  )
 })

@@ -49,6 +49,11 @@ class Away:
         router.delete(f"{self.address}/federation/pairing").mock(side_effect=self._signed)
         router.post(f"{self.address}/federation/key").mock(side_effect=self._signed)
         router.post(f"{self.address}/federation/shares/changed").mock(side_effect=self._signed)
+        # Who's there: shown when `shows` (as its admin chose), and asked about by name.
+        self.people = ["anna", "Bob", "carl"]
+        self.shows = False
+        router.get(f"{self.address}/federation/people").mock(side_effect=self._signed)
+        router.get(f"{self.address}/federation/people/known").mock(side_effect=self._signed)
 
     @property
     def id(self) -> str:
@@ -139,6 +144,13 @@ class Away:
         self.asked.append((request.method, request.url.path, body))
         if request.url.path.endswith("/hello"):
             return httpx.Response(200, json={"name": "Away", "you": "Home", "may": []})
+        if request.url.path.endswith("/people"):
+            if not self.shows:
+                return httpx.Response(403, json={"detail": "This server doesn't show who's here"})
+            return httpx.Response(200, json={"people": self.people})
+        if request.url.path.endswith("/people/known"):
+            name = request.url.params["name"].strip().lower()
+            return httpx.Response(200, json={"known": name in {p.lower() for p in self.people}})
         if request.url.path.endswith("/key"):
             assert keys.follows(self.home, unb64(body["key"]), body["proof"])
             self.home = unb64(body["key"])

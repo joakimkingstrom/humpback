@@ -5,6 +5,7 @@ import {
   useEndPairing,
   useFederation,
   useLimitPairing,
+  usePeerPeople,
   useMakePeerInvite,
   usePairWith,
   useRemovePeerInvite,
@@ -26,6 +27,7 @@ import { OpenSaidCard } from '../components/OpenSaidCard'
 import { OpenTextsCard } from '../components/OpenTextsCard'
 import { SharedGigsCard } from '../components/SharedGigsCard'
 import { OpenNetworkCard } from '../components/OpenNetworkCard'
+import { Select } from '../components/Select'
 import { SwitchRow } from '../components/Switch'
 import { ToCopy } from '../components/ToCopy'
 import { Badge, Button, Card, Columns, FoldChevron, Help, Notice, Spinner } from '../components/ui'
@@ -206,6 +208,7 @@ function Sharing({ peer, full }: { peer: Peer; full: boolean }) {
   const stop = useStopSharing()
   const limit = useLimitPairing()
   const [ask, asking] = useConfirm()
+  const theirs = usePeerPeople(peer.id)
   const [person, setPerson] = useState('')
   const [perDay, setPerDay] = useState<string | null>(null)
   const typed = perDay ?? String(peer.stream_mb_per_day)
@@ -252,17 +255,36 @@ function Sharing({ peer, full }: { peer: Peer; full: boolean }) {
           if (name) share.mutate({ id: peer.id, person: name }, { onSuccess: () => setPerson('') })
         }}
       >
-        <label className="min-w-0 flex-1">
-          <span className="mb-1 block text-muted">Their name at {peer.name} (what they sign in with there)</span>
-          <input
-            value={person}
-            onChange={(e) => setPerson(e.target.value)}
-            maxLength={255}
-            placeholder="anna"
-            aria-label={`Someone at ${peer.name} to share with`}
-            className={`w-full ${fieldClass}`}
-          />
-        </label>
+        {theirs.data?.listed ? (
+          // (It shows who's there: picked, not typed.)
+          <div className="min-w-0 flex-1">
+            <span className="mb-1 block text-muted">Someone at {peer.name}</span>
+            <Select
+              value={person}
+              options={[
+                { value: '', label: 'Choose someone' },
+                ...theirs.data.people
+                  .filter((name) => !people.data?.some((p) => p.person.toLowerCase() === name.toLowerCase()))
+                  .map((name) => ({ value: name, label: name })),
+              ]}
+              onChange={setPerson}
+              label={`Someone at ${peer.name} to share with`}
+              className="w-full"
+            />
+          </div>
+        ) : (
+          <label className="min-w-0 flex-1">
+            <span className="mb-1 block text-muted">Their name at {peer.name} (what they sign in with there)</span>
+            <input
+              value={person}
+              onChange={(e) => setPerson(e.target.value)}
+              maxLength={255}
+              placeholder="anna"
+              aria-label={`Someone at ${peer.name} to share with`}
+              className={`w-full ${fieldClass}`}
+            />
+          </label>
+        )}
         <Button type="submit" busy={share.isPending} disabled={!name || /[\s@"\\]/.test(name) || full}>
           Share
         </Button>
@@ -580,6 +602,13 @@ function Paired({ peer, canShare, full }: { peer: Peer; canShare: boolean; full:
               </Button>
             )}
           </form>
+          <SwitchRow
+            label="Show it who has an account here"
+            help={`Lets ${peer.name} pick from the names your people sign in with, when it shares its library with them, instead of typing them. Off, it can still ask whether a name it was given is here, and nothing else.`}
+            on={peer.shows_people ?? false}
+            onChange={(on) => limit.mutate({ id: peer.id, showsPeople: on })}
+            disabled={limit.isPending}
+          />
           {canShare && <Exchanges peer={peer} />}
           {canShare && <Sharing peer={peer} full={full} />}
         </>

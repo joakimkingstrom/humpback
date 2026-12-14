@@ -69,6 +69,10 @@ class Peer(Base):
     requests_per_hour: Mapped[int] = mapped_column(default=600, server_default="600")
     # What each of its people may stream from here in a day, in megabytes (0: nothing).
     stream_mb_per_day: Mapped[int] = mapped_column(default=2000, server_default="2000")
+    # It may see the names this server's people sign in with, to share its library with
+    # them by picking (off until an admin turns it on). Asking whether a name is here it
+    # always may.
+    shows_people: Mapped[bool] = mapped_column(default=False, server_default="false")
     created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
     key_changed_at: Mapped[dt.datetime | None]
     last_heard_at: Mapped[dt.datetime | None]  # a signed request of theirs

@@ -9439,8 +9439,8 @@ export interface paths {
         head?: never;
         /**
          * Change Pairing
-         * @description How many requests an hour the paired server is answered, and how much music each of
-         *     its people may be sent in a day.
+         * @description How many requests an hour the paired server is answered, how much music each of its
+         *     people may be sent in a day, and whether it may see the names of this server's people.
          */
         patch: operations["change_pairing_api_federation_pairings__peer_id__patch"];
         trace?: never;
@@ -9531,6 +9531,27 @@ export interface paths {
          *     With at most ten people in all.
          */
         post: operations["grant_api_federation_pairings__peer_id__grants_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/federation/pairings/{peer_id}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Their People
+         * @description The names that server's people sign in with there, to share this library with them by
+         *     picking: when it shows them to this server (else `listed` is false).
+         */
+        get: operations["their_people_api_federation_pairings__peer_id__people_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -17868,6 +17889,11 @@ export interface components {
              * @description 0: no music is sent.
              */
             stream_mb_per_day?: number | null;
+            /**
+             * Shows People
+             * @description Let it see the names this server's people sign in with.
+             */
+            shows_people?: boolean | null;
         };
         /** PeerExchangeIn */
         PeerExchangeIn: {
@@ -18023,6 +18049,12 @@ export interface components {
              */
             stream_mb_per_day: number;
             /**
+             * Shows People
+             * @description It may see the names this server's people sign in with (to share its library with them by picking).
+             * @default false
+             */
+            shows_people: boolean;
+            /**
              * Created At
              * Format: date-time
              */
@@ -18054,6 +18086,19 @@ export interface components {
              * @description What the two servers give each other, kind by kind.
              */
             exchange?: components["schemas"]["PeerExchangeOut"][];
+        };
+        /**
+         * PeerPeopleOut
+         * @description The names a paired server's people sign in with there, when it shows them.
+         */
+        PeerPeopleOut: {
+            /**
+             * Listed
+             * @description It shows them (else: the names have to be typed).
+             */
+            listed: boolean;
+            /** People */
+            people: string[];
         };
         /** PersonPermissionOut */
         PersonPermissionOut: {
@@ -40788,6 +40833,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PeerGrantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    their_people_api_federation_pairings__peer_id__people_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                peer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeerPeopleOut"];
                 };
             };
             /** @description Validation Error */

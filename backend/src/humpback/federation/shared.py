@@ -29,6 +29,7 @@ import re
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 import httpx
 from pydantic import BaseModel, Field, ValidationError
@@ -72,6 +73,7 @@ FRIENDS = (SECTION, HIDDEN)
 # recording id to tell.
 SAME_LENGTH_MS = 3000
 MOST_LIBRARIES = 10
+MOST_PEOPLE = 5000  # names a paired server shows, at most
 CHUNK = 1000
 MOST_ITEMS = 2_000_000  # (a catalogue past this isn't a friend's library)
 _SHA1 = r"^[0-9a-f]{40}$"
@@ -179,6 +181,37 @@ def _said(answer: httpx.Response) -> str | None:
     except ValueError, AttributeError:
         return None
     return str(detail)[:300] if isinstance(detail, str) else None
+
+
+# --- who's there -------------------------------------------------------------------------------
+
+
+async def their_people(http: httpx.AsyncClient, me: OurKey, peer: Peer) -> list[str] | None:
+    """The names a paired server's people sign in with there, when it shows them to this
+    server (None: it doesn't, or couldn't be asked)."""
+    try:
+        said = await _get(http, me, peer, "/federation/people")
+    except PairingError:
+        return None
+    people = said.get("people") if isinstance(said, dict) else None
+    if not isinstance(people, list):
+        return None
+    return sorted({str(p)[:255] for p in people if isinstance(p, str) and p}, key=str.lower)[
+        :MOST_PEOPLE
+    ]
+
+
+async def known_person(http: httpx.AsyncClient, me: OurKey, peer: Peer, name: str) -> bool | None:
+    """Whether someone at a paired server signs in with this name there (None: it couldn't
+    be asked, or doesn't say: a server from before it could)."""
+    try:
+        said = await _get(
+            http, me, peer, "/federation/people/known", query=urlencode({"name": name})
+        )
+    except PairingError:
+        return None
+    known = said.get("known") if isinstance(said, dict) else None
+    return known if isinstance(known, bool) else None
 
 
 # --- offers, accepting and leaving ----------------------------------------------------------

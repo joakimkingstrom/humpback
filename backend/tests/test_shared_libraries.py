@@ -67,6 +67,40 @@ async def _get(away: Away, path: str, query: str = "", person: str | None = None
 # --- the app shares its library -------------------------------------------------------------
 
 
+async def test_who_is_there_is_shown_only_when_allowed_and_names_are_checked(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    owner, _, _ = await _library(app, plex, folder)
+    away, peer = await _pair(owner, plex)
+    plex.router.post(f"{away.address}/federation/shares/changed").mock(side_effect=away._signed)
+    pairing = f"{URL}/pairings/{peer}"
+
+    # Asked here: the names are shown to it only once an admin says so ...
+    assert (await _get(away, "/federation/people")).status_code == 403
+    assert (await owner.get(URL)).json()["peers"][0]["shows_people"] is False
+    changed = await owner.patch(pairing, json={"shows_people": True}, headers=CSRF)
+    assert changed.status_code == 200 and changed.json()["shows_people"] is True
+    assert (await _get(away, "/federation/people")).json() == {"people": ["owner"]}
+    # ... and whether a name is here it may always ask (case aside).
+    assert (await _get(away, "/federation/people/known", "name=OWNER")).json() == {"known": True}
+    assert (await _get(away, "/federation/people/known", "name=nobody")).json() == {"known": False}
+
+    # Asked of it: its names, when it shows them.
+    assert (await owner.get(f"{pairing}/people")).json() == {"listed": False, "people": []}
+    away.shows = True
+    assert (await owner.get(f"{pairing}/people")).json() == {
+        "listed": True,
+        "people": ["anna", "Bob", "carl"],
+    }
+    # A name nobody has there isn't shared with.
+    typo = await owner.post(f"{pairing}/grants", json={"person": "ana"}, headers=CSRF)
+    assert typo.status_code == 422 and typo.json()["detail"] == "No one at Away signs in as ana."
+    made = await owner.post(f"{pairing}/grants", json={"person": "BOB"}, headers=CSRF)
+    assert made.status_code == 201 and made.json()["person"] == "BOB"
+
+
 async def test_a_library_is_shared_with_a_named_person(
     app: FastAPI,
     plex: FakePlex,
@@ -179,6 +213,7 @@ async def test_a_library_is_shared_with_ten_people_at_most(
     owner, _, _ = await _library(app, plex, folder)
     away, peer = await _pair(owner, plex)
     plex.router.post(f"{away.address}/federation/shares/changed").mock(side_effect=away._signed)
+    away.people = [f"friend{n}" for n in range(11)]
     grants = f"{URL}/pairings/{peer}/grants"
     for n in range(10):
         made = await owner.post(grants, json={"person": f"friend{n}"}, headers=CSRF)

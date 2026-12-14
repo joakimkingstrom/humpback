@@ -33,14 +33,24 @@ export const useEndPairing = () =>
 
 /** A pairing's limits: requests an hour, and megabytes of music a day for each of its people. */
 export const useLimitPairing = () =>
-  useChange(({ id, perHour, mbPerDay }: { id: number; perHour?: number; mbPerDay?: number }) =>
+  useChange(({ id, perHour, mbPerDay, showsPeople }: { id: number; perHour?: number; mbPerDay?: number; showsPeople?: boolean }) =>
     unwrap(
       api.PATCH('/api/federation/pairings/{peer_id}', {
         params: { path: { peer_id: id } },
-        body: { requests_per_hour: perHour ?? null, stream_mb_per_day: mbPerDay ?? null },
+        body: { requests_per_hour: perHour ?? null, stream_mb_per_day: mbPerDay ?? null, shows_people: showsPeople ?? null },
       }),
     ),
   )
+
+/** The names a paired server's people sign in with there, when it shows them to this one
+ * (`listed` false: they're typed instead). */
+export function usePeerPeople(peerId: number) {
+  return useQuery({
+    queryKey: ['federation', 'people', peerId],
+    queryFn: () => unwrap(api.GET('/api/federation/pairings/{peer_id}/people', { params: { path: { peer_id: peerId } } })),
+    staleTime: 60_000,
+  })
+}
 
 /** What a paired server and this one give each other besides their libraries (the sound analysis;
  * similar artists, styles, moods and popularity): take it from that server or not (what it gave

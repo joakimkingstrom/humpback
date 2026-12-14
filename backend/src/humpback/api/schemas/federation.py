@@ -54,6 +54,11 @@ class PeerOut(BaseModel):
     stream_mb_per_day: int = Field(
         description="What each of its people may be sent of this server's music in a day, in MB."
     )
+    shows_people: bool = Field(
+        default=False,
+        description="It may see the names this server's people sign in with (to share its "
+        "library with them by picking).",
+    )
     created_at: dt.datetime
     key_changed_at: dt.datetime | None
     last_heard_at: dt.datetime | None = Field(description="Its last signed request here.")
@@ -95,6 +100,9 @@ class PeerChange(BaseModel):
     stream_mb_per_day: int | None = Field(
         default=None, ge=0, le=1_000_000, description="0: no music is sent."
     )
+    shows_people: bool | None = Field(
+        default=None, description="Let it see the names this server's people sign in with."
+    )
 
 
 class FederationOut(BaseModel):
@@ -113,6 +121,13 @@ class FederationOut(BaseModel):
     )
     most_people: int = Field(description="The most it can be shared with.")
     has_library: bool = Field(description="There's a library of this server's own to share.")
+
+
+class PeerPeopleOut(BaseModel):
+    """The names a paired server's people sign in with there, when it shows them."""
+
+    listed: bool = Field(description="It shows them (else: the names have to be typed).")
+    people: list[str]
 
 
 class ServerNameIn(BaseModel):
