@@ -12,7 +12,6 @@ import { Segmented } from '../components/Segmented'
 import { ArtworkSummaryCard } from '../components/FileArtwork'
 import { PlexSync } from '../components/PlexSync'
 import { PlexFiles } from '../components/PlexFiles'
-import { CoverTags } from '../components/CoverTags'
 import { UnknownFiles } from '../components/UnknownFiles'
 import { useFilesSummary } from '../api/files'
 import { Button, Card, Chip, Columns, Notice, Spinner } from '../components/ui'
@@ -608,19 +607,6 @@ export function PhoneCard() {
           icon.
         </p>
       </div>
-    </Card>
-  )
-}
-
-export function CoverTagsCard({ libraryId }: { libraryId: number }) {
-  const summary = useFilesSummary(libraryId)
-  if (!summary.data?.mapped || !summary.data.files) return null
-  return (
-    <Card
-      help="For tracks found to be covers of someone else’s (Settings → Services → Music), write whose track it is into the files: the “Original artist” tag, which Picard and many players show. Only files that say something else are changed, and the whole run can be undone."
-      title="Covers"
-    >
-      <CoverTags libraryId={libraryId} canWrite={summary.data.tag_editing} />
     </Card>
   )
 }

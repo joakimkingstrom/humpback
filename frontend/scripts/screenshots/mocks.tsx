@@ -1052,6 +1052,34 @@ routes.push(
       }
     },
   ],
+  // Edit → Tags → History: what's been written to the files.
+  [
+    /^\/api\/libraries\/1\/files\/changes$/,
+    'GET',
+    () => {
+      const at = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString()
+      const set = (id: number, description: string, h: number, total: number, user = 'Alex') => ({
+        id,
+        kind: 'edit',
+        description,
+        status: 'applied',
+        error: null,
+        user,
+        created_at: at(h),
+        applied_at: at(h),
+        total,
+        counts: { applied: total },
+        undoable: total,
+        changes: [],
+      })
+      return [
+        { ...set(31, 'Written automatically: genres, labels, release dates (412 files)', 2, 1036), user: null },
+        set(30, `${MUSIC[0].artist} · ${MUSIC[0].title}: MusicBrainz release`, 26, 84),
+        set(29, 'Original artists of covers', 50, 7),
+        set(28, `Lyrics for ${MUSIC[3].title}`, 75, 11),
+      ]
+    },
+  ],
 )
 {
   // Settings → Metadata: what's taken in, and what's written into the files.

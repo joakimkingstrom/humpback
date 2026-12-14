@@ -33,7 +33,6 @@ import { SettingsSearch } from '../components/SettingsNav'
 import { SharingSettings } from '../components/SharingSettings'
 import { ShortcutSettings } from '../components/ShortcutSettings'
 import { SpotifyAppCard } from '../components/SpotifyAppCard'
-import { TagHistory } from '../components/TagEditor'
 import { TicketmasterKeyCard } from '../components/TicketmasterKeyCard'
 import { TidalCard } from '../components/TidalCard'
 import { Card, Columns, Notice, PageTitle, Spinner } from '../components/ui'
@@ -62,18 +61,9 @@ import { NetworkLogo } from '../components/NetworkLogo'
 import { OtherServersPage, SharingPage } from './OtherServersPage'
 import { PlaylistImagesPage } from './PlaylistImagesPage'
 import { ProfilePage } from './ProfilePage'
-import { FoldersCard, PicturesCard, PicturesToDiskCard } from './FoldersPage'
+import { FoldersCard, PicturesCard } from './FoldersPage'
 import { AvailableServers, ConnectedServer, FromPlexCard, ImportEntry, OwnFolderCard } from './LibrariesPage'
-import {
-  AddFonts,
-  ArtworkCard,
-  CoverTagsCard,
-  FanartKeyCard,
-  LibrarySettings,
-  OfferedFonts,
-  PlexSyncCard,
-  UnknownFilesCard,
-} from './SettingsPage'
+import { AddFonts, ArtworkCard, FanartKeyCard, LibrarySettings, OfferedFonts, PlexSyncCard, UnknownFilesCard } from './SettingsPage'
 import { Appearance, Fades, Playing, PlayLayout, Radios } from './SettingsTabs'
 import { SonicPart } from './SonicPage'
 import { TailscalePage } from './TailscalePage'
@@ -125,27 +115,26 @@ function Unknown() {
   return <UnknownFilesCard libraryId={active.id} />
 }
 
+/** Common → Library → Tools: the covers in the files, and logo packs. (What changes the
+ * files' tags, pictures to disk and the history are in the tag editor: Library → Edit → Tags.) */
 function Tools() {
   const { active } = useActiveLibrary()
-  const admin = Boolean(useMe().data?.is_admin)
   if (!active) return null
   return (
     <Stack>
-      {admin && <PicturesToDiskCard />}
-      <Columns left={<ArtworkCard libraryId={active.id} />} right={<CoverTagsCard libraryId={active.id} />} />
-      <Card help="The artist logos you’ve picked, to move to another server or to share." title="Logo packs">
-        <div className={`${cardGrid} gap-6`}>
-          <LogoPackImport libraryId={active.id} plain />
-          <LogoPackExport libraryId={active.id} plain />
-        </div>
-      </Card>
+      <Columns
+        left={<ArtworkCard libraryId={active.id} />}
+        right={
+          <Card help="The artist logos you’ve picked, to move to another server or to share." title="Logo packs">
+            <div className="space-y-6">
+              <LogoPackImport libraryId={active.id} plain />
+              <LogoPackExport libraryId={active.id} plain />
+            </div>
+          </Card>
+        }
+      />
     </Stack>
   )
-}
-
-function History() {
-  const { active } = useActiveLibrary()
-  return active ? <TagHistory libraryId={active.id} /> : null
 }
 
 /** Common → Users & access: the people here, then what they may ask for and whether
@@ -280,7 +269,6 @@ const VIEWS: Record<string, () => ReactNode> = {
   'common/library/unknown': () => <Unknown />,
   'common/library/tuning': () => <LibrarySettings />,
   'common/library/tools': () => <Tools />,
-  'common/library/history': () => <History />,
   'common/sonic/general': () => <SonicPart part="general" />,
   'common/sonic/training': () => <SonicPart part="training" />,
   'common/sonic/dials': () => <SonicPart part="dials" />,

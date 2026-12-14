@@ -204,16 +204,22 @@ export function TagHistory({
   album,
   artist,
   collapsible,
+  empty = false,
 }: {
   libraryId: number
   album?: number
   artist?: number
   /** Closed until opened, remembered under this name (see Card). */
   collapsible?: string
+  /** Say so when nothing's been edited (else it's left out), and wait visibly. */
+  empty?: boolean
 }) {
   const history = useTagHistory(libraryId, album !== undefined ? { album } : { artist })
   const undo = useUndoTags(libraryId)
   const [picked, setPicked] = useState<Set<number>>(new Set())
+  if (empty && history.isPending) return <Spinner />
+  if (empty && history.isError) return <Notice tone="error">{errorMessage(history.error)}</Notice>
+  if (empty && history.data?.length === 0) return <Notice>Nothing’s been written to the files from here yet.</Notice>
   if (history.isPending || history.isError || history.data.length === 0) return null
   const toggle = (id: number) =>
     setPicked((p) => {
@@ -270,7 +276,8 @@ export function TagHistory({
                   <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
                     <span className="font-medium">{set.description}</span>
                     <span className="text-xs text-muted">
-                      {set.user ?? 'someone'} · {formatRelative(set.created_at)}
+                      {set.user ?? (set.description.startsWith('Written automatically') ? 'Humpback' : 'someone')} ·{' '}
+                      {formatRelative(set.created_at)}
                     </span>
                     <span className="ml-auto flex items-center gap-2">
                       <span className="text-xs text-muted tabular-nums">

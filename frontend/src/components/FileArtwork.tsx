@@ -243,7 +243,7 @@ export function ArtworkSummaryCard({ libraryId, canWrite }: { libraryId: number;
           ) : (
             <p className="text-xs text-muted">Allow changing files (above) to shrink them.</p>
           ))}
-        {shrink.isSuccess && <Notice>Shrinking in the background: follow it in the tag history.</Notice>}
+        {shrink.isSuccess && <Notice>Shrinking in the background: follow it in Edit → Tags → History.</Notice>}
         {shrink.isError && <Notice tone="error">{errorMessage(shrink.error)}</Notice>}
         <p className="text-xs text-muted">Album pages show each album's covers, and can embed or save them.</p>
       </div>

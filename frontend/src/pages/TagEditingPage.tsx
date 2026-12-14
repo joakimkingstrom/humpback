@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { errorMessage } from '../api/client'
 import {
   bulk,
@@ -15,6 +15,11 @@ import {
 } from '../api/files'
 import { folderKey, type EditorFolder } from '../api/editor'
 import { ChosenTags } from '../components/EditTagsDialog'
+import { CoverTagsDialog } from '../components/CoverTags'
+import { MenuButton, type MenuItem } from '../components/Menu'
+import { PicturesToDiskDialog } from '../components/PicturesToDisk'
+import { TagHistory } from '../components/TagEditor'
+import { useMe } from '../api/hooks'
 import { Dialog } from '../components/Dialog'
 import { FolderTree } from '../components/FolderTree'
 import { Segmented } from '../components/Segmented'
@@ -25,7 +30,7 @@ import { Artwork } from '../components/library'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
 import { Badge, Button, Notice, Spinner } from '../components/ui'
-import { buttonClass, fieldClass, fieldFrame } from '../components/looks'
+import { fieldClass, fieldFrame } from '../components/looks'
 import { useLibrary } from '../components/useLibrary'
 import { formatCount, formatRelative } from '../format'
 import { storedTemplate, storeTemplate } from '../renameTemplate'
@@ -53,14 +58,17 @@ const FIELD_NAMES: Record<string, string> = {
   genre: 'genre',
 }
 
-type Action = 'musicbrainz' | 'rename' | 'lyrics' | 'duplicates' | 'quality'
+type Action = 'musicbrainz' | 'rename' | 'lyrics' | 'duplicates' | 'quality' | 'pictures' | 'covers'
 
-/** Library → Edit → Tags (server owners): albums whose files need a look, fixed in bulk. */
+/** Library → Edit → Tags (server owners): the files' tags, chosen by album or folder and
+ * edited; its History (/library/edit/tags/history) beside it, and the Tools for the whole
+ * library in a menu. */
 export function TagEditingPage() {
   const { active, blocker } = useLibrary()
+  const history = useLocation().pathname.replace(/\/$/, '').endsWith('/history')
   if (blocker) return blocker
   if (!active!.is_owner) return <Notice>Only the server's owner can edit its files' tags.</Notice>
-  return <TagEditing libraryId={active!.id} />
+  return history ? <TagEditingHistory libraryId={active!.id} /> : <TagEditing libraryId={active!.id} />
 }
 
 function TagEditing({ libraryId }: { libraryId: number }) {
@@ -154,22 +162,12 @@ function TagEditing({ libraryId }: { libraryId: number }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        <Link to="/library/edit/lyrics" className={buttonClass('secondary', 'sm')}>
-          Lyrics for the whole library
-        </Link>
-        <Button size="sm" onClick={() => setAction('duplicates')}>
-          Duplicate files
-        </Button>
-        <Button size="sm" onClick={() => setAction('quality')}>
-          Sound quality (beta)
-        </Button>
-      </div>
+      <Top tab="tags" onTool={setAction} />
       {!canWrite && (
         <Notice tone="warn">
           Writing to the files is off, so you can look but not fix. Turn on tag editing on{' '}
-          <Link to="/settings/common/library/scans" className="underline">
-            Settings → Library → Scans
+          <Link to="/settings/common/library/folders" className="underline">
+            Settings → Library → Folders
           </Link>
           .
         </Notice>
@@ -344,6 +342,56 @@ function TagEditing({ libraryId }: { libraryId: number }) {
       )}
       {action === 'quality' && <SoundQualityDialog libraryId={libraryId} onClose={() => setAction(null)} />}
       {action === 'duplicates' && <DuplicatesDialog libraryId={libraryId} canWrite={canWrite} onClose={() => setAction(null)} />}
+      {action === 'pictures' && <PicturesToDiskDialog onClose={() => setAction(null)} />}
+      {action === 'covers' && <CoverTagsDialog libraryId={libraryId} canWrite={canWrite} onClose={() => setAction(null)} />}
+    </div>
+  )
+}
+
+type Tool = 'duplicates' | 'quality' | 'pictures' | 'covers'
+
+/** Above the editor and its history: which of the two, and the Tools for the whole library. */
+function Top({ tab, onTool }: { tab: 'tags' | 'history'; onTool: (tool: Tool) => void }) {
+  const navigate = useNavigate()
+  const admin = Boolean(useMe().data?.is_admin)
+  const tools: MenuItem[] = [
+    { label: 'Lyrics for the whole library', to: '/library/edit/lyrics' },
+    { label: 'Duplicate files', onSelect: () => onTool('duplicates') },
+    { label: 'Sound quality (beta)', onSelect: () => onTool('quality') },
+    { label: 'Original artists of covers', onSelect: () => onTool('covers') },
+    ...(admin ? [{ label: 'Pictures to disk', onSelect: () => onTool('pictures') }] : []),
+  ]
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <Segmented
+        label="Show"
+        size="sm"
+        value={tab}
+        onChange={(t) => navigate(t === 'history' ? '/library/edit/tags/history' : '/library/edit/tags')}
+        options={[
+          ['tags', 'Editor'],
+          ['history', 'History'],
+        ]}
+        tips={{ history: 'Everything written to the files, newest first: each edit can be undone, as a whole or change by change.' }}
+      />
+      <MenuButton label="Tools" items={tools} />
+    </div>
+  )
+}
+
+/** Library → Edit → Tags → History: every edit written to the files. */
+function TagEditingHistory({ libraryId }: { libraryId: number }) {
+  const [action, setAction] = useState<Tool | null>(null)
+  const summary = useFilesSummary(libraryId)
+  const canWrite = Boolean(summary.data?.tag_editing)
+  return (
+    <div className="space-y-4">
+      <Top tab="history" onTool={setAction} />
+      <TagHistory libraryId={libraryId} empty />
+      {action === 'quality' && <SoundQualityDialog libraryId={libraryId} onClose={() => setAction(null)} />}
+      {action === 'duplicates' && <DuplicatesDialog libraryId={libraryId} canWrite={canWrite} onClose={() => setAction(null)} />}
+      {action === 'pictures' && <PicturesToDiskDialog onClose={() => setAction(null)} />}
+      {action === 'covers' && <CoverTagsDialog libraryId={libraryId} canWrite={canWrite} onClose={() => setAction(null)} />}
     </div>
   )
 }

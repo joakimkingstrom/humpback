@@ -161,8 +161,8 @@ function Results({
       <Notice>
         Moving {formatCount(moved)} {moved === 1 ? 'file' : 'files'} into .humpback-duplicates. Delete that folder when you're sure, or undo
         from the edit history on{' '}
-        <Link to="/settings/common/library/history" className="underline">
-          Settings → Library → Tag history
+        <Link to="/library/edit/tags/history" className="underline">
+          Edit → Tags → History
         </Link>
         .
       </Notice>

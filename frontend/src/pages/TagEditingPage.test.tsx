@@ -155,6 +155,25 @@ beforeEach(() => {
           },
           201,
         )
+      case '/api/libraries/1/files/changes':
+        return json([
+          {
+            id: 7,
+            kind: 'edit',
+            description: 'Written automatically: genres (2 files)',
+            status: 'applied',
+            error: null,
+            user: 'me',
+            created_at: new Date().toISOString(),
+            applied_at: new Date().toISOString(),
+            total: 2,
+            counts: { applied: 2 },
+            undoable: 2,
+            changes: [],
+          },
+        ])
+      case '/api/libraries/1/files/cover-tags/preview':
+        return json({ changes: 0, files: [] })
       case '/api/libraries/1/files/editor/folders':
         return url.searchParams.get('folder_id')
           ? json({ folders: [{ folder_id: 1, path: 'Radiohead', name: 'Radiohead', files: 2, read_only: false }], files: 0 })
@@ -328,6 +347,48 @@ describe('Tag editing', () => {
     expect(body.changes).toHaveLength(5)
     const chosen = fetchMock.mock.calls.find(([r]) => new URL((r as Request).url).pathname.endsWith('/editor/selection'))!
     expect(await (chosen[0] as Request).clone().json()).toEqual({ folders: [{ folder_id: 1, path: 'Radiohead', deep: true }] })
+  })
+
+  it('has the tools for the whole library in a menu, and the history beside the editor', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={['/library/edit/tags']}>
+          <Routes>
+            <Route path="/library/edit/tags" element={<TagEditingPage />} />
+            <Route path="/library/edit/tags/history" element={<TagEditingPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Tools' }))
+    const menu = screen.getByRole('menu')
+    await vi.waitFor(() =>
+      expect(
+        within(menu)
+          .getAllByRole('menuitem')
+          .map((m) => m.textContent),
+      ).toEqual([
+        'Lyrics for the whole library',
+        'Duplicate files',
+        'Sound quality (beta)',
+        'Original artists of covers',
+        'Pictures to disk', // (admins)
+      ]),
+    )
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Original artists of covers' }))
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    const covers = screen.getByRole('dialog', { name: 'Original artists of covers' })
+    fireEvent.click(within(covers).getByRole('button', { name: 'Check what would change' }))
+    expect(await within(covers).findByText(/already name their original artists/)).toBeInTheDocument()
+    fireEvent.click(within(covers).getByRole('button', { name: /close/i }))
+
+    // The history: every edit written to the files, at its own address.
+    fireEvent.click(screen.getByRole('button', { name: 'History' }))
+    expect(await screen.findByText('Written automatically: genres (2 files)')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Tags' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tools' })).toBeInTheDocument()
+    const asked = fetchMock.mock.calls.map(([r]) => new URL((r as Request).url)).find((u) => u.pathname.endsWith('/files/changes'))!
+    expect(asked.search).toBe('') // (the whole library's)
   })
 
   it('edits an artist’s tags from Explore, in a dialog', async () => {

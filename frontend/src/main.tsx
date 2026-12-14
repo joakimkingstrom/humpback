@@ -114,6 +114,7 @@ const router = createBrowserRouter([
           { path: 'edit/artist-pics', element: <ArtworkPage /> },
           { path: 'edit/album-covers', element: <ArtworkPage /> },
           { path: 'edit/tags', element: <TagEditingPage /> },
+          { path: 'edit/tags/history', element: <TagEditingPage /> },
           { path: 'edit/lyrics', element: <LyricsPage /> },
           // Explore
           { path: 'releases', element: <ReleasesPage part="new" /> },

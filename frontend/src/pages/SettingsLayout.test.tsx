@@ -83,6 +83,9 @@ describe('Settings', () => {
     expect(within(tabs).getByRole('link', { name: 'You' })).toHaveAttribute('href', '/settings/you')
     expect(findSettings(settingsTabs(all), 'you')).toEqual({ to: '/settings/you/profile' })
     expect(findSettings(settingsTabs(all), '')).toEqual({ to: '/settings/common/library/folders' })
+    // The tag history moved into the tag editor.
+    expect(findSettings(settingsTabs(all), 'common/library/history')).toEqual({ to: '/library/edit/tags/history' })
+    expect(findSettings(settingsTabs(all), 'files/history')).toEqual({ to: '/library/edit/tags/history' })
     // Every tab's own address leads into that tab (an old address never shadows one).
     for (const tab of settingsTabs(all)) {
       const found = findSettings(settingsTabs(all), tab.slug)
@@ -99,7 +102,7 @@ describe('Settings', () => {
     expect(within(nav).getByRole('link', { name: 'humpback.network' })).toHaveAttribute('href', '/settings/common/network/general')
     // Services is open: its parts are listed; Library's aren't.
     expect(within(nav).getByRole('link', { name: 'Artwork' })).toHaveAttribute('href', '/settings/common/services/artwork')
-    expect(within(nav).queryByRole('link', { name: 'Tag history' })).toBeNull()
+    expect(within(nav).queryByRole('link', { name: 'Tools' })).toBeNull()
   })
 
   it('keeps the owner’s and the admins’ pages to them', async () => {
@@ -121,7 +124,7 @@ describe('Settings', () => {
     const mine = settingsTabs({ owner: true, admin: false, plex: false, news: false })
     const common = mine[0].groups.flatMap((g) => g.pages)
     expect(common.map((p) => p.slug)).toEqual(['library'])
-    expect(common[0].parts!.map((p) => p.slug)).toEqual(['folders', 'unknown', 'tools', 'history'])
+    expect(common[0].parts!.map((p) => p.slug)).toEqual(['folders', 'unknown', 'tools'])
     expect(settingsTabs({ owner: false, admin: false, plex: true, news: false })[0].groups[0].pages.map((p) => p.slug)).toEqual(['plex'])
   })
 

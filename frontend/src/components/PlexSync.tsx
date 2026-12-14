@@ -94,7 +94,8 @@ export function PlexSync({
         ))}
       {write.isSuccess && !data && (
         <Notice>
-          Writing in the background: follow it in the tag history (album and artist pages), where it can be undone as a whole.
+          Writing in the background: follow it in the tag history (Edit → Tags → History, and album and artist pages), where it can be
+          undone as a whole.
         </Notice>
       )}
     </div>

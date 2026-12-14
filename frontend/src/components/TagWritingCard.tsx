@@ -19,7 +19,7 @@ const MODES: Record<Mode, string> = { off: 'Off', fill: 'Fill empty', overwrite:
 const here = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 
 const HISTORY = (
-  <Link to="/settings/common/library/history" className="underline">
+  <Link to="/library/edit/tags/history" className="underline">
     the history
   </Link>
 )

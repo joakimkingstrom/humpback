@@ -55,10 +55,8 @@ export const TABS: Tab[] = [
               {
                 slug: 'tools',
                 label: 'Tools',
-                keywords:
-                  'album artwork in the files embed covers shrink cover tracks original artist into the files logo packs artist logos share pictures to disk write artist.jpg cover.jpg',
+                keywords: 'album artwork in the files embed covers shrink logo packs artist logos share',
               },
-              { slug: 'history', label: 'Tag history', keywords: 'undo edits changes written' },
             ],
           },
           {
@@ -420,7 +418,8 @@ export function searchable(tabs: Tab[], current: TabSlug): Group[] {
 }
 
 /** Where the addresses from before the settings were sorted into these tabs lead now
- * (bookmarks, links in old notifications, an installed app's start page). */
+ * (bookmarks, links in old notifications, an installed app's start page): another settings
+ * page, or (from "/") a page outside the settings. */
 // (A tab's own address, such as "common", is never here: it's the tab's link.)
 const MOVED: Record<string, string> = {
   'common/look': 'you/appearance',
@@ -465,7 +464,8 @@ const MOVED: Record<string, string> = {
   'files/scan': 'common/library/folders',
   'files/unknown': 'common/library/unknown',
   'common/library/scans': 'common/library/unknown',
-  'files/history': 'common/library/history',
+  'files/history': '/library/edit/tags/history',
+  'common/library/history': '/library/edit/tags/history',
   'new-music': 'common/library/folders',
   'playlist-images': 'explore/playlist-images/general',
   game: 'explore/games/intro',
@@ -487,7 +487,7 @@ export function findSettings(tabs: Tab[], rest: string): { tab: Tab; page: Page;
     const page = tab.groups[0].pages[0]
     return { to: settingsTo(tab.slug, page.slug, page.parts?.[0].slug) }
   }
-  if (path in MOVED) return { to: `/settings/${MOVED[path]}` }
+  if (path in MOVED) return { to: MOVED[path].startsWith('/') ? MOVED[path] : `/settings/${MOVED[path]}` }
   const [tabSlug, pageSlug, partSlug] = path.split('/')
   const tab = tabs.find((t) => t.slug === tabSlug)
   if (!tab) return first()

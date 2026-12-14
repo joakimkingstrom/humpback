@@ -328,7 +328,7 @@ function Review({ libraryId, choices, onClose }: { libraryId: number; choices: I
       title="Write these tags?"
       subtitle={
         data
-          ? `${formatCount(data.changes)} ${data.changes === 1 ? 'change' : 'changes'} in ${data.files.length} ${data.files.length === 1 ? 'file' : 'files'}. Undo them from the tag history.`
+          ? `${formatCount(data.changes)} ${data.changes === 1 ? 'change' : 'changes'} in ${data.files.length} ${data.files.length === 1 ? 'file' : 'files'}. Undo them from Edit → Tags → History.`
           : undefined
       }
       onClose={onClose}

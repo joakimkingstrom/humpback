@@ -225,13 +225,17 @@ function ArtworkEditor({ libraryId, isAdmin }: { libraryId: number; isAdmin: boo
           </ul>
         )}
         <p className="px-1 text-xs text-muted">
-          Saving to artist folders, logo packs, and the text logo fonts are in{' '}
+          Writing the pictures into the artists' folders is in{' '}
+          <Link to="/library/edit/tags" className="underline hover:text-text">
+            Tags → Tools
+          </Link>
+          , logo packs in{' '}
+          <Link to="/settings/common/library/tools" className="underline hover:text-text">
+            Settings → Library → Tools
+          </Link>
+          , and the text logo fonts in{' '}
           <Link to="/settings/explore/fonts/installed" className="underline hover:text-text">
             Settings → Text logo fonts
-          </Link>{' '}
-          and{' '}
-          <Link to="/settings/common/library/tools" className="underline hover:text-text">
-            Export &amp; import
           </Link>
           .
         </p>

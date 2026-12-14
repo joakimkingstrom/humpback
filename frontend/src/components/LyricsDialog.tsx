@@ -29,8 +29,8 @@ function songs(n: number) {
 }
 
 const history = (
-  <Link to="/settings/common/library/history" className="underline">
-    Settings → Library → Tag history
+  <Link to="/library/edit/tags/history" className="underline">
+    Edit → Tags → History
   </Link>
 )
 

@@ -51,7 +51,7 @@ const LIBRARY_GROUPS: LibraryGroup[] = [
       {
         to: '/library/edit/tags',
         label: 'Tags',
-        help: "Albums whose files don't match the library, have no MusicBrainz release ID, or are missing tags. Pick a few and look them up on MusicBrainz, rename their files, or add lyrics: each album becomes its own edit, which you can undo on its album page.",
+        help: "Every tag in the music files, by album or by folder. Albums whose files don't match the library, have no MusicBrainz release ID, or are missing tags come first, to look up on MusicBrainz, rename or give lyrics in bulk. Every edit can be undone under History.",
       },
       { to: '/library/edit/lyrics', label: 'Lyrics' },
     ],

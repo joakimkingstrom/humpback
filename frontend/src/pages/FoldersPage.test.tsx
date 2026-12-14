@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { FoldersCard, PicturesCard, PicturesToDiskCard } from './FoldersPage'
+import { PicturesToDisk } from '../components/PicturesToDisk'
+import { FoldersCard, PicturesCard } from './FoldersPage'
 
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } })
 let folders: { id: number; name: string; path: string; files: number; tag_editing: boolean }[]
@@ -106,7 +107,7 @@ afterEach(() => {
 const show = (card: 'folders' | 'pictures' | 'disk' = 'folders') =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      {card === 'folders' ? <FoldersCard libraryId={7} /> : card === 'pictures' ? <PicturesCard libraryId={7} /> : <PicturesToDiskCard />}
+      {card === 'folders' ? <FoldersCard libraryId={7} /> : card === 'pictures' ? <PicturesCard libraryId={7} /> : <PicturesToDisk />}
     </QueryClientProvider>,
   )
 

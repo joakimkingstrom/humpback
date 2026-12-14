@@ -1,0 +1,80 @@
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
+import { buttonClass } from './looks'
+
+/** One thing in a menu: something to do, or a page to go to. (No tooltips: one would cover
+ * the item above it. What each does is said where it leads.) */
+export type MenuItem = { label: string } & ({ onSelect: () => void } | { to: string })
+
+const item = 'block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-muted hover:bg-surface-2 hover:text-text'
+
+/**
+ * A button that opens a short list of things to do (a page's Tools): the same box as the
+ * header's menus. A click away, Esc or picking one closes it.
+ */
+export function MenuButton({ label, items, align = 'right' }: { label: ReactNode; items: MenuItem[]; align?: 'left' | 'right' }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const id = useId()
+  useEffect(() => {
+    if (!open) return
+    const away = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('pointerdown', away)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('pointerdown', away)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [open])
+  const close = () => setOpen(false)
+  return (
+    <div ref={box} className="relative">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        onClick={() => setOpen(!open)}
+        className={`${buttonClass('secondary', 'sm')} gap-1.5`}
+      >
+        {label}
+        <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
+          <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open && (
+        <div
+          id={id}
+          role="menu"
+          className={`absolute top-full z-40 mt-1.5 flex min-w-56 flex-col gap-1 rounded-xl border border-border bg-surface p-1 shadow-2xl ${align === 'right' ? 'right-0' : 'left-0'}`}
+        >
+          {items.map((x) =>
+            'to' in x ? (
+              <Link key={x.label} to={x.to} role="menuitem" className={item} onClick={close}>
+                {x.label}
+              </Link>
+            ) : (
+              <button
+                key={x.label}
+                type="button"
+                role="menuitem"
+                className={item}
+                onClick={() => {
+                  close()
+                  x.onSelect()
+                }}
+              >
+                {x.label}
+              </button>
+            ),
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
