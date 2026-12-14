@@ -101,7 +101,7 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
             />
             <SwitchRow
               label="Reached through the buoy"
-              help={`Other servers reach this one through the buoy${now.buoy ? ` (${now.buoy})` : ''}, which passes on encrypted messages it can’t read. Neither the buoys nor other servers on the network learn this server’s address or name, and no port needs opening.`}
+              help={`Other servers reach this one through the buoy${now.buoy ? ` (${now.buoy})` : ''}, which passes on encrypted messages it can’t read. Neither the buoys nor other servers on the network learn this server’s address or name, and no port needs opening.\n\nSwitched off, other servers reach this one at its own address, so they learn the address and name.`}
               on={now.through_buoy}
               onChange={(through_buoy) => set.mutate({ through_buoy })}
               disabled={set.isPending}
