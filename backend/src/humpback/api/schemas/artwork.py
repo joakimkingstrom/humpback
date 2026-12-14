@@ -179,6 +179,19 @@ class ServiceEnabledIn(BaseModel):
     enabled: bool
 
 
+class ServiceUseOut(BaseModel):
+    """How much this server asked of an outside service in the last 30 days
+    (humpback.service_use)."""
+
+    service: str = Field(
+        description="As the services are called here: musicbrainz, fanart, wikipedia, "
+        "coverartarchive, lastfm and so on."
+    )
+    requests: int
+    bytes: int = Field(description="What came back.")
+    last_at: dt.datetime | None = Field(description="The last request.")
+
+
 class FanartKeyOut(BaseModel):
     configured: bool
     source: Literal["settings", "environment"] | None

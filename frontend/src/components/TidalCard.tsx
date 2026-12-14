@@ -4,6 +4,7 @@ import { useSetTidal, useTidal } from '../api/albumCovers'
 import { errorMessage } from '../api/client'
 import { Button, Card, Notice, Spinner } from './ui'
 import { fieldFrame } from './looks'
+import { ServiceUse } from './ServiceUse'
 
 const field = `w-full ${fieldFrame} px-3 py-2 font-mono text-sm`
 
@@ -90,6 +91,7 @@ export function TidalCard() {
         </form>
         {saved && <Notice>Saved. Tidal accepted them.</Notice>}
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
+        <ServiceUse service="tidal" />
       </div>
     </Card>
   )

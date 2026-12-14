@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, errorMessage, unwrap } from '../api/client'
 import { Button, Card, Notice, Spinner } from './ui'
 import { fieldClass } from './looks'
+import { ServiceUse } from './ServiceUse'
 
 const KEY = ['admin', 'musicbrainz'] as const
 // An email address or a web page (what the server accepts).
@@ -89,6 +90,7 @@ export function MusicBrainzContactCard() {
         {trimmed && !valid && <p className="text-xs text-muted">An email address, or a web page starting with https://.</p>}
         {saved && <Notice>Saved. The worker uses it within a minute.</Notice>}
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
+        <ServiceUse service="musicbrainz" />
       </div>
     </Card>
   )

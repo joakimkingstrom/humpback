@@ -43,6 +43,7 @@ from humpback.api.schemas import (
     PopularityPreviewItem,
     ServiceEnabledIn,
     ServiceOut,
+    ServiceUseOut,
     SetlistFmKeyIn,
     SetlistFmKeyOut,
     SpotifyAppIn,
@@ -430,6 +431,19 @@ async def get_services(db: DbDep, _: AdminDep, settings: SettingsDep) -> list[Se
     off = await get_services_off(db)
     configured = await services_configured(db, settings)
     return [ServiceOut(id=s, configured=configured[s], enabled=s not in off) for s in SERVICES]
+
+
+@router.get("/services/use", response_model=list[ServiceUseOut])
+async def get_service_use(db: DbDep, _: AdminDep) -> list[ServiceUseOut]:
+    """How much this server asked of each outside service in the last 30 days: requests,
+    what came back, and the last request. Only services it asked."""
+    from humpback import service_use
+
+    used = await service_use.overview(db)
+    return [
+        ServiceUseOut(service=s, requests=u.requests, bytes=u.bytes, last_at=u.last_at)
+        for s, u in sorted(used.items())
+    ]
 
 
 @router.put("/services/{service}", response_model=list[ServiceOut])

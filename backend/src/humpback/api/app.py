@@ -13,7 +13,7 @@ from fastapi import FastAPI, HTTPException, status
 from fastapi.responses import FileResponse, RedirectResponse, Response
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 
-from humpback import __version__, origins, shared, tailscale
+from humpback import __version__, origins, service_use, shared, tailscale
 from humpback.api.middleware import CSRFMiddleware, RateLimiter, SecurityHeadersMiddleware
 from humpback.api.routes import (
     about,
@@ -142,6 +142,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 limits=httpx.Limits(max_connections=None, max_keepalive_connections=20),
             ) as stream_http,
             jobs.open_async(),
+            service_use.counting(),
         ):
             app.state.http = http
             app.state.stream_http = stream_http

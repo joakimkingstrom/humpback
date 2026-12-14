@@ -4,6 +4,7 @@ import { useCoverSongsSettings, useSetCoverSongs } from '../api/coverSongs'
 import { formatCount } from '../format'
 import { Tooltip } from './Tooltip'
 import { Button, Card, Help, Notice, Spinner } from './ui'
+import { ServiceUse } from './ServiceUse'
 
 /** About how long a number of SecondHandSongs requests take: at the hour's pace, within the
  * day's. */
@@ -208,6 +209,7 @@ export function CoverSongsCard() {
         )}
         {saved && <Notice>Saved. SecondHandSongs accepted the key.</Notice>}
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
+        <ServiceUse service="secondhandsongs" />
       </div>
     </Card>
   )

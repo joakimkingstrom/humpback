@@ -3,6 +3,7 @@ import { errorMessage } from '../api/client'
 import type { ServiceId } from '../api/services'
 import { ServiceSwitch } from './ServiceSwitch'
 import { Button, Card, Notice, Spinner } from './ui'
+import { ServiceUse } from './ServiceUse'
 
 /** A service's key as the server has it: where it comes from, and whether there is one. */
 type KeyQuery = { isPending: boolean; isError: boolean; error: unknown; data?: { source: string | null; configured: boolean } }
@@ -114,6 +115,7 @@ export function ServiceKeyCard({
         </form>
         {saved && <Notice>Saved. {service} accepted the key.</Notice>}
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
+        <ServiceUse service={id} />
       </div>
     </Card>
   )

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, errorMessage, unwrap, type Schemas } from '../api/client'
+import { ServiceUse } from './ServiceUse'
 import { Card, Notice, Spinner } from './ui'
 
 type CoverSources = Schemas['CoverSourcesSettings']
@@ -17,6 +18,9 @@ const SOURCES: { key: keyof CoverSources; name: string; about: string }[] = [
   { key: 'search', name: 'Search', about: 'Pictures found on the web, through the image search (SearXNG) when it’s running.' },
   { key: 'upload', name: 'Upload', about: 'A picture of your own, for an album cover or an artist.' },
 ]
+
+/** The sources that are outside services (with requests to count). */
+const ASKED = new Set<string>(['deezer', 'itunes', 'coverartarchive'])
 
 /** Settings → Services → Artwork (admins): the album cover sources that need no key, on or off. */
 export function CoverSourcesCard() {
@@ -55,6 +59,7 @@ export function CoverSourcesCard() {
                 <span>
                   <span className="font-medium">{s.name}</span>
                   <span className="block text-muted">{s.about}</span>
+                  {ASKED.has(s.key) && <ServiceUse service={s.key} />}
                 </span>
               </label>
             ))}

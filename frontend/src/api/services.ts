@@ -34,3 +34,14 @@ export function useSetService() {
     },
   })
 }
+
+/** How much this server asked of each outside service in the last 30 days, by the names
+ * the server gives them (musicbrainz, fanart, wikipedia…). Looked at again every minute. */
+export function useServiceUse() {
+  return useQuery({
+    queryKey: ['admin', 'service-use'],
+    queryFn: () => unwrap(api.GET('/api/admin/services/use')),
+    refetchInterval: 60_000,
+    select: (rows) => new Map(rows.map((row) => [row.service, row])),
+  })
+}

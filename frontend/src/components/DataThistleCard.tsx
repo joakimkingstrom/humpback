@@ -4,6 +4,7 @@ import { errorMessage } from '../api/client'
 import { useDataThistle, useSetDataThistle } from '../api/live'
 import { formatDate, formatRelative } from '../format'
 import { Button, Card, Notice, Spinner } from './ui'
+import { ServiceUse } from './ServiceUse'
 
 const JWT = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/
 
@@ -104,6 +105,7 @@ export function DataThistleCard() {
         </form>
         {saved && <Notice>Saved. Data Thistle accepted the token.</Notice>}
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
+        <ServiceUse service="datathistle" />
       </div>
     </Card>
   )

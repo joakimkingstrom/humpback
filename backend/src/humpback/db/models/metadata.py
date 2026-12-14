@@ -6,13 +6,20 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any
 
-from sqlalchemy import BigInteger, ForeignKey, Index, LargeBinary, String, Text, func, text
+from sqlalchemy import BigInteger, Date, ForeignKey, Index, LargeBinary, String, Text, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from humpback.db.models.base import Base
 
-__all__ = ["AgreedClaim", "Claim", "ClaimPack", "MetadataSuggestion", "PeerMetadata"]
+__all__ = [
+    "AgreedClaim",
+    "Claim",
+    "ClaimPack",
+    "MetadataSuggestion",
+    "PeerMetadata",
+    "ServiceUse",
+]
 
 
 class Claim(Base):
@@ -146,3 +153,16 @@ class MetadataSuggestion(Base):
     state: Mapped[str] = mapped_column(String(10), default="open")  # open | accepted | refused
     created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
     decided_at: Mapped[dt.datetime | None]
+
+
+class ServiceUse(Base):
+    """How much this server asked of an outside service in a day (humpback.service_use):
+    its requests, what came back, and when the last was. Kept for 30 days."""
+
+    __tablename__ = "service_use"
+
+    day: Mapped[dt.date] = mapped_column(Date, primary_key=True)
+    service: Mapped[str] = mapped_column(String(30), primary_key=True)
+    requests: Mapped[int] = mapped_column(BigInteger, default=0)
+    bytes: Mapped[int] = mapped_column(BigInteger, default=0)
+    last_at: Mapped[dt.datetime]

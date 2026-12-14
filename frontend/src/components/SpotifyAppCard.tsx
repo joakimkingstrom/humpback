@@ -4,6 +4,7 @@ import { errorMessage } from '../api/client'
 import { useSetSpotifyApp, useSpotifyApp } from '../api/playlists'
 import { Button, Card, Notice, Spinner } from './ui'
 import { fieldFrame } from './looks'
+import { ServiceUse } from './ServiceUse'
 
 /** The Spotify app (admins) used to read public playlist links for imports. */
 export function SpotifyAppCard() {
@@ -88,6 +89,7 @@ export function SpotifyAppCard() {
         </form>
         {saved && <Notice>Saved. Spotify accepted the app.</Notice>}
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
+        <ServiceUse service="spotify" />
       </div>
     </Card>
   )

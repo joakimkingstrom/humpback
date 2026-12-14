@@ -18,6 +18,7 @@ import { Button, Card, Chip, Columns, Notice, Spinner } from '../components/ui'
 import { fieldClass } from '../components/looks'
 import { formatCompact } from '../format'
 import { useConfirm } from '../components/Confirm'
+import { ServiceUse } from '../components/ServiceUse'
 
 type Settings = Schemas['LibrarySettings']
 
@@ -399,6 +400,7 @@ export function FanartKeyCard() {
         </form>
         {saved && <Notice>Saved. fanart.tv accepted the key.</Notice>}
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
+        <ServiceUse service="fanart" />
       </div>
     </Card>
   )

@@ -4,6 +4,7 @@ import { api, errorMessage, unwrap, type Schemas } from '../api/client'
 import { Switch } from './Switch'
 import { Tooltip } from './Tooltip'
 import { Button, Card, Notice, Spinner, Help } from './ui'
+import { ServiceUse } from './ServiceUse'
 
 type AboutSources = Schemas['AboutSourcesSettings']
 
@@ -100,6 +101,7 @@ export function AboutSourcesCard() {
                     {place === 'lastfm' && !current.data.lastfm_key && (
                       <span className="block text-muted">No key is set, so it isn’t asked.</span>
                     )}
+                    {place !== 'nfo' && <ServiceUse service={place} />}
                   </span>
                   <Switch on={on} onChange={(next) => turn(place, next)} labelledBy={`${id}-${place}`} />
                 </li>

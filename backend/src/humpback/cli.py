@@ -44,10 +44,11 @@ SHUTDOWN_GRACE_SECONDS = 5
 
 
 def cmd_worker(args: argparse.Namespace) -> int:
+    from humpback import service_use
     from humpback.worker import app, queues
 
     async def run() -> None:
-        async with app.open_async():
+        async with app.open_async(), service_use.counting():
             await app.run_worker_async(
                 queues=queues(echo=False),  # (humpback.network's: the echo container)
                 concurrency=args.concurrency,

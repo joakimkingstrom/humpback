@@ -1076,6 +1076,16 @@ routes.push(
       starting_list: { url: null, read_at: null, servers: 0, problem: null },
     }),
   ],
+  // Settings → Services: how much each was asked in the last 30 days.
+  [
+    /^\/api\/admin\/services\/use$/,
+    'GET',
+    () => [
+      { service: 'musicbrainz', requests: 48_211, bytes: 310_000_000, last_at: new Date(Date.now() - 40_000).toISOString() },
+      { service: 'wikipedia', requests: 2_410, bytes: 41_000_000, last_at: new Date(Date.now() - 3_600_000).toISOString() },
+      { service: 'coverartarchive', requests: 912, bytes: 1_200_000_000, last_at: new Date(Date.now() - 7_200_000).toISOString() },
+    ],
+  ],
   // Settings → humpback.network → General: this server, and those it's paired with.
   [
     /^\/api\/federation$/,

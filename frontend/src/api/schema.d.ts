@@ -7626,6 +7626,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/services/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Service Use
+         * @description How much this server asked of each outside service in the last 30 days: requests,
+         *     what came back, and the last request. Only services it asked.
+         */
+        get: operations["get_service_use_api_admin_services_use_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/services/{service}": {
         parameters: {
             query?: never;
@@ -20566,6 +20587,30 @@ export interface components {
             configured: boolean;
             /** Enabled */
             enabled: boolean;
+        };
+        /**
+         * ServiceUseOut
+         * @description How much this server asked of an outside service in the last 30 days
+         *     (humpback.service_use).
+         */
+        ServiceUseOut: {
+            /**
+             * Service
+             * @description As the services are called here: musicbrainz, fanart, wikipedia, coverartarchive, lastfm and so on.
+             */
+            service: string;
+            /** Requests */
+            requests: number;
+            /**
+             * Bytes
+             * @description What came back.
+             */
+            bytes: number;
+            /**
+             * Last At
+             * @description The last request.
+             */
+            last_at: string | null;
         };
         /** SessionSong */
         SessionSong: {
@@ -37253,6 +37298,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServiceOut"][];
+                };
+            };
+        };
+    };
+    get_service_use_api_admin_services_use_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceUseOut"][];
                 };
             };
         };

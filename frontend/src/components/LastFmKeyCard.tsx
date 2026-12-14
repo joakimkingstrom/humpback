@@ -4,6 +4,7 @@ import { errorMessage } from '../api/client'
 import { useLastFmKey, useSetLastFmKey } from '../api/listens'
 import { Button, Card, Notice, Spinner } from './ui'
 import { fieldFrame } from './looks'
+import { ServiceUse } from './ServiceUse'
 
 const HEX32 = /^[0-9A-Fa-f]{32}$/
 const field = `w-full ${fieldFrame} px-3 py-2 font-mono text-sm`
@@ -143,6 +144,7 @@ export function LastFmKeyCard() {
         </form>
         {saved && <Notice>{saved}</Notice>}
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
+        <ServiceUse service="lastfm" />
       </div>
     </Card>
   )
