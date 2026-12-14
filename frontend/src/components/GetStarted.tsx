@@ -10,7 +10,6 @@ import { Dialog } from './Dialog'
 import { PlexImportSteps } from './ImportWizard'
 import { pillClass, cardGrid } from './looks'
 import { OpenNetworkCard } from './OpenNetworkCard'
-import { TourButtons } from './Tour'
 import { Button, Card, Notice, Spinner } from './ui'
 
 /**
@@ -140,7 +139,6 @@ function steps(admin: boolean, own: Own): Step[] {
               <li>Other apps (Symfonium, Feishin and the like), and passkeys: Settings → Account.</li>
             </ul>
           </Card>
-          <TourButtons />
         </div>
       ),
     },

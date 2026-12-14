@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { useMe, useLibraries, useSetPreferences } from '../api/hooks'
+import { useGetStartedAsked } from '../getStarted'
 import { showNote } from '../player/engine'
 import { leavePlay, switchMode, usePlayMode } from '../player/mode'
 import { EDGE, endTour, placeBubble, startTour, useTour, type Box, type TourId } from '../tour'
@@ -313,15 +314,21 @@ function TourRun({ id }: { id: TourId }) {
   )
 }
 
-/** The tour offered, once, to a new account (once it has a library to show). */
+/** The tour offered, once, to a new account: once it has a library to show and Get started
+ * is done (it pops up as Done closes it; never over Get started, nor while that's put away
+ * unfinished). */
 export function TourOffer() {
   const me = useMe()
   const servers = useLibraries()
   const save = useSetPreferences()
   const play = usePlayMode()
   const running = useTour()
+  const asked = useGetStartedAsked()
   const ready = Boolean(servers.data?.some((s) => s.music_section_keys.length > 0))
-  if (me.data?.preferences?.tour_offered !== false || !ready || running) return null
+  // (An account from before Get started kept its place: nothing to wait for.)
+  const started = me.data?.preferences?.get_started
+  const setUp = started ? started.done : true
+  if (me.data?.preferences?.tour_offered !== false || !ready || !setUp || asked || running) return null
   const answered = () => save.mutate({ tour_offered: true })
   return (
     <div
