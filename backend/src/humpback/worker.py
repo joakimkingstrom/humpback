@@ -392,6 +392,8 @@ async def retake_metadata() -> None:
             return
         counts = await take_in.retake(db, own)
     log.info("Metadata taken in: %s", counts)
+    # (Written into the files too, when that's what's chosen.)
+    await enqueue_write_known_tags("after")
 
 
 async def enqueue_retake_metadata() -> None:
@@ -1394,6 +1396,50 @@ async def enqueue_tag_changes(change_set: TagChangeSet) -> None:
         ).defer_async(set_id=change_set.id)
     except AlreadyEnqueued:
         pass
+
+
+@app.task(queue="maintenance", queueing_lock="write-known-tags")
+async def write_known_tags(reason: str = "asked", user_id: int | None = None) -> None:
+    """Write what the library knows into the files, by the settings (humpback.tags.writing):
+    asked for ("Write now"), or after a scan or lookups when that's the choice."""
+    from humpback import own_library
+    from humpback.tags import writing
+
+    async with get_sessionmaker()() as db:
+        own = await own_library.find(db)
+        if own is None:
+            return
+        chosen = await writing.settings(db)
+        if reason != "asked" and chosen["when"] != reason:
+            return
+        change_set = await writing.write(db, own, user_id if reason == "asked" else None)
+    if change_set is not None:
+        log.info("Writing what the library knows (%s): change set %d", reason, change_set.id)
+        await enqueue_tag_changes(change_set)
+
+
+async def enqueue_write_known_tags(reason: str = "asked", user_id: int | None = None) -> bool:
+    """(One at a time.) False: one is waiting already."""
+    try:
+        await write_known_tags.defer_async(reason=reason, user_id=user_id)
+    except AlreadyEnqueued:
+        return False
+    return True
+
+
+@app.periodic(cron="41 * * * *", periodic_id="write-known-tags")
+@app.task(queue="maintenance", queueing_lock="write-known-tags-schedule")
+async def write_known_tags_on_schedule(timestamp: int) -> None:
+    """Hourly: on a schedule, at the hour (and day) chosen, what the library knows is written
+    into the files."""
+    from humpback.tags import writing
+
+    async with get_sessionmaker()() as db:
+        chosen = await writing.settings(db)
+        last = await writing.last_run(db)
+    at = dt.datetime.fromisoformat(last["at"]) if last and last.get("at") else None
+    if writing.due(chosen, dt.datetime.now(dt.UTC), at):
+        await enqueue_write_known_tags("schedule")
 
 
 # --- housekeeping --------------------------------------------------------------------

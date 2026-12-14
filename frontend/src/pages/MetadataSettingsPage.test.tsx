@@ -132,6 +132,7 @@ function serve(server = away, suggestions = [label, titles, label2, day]) {
       const call = `${input.method} ${url.pathname}`
       const body = input.method === 'GET' ? undefined : await input.json().catch(() => undefined)
       calls.push({ call, body })
+      if (call === 'GET /api/libraries') return json([])
       if (call === 'PUT /api/metadata/rules') {
         if (body.start === 'keep') state.start = 'keep'
         if (body.network) {

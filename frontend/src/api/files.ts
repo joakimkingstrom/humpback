@@ -662,3 +662,38 @@ export function useLatestLyricsLookup(libraryId: number, scope: 'library' | 'any
         : false,
   })
 }
+
+export type TagWriting = Schemas['TagWritingOut']
+export type TagWritingChange = Schemas['TagWritingIn']
+
+const writingKey = (libraryId: number) => [...filesKeys.all(libraryId), 'writing'] as const
+
+/** When what the library knows is written into the files by itself, and which fields. */
+export function useTagWriting(libraryId: number | undefined) {
+  return useQuery({
+    queryKey: writingKey(libraryId ?? 0),
+    enabled: libraryId !== undefined,
+    queryFn: () => unwrap(api.GET('/api/libraries/{library_id}/files/writing', { params: { path: { library_id: libraryId! } } })),
+  })
+}
+
+export function useSetTagWriting(libraryId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: TagWritingChange) =>
+      unwrap(api.PUT('/api/libraries/{library_id}/files/writing', { params: { path: { library_id: libraryId } }, body })),
+    onSuccess: (data) => qc.setQueryData(writingKey(libraryId), data),
+  })
+}
+
+/** Write it now: the worker works it out, and it's in the history as one edit. */
+export function useWriteNow(libraryId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => unwrap(api.POST('/api/libraries/{library_id}/files/writing/now', { params: { path: { library_id: libraryId } } })),
+    onSuccess: () => {
+      // (The edit shows up in the history once the worker has made it.)
+      for (const wait of [3000, 10000, 30000]) setTimeout(() => void qc.invalidateQueries({ queryKey: filesKeys.all(libraryId) }), wait)
+    },
+  })
+}

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from humpback.tags import keys as _keys
 from humpback.tags import native
@@ -18,6 +18,9 @@ from humpback.tags import native
 # Fields that can be edited: every field the tag editor knows (tags/native.py), by the easy
 # names (the same for ID3, MP4 and Vorbis), and any other tag by its own key ("other:KEY").
 EDITABLE: tuple[str, ...] = tuple(native.KNOWN)
+if TYPE_CHECKING:
+    from humpback.db.models import MediaFile
+
 OTHER = native.OTHER
 LIST_FIELDS = {"genre"}
 
@@ -52,6 +55,17 @@ def clean(field: str, value: Any) -> Value:
         return None
     text = " ".join(str(value[0] if isinstance(value, list) else value).split())[:MAX_VALUE]
     return text or None
+
+
+def stored(media: MediaFile, field: str) -> Value:
+    """What the scan found in the file for a field (as the writer compares it): every tag
+    when it's been read so (tags/native.py), else the scan's own fields."""
+    every = media.all_tags or {}
+    if field.startswith(OTHER):
+        return clean(field, (every.get("other") or {}).get(field.removeprefix(OTHER)))
+    if every and field not in (media.tags or {}):
+        return clean(field, (every.get("known") or {}).get(field))
+    return clean(field, (media.tags or {}).get(field))
 
 
 def _open(path: Path) -> Any:

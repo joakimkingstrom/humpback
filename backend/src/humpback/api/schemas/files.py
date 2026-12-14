@@ -712,3 +712,38 @@ class EditorReadIn(BaseModel):
 
 class EditorReadOut(BaseModel):
     queued: int
+
+
+class TagWritingLastOut(BaseModel):
+    at: dt.datetime
+    set_id: int | None = Field(description="The edit it made (none: nothing to write).")
+    changes: int
+
+
+class TagWritingOut(BaseModel):
+    when: Literal["demand", "after", "schedule"]
+    every: Literal["day", "week"]
+    weekday: int = Field(description="0: Monday.")
+    hour: int
+    tz: str = Field(description="The time zone the hour is in.")
+    fields: dict[str, Literal["fill", "overwrite"]] = Field(
+        description="The fields written, and how: into empty tags, or over what's there too."
+    )
+    can: list[str] = Field(description="Every field that can be written by itself.")
+    tag_editing: bool = Field(description="Changing files is allowed at all.")
+    last: TagWritingLastOut | None
+
+
+class TagWritingIn(BaseModel):
+    when: Literal["demand", "after", "schedule"] | None = None
+    every: Literal["day", "week"] | None = None
+    weekday: int | None = Field(default=None, ge=0, le=6)
+    hour: int | None = Field(default=None, ge=0, le=23)
+    tz: str | None = Field(default=None, max_length=64)
+    fields: dict[str, Literal["fill", "overwrite"]] | None = Field(
+        default=None, description="Every field written (those left out aren't)."
+    )
+
+
+class TagWritingNowOut(BaseModel):
+    queued: bool = Field(description="False: it's waiting to start already.")

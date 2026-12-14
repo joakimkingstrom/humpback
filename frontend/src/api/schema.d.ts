@@ -3746,6 +3746,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/files/writing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Writing
+         * @description When what the library knows is written into the files by itself, and which fields.
+         */
+        get: operations["get_writing_api_libraries__library_id__files_writing_get"];
+        /**
+         * Set Writing
+         * @description Change when and what is written by itself (only what's given). Ratings written are
+         *     yours: whoever changed this last.
+         */
+        put: operations["set_writing_api_libraries__library_id__files_writing_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/files/writing/now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write Now
+         * @description Write what the library knows into the files now, by the fields chosen: worked out by
+         *     the worker, and in the history as one edit once it's made.
+         */
+        post: operations["write_now_api_libraries__library_id__files_writing_now_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/files/cover-tags/preview": {
         parameters: {
             query?: never;
@@ -22217,6 +22263,92 @@ export interface components {
              */
             set_id?: number | null;
         };
+        /** TagWritingIn */
+        TagWritingIn: {
+            /** When */
+            when?: ("demand" | "after" | "schedule") | null;
+            /** Every */
+            every?: ("day" | "week") | null;
+            /** Weekday */
+            weekday?: number | null;
+            /** Hour */
+            hour?: number | null;
+            /** Tz */
+            tz?: string | null;
+            /**
+             * Fields
+             * @description Every field written (those left out aren't).
+             */
+            fields?: {
+                [key: string]: "fill" | "overwrite";
+            } | null;
+        };
+        /** TagWritingLastOut */
+        TagWritingLastOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Set Id
+             * @description The edit it made (none: nothing to write).
+             */
+            set_id: number | null;
+            /** Changes */
+            changes: number;
+        };
+        /** TagWritingNowOut */
+        TagWritingNowOut: {
+            /**
+             * Queued
+             * @description False: it's waiting to start already.
+             */
+            queued: boolean;
+        };
+        /** TagWritingOut */
+        TagWritingOut: {
+            /**
+             * When
+             * @enum {string}
+             */
+            when: "demand" | "after" | "schedule";
+            /**
+             * Every
+             * @enum {string}
+             */
+            every: "day" | "week";
+            /**
+             * Weekday
+             * @description 0: Monday.
+             */
+            weekday: number;
+            /** Hour */
+            hour: number;
+            /**
+             * Tz
+             * @description The time zone the hour is in.
+             */
+            tz: string;
+            /**
+             * Fields
+             * @description The fields written, and how: into empty tags, or over what's there too.
+             */
+            fields: {
+                [key: string]: "fill" | "overwrite";
+            };
+            /**
+             * Can
+             * @description Every field that can be written by itself.
+             */
+            can: string[];
+            /**
+             * Tag Editing
+             * @description Changing files is allowed at all.
+             */
+            tag_editing: boolean;
+            last: components["schemas"]["TagWritingLastOut"] | null;
+        };
         /** TailscaleIn */
         TailscaleIn: {
             /** Serve */
@@ -30211,6 +30343,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TagChangeSetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_writing_api_libraries__library_id__files_writing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagWritingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_writing_api_libraries__library_id__files_writing_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagWritingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagWritingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_now_api_libraries__library_id__files_writing_now_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagWritingNowOut"];
                 };
             };
             /** @description Validation Error */

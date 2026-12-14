@@ -33,6 +33,10 @@ from humpback.api.schemas import (
     TagEditIn,
     TagSettingsIn,
     TagUndoIn,
+    TagWritingIn,
+    TagWritingLastOut,
+    TagWritingNowOut,
+    TagWritingOut,
     TrackFileOut,
 )
 from humpback.db.models import (
@@ -50,14 +54,15 @@ from humpback.db.models import (
     Track,
     User,
 )
+from humpback.tags import writing
 from humpback.tags.cover_tags import plan as plan_cover_tags
 from humpback.tags.lyrics import FIELDS as LYRICS_FIELDS
 from humpback.tags.mbapply import AlbumFile, match, plan_file, wanted
 from humpback.tags.plexsync import Planned
 from humpback.tags.plexsync import plan as plan_sync
 from humpback.tags.read import unread_fields
-from humpback.tags.write import OTHER, clean
-from humpback.worker import enqueue_file_scan, enqueue_tag_changes
+from humpback.tags.write import clean, stored
+from humpback.worker import enqueue_file_scan, enqueue_tag_changes, enqueue_write_known_tags
 
 router = APIRouter(prefix="/api/libraries/{library_id}/files", tags=["files"])
 ACTIVE = ("queued", "running")
@@ -282,17 +287,6 @@ async def _editable(db: DbDep, user: User, library_id: int) -> tuple[LibraryConn
     return conn, server
 
 
-def _stored(media: MediaFile, field: str) -> Any:
-    """What the scan found in the file for a field (as the writer compares it): every tag
-    when it's been read so (tags/native.py), else the scan's own fields."""
-    every = media.all_tags or {}
-    if field.startswith(OTHER):
-        return clean(field, (every.get("other") or {}).get(field.removeprefix(OTHER)))
-    if every and field not in (media.tags or {}):
-        return clean(field, (every.get("known") or {}).get(field))
-    return clean(field, (media.tags or {}).get(field))
-
-
 LISTED = 200
 
 
@@ -477,7 +471,7 @@ async def edit_tags(library_id: int, body: TagEditIn, db: DbDep, user: UserDep) 
         if (c.file_id, c.field) in seen:
             continue
         seen.add((c.file_id, c.field))
-        old, new = _stored(media, c.field), clean(c.field, c.value)
+        old, new = stored(media, c.field), clean(c.field, c.value)
         if old == new:
             continue
         changes.append(
@@ -669,6 +663,59 @@ async def plex_sync(library_id: int, body: PlexSyncIn, db: DbDep, user: UserDep)
     await enqueue_tag_changes(change_set)
     [out] = await _sets_out(db, [change_set])
     return out
+
+
+# --- what the library knows, written by itself (humpback.tags.writing) ------------------------
+
+
+async def _writing_out(db: DbDep, server: Library) -> TagWritingOut:
+    chosen = await writing.settings(db)
+    last = await writing.last_run(db)
+    return TagWritingOut(
+        when=chosen["when"],
+        every=chosen["every"],
+        weekday=chosen["weekday"],
+        hour=chosen["hour"],
+        tz=chosen["tz"],
+        fields=chosen["fields"],
+        can=list(writing.FIELDS),
+        tag_editing=server.tag_editing,
+        last=TagWritingLastOut(**last) if last else None,
+    )
+
+
+@router.get("/writing", response_model=TagWritingOut)
+async def get_writing(library_id: int, db: DbDep, user: UserDep) -> TagWritingOut:
+    """When what the library knows is written into the files by itself, and which fields."""
+    conn = await owner_connection(db, user, library_id)
+    server = await db.get(Library, conn.library_id)
+    assert server is not None
+    return await _writing_out(db, server)
+
+
+@router.put("/writing", response_model=TagWritingOut)
+async def set_writing(
+    library_id: int, body: TagWritingIn, db: DbDep, user: UserDep
+) -> TagWritingOut:
+    """Change when and what is written by itself (only what's given). Ratings written are
+    yours: whoever changed this last."""
+    conn = await owner_connection(db, user, library_id)
+    server = await db.get(Library, conn.library_id)
+    assert server is not None
+    try:
+        await writing.set_settings(db, body.model_dump(exclude_none=True) | {"by": user.id})
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    await db.commit()
+    return await _writing_out(db, server)
+
+
+@router.post("/writing/now", response_model=TagWritingNowOut)
+async def write_now(library_id: int, db: DbDep, user: UserDep) -> TagWritingNowOut:
+    """Write what the library knows into the files now, by the fields chosen: worked out by
+    the worker, and in the history as one edit once it's made."""
+    await _editable(db, user, library_id)
+    return TagWritingNowOut(queued=await enqueue_write_known_tags("asked", user.id))
 
 
 # --- cover songs into the files ---------------------------------------------------------------

@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from humpback.db.models import Album, Artist, ItemTag, MediaFile, Tag, Track, UserItemState
-from humpback.tags.write import clean
+from humpback.tags.write import clean, stored
 
 # The fields filled in, in the order the editor lists them.
 FIELDS = (
@@ -90,13 +90,6 @@ def _offer(field: str, have: Any, known: Any) -> Any:
         return None if old == new else new
     new = clean(field, known)
     return None if new == old else new
-
-
-def _current(media: MediaFile) -> dict[str, Any]:
-    """A file's tags by field, from every tag read (else the scan's)."""
-    if media.all_tags:
-        return {f: v for f, v in (media.all_tags.get("known") or {}).items()}
-    return dict(media.tags or {})
 
 
 async def offers(
@@ -199,10 +192,9 @@ async def offers(
             "musicbrainz_trackid": row.mbid,
             "rating": row.user_rating or None,
         }
-        have = _current(media)
         values = {}
         for field in FIELDS:
-            new = _offer(field, have.get(field), known[field])
+            new = _offer(field, stored(media, field), known[field])
             if new is not None:
                 values[field] = new
         if values:

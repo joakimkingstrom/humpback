@@ -1053,6 +1053,67 @@ routes.push(
     },
   ],
 )
+{
+  // Settings → Metadata: what's taken in, and what's written into the files.
+  const all = ['never', 'fill', 'suggest', 'replace']
+  const albumFields = ['genres', 'dates', 'labels', 'release_types', 'original_artists']
+  const rules = Object.fromEntries([...albumFields, 'countries', 'band_members', 'identity'].map((f) => [f, f === 'identity' ? 'suggest' : 'fill']))
+  const choices = Object.fromEntries(
+    ['own', 'friends', 'network'].map((source) => [
+      source,
+      Object.fromEntries(
+        [...albumFields, 'countries', 'band_members', 'identity'].map((f) => [
+          f,
+          f === 'identity' ? ['never', 'suggest'] : albumFields.includes(f) ? all : ['never', 'fill'],
+        ]),
+      ),
+    ]),
+  )
+  let writing = {
+    when: 'after',
+    every: 'week',
+    weekday: 6,
+    hour: 3,
+    tz: 'Europe/Stockholm',
+    fields: { date: 'fill', genre: 'fill', label: 'fill', musicbrainz_albumtype: 'fill', originalartist: 'fill', musicbrainz_originalartistid: 'fill', rating: 'overwrite' },
+    can: ['date', 'genre', 'label', 'musicbrainz_albumtype', 'originalartist', 'musicbrainz_originalartistid', 'rating'],
+    tag_editing: true,
+    last: { at: new Date(Date.now() - 2 * 3600_000).toISOString(), set_id: 12, changes: 1240 },
+  }
+  routes.push(
+    [
+      /^\/api\/metadata$/,
+      'GET',
+      () => ({
+        has_library: true,
+        start: 'add',
+        own: rules,
+        friends: rules,
+        network: Object.fromEntries(Object.keys(rules).map((f) => [f, 'never'])),
+        choices,
+        applied: { genres: 812, dates: 640, labels: 590, release_types: 1204, original_artists: 37 },
+        applied_at: new Date(Date.now() - 3600_000).toISOString(),
+        open: {},
+        held: 1312,
+        given: 0,
+        waiting: 0,
+        passed_days: 0,
+        servers: [],
+      }),
+    ],
+    [/^\/api\/metadata\/suggestions\/groups$/, 'GET', () => []],
+    [/^\/api\/metadata\/suggestions$/, 'GET', () => ({ total: 0, items: [] })],
+    [/^\/api\/libraries\/1\/files\/writing$/, 'GET', () => writing],
+    [
+      /^\/api\/libraries\/1\/files\/writing$/,
+      'PUT',
+      (b) => {
+        writing = { ...writing, ...(b as object) }
+        return writing
+      },
+    ],
+  )
+}
 routes.push(...exploreRoutes)
 const realFetch = window.fetch
 window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {

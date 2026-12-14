@@ -661,6 +661,7 @@ async def run_scan(db: AsyncSession, scan_id: int) -> None:
     scan.started_at = now
     scan.updated_at = now
     await db.commit()
+    write_after = False
     try:
         todo = await places(db, server, scan.folder_id) if server else []
         if server is None or not todo:
@@ -711,6 +712,13 @@ async def run_scan(db: AsyncSession, scan_id: int) -> None:
                     await enqueue_shared_library(peer_id, always=True)
         scan.stats = stats
         scan.status = "succeeded"
+        # (What the library knows, written into the files when that's what's chosen: once
+        # this scan is saved.)
+        write_after = (
+            server.kind == own_library.KIND
+            and not quick
+            and bool(scope is None or stats.get("changed"))
+        )
     except JobStopped:
         await db.rollback()
         scan = await db.get(FileScan, scan_id, populate_existing=True) or scan
@@ -732,6 +740,10 @@ async def run_scan(db: AsyncSession, scan_id: int) -> None:
     scan.finished_at = finished
     scan.updated_at = finished
     await db.commit()
+    if write_after:
+        from humpback.worker import enqueue_write_known_tags
+
+        await enqueue_write_known_tags("after")
 
 
 async def _scan(

@@ -6,6 +6,8 @@ import { Stepper } from '../components/controls'
 import { MetadataReview } from '../components/MetadataReview'
 import { MetadataServer } from '../components/MetadataServer'
 import { Select } from '../components/Select'
+import { TagWritingCard } from '../components/TagWritingCard'
+import { useActiveLibrary } from '../api/library'
 import { Card, Notice, Spinner } from '../components/ui'
 import { formatCount, formatRelative } from '../format'
 
@@ -139,7 +141,7 @@ function Rules({ now }: { now: Metadata }) {
             soon as there is one.
           </li>
           <li>Titles are never changed by themselves: the most any choice does is suggest a whole album’s titles at once.</li>
-          <li>What’s ingested is kept in Humpback’s database. Your music files aren’t changed.</li>
+          <li>What’s ingested is kept in Humpback’s database. Your music files aren’t changed, unless you choose so below.</li>
         </ul>
         <p className="text-muted">
           {formatCount(now.held)} {now.held === 1 ? 'release' : 'releases'} asked about on MusicBrainz
@@ -160,6 +162,7 @@ function Rules({ now }: { now: Metadata }) {
  */
 export function MetadataSettingsPage() {
   const found = useMetadata()
+  const library = useActiveLibrary().active
   if (found.isPending) return <Spinner />
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
   const now = found.data
@@ -192,6 +195,7 @@ export function MetadataSettingsPage() {
         )}
       </Card>
       <Rules now={now} />
+      {library?.is_owner && <TagWritingCard libraryId={library.id} />}
       <MetadataReview />
     </div>
   )
