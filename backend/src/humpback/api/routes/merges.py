@@ -13,6 +13,7 @@ from humpback import own_library, own_merges
 from humpback.api.deps import AdminDep, DbDep
 from humpback.api.schemas import MergeCandidatesOut, MergeIn, MergeOut, MergeSide, MergesOut
 from humpback.db.models import Album, Artist, Library, OwnMerge, Track
+from humpback.federation import shared
 from humpback.library.queries import like_pattern
 from humpback.sync.parse import normalise_artist, normalise_title
 
@@ -36,7 +37,7 @@ async def _artists(db: DbDep, sid: int, where: list[ColumnElement[bool]]) -> lis
     )
     rows = await db.execute(
         select(Artist, albums)
-        .where(Artist.library_id == sid, Artist.section_key != "shared", *where)
+        .where(Artist.library_id == sid, Artist.section_key.not_in(shared.FRIENDS), *where)
         .order_by(Artist.title, Artist.item_key)
         .limit(MOST)
     )
@@ -63,7 +64,7 @@ async def _albums(db: DbDep, sid: int, where: list[ColumnElement[bool]]) -> list
             Artist,
             (Artist.library_id == Album.library_id) & (Artist.item_key == Album.artist_item_key),
         )
-        .where(Album.library_id == sid, Album.section_key != "shared", *where)
+        .where(Album.library_id == sid, Album.section_key.not_in(shared.FRIENDS), *where)
         .order_by(Album.title, Album.year, Album.item_key)
         .limit(MOST)
     )

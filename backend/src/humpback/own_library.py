@@ -845,6 +845,10 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
     for user in await db.scalars(select(User)):
         await connect(db, server, user, shown=False)
     await show(db, sid)
+    # A friend's copy of what's here now hidden, and of what's gone shown again.
+    from humpback.federation import shared
+
+    await shared.hide_doubles(db, sid)
     await db.commit()
     return {
         "artists": len(artists),

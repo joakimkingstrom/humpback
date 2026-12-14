@@ -15,7 +15,7 @@ from humpback.api.routes.libraries import get_connection
 from humpback.api.routes.library.base import router
 from humpback.api.schemas import LibrarySearchOut, SearchHit
 from humpback.db.models import Album, Artist, Track
-from humpback.federation.shared import SECTION
+from humpback.federation.shared import FRIENDS
 from humpback.library.queries import like_pattern, visible
 
 SEARCH_EACH = 6  # results of each kind
@@ -50,7 +50,7 @@ async def search_library(
         )
 
     def own(model: Any) -> tuple[Any, ...]:
-        return (model.section_key != SECTION,) if ours else ()
+        return (model.section_key.not_in(FRIENDS),) if ours else ()
 
     a_state, a_cond, a_where = visible(Artist, user.id, conn)
     artists = (

@@ -17,7 +17,7 @@ import httpx
 import numpy as np
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from humpback import sonic_file
 from humpback.config import get_settings
@@ -289,8 +289,8 @@ async def _job(peer: int, always: bool = False) -> None:
     await refresh_shared_library.func(peer_id=peer, always=always)
 
 
-async def _titles(client: httpx.AsyncClient, sid: int, what: str) -> list[str]:
-    got = await client.get(f"/api/libraries/{sid}/library/{what}", params={"limit": 200})
+async def _titles(client: httpx.AsyncClient, sid: int, what: str, **params: Any) -> list[str]:
+    got = await client.get(f"/api/libraries/{sid}/library/{what}", params={"limit": 200, **params})
     assert got.status_code == 200, got.text
     return sorted(item["title"] for item in got.json()["items"])
 
@@ -469,6 +469,46 @@ async def test_a_friends_library_becomes_part_of_ones_own(
     assert "Björk" not in await _titles(owner, mine, "artists")
     assert "Human Behaviour" not in await _titles(owner, mine, "tracks")
     assert "Airbag" in await _titles(owner, mine, "tracks")
+
+    # The same recording as one of ours, on another release: Away's copy is hidden (and an
+    # album with nothing else on it), ours shown. Away's library on its own has it.
+    library.version = "v3"
+    library.albums += [
+        {"key": 23, "identity": "mb:oknotok", "title": "OKNOTOK", "artist": 10, "year": 2017},
+        {"key": 24, "identity": "mb:android-single", "title": "Paranoid Android (single)",
+         "artist": 10, "year": 1997},
+    ]  # fmt: skip
+    library.tracks += [
+        {"key": 34, "identity": "mb:oknotok-2", "title": "Paranoid Android", "album": 23,
+         "artist": 10, "number": 2, "duration_ms": 1500, "suffix": "flac"},
+        {"key": 35, "identity": "mb:lift", "title": "Lift", "album": 23, "artist": 10,
+         "number": 13, "duration_ms": 250_000, "suffix": "flac"},
+        {"key": 36, "identity": "mb:android-1", "title": "Paranoid Android", "album": 24,
+         "artist": 10, "number": 1, "duration_ms": 900, "suffix": "flac"},
+    ]  # fmt: skip
+    await _job(peer)
+    tracks = await _titles(owner, mine, "tracks", versions="all")
+    assert tracks.count("Paranoid Android") == 1 and "Lift" in tracks
+    albums = await _titles(owner, mine, "albums")
+    assert "OKNOTOK" in albums and "Paranoid Android (single)" not in albums
+    await owner.put(
+        f"/api/libraries/{mine}/shared", json={"shown": True, "friend": peer}, headers=CSRF
+    )
+    assert (await _titles(owner, mine, "tracks", versions="all")).count("Paranoid Android") == 2
+    assert "Paranoid Android (single)" in await _titles(owner, mine, "albums")
+    await owner.put(f"/api/libraries/{mine}/shared", json={"shown": True}, headers=CSRF)
+    # Ours no longer the same (a longer cut, say): Away's shown again.
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            update(Track)
+            .where(Track.library_id == sid, Track.section_key == "1",
+                   Track.title == "Paranoid Android")
+            .values(duration_ms=400_000)
+        )  # fmt: skip
+        await shared.hide_doubles(db, sid)
+        await db.commit()
+    assert (await _titles(owner, mine, "tracks", versions="all")).count("Paranoid Android") == 3
+    assert "Paranoid Android (single)" in await _titles(owner, mine, "albums")
 
     # Away takes it back: its music leaves the owner's library, ours stays.
     library.people = []

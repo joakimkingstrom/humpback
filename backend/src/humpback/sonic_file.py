@@ -41,8 +41,8 @@ CHUNK = 500
 # The results file's layout this can read (its `meta.format`). 2: a track may have several
 # models' numbers of a kind (the model is in the key); 1, with one model each, reads the same.
 FORMAT = 2
-# The library section of what paired servers share (humpback.federation.shared.SECTION).
-SHARED_SECTION = "shared"
+# The library sections of what paired servers share (humpback.federation.shared.FRIENDS).
+SHARED_SECTIONS = ("shared", "shared-hidden")
 
 
 class Unreadable(Exception):
@@ -849,7 +849,7 @@ async def import_library(
             Track.library_id == server.id
         )
     ):
-        if section == SHARED_SECTION:
+        if section in SHARED_SECTIONS:
             shared.add(key)
             continue
         tracks += 1

@@ -64,6 +64,13 @@ log = logging.getLogger(__name__)
 
 SECTION = "shared"
 TITLE = "Shared with you"
+# Where a friend's copy of a recording we have ourselves goes (on another release, say): out
+# of sight, ours shown and played instead. Seen only in that friend's library on its own.
+HIDDEN = "shared-hidden"
+FRIENDS = (SECTION, HIDDEN)
+# How far apart two copies' lengths may be and still be the same recording, when there's no
+# recording id to tell.
+SAME_LENGTH_MS = 3000
 MOST_LIBRARIES = 10
 CHUNK = 1000
 MOST_ITEMS = 2_000_000  # (a catalogue past this isn't a friend's library)
@@ -275,6 +282,99 @@ async def slow_tracks(db: AsyncSession, library_id: int) -> set[int]:
     return set(keys)
 
 
+_DOUBLES = """
+    SELECT t.item_key FROM tracks t
+    JOIN tracks o ON o.library_id = t.library_id AND o.mbid = t.mbid
+    WHERE t.library_id = :sid AND t.section_key IN (:shared, :hidden)
+      AND o.section_key NOT IN (:shared, :hidden)
+    UNION
+    SELECT t.item_key FROM tracks t
+    JOIN tracks o
+      ON o.library_id = t.library_id AND o.artist_key = t.artist_key
+     AND o.title_norm = t.title_norm
+    WHERE t.library_id = :sid AND t.section_key IN (:shared, :hidden)
+      AND o.section_key NOT IN (:shared, :hidden)
+      AND (t.mbid IS NULL OR o.mbid IS NULL OR o.mbid = t.mbid)
+      AND abs(o.duration_ms - t.duration_ms) <= :near
+"""
+_ALBUM_HIDDEN = """(
+    EXISTS (SELECT 1 FROM tracks c WHERE c.library_id = i.library_id
+            AND c.album_item_key = i.item_key AND c.section_key = :hidden)
+    AND NOT EXISTS (SELECT 1 FROM tracks c WHERE c.library_id = i.library_id
+                    AND c.album_item_key = i.item_key AND c.section_key <> :hidden))"""
+_ARTIST_HIDDEN = """(
+    (EXISTS (SELECT 1 FROM tracks c WHERE c.library_id = i.library_id
+             AND c.artist_item_key = i.item_key AND c.section_key = :hidden)
+     OR EXISTS (SELECT 1 FROM albums c WHERE c.library_id = i.library_id
+                AND c.artist_item_key = i.item_key AND c.section_key = :hidden))
+    AND NOT EXISTS (SELECT 1 FROM tracks c WHERE c.library_id = i.library_id
+                    AND c.artist_item_key = i.item_key AND c.section_key <> :hidden)
+    AND NOT EXISTS (SELECT 1 FROM albums c WHERE c.library_id = i.library_id
+                    AND c.artist_item_key = i.item_key AND c.section_key <> :hidden))"""
+
+
+async def hide_doubles(db: AsyncSession, library_id: int) -> None:
+    """A friend's copy of a recording we have ourselves (the same recording id; or, without
+    one, the same artist and title and about as long) is hidden, ours shown instead; and
+    their albums and artists with nothing else left. Shown again when ours goes. The caller
+    commits."""
+    names = {"sid": library_id, "shared": SECTION, "hidden": HIDDEN, "near": SAME_LENGTH_MS}
+    await db.execute(
+        text(
+            f"""
+            WITH doubles AS ({_DOUBLES})
+            UPDATE tracks t SET section_key = d.section_key
+            FROM (
+                SELECT i.item_key,
+                       CASE WHEN i.item_key IN (SELECT item_key FROM doubles)
+                            THEN :hidden ELSE :shared END AS section_key
+                FROM tracks i
+                WHERE i.library_id = :sid AND i.section_key IN (:shared, :hidden)
+            ) d
+            WHERE t.library_id = :sid AND t.item_key = d.item_key
+              AND t.section_key <> d.section_key
+            """  # noqa: S608 - (constant SQL)
+        ),
+        names,
+    )
+    # An album, then an artist, with only hidden tracks (and albums) left: hidden too.
+    for table, hide in (("albums", _ALBUM_HIDDEN), ("artists", _ARTIST_HIDDEN)):
+        await db.execute(
+            text(
+                f"""
+                UPDATE {table} i
+                SET section_key = CASE WHEN {hide} THEN :hidden ELSE :shared END
+                WHERE i.library_id = :sid AND i.section_key IN (:shared, :hidden)
+                  AND i.section_key <> CASE WHEN {hide} THEN :hidden ELSE :shared END
+                """  # noqa: S608 - (the table and condition are the ones named here)
+            ),
+            names,
+        )
+    # (What people have on them follows: some lists go by it.)
+    for table in ("artists", "albums", "tracks"):
+        await db.execute(
+            text(
+                f"""
+                UPDATE user_item_state s SET section_key = i.section_key
+                FROM {table} i
+                WHERE s.library_id = :sid AND i.library_id = s.library_id
+                  AND i.item_key = s.item_key AND s.section_key IN (:shared, :hidden)
+                  AND s.section_key <> i.section_key
+                """  # noqa: S608 - (the table is one of the three named here)
+            ),
+            names,
+        )
+
+
+def _keys(conn: LibraryConnection, on: bool) -> list[str]:
+    """The connection's sections with the friends' in (`on`) or out: the hidden copies too
+    in one friend's library on its own, which is all of what they have."""
+    keys = [key for key in conn.music_section_keys if key not in FRIENDS]
+    if not on:
+        return keys
+    return [*keys, *FRIENDS] if conn.shared_peer_id is not None else [*keys, SECTION]
+
+
 def view(conn: LibraryConnection) -> str:
     """What someone sees of the libraries shared with them: "all" (theirs and the shared
     ones, as one library), "mine" (only their own server's), or "none" (nothing's shared)."""
@@ -310,8 +410,7 @@ async def show(
         raise NotYours("That library isn't shared with you.")
     conn.shared_peer_id = friend if on else None
     conn.without_shared = not on
-    keys = [key for key in conn.music_section_keys if key != SECTION]
-    conn.music_section_keys = [*keys, SECTION] if on else keys
+    conn.music_section_keys = _keys(conn, on)
     await db.flush()
     return True
 
@@ -328,6 +427,8 @@ async def settle(db: AsyncSession) -> None:
     # Sources that nobody here uses any more: a pairing's copy goes with its last share.
     used = select(PeerShare.peer_id).where(PeerShare.accepted_at.is_not(None))
     await db.execute(delete(SharedItem).where(SharedItem.peer_id.not_in(used)))
+    # A friend's copy of what we have ourselves, out of sight.
+    await hide_doubles(db, sid)
     # Shown to those it's shared with...
     for table, kind in (("artists", "artist"), ("albums", "album"), ("tracks", "track")):
         await db.execute(
@@ -342,13 +443,13 @@ async def settle(db: AsyncSession) -> None:
                 JOIN shared_items si
                   ON si.library_id = i.library_id AND si.item_key = i.item_key
                 JOIN peer_shares ps ON ps.peer_id = si.peer_id AND ps.accepted_at IS NOT NULL
-                WHERE i.library_id = :sid AND i.section_key = :section
+                WHERE i.library_id = :sid AND i.section_key IN (:section, :hidden)
                 ON CONFLICT (user_id, library_id, item_key) DO UPDATE
                     SET section_key = EXCLUDED.section_key
                     WHERE user_item_state.section_key <> EXCLUDED.section_key
                 """  # noqa: S608 - (the table is one of the three named here)
             ),
-            {"sid": sid, "kind": kind, "section": SECTION},
+            {"sid": sid, "kind": kind, "section": SECTION, "hidden": HIDDEN},
         )
     # ...and to nobody else: someone who left, or whose share was taken back. (What they had
     # on those items goes with them.)
@@ -356,7 +457,7 @@ async def settle(db: AsyncSession) -> None:
         text(
             """
             DELETE FROM user_item_state s
-            WHERE s.library_id = :sid AND s.section_key = :section
+            WHERE s.library_id = :sid AND s.section_key IN (:section, :hidden)
               AND EXISTS (
                 SELECT 1 FROM shared_items si
                 WHERE si.library_id = s.library_id AND si.item_key = s.item_key)
@@ -367,7 +468,7 @@ async def settle(db: AsyncSession) -> None:
                   AND ps.user_id = s.user_id)
             """
         ),
-        {"sid": sid, "section": SECTION},
+        {"sid": sid, "section": SECTION, "hidden": HIDDEN},
     )
     # Items no paired server has any more. (A rating or plays someone has on one stay, as
     # for our own music: it's the same item if it comes back.)
@@ -375,7 +476,7 @@ async def settle(db: AsyncSession) -> None:
         sourced = select(SharedItem.item_key).where(SharedItem.library_id == sid)
         gone = (
             model.library_id == sid,
-            model.section_key == SECTION,
+            model.section_key.in_(FRIENDS),
             model.item_key.not_in(sourced),
         )
         stale = select(model.item_key).where(*gone)
@@ -413,9 +514,7 @@ async def settle(db: AsyncSession) -> None:
             db, conn.user_id
         ):
             conn.shared_peer_id = None  # (that friend's gone: everything again)
-        keys = [key for key in conn.music_section_keys if key != SECTION]
-        if conn.user_id in having and not conn.without_shared:
-            keys.append(SECTION)
+        keys = _keys(conn, conn.user_id in having and not conn.without_shared)
         if keys != list(conn.music_section_keys):
             conn.music_section_keys = keys
     # Catalogues nobody here has any more.
@@ -506,7 +605,7 @@ async def sync(
 
     def theirs(have: dict[int, str], key: int) -> bool:
         """Whether the row is ours to write: new, or one a paired server gave."""
-        return have.get(key, SECTION) == SECTION
+        return have.get(key, SECTION) in FRIENDS
 
     def common(key: int, item: _Item) -> dict[str, Any]:
         return {

@@ -210,7 +210,7 @@ async def fetch(
                     SharedItem.library_id == sid,
                     SharedItem.peer_id == pid,
                     SharedItem.kind == "track",
-                    Track.section_key == shared.SECTION,
+                    Track.section_key.in_(shared.FRIENDS),
                 )
             )
         ).all()
