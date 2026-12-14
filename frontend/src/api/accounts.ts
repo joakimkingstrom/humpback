@@ -198,3 +198,57 @@ export function useRemoveAppPassword() {
     onSuccess: () => qc.invalidateQueries({ queryKey: appPasswords }),
   })
 }
+
+// --- signing in from outside: Cloudflare Access (plan-2026-12-14-oidc) -------------------
+
+/** For the sign-in page: whom Cloudflare Access signed in, when they can continue as that. */
+export function useAccessState() {
+  return useQuery({ queryKey: ['auth', 'access'], queryFn: () => unwrap(api.GET('/api/auth/access')), retry: false })
+}
+
+/** Continue as the person Access signed in (after signing out here, say). */
+export function useAccessSignIn() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => unwrap(api.POST('/api/auth/access/sign-in')),
+    onSuccess: () => void qc.invalidateQueries(),
+  })
+}
+
+const identities = ['auth', 'identities'] as const
+
+/** The sign-ins from outside linked to your account, and one this browser could link. */
+export function useIdentities() {
+  return useQuery({ queryKey: identities, queryFn: () => unwrap(api.GET('/api/auth/me/identities')) })
+}
+
+export function useLinkAccess() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => unwrap(api.POST('/api/auth/me/identities/access')),
+    onSuccess: (data) => qc.setQueryData(identities, data),
+  })
+}
+
+export function useUnlinkIdentity() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => unwrap(api.DELETE('/api/auth/me/identities/{identity_id}', { params: { path: { identity_id: id } } })),
+    onSuccess: (data) => qc.setQueryData(identities, data),
+  })
+}
+
+const accessSettings = ['auth', 'access', 'settings'] as const
+
+/** Cloudflare Access as set up here (admins). */
+export function useAccessSettings() {
+  return useQuery({ queryKey: accessSettings, queryFn: () => unwrap(api.GET('/api/auth/access/settings')) })
+}
+
+export function useSetAccessSettings() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { team: string | null; aud: string | null }) => unwrap(api.PUT('/api/auth/access/settings', { body })),
+    onSuccess: (data) => qc.setQueryData(accessSettings, data),
+  })
+}

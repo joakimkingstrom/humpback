@@ -89,7 +89,8 @@ export const TABS: Tab[] = [
             slug: 'users',
             label: 'Users & access',
             who: 'admin',
-            keywords: 'admins users invites invite user link achievements music requests add limits quota Lidarr',
+            keywords:
+              'admins users invites invite user link achievements music requests add limits quota Lidarr Cloudflare Access team domain audience tag AUD sign in single sign-on',
           },
           {
             slug: 'network',
@@ -267,7 +268,8 @@ export const TABS: Tab[] = [
           {
             slug: 'layout',
             label: 'Layout',
-            keywords: 'sidebar mini player size cover side track list flip play mode now playing lyrics icons track previews play button sorting artists ignore articles the sort order',
+            keywords:
+              'sidebar mini player size cover side track list flip play mode now playing lyrics icons track previews play button sorting artists ignore articles the sort order',
           },
           { slug: 'casting', label: 'Casting', keywords: 'cast chromecast airplay tv receiver' },
           { slug: 'links', label: 'Public links', keywords: 'share sharing public links bandwidth expiry mix tape cd' },
@@ -304,7 +306,11 @@ export const TABS: Tab[] = [
             slug: 'account',
             label: 'Account',
             parts: [
-              { slug: 'general', label: 'General', keywords: 'password passkey passkeys sign in' },
+              {
+                slug: 'general',
+                label: 'General',
+                keywords: 'password passkey passkeys sign in Cloudflare Access linked sign-in link unlink',
+              },
               {
                 slug: 'scrobbling',
                 label: 'Scrobbling',

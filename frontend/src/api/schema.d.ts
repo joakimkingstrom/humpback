@@ -6806,6 +6806,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Access State
+         * @description Whether this browser can continue as the person Access signed in.
+         */
+        get: operations["access_state_api_auth_access_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/access/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Access Sign In
+         * @description Continue as the person Access signed in (after signing out here, say).
+         */
+        post: operations["access_sign_in_api_auth_access_sign_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/access/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Access Settings
+         * @description Cloudflare Access as set up here.
+         */
+        get: operations["access_settings_api_auth_access_settings_get"];
+        /**
+         * Set Access Settings
+         * @description Set Access's team domain and audience tag (neither: back to .env's, if any).
+         */
+        put: operations["set_access_settings_api_auth_access_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/me/identities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Identities
+         * @description The sign-ins from outside linked to your account, and one this browser could link.
+         */
+        get: operations["my_identities_api_auth_me_identities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/me/identities/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link Access
+         * @description Link the Cloudflare Access sign-in this browser came through to your account.
+         */
+        post: operations["link_access_api_auth_me_identities_access_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/me/identities/{identity_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unlink
+         * @description Unlink a sign-in from outside: it no longer signs you in.
+         */
+        delete: operations["unlink_api_auth_me_identities__identity_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notifications": {
         parameters: {
             query?: never;
@@ -10067,6 +10191,50 @@ export interface components {
             url: string | null;
             /** Licence */
             licence: string | null;
+        };
+        /** AccessSettingsIn */
+        AccessSettingsIn: {
+            /** Team */
+            team?: string | null;
+            /** Aud */
+            aud?: string | null;
+        };
+        /** AccessSettingsOut */
+        AccessSettingsOut: {
+            /**
+             * Team
+             * @description The team domain in use (the app's, else .env's).
+             */
+            team: string | null;
+            /**
+             * Aud
+             * @description The application's audience tag in use.
+             */
+            aud: string | null;
+            /**
+             * From Env
+             * @description Set in .env, not in the app.
+             */
+            from_env: boolean;
+            /**
+             * Here
+             * @description Whom this request's Access token names, when it checks out: to see the settings work.
+             */
+            here?: string | null;
+        };
+        /**
+         * AccessStateOut
+         * @description For the sign-in page: whether Cloudflare Access is set up, and whom this browser's
+         *     token names, when it names someone with an account here.
+         */
+        AccessStateOut: {
+            /** Set Up */
+            set_up: boolean;
+            /**
+             * Email
+             * @description Who can continue without signing in (linked here).
+             */
+            email?: string | null;
         };
         /**
          * AccountIn
@@ -14106,6 +14274,16 @@ export interface components {
             active: components["schemas"]["FileScanOut"] | null;
             last: components["schemas"]["FileScanOut"] | null;
         };
+        /** IdentitiesOut */
+        IdentitiesOut: {
+            /** Linked */
+            linked: components["schemas"]["IdentityOut"][];
+            /**
+             * Access
+             * @description This browser came through Cloudflare Access as this person (their email), not linked here yet: it can be.
+             */
+            access?: string | null;
+        };
         /** IdentityChoice */
         IdentityChoice: {
             /** File Id */
@@ -14117,6 +14295,27 @@ export interface components {
              * @description A release track; none: song only.
              */
             track_id?: string | null;
+        };
+        /** IdentityOut */
+        IdentityOut: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @description access (Cloudflare Access), or oidc.
+             */
+            kind: string;
+            /** Issuer */
+            issuer: string;
+            /** Email */
+            email: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Used At */
+            last_used_at: string | null;
         };
         /** IdentityRecording */
         IdentityRecording: {
@@ -35906,6 +36105,168 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    access_state_api_auth_access_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessStateOut"];
+                };
+            };
+        };
+    };
+    access_sign_in_api_auth_access_sign_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    access_settings_api_auth_access_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessSettingsOut"];
+                };
+            };
+        };
+    };
+    set_access_settings_api_auth_access_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccessSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_identities_api_auth_me_identities_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentitiesOut"];
+                };
+            };
+        };
+    };
+    link_access_api_auth_me_identities_access_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentitiesOut"];
+                };
+            };
+        };
+    };
+    unlink_api_auth_me_identities__identity_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentitiesOut"];
                 };
             };
             /** @description Validation Error */

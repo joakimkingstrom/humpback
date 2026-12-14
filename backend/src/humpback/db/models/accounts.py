@@ -92,6 +92,23 @@ class Passkey(Base):
     last_used_at: Mapped[dt.datetime | None]
 
 
+class UserIdentity(Base):
+    """A sign-in from outside, linked to a user (humpback.auth.identities): Cloudflare Access's
+    token, or an OpenID Connect provider, by the issuer and the subject it names. Linked by
+    the person while signed in; it never makes a user."""
+
+    __tablename__ = "user_identities"
+    __table_args__ = (UniqueConstraint("issuer", "subject"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    issuer: Mapped[str] = mapped_column(String(255))
+    subject: Mapped[str] = mapped_column(String(255))
+    email: Mapped[str | None] = mapped_column(String(320))
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    last_used_at: Mapped[dt.datetime | None]
+
+
 class Session(Base):
     __tablename__ = "sessions"
 

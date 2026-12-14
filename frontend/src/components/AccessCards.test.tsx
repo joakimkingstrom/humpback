@@ -1,0 +1,78 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
+import { AccessSettingsCard, LinkedSignInsCard } from './AccessCards'
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const wrap = (node: React.ReactNode) => (
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{node}</QueryClientProvider>
+)
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+it('links the Access sign-in this page came through, and unlinks it', async () => {
+  const linked = {
+    id: 3,
+    kind: 'access',
+    issuer: 'https://myteam.cloudflareaccess.com',
+    email: 'sam@example.com',
+    created_at: '2026-12-14T10:00:00Z',
+    last_used_at: null,
+  }
+  let state: { linked: (typeof linked)[]; access: string | null } = { linked: [], access: 'sam@example.com' }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: Request) => {
+      if (input.method === 'POST') state = { linked: [linked], access: null }
+      if (input.method === 'DELETE') state = { linked: [], access: 'sam@example.com' }
+      return json(state)
+    }),
+  )
+  render(wrap(<LinkedSignInsCard />))
+  expect(await screen.findByText(/came through Cloudflare Access as/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Link to this account' }))
+  expect(await screen.findByText(/not used yet/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Unlink' }))
+  expect(await screen.findByRole('button', { name: 'Link to this account' })).toBeInTheDocument()
+})
+
+it('shows nothing to someone with nothing linked who didn’t come through Access', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => json({ linked: [], access: null })),
+  )
+  const { container } = render(wrap(<LinkedSignInsCard />))
+  await new Promise((r) => setTimeout(r, 20))
+  expect(container).toBeEmptyDOMElement()
+})
+
+it('sets up Cloudflare Access, and says whether this page came through it', async () => {
+  let state = { team: null as string | null, aud: null as string | null, from_env: false, here: null as string | null }
+  const bodies: unknown[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: Request) => {
+      if (input.method === 'PUT') {
+        const body = await input.json()
+        bodies.push(body)
+        state = body.team
+          ? { team: 'https://myteam.cloudflareaccess.com', aud: body.aud, from_env: false, here: 'sam@example.com' }
+          : { ...state, team: null, aud: null, here: null }
+      }
+      return json(state)
+    }),
+  )
+  render(wrap(<AccessSettingsCard />))
+  fireEvent.change(await screen.findByLabelText('Team domain'), { target: { value: 'myteam' } })
+  fireEvent.change(screen.getByLabelText('Audience tag'), { target: { value: 'abc123' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByText(/came through Access as sam@example.com/)).toBeInTheDocument()
+  expect(bodies[0]).toEqual({ team: 'myteam', aud: 'abc123' })
+  fireEvent.click(screen.getByRole('button', { name: 'Turn off' }))
+  await waitFor(() => expect(screen.getByLabelText('Team domain')).toHaveValue(''))
+  expect(bodies[1]).toEqual({ team: null, aud: null })
+})

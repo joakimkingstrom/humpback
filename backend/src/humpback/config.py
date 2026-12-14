@@ -159,6 +159,13 @@ class Settings(BaseSettings):
     # service): how other servers reach this one on humpback.network without its address.
     buoy_url: str | None = "wss://buoy.humpback.network/connect"
 
+    # Cloudflare Access in front (humpback.auth.access): its team domain
+    # (https://<team>.cloudflareaccess.com) and the application's audience tag. People whose
+    # Access sign-in is linked to their account come in without signing in again. The
+    # setting in Users & access wins.
+    access_team_domain: str | None = None
+    access_aud: str | None = None
+
     tailscale_config_dir: Path = Path("/tailscale-config")
     tailscale_proxy: str = "http://frontend:8080"
 

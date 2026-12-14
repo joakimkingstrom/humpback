@@ -25,6 +25,7 @@ import { MusicBrainzContactCard } from '../components/MusicBrainzContactCard'
 import { MusicPermissionsCard } from '../components/MusicPermissionsCard'
 import { NewsAdminCard, YourNewsFeedsCard } from '../components/News'
 import { PasskeysCard } from '../components/PasskeysCard'
+import { AccessSettingsCard, LinkedSignInsCard } from '../components/AccessCards'
 import { PasswordCard } from '../components/PasswordCard'
 import { AddScrobbleServiceCard, ScrobbleTargetsCard, type ScrobbleAgain } from '../components/ScrobbleServicesCard'
 import { Select } from '../components/Select'
@@ -149,7 +150,15 @@ function Users() {
         <UsersCard selfId={me.id} />
         <InvitesCard />
       </div>
-      <Columns left={<MusicPermissionsCard />} right={<AchievementsCard />} />
+      <Columns
+        left={<MusicPermissionsCard />}
+        right={
+          <>
+            <AchievementsCard />
+            <AccessSettingsCard />
+          </>
+        }
+      />
     </Stack>
   )
 }
@@ -349,7 +358,17 @@ const VIEWS: Record<string, () => ReactNode> = {
   'about/jobs': () => <JobsPage />,
   'you/profile': () => <ProfilePage />,
   'you/appearance': () => <Appearance />,
-  'you/account/general': () => <Columns left={<PasswordCard />} right={<PasskeysCard />} />,
+  'you/account/general': () => (
+    <Columns
+      left={<PasswordCard />}
+      right={
+        <>
+          <PasskeysCard />
+          <LinkedSignInsCard />
+        </>
+      }
+    />
+  ),
   'you/account/scrobbling': () => <Scrobbling />,
   'you/account/tokens': () => <Columns left={<AppPasswordsCard />} right={null} />,
   'you/account/news': () => <YourNewsFeedsCard />,

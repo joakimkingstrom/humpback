@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useId, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage, unwrap } from '../api/client'
-import { passkeyProblem, passkeysWork, useFirstAccount, useLogin, usePasskeySignIn } from '../api/accounts'
+import { passkeyProblem, passkeysWork, useAccessSignIn, useAccessState, useFirstAccount, useLogin, usePasskeySignIn } from '../api/accounts'
 import { useMe } from '../api/hooks'
 import { broadcastResult, checkPin } from '../auth/plexSignIn'
 import { AccountField, MIN_PASSWORD, NAME_HINT, PASSWORD_HINT, validName } from '../components/AccountFields'
@@ -87,6 +87,27 @@ function PasskeySignIn({ onSignedIn }: { onSignedIn: () => void }) {
   )
 }
 
+/** Behind Cloudflare Access, for someone who linked their Access sign-in: no signing in again. */
+function AccessSignIn({ onSignedIn }: { onSignedIn: () => void }) {
+  const state = useAccessState()
+  const signIn = useAccessSignIn()
+  if (!state.data?.email) return null
+  return (
+    <div className="space-y-3">
+      {signIn.isError && <Notice tone="error">{errorMessage(signIn.error)}</Notice>}
+      <Button
+        size="lg"
+        variant="primary"
+        className="w-full"
+        busy={signIn.isPending}
+        onClick={() => signIn.mutate(undefined, { onSuccess: onSignedIn })}
+      >
+        Continue as {state.data.email}
+      </Button>
+    </div>
+  )
+}
+
 export function LoginPage() {
   const { data: me } = useMe()
   const navigate = useNavigate()
@@ -126,6 +147,7 @@ export function LoginPage() {
             />
           </div>
         )}
+        {!unclaimed && <AccessSignIn onSignedIn={onSignedIn} />}
         <PasswordSignIn setupCode={unclaimed ? code.trim() : undefined} onSignedIn={onSignedIn} />
         {!unclaimed && passkeysWork() && <PasskeySignIn onSignedIn={onSignedIn} />}
       </div>

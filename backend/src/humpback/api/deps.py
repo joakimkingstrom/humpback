@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from typing import Annotated
 
 import httpx
@@ -56,17 +57,41 @@ SignerDep = Annotated[Signer, Depends(get_signer)]
 PlexTvDep = Annotated[PlexTvClient, Depends(get_plex_tv)]
 
 
+async def through_access(
+    request: Request, response: Response, db: AsyncSession, settings: Settings
+) -> User | None:
+    """With no session: the person Cloudflare Access's token names, when they've linked it
+    to their account and haven't signed out since, signed in (humpback.auth.access)."""
+    from humpback.auth import access, identities
+    from humpback.auth.sessions import SIGNED_OUT, create_session
+
+    if request.cookies.get(SIGNED_OUT) or not access.token_of(request):
+        return None
+    claimed = await access.claimed(request, db, settings, get_http(request))
+    user = await identities.user_of(db, claimed) if claimed else None
+    if user is None:
+        return None
+    user.last_login_at = dt.datetime.now(dt.UTC)
+    token = await create_session(db, user, settings, request.headers.get("user-agent"))
+    await db.commit()
+    set_session_cookie(response, token, settings)
+    return user
+
+
 async def current_user(
     request: Request, response: Response, db: DbDep, settings: SettingsDep
 ) -> User:
     token = request.cookies.get(SESSION_COOKIE)
-    if not token:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed in")
-    loaded = await load_session(db, token, settings)
+    loaded = await load_session(db, token, settings) if token else None
     if loaded is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session expired")
+        user = await through_access(request, response, db, settings)
+        if user is not None:
+            return user
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED, "Session expired" if token else "Not signed in"
+        )
     session, renewed = loaded
-    if renewed:
+    if renewed and token:
         set_session_cookie(response, token, settings)
     return session.user
 
