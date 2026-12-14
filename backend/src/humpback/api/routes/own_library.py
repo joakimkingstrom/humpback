@@ -66,6 +66,7 @@ async def _out(db: AsyncSession, server: Library | None) -> OwnLibraryOut:
                 files=files.get(f.id, 0),
                 tag_editing=f.tag_editing,
                 scan_auto=f.scan_auto,
+                quick_auto=f.quick_auto,
                 new_music=f.new_music,
                 scanned_at=scanned.get(f.id),
             )
@@ -279,6 +280,8 @@ async def folder_settings(
             await music_folders.allow_changes(db, server, folder_id, body.tag_editing)
         if body.scan_auto is not None:
             await music_folders.scan_automatically(db, server, folder_id, body.scan_auto)
+        if body.quick_auto is not None:
+            await music_folders.quick_scans(db, server, folder_id, body.quick_auto)
         if body.new_music is not None:
             await music_folders.act_on_new(db, server, folder_id, body.new_music)
     except music_folders.NotAFolder as exc:

@@ -44,7 +44,11 @@ const EVERY: { value: 24 | 168 | 720; label: string }[] = [
   { value: 720, label: 'Monthly' },
 ]
 
-/** One folder's own settings, in a dialog: whether it's scanned automatically, whether the
+/** Which scans run for a folder by themselves, for its line in the list. */
+const scansOf = (f: Folder) =>
+  f.quick_auto && f.scan_auto ? ' · quick scans and re-scans' : f.quick_auto ? ' · quick scans' : f.scan_auto ? ' · re-scans' : ''
+
+/** One folder's own settings, in a dialog: whether it has quick scans and re-scans, whether the
  * actions on import run for what's new in it, and whether its files may be changed. */
 function FolderDialog({ folder, isFirst, busy, onClose }: { folder: Folder; isFirst: boolean; busy: boolean; onClose: () => void }) {
   const change = useMusicFolder()
@@ -69,10 +73,25 @@ function FolderDialog({ folder, isFirst, busy, onClose }: { folder: Folder; isFi
           </Button>
         </form>
         <div className="flex items-start justify-between gap-4">
+          <span id="folder-quick-auto">
+            <span className="block font-medium">
+              <Help text="Every minute, Humpback checks which folders in here have changed (not the files), and scans those: files added, removed, or renamed are picked up within a minute. When off, changes here wait for a re-scan.">
+                Quick scans
+              </Help>
+            </span>
+          </span>
+          <Switch
+            on={Boolean(folder.quick_auto)}
+            labelledBy="folder-quick-auto"
+            disabled={change.isPending}
+            onChange={(on) => change.mutate({ quick: folder.id, on })}
+          />
+        </div>
+        <div className="flex items-start justify-between gap-4">
           <span id="folder-scan-auto">
             <span className="block font-medium">
-              <Help text="Quick scans: every minute, Humpback checks which folders in here have changed (not the files), and scans those. Re-scans: as often as set for the library, every file is checked, which finds what a quick scan can’t, such as tags changed by another program. When off, this folder is only scanned when you press Re-scan.">
-                Quick scans and re-scans
+              <Help text="As often as set for the library, every file in here is checked, which finds what a quick scan can’t, such as tags changed by another program. On a big folder it takes hours and keeps the disks busy. When off, every file is only checked when you press Re-scan.">
+                Re-scans
               </Help>
             </span>
           </span>
@@ -183,7 +202,7 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
                         {formatCount(f.files)} {f.files === 1 ? 'file' : 'files'}
                         {i === 0 && folders.length > 1 ? ' · the first' : ''}
                         {f.tag_editing ? ' · files can be changed' : ' · read only'}
-                        {f.scan_auto ? ' · quick scans and re-scans' : ''}
+                        {scansOf(f)}
                         {folders.length > 1 && f.scanned_at ? ` · scanned ${formatRelative(f.scanned_at)}` : ''}
                       </span>
                     </span>
@@ -327,14 +346,12 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span id="own-scan-every">
                   <span className="block font-medium">
-                    <Help text="A re-scan checks every file, and scans new and changed ones. Files added, removed, or renamed are picked up within a minute anyway by quick scans: a re-scan finds what they can’t, such as tags changed by another program. On a big library it takes hours and keeps the disks busy: weekly is plenty for most. Only for folders with quick scans and re-scans on.">
+                    <Help text="A re-scan checks every file, and scans new and changed ones. Files added, removed, or renamed are picked up within a minute anyway by quick scans: a re-scan finds what they can’t, such as tags changed by another program. On a big library it takes hours and keeps the disks busy: weekly is plenty for most. Only for folders with re-scans on.">
                       How often folders are re-scanned
                     </Help>
                   </span>
                   {!folders.some((f) => f.scan_auto) && (
-                    <span className="block text-muted">
-                      No folder has quick scans and re-scans on: turn them on in a folder’s settings.
-                    </span>
+                    <span className="block text-muted">No folder has re-scans on: turn them on in a folder’s settings.</span>
                   )}
                 </span>
                 <Select

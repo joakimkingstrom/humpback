@@ -634,7 +634,12 @@ class MusicFolderOut(BaseModel):
     path: str
     files: int = Field(description="Music files read from it.")
     tag_editing: bool = Field(default=False, description="Its files may be changed.")
-    scan_auto: bool = Field(default=False, description="The scheduled scan reads it.")
+    scan_auto: bool = Field(
+        default=False, description="Re-scans: every file is read again on the library's schedule."
+    )
+    quick_auto: bool = Field(
+        default=False, description="Quick scans: changed folders in it are scanned within a minute."
+    )
     new_music: bool = Field(
         default=True, description="The actions on import run for what's new in it."
     )
@@ -648,6 +653,7 @@ class MusicFolderSettingsIn(BaseModel):
 
     tag_editing: bool | None = None
     scan_auto: bool | None = None
+    quick_auto: bool | None = None
     new_music: bool | None = None
     name: str | None = Field(default=None, min_length=1, max_length=255)
     first: Literal[True] | None = Field(

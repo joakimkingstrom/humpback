@@ -114,7 +114,7 @@ async def look(db: AsyncSession, server: Library) -> list[FileScan]:
     out: list[FileScan] = []
     folders = await db.scalars(
         select(MusicFolder)
-        .where(MusicFolder.library_id == server.id, MusicFolder.scan_auto.is_(True))
+        .where(MusicFolder.library_id == server.id, MusicFolder.quick_auto.is_(True))
         .order_by(MusicFolder.position, MusicFolder.id)
     )
     for folder in list(folders):

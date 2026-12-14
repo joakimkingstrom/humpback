@@ -158,6 +158,14 @@ async def scan_automatically(db: AsyncSession, server: Library, folder_id: int, 
     await db.flush()
 
 
+async def quick_scans(db: AsyncSession, server: Library, folder_id: int, on: bool) -> None:
+    folder = next((f for f in await of(db, server.id) if f.id == folder_id), None)
+    if folder is None:
+        raise NotAFolder("No such folder.")
+    folder.quick_auto = on
+    await db.flush()
+
+
 async def act_on_new(db: AsyncSession, server: Library, folder_id: int, on: bool) -> None:
     """Whether the actions on import (humpback.new_music) run for what's new in a folder."""
     folder = next((f for f in await of(db, server.id) if f.id == folder_id), None)
@@ -331,6 +339,7 @@ async def add(
         name=(name or "").strip() or name_of(path),
         position=0 if last is None else last + 1,
         scan_auto=True,
+        quick_auto=True,
     )
     db.add(row)
     await db.flush()

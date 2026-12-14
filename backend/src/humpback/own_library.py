@@ -113,6 +113,7 @@ async def ensure(db: AsyncSession, folder: str, name: str | None = None) -> Libr
                 path=path,
                 name=music_folders.name_of(path),
                 scan_auto=True,
+                quick_auto=True,
                 tag_editing=server.tag_editing,
             )
         )

@@ -16944,10 +16944,16 @@ export interface components {
             tag_editing: boolean;
             /**
              * Scan Auto
-             * @description The scheduled scan reads it.
+             * @description Re-scans: every file is read again on the library's schedule.
              * @default false
              */
             scan_auto: boolean;
+            /**
+             * Quick Auto
+             * @description Quick scans: changed folders in it are scanned within a minute.
+             * @default false
+             */
+            quick_auto: boolean;
             /**
              * New Music
              * @description The actions on import run for what's new in it.
@@ -16969,6 +16975,8 @@ export interface components {
             tag_editing?: boolean | null;
             /** Scan Auto */
             scan_auto?: boolean | null;
+            /** Quick Auto */
+            quick_auto?: boolean | null;
             /** New Music */
             new_music?: boolean | null;
             /** Name */

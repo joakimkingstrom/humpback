@@ -165,8 +165,8 @@ export function useSetPicturePick() {
 }
 
 /** Add a music folder to the library ({path}), take one out ({remove}), read one again
- * ({scan}), say whether its files may be changed ({allow, on}) or whether the scheduled scan
- * reads it ({auto, on}), name it ({rename, name}), put it first ({first}), say whether the actions on import run for it ({actions, on}), or how often that scan runs ({every}: hours). */
+ * ({scan}), say whether its files may be changed ({allow, on}), whether it's re-scanned on the
+ * schedule ({auto, on}) or has quick scans ({quick, on}), name it ({rename, name}), put it first ({first}), say whether the actions on import run for it ({actions, on}), or how often that scan runs ({every}: hours). */
 export function useMusicFolder() {
   const qc = useQueryClient()
   return useMutation({
@@ -177,6 +177,7 @@ export function useMusicFolder() {
         | { scan: number }
         | { allow: number; on: boolean }
         | { auto: number; on: boolean }
+        | { quick: number; on: boolean }
         | { actions: number; on: boolean }
         | { rename: number; name: string }
         | { first: number }
@@ -201,6 +202,11 @@ export function useMusicFolder() {
                         params: { path: { folder_id: to.auto } },
                         body: { scan_auto: to.on },
                       })
+                    : 'quick' in to
+                      ? api.PUT('/api/own-library/folders/{folder_id}', {
+                          params: { path: { folder_id: to.quick } },
+                          body: { quick_auto: to.on },
+                        })
                     : 'allow' in to
                       ? api.PUT('/api/own-library/folders/{folder_id}', {
                           params: { path: { folder_id: to.allow } },

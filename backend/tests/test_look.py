@@ -14,7 +14,7 @@ from humpback.db import get_sessionmaker
 from humpback.db.models import FileScan, MediaFile, MusicDir, Track
 from humpback.tags import look
 from humpback.tags.scan import Scope, walk_all
-from tests.fakes import FakePlex
+from tests.fakes import CSRF, FakePlex
 from tests.test_files import make_audio, tag_flac
 from tests.test_own_library import DUMMY, folder  # noqa: F401 - a fixture
 from tests.test_own_playing import _library
@@ -136,3 +136,48 @@ async def test_new_music_is_found_without_reading_the_whole_folder(
     shutil.move(str(folder), str(folder) + ".away")
     assert await _looked() == []
     assert await _titles(sid) == before - {"Karma Police"}
+
+
+@pytest.mark.db
+async def test_quick_scans_and_re_scans_are_switched_on_their_own(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    """A folder can have quick scans without re-scans, or re-scans without quick scans."""
+    owner, _mine, sid = await _library(app, plex, folder)
+    before = await _titles(sid)
+    (one,) = (await owner.get("/api/own-library")).json()["folders"]
+    assert (one["quick_auto"], one["scan_auto"]) == (True, True)
+
+    # Re-scans off: quick scans still find new music.
+    off = await owner.put(
+        f"/api/own-library/folders/{one['id']}", json={"scan_auto": False}, headers=CSRF
+    )
+    assert [(f["quick_auto"], f["scan_auto"]) for f in off.json()["folders"]] == [(True, False)]
+    make_audio(folder / "Portishead" / "Third" / "01 Silence.flac")
+    tag_flac(
+        folder / "Portishead" / "Third" / "01 Silence.flac",
+        title="Silence", **DUMMY | {"album": "Third", "date": "2008"},
+    )  # fmt: skip
+    (scan,) = await _looked()
+    assert scan.kind == "quick"
+    assert await _titles(sid) == before | {"Silence"}
+    await _looked()
+
+    # Quick scans off, re-scans on: nothing is looked at.
+    swapped = await owner.put(
+        f"/api/own-library/folders/{one['id']}",
+        json={"quick_auto": False, "scan_auto": True},
+        headers=CSRF,
+    )
+    assert [(f["quick_auto"], f["scan_auto"]) for f in swapped.json()["folders"]] == [(False, True)]
+    shutil.rmtree(folder / "Portishead" / "Third")
+    assert await _looked() == []
+    assert await _titles(sid) == before | {"Silence"}
+    # On again, the next look catches up.
+    await owner.put(
+        f"/api/own-library/folders/{one['id']}", json={"quick_auto": True}, headers=CSRF
+    )
+    await _looked()
+    assert await _titles(sid) == before

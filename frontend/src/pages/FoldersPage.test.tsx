@@ -80,6 +80,7 @@ beforeEach(() => {
         const { first, ...given } = (await input.json()) as {
           tag_editing?: boolean
           scan_auto?: boolean
+          quick_auto?: boolean
           new_music?: boolean
           name?: string
           first?: boolean
@@ -166,20 +167,29 @@ it('allows changing a folder’s files from its settings', async () => {
 
 it('scans a folder automatically once that’s on, as often as is chosen', async () => {
   show()
-  // (With no folder scanned automatically there's nothing to choose.)
-  expect(await screen.findByText(/No folder has quick scans and re-scans on/)).toBeTruthy()
+  // (With no folder re-scanned there's nothing to choose.)
+  expect(await screen.findByText(/No folder has re-scans on/)).toBeTruthy()
   expect(screen.getByRole('button', { name: /^How often folders are re-scanned/ })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Settings for /music' }))
   const settings = await screen.findByRole('dialog', { name: 'Settings for /music' })
-  fireEvent.click(within(settings).getByRole('switch', { name: /Quick scans and re-scans/ }))
+  fireEvent.click(within(settings).getByRole('switch', { name: /^Re-scans/ }))
+  expect(await screen.findByText('6 files · read only · re-scans')).toBeTruthy()
+  // Quick scans are a switch of their own.
+  expect(within(settings).getByRole('switch', { name: /^Quick scans/ })).toHaveAttribute('aria-checked', 'false')
+  fireEvent.click(within(settings).getByRole('switch', { name: /^Quick scans/ }))
   expect(await screen.findByText('6 files · read only · quick scans and re-scans')).toBeTruthy()
+  fireEvent.click(within(settings).getByRole('switch', { name: /^Re-scans/ }))
+  expect(await screen.findByText('6 files · read only · quick scans')).toBeTruthy()
+  expect(screen.getByText(/No folder has re-scans on/)).toBeTruthy()
+  fireEvent.click(within(settings).getByRole('switch', { name: /^Re-scans/ }))
+  await screen.findByText('6 files · read only · quick scans and re-scans')
   fireEvent.keyDown(settings, { key: 'Escape' })
   const how = screen.getByRole('button', { name: /^How often folders are re-scanned/ })
   expect(how).toHaveTextContent('Weekly')
   fireEvent.click(how)
   fireEvent.click(screen.getByRole('option', { name: 'Monthly' }))
   await vi.waitFor(() => expect(screen.getByRole('button', { name: /^How often folders are re-scanned/ })).toHaveTextContent('Monthly'))
-  expect(asked).toEqual(['PUT /api/own-library/folders/1', 'PUT /api/own-library/schedule'])
+  expect(asked).toEqual([...Array<string>(4).fill('PUT /api/own-library/folders/1'), 'PUT /api/own-library/schedule'])
 })
 
 it('turns the actions on import off for a folder', async () => {

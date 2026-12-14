@@ -1490,7 +1490,9 @@ async def test_a_chosen_cover_and_picture_are_kept_here(
         one = (await owner.get(f"{library}/albums/{album['item_key']}")).json()
         who = (await owner.get(f"{library}/artists/{artist['item_key']}")).json()
         tracks = await _rows(
-            "select thumb from tracks where album_item_key = :key", key=album["item_key"]
+            "select thumb from tracks where library_id = :sid and album_item_key = :key",
+            sid=sid,
+            key=album["item_key"],
         )
         return one["thumb"], who["thumb"], {t[0] for t in tracks}
 

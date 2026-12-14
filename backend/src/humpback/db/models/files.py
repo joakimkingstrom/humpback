@@ -40,8 +40,10 @@ class MusicFolder(Base):
     name: Mapped[str] = mapped_column(String(255))
     # Which folder's file is kept when two are the same track: the lowest first.
     position: Mapped[int] = mapped_column(default=0, server_default="0")
-    # Read by the scheduled scan (off: only when asked).
+    # Read again on the library's schedule (off: only when asked).
     scan_auto: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # Changed folders in it are scanned within a minute (humpback.tags.look).
+    quick_auto: Mapped[bool] = mapped_column(default=False, server_default="false")
     # The automatic actions for new albums run for what's new in it.
     new_music: Mapped[bool] = mapped_column(default=True, server_default="true")
     # Its files may be changed (tags, names, places, pictures beside them).
