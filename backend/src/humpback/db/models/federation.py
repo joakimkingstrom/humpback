@@ -459,7 +459,7 @@ class FriendPicture(Base):
         ForeignKey("peers.id", ondelete="CASCADE"), primary_key=True
     )
     mbid: Mapped[str] = mapped_column(String(36), primary_key=True, index=True)
-    value: Mapped[Any] = mapped_column(JSONB)
+    value: Mapped[Any] = mapped_column(JSONB, nullable=True)
     got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 
@@ -493,7 +493,7 @@ class OpenPicture(Base):
     server: Mapped[str] = mapped_column(
         ForeignKey("open_servers.key_id", ondelete="CASCADE"), primary_key=True, index=True
     )
-    value: Mapped[Any] = mapped_column(JSONB)
+    value: Mapped[Any] = mapped_column(JSONB, nullable=True)
     got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 
