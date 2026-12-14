@@ -44,7 +44,9 @@ const anna = {
   last_used_at: new Date().toISOString(),
 }
 
-function serve(reachable = true, hasLibrary = false, peer: object = away) {
+function serve(reachable = true, hasLibrary = false, peer: object = away, open = true) {
+  // (A paired server is closed at first; most tests start with it open.)
+  if (open) localStorage.setItem('card-open:paired-7', '1')
   const state = { peers: [peer], invites: [] as unknown[] }
   let people = [anna]
   const calls: { call: string; body?: unknown }[] = []
@@ -140,6 +142,7 @@ function serve(reachable = true, hasLibrary = false, peer: object = away) {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  localStorage.clear()
 })
 
 it('shows this server, makes a link once, and says why a link from elsewhere didn’t work', async () => {
@@ -162,10 +165,16 @@ it('shows this server, makes a link once, and says why a link from elsewhere did
 })
 
 it('checks, limits and ends a pairing', async () => {
-  const calls = serve(false)
+  const calls = serve(false, false, away, false)
   expect(await screen.findByText('Away')).toBeInTheDocument()
   expect(screen.getByText('Used your link')).toBeInTheDocument()
   expect(screen.getByText(/isn’t https/)).toBeInTheDocument()
+  // Closed at first: its name, address and buttons only, until its name opens it.
+  const opener = screen.getByRole('button', { name: 'Away' })
+  expect(opener).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByLabelText('Requests an hour from Away')).not.toBeInTheDocument()
+  fireEvent.click(opener)
+  expect(opener).toHaveAttribute('aria-expanded', 'true')
 
   fireEvent.click(screen.getByRole('button', { name: 'Say hello' }))
   expect(await screen.findByText('Away knows this server as Home.')).toBeInTheDocument()

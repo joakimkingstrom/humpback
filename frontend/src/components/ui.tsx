@@ -1,4 +1,5 @@
-import { useState, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react'
+import { type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react'
+import { useCardOpen } from './cardOpen'
 import { Loader } from './Mark'
 import { buttonClass, cardGrid, type ButtonSize, type Variant } from './looks'
 import { Tooltip } from './Tooltip'
@@ -55,29 +56,6 @@ export function Button({
   )
 }
 
-/** Whether a card is open, remembered in this browser under `key` (closed at first). */
-function useCardOpen(key: string | undefined): [boolean, () => void] {
-  const storageKey = `card-open:${key}`
-  const [open, setOpen] = useState(() => {
-    if (!key) return true
-    try {
-      return localStorage.getItem(storageKey) === '1'
-    } catch {
-      return false
-    }
-  })
-  const toggle = () =>
-    setOpen((was) => {
-      try {
-        localStorage.setItem(storageKey, was ? '0' : '1')
-      } catch {
-        // private browsing: just for now
-      }
-      return !was
-    })
-  return [open, toggle]
-}
-
 /**
  * Something with an explanation: the explanation shows in a tooltip on hovering it (or on
  * reaching it by keyboard or a tap), and the help cursor says there is one. For help
@@ -93,6 +71,24 @@ export function Help({ text, children, className = '' }: { text: ReactNode; chil
         {children}
       </span>
     </Tooltip>
+  )
+}
+
+/** The arrow beside what opens and closes: pointing down while open. */
+export function FoldChevron({ open }: { open: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className={`size-3.5 shrink-0 text-muted transition-transform ${open ? 'rotate-90' : ''}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M6 4l4 4-4 4" />
+    </svg>
   )
 }
 
@@ -150,18 +146,7 @@ export function Card({
                   title={typeof help === 'string' ? help : undefined}
                   className="flex items-center gap-2 text-left group-hover:text-accent hover:text-accent"
                 >
-                  <svg
-                    viewBox="0 0 16 16"
-                    className={`size-3.5 shrink-0 text-muted transition-transform ${open ? 'rotate-90' : ''}`}
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden
-                  >
-                    <path d="M6 4l4 4-4 4" />
-                  </svg>
+                  <FoldChevron open={open} />
                   {title}
                 </button>
               ) : help ? (

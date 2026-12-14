@@ -28,7 +28,8 @@ import { SharedGigsCard } from '../components/SharedGigsCard'
 import { OpenNetworkCard } from '../components/OpenNetworkCard'
 import { SwitchRow } from '../components/Switch'
 import { ToCopy } from '../components/ToCopy'
-import { Badge, Button, Card, Columns, Help, Notice, Spinner } from '../components/ui'
+import { Badge, Button, Card, Columns, FoldChevron, Help, Notice, Spinner } from '../components/ui'
+import { useCardOpen } from '../components/cardOpen'
 import { formatBytes, formatCount, formatRelative, formatTime } from '../format'
 
 /** A key's id in fours, to read out or compare by eye. */
@@ -479,12 +480,17 @@ function Paired({ peer, canShare, full }: { peer: Peer; canShare: boolean; full:
   const [perHour, setPerHour] = useState<string | null>(null)
   const typed = perHour ?? String(peer.requests_per_hour)
   const wanted = wholeNumber(typed, 100_000)
+  // (Closed at first: what it gives and takes, and who it's shared with, open below.)
+  const [open, toggle] = useCardOpen(`paired-${peer.id}`)
   return (
     <li className="space-y-2 py-3 text-sm">
       <div className="flex flex-wrap items-center gap-3">
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2 font-medium">
-            {peer.name}
+            <button type="button" aria-expanded={open} onClick={toggle} className="flex items-center gap-2 text-left hover:text-accent">
+              <FoldChevron open={open} />
+              {peer.name}
+            </button>
             <Badge>{peer.invited ? 'Used your link' : 'You used its link'}</Badge>
           </span>
           <span className="block break-all text-xs text-muted">{peer.address}</span>
@@ -516,32 +522,36 @@ function Paired({ peer, canShare, full }: { peer: Peer; canShare: boolean; full:
           End pairing
         </Button>
       </div>
-      <form
-        className="flex flex-wrap items-center gap-2 text-muted"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (wanted !== null) limit.mutate({ id: peer.id, perHour: wanted }, { onSuccess: () => setPerHour(null) })
-        }}
-      >
-        <label className="flex flex-wrap items-center gap-2">
-          <span>Answers at most</span>
-          <input
-            value={typed}
-            onChange={(e) => setPerHour(e.target.value)}
-            inputMode="numeric"
-            aria-label={`Requests an hour from ${peer.name}`}
-            className={`w-24 ${fieldClass}`}
-          />
-          <span>requests an hour from it</span>
-        </label>
-        {wanted !== null && wanted !== peer.requests_per_hour && (
-          <Button type="submit" size="sm" busy={limit.isPending}>
-            Save
-          </Button>
-        )}
-      </form>
-      {canShare && <Exchanges peer={peer} />}
-      {canShare && <Sharing peer={peer} full={full} />}
+      {open && (
+        <>
+          <form
+            className="flex flex-wrap items-center gap-2 text-muted"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (wanted !== null) limit.mutate({ id: peer.id, perHour: wanted }, { onSuccess: () => setPerHour(null) })
+            }}
+          >
+            <label className="flex flex-wrap items-center gap-2">
+              <span>Answers at most</span>
+              <input
+                value={typed}
+                onChange={(e) => setPerHour(e.target.value)}
+                inputMode="numeric"
+                aria-label={`Requests an hour from ${peer.name}`}
+                className={`w-24 ${fieldClass}`}
+              />
+              <span>requests an hour from it</span>
+            </label>
+            {wanted !== null && wanted !== peer.requests_per_hour && (
+              <Button type="submit" size="sm" busy={limit.isPending}>
+                Save
+              </Button>
+            )}
+          </form>
+          {canShare && <Exchanges peer={peer} />}
+          {canShare && <Sharing peer={peer} full={full} />}
+        </>
+      )}
       {hello.data && <Notice tone={hello.data.ok ? undefined : 'warn'}>{hello.data.detail}</Notice>}
       {(hello.isError || end.isError || limit.isError) && (
         <Notice tone="error">{errorMessage(hello.error ?? end.error ?? limit.error)}</Notice>
