@@ -32,9 +32,9 @@ it('turns an album cover source off', async () => {
       <CoverSourcesCard />
     </QueryClientProvider>,
   )
-  const deezer = await screen.findByRole('checkbox', { name: /Deezer/ })
+  const deezer = await screen.findByRole('switch', { name: /Deezer/ })
   expect(deezer).toBeChecked()
   fireEvent.click(deezer)
   await vi.waitFor(() => expect(saved).toEqual([{ deezer: false, itunes: true, coverartarchive: true }]))
-  expect(await screen.findByRole('checkbox', { name: /Deezer/ })).not.toBeChecked()
+  expect(await screen.findByRole('switch', { name: /Deezer/ })).not.toBeChecked()
 })

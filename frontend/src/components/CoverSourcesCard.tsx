@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, errorMessage, unwrap, type Schemas } from '../api/client'
 import { ServiceUse } from './ServiceUse'
+import { SwitchRow } from './Switch'
 import { Card, Notice, Spinner } from './ui'
 
 type CoverSources = Schemas['CoverSourcesSettings']
@@ -46,22 +47,18 @@ export function CoverSourcesCard() {
         ) : current.isError ? (
           <Notice tone="error">{errorMessage(current.error)}</Notice>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-3">
             {SOURCES.map((s) => (
-              <label key={s.key} className="flex items-start gap-3 text-sm">
-                <input
-                  type="checkbox"
-                  checked={shown?.[s.key] ?? true}
-                  disabled={save.isPending}
-                  onChange={(e) => save.mutate({ ...current.data, [s.key]: e.target.checked })}
-                  className="mt-0.5"
-                />
-                <span>
-                  <span className="font-medium">{s.name}</span>
-                  <span className="block text-muted">{s.about}</span>
-                  {ASKED.has(s.key) && <ServiceUse service={s.key} />}
-                </span>
-              </label>
+              <SwitchRow
+                key={s.key}
+                label={s.name}
+                help={s.about}
+                note={ASKED.has(s.key) && <ServiceUse service={s.key} />}
+                on={shown?.[s.key] ?? true}
+                disabled={save.isPending}
+                onChange={(on) => save.mutate({ ...current.data, [s.key]: on })}
+                className="text-sm"
+              />
             ))}
           </div>
         )}

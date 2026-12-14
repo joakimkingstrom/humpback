@@ -1086,6 +1086,8 @@ routes.push(
       { service: 'coverartarchive', requests: 912, bytes: 1_200_000_000, last_at: new Date(Date.now() - 7_200_000).toISOString() },
     ],
   ],
+  // Settings → Services → Artwork: the sources that need no key.
+  [/^\/api\/admin\/cover-sources$/, 'GET', () => ({ deezer: true, itunes: false, coverartarchive: true, search: true, upload: true })],
   // Settings → humpback.network → Sharing: a paired server's people, and who it's shared with.
   [/^\/api\/federation\/pairings\/1\/people$/, 'GET', () => ({ listed: true, people: ['anna', 'Bob', 'carl'] })],
   [/^\/api\/federation\/pairings\/1\/grants$/, 'GET', () => []],
