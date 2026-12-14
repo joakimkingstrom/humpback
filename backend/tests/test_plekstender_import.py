@@ -196,3 +196,19 @@ def test_where_the_music_folder_was_is_worked_out() -> None:
     # (As little as tells them apart: /data/media/music/… there is /music/… here.)
     assert plekstender_import.prefixes(theirs, ours) == ("/data/media", "/")
     assert plekstender_import.prefixes([(9, "/elsewhere/x.flac")], ours) == (None, None)
+
+
+def test_an_export_that_cant_be_read_says_why() -> None:
+    import gzip
+
+    whole = b'{"format": "plekstender-export", "version": 1}'
+    assert plekstender_import.read_export(whole)["format"] == "plekstender-export"
+    assert plekstender_import.read_export(gzip.compress(whole))["version"] == 1
+    for raw, said in [
+        (b"", "The export is empty"),
+        (b"\n", "The export is empty"),
+        (b'ERROR:  relation "users" does not exist', "it isn't JSON ('ERROR:"),
+        (b"[1, 2]", "This isn't a Plekstender export"),
+    ]:
+        with pytest.raises(plekstender_import.NotAnExport, match=said.replace("(", r"\(")):
+            plekstender_import.read_export(raw)
