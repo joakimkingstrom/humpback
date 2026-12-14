@@ -62,7 +62,15 @@ beforeEach(() => {
             errors: 2,
             active:
               status === 'running'
-                ? { id: 9, status, progress: { step: 'Music files', done: 800, total: 101284, folder: 1 }, stats: {}, error: null, created_at: '2026-12-14T21:00:00Z', finished_at: null }
+                ? {
+                    id: 9,
+                    status,
+                    progress: { step: 'Music files', done: 800, total: 101284, folder: 1 },
+                    stats: {},
+                    error: null,
+                    created_at: '2026-12-14T21:00:00Z',
+                    finished_at: null,
+                  }
                 : null,
             last: null,
           })
@@ -294,8 +302,5 @@ it('writes the current pictures to disk', async () => {
   expect(await screen.findByText(/3 written, 4 already there, 1 skipped/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Write covers now' }))
   expect(await screen.findByText(/2 written, 0 already there, 5 skipped/)).toBeTruthy()
-  expect(asked).toEqual([
-    'POST /api/own-library/artist-pictures',
-    'POST /api/own-library/album-covers',
-  ])
+  expect(asked).toEqual(['POST /api/own-library/artist-pictures', 'POST /api/own-library/album-covers'])
 })

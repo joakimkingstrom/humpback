@@ -647,7 +647,9 @@ function CandidateGrid({
               <div className="relative flex h-36 items-center justify-center rounded bg-[#17181c]">
                 <img src={c.thumb} alt="" loading="lazy" className="max-h-full max-w-full object-contain" />
                 {(c.servers ?? 0) > 0 && (
-                  <Tooltip content={`Created as a round picture on ${formatCount(c.servers ?? 0)} other ${c.servers === 1 ? 'server' : 'servers'}: choosing it uses the most common crop`}>
+                  <Tooltip
+                    content={`Created as a round picture on ${formatCount(c.servers ?? 0)} other ${c.servers === 1 ? 'server' : 'servers'}: choosing it uses the most common crop`}
+                  >
                     <span aria-hidden className="absolute bottom-1.5 left-1.5 rounded-full bg-black/60 px-1.5 text-xs text-white">
                       {formatCount(c.servers ?? 0)}
                     </span>

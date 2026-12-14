@@ -62,7 +62,15 @@ function serve(owner = true, search = true, pick = 'popular') {
       if (call === 'POST /api/libraries/1/library/artists/99/fanart/text-logo') return new Response(new Blob(['png']), { status: 200 })
       if (call === 'PUT /api/libraries/1/library/artists/99/fanart/logo') {
         chosen = JSON.parse(text).id ?? 'text'
-        versions.unshift({ id: versions.length + 1, source: 'fanart', ref: chosen, by: 'joakim', at: '2026-12-13T10:00:00Z', view: null, kept: true })
+        versions.unshift({
+          id: versions.length + 1,
+          source: 'fanart',
+          ref: chosen,
+          by: 'joakim',
+          at: '2026-12-13T10:00:00Z',
+          view: null,
+          kept: true,
+        })
         return json(null, 204)
       }
       if (call === 'GET /api/libraries/1/library/artists/99/fanart/logo/versions')
@@ -283,9 +291,7 @@ it('writes a text logo', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Custom' }))
   // The artist's name, previewed in a font this server offers, then saved.
   fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'PORTISHEAD' } })
-  await waitFor(() =>
-    expect(calls.find((c) => c.call.endsWith('/fanart/text-logo'))?.body).toMatchObject({ text: 'PORTISHEAD', rows: 1 }),
-  )
+  await waitFor(() => expect(calls.find((c) => c.call.endsWith('/fanart/text-logo'))?.body).toMatchObject({ text: 'PORTISHEAD', rows: 1 }))
   // A shadow under it from the start; an outline, in a colour of its own.
   const last = () => calls.findLast((c) => c.call.endsWith('/fanart/text-logo'))?.body
   expect(last()).toMatchObject({ shadow: true, align: 'center', bold: false })

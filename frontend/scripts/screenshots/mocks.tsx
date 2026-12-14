@@ -987,12 +987,30 @@ const editorFile = (a: number, n: number) => {
   }
 }
 routes.push(
-  [/^\/api\/libraries\/1\/files\/summary$/, 'GET', () => ({ mapped: true, tag_editing: true, files: 4812, matched: 4812, errors: 0, active: null, last: null })],
+  [
+    /^\/api\/libraries\/1\/files\/summary$/,
+    'GET',
+    () => ({ mapped: true, tag_editing: true, files: 4812, matched: 4812, errors: 0, active: null, last: null }),
+  ],
   [
     /^\/api\/libraries\/1\/files\/albums$/,
     'GET',
     () => ({
-      items: MUSIC.slice(0, 12).map((a, i) => ({ item_key: 200 + i, title: a.title, year: a.year, thumb: `/cover/${a.title}`, artist_item_key: 100 + i, artist_title: a.artist, files: a.tracks.length, differs: 0, differing_fields: [], no_mbid: i % 3 ? 0 : a.tracks.length, missing: i % 4 ? 0 : 1, errors: 0, skipped_at: null })),
+      items: MUSIC.slice(0, 12).map((a, i) => ({
+        item_key: 200 + i,
+        title: a.title,
+        year: a.year,
+        thumb: `/cover/${a.title}`,
+        artist_item_key: 100 + i,
+        artist_title: a.artist,
+        files: a.tracks.length,
+        differs: 0,
+        differing_fields: [],
+        no_mbid: i % 3 ? 0 : a.tracks.length,
+        missing: i % 4 ? 0 : 1,
+        errors: 0,
+        skipped_at: null,
+      })),
       total: 12,
       offset: 0,
       limit: 50,
@@ -1007,13 +1025,32 @@ routes.push(
     'GET',
     (_b, u) => {
       const path = u.searchParams.get('path') ?? ''
-      if (!u.searchParams.get('folder_id')) return { folders: [{ folder_id: 1, path: '', name: '/music', files: 4812, read_only: false }], files: 0 }
+      if (!u.searchParams.get('folder_id'))
+        return { folders: [{ folder_id: 1, path: '', name: '/music', files: 4812, read_only: false }], files: 0 }
       if (!path) {
         const artists = [...new Set(MUSIC.map((m) => m.artist))].sort()
-        return { folders: artists.map((artist) => ({ folder_id: 1, path: artist, name: artist, files: MUSIC.filter((m) => m.artist === artist).reduce((t, m) => t + m.tracks.length, 0), read_only: false })), files: 0 }
+        return {
+          folders: artists.map((artist) => ({
+            folder_id: 1,
+            path: artist,
+            name: artist,
+            files: MUSIC.filter((m) => m.artist === artist).reduce((t, m) => t + m.tracks.length, 0),
+            read_only: false,
+          })),
+          files: 0,
+        }
       }
       const albums = MUSIC.filter((m) => m.artist === path)
-      return { folders: albums.map((m) => ({ folder_id: 1, path: `${path}/${m.title} (${m.year})`, name: `${m.title} (${m.year})`, files: m.tracks.length, read_only: false })), files: 0 }
+      return {
+        folders: albums.map((m) => ({
+          folder_id: 1,
+          path: `${path}/${m.title} (${m.year})`,
+          name: `${m.title} (${m.year})`,
+          files: m.tracks.length,
+          read_only: false,
+        })),
+        files: 0,
+      }
     },
   ],
   [
@@ -1169,7 +1206,9 @@ routes.push(
   // Settings → Metadata: what's taken in, and what's written into the files.
   const all = ['never', 'fill', 'suggest', 'replace']
   const albumFields = ['genres', 'dates', 'labels', 'release_types', 'original_artists']
-  const rules = Object.fromEntries([...albumFields, 'countries', 'band_members', 'identity'].map((f) => [f, f === 'identity' ? 'suggest' : 'fill']))
+  const rules = Object.fromEntries(
+    [...albumFields, 'countries', 'band_members', 'identity'].map((f) => [f, f === 'identity' ? 'suggest' : 'fill']),
+  )
   const choices = Object.fromEntries(
     ['own', 'friends', 'network'].map((source) => [
       source,
@@ -1187,7 +1226,15 @@ routes.push(
     weekday: 6,
     hour: 3,
     tz: 'Europe/Stockholm',
-    fields: { date: 'fill', genre: 'fill', label: 'fill', musicbrainz_albumtype: 'fill', originalartist: 'fill', musicbrainz_originalartistid: 'fill', rating: 'overwrite' },
+    fields: {
+      date: 'fill',
+      genre: 'fill',
+      label: 'fill',
+      musicbrainz_albumtype: 'fill',
+      originalartist: 'fill',
+      musicbrainz_originalartistid: 'fill',
+      rating: 'overwrite',
+    },
     can: ['date', 'genre', 'label', 'musicbrainz_albumtype', 'originalartist', 'musicbrainz_originalartistid', 'rating'],
     tag_editing: true,
     last: { at: new Date(Date.now() - 2 * 3600_000).toISOString(), set_id: 12, changes: 1240 },

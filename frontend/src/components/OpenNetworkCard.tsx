@@ -94,7 +94,9 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
           <div className="min-w-0 flex-1 space-y-3">
             <SwitchRow
               label="Join humpback.network"
-              help={'humpback.network lets Humpback servers work together to improve your music experience, either paired directly or through buoys.\n\nNo personal data is ever shared, and you’re always in control of what you share.'}
+              help={
+                'humpback.network lets Humpback servers work together to improve your music experience, either paired directly or through buoys.\n\nNo personal data is ever shared, and you’re always in control of what you share.'
+              }
               on={now.on}
               onChange={(on) => set.mutate({ on })}
               disabled={set.isPending || (!now.on && !now.can)}
@@ -125,8 +127,8 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
         )}
         {now.on && !now.container && (
           <Notice tone="warn">
-            The echo container isn’t running, so no requests are sent to other servers. Start it with{' '}
-            <code>docker compose up -d echo</code>.
+            The echo container isn’t running, so no requests are sent to other servers. Start it with <code>docker compose up -d echo</code>
+            .
           </Notice>
         )}
         {!now.can && !now.on && (
@@ -147,7 +149,7 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
               onClick={() =>
                 ask({
                   title: now.known === 1 ? 'Forget the server?' : `Forget the ${formatCount(now.known)} servers?`,
-                  body: 'Joining again then starts from scratch: through a paired server on the network, the buoy\'s introductions, or an address you enter.',
+                  body: "Joining again then starts from scratch: through a paired server on the network, the buoy's introductions, or an address you enter.",
                   yes: 'Forget them',
                   danger: true,
                   then: () => forget.mutate(undefined),

@@ -276,9 +276,7 @@ export function OwnLibraryCard({ children }: { children?: ReactNode }) {
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <span id="own-cover-size">
               <span className="block font-medium">
-                <Help text="Album covers larger than the chosen size are scaled down.">
-                  Album artwork max size
-                </Help>
+                <Help text="Album covers larger than the chosen size are scaled down.">Album artwork max size</Help>
               </span>
             </span>
             <Select
@@ -343,7 +341,8 @@ function ConnectPlex() {
   return (
     <div className="space-y-3 text-sm">
       <p className="text-muted">
-        Connect to Plex to import your ratings, play counts, playlists, pictures, and more. You’ll still sign in with your username and password.
+        Connect to Plex to import your ratings, play counts, playlists, pictures, and more. You’ll still sign in with your username and
+        password.
       </p>
       {state.phase === 'denied' && <Notice tone="warn">{state.message}</Notice>}
       {state.phase === 'error' && <Notice tone="error">{state.message}</Notice>}
@@ -364,7 +363,8 @@ export function FromPlexCard() {
   return (
     <Card title="From Plex">
       <p className="mb-3 text-sm text-muted">
-        Your ratings and play counts in Plex can be imported into the library here. Connect your Plex account and the server they&rsquo;re on, then import them.
+        Your ratings and play counts in Plex can be imported into the library here. Connect your Plex account and the server they&rsquo;re
+        on, then import them.
       </p>
       {connected ? (
         <p className="text-sm">

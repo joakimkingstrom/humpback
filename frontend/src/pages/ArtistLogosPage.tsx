@@ -64,7 +64,16 @@ const versionOf = (picked: HeaderChoice | undefined): number | null =>
 /** A lock, closed or open: a picture chosen here stays (closed) until it's unlocked. */
 export function LockIcon({ open = false, className = 'size-4' }: { open?: boolean; className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
       <rect x="5" y="11" width="14" height="10" rx="2" />
       <path d={open ? 'M8 11V7a4 4 0 0 1 7.5-2' : 'M8 11V7a4 4 0 0 1 8 0v4'} />
     </svg>
@@ -74,7 +83,16 @@ export function LockIcon({ open = false, className = 'size-4' }: { open?: boolea
 /** Pick again at random (crossing arrows, as shuffle). */
 export function PickAgainIcon({ className = 'size-4' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
       <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
     </svg>
   )
@@ -95,7 +113,8 @@ function lockWords(
   if (picked === null) return `Unlocked when saved: ${own.charAt(0).toLowerCase()}${own.slice(1)}`
   if (picked !== undefined) return picked instanceof File ? `${picked.name}, locked when saved.` : 'Your choice, locked when saved.'
   if (!locked) return lockable ? `${own} Lock it to keep the current one.` : own
-  const who = source === 'upload' ? 'One you uploaded' : source === 'search' ? 'One you found' : source === 'text' ? 'One you wrote' : 'One you chose'
+  const who =
+    source === 'upload' ? 'One you uploaded' : source === 'search' ? 'One you found' : source === 'text' ? 'One you wrote' : 'One you chose'
   return `${who}, locked until you unlock it. When unlocked, the ${what} is chosen automatically again, and this one is kept under Previous versions.`
 }
 
@@ -192,7 +211,12 @@ function Versions({
                   disabled={!one.kept}
                   aria-pressed={picked === one.id}
                   aria-label={`Chosen ${formatDate(one.at)}${by}${now ? ', now' : ''}`}
-                  onClick={() => onPick({ version: one.id, view: one.view ? { spot: one.view.spot, zoom: one.view.zoom ?? 1, across: one.view.across ?? 0.5 } : null })}
+                  onClick={() =>
+                    onPick({
+                      version: one.id,
+                      view: one.view ? { spot: one.view.spot, zoom: one.view.zoom ?? 1, across: one.view.across ?? 0.5 } : null,
+                    })
+                  }
                   className={`${tile} relative w-full border-2 transition-colors disabled:opacity-40 ${picked === one.id ? 'border-accent' : 'border-transparent hover:border-border'}`}
                 >
                   <img src={`${base}/${one.id}?small=true`} alt="" className={fit} />
@@ -244,7 +268,11 @@ function Choices({
     <div className="space-y-4 text-sm">
       {now.note && <Notice>{now.note}</Notice>}
       {[
-        { heading: 'Most popular', help: 'The ones chosen most on other servers, then the most liked on fanart.tv.', list: now.choices.slice(0, POPULAR) },
+        {
+          heading: 'Most popular',
+          help: 'The ones chosen most on other servers, then the most liked on fanart.tv.',
+          list: now.choices.slice(0, POPULAR),
+        },
         { heading: 'More from fanart.tv', help: null, list: now.choices.slice(POPULAR) },
       ].map(
         ({ heading, help, list }) =>
@@ -600,7 +628,11 @@ export function ArtistHeaderChooser({
   const fanart = `/api/libraries/${libraryId}/library/artists/${artist}/fanart`
   const pictureFile = useFileUrl(picture instanceof File ? picture : null)
   const logoFile = useFileUrl(logo instanceof File ? logo : null)
-  const logoText = useTextLogoUrl(libraryId, artist, logo && typeof logo === 'object' && !(logo instanceof File) && 'text' in logo ? logo.text : null)
+  const logoText = useTextLogoUrl(
+    libraryId,
+    artist,
+    logo && typeof logo === 'object' && !(logo instanceof File) && 'text' in logo ? logo.text : null,
+  )
   const again = usePickHeaderAgain(libraryId, artist)
   // The picture the header has, whole: one chosen for it, else the library's own, else
   // fanart.tv's. One picked here comes first. (Back to the most liked: seen once saved.)
@@ -616,9 +648,9 @@ export function ArtistHeaderChooser({
           ? `${fanart}/background/versions/${pictureVersion}`
           : picture && 'token' in picture
             ? `${fanart}/background/draft?token=${encodeURIComponent(picture.token)}`
-          : picture === null
-            ? (libraryPicture ?? null)
-            : (own ?? (background.dataUpdatedAt > 0 ? `${fanart}/background/whole?v=${background.dataUpdatedAt}` : null))
+            : picture === null
+              ? (libraryPicture ?? null)
+              : (own ?? (background.dataUpdatedAt > 0 ? `${fanart}/background/whole?v=${background.dataUpdatedAt}` : null))
   const logoSrc =
     logo instanceof File
       ? logoFile
@@ -626,13 +658,13 @@ export function ArtistHeaderChooser({
         ? `${fanart}/logo/choices/${logo}`
         : logoVersion !== null
           ? `${fanart}/logo/versions/${logoVersion}`
-        : logo && typeof logo === 'object' && !(logo instanceof File) && 'text' in logo
-          ? logoText
-        : logo === null
-          ? null
-          : logos.dataUpdatedAt > 0
-            ? `${fanart}/logo?v=${logos.dataUpdatedAt}`
-            : null
+          : logo && typeof logo === 'object' && !(logo instanceof File) && 'text' in logo
+            ? logoText
+            : logo === null
+              ? null
+              : logos.dataUpdatedAt > 0
+                ? `${fanart}/logo?v=${logos.dataUpdatedAt}`
+                : null
   // (Another picture: the part chosen of the last one says nothing about it.)
   const kept: HeaderView =
     picture !== undefined || !background.data
@@ -643,7 +675,9 @@ export function ArtistHeaderChooser({
     if (kind === 'logo') return setLogo(choice)
     setPicture(choice)
     // (A picture chosen before comes back with the part of it that showed.)
-    setView(choice && typeof choice === 'object' && !(choice instanceof File) && 'version' in choice ? (choice.view ?? undefined) : undefined)
+    setView(
+      choice && typeof choice === 'object' && !(choice instanceof File) && 'version' in choice ? (choice.view ?? undefined) : undefined,
+    )
   }
   const these = (kind === 'logo' ? logos : background).data
   const lock = these && !these.note && (

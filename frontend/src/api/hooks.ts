@@ -155,7 +155,8 @@ export function useSetHomeAddress() {
 export function useSetPicturePick() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: Partial<Schemas['PicturePickIn']>) => unwrap(api.PUT('/api/own-library/picture-pick', { body: { again: false, ...body } })),
+    mutationFn: (body: Partial<Schemas['PicturePickIn']>) =>
+      unwrap(api.PUT('/api/own-library/picture-pick', { body: { again: false, ...body } })),
     onSuccess: (data) => {
       qc.setQueryData(keys.ownLibrary, data)
       // (Headers open in the editor say how they're picked.)
@@ -207,14 +208,14 @@ export function useMusicFolder() {
                           params: { path: { folder_id: to.quick } },
                           body: { quick_auto: to.on },
                         })
-                    : 'allow' in to
-                      ? api.PUT('/api/own-library/folders/{folder_id}', {
-                          params: { path: { folder_id: to.allow } },
-                          body: { tag_editing: to.on },
-                        })
-                      : 'remove' in to
-                        ? api.DELETE('/api/own-library/folders/{folder_id}', { params: { path: { folder_id: to.remove } } })
-                        : api.POST('/api/own-library/folders/{folder_id}/scan', { params: { path: { folder_id: to.scan } } }),
+                      : 'allow' in to
+                        ? api.PUT('/api/own-library/folders/{folder_id}', {
+                            params: { path: { folder_id: to.allow } },
+                            body: { tag_editing: to.on },
+                          })
+                        : 'remove' in to
+                          ? api.DELETE('/api/own-library/folders/{folder_id}', { params: { path: { folder_id: to.remove } } })
+                          : api.POST('/api/own-library/folders/{folder_id}/scan', { params: { path: { folder_id: to.scan } } }),
       ),
     onSuccess: (data) => {
       qc.setQueryData(keys.ownLibrary, data)

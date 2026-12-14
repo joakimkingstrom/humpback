@@ -101,7 +101,16 @@ beforeEach(() => {
               width: null,
               height: null,
               servers: 3,
-              transform: { fit: true, zoom: 1, contrast: 1, invert: true, greyscale: false, white: false, tint: null, background: '#000000' },
+              transform: {
+                fit: true,
+                zoom: 1,
+                contrast: 1,
+                invert: true,
+                greyscale: false,
+                white: false,
+                tint: null,
+                background: '#000000',
+              },
             },
           ],
           note: null,
@@ -202,7 +211,9 @@ describe('ArtworkPage', () => {
     expect(await screen.findByRole('button', { name: /Created .*, by owner, now/ })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: /^Created .*, by owner$/ }))
     await vi.waitFor(() =>
-      expect(fetchMock.mock.calls.some(([input]) => String(typeof input === 'string' ? input : input.url).endsWith('/versions/7/use'))).toBe(true),
+      expect(
+        fetchMock.mock.calls.some(([input]) => String(typeof input === 'string' ? input : input.url).endsWith('/versions/7/use')),
+      ).toBe(true),
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Unlock the picture' }))
@@ -210,7 +221,9 @@ describe('ArtworkPage', () => {
     // Random popular: another, at random.
     fireEvent.click(await screen.findByRole('button', { name: 'Choose another' }))
     await vi.waitFor(() =>
-      expect(fetchMock.mock.calls.some(([input]) => String(typeof input === 'string' ? input : input.url).endsWith('/artists/100/pick-again'))).toBe(true),
+      expect(
+        fetchMock.mock.calls.some(([input]) => String(typeof input === 'string' ? input : input.url).endsWith('/artists/100/pick-again')),
+      ).toBe(true),
     )
   })
 
