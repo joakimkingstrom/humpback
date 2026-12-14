@@ -40,11 +40,11 @@ const liar = {
   sees_us_at: null,
 }
 
-function serve(start: { on: boolean; can: boolean; through_echo?: boolean }, logo = false) {
+function serve(start: { on: boolean; can: boolean; through_buoy?: boolean }, logo = false) {
   const state = {
-    through_echo: false,
-    echo: 'echo.humpback.network',
-    echo_address: null as string | null,
+    through_buoy: false,
+    buoy: 'buoy.humpback.network',
+    buoy_address: null as string | null,
     waiting: { addresses: [] as string[], problem: null as string | null },
     ...start,
     known: 0,
@@ -67,8 +67,8 @@ function serve(start: { on: boolean; can: boolean; through_echo?: boolean }, log
       calls.push({ call, body })
       if (call === 'PUT /api/federation/open') {
         if (body.on !== undefined) state.on = body.on
-        if (body.through_echo !== undefined) state.through_echo = body.through_echo
-        state.echo_address = state.on && state.through_echo ? `echo://echo.humpback.network/${'c'.repeat(32)}` : null
+        if (body.through_buoy !== undefined) state.through_buoy = body.through_buoy
+        state.buoy_address = state.on && state.through_buoy ? `buoy://buoy.humpback.network/${'c'.repeat(32)}` : null
       }
       if (call === 'PUT /api/federation/open/budget') Object.assign(state, body)
       if (call === 'PUT /api/federation/open/starting-list')
@@ -83,7 +83,7 @@ function serve(start: { on: boolean; can: boolean; through_echo?: boolean }, log
         state.servers = []
         state.known = 0
       }
-      if (call === 'POST /api/federation/open/servers' && body.address.startsWith('echo://')) {
+      if (call === 'POST /api/federation/open/servers' && body.address.startsWith('buoy://')) {
         state.waiting = { addresses: [body.address], problem: null }
       } else if (call === 'POST /api/federation/open/servers') {
         if (!body.address.startsWith('https://')) return json({ detail: 'A server of humpback.network has an https:// address.' }, 400)
@@ -183,28 +183,28 @@ it('can’t be turned on without an https address of the server’s own', async 
   expect(screen.getByText(/needs an https address for it/)).toBeInTheDocument()
 })
 
-it('is reached through the echo by its network key alone, if the admin likes', async () => {
-  const calls = serve({ on: false, can: true, through_echo: true })
+it('is reached through the buoy by its network key alone, if the admin likes', async () => {
+  const calls = serve({ on: false, can: true, through_buoy: true })
   const part = await screen.findByRole('switch', { name: 'Take part in humpback.network' })
   expect(await helpOf('Take part in humpback.network')).toMatch(/network key alone: never its address or name/)
-  expect(await helpOf('Reached through the echo')).toMatch(/\(echo\.humpback\.network\)/)
+  expect(await helpOf('Reached through the buoy')).toMatch(/\(buoy\.humpback\.network\)/)
   fireEvent.click(part)
-  // Its echo address, for giving to another server's admin.
-  expect(await screen.findByText(`echo://echo.humpback.network/${'c'.repeat(32)}`)).toBeInTheDocument()
-  // An echo address given is looked up at the network container's next round.
+  // Its buoy address, for giving to another server's admin.
+  expect(await screen.findByText(`buoy://buoy.humpback.network/${'c'.repeat(32)}`)).toBeInTheDocument()
+  // A buoy address given is looked up at the echo container's next round.
   fireEvent.change(screen.getByLabelText('A server that takes part'), {
-    target: { value: `echo://echo.humpback.network/${'d'.repeat(32)}` },
+    target: { value: `buoy://buoy.humpback.network/${'d'.repeat(32)}` },
   })
   fireEvent.click(screen.getByRole('button', { name: 'Add' }))
-  expect(await screen.findByText(/Looked up through the echo at the next round: echo:\/\//)).toBeInTheDocument()
+  expect(await screen.findByText(/Looked up through the buoy at the next round: buoy:\/\//)).toBeInTheDocument()
   // Reached at its address instead.
-  fireEvent.click(screen.getByRole('switch', { name: 'Reached through the echo' }))
-  await waitFor(() => expect(screen.queryByText(/This server’s echo address/)).not.toBeInTheDocument())
-  expect(calls.filter((c) => c.call === 'PUT /api/federation/open').map((c) => c.body)).toEqual([{ on: true }, { through_echo: false }])
+  fireEvent.click(screen.getByRole('switch', { name: 'Reached through the buoy' }))
+  await waitFor(() => expect(screen.queryByText(/This server’s buoy address/)).not.toBeInTheDocument())
+  expect(calls.filter((c) => c.call === 'PUT /api/federation/open').map((c) => c.body)).toEqual([{ on: true }, { through_buoy: false }])
 })
 
-it('says what taking part through the echo needs', async () => {
-  serve({ on: false, can: false, through_echo: true })
+it('says what taking part through the buoy needs', async () => {
+  serve({ on: false, can: false, through_buoy: true })
   expect(await screen.findByRole('switch', { name: 'Take part in humpback.network' })).toBeDisabled()
-  expect(screen.getByText(/needs an echo to connect to \(ECHO_URL\)/)).toBeInTheDocument()
+  expect(screen.getByText(/needs a buoy to connect to \(BUOY_URL\)/)).toBeInTheDocument()
 })

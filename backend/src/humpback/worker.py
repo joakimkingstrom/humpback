@@ -74,15 +74,15 @@ def _connector() -> PsycopgConnector:
 
 app = App(connector=_connector(), import_paths=["humpback.worker"])
 
-# humpback.network's jobs: run by the network container alone (`humpback network`), so that
+# humpback.network's jobs: run by the echo container alone (`humpback echo`), so that
 # everything this server says to servers of the network leaves from there.
-NETWORK = "network"
+ECHO = "echo"
 
 
-def queues(*, network: bool) -> list[str]:
-    """The queues a worker runs: the network container's, or every other."""
+def queues(*, echo: bool) -> list[str]:
+    """The queues a worker runs: the echo container's, or every other."""
     every = {task.queue for task in app.tasks.values()}
-    return [NETWORK] if network else sorted(every - {NETWORK})
+    return [ECHO] if echo else sorted(every - {ECHO})
 
 
 # --- sync -------------------------------------------------------------------------------
@@ -437,11 +437,11 @@ async def look_up_release_claims(timestamp: int | None = None) -> None:
 
 
 @app.periodic(cron="* * * * *", periodic_id="open-network-round")
-@app.task(queue=NETWORK, queueing_lock="open-network-round")
+@app.task(queue=ECHO, queueing_lock="open-network-round")
 async def open_network_round(timestamp: int) -> None:
     """The open network's round, when this server takes part: every fifth minute, at a
     second of its own, two neighbours are asked to compare notes
-    (humpback.federation.open_network). Run by the network container."""
+    (humpback.federation.open_network). Run by the echo container."""
     from humpback.federation import keys, open_network
     from humpback.security.crypto import token_cipher
 

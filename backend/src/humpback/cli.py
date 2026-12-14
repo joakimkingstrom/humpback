@@ -1,4 +1,4 @@
-"""Command-line entry point: `humpback web|worker|media|network|migrate|healthcheck|openapi`, and
+"""Command-line entry point: `humpback web|worker|media|echo|migrate|healthcheck|openapi`, and
 `humpback import-plekstender` (a one-off: humpback.plekstender_import)."""
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ def cmd_worker(args: argparse.Namespace) -> int:
     async def run() -> None:
         async with app.open_async():
             await app.run_worker_async(
-                queues=queues(network=False),  # (humpback.network's: the network container)
+                queues=queues(echo=False),  # (humpback.network's: the echo container)
                 concurrency=args.concurrency,
                 install_signal_handlers=True,
                 shutdown_graceful_timeout=SHUTDOWN_GRACE_SECONDS,
@@ -73,8 +73,8 @@ def cmd_media(_: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_network(_: argparse.Namespace) -> int:
-    from humpback.network import run
+def cmd_echo(_: argparse.Namespace) -> int:
+    from humpback.echo import run
 
     asyncio.run(run(get_settings()))
     return 0
@@ -84,7 +84,7 @@ def cmd_migrate(_: argparse.Namespace) -> int:
     from humpback.migrate import migrate
 
     migrate()
-    # The one folder the network container writes to (the analysis taken from the network),
+    # The one folder the echo container writes to (the analysis taken from the network),
     # mounted on its own there, so it has to be there before the container starts.
     (get_settings().data_dir / "sonic").mkdir(parents=True, exist_ok=True)
     return 0
@@ -177,8 +177,8 @@ def main(argv: list[str] | None = None) -> None:
         "media", help="Run the media service (music files, for the web app)"
     ).set_defaults(func=cmd_media)
     sub.add_parser(
-        "network", help="Run the network container (echoes, humpback.network)"
-    ).set_defaults(func=cmd_network)
+        "echo", help="Run the echo container (humpback.network, through a buoy)"
+    ).set_defaults(func=cmd_echo)
     sub.add_parser("migrate", help="Apply database migrations").set_defaults(func=cmd_migrate)
     hc = sub.add_parser("healthcheck", help="Exit 0 if the given service is healthy")
     hc.add_argument("target", choices=["web", "worker", "media"])

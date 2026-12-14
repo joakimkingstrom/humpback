@@ -1052,7 +1052,7 @@ routes.push(
       }
     },
   ],
-  // Settings → humpback.network (and Get started's network step): taking part, through the echo.
+  // Settings → humpback.network (and Get started's network step): taking part, through the buoy.
   [
     /^\/api\/federation\/open$/,
     'GET',
@@ -1060,9 +1060,9 @@ routes.push(
       on: true,
       can: true,
       container: true,
-      through_echo: true,
-      echo: 'echo.humpback.network',
-      echo_address: 'echo://echo.humpback.network/de7edd73c25f3c175e7740582a777b0b',
+      through_buoy: true,
+      buoy: 'buoy.humpback.network',
+      buoy_address: 'buoy://buoy.humpback.network/de7edd73c25f3c175e7740582a777b0b',
       waiting: { addresses: [], problem: null },
       known: 0,
       servers: [],

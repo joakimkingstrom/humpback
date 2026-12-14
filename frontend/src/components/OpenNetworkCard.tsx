@@ -98,8 +98,8 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
             <SwitchRow
               label="Take part in humpback.network"
               help={`Humpback servers that find each other without being paired, so that what one has looked up the others needn’t. Your library is never shared this way, and nothing these servers say is believed without being checked. ${
-                now.through_echo
-                  ? 'Through the echo, servers nobody here has paired with know this one by its network key alone: never its address or name.'
+                now.through_buoy
+                  ? 'Through the buoy, servers nobody here has paired with know this one by its network key alone: never its address or name.'
                   : 'Taking part makes this server’s address and name known to servers nobody here has paired with.'
               } Turning it off keeps the servers it learnt of, for when it’s turned on again.`}
               on={now.on}
@@ -107,22 +107,22 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
               disabled={set.isPending || (!now.on && !now.can)}
             />
             <SwitchRow
-              label="Reached through the echo"
-              help={`Other servers reach this one through the echo${now.echo ? ` (${now.echo})` : ''}, which passes on sealed messages it can’t read: they never learn this server’s address or name, and no port needs opening. Off: they reach it at its own address, which taking part then makes known, with its name.`}
-              on={now.through_echo}
-              onChange={(through_echo) => set.mutate({ through_echo })}
+              label="Reached through the buoy"
+              help={`Other servers reach this one through the buoy${now.buoy ? ` (${now.buoy})` : ''}, which passes on sealed messages it can’t read: they never learn this server’s address or name, and no port needs opening. Off: they reach it at its own address, which taking part then makes known, with its name.`}
+              on={now.through_buoy}
+              onChange={(through_buoy) => set.mutate({ through_buoy })}
               disabled={set.isPending}
             />
           </div>
           {/* (Raised beside the title, where nothing's clickable; left out on a phone.) */}
           {logo && <NetworkLogo className="hidden shrink-0 place-items-center sm:-mt-12 sm:grid" />}
         </div>
-        {now.on && now.echo_address && (
+        {now.on && now.buoy_address && (
           <p className="text-muted">
             <Help text="Give it to the admin of another server that takes part, so theirs can find this one.">
-              This server’s echo address
+              This server’s buoy address
             </Help>
-            : <code className="break-all">{now.echo_address}</code>
+            : <code className="break-all">{now.buoy_address}</code>
           </p>
         )}
         {now.trial && (
@@ -133,14 +133,14 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
         )}
         {now.on && !now.container && (
           <Notice tone="warn">
-            The network container isn’t running, so no other server is asked anything. Start it with{' '}
-            <code>docker compose up -d network</code>.
+            The echo container isn’t running, so no other server is asked anything. Start it with{' '}
+            <code>docker compose up -d echo</code>.
           </Notice>
         )}
         {!now.can && !now.on && (
           <Notice>
-            {now.through_echo
-              ? 'Taking part through the echo needs an echo to connect to (ECHO_URL).'
+            {now.through_buoy
+              ? 'Taking part through the buoy needs a buoy to connect to (BUOY_URL).'
               : 'Taking part at this server’s address needs an https address for it (APP_URL).'}
           </Notice>
         )}
@@ -298,7 +298,7 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
             >
               <label className="min-w-0 flex-1">
                 <span className="mb-1 block font-medium">
-                  <Help text="A paired server that takes part is found by itself. To start from another, give its address, or its echo address (echo://…) if it takes part through the echo.">
+                  <Help text="A paired server that takes part is found by itself. To start from another, give its address, or its buoy address (buoy://…) if it takes part through the buoy.">
                     A server that takes part
                   </Help>
                 </span>
@@ -326,7 +326,7 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
             </form>
             {add.isError && <Notice tone="error">{errorMessage(add.error)}</Notice>}
             {(now.waiting?.addresses?.length ?? 0) > 0 && (
-              <p className="text-muted">{`Looked up through the echo at the next round: ${now.waiting?.addresses?.join(', ')}`}</p>
+              <p className="text-muted">{`Looked up through the buoy at the next round: ${now.waiting?.addresses?.join(', ')}`}</p>
             )}
             {now.waiting?.problem && <Notice tone="warn">{now.waiting.problem}</Notice>}
             {blockAddress.isError && <Notice tone="error">{errorMessage(blockAddress.error)}</Notice>}

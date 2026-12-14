@@ -277,10 +277,10 @@ async def _me() -> keys.OurKey:
         return me
 
 
-async def _on(*, through_echo: bool = False) -> None:
-    """Taking part (at its address, unless `through_echo`)."""
+async def _on(*, through_buoy: bool = False) -> None:
+    """Taking part (at its address, unless `through_buoy`)."""
     async with get_sessionmaker()() as db:
-        await open_network.set_through_echo(db, through_echo)
+        await open_network.set_through_buoy(db, through_buoy)
         await open_network.set_on(db, True)
         await db.commit()
 
@@ -318,14 +318,14 @@ async def test_its_off_until_an_admin_turns_it_on(app: FastAPI, plex: FakePlex) 
         "trial": False, "container": False, "mb_a_day": open_network.MB_A_DAY, "used_mb": 0.0,
         "requests_a_day": open_network.REQUESTS_A_DAY, "used_requests": 0,
         "starting_list": {"url": None, "read_at": None, "servers": 0, "problem": None},
-        # (Through the echo unless the admin chooses otherwise.)
-        "through_echo": True, "echo": "echo.humpback.network",
-        "echo_address": f"echo://echo.humpback.network/{(await _me()).id}",
+        # (Through the buoy unless the admin chooses otherwise.)
+        "through_buoy": True, "buoy": "buoy.humpback.network",
+        "buoy_address": f"buoy://buoy.humpback.network/{(await _me()).id}",
         "waiting": {"addresses": [], "problem": None},
     }  # fmt: skip
     # Taking part at its address needs an https address of this server's own (the tests'
     # is http).
-    refused = await owner.put(f"{URL}/open", json={"on": True, "through_echo": False}, headers=CSRF)
+    refused = await owner.put(f"{URL}/open", json={"on": True, "through_buoy": False}, headers=CSRF)
     assert refused.status_code == 409 and "https" in refused.json()["detail"]
     add = await owner.post(f"{URL}/open/servers", json={"address": other.address}, headers=CSRF)
     assert add.status_code == 409

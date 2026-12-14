@@ -9010,7 +9010,7 @@ export interface paths {
         /**
          * Open Change
          * @description Take part in the open network, or stop; and how other servers reach this one: through
-         *     the echo, by its network key alone, or at its address (which taking part then makes
+         *     the buoy, by its network key alone, or at its address (which taking part then makes
          *     known to servers nobody here has paired with). Stopping keeps the servers learnt of,
          *     for when it's turned on again. A half left out stays as it is.
          */
@@ -17055,10 +17055,10 @@ export interface components {
             /** On */
             on?: boolean | null;
             /**
-             * Through Echo
-             * @description Be reached through the echo, by the network key alone.
+             * Through Buoy
+             * @description Be reached through the buoy, by the network key alone.
              */
-            through_echo?: boolean | null;
+            through_buoy?: boolean | null;
         };
         /**
          * OpenNetworkOut
@@ -17069,25 +17069,25 @@ export interface components {
             on: boolean;
             /**
              * Can
-             * @description It can take part as chosen: through the echo, with ECHO_URL set; at its address, when that's https.
+             * @description It can take part as chosen: through the buoy, with BUOY_URL set; at its address, when that's https.
              */
             can: boolean;
             /**
-             * Through Echo
-             * @description Other servers reach it through the echo, by its network key alone, never learning its address or name; else at its address.
+             * Through Buoy
+             * @description Other servers reach it through the buoy, by its network key alone, never learning its address or name; else at its address.
              * @default true
              */
-            through_echo: boolean;
+            through_buoy: boolean;
             /**
-             * Echo
-             * @description The echo's host (ECHO_URL), if any.
+             * Buoy
+             * @description The buoy's host (BUOY_URL), if any.
              */
-            echo?: string | null;
+            buoy?: string | null;
             /**
-             * Echo Address
-             * @description Where other servers reach this one through the echo, for giving to them.
+             * Buoy Address
+             * @description Where other servers reach this one through the buoy, for giving to them.
              */
-            echo_address?: string | null;
+            buoy_address?: string | null;
             waiting?: components["schemas"]["OpenWaitingOut"];
             /**
              * Known
@@ -17116,7 +17116,7 @@ export interface components {
             trial: boolean;
             /**
              * Container
-             * @description The network container, which runs the rounds, has said lately it's running.
+             * @description The echo container, which runs the rounds, has said lately it's running.
              * @default false
              */
             container: boolean;
@@ -17323,7 +17323,7 @@ export interface components {
         };
         /**
          * OpenWaitingOut
-         * @description Echo addresses given here, waiting for the network container's next round.
+         * @description Buoy addresses given here, waiting for the echo container's next round.
          */
         OpenWaitingOut: {
             /** Addresses */

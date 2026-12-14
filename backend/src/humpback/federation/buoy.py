@@ -1,18 +1,18 @@
-"""Echoes: reaching servers that have no address of their own, and being reached without
-one (spec page 13, humpback-network's `echo/`).
+"""Buoys: reaching servers that have no address of their own, and being reached without
+one (spec page 13, humpback-network's `buoy/`).
 
-A server connects out to an echo with a WebSocket, signed with its network key
-(humpback.federation.keys.network), and the echo passes messages between the servers
+A server connects out to a buoy with a WebSocket, signed with its network key
+(humpback.federation.keys.network), and the buoy passes messages between the servers
 connected to it. Everything said through it is sealed with HPKE to the other server's box
-key, so the echo sees which keys talk, how much and when, never what is said.
+key, so the buoy sees which keys talk, how much and when, never what is said.
 
 - **Asking** (`Link.ask`): a request signed as any other (humpback.federation.signing),
   sealed to the server it's for, and its answer opened. `Transport` lets the network's
-  code ask through an echo as it asks anywhere: `echo://<key id>/federation/…`.
-- **Answering**: a sealed request is opened and given to `serve` (the network container
+  code ask through a buoy as it asks anywhere: `buoy://<key id>/federation/…`.
+- **Answering**: a sealed request is opened and given to `serve` (the echo container
   hands it to the app's own routes), and the answer is sealed back to the asker.
-- **Looking up**: a server's keys come from the echo, but are checked here: the key must
-  hash to its key id, and the box key must be signed by it, so the echo can't put a key of
+- **Looking up**: a server's keys come from the buoy, but are checked here: the key must
+  hash to its key id, and the box key must be signed by it, so the buoy can't put a key of
   its own in between.
 
 Never music or images: what may be asked is what servers ask each other anyway.
@@ -42,21 +42,21 @@ from humpback.federation.keys import NetworkKey, box_signed
 
 log = logging.getLogger(__name__)
 
-TO = "echo"  # `Humpback-To` when connecting: the echo has no key of its own
+TO = "buoy"  # `Humpback-To` when connecting: the buoy has no key of its own
 REQUEST, ANSWER = 1, 2
 HEAD = 21  # kind (1), key id (16), number (4)
 INFO = b"humpback-echo:"
 MOST_SEALED = 8 * 1024 * 1024
 ASK_TIMEOUT = 60.0
 LOOK_TIMEOUT = 10.0
-SCHEME = "echo"
+SCHEME = "buoy"
 KEY_ID = re.compile(r"^[0-9a-f]{32}$")
-ECHO_ADDRESS = re.compile(r"^echo://([A-Za-z0-9.-]{1,253}(?::[0-9]{1,5})?)/([0-9a-f]{32})$")
+BUOY_ADDRESS = re.compile(r"^buoy://([A-Za-z0-9.-]{1,253}(?::[0-9]{1,5})?)/([0-9a-f]{32})$")
 SUITE = hpke.Suite(hpke.KEM.X25519, hpke.KDF.HKDF_SHA256, hpke.AEAD.CHACHA20_POLY1305)
 
 
-class EchoError(Exception):
-    """Something couldn't be said through the echo (why, in words)."""
+class BuoyError(Exception):
+    """Something couldn't be said through the buoy (why, in words)."""
 
 
 # --- messages ---------------------------------------------------------------------------------
@@ -67,7 +67,7 @@ def head(kind: int, key_id: str, number: int) -> bytes:
 
 
 def seal(plain: bytes, box_public: bytes, kind: int, to: str, number: int) -> bytes:
-    """A message for the echo: its head (to whom) and what's said, sealed to `box_public`."""
+    """A message for the buoy: its head (to whom) and what's said, sealed to `box_public`."""
     first = head(kind, to, number)
     return first + SUITE.encrypt(
         plain, X25519PublicKey.from_public_bytes(box_public), info=INFO + first
@@ -77,23 +77,23 @@ def seal(plain: bytes, box_public: bytes, kind: int, to: str, number: int) -> by
 @dataclass(frozen=True)
 class Opened:
     kind: int
-    sender: str  # the key id the echo says it's from
+    sender: str  # the key id the buoy says it's from
     number: int
     plain: bytes
 
 
 def open_(message: bytes, box: X25519PrivateKey, me: str) -> Opened:
-    """A message from the echo, opened with this server's box key. EchoError when it isn't
+    """A message from the buoy, opened with this server's box key. BuoyError when it isn't
     one, or wasn't sealed for this server (and that number, and kind)."""
     if len(message) < HEAD or len(message) > HEAD + MOST_SEALED + 64:
-        raise EchoError("not a message")
+        raise BuoyError("not a message")
     kind, sender, number = struct.unpack(">B16sI", message[:HEAD])
     if kind not in (REQUEST, ANSWER):
-        raise EchoError("not a message")
+        raise BuoyError("not a message")
     try:
         plain = SUITE.decrypt(message[HEAD:], box, info=INFO + head(kind, me, number))
     except Exception as exc:  # a wrong key, or a message that was changed
-        raise EchoError("couldn't be opened") from exc
+        raise BuoyError("couldn't be opened") from exc
     return Opened(kind, sender.hex(), number, plain)
 
 
@@ -125,24 +125,24 @@ def _unbody(value: Any) -> bytes:
     if value is None:
         return b""
     if not isinstance(value, str):
-        raise EchoError("not a body")
+        raise BuoyError("not a body")
     try:
         return base64.b64decode(value, validate=True)
     except ValueError as exc:
-        raise EchoError("not a body") from exc
+        raise BuoyError("not a body") from exc
 
 
 def _headers(value: Any) -> dict[str, str]:
     if not isinstance(value, dict) or not all(
         isinstance(k, str) and isinstance(v, str) for k, v in value.items()
     ):
-        raise EchoError("not headers")
+        raise BuoyError("not headers")
     return {k.lower(): v for k, v in value.items()}
 
 
 @dataclass(frozen=True)
 class Asked:
-    """A request that came through the echo, opened."""
+    """A request that came through the buoy, opened."""
 
     sender: str
     method: str
@@ -163,12 +163,12 @@ def read_request(sender: str, plain: bytes) -> Asked:
     try:
         given = json.loads(plain)
     except ValueError as exc:
-        raise EchoError("not a request") from exc
+        raise BuoyError("not a request") from exc
     if not isinstance(given, dict):
-        raise EchoError("not a request")
+        raise BuoyError("not a request")
     method, path, query = given.get("method"), given.get("path"), given.get("query") or ""
     if not isinstance(method, str) or not isinstance(path, str) or not isinstance(query, str):
-        raise EchoError("not a request")
+        raise BuoyError("not a request")
     return Asked(
         sender,
         method.upper(),
@@ -183,9 +183,9 @@ def read_answer(plain: bytes) -> Answer:
     try:
         given = json.loads(plain)
     except ValueError as exc:
-        raise EchoError("not an answer") from exc
+        raise BuoyError("not an answer") from exc
     if not isinstance(given, dict) or not isinstance(given.get("status"), int):
-        raise EchoError("not an answer")
+        raise BuoyError("not an answer")
     return Answer(given["status"], _headers(given.get("headers") or {}), _unbody(given.get("body")))
 
 
@@ -194,12 +194,12 @@ def read_answer(plain: bytes) -> Answer:
 
 @dataclass(frozen=True)
 class Found:
-    """A server connected to the echo, its keys checked here."""
+    """A server connected to the buoy, its keys checked here."""
 
     key_id: str
     public: bytes
     box_public: bytes
-    group: str | None = None  # the network it connects from, as the echo tells it apart
+    group: str | None = None  # the network it connects from, as the buoy tells it apart
 
 
 class Socket(Protocol):
@@ -235,7 +235,7 @@ def connecting_headers(me: NetworkKey, url: str) -> dict[str, str]:
 
 
 class Link:
-    """This server's connection to an echo: asking through it, and answering what comes."""
+    """This server's connection to a buoy: asking through it, and answering what comes."""
 
     def __init__(
         self, url: str, me: NetworkKey, serve: Serve, connect: Connect = _websocket
@@ -263,12 +263,12 @@ class Link:
         if not isinstance(hello, dict) or hello.get("key_id") != self.me.id:
             await self.socket.close()
             self.socket = None
-            raise EchoError("the echo didn't say hello")
+            raise BuoyError("the buoy didn't say hello")
         self.hello = hello
         self.connected.set()
 
     async def listen(self) -> None:
-        """Reads what the echo passes on until the connection ends."""
+        """Reads what the buoy passes on until the connection ends."""
         assert self.socket is not None
         try:
             while True:
@@ -284,18 +284,18 @@ class Link:
             pending: list[asyncio.Future[Any]] = [*self._asked.values(), *self._looked.values()]
             for waiting in pending:
                 if not waiting.done():
-                    waiting.set_exception(EchoError("the echo went away"))
+                    waiting.set_exception(BuoyError("the buoy went away"))
             self._asked.clear()
             self._looked.clear()
 
     async def run(self, stop: asyncio.Event) -> None:
         """Connected until `stop`, connecting again after a wait that grows (up to ten
-        minutes) when the echo can't be reached."""
+        minutes) when the buoy can't be reached."""
         wait = 5.0
         while not stop.is_set():
             try:
                 await self.connect()
-                log.info("echo: connected to %s", urlsplit(self.url).hostname)
+                log.info("buoy: connected to %s", urlsplit(self.url).hostname)
                 wait = 5.0
                 listening = asyncio.create_task(self.listen())
                 stopping = asyncio.create_task(stop.wait())
@@ -306,7 +306,7 @@ class Link:
                     listening.cancel()
                     return
             except Exception as exc:  # unreachable, refused, or the connection broke
-                log.info("echo: %s; trying again in %d s", exc, wait)
+                log.info("buoy: %s; trying again in %d s", exc, wait)
             try:
                 await asyncio.wait_for(stop.wait(), timeout=wait * random.uniform(0.8, 1.2))  # noqa: S311
             except TimeoutError:
@@ -320,11 +320,11 @@ class Link:
     # Asking.
 
     async def look(self, key_id: str) -> Found | None:
-        """A server connected to the echo, its keys checked; None when it isn't there."""
+        """A server connected to the buoy, its keys checked; None when it isn't there."""
         if key_id in self._known:
             return self._known[key_id]
         if self.socket is None:
-            raise EchoError("not connected to the echo")
+            raise BuoyError("not connected to the buoy")
         waiting = self._looked.get(key_id)
         if waiting is None:
             waiting = self._looked[key_id] = asyncio.get_running_loop().create_future()
@@ -334,11 +334,11 @@ class Link:
     async def ask(
         self, key_id: str, method: str, path: str, query: str, headers: dict[str, str], body: bytes
     ) -> Answer:
-        """Asks a server through the echo: the request goes sealed, the answer comes back
-        opened. EchoError when it can't be."""
+        """Asks a server through the buoy: the request goes sealed, the answer comes back
+        opened. BuoyError when it can't be."""
         found = await self.look(key_id)
         if found is None:
-            raise EchoError("that server isn't at the echo")
+            raise BuoyError("that server isn't at the buoy")
         assert self.socket is not None
         self._number = (self._number + 1) % (1 << 32)
         number = self._number
@@ -347,11 +347,11 @@ class Link:
         try:
             plain = request_body(method, path, query, headers, body)
             if len(plain) > MOST_SEALED:
-                raise EchoError("too large to ask through the echo")
+                raise BuoyError("too large to ask through the buoy")
             await self.socket.send(seal(plain, found.box_public, REQUEST, key_id, number))
             return await asyncio.wait_for(waiting, ASK_TIMEOUT)
         except TimeoutError as exc:
-            raise EchoError("no answer through the echo") from exc
+            raise BuoyError("no answer through the buoy") from exc
         finally:
             self._asked.pop((key_id, number), None)
 
@@ -381,7 +381,7 @@ class Link:
                 if good:
                     waiting.set_result(self._known[key_id])
                 else:
-                    waiting.set_exception(EchoError("the echo gave keys that don't hold together"))
+                    waiting.set_exception(BuoyError("the buoy gave keys that don't hold together"))
         elif isinstance(away := said.get("away"), str):
             self._known.pop(away, None)
             waiting = self._looked.pop(away, None)
@@ -392,25 +392,25 @@ class Link:
             to, number = refused.get("to"), refused.get("id")
             asked = self._asked.get((str(to), number)) if isinstance(number, int) else None
             if asked is not None and not asked.done():
-                asked.set_exception(EchoError(f"the echo refused it: {why}"))
+                asked.set_exception(BuoyError(f"the buoy refused it: {why}"))
             if why == "away" and isinstance(to, str):
                 self._known.pop(to, None)
             looked = self._looked.pop(str(to), None) if number is None else None
             if looked is not None and not looked.done():
-                looked.set_exception(EchoError(f"the echo refused it: {why}"))
+                looked.set_exception(BuoyError(f"the buoy refused it: {why}"))
 
     def _message(self, message: bytes) -> None:
         assert self.me.box is not None
         try:
             opened = open_(message, self.me.box, self.me.id)
-        except EchoError:
-            return  # (nothing to say to whoever sent it: it may not be who the echo says)
+        except BuoyError:
+            return  # (nothing to say to whoever sent it: it may not be who the buoy says)
         if opened.kind == ANSWER:
             waiting = self._asked.get((opened.sender, opened.number))
             if waiting is not None and not waiting.done():
                 try:
                     waiting.set_result(read_answer(opened.plain))
-                except EchoError as exc:
+                except BuoyError as exc:
                     waiting.set_exception(exc)
             return
         task = asyncio.create_task(self._answer(opened))
@@ -421,12 +421,12 @@ class Link:
         try:
             asked = read_request(opened.sender, opened.plain)
             answer = await self.serve(asked)
-        except EchoError:
+        except BuoyError:
             answer = Answer(
                 400, {"content-type": "application/json"}, b'{"detail":"Not a request."}'
             )
         except Exception:
-            log.exception("echo: answering a request")
+            log.exception("buoy: answering a request")
             answer = Answer(
                 500, {"content-type": "application/json"}, b'{"detail":"Something went wrong."}'
             )
@@ -443,36 +443,36 @@ class Link:
                 seal(plain, found.box_public, ANSWER, opened.sender, opened.number)
             )
         except Exception as exc:  # gone, or the connection broke
-            log.info("echo: an answer couldn't go back: %s", exc)
+            log.info("buoy: an answer couldn't go back: %s", exc)
 
 
 # --- asking as anywhere else -------------------------------------------------------------------
 
 
-# The link this process has to its echo, while it has one (the network container's): what
-# humpback.network's requests to echo addresses go through.
+# The link this process has to its buoy, while it has one (the echo container's): what
+# humpback.network's requests to buoy addresses go through.
 connected: Link | None = None
 
 
-def address(echo_url: str, key_id: str) -> str:
-    """How a server reached through an echo is written where an address goes:
-    `echo://<the echo's host>/<its network key id>` (spec page 7)."""
-    return f"{SCHEME}://{urlsplit(echo_url).netloc.lower()}/{key_id}"
+def address(buoy_url: str, key_id: str) -> str:
+    """How a server reached through a buoy is written where an address goes:
+    `buoy://<the buoy's host>/<its network key id>` (spec page 7)."""
+    return f"{SCHEME}://{urlsplit(buoy_url).netloc.lower()}/{key_id}"
 
 
 def where(address: str) -> tuple[str, str] | None:
-    """An echo address read: (the echo's host, the key id); None when it isn't one."""
-    found = ECHO_ADDRESS.match(address)
+    """A buoy address read: (the buoy's host, the key id); None when it isn't one."""
+    found = BUOY_ADDRESS.match(address)
     return (found[1].lower(), found[2]) if found else None
 
 
-def is_echo(address: str) -> bool:
+def is_buoy(address: str) -> bool:
     return address.startswith(f"{SCHEME}://")
 
 
 class Transport(httpx.AsyncBaseTransport):
-    """httpx requests to echo addresses (`echo://<the echo's host>/<key id>/…`) go through
-    the link, when it's to that echo; anything else to `other`."""
+    """httpx requests to buoy addresses (`buoy://<the buoy's host>/<key id>/…`) go through
+    the link, when it's to that buoy; anything else to `other`."""
 
     def __init__(self, link: Link, other: httpx.AsyncBaseTransport | None = None) -> None:
         self.link, self.other = link, other
@@ -485,7 +485,7 @@ class Transport(httpx.AsyncBaseTransport):
         host, _, rest = str(request.url).removeprefix(f"{SCHEME}://").partition("/")
         key_id, _, rest = rest.partition("/")
         if host.lower() != urlsplit(self.link.url).netloc.lower() or not KEY_ID.match(key_id):
-            raise httpx.ConnectError("not at the echo this server uses", request=request)
+            raise httpx.ConnectError("not at the buoy this server uses", request=request)
         path = "/" + rest.partition("?")[0]
         body = await request.aread()
         headers = {
@@ -502,7 +502,7 @@ class Transport(httpx.AsyncBaseTransport):
                 headers,
                 body,
             )
-        except EchoError as exc:
+        except BuoyError as exc:
             raise httpx.ConnectError(str(exc), request=request) from exc
         return httpx.Response(
             answer.status, headers=answer.headers, content=answer.body, request=request

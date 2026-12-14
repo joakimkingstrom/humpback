@@ -128,7 +128,7 @@ export APP_SECRET_KEY=$(openssl rand -hex 32) APP_URL=http://localhost:5173 \
 uv run humpback migrate
 uv run humpback web          # API
 uv run humpback worker       # background jobs (separate terminal)
-uv run humpback network      # humpback.network's rounds and echo (only while taking part)
+uv run humpback echo         # humpback.network's rounds and buoy (only while taking part)
 
 # Frontend (http://localhost:5173, proxies /api to the backend)
 cd frontend

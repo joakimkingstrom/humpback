@@ -235,12 +235,12 @@ class OpenServer(Base):
 
     key_id: Mapped[str] = mapped_column(String(32), primary_key=True)
     public_key: Mapped[str] = mapped_column(String(64))
-    address: Mapped[str] = mapped_column(Text)  # https://…, or an echo address: echo://…
+    address: Mapped[str] = mapped_column(Text)  # https://…, or a buoy address: buoy://…
     name: Mapped[str] = mapped_column(String(120))
     neighbour: Mapped[bool] = mapped_column(default=False, server_default="false")
-    # Reached through an echo: the network it connects from, as the echo tells it apart (a
+    # Reached through a buoy: the network it connects from, as the buoy tells it apart (a
     # group, never its address): for telling whether servers are unrelated.
-    echo_group: Mapped[str | None] = mapped_column(String(64))
+    buoy_group: Mapped[str | None] = mapped_column(String(64))
     # The neighbour that told of it (its key id); None: an admin gave its address, or it's a
     # paired server that takes part.
     told_by: Mapped[str | None] = mapped_column(String(32))

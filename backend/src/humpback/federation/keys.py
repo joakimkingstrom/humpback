@@ -5,9 +5,9 @@ with the cipher every stored secret uses (purpose "server_key"); the public half
 anyone who asks. When the key is changed, the old one signs the new (`proof`), and that's kept
 with it, so a server that knows the old key can tell the new one is ours.
 
-**The network key** is a second Ed25519 key, for humpback.network and echoes only, so that
+**The network key** is a second Ed25519 key, for humpback.network and buoys only, so that
 nothing links the server there to the one its paired servers know. With it comes an X25519
-key that others seal messages to through an echo, signed by the network key (spec page 13).
+key that others seal messages to through a buoy, signed by the network key (spec page 13).
 Kept like the server's own key (purpose "network_key"), made the first time it's asked for.
 """
 

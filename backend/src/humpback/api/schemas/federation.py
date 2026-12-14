@@ -215,7 +215,7 @@ class StartingListOut(BaseModel):
 
 
 class OpenWaitingOut(BaseModel):
-    """Echo addresses given here, waiting for the network container's next round."""
+    """Buoy addresses given here, waiting for the echo container's next round."""
 
     addresses: list[str] = Field(default_factory=list)
     problem: str | None = Field(default=None, description="Why the last that failed did.")
@@ -226,18 +226,18 @@ class OpenNetworkOut(BaseModel):
 
     on: bool
     can: bool = Field(
-        description="It can take part as chosen: through the echo, with ECHO_URL set; at its "
+        description="It can take part as chosen: through the buoy, with BUOY_URL set; at its "
         "address, when that's https."
     )
-    through_echo: bool = Field(
+    through_buoy: bool = Field(
         default=True,
-        description="Other servers reach it through the echo, by its network key alone, never "
+        description="Other servers reach it through the buoy, by its network key alone, never "
         "learning its address or name; else at its address.",
     )
-    echo: str | None = Field(default=None, description="The echo's host (ECHO_URL), if any.")
-    echo_address: str | None = Field(
+    buoy: str | None = Field(default=None, description="The buoy's host (BUOY_URL), if any.")
+    buoy_address: str | None = Field(
         default=None,
-        description="Where other servers reach this one through the echo, for giving to them.",
+        description="Where other servers reach this one through the buoy, for giving to them.",
     )
     waiting: OpenWaitingOut = Field(default_factory=OpenWaitingOut)
     known: int = Field(description="Servers known of, the neighbours among them.")
@@ -247,7 +247,7 @@ class OpenNetworkOut(BaseModel):
     trial: bool = Field(description="OPEN_NETWORK_TRIAL is set: private addresses take part.")
     container: bool = Field(
         default=False,
-        description="The network container, which runs the rounds, has said lately it's running.",
+        description="The echo container, which runs the rounds, has said lately it's running.",
     )
     mb_a_day: int = Field(description="Megabytes a day, given and taken together.")
     used_mb: float = Field(description="Of those, used so far today (UTC).")
@@ -434,8 +434,8 @@ class StartingListIn(BaseModel):
 
 class OpenNetworkIn(BaseModel):
     on: bool | None = None
-    through_echo: bool | None = Field(
-        default=None, description="Be reached through the echo, by the network key alone."
+    through_buoy: bool | None = Field(
+        default=None, description="Be reached through the buoy, by the network key alone."
     )
 
 

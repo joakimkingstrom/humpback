@@ -21,12 +21,12 @@ networks:
   proxy:
     external: true
 
-# The network container with an address of its own on the home
+# The echo container with an address of its own on the home
 # network, so its traffic is easy to pick out on the router. Merge into the above, with
 # your own interface, subnet and a free address:
 #
 # services:
-#   network:
+#   echo:
 #     networks:
 #       db: {}
 #       home:

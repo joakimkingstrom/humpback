@@ -100,7 +100,7 @@ export const TABS: Tab[] = [
                 slug: 'general',
                 label: 'General',
                 keywords:
-                  'other servers open network take part figures counted be counted map gaps library shape paired this humpback name address key change the key federation signed requests budget echo reached through the echo echo address relay network container',
+                  'other servers open network take part figures counted be counted map gaps library shape paired this humpback name address key change the key federation signed requests budget buoy reached through the buoy buoy address relay echo container',
               },
               {
                 slug: 'metadata',

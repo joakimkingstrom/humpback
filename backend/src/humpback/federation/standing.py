@@ -107,7 +107,7 @@ from humpback.db.models import (
     Said,
 )
 from humpback.db.models.base import utcnow
-from humpback.federation import echo, metadata, open_network, pairing, rounds, signing
+from humpback.federation import buoy, metadata, open_network, pairing, rounds, signing
 from humpback.federation.keys import OurKey
 from humpback.federation.pairing import PairingError
 
@@ -667,8 +667,8 @@ SHARED_NAMES = frozenset(
 def site_of(address: str) -> str | None:
     """Whose name a server's address is under: `music.example.org` and `two.example.org`
     are both `example.org`'s. None for an address that's a number."""
-    if echo.is_echo(address):
-        return None  # (the echo's name: anybody's)
+    if buoy.is_buoy(address):
+        return None  # (the buoy's name: anybody's)
     host = (urlsplit(address).hostname or "").lower().rstrip(".")
     try:
         ipaddress.ip_address(host)
@@ -684,19 +684,19 @@ def site_of(address: str) -> str | None:
 
 
 async def _network(server: OpenServer) -> str | None:
-    """The network a server is on: by its address, or reached through an echo, by the
-    group the echo puts it in (none: it can't be told)."""
-    if not echo.is_echo(server.address):
+    """The network a server is on: by its address, or reached through a buoy, by the
+    group the buoy puts it in (none: it can't be told)."""
+    if not buoy.is_buoy(server.address):
         return await network_of(server.address)
     if open_network.trial():
         return server.key_id  # (a trial's servers connect from one machine)
-    return f"echo:{server.echo_group}" if server.echo_group else None
+    return f"buoy:{server.buoy_group}" if server.buoy_group else None
 
 
 async def unrelated(servers: Iterable[OpenServer]) -> dict[str, str | None]:
     """Which of these servers can count as unrelated, for agreement: key → a group. Servers
-    are one group when they're on the same network (`network_of`, or the echo's group for
-    one reached through an echo) or under the same name
+    are one group when they're on the same network (`network_of`, or the buoy's group for
+    one reached through a buoy) or under the same name
     (`site_of`), and so are servers linked through a third (same network as one, same name
     as another). None: a server whose network can't be told, which counts for nothing.
 

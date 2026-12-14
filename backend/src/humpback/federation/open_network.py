@@ -15,7 +15,7 @@ neighbours, by address and key id.
 **Its own key.** A server takes part with a key of its own for the network
 (humpback.federation.keys.network), never the one its paired servers know it by: what it
 asks and answers here is signed with that key, and the records it gives are. While it takes
-part, what it publishes of itself carries that key too, as `network`; through an echo
+part, what it publishes of itself carries that key too, as `network`; through a buoy
 (humpback.network) the network key is the only key it shows.
 
 **Who a server keeps.** About eight neighbours. It learns of servers only from the ones it
@@ -56,7 +56,7 @@ giving server has earned: humpback.federation.standing.
 other server's own (its figures, its library's shape, the gigs its people share) and those
 it holds of servers with standing: humpback.federation.records.
 
-**Where it runs.** The rounds are the network container's (`humpback network`): everything
+**Where it runs.** The rounds are the echo container's (`humpback network`): everything
 this server asks of servers of the network leaves from there. It says every minute that it's
 running, so the admin can be told when it isn't.
 
@@ -86,7 +86,7 @@ from humpback.config import Settings, get_settings
 from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import OpenServer, Peer
 from humpback.db.models.base import utcnow
-from humpback.federation import echo, keys, pairing, rounds, signing
+from humpback.federation import buoy, keys, pairing, rounds, signing
 from humpback.federation.keys import OurKey
 from humpback.federation.pairing import PairingError
 from humpback.federation.signing import BadSignature
@@ -137,19 +137,19 @@ def trial_pace(settings: Settings) -> None:
 
 
 def can(settings: Settings, through: bool) -> bool:
-    """Whether this server may take part: through the echo, when there's one to connect to;
+    """Whether this server may take part: through the buoy, when there's one to connect to;
     at its address, when that's https (or it's a trial)."""
     if through:
-        return bool(settings.echo_url)
+        return bool(settings.buoy_url)
     return settings.app_url.startswith("https://") or settings.open_network_trial
 
 
 async def us(db: AsyncSession, settings: Settings, me: OurKey) -> dict[str, str]:
     """What this server says of itself in what it asks of servers of the network: through
-    the echo, its echo address and network key alone (no name, nothing that ties it to the
+    the buoy, its buoy address and network key alone (no name, nothing that ties it to the
     server its paired servers know); at its address, its name and address too."""
-    if settings.echo_url and await through_echo(db):
-        return {"address": echo.address(settings.echo_url, me.id), "key": signing.b64(me.public)}
+    if settings.buoy_url and await through_buoy(db):
+        return {"address": buoy.address(settings.buoy_url, me.id), "key": signing.b64(me.public)}
     return {
         "name": await keys.name(db, settings),
         "address": settings.app_url,
@@ -158,7 +158,7 @@ async def us(db: AsyncSession, settings: Settings, me: OurKey) -> dict[str, str]
 
 
 def shown_as(key_id: str) -> str:
-    """What a server reached through an echo is called here, having no name to give: the
+    """What a server reached through a buoy is called here, having no name to give: the
     start of its key id (as on humpback.network's names, spec page 12)."""
     return key_id[:12]
 
@@ -320,17 +320,17 @@ async def count_asked(db: AsyncSession, now: dt.datetime | None = None) -> None:
 
 
 CONTAINER_KEY = "network_container"
-CONTAINER_GONE = dt.timedelta(minutes=3)  # no word from the network container this long
+CONTAINER_GONE = dt.timedelta(minutes=3)  # no word from the echo container this long
 
 
 async def container_seen(db: AsyncSession, now: dt.datetime | None = None) -> None:
-    """The network container (humpback.network) is running: it says so every minute. The
+    """The echo container (humpback.network) is running: it says so every minute. The
     caller commits."""
     await put_instance_value(db, CONTAINER_KEY, {"at": (now or utcnow()).isoformat()})
 
 
 async def container_running(db: AsyncSession, now: dt.datetime | None = None) -> bool:
-    """Whether the network container, which runs the rounds, has said lately it's running:
+    """Whether the echo container, which runs the rounds, has said lately it's running:
     without it, taking part does nothing."""
     kept = await get_instance_value(db, CONTAINER_KEY)
     try:
@@ -345,17 +345,17 @@ async def is_on(db: AsyncSession) -> bool:
     return bool(isinstance(kept, dict) and kept.get("on"))
 
 
-async def through_echo(db: AsyncSession) -> bool:
-    """Whether other servers reach this one through the echo (the network container's,
-    ECHO_URL), by its network key alone, rather than at its address: the admin's choice,
-    through the echo unless they chose otherwise."""
+async def through_buoy(db: AsyncSession) -> bool:
+    """Whether other servers reach this one through the buoy (the echo container's,
+    BUOY_URL), by its network key alone, rather than at its address: the admin's choice,
+    through the buoy unless they chose otherwise."""
     kept = await get_instance_value(db, ON_KEY)
-    return not (isinstance(kept, dict) and kept.get("echo") is False)
+    return not (isinstance(kept, dict) and kept.get("buoy") is False)
 
 
-async def set_through_echo(db: AsyncSession, echo_: bool) -> None:
+async def set_through_buoy(db: AsyncSession, buoy_: bool) -> None:
     kept = await get_instance_value(db, ON_KEY)
-    await put_instance_value(db, ON_KEY, {**(kept or {}), "echo": bool(echo_)})
+    await put_instance_value(db, ON_KEY, {**(kept or {}), "buoy": bool(buoy_)})
 
 
 async def set_on(db: AsyncSession, on: bool) -> None:
@@ -394,9 +394,9 @@ async def block_address(
     db: AsyncSession, http: httpx.AsyncClient, me: OurKey, address: str
 ) -> OpenServer:
     """Block the server at an address, met or not (its key is what's blocked: an address
-    can change hands; an echo address names it). The caller commits. PairingError says why
+    can change hands; a buoy address names it). The caller commits. PairingError says why
     not."""
-    if echo.is_echo(address.strip()):
+    if buoy.is_buoy(address.strip()):
         where = good_address(address)
         found, name, public = where.rsplit("/", 1)[1], shown_as(where.rsplit("/", 1)[1]), b""
     else:
@@ -406,7 +406,7 @@ async def block_address(
         raise PairingError("That's this server itself.")
     row = await db.get(OpenServer, found)
     if row is None:
-        # (Its key isn't known yet when it's blocked by an echo address: nor needed.)
+        # (Its key isn't known yet when it's blocked by a buoy address: nor needed.)
         row = OpenServer(key_id=found, public_key=signing.b64(public), name=name, address=where)
         db.add(row)
         await db.flush()
@@ -503,12 +503,12 @@ async def _read_starting(db: AsyncSession, http: httpx.AsyncClient) -> list[dict
 
 
 def good_address(value: str) -> str:
-    """An address of a server of the open network: https, a host, tidied; or an echo
+    """An address of a server of the open network: https, a host, tidied; or a buoy
     address (spec page 7). PairingError otherwise."""
-    if echo.is_echo(value.strip()):
-        if (found := echo.where(value.strip())) is None:
-            raise PairingError("That isn't an echo address: echo://<the echo>/<key id>.")
-        return f"{echo.SCHEME}://{found[0]}/{found[1]}"
+    if buoy.is_buoy(value.strip()):
+        if (found := buoy.where(value.strip())) is None:
+            raise PairingError("That isn't a buoy address: buoy://<the buoy>/<key id>.")
+        return f"{buoy.SCHEME}://{found[0]}/{found[1]}"
     where = pairing.address(value)
     if urlsplit(where).scheme != "https" and not trial():
         raise PairingError("A server of humpback.network has an https:// address.")
@@ -530,10 +530,10 @@ def client() -> httpx.AsyncClient:
     """For requests to servers this one only knows from others: every host is checked to be
     on the public internet and connected to as checked. Close it after use."""
 
-    # (Echo addresses go through the echo, while this process is connected to one.)
+    # (Buoy addresses go through the buoy, while this process is connected to one.)
     def through(other: httpx.AsyncBaseTransport) -> httpx.AsyncBaseTransport:
-        link = echo.connected
-        return Counted(echo.Transport(link, other) if link is not None else other)
+        link = buoy.connected
+        return Counted(buoy.Transport(link, other) if link is not None else other)
 
     if trial():
         log.warning("open network: a trial (OPEN_NETWORK_TRIAL): private addresses are asked")
@@ -557,7 +557,7 @@ def network_said(me: OurKey) -> dict[str, str]:
 
 
 def _network_key(said: dict[str, Any], public: bytes) -> bytes:
-    """The key a server takes part with: `network`'s, or (through an echo, where the
+    """The key a server takes part with: `network`'s, or (through a buoy, where the
     network key is the only one shown) its key."""
     network = said.get("network")
     if network is None:
@@ -577,7 +577,7 @@ async def find(
     `taking_part` False): (name, address, the key it takes part with). With `paired`, only
     if its own key (the one it's paired by) has that id. PairingError otherwise."""
     where = good_address(address)
-    host = shown_as(where.rsplit("/", 1)[1]) if echo.is_echo(where) else urlsplit(where).hostname
+    host = shown_as(where.rsplit("/", 1)[1]) if buoy.is_buoy(where) else urlsplit(where).hostname
     try:
         got = await http.get(f"{where}{pairing.WELL_KNOWN}")
         got.raise_for_status()
@@ -586,8 +586,8 @@ async def find(
         said = got.json()
         if not isinstance(said, dict):
             raise ValueError("not an object")
-        if echo.is_echo(where):
-            # Through an echo a server shows its network key alone, under the id it's
+        if buoy.is_buoy(where):
+            # Through a buoy a server shows its network key alone, under the id it's
             # reached by, and no name.
             own = public = signing.unb64(str(said["key"]))
             name = shown_as(where.rsplit("/", 1)[1])
@@ -636,19 +636,19 @@ async def add(
         db.add(row)
     row.name, row.address, row.neighbour = name, where, neighbour
     row.silent, row.busy_until = 0, None
-    row.echo_group = await _echo_group(where)
+    row.buoy_group = await _buoy_group(where)
     return row
 
 
-async def _echo_group(address: str) -> str | None:
-    """For a server reached through an echo: the network it connects from, as the echo
+async def _buoy_group(address: str) -> str | None:
+    """For a server reached through a buoy: the network it connects from, as the buoy
     tells it apart (spec page 13)."""
-    link, found = echo.connected, echo.where(address)
+    link, found = buoy.connected, buoy.where(address)
     if link is None or found is None:
         return None
     try:
         there = await link.look(found[1])
-    except echo.EchoError:
+    except buoy.BuoyError:
         return None
     return there.group if there is not None else None
 
@@ -824,8 +824,8 @@ MOST_WAITING = 20
 
 
 async def waiting(db: AsyncSession) -> dict[str, Any]:
-    """Echo addresses an admin gave, for the network container to look up at its next round
-    (the web app can't reach the echo), and what went wrong with the last that failed."""
+    """Buoy addresses an admin gave, for the echo container to look up at its next round
+    (the web app can't reach the buoy), and what went wrong with the last that failed."""
     kept = await get_instance_value(db, WAITING_KEY)
     kept = kept if isinstance(kept, dict) else {}
     addresses = kept.get("addresses")
@@ -836,7 +836,7 @@ async def waiting(db: AsyncSession) -> dict[str, Any]:
 
 
 async def wait_for(db: AsyncSession, address: str) -> None:
-    """An echo address an admin gave: looked up at the network container's next round. The
+    """A buoy address an admin gave: looked up at the echo container's next round. The
     caller commits. PairingError when it isn't one."""
     where = good_address(address)
     kept = await waiting(db)
@@ -918,7 +918,7 @@ async def round_(
     # The day's budget spent: nobody is asked until tomorrow.
     if not (await left_today(db))[0]:
         return out
-    await _add_waiting(db, http, me)  # (echo addresses an admin gave)
+    await _add_waiting(db, http, me)  # (buoy addresses an admin gave)
     mine = await _neighbours(db)
     if len(mine) < rounds.NEIGHBOURS:
         await _fill(db, http, me, rng)
