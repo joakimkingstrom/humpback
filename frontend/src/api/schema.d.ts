@@ -16992,6 +16992,17 @@ export interface components {
             /** Take */
             take: boolean;
             /**
+             * Offered
+             * @description Whether taking is offered here at all: only when this server's own analyser is slow (or there's none).
+             * @default true
+             */
+            offered: boolean;
+            /**
+             * Seconds A Track
+             * @description Seconds a track this server's analyser needs at its quick level, the tracks it does at once counted (None: not known).
+             */
+            seconds_a_track?: number | null;
+            /**
              * Version
              * @description The analysis version this server goes by (0: none yet).
              */

@@ -75,3 +75,11 @@ it('says nothing of the dials when no server has said anything', async () => {
   await screen.findByText(/1,200 tracks here/)
   expect(screen.queryByText('The dials')).toBeNull()
 })
+
+it('has nothing of taking on a machine quick enough to analyse its own', async () => {
+  serve({ offered: false, seconds_a_track: 0.2, taken: 0, wanted: 0 })
+  expect(await screen.findByRole('switch', { name: 'Give this server’s analysis' })).toBeTruthy()
+  expect(screen.queryByRole('switch', { name: 'Take other servers’ analysis' })).toBeNull()
+  expect(screen.queryByText('On offer')).toBeNull()
+  expect(screen.queryByText(/go by an analysis another server gave/)).toBeNull()
+})

@@ -250,7 +250,13 @@ async def read_sonic_file(timestamp: int | None = None) -> None:
     settings = get_settings()
     async with get_sessionmaker()() as db:
         # (What's most played changes too: the analyser's list of what to do first is kept up.)
-        await sonic_settings.write(db, settings.sonic_db, settings.data_dir)
+        note = await sonic_settings.write(db, settings.sonic_db, settings.data_dir)
+        # (No analyser: how fast this machine is, timed now and then instead, for whether
+        # other servers' analysis is worth taking: humpback.federation.open_analysis.)
+        from humpback import cpu_probe
+
+        if note is None and await cpu_probe.due(db):
+            log.info("this machine timed: %s", await cpu_probe.measure(db))
         await shared_analysis.tidy(db, settings.data_dir)
         from humpback.federation import open_analysis
 

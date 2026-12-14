@@ -16,9 +16,10 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, text
 
-from humpback import sonic_file
+from humpback import cpu_probe, sonic_file, sonic_settings
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
+from humpback.db.instance import _put
 from humpback.db.models import NetworkAnalysis, OpenServer, TrackAnalysis
 from humpback.db.models.base import utcnow
 from humpback.federation import census, open_analysis, open_network, signing, standing
@@ -33,6 +34,18 @@ from tests.test_shared_libraries import sonic_dir  # noqa: F401 - a fixture
 from tests.test_sonic_file import SCHEMA
 
 pytestmark = pytest.mark.db
+
+
+@pytest.fixture(autouse=True)
+def _slow_machine(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No analyser in these tests, on a machine the worker timed as slow (where taking is
+    offered): the slow-analyser test says what else."""
+
+    async def slow(_db: Any) -> dict[str, Any]:
+        return {"at": "2026-12-14T00:00:00+00:00", "seconds_a_track": 9.0}
+
+    monkeypatch.setattr(cpu_probe, "found", slow)
+
 
 MODELS = {"effnet_track": "effnet-a", "clap": "clap-a"}
 PARANOID = "aaaaaaaa-0000-4000-8000-000000000001"
@@ -79,6 +92,28 @@ async def _stands(other: Other, **changes: Any) -> None:
         row.ok_since = utcnow() - dt.timedelta(days=standing.EARN_DAYS + 1)
         for name, value in changes.items():
             setattr(row, name, value)
+        await db.commit()
+
+
+async def _analyser(quick: float | None = 0.4, jobs: int = 1, timed: bool = True) -> None:
+    """What the worker found of the analyser (humpback.sonic_settings): its timings, or none
+    (`timed` False); or no analyser at all (`quick` None)."""
+    async with get_sessionmaker()() as db:
+        if quick is None:
+            await db.execute(
+                text("DELETE FROM instance_settings WHERE key = :k"), {"k": sonic_settings.FOUND}
+            )
+        else:
+            bench = {
+                "at": "2026-12-14T00:00:00+00:00",
+                "tracks": 20,
+                "files": 1000,
+                "jobs": jobs,
+                "seconds": {"quick": quick, "good": quick * 3, "thorough": quick * 4},
+            }
+            await _put(
+                db, sonic_settings.FOUND, {"levels": {}, "benchmark": bench if timed else None}
+            )
         await db.commit()
 
 
@@ -168,6 +203,11 @@ async def test_an_analysis_is_taken_from_a_server_with_standing(
         assert (await _round(http, me))["analysis"] == 0
         assert giver.analysis_asked == []
         await _stands(giver)
+        # An analyser here that's quick has no use for it: nothing's asked.
+        await _analyser(quick=0.4, jobs=5)
+        assert (await _round(http, me))["analysis"] == 0
+        assert giver.analysis_asked == []
+        await _analyser(None)
         out = await _round(http, me)
     assert out["analysis"] == 3
     asked = [a for a in giver.analysis_asked if "want" in a]
@@ -373,6 +413,47 @@ async def test_with_no_analysis_of_our_own_three_networks_must_agree(
         own = await open_analysis.own_library.find(db)
         assert own is not None
         assert await open_analysis.agree(db, get_settings().data_dir, own) == 0
+
+
+async def test_taking_is_only_offered_to_a_slow_analyser(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    owner, _mine, _sid = await _library(app, plex, folder)
+    seen = (await owner.get(URL)).json()
+    assert (seen["offered"], seen["seconds_a_track"]) == (True, 9.0)  # (no analyser; timed slow)
+    # No analyser, and this machine not timed yet: not offered till it's known to be slow.
+    monkeypatch.undo()
+    assert (await owner.get(URL)).json()["offered"] is False
+    # Timed by the worker: a quick machine (its timing is made smaller here).
+    monkeypatch.setattr(cpu_probe, "probe", lambda: 0.4)
+    async with get_sessionmaker()() as db:
+        assert await cpu_probe.due(db)
+        timed = await cpu_probe.measure(db)
+        await db.commit()
+        assert not await cpu_probe.due(db)
+    assert timed["seconds_a_track"] == round(0.4 * cpu_probe.CALIBRATION / timed["jobs"], 3)
+    seen = (await owner.get(URL)).json()
+    assert (seen["offered"], seen["seconds_a_track"]) == (False, round(timed["seconds_a_track"], 2))
+
+    # An analyser here goes by its own timing; till it has one, not offered.
+    await _analyser(timed=False)
+    assert (await owner.get(URL)).json()["offered"] is False
+    # Quick: half a second a track at the quick level, five at once.
+    await _analyser(quick=0.5, jobs=5)
+    seen = (await owner.get(URL)).json()
+    assert (seen["offered"], seen["seconds_a_track"], seen["wanted"]) == (False, 0.1, 0)
+    # A slow machine: twelve seconds a track, two at once.
+    await _analyser(quick=12.0, jobs=2)
+    seen = (await owner.get(URL)).json()
+    assert (seen["offered"], seen["seconds_a_track"]) == (True, 6.0)
+    # ...unless it's told to do more at once.
+    async with get_sessionmaker()() as db:
+        await sonic_settings.choose(db, jobs=4)
+        await db.commit()
+    assert (await owner.get(URL)).json()["offered"] is False
 
 
 async def test_this_server_gives_its_own_analysis(

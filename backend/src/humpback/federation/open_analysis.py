@@ -12,6 +12,12 @@ levelling long before their own analyser gets there (or with no analyser at all)
   has in its record of itself (humpback.federation.census), the asker names the models it
   goes by, and only those numbers are sent. A server with no analysis of its own takes
   the models of the first server it's given by, and goes by them from then on.
+- **Only for a slow analyser** (`worth_taking`): a server whose own analyser gets through
+  the library quickly has no use for it, so it never asks (and isn't offered the choice):
+  that's when even the quick level takes more than SLOW_SECONDS a track here, the tracks it
+  does at once counted. With no analyser, the worker's own timing of this machine says what
+  the analyser would take (humpback.cpu_probe). Giving doesn't depend on it.
+  Paired servers give theirs whatever the speed (humpback.federation.friends_analysis).
 - **Asking** (`take`, after a meeting, of a server with standing here): first which
   recordings of one bucket the server has analysed (a bucket is the first byte of the ID's
   SHA-256), then the analysis of those this server holds and hasn't analysed. What's asked
@@ -50,7 +56,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import own_library, sonic_file
+from humpback import cpu_probe, own_library, sonic_file, sonic_settings
 from humpback.config import Settings
 from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import (
@@ -71,6 +77,10 @@ from humpback.federation.keys import OurKey
 log = logging.getLogger(__name__)
 
 PATH = "/federation/open/analysis"
+# Seconds a track (at the quick level, the tracks done at once counted) above which this
+# server's own analyser is slow enough for other servers' analysis to be worth taking: about
+# 17,000 tracks a day, near what a day's budget through a buoy brings.
+SLOW_SECONDS = 5.0
 KINDS = analysis.KINDS
 SETTINGS_KEY = "open_analysis"
 ADOPTED_KEY = "open_analysis.adopted"  # the version and models of what was first taken
@@ -108,6 +118,29 @@ async def switches(db: AsyncSession) -> dict[str, bool]:
     kept = await get_instance_value(db, SETTINGS_KEY)
     kept = kept if isinstance(kept, dict) else {}
     return {"give": kept.get("give") is not False, "take": kept.get("take") is not False}
+
+
+async def worth_taking(db: AsyncSession) -> tuple[bool, float | None]:
+    """Whether other servers' analysis is worth taking here, and the seconds a track this
+    server's analyser needs at its quick level, the tracks it does at once counted (None:
+    not known yet, and so not offered). Its own timing when there's an analyser; else the
+    worker's timing of this machine."""
+    found = await sonic_settings.found(db)
+    if not found:
+        probed = await cpu_probe.found(db)
+        if probed is None:
+            return False, None
+        seconds = float(probed["seconds_a_track"])
+        return seconds > SLOW_SECONDS, seconds
+    bench = found.get("benchmark")
+    if not isinstance(bench, dict):
+        return False, None
+    jobs = (await sonic_settings.chosen(db))["jobs"] or bench.get("jobs") or 1
+    try:
+        seconds = float(bench["seconds"]["quick"]) / max(1, int(jobs))
+    except KeyError, TypeError, ValueError:
+        return False, None
+    return seconds > SLOW_SECONDS, seconds
 
 
 async def set_switches(db: AsyncSession, give: bool | None, take: bool | None) -> dict[str, bool]:
@@ -398,7 +431,7 @@ async def take(
     now = utcnow()
     if server.stopped_at is not None or not standing.has_standing(server, now):
         return 0
-    if not (await switches(db))["take"]:
+    if not (await switches(db))["take"] or not (await worth_taking(db))[0]:
         return 0
     if await db.scalar(select(Peer.id).where(Peer.key_id == server.key_id)) is not None:
         return 0  # (a paired server gives it as one: humpback.federation.friends_analysis)
@@ -918,9 +951,12 @@ async def overview(db: AsyncSession, data_dir: Path) -> dict[str, Any]:
         )
         or 0
     )
-    wanting = len(await wanted(db, own)) if own is not None else 0
+    worth, seconds = await worth_taking(db)
+    wanting = len(await wanted(db, own)) if own is not None and worth else 0
     return {
         **await switches(db),
+        "offered": worth,
+        "seconds_a_track": round(seconds, 2) if seconds is not None else None,
         "version": version,
         "models": models,
         "taken": int(taken),

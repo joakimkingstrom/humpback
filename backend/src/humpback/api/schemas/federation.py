@@ -306,6 +306,16 @@ class OpenAnalysisOut(BaseModel):
 
     give: bool
     take: bool
+    offered: bool = Field(
+        default=True,
+        description="Whether taking is offered here at all: only when this server's own "
+        "analyser is slow (or there's none).",
+    )
+    seconds_a_track: float | None = Field(
+        default=None,
+        description="Seconds a track this server's analyser needs at its quick level, the "
+        "tracks it does at once counted (None: not known).",
+    )
     version: int = Field(description="The analysis version this server goes by (0: none yet).")
     models: dict[str, str]
     taken: int = Field(description="Tracks here that go by an analysis another server gave.")
