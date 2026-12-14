@@ -112,3 +112,50 @@ def test_not_music(tmp_path: Path) -> None:
     path = tmp_path / "a.flac"
     path.write_bytes(b"not audio")
     assert native.read_all(path) is None
+
+
+@pytest.mark.parametrize(
+    ("fmt", "key"),
+    [("flac", "MY_OWN_TAG"), ("mp3", "TXXX:MY_OWN_TAG"), ("m4a", "----:com.apple.iTunes:MINE")],
+)
+def test_other_tags_and_new_fields_are_written_safely(tmp_path: Path, fmt: str, key: str) -> None:
+    from humpback.tags.write import Planned, apply
+
+    path = tmp_path / f"a.{fmt}"
+    make_audio(path, fmt)
+    other = f"other:{key}"
+    done = apply(
+        path,
+        [
+            Planned(1, other, None, ["one", "two"]),
+            Planned(2, "initialkey", None, "A minor"),
+            Planned(3, "musicbrainz_albumtype", None, "album"),
+        ],
+    )
+    assert [o.status for o in done] == ["applied"] * 3, [o.error for o in done]
+    read = native.read_all(path)
+    assert read is not None
+    assert read["other"][key] == ["one", "two"]
+    assert read["known"]["initialkey"] == ["A minor"]
+    assert read["known"]["musicbrainz_albumtype"] == ["album"]
+    if fmt == "flac":  # (by the names Picard gives them in Vorbis comments)
+        assert FLAC(path)["KEY"] == ["A minor"] and FLAC(path)["RELEASETYPE"] == ["album"]
+
+    # Changed elsewhere since: left alone. As expected: changed, and removed.
+    [clash] = apply(path, [Planned(4, other, ["one"], ["three"])])
+    assert clash.status == "conflict"
+    done = apply(
+        path, [Planned(5, other, ["one", "two"], None), Planned(6, "initialkey", "A minor", None)]
+    )
+    assert [o.status for o in done] == ["applied", "applied"]
+    read = native.read_all(path)
+    assert read is not None and key not in read["other"] and "initialkey" not in read["known"]
+
+
+def test_an_mp3s_paired_frames_are_read_only(tmp_path: Path) -> None:
+    from humpback.tags.write import Planned, apply
+
+    path = tmp_path / "a.mp3"
+    make_audio(path, "mp3")
+    [outcome] = apply(path, [Planned(1, "other:TIPL", None, ["producer"])])
+    assert outcome.status == "failed" and "isn't a text tag" in (outcome.error or "")

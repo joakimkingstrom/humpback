@@ -321,7 +321,7 @@ class TagChange(Base):
         ForeignKey("music_folders.id", ondelete="SET NULL")
     )
     item_key: Mapped[int | None] = mapped_column(BigInteger)  # its Plex track
-    field: Mapped[str] = mapped_column(String(32))
+    field: Mapped[str] = mapped_column(String(260))  # "other:KEY" for any other tag
     old_value: Mapped[Any] = mapped_column(JSONB, nullable=True)
     new_value: Mapped[Any] = mapped_column(JSONB, nullable=True)
     # pending | applied | conflict (the file changed since) | failed

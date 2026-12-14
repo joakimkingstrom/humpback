@@ -13,34 +13,25 @@ from pathlib import Path
 from typing import Any
 
 from humpback.tags import keys as _keys
+from humpback.tags import native
 
-# Fields that can be edited (mutagen's "easy" keys: the same for ID3, MP4 and Vorbis).
-EDITABLE: tuple[str, ...] = (
-    "title",
-    "artist",
-    "album",
-    "albumartist",
-    "date",
-    "genre",
-    "tracknumber",
-    "discnumber",
-    "composer",
-    "originaldate",
-    "label",
-    "catalognumber",
-    "barcode",
-    "releasecountry",
-    "musicbrainz_trackid",
-    "musicbrainz_releasetrackid",
-    "musicbrainz_albumid",
-    "musicbrainz_artistid",
-    "musicbrainz_albumartistid",
-    "musicbrainz_releasegroupid",
-    "rating",  # 0-100 (see keys.py)
-    "originalartist",  # whose song a cover is (cover songs)
-    "musicbrainz_originalartistid",  # the same, by MusicBrainz ID
-)
+# Fields that can be edited: every field the tag editor knows (tags/native.py), by the easy
+# names (the same for ID3, MP4 and Vorbis), and any other tag by its own key ("other:KEY").
+EDITABLE: tuple[str, ...] = tuple(native.KNOWN)
+OTHER = native.OTHER
 LIST_FIELDS = {"genre"}
+
+
+def editable(field: str) -> bool:
+    if field.startswith(OTHER):
+        return 0 < len(field) - len(OTHER) <= 250 and field.isprintable()
+    return field in EDITABLE
+
+
+def _listed(field: str) -> bool:
+    return field in LIST_FIELDS or field.startswith(OTHER)
+
+
 MAX_VALUE = 500
 
 
@@ -53,7 +44,7 @@ Value = str | list[str] | None
 
 def clean(field: str, value: Any) -> Value:
     """A value as it's stored: trimmed text, a list for genres, None for "no tag"."""
-    if field in LIST_FIELDS:
+    if _listed(field):
         items = value if isinstance(value, list) else ([value] if value else [])
         cleaned = [" ".join(str(v).split())[:MAX_VALUE] for v in items if str(v).strip()]
         return cleaned or None
@@ -80,11 +71,32 @@ def _open(path: Path) -> Any:
 
 
 def current(audio: Any, field: str) -> Value:
+    if field.startswith(OTHER):
+        kind, raw = native.raw_tags(audio)
+        if kind is None:
+            return None
+        return clean(field, native.get_other(raw, kind, field.removeprefix(OTHER)))
     try:
-        values = audio.tags.get(field)
+        values = audio.tags.get(native.easy_key(audio, field))
     except KeyError, ValueError:
         values = None
     return clean(field, list(values) if values else None)
+
+
+def _put(audio: Any, field: str, value: Value) -> None:
+    listed = None if value is None else value if isinstance(value, list) else [value]
+    if field.startswith(OTHER):
+        kind, raw = native.raw_tags(audio)
+        if kind is None:
+            raise native.CantWrite("This file can't hold tags.")
+        native.set_other(raw, kind, field.removeprefix(OTHER), listed)
+        return
+    key = native.easy_key(audio, field)
+    if listed is None:
+        if key in audio.tags:
+            del audio.tags[key]
+    else:
+        audio.tags[key] = listed
 
 
 def snapshot(path: Path) -> dict[str, Any]:
@@ -135,7 +147,7 @@ def apply(path: Path, changes: list[Planned]) -> list[Outcome]:
     to_write = []
     found: dict[int, Value] = {}
     for change in changes:
-        if change.field not in EDITABLE:
+        if not editable(change.field):
             outcomes.append(Outcome(change.id, "failed", f"{change.field} can't be edited."))
             continue
         now = current(audio, change.field)
@@ -154,14 +166,15 @@ def apply(path: Path, changes: list[Planned]) -> list[Outcome]:
         to_write.append(change)
     if not to_write:
         return outcomes
+    for change in list(to_write):
+        try:
+            _put(audio, change.field, clean(change.field, change.new))
+        except native.CantWrite as exc:
+            to_write.remove(change)
+            outcomes.append(Outcome(change.id, "failed", str(exc)))
+    if not to_write:
+        return outcomes
     try:
-        for change in to_write:
-            value = clean(change.field, change.new)
-            if value is None:
-                if change.field in audio.tags:
-                    del audio.tags[change.field]
-            else:
-                audio.tags[change.field] = value if isinstance(value, list) else [value]
         audio.save()
     except Exception as exc:
         return outcomes + [Outcome(c.id, "failed", f"Couldn't write: {exc}") for c in to_write]

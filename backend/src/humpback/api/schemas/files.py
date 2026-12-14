@@ -61,13 +61,23 @@ TagValue = str | list[str] | None
 
 class TagEditChange(BaseModel):
     file_id: int
-    field: Literal[
-        "title", "artist", "album", "albumartist", "date", "genre",
-        "tracknumber", "discnumber", "composer", "originaldate", "releasecountry",
-        "label", "catalognumber", "barcode", "musicbrainz_albumid",
-        "musicbrainz_releasegroupid", "musicbrainz_albumartistid",
-    ]  # fmt: skip
-    value: TagValue = Field(description="New value; a list for genre; null removes the tag.")
+    field: str = Field(
+        max_length=260,
+        description="A field the tag editor knows (title, artist, mood, isrc...), or any other "
+        "tag by the file's own key: other:KEY.",
+    )
+    value: TagValue = Field(
+        description="New value; a list for genre and other tags; null removes the tag."
+    )
+
+    @field_validator("field")
+    @classmethod
+    def _known(cls, field: str) -> str:
+        from humpback.tags.write import editable
+
+        if not editable(field):
+            raise ValueError(f"{field} isn't a tag that can be edited.")
+        return field
 
 
 class TagEditIn(BaseModel):

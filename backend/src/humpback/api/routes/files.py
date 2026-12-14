@@ -56,7 +56,7 @@ from humpback.tags.mbapply import AlbumFile, match, plan_file, wanted
 from humpback.tags.plexsync import Planned
 from humpback.tags.plexsync import plan as plan_sync
 from humpback.tags.read import unread_fields
-from humpback.tags.write import clean
+from humpback.tags.write import OTHER, clean
 from humpback.worker import enqueue_file_scan, enqueue_tag_changes
 
 router = APIRouter(prefix="/api/libraries/{library_id}/files", tags=["files"])
@@ -283,7 +283,13 @@ async def _editable(db: DbDep, user: User, library_id: int) -> tuple[LibraryConn
 
 
 def _stored(media: MediaFile, field: str) -> Any:
-    """What the scan found in the file for a field (as the writer compares it)."""
+    """What the scan found in the file for a field (as the writer compares it): every tag
+    when it's been read so (tags/native.py), else the scan's own fields."""
+    every = media.all_tags or {}
+    if field.startswith(OTHER):
+        return clean(field, (every.get("other") or {}).get(field.removeprefix(OTHER)))
+    if every and field not in (media.tags or {}):
+        return clean(field, (every.get("known") or {}).get(field))
     return clean(field, (media.tags or {}).get(field))
 
 

@@ -278,6 +278,38 @@ async def test_editing_tags_with_history_and_undo(
     )
     assert nothing.status_code == 400  # the same value (spaces don't count)
 
+    # Any tag: one the scan doesn't keep (mood), and one by the file's own key. Kept with the
+    # file again once written, and undone like the rest.
+    from sqlalchemy import select
+
+    from humpback.db import get_sessionmaker
+    from humpback.db.models import MediaFile
+
+    every = await edit(
+        [
+            {"file_id": files[300], "field": "mood", "value": "Restless"},
+            {"file_id": files[300], "field": "other:MY_OWN_TAG", "value": ["one", "two"]},
+        ]
+    )
+    written = await run(every)
+    assert written["status"] == "applied", written
+    assert FLAC(music / "300.flac")["MOOD"] == ["Restless"]
+    assert FLAC(music / "300.flac")["MY_OWN_TAG"] == ["one", "two"]
+    async with get_sessionmaker()() as db:
+        kept = await db.scalar(select(MediaFile.all_tags).where(MediaFile.id == files[300]))
+    assert kept["known"]["mood"] == ["Restless"]
+    assert kept["other"]["MY_OWN_TAG"] == ["one", "two"]
+    ids = [c["id"] for c in written["changes"]]
+    back = await owner.post(f"{base}/undo", json={"change_ids": ids}, headers=CSRF)
+    assert (await run(back.json()))["status"] == "applied"
+    assert "MOOD" not in FLAC(music / "300.flac") and "MY_OWN_TAG" not in FLAC(music / "300.flac")
+    bad = await owner.post(
+        f"{base}/edits",
+        json={"changes": [{"file_id": files[300], "field": "nonsense", "value": "x"}]},
+        headers=CSRF,
+    )
+    assert bad.status_code == 422
+
 
 def test_planning_plex_metadata_into_files() -> None:
     from humpback.tags.plexsync import plan_file

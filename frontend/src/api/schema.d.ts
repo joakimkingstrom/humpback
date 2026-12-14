@@ -21935,12 +21935,12 @@ export interface components {
             file_id: number;
             /**
              * Field
-             * @enum {string}
+             * @description A field the tag editor knows (title, artist, mood, isrc...), or any other tag by the file's own key: other:KEY.
              */
-            field: "title" | "artist" | "album" | "albumartist" | "date" | "genre" | "tracknumber" | "discnumber" | "composer" | "originaldate" | "releasecountry" | "label" | "catalognumber" | "barcode" | "musicbrainz_albumid" | "musicbrainz_releasegroupid" | "musicbrainz_albumartistid";
+            field: string;
             /**
              * Value
-             * @description New value; a list for genre; null removes the tag.
+             * @description New value; a list for genre and other tags; null removes the tag.
              */
             value: string | string[] | null;
         };

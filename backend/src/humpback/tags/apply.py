@@ -29,7 +29,14 @@ from humpback.tags.lyrics import FIELDS as LYRICS_FIELDS
 from humpback.tags.lyrics import apply_lyrics, undo_edit
 from humpback.tags.picture_changes import apply_pictures
 from humpback.tags.pictures import cover_of
-from humpback.tags.read import READER, TagReadError, read_file, unread_fields
+from humpback.tags.read import (
+    LIST_FIELDS,
+    READER,
+    TEXT_FIELDS,
+    TagReadError,
+    read_file,
+    unread_fields,
+)
 from humpback.tags.rename import MoveError, move, remove_empty_folders
 from humpback.tags.write import Planned, TagWriteError, apply, snapshot
 
@@ -258,8 +265,17 @@ async def _apply_file(
     except TagWriteError as exc:
         log.warning("no snapshot of %s: %s", media.path, exc)
     unknown = unread_fields(media.reader)
+    # (A field the scan doesn't read is known when every tag was read: tags/native.py.)
     planned = [
-        Planned(c.id, c.field, c.old_value, c.new_value, known=c.field not in unknown)
+        Planned(
+            c.id,
+            c.field,
+            c.old_value,
+            c.new_value,
+            known=c.field not in unknown
+            if c.field in TEXT_FIELDS or c.field in LIST_FIELDS
+            else media.all_tags is not None,
+        )
         for c in file_changes
     ]
     outcomes = {o.id: o for o in await asyncio.to_thread(apply, path, planned)}

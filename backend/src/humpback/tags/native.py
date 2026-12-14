@@ -23,7 +23,7 @@ from mutagen.apev2 import APETextValue, APEv2
 from mutagen.asf import ASFTags
 from mutagen.easyid3 import EasyID3
 from mutagen.easymp4 import EasyMP4Tags
-from mutagen.id3 import COMM, ID3, TCON
+from mutagen.id3 import COMM, ID3, TCON, TXXX, WXXX, Frames, PairedTextFrame, TextFrame, UrlFrame
 from mutagen.mp4 import MP4FreeForm, MP4Tags
 
 from humpback.tags.keys import popm_to_rating
@@ -265,6 +265,7 @@ def _id3_items(tags: ID3) -> list[tuple[str, list[str]]]:
         elif frame_id == "UFID":
             values = [frame.data]
         elif frame_id.startswith("W") and hasattr(frame, "url"):
+            key = key if frame_id == "WXXX" else frame_id  # (the address is in its key)
             values = [frame.url]
         elif hasattr(frame, "text"):
             values = [str(t) for t in frame.text]
@@ -296,8 +297,7 @@ def _mp4_value(key: str, value: Any) -> str | None:
     return _text(value)
 
 
-def _items(audio: Any, kind: str) -> list[tuple[str, list[str]]]:
-    tags = audio.tags
+def _items(tags: Any, kind: str) -> list[tuple[str, list[str]]]:
     if tags is None:
         return []
     if kind == "id3":
@@ -371,10 +371,81 @@ def read_all(path: Path) -> dict[str, Any] | None:
         return None
     known: dict[str, list[str]] = {}
     other: dict[str, list[str]] = {}
-    for key, values in _items(audio, kind):
+    for key, values in _items(audio.tags, kind):
         field = field_of(kind, key)
         if field is not None:
             known.setdefault(field, []).extend(values)
         elif len(other) < MOST_OTHERS:
             other[key] = values
     return {"family": kind, "known": known, "other": other}
+
+
+# --- writing other tags (by the file's own key) ------------------------------------------------
+
+OTHER = "other:"
+
+
+class CantWrite(ValueError):
+    """A tag of a kind that can't be written as text (or in a format that's read only)."""
+
+
+def raw_tags(audio: Any) -> tuple[str | None, Any]:
+    """The kind of tags and the format's own tags under mutagen's easy interface (the same
+    object: written with the rest, in the one save)."""
+    tags = audio.tags
+    inner = getattr(tags, "_EasyID3__id3", None)
+    if inner is not None:
+        return "id3", inner
+    inner = getattr(tags, "_EasyMP4Tags__mp4", None)
+    if inner is not None:
+        return "mp4", inner
+    return family(audio), tags
+
+
+def get_other(tags: Any, kind: str, key: str) -> list[str] | None:
+    """An other tag's values as `read_all` gives them (None: not there)."""
+    return dict(_items(tags, kind)).get(key)
+
+
+def set_other(tags: Any, kind: str, key: str, values: list[str] | None) -> None:
+    """Write (or, None, remove) an other tag by its own key."""
+    if kind in ("vorbis", "ape"):
+        if values:
+            tags[key] = list(values)
+        elif key in tags:
+            del tags[key]
+        return
+    if kind == "mp4":
+        if not (key.startswith(ITUNES) or key.startswith("©")):
+            raise CantWrite(f"{key} isn't a text tag.")
+        if values:
+            tags[key] = (
+                [MP4FreeForm(v.encode("utf-8")) for v in values]
+                if key.startswith(ITUNES)
+                else list(values)
+            )
+        elif key in tags:
+            del tags[key]
+        return
+    if kind == "id3":
+        frame_id, _, desc = key.partition(":")
+        frame = Frames.get(frame_id)
+        if frame is None or frame_id in _ID3_LEFT_OUT or issubclass(frame, PairedTextFrame):
+            raise CantWrite(f"{key} isn't a text tag.")
+        tags.delall(key)
+        if not values:
+            return
+        if frame_id == "TXXX":
+            tags.add(TXXX(encoding=3, desc=desc, text=list(values)))
+        elif frame_id == "COMM":
+            tags.add(COMM(encoding=3, lang="eng", desc=desc, text=list(values)))
+        elif frame_id == "WXXX":
+            tags.add(WXXX(encoding=3, desc=desc, url=values[0]))
+        elif issubclass(frame, UrlFrame):
+            tags.add(frame(url=values[0]))
+        elif issubclass(frame, TextFrame):
+            tags.add(frame(encoding=3, text=list(values)))
+        else:
+            raise CantWrite(f"{key} isn't a text tag.")
+        return
+    raise CantWrite("Tags in this kind of file can be read here, not written.")
