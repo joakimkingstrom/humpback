@@ -281,6 +281,7 @@ async def _reread(media: MediaFile, path: Path) -> None:
         media.error = str(exc)
         return
     media.tags = info["tags"]
+    media.all_tags = info["all_tags"]
     media.audio = info["audio"]
     media.has_cover = info["has_cover"]
     media.cover = (

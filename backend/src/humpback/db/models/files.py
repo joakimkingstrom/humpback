@@ -93,6 +93,9 @@ class MediaFile(Base):
     audio: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     # Normalised tags: {"title": "...", "artist": "...", "genre": ["..."], ...}.
     tags: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    # Every tag in it, for the tag editor (tags/native.py): {"family": "id3", "known":
+    # {field: [values]}, "other": {its own key: [values]}}. None: not read so yet.
+    all_tags: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     has_cover: Mapped[bool] = mapped_column(default=False)
     # The tag reader's version when the file was read (older: re-read on the next scan).
     reader: Mapped[int] = mapped_column(SmallInteger, default=1, server_default="1")

@@ -9,6 +9,7 @@ from mutagen.flac import FLAC
 from mutagen.id3 import ID3
 from mutagen.mp4 import MP4
 
+from humpback.tags import native  # (registers the editor's fields' easy names too)
 from humpback.tags.keys import open_easy  # also registers the extra keys
 
 AUDIO_EXTENSIONS = {
@@ -157,8 +158,8 @@ def sound(audio: Any) -> dict[str, Any]:
 
 
 def read_file(path: Path) -> dict[str, Any]:
-    """Format, duration, how the sound is stored, normalised tags and whether there's an
-    embedded cover."""
+    """Format, duration, how the sound is stored, normalised tags, whether there's an
+    embedded cover, and every tag (for the tag editor)."""
     try:
         audio = open_easy(path)
     except Exception as exc:  # mutagen raises many kinds for broken files
@@ -203,4 +204,5 @@ def read_file(path: Path) -> dict[str, Any]:
         "audio": sound(audio),
         "tags": tags,
         "has_cover": _has_cover(path, audio),
+        "all_tags": native.read_all(path),
     }

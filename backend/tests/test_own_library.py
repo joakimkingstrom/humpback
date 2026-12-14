@@ -1759,6 +1759,11 @@ async def test_a_track_album_and_artist_keep_their_keys_through_new_tags(
     assert (await keys("albums"))["Dummy (Deluxe)"] == albums["Dummy"]
     assert (await keys("tracks"))["Glory Box"] == tracks["Glory Box"]
     assert (await keys("tracks"))["Mysterons (Live)"] == tracks["Mysterons"]
+    # (Every tag in the files is kept for the tag editor, read with the rest.)
+    (every,) = await _rows("SELECT all_tags FROM media_files WHERE path LIKE '%Mysterons%'")
+    assert every[0]["family"] == "vorbis"
+    assert every[0]["known"]["title"] == ["Mysterons (Live)"]
+    assert every[0]["known"]["albumartist"] == ["Portishead (UK)"]
 
 
 @pytest.mark.db

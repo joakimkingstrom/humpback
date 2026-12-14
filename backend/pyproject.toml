@@ -76,6 +76,7 @@ module = [
     "humpback.tags.keys",
     "humpback.tags.pictures",
     "humpback.tags.embedded_lyrics",
+    "humpback.tags.native",
 ]
 disallow_untyped_calls = false
 
